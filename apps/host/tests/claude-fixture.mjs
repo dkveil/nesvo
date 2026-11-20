@@ -423,6 +423,14 @@ if (args.length === 1 && args[0] === '--version') {
                   utilization: 61.25,
                   resets_at: '2030-01-07T03:04:05.000Z',
                 },
+                ...(control['Claude Code'] === 'scoped-exhausted'
+                  ? {
+                      seven_day_opus: {
+                        utilization: 100,
+                        resets_at: '2099-01-07T03:04:05.000Z',
+                      },
+                    }
+                  : {}),
               },
             };
     }

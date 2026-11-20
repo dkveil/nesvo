@@ -17070,6 +17070,20 @@ test(
     );
 
     await t.test(
+      'an exhausted model-scoped window does not hold a run',
+      async () => {
+        const gate = await limitGate({ 'Claude Code': 'scoped-exhausted' });
+        try {
+          const run = await finishedRun(runNow(save('Scoped window')));
+          assert.equal(run.status, 'completed', JSON.stringify(run));
+          assert.deepEqual(gate.reads, ['Claude Code']);
+        } finally {
+          gate.restore();
+        }
+      },
+    );
+
+    await t.test(
       'a reset time that already passed or is reached later does not hold a run',
       async () => {
         const past = await limitGate({ 'Claude Code': 'exhausted-past' });

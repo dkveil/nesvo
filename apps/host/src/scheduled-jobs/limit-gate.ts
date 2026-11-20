@@ -8,6 +8,11 @@ export const USAGE_PROVIDERS = {
 
 const EXHAUSTED_PERCENT = 100;
 
+const ACCOUNT_WINDOWS = {
+  'Claude Code': (id: string) => id === 'five_hour' || id === 'seven_day',
+  Codex: (id: string) => id.startsWith('codex:'),
+} as const satisfies Record<ProviderUsage['provider'], (id: string) => boolean>;
+
 type UsageReader = Pick<ProviderUsageService, 'read'>;
 
 export const exhaustedUntil = (
@@ -18,7 +23,12 @@ export const exhaustedUntil = (
     return null;
   let latest: number | null = null;
   for (const window of usage.windows) {
-    if (window.usedPercent < EXHAUSTED_PERCENT || !window.resetsAt) continue;
+    if (
+      !ACCOUNT_WINDOWS[usage.provider](window.id) ||
+      window.usedPercent < EXHAUSTED_PERCENT ||
+      !window.resetsAt
+    )
+      continue;
     const resetsAt = Date.parse(window.resetsAt);
     if (resetsAt > now.getTime() && (latest === null || resetsAt > latest))
       latest = resetsAt;
