@@ -56,6 +56,9 @@ export type EditorDocument = {
   name: string;
   lanes?: WorkflowLanes | undefined;
   decisionMemory?: 'review' | 'automatic' | undefined;
+  launches?: ResolvedWorkflow['launches'];
+  maxChildSessions?: ResolvedWorkflow['max_child_sessions'];
+  mode?: ResolvedWorkflow['mode'];
   description: string;
   body: string;
   scope: DefinitionScope;
@@ -252,6 +255,7 @@ export const stepDefinitionOf = (
   on_fail: step.on_fail,
   effect: step.effect,
   explicitLocalEffect: step.explicitLocalEffect,
+  requires_gates: step.requires_gates,
   needs: [...step.needs],
   body: step.body,
 });
@@ -315,6 +319,7 @@ const graphStep = (step: StepDefinition): GraphStep => ({
   phase: step.phase,
   effect: step.effect,
   explicitLocalEffect: step.explicitLocalEffect,
+  requires_gates: step.requires_gates,
   body: step.body,
 });
 
@@ -499,6 +504,9 @@ export const fromCatalog = (
     name: workflow.name,
     lanes: workflow.lanes,
     decisionMemory: workflow.decision_memory,
+    launches: workflow.launches,
+    maxChildSessions: workflow.max_child_sessions,
+    mode: workflow.mode,
     description: workflow.description,
     body: workflow.body,
     scope: workflow.source.scope,
@@ -541,6 +549,11 @@ export const toFileText = (document: EditorDocument): string => {
   const lines = [`name: ${yamlName(document.name)}`];
   if (document.description)
     lines.push(`description: ${yamlText(document.description)}`);
+  if (document.launches)
+    lines.push('launches: ' + JSON.stringify(document.launches));
+  if (document.maxChildSessions)
+    lines.push('max_child_sessions: ' + document.maxChildSessions);
+  if (document.mode) lines.push('mode: ' + document.mode);
   if (document.lanes) lines.push(`lanes: ${JSON.stringify(document.lanes)}`);
   if (document.decisionMemory)
     lines.push(`decision_memory: ${document.decisionMemory}`);
@@ -580,6 +593,8 @@ export const stepFileText = (step: StepDefinition): string => {
   if (step.join === 'reached') lines.push('join: reached');
   if (step.required) lines.push('required: true');
   if (step.decision) lines.push(`decision: ${JSON.stringify(step.decision)}`);
+  if (step.requires_gates)
+    lines.push('requires_gates: ' + JSON.stringify(step.requires_gates));
   if (step.delegate) lines.push(`delegate: ${yamlName(step.delegate)}`);
   if (step.repeat)
     lines.push(`repeat: [${step.repeat.map(yamlName).join(', ')}]`);
@@ -659,6 +674,9 @@ const workflowFieldIssues = (document: EditorDocument): DocumentIssue[] => {
   const parsed = workflowDefinitionSchema.safeParse({
     name: document.name,
     lanes: document.lanes,
+    launches: document.launches,
+    max_child_sessions: document.maxChildSessions,
+    mode: document.mode,
     description: document.description,
     body: document.body,
     steps: document.nodes.map(node => node.id),

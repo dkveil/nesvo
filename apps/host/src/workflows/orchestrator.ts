@@ -11,6 +11,7 @@ import {
 } from '@nesvo/contracts';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { InboxBinding, InboxItemStore } from '../inbox-rules/store';
 import { SessionError } from '../sessions/session-error';
 import type { ChildRuns } from './child-runs';
@@ -135,7 +136,7 @@ export class WorkflowOrchestrator {
         pullRequest: null,
         plan: null,
         report: null,
-        text: `${definition.provider} · ${definition.model} · ${definition.mode}${definition.worktree ? ' · Git worktree' : ''}\n${directory}\n${input.prompt.slice(0, 700)}`.slice(
+        text: `${definition.provider} · ${definition.model} · ${definition.mode}${definition.worktree ? ' · Git worktree' : ''}\n${basename(directory) || directory}\n${input.prompt.slice(0, 360)}`.slice(
           0,
           1000,
         ),
@@ -157,7 +158,7 @@ export class WorkflowOrchestrator {
     return { status: 'pending', requestId };
   }
 
-  async approve(item: RuleInboxItem, binding: Launch): Promise<string> {
+  async approve(item: RuleInboxItem, binding: Launch): Promise<void> {
     const session = item.sessionId && this.ports.session(item.sessionId);
     if (!session) throw invalid('The requesting session is unavailable.');
     const run = this.parent(session, binding.parentRunId);
@@ -173,7 +174,7 @@ export class WorkflowOrchestrator {
         'The child workflow definition changed. Ask for a fresh launch.',
       );
     const definition = this.definition(binding, workflow);
-    const child = await this.start(
+    await this.start(
       deterministicId('approved-workflow-launch:' + item.id),
       run,
       binding,
@@ -182,7 +183,6 @@ export class WorkflowOrchestrator {
       definition,
       signal,
     );
-    return child.sessionId!;
   }
 
   private parent(session: Session, expectedId?: string): WorkflowRun {

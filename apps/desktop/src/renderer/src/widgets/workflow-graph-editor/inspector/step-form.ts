@@ -139,6 +139,7 @@ export const withType = (step: StepDraft, type: StepType): StepDraft => ({
   itemsText: type === 'fan-out' ? step.itemsText : undefined,
   on_fail: type === 'human' ? 'stop' : step.on_fail,
   effect: declaresEffect(type) ? step.effect : 'local',
+  requires_gates: declaresEffect(type) ? step.requires_gates : undefined,
   explicitLocalEffect: declaresEffect(type)
     ? step.explicitLocalEffect
     : undefined,

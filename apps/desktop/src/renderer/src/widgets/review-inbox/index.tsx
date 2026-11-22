@@ -1004,7 +1004,9 @@ export function ReviewInbox({
                     aria-label={
                       item.binding === 'external'
                         ? `External Inbox item: ${item.subject}`
-                        : `Inbox rule ${item.rule.name}: ${item.sessionTitle}`
+                        : item.binding === 'workflow-launch'
+                          ? `Child workflow request from ${item.sessionTitle}`
+                          : `Inbox rule ${item.rule.name}: ${item.sessionTitle}`
                     }
                     id={`inbox-${item.hostId}-${item.id}`}
                     tabIndex={-1}
@@ -1014,11 +1016,13 @@ export function ReviewInbox({
                         ? inboxRuleMeta(item)
                         : item.binding === 'external'
                           ? 'External request'
-                          : item.trigger === 'workflow-step'
-                            ? 'Workflow step hold'
-                            : item.action === 'hold'
-                              ? 'Operation held by a rule'
-                              : 'Inbox rule'
+                          : item.binding === 'workflow-launch'
+                            ? 'Child workflow request'
+                            : item.trigger === 'workflow-step'
+                              ? 'Workflow step hold'
+                              : item.action === 'hold'
+                                ? 'Operation held by a rule'
+                                : 'Inbox rule'
                     }
                     data-inbox-rule={item.rule?.name}
                     data-inbox-type={
@@ -1044,7 +1048,8 @@ export function ReviewInbox({
                     }
                     data-inbox-kind="decision-needed"
                     why={
-                      item.binding === 'external'
+                      item.binding === 'external' ||
+                      item.binding === 'workflow-launch'
                         ? item.subject
                         : item.action === 'hold'
                           ? `Waiting for approval: ${item.subject}`

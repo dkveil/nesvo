@@ -28,6 +28,7 @@ import type {
   SessionMode,
   StartWorkflowTaskInput,
   WorkflowImportOffer,
+  WorkflowRun,
 } from '@nesvo/contracts';
 import {
   AGENT_REVIEW_BRANCH_PREFIX,
@@ -1237,6 +1238,17 @@ export function Workspace({
     selectedHostId,
     supportsAutonomy(selectedHostId),
   );
+  const workflowEditorHost = workflowsEditor?.hostId ?? selectedHostId;
+  const workflowAutonomy = useClaudeAutonomy(
+    workflowEditorHost,
+    Boolean(workflowsEditor) && supportsAutonomy(workflowEditorHost),
+  );
+  const [workflowFullAccess, setWorkflowFullAccess] = useState<{
+    run: WorkflowRun;
+    hostId: string;
+    provider: Provider;
+  } | null>(null);
+  const confirmedWorkflow = useRef<string | null>(null);
   const [fullAccessTarget, setFullAccessTarget] = useState<Session | null>(
     null,
   );
@@ -4908,6 +4920,15 @@ ${text}`
                 scheduledJobsApi={window.nesvo.scheduledJobs}
                 computers={store.computers}
                 statuses={store.providerStates(workflowsEditor.hostId)}
+                runPermissions={{
+                  fullAccessEnabled:
+                    workflowAutonomy.data?.fullAccessEnabled === true,
+                  currentSession:
+                    selected?.hostId === workflowsEditor.hostId &&
+                    selected.directory === workflowsEditor.directory
+                      ? selected
+                      : undefined,
+                }}
                 onClose={() => setWorkflowsEditor(null)}
                 onDirtyChange={setEditorDirty}
                 onRefreshProvider={provider =>
@@ -4926,6 +4947,12 @@ ${text}`
                     input,
                   );
                   store.mergeWorkflowRuns([run]);
+                  if (run.awaitingFullAccess)
+                    setWorkflowFullAccess({
+                      run,
+                      hostId: workflowsEditor.hostId,
+                      provider: input.provider,
+                    });
                 }}
                 runOverlay={editorRunOverlay}
                 onInbox={openInbox}
@@ -6356,6 +6383,31 @@ ${text}`
             openAutomations(entityKey(job));
           }}
           onClose={() => setEditor(null)}
+        />
+      )}
+      {workflowFullAccess && (
+        <FullAccessDialog
+          directory={workflowFullAccess.run.directory}
+          provider={workflowFullAccess.provider}
+          onClose={() => {
+            setWorkflowFullAccess(null);
+            if (confirmedWorkflow.current !== workflowFullAccess.run.id)
+              void window.nesvo.workflows
+                .stopRun(workflowFullAccess.hostId, workflowFullAccess.run.id)
+                .then(run => store.mergeWorkflowRuns([run]))
+                .catch(() => undefined);
+          }}
+          onConfirm={async () => {
+            await window.nesvo.claudeAutonomy(
+              {
+                action: 'confirm-full-access',
+                sessionId: workflowFullAccess.run.sessionId!,
+                directory: workflowFullAccess.run.directory,
+              },
+              workflowFullAccess.hostId,
+            );
+            confirmedWorkflow.current = workflowFullAccess.run.id;
+          }}
         />
       )}
       {fullAccessTarget && (

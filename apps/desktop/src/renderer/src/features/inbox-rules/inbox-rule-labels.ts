@@ -29,14 +29,16 @@ const statusLabels: Record<HostedInboxItem['status'], string> = {
 };
 
 export const inboxRuleMeta = (item: HostedInboxItem) =>
-  item.binding === 'external'
-    ? [
-        'External',
-        item.deviceName !== item.source ? item.deviceName : null,
-        item.answer
-          ? `${statusLabels[item.status]} · ${item.answer}`
-          : statusLabels[item.status],
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : `${triggerLabels[item.trigger]} · ${statusLabels[item.status]}`;
+  item.binding === 'workflow-launch'
+    ? statusLabels[item.status]
+    : item.binding === 'external'
+      ? [
+          'External',
+          item.deviceName !== item.source ? item.deviceName : null,
+          item.answer
+            ? `${statusLabels[item.status]} · ${item.answer}`
+            : statusLabels[item.status],
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : `${triggerLabels[item.trigger]} · ${statusLabels[item.status]}`;

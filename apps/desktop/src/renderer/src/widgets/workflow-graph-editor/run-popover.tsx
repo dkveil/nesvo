@@ -1,8 +1,13 @@
 import { useId, useState } from 'react';
 import { Play } from 'lucide-react';
-import type { StartWorkflowTaskInput, TaskSpecSummary } from '@nesvo/contracts';
+import type {
+  SessionMode,
+  StartWorkflowTaskInput,
+  TaskSpecSummary,
+} from '@nesvo/contracts';
 import {
   errorDetail,
+  modeLabel,
   providers,
   type Provider,
   type ProviderStates,
@@ -26,9 +31,16 @@ import {
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
-type Props = {
+export type RunPermissions = {
+  currentSession?:
+    { provider: Provider; model: string; mode: SessionMode } | undefined;
+  fullAccessEnabled: boolean;
+};
+
+type Props = RunPermissions & {
   workflowName: string;
   lanesEnabled: boolean;
+  defaultMode?: SessionMode | undefined;
   directory: string;
   specs: TaskSpecSummary[];
   statuses: ProviderStates;
@@ -59,6 +71,9 @@ const initialPick = (statuses: ProviderStates): Pick => {
 export function RunPopover({
   workflowName,
   lanesEnabled,
+  defaultMode,
+  currentSession,
+  fullAccessEnabled,
   directory,
   specs,
   statuses,
@@ -70,6 +85,7 @@ export function RunPopover({
   const [open, setOpen] = useState(false);
   const [specPath, setSpecPath] = useState('');
   const [pick, setPick] = useState<Pick | null>(null);
+  const [selectedMode, setSelectedMode] = useState<SessionMode | null>(null);
   const [isolation, setIsolation] = useState(false);
   const [full, setFull] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -77,7 +93,31 @@ export function RunPopover({
   const mine = specs.filter(spec => spec.workflow === workflowName);
   const chosenSpec =
     mine.find(spec => spec.source.path === specPath) ?? mine[0] ?? null;
-  const current = pick ?? initialPick(statuses);
+  const existing =
+    currentSession &&
+    statuses[currentSession.provider].status?.models.some(
+      model => model.id === currentSession.model,
+    )
+      ? currentSession
+      : undefined;
+  const current =
+    pick ?? (existing ? { ...existing, effort: '' } : initialPick(statuses));
+  const modes = (statuses[current.provider].status?.modes ?? []).filter(
+    mode => mode !== 'full-access' || fullAccessEnabled,
+  );
+  const preferred =
+    defaultMode ??
+    (currentSession?.provider === current.provider
+      ? currentSession.mode
+      : undefined);
+  const mode =
+    (selectedMode && modes.includes(selectedMode) ? selectedMode : undefined) ??
+    (preferred && preferred !== 'full-access' && modes.includes(preferred)
+      ? preferred
+      : undefined) ??
+    (modes.includes('read-only')
+      ? 'read-only'
+      : modes.find(mode => mode !== 'full-access'));
   const providerReady =
     statuses[current.provider].status?.status === 'ready' && !!current.model;
   const gate = resolveGate(null, current.provider, statuses);
@@ -87,9 +127,11 @@ export function RunPopover({
       ? 'No task spec names this workflow. Add one in .agents/tasks with a workflow field.'
       : !providerReady
         ? `${current.provider} is not ready on this computer.`
-        : null);
+        : !mode
+          ? 'This provider did not report an available permission mode.'
+          : null);
   const start = async () => {
-    if (!chosenSpec || reason) return;
+    if (!chosenSpec || !mode || reason) return;
     setStarting(true);
     setFailure('');
     const effort = resolveEffort(
@@ -103,7 +145,7 @@ export function RunPopover({
       provider: current.provider,
       model: current.model,
       ...(effort ? { effort } : {}),
-      mode: 'read-only',
+      mode,
       directory,
       isolation: isolation ? 'worktree' : 'none',
       gateProvider: gate.provider,
@@ -119,7 +161,13 @@ export function RunPopover({
     }
   };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={next => {
+        setOpen(next);
+        if (next) setSelectedMode(null);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" aria-label="Run workflow">
           <Play />
@@ -136,8 +184,8 @@ export function RunPopover({
         <div className="space-y-1">
           <h3 className="text-ui font-semibold">Run {workflowName}</h3>
           <p className="text-2xs leading-4 text-muted-foreground">
-            Starts one task session from a spec. The author works read-only; the
-            checks run when its turn ends.
+            Starts one task session from a spec. The workflow controls when its
+            checks run.
           </p>
         </div>
         <Field id={`${id}-spec`} label="Task spec">
@@ -174,15 +222,36 @@ export function RunPopover({
               model={current.model}
               effort={current.effort}
               statuses={statuses}
-              onChange={(provider, model, effort) =>
-                setPick({ provider, model, effort })
-              }
+              onChange={(provider, model, effort) => {
+                if (provider !== current.provider) setSelectedMode(null);
+                setPick({ provider, model, effort });
+              }}
               onRefreshProvider={onRefreshProvider}
             />
             <span className="min-w-0 truncate text-2xs text-muted-foreground">
               Gate: {gate.provider}
             </span>
           </div>
+        </Field>
+        <Field id={`${id}-mode`} label="Permission mode">
+          <Select
+            value={mode ?? ''}
+            onValueChange={value =>
+              setSelectedMode(modes.find(mode => mode === value) ?? null)
+            }
+            disabled={!modes.length}
+          >
+            <SelectTrigger id={`${id}-mode`} className="w-full">
+              <SelectValue placeholder="No reported modes" />
+            </SelectTrigger>
+            <SelectContent>
+              {modes.map(mode => (
+                <SelectItem key={mode} value={mode}>
+                  {modeLabel(current.provider, mode)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field
           id={`${id}-isolation`}

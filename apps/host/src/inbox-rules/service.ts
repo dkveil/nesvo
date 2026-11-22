@@ -131,7 +131,7 @@ export type InboxRulesPorts = {
   launchWorkflow: (
     item: RuleInboxItem,
     binding: Extract<InboxBinding, { kind: 'workflow-launch' }>,
-  ) => Promise<string>;
+  ) => Promise<void>;
   actOnPullRequest: (
     input: z.output<typeof actOnPullRequestSchema>,
   ) => Promise<PullRequestActionResult>;
@@ -1773,8 +1773,8 @@ export class InboxRules {
       if (item.status !== 'approved')
         return { outcome: 'Child workflow declined.' };
       try {
-        const sessionId = await this.ports.launchWorkflow(item, binding);
-        return { outcome: 'Child workflow started. Session ' + sessionId };
+        await this.ports.launchWorkflow(item, binding);
+        return { outcome: 'Child workflow started.' };
       } catch (error) {
         return {
           status: 'interrupted',

@@ -33,6 +33,7 @@ import { IssuesStrip } from './issues-strip';
 import { NodePicker, type AddRequest } from './node-picker';
 import type { RunBadge } from './nodes';
 import { Toolbar } from './toolbar';
+import type { RunPermissions } from './run-popover';
 import {
   useEditorState,
   type AddOrigin,
@@ -52,6 +53,7 @@ type Props = {
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   onRefreshProvider?: (provider: Provider) => void;
+  runPermissions?: RunPermissions | undefined;
   onRun?: (input: StartWorkflowTaskInput) => Promise<void>;
   onShare?: (workflowName: string) => void;
   runOverlay?: { run: WorkflowRun; steps: WorkflowStepRecord[] };
@@ -100,6 +102,7 @@ export default function WorkflowGraphEditor({
   onDirtyChange,
   onRefreshProvider = () => {},
   onRun,
+  runPermissions,
   onShare,
   runOverlay,
   onInbox = () => {},
@@ -286,6 +289,7 @@ export default function WorkflowGraphEditor({
             onToggle: () => setOverlayOn(value => !value),
           }}
           onRefreshProvider={onRefreshProvider}
+          runPermissions={runPermissions}
           onRun={onRun ?? null}
           onShare={onShare ?? null}
           onClose={requestClose}

@@ -25,7 +25,7 @@ import {
 } from '@/shared/ui/panel';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Hint } from '@/shared/ui/tooltip';
-import { RunPopover } from './run-popover';
+import { RunPopover, type RunPermissions } from './run-popover';
 import type { EditorState } from './use-editor-state';
 
 type Props = {
@@ -36,6 +36,7 @@ type Props = {
   onToggleIssues: () => void;
   overlay: { available: boolean; on: boolean; onToggle: () => void };
   onRefreshProvider: (provider: Provider) => void;
+  runPermissions?: RunPermissions | undefined;
   onRun: ((input: StartWorkflowTaskInput) => Promise<void>) | null;
   onShare: ((workflowName: string) => void) | null;
   onClose: () => void;
@@ -52,6 +53,7 @@ export function Toolbar({
   overlay,
   onRefreshProvider,
   onRun,
+  runPermissions,
   onShare,
   onClose,
 }: Props) {
@@ -215,6 +217,9 @@ export function Toolbar({
         {onRun && (
           <RunPopover
             workflowName={state.document.name}
+            defaultMode={state.document.mode}
+            currentSession={runPermissions?.currentSession}
+            fullAccessEnabled={runPermissions?.fullAccessEnabled ?? false}
             lanesEnabled={Boolean(state.document.lanes)}
             directory={directory}
             specs={state.catalog.specs}
