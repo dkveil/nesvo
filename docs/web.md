@@ -20,7 +20,7 @@ The site is not indexed for now. Every page renders `<meta name="robots" content
 
 ## Download page
 
-The page is deliberately small: the wordmark, one line about Nesvo, a primary download for the visitor's system, its version and size on one line and, on a Mac, the Terminal install command as one copyable line. Three quiet toggles open one panel at a time below: **Other platforms** (the remaining installers, Linux as not available yet and the Terminal command when the visitor is not on a Mac), **Checksums** (version, publish date, release notes, `SHA256SUMS.txt` and each installer's size and SHA-256) and **First launch** (what the unsigned builds ask on Windows and macOS). The panels are in the server-rendered HTML and hidden until opened.
+The page is deliberately small: the wordmark, one line about Nesvo, a primary download for the visitor's system, its version and size on one line and, on a Mac, the Terminal install command as one copyable line. Three quiet toggles open one panel at a time below: **Other platforms** (the remaining installers, Linux as not available yet and the Terminal command when the visitor is not on a Mac), **Checksums** (version, publish date, release notes, `SHA256SUMS.txt` and each installer's size and SHA-256) and **First launch** (platform-specific guidance for the primary release). The panels are in the server-rendered HTML and hidden until opened.
 
 The wordmark carries a static scanline texture and a short slice glitch, CSS only: it plays once after load and once per mouse hover, uses only `transform`, `clip-path` and `opacity` on absolutely positioned copies (no layout shift) and is removed entirely under `prefers-reduced-motion: reduce`.
 
@@ -44,7 +44,9 @@ The recommended macOS install is `curl -fsSL https://nesvo.dev/install.sh | sh`.
 4. mounts the image read-only, copies `Nesvo.app` to `/Applications` (replacing an older copy) and unmounts it;
 5. removes the quarantine attribute from the verified copy in `/Applications/Nesvo.app` and tells you to open it from Applications.
 
-For a manual disk image install on macOS 15 or later, verify the checksum and move Nesvo to Applications. Open it once and click **Done**, then go to **System Settings → Privacy & Security** and choose **Open Anyway** next to Nesvo. Confirm with your password. After verification, you can also run `xattr -dr com.apple.quarantine /Applications/Nesvo.app`. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
+The macOS disk images for `v0.0.1-alpha.2` are signed and notarized. Verify the disk image checksum, drag Nesvo to Applications and open it. The Windows installer is unsigned.
+
+For a manual install from an unsigned macOS disk image such as `v0.0.1-alpha.1`, verify the checksum and move Nesvo to Applications. On macOS 15 or later, open it once and click **Done**, then go to **System Settings → Privacy & Security** and choose **Open Anyway** next to Nesvo. Confirm with your password. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
 
 `/install.sh` returns `404` before a release is published and `503` when release data is unavailable without a cached result.
 

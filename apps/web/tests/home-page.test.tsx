@@ -143,6 +143,24 @@ describe('Home page', () => {
     expect(unknown).toContain('Intel Mac?');
   });
 
+  it('shows signed macOS and unsigned Windows guidance for alpha.2', () => {
+    const html = renderHome(
+      { os: 'macos', architecture: 'arm' },
+      {
+        ...PUBLISHED,
+        release: {
+          ...PREVIEW,
+          version: '0.0.1-alpha.2',
+          tagName: 'v0.0.1-alpha.2',
+        },
+      },
+    );
+
+    expect(html).toContain('Both disk images are signed and notarized.');
+    expect(html).toContain('The installer is unsigned.');
+    expect(html).not.toContain('Open Anyway');
+  });
+
   it('lists every platform with Linux as not available on Linux', () => {
     const html = renderHome({ os: 'linux', architecture: 'x86' });
 

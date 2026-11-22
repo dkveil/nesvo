@@ -12,7 +12,7 @@ Nesvo is one desktop app for running Claude Code and Codex side by side on this 
 
 Download Nesvo from [nesvo.dev](https://nesvo.dev/) or get the installers from [GitHub Releases](https://github.com/dkveil/nesvo/releases).
 
-**0.0.1-alpha.1** is an early pre-release for testing. Builds are unsigned and updates are manual.
+**0.0.1-alpha.2** is an early pre-release for testing. The macOS builds are signed and notarized. The Windows installer is unsigned. Updates are manual.
 
 | Platform            | File                      |
 | ------------------- | ------------------------- |
@@ -24,13 +24,11 @@ Before opening an installer, compare its SHA-256 with the matching entry in `SHA
 
 - **Windows** — If SmartScreen warns, choose **More info → Run anyway** if offered.
 
-On macOS, use the [Terminal installer](docs/web.md#macos-install-script). It verifies the checksum before installing and clears quarantine from the installed app.
+On macOS, drag Nesvo from the disk image to Applications and open it. You can also use the [Terminal installer](docs/web.md#macos-install-script), which verifies the checksum before installing.
 
 ```sh
 curl -fsSL https://nesvo.dev/install.sh | sh
 ```
-
-For a manual macOS install, move Nesvo to Applications, open it once, and click **Done**. Go to **System Settings → Privacy & Security**, choose **Open Anyway** next to Nesvo, and confirm with your password. After verifying the disk image, you can also run `xattr -dr com.apple.quarantine /Applications/Nesvo.app`.
 
 ## Sessions
 

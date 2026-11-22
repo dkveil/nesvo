@@ -67,12 +67,6 @@ const ReleaseChannelNotes = ({ release }: { release: ReleaseState }) => {
 const isMacTarget = (target: DownloadTargetId) =>
   target === 'mac' || target === 'mac-intel';
 
-const firstLaunchDisclosure: QuietDisclosure = {
-  key: 'first-launch',
-  label: 'First launch',
-  content: <FirstLaunchNotes />,
-};
-
 const checksumsDisclosures = (release: ReleaseState): QuietDisclosure[] =>
   release.status === 'published'
     ? [
@@ -92,6 +86,18 @@ export const DownloadPanel = ({
   const system = useDetectedSystem(initialSystem);
   const primary = resolvePrimaryDownload(system);
   const target = primary.target;
+  const firstLaunchDisclosure: QuietDisclosure = {
+    key: 'first-launch',
+    label: 'First launch',
+    content: (
+      <FirstLaunchNotes
+        macNotarized={
+          release.status === 'published' &&
+          release.release.tagName === 'v0.0.1-alpha.2'
+        }
+      />
+    ),
+  };
 
   if (release.status === 'none') {
     return (
