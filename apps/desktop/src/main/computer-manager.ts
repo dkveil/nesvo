@@ -346,12 +346,6 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to manage session message watchers.',
   'coordinator-orchestration':
     'Update the host on this computer to use coordinator updates, child feedback and history.',
-  'operator-turn-steering':
-    'Update the host on this computer to steer active turns.',
-  'fresh-conversation':
-    'Update the host on this computer to start a fresh conversation with /clear.',
-  'workspace-file-mentions':
-    'Update the host on this computer to look up files from the composer.',
   'portable-checks':
     "Update this computer's Nesvo host and reconnect to use portable checks.",
   'setup-profile-v1':
@@ -366,6 +360,12 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to record setup choices.',
   'setup-assistant-v1':
     'Update this computer’s Nesvo host and reconnect to use its setup assistant.',
+  'operator-turn-steering':
+    'Update the host on this computer to steer active turns.',
+  'fresh-conversation':
+    'Update the host on this computer to start a fresh conversation with /clear.',
+  'workspace-file-mentions':
+    'Update the host on this computer to look up files from the composer.',
 };
 
 const hasFileAttachments = (input: unknown) =>

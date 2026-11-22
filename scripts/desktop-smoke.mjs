@@ -3046,9 +3046,6 @@ async function smokeDesktop() {
     'external-session-messages',
     'session-message-watchers',
     'coordinator-orchestration',
-    'operator-turn-steering',
-    'fresh-conversation',
-    'workspace-file-mentions',
     'portable-checks',
     'setup-profile-v1',
     'setup-profile-values-v1',
@@ -3056,6 +3053,9 @@ async function smokeDesktop() {
     'setup-diagnostics-v1',
     'setup-choices-v1',
     'setup-assistant-v1',
+    'operator-turn-steering',
+    'fresh-conversation',
+    'workspace-file-mentions',
   ]);
   assert.deepEqual(await scheduledJobCall('list', 'local'), []);
   const savedScheduledJob = await scheduledJobCall(

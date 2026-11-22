@@ -6497,9 +6497,6 @@ test(
         'external-session-messages',
         'session-message-watchers',
         'coordinator-orchestration',
-        'operator-turn-steering',
-        'fresh-conversation',
-        'workspace-file-mentions',
         'portable-checks',
         'setup-profile-v1',
         'setup-profile-values-v1',
@@ -6507,6 +6504,9 @@ test(
         'setup-diagnostics-v1',
         'setup-choices-v1',
         'setup-assistant-v1',
+        'operator-turn-steering',
+        'fresh-conversation',
+        'workspace-file-mentions',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -12191,9 +12191,6 @@ test(
       'external-session-messages',
       'session-message-watchers',
       'coordinator-orchestration',
-      'operator-turn-steering',
-      'fresh-conversation',
-      'workspace-file-mentions',
       'portable-checks',
       'setup-profile-v1',
       'setup-profile-values-v1',
@@ -12201,6 +12198,9 @@ test(
       'setup-diagnostics-v1',
       'setup-choices-v1',
       'setup-assistant-v1',
+      'operator-turn-steering',
+      'fresh-conversation',
+      'workspace-file-mentions',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -36176,9 +36176,6 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'external-session-messages',
     'session-message-watchers',
     'coordinator-orchestration',
-    'operator-turn-steering',
-    'fresh-conversation',
-    'workspace-file-mentions',
     'portable-checks',
     'setup-profile-v1',
     'setup-profile-values-v1',
@@ -36186,6 +36183,9 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'setup-diagnostics-v1',
     'setup-choices-v1',
     'setup-assistant-v1',
+    'operator-turn-steering',
+    'fresh-conversation',
+    'workspace-file-mentions',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
