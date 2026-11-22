@@ -95,7 +95,7 @@ gh secret set APPLE_API_ISSUER -R dkveil/nesvo < issuer-id.txt
 gh secret set APPLE_TEAM_ID -R dkveil/nesvo < team-id.txt
 ```
 
-Keep the credential files outside Git. The macOS release job writes the private key to a temporary file and removes it when the step exits. Without `CSC_LINK`, it builds both unsigned Mac images. Windows uses its unsigned build path.
+Keep the credential files outside Git. The macOS release job writes the private key to a temporary file and removes it when the step exits. Without `CSC_LINK`, both unsigned Mac images are uploaded as workflow artifacts and release publication is blocked. Windows uses its unsigned build path.
 
 ## External Inbox CLI from source
 

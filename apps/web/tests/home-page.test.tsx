@@ -130,12 +130,6 @@ describe('Home page', () => {
     expect(primaryHref(arm)).toBe('/download/mac');
     expect(arm).toContain('v0.2.0 · Latest · Apple silicon · .dmg');
     expect(arm).toContain(INSTALL_COMMAND);
-    expect(arm).toContain('Use the Terminal installer.');
-    expect(arm).toContain('Open Nesvo once and click Done.');
-    expect(arm).toContain(
-      'choose Open Anyway next to Nesvo and confirm with your password.',
-    );
-    expect(arm).not.toContain('Control-click');
     expect(arm).not.toContain('macOS from Terminal');
     expect(arm).not.toContain('Intel Mac?');
     expect(primaryHref(intel)).toBe('/download/mac-intel');
@@ -143,23 +137,41 @@ describe('Home page', () => {
     expect(unknown).toContain('Intel Mac?');
   });
 
-  it('shows signed macOS and unsigned Windows guidance for alpha.2', () => {
+  it('keeps the unsigned macOS first-launch guidance for alpha.1', () => {
     const html = renderHome(
       { os: 'macos', architecture: 'arm' },
-      {
-        ...PUBLISHED,
-        release: {
-          ...PREVIEW,
-          version: '0.0.1-alpha.2',
-          tagName: 'v0.0.1-alpha.2',
-        },
-      },
+      { ...PUBLISHED, release: PREVIEW },
     );
 
-    expect(html).toContain('Both disk images are signed and notarized.');
-    expect(html).toContain('The installer is unsigned.');
-    expect(html).not.toContain('Open Anyway');
+    expect(html).toContain('Use the Terminal installer.');
+    expect(html).toContain('Open Nesvo once and click Done.');
+    expect(html).toContain(
+      'choose Open Anyway next to Nesvo and confirm with your password.',
+    );
+    expect(html).not.toContain('Control-click');
   });
+
+  it.each(['0.0.1-alpha.2', '0.0.1-alpha.3', '0.0.1-alpha.10', '0.0.1'])(
+    'shows signed macOS and unsigned Windows guidance for %s',
+    version => {
+      const html = renderHome(
+        { os: 'macos', architecture: 'arm' },
+        {
+          ...PUBLISHED,
+          release: {
+            ...PUBLISHED.release,
+            version,
+            tagName: `v${version}`,
+            isPrerelease: version.includes('-'),
+          },
+        },
+      );
+
+      expect(html).toContain('Both disk images are signed and notarized.');
+      expect(html).toContain('The installer is unsigned.');
+      expect(html).not.toContain('Open Anyway');
+    },
+  );
 
   it('lists every platform with Linux as not available on Linux', () => {
     const html = renderHome({ os: 'linux', architecture: 'x86' });

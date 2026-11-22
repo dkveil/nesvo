@@ -93,7 +93,7 @@ export const DownloadPanel = ({
       <FirstLaunchNotes
         macNotarized={
           release.status === 'published' &&
-          release.release.tagName === 'v0.0.1-alpha.2'
+          release.release.version !== '0.0.1-alpha.1'
         }
       />
     ),

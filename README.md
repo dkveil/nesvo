@@ -12,7 +12,7 @@ Nesvo is one desktop app for running Claude Code and Codex side by side on this 
 
 Download Nesvo from [nesvo.dev](https://nesvo.dev/) or get the installers from [GitHub Releases](https://github.com/dkveil/nesvo/releases).
 
-**0.0.1-alpha.2** is an early pre-release for testing. The macOS builds are signed and notarized. The Windows installer is unsigned. Updates are manual.
+**0.0.1-alpha.3** is an early pre-release for testing. The macOS builds are signed and notarized. The Windows installer is unsigned. Updates are manual.
 
 | Platform            | File                      |
 | ------------------- | ------------------------- |
