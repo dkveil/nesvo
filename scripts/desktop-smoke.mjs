@@ -5930,14 +5930,7 @@ async function smokeDesktop() {
     'git push origin HEAD',
     'effect: external\n',
   );
-  const editorShot = async name => {
-    if (!process.env.NESVO_SCREENSHOT) return;
-    await restartedPage.evaluate(
-      () =>
-        new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        ),
-    );
+  const captureGraphImage = async path => {
     const encoded = await application.evaluate(async ({ BrowserWindow }) => {
       const image =
         await BrowserWindow.getAllWindows()[0].webContents.capturePage(
@@ -5946,12 +5939,21 @@ async function smokeDesktop() {
         );
       return image.toPNG().toString('base64');
     });
-    await writeFile(
+    await writeFile(path, Buffer.from(encoded, 'base64'));
+  };
+  const editorShot = async name => {
+    if (!process.env.NESVO_SCREENSHOT) return;
+    await restartedPage.evaluate(
+      () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    await captureGraphImage(
       process.env.NESVO_SCREENSHOT.replace(
         /\.png$/,
         `-graph-editor-${name}.png`,
       ),
-      Buffer.from(encoded, 'base64'),
     );
   };
   await restartedPage.evaluate(() => window.nesvo.setColorScheme('dark'));
@@ -5999,6 +6001,27 @@ async function smokeDesktop() {
     name: 'Graph editor',
     exact: true,
   });
+  const captureGraphFailure = async name => {
+    const artifacts = await mkdtemp(join(tmpdir(), 'nesvo-graph-failure-'));
+    const results = await Promise.allSettled([
+      restartedPage
+        .locator('[aria-label="Graph editor"], [data-node-picker]')
+        .evaluateAll(elements => elements.map(element => element.outerHTML))
+        .then(markup =>
+          writeFile(join(artifacts, 'graph.html'), markup.join('\n')),
+        ),
+      captureGraphImage(join(artifacts, 'graph.png')),
+    ]);
+    console.error(
+      JSON.stringify({
+        graphFailure: name,
+        artifacts,
+        captureErrors: results.flatMap(result =>
+          result.status === 'rejected' ? [String(result.reason)] : [],
+        ),
+      }),
+    );
+  };
   await editor.waitFor();
   assert.equal(
     await editor.getByRole('textbox', { name: 'Workflow name' }).inputValue(),
@@ -6240,10 +6263,17 @@ async function smokeDesktop() {
     .getByLabel('Selected skill: Fixture Claude instructions')
     .waitFor();
   await closeInspector();
-  await addGraphStep('smoke-publish', 'smoke-approve');
-  await editor
-    .locator('[data-editor-edge="smoke-approve -> smoke-publish"]')
-    .waitFor({ state: 'attached' });
+  try {
+    await addGraphStep('smoke-publish', 'smoke-approve');
+    await editor
+      .locator('[data-editor-edge="smoke-approve -> smoke-publish"]')
+      .waitFor({ state: 'attached' });
+  } catch (error) {
+    await captureGraphFailure('smoke-approve -> smoke-publish').catch(
+      captureError => console.error(String(captureError)),
+    );
+    throw error;
+  }
   await editor.locator('[data-editor-inspector="node"]').waitFor();
   await closeInspector();
   await fitGraph();
@@ -6306,6 +6336,10 @@ async function smokeDesktop() {
     .locator('[data-editor-notice]')
     .filter({ hasText: 'Saved smoke-graph.' })
     .waitFor();
+  assert.match(
+    await readFile(join(workflowRoot, 'workflows', 'smoke-graph.md'), 'utf8'),
+    /^  - smoke-approve -> smoke-publish$/m,
+  );
   assert.match(
     await readFile(join(workflowRoot, 'steps', 'smoke-plan.md'), 'utf8'),
     /prompt_skill:.*Fixture Claude instructions/,

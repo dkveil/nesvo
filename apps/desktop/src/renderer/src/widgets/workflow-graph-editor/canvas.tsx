@@ -17,6 +17,7 @@ import {
   useReactFlow,
   useStore,
   useStoreApi,
+  useUpdateNodeInternals,
   type EdgeChange,
   type NodeChange,
   type OnConnect,
@@ -85,6 +86,25 @@ export function EditorCanvas({
     useReactFlow<EditorCanvasNode>();
   const width = useStore(state => state.width);
   const height = useStore(state => state.height);
+  const nodesMissingHandles = useStore(
+    ({ nodeLookup }) =>
+      [...nodeLookup.values()]
+        .filter(
+          node =>
+            !node.hidden &&
+            node.measured.width &&
+            node.measured.height &&
+            !node.internals.handleBounds,
+        )
+        .map(node => node.id),
+    (previous, next) =>
+      previous.length === next.length &&
+      previous.every((id, index) => id === next[index]),
+  );
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => {
+    if (nodesMissingHandles.length) updateNodeInternals(nodesMissingHandles);
+  }, [nodesMissingHandles, updateNodeInternals]);
   const initialized = useNodesInitialized();
   const initiallyFitted = useRef(false);
   const fitGraph = useCallback(() => {
