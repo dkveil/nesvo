@@ -24,6 +24,7 @@ import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { PageColumn } from '@/shared/ui/page-column';
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
@@ -336,7 +337,7 @@ export default function WorkflowDefinitions({
       aria-label="Workflows"
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
     >
-      <div className="mx-auto w-full max-w-5xl space-y-4 px-5 py-6 lg:px-8">
+      <PageColumn className="space-y-4 py-6 lg:px-8">
         <div className="flex items-center justify-between gap-3 px-2">
           <span className="text-xs text-muted-foreground tabular-nums">
             {!catalog
@@ -622,7 +623,7 @@ export default function WorkflowDefinitions({
             )}
           </>
         )}
-      </div>
+      </PageColumn>
     </section>
   );
 }

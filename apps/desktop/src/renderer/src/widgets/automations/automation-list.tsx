@@ -13,6 +13,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
+import { PageColumn } from '@/shared/ui/page-column';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -58,10 +59,7 @@ export function AutomationList({
   const activeCount = jobs.filter(job => job.active).length;
   return (
     <ScrollArea className="min-h-0 min-w-0 flex-1">
-      <section
-        aria-label="Automations"
-        className="mx-auto w-full max-w-5xl px-5 py-4 xl:ml-5"
-      >
+      <PageColumn as="section" aria-label="Automations" className="py-4">
         <div className="mb-3 flex items-center justify-between gap-3 px-2">
           <span className="text-xs text-muted-foreground tabular-nums">
             {jobs.length === 0
@@ -224,7 +222,7 @@ export function AutomationList({
             />
           )
         )}
-      </section>
+      </PageColumn>
     </ScrollArea>
   );
 }

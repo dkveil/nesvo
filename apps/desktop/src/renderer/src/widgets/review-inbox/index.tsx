@@ -53,6 +53,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
 import { DecisionRow } from '@/entities/review/decision-row';
 import { ScrollArea } from '@/shared/ui/scroll-area';
+import { PageColumn } from '@/shared/ui/page-column';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import type { WorkflowRun, WorkflowStepRecord } from '@/entities/workflow';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
@@ -567,9 +568,10 @@ export function ReviewInbox({
   };
   const inbox = (
     <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:h-full [&_[data-slot=scroll-area-viewport]]:scroll-pt-12">
-      <section
+      <PageColumn
+        as="section"
         aria-label="Inbox"
-        className="group/inbox mx-auto flex min-h-full w-full max-w-5xl flex-col px-5 pb-6 xl:ml-5 [&_article]:scroll-mt-2"
+        className="group/inbox flex min-h-full flex-col pb-6 [&_article]:scroll-mt-2"
       >
         <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-3 border-b bg-background px-2 py-2">
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -1451,7 +1453,7 @@ export function ReviewInbox({
             />
           )
         )}
-      </section>
+      </PageColumn>
     </ScrollArea>
   );
   return (

@@ -34,6 +34,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
 import { InlineNotice } from '@/shared/ui/inline-notice';
 import { PanelBody, PanelSearch } from '@/shared/ui/panel';
+import { PageColumn } from '@/shared/ui/page-column';
 import { SearchField } from '@/shared/ui/search-field';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
@@ -282,9 +283,11 @@ export function PullRequestsView({
         : 'No open pull requests.';
   return (
     <PanelBody className="min-w-0">
-      <section
+      <PageColumn
+        as="section"
         aria-label="Pull requests"
-        className="mx-auto w-full max-w-4xl space-y-2 px-5 py-5 lg:px-8"
+        width="narrow"
+        className="space-y-2 py-5 lg:px-8"
       >
         <div className="flex flex-wrap items-center gap-2">
           {capable.length > 1 && (
@@ -622,7 +625,7 @@ export function PullRequestsView({
             }}
           />
         )}
-      </section>
+      </PageColumn>
     </PanelBody>
   );
 }

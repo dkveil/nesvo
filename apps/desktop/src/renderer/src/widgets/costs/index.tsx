@@ -21,6 +21,7 @@ import { cn } from '@/shared/lib/cn';
 import { hostKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { PageColumn } from '@/shared/ui/page-column';
 import { IconButton } from '@/shared/ui/icon-button';
 import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Meter } from '@/shared/ui/progress';
@@ -181,7 +182,7 @@ export function CostsView({
       aria-label="Costs"
       className="min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
-      <div className="mx-auto max-w-5xl space-y-6 px-5 py-5 md:px-7">
+      <PageColumn className="space-y-6 py-5 md:px-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl
             label="Cost period"
@@ -237,7 +238,7 @@ export function CostsView({
             onSession={onSession}
           />
         )}
-      </div>
+      </PageColumn>
     </section>
   );
 }

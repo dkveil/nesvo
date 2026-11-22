@@ -33,6 +33,7 @@ import { useNow } from '@/shared/lib/use-now';
 import { IconButton } from '@/shared/ui/icon-button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
+import { PageColumn } from '@/shared/ui/page-column';
 import { Panel, PanelBody, PanelHeader, Toolbar } from '@/shared/ui/panel';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Hint } from '@/shared/ui/tooltip';
@@ -412,7 +413,7 @@ export default function WorkflowFlows({
     <Panel aria-label="Flows" className="relative flex-1">
       <PanelBody>
         {active ? (
-          <div className="mx-auto max-w-6xl space-y-4 px-5 pt-5 pb-14 xl:ml-5">
+          <PageColumn width="wide" className="space-y-4 pt-5 pb-14">
             {trees.length > 0 && (
               <OrchestrationTrees
                 computers={computers}
@@ -485,25 +486,32 @@ export default function WorkflowFlows({
                 );
               })}
             </div>
-          </div>
+          </PageColumn>
         ) : (
-          <EmptyState icon={Workflow} title="No live flows" />
+          <PageColumn width="wide">
+            <EmptyState icon={Workflow} title="No live flows" />
+          </PageColumn>
         )}
       </PanelBody>
       {widest > 0 && (
-        <Toolbar
-          label="Flows zoom controls"
-          bordered={false}
-          className="absolute bottom-3 left-5 z-10 h-auto gap-0.5 rounded-surface border bg-background p-0.5 xl:left-10"
+        <PageColumn
+          width="wide"
+          className="pointer-events-none absolute inset-x-0 bottom-3 z-10"
         >
-          <ZoomControls
-            zoom={zoom}
-            onZoomOut={() => setManualZoom(clampZoom(zoom / ZOOM_STEP))}
-            onZoomIn={() => setManualZoom(clampZoom(zoom * ZOOM_STEP))}
-            onFit={() => setManualZoom(null)}
-            fitLabel="Fit graphs"
-          />
-        </Toolbar>
+          <Toolbar
+            label="Flows zoom controls"
+            bordered={false}
+            className="pointer-events-auto h-auto w-fit gap-0.5 rounded-surface border bg-background p-0.5"
+          >
+            <ZoomControls
+              zoom={zoom}
+              onZoomOut={() => setManualZoom(clampZoom(zoom / ZOOM_STEP))}
+              onZoomIn={() => setManualZoom(clampZoom(zoom * ZOOM_STEP))}
+              onFit={() => setManualZoom(null)}
+              fitLabel="Fit graphs"
+            />
+          </Toolbar>
+        </PageColumn>
       )}
     </Panel>
   );
