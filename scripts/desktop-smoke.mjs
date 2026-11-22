@@ -3951,7 +3951,8 @@ async function smokeDesktop() {
         choices.length === 1 &&
         choices[0].getAttribute('aria-label') ===
           'Fixture Claude instructions' &&
-        choices[0].getAttribute('aria-selected') === 'true'
+        choices[0].hasAttribute('data-highlighted') &&
+        choices[0].getAttribute('aria-selected') === 'false'
       );
     });
   };

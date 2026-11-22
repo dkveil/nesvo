@@ -524,7 +524,7 @@ export function SelectSkill({
                 disabled: !!reason,
               };
             })}
-            value={active?.id ?? null}
+            value={selection?.id ?? null}
             active={active?.id ?? null}
             onActiveChange={next => {
               if (next) setActiveId(next);
