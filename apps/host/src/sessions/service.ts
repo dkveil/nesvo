@@ -1,4 +1,5 @@
 import { ClaudeAutonomyStore } from './claude-autonomy';
+import { rememberControlReply, type ControlReplies } from '../review/summary';
 import type { AllowCandidate } from '../providers/claude-allow-pattern';
 import type { ClaudeAutonomyInput } from '@nesvo/contracts';
 import { randomUUID } from 'node:crypto';
@@ -5134,10 +5135,17 @@ export class SessionService {
         ? this.options.control
         : undefined;
     const controlCaller = { sessionId: session.id, runId: session.runId ?? '' };
-    const controlCall = control
-      ? (call: SessionControlCall, signal: AbortSignal) =>
-          control.call(controlCaller, call, signal)
+    const controlReplies: ControlReplies | undefined = control
+      ? new Map()
       : undefined;
+    const controlCall =
+      control && controlReplies
+        ? async (call: SessionControlCall, signal: AbortSignal) => {
+            const reply = await control.call(controlCaller, call, signal);
+            rememberControlReply(controlReplies, call.tool, reply.text);
+            return reply;
+          }
+        : undefined;
     if (
       session.provider === 'Codex' &&
       !session.providerInitialized &&
@@ -5754,6 +5762,7 @@ export class SessionService {
           questions,
           active.resultRoute,
           held,
+          controlReplies,
         );
         this.announceStage(session, stageRecords);
       })
@@ -5894,6 +5903,7 @@ export class SessionService {
     questions?: TurnQuestion,
     resultRoute?: Review['route'],
     held = false,
+    controlReplies?: ControlReplies,
   ): Promise<void> {
     const resultless = session.runId
       ? this.resultlessRuns.delete(session.runId)
@@ -5940,10 +5950,12 @@ export class SessionService {
       !(session.runId && this.planRuns.has(session.runId))
         ? [
             ...this.reviews.supersededBy(session.id),
-            this.reviews.result(session, diff, {
-              reason: reviewRequired,
-              route: resultRoute,
-            }),
+            this.reviews.result(
+              session,
+              diff,
+              { reason: reviewRequired, route: resultRoute },
+              controlReplies,
+            ),
           ]
         : [];
     for (let attempt = 0; ; attempt++) {

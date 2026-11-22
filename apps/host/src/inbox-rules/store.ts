@@ -4,6 +4,7 @@ import {
   type InboxItem,
 } from '@nesvo/contracts';
 import type { DatabaseSync } from 'node:sqlite';
+import { basename } from 'node:path';
 import { z } from 'zod';
 import { managedInboxRules, managedSetupRoute } from '../setup-profile-service';
 
@@ -84,10 +85,17 @@ export const installInboxTables = (database: DatabaseSync) => {
 
 const parse = (row: Record<string, unknown>): StoredInboxItem | null => {
   try {
-    return {
-      item: inboxItemSchema.parse(JSON.parse(String(row.document))),
-      binding: inboxBindingSchema.parse(JSON.parse(String(row.binding))),
-    };
+    const item = inboxItemSchema.parse(JSON.parse(String(row.document)));
+    const binding = inboxBindingSchema.parse(JSON.parse(String(row.binding)));
+    if (item.binding === 'workflow-launch' && binding.kind === 'workflow-launch') {
+      const lines = item.presentation.text.split('\n');
+      const folder = basename(binding.directory) || binding.directory;
+      if (lines[1] === folder || lines[1] === binding.directory) {
+        lines[1] = 'Folder · ' + folder;
+        item.presentation.text = lines.join('\n');
+      }
+    }
+    return { item, binding };
   } catch {
     return null;
   }

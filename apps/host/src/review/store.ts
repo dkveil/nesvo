@@ -6,6 +6,12 @@ import {
   type ReviewDiff,
   type Session,
 } from '@nesvo/contracts';
+import { savedResultSummary, type ControlReplies } from './summary';
+
+function readReview(document: unknown): Review {
+  const review = reviewSchema.parse(JSON.parse(String(document)));
+  return { ...review, summary: savedResultSummary(review.summary) };
+}
 
 export class ReviewStore {
   constructor(private readonly database: DatabaseSync) {}
@@ -16,16 +22,14 @@ export class ReviewStore {
         'SELECT document FROM reviews WHERE NOT EXISTS (SELECT 1 FROM session_tombstones WHERE session_id = reviews.session_id) ORDER BY updated_at DESC, id',
       )
       .all()
-      .map(row => reviewSchema.parse(JSON.parse(String(row.document))));
+      .map(row => readReview(row.document));
   }
 
   get(id: string): Review | undefined {
     const row = this.database
       .prepare('SELECT document FROM reviews WHERE id = ?')
       .get(id);
-    return row
-      ? reviewSchema.parse(JSON.parse(String(row.document)))
-      : undefined;
+    return row ? readReview(row.document) : undefined;
   }
 
   forRun(sessionId: string, runId: string): Review | undefined {
@@ -34,9 +38,7 @@ export class ReviewStore {
         'SELECT document FROM reviews WHERE session_id = ? AND run_id = ? ORDER BY version DESC LIMIT 1',
       )
       .get(sessionId, runId);
-    return row
-      ? reviewSchema.parse(JSON.parse(String(row.document)))
-      : undefined;
+    return row ? readReview(row.document) : undefined;
   }
 
   latest(sessionId: string): Review | undefined {
@@ -45,9 +47,7 @@ export class ReviewStore {
         'SELECT document FROM reviews WHERE session_id = ? ORDER BY version DESC LIMIT 1',
       )
       .get(sessionId);
-    return row
-      ? reviewSchema.parse(JSON.parse(String(row.document)))
-      : undefined;
+    return row ? readReview(row.document) : undefined;
   }
 
   byDecision(id: string): Review | undefined {
@@ -56,9 +56,7 @@ export class ReviewStore {
         "SELECT document FROM reviews WHERE json_extract(document, '$.decision.id') = ?",
       )
       .get(id);
-    return row
-      ? reviewSchema.parse(JSON.parse(String(row.document)))
-      : undefined;
+    return row ? readReview(row.document) : undefined;
   }
 
   saveMany(reviews: Review[]): void {
@@ -140,6 +138,7 @@ export class ReviewStore {
     session: Session,
     diff: ReviewDiff,
     classification: Pick<Review, 'reason' | 'route'>,
+    controlReplies?: ControlReplies,
   ): Review {
     const now = new Date().toISOString();
     const dependencies: Review['dependencies'] = [];
@@ -180,13 +179,16 @@ export class ReviewStore {
             message.runId === session.runId && message.author === 'operator',
         )?.body ?? ''
       ).slice(0, 32_000),
-      summary: session.messages
-        .filter(
-          message =>
-            message.runId === session.runId && message.author === 'agent',
-        )
-        .map(message => message.body)
-        .join('\n'),
+      summary: savedResultSummary(
+        session.messages
+          .filter(
+            message =>
+              message.runId === session.runId && message.author === 'agent',
+          )
+          .map(message => message.body)
+          .join('\n'),
+        controlReplies,
+      ),
       ...(classification.reason ? { reason: classification.reason } : {}),
       ...(classification.route ? { route: classification.route } : {}),
       status: classification.reason ? 'pending' : 'done',

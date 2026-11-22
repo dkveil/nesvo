@@ -183,7 +183,10 @@ if (args.length === 1 && args[0] === '--version') {
       if (typeof result.cursor === 'number') lastCursor = result.cursor;
       results.push({ tool: call.tool, success: reply.success, result });
     }
-    const body = JSON.stringify(results);
+    const body =
+      calls.length === 1 && calls[0].fixtureReply === 'receipt'
+        ? JSON.stringify(results[0].result, null, 2)
+        : JSON.stringify(results);
     delta(body);
     complete(body);
   };

@@ -136,7 +136,7 @@ export class WorkflowOrchestrator {
         pullRequest: null,
         plan: null,
         report: null,
-        text: `${definition.provider} · ${definition.model} · ${definition.mode}${definition.worktree ? ' · Git worktree' : ''}\n${basename(directory) || directory}\n${input.prompt.slice(0, 360)}`.slice(
+        text: `${definition.provider} · ${definition.model} · ${definition.mode}${definition.worktree ? ' · Git worktree' : ''}\nFolder · ${basename(directory) || directory}\n${input.prompt.slice(0, 360)}`.slice(
           0,
           1000,
         ),

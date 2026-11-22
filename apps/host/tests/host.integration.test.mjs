@@ -37622,6 +37622,7 @@ test(
           launchCall('unlisted'),
           launchCall('stale'),
           launchCall('declined'),
+          { tool: 'session_children' },
         ]),
     );
     const boot = () =>
@@ -37657,6 +37658,10 @@ test(
       }
     };
     const inbox = async () => (await host.request('list-inbox-items')).items;
+    const reviewFor = async sessionId =>
+      (await host.request('list-reviews')).reviews.find(
+        review => review.sessionId === sessionId,
+      );
     const childSessions = async id =>
       (await host.request('list-sessions')).sessions.filter(
         session => session.parentId === id,
@@ -37681,6 +37686,11 @@ test(
     assert.equal(response.type, 'workflow-run', JSON.stringify(response));
     const parent = response.run;
     const finished = await finishedChild(host, parent.sessionId);
+    const launchReview = await reviewFor(parent.sessionId);
+    assert.equal(
+      launchReview?.summary,
+      'This turn used session controls to start a child workflow and list child sessions.',
+    );
     const [child] = await childSessions(parent.sessionId);
     assert.ok(child, agent(finished).body);
     assert.equal(child.title, 'pinned');
@@ -37692,6 +37702,7 @@ test(
     );
     assert.ok(requested, agent(finished).body);
     assert.equal(requested.status, 'pending');
+    assert.match(requested.presentation.text, /^Folder · project$/m);
     assert.equal((await childSessions(parent.sessionId)).length, 1);
     const childGate = await wait(() => gate(child.workflowRunId));
     const stale = (await inbox()).find(
@@ -37742,16 +37753,39 @@ test(
           ?.run.status === 'passed',
     );
     await host.stop();
+    const saved = new DatabaseSync(join(data, 'nesvo.sqlite'));
+    try {
+      saved
+        .prepare(
+          "UPDATE reviews SET document = json_set(document, '$.summary', ?) WHERE id = ?",
+        )
+        .run(agent(finished).body, launchReview.id);
+      saved
+        .prepare(
+          "UPDATE inbox_items SET document = json_set(document, '$.presentation.text', ?) WHERE id = ?",
+        )
+        .run(
+          requested.presentation.text.replace('Folder · ', ''),
+          requested.id,
+        );
+    } finally {
+      saved.close();
+    }
     host = boot();
+    const restored = await reviewFor(parent.sessionId);
+    assert.equal(restored?.id, launchReview.id);
+    assert.equal(restored?.version, launchReview.version);
+    assert.equal(restored?.summary, launchReview.summary);
     assert.equal((await childSessions(parent.sessionId)).length, 2);
-    assert.equal(
-      (await inbox()).find(item => item.id === requested.id)?.status,
-      'approved',
+    const restoredRequest = (await inbox()).find(
+      item => item.id === requested.id,
     );
+    assert.equal(restoredRequest?.status, 'approved');
+    assert.match(restoredRequest.presentation.text, /^Folder · project$/m);
     await write(
       specPath,
       '---\nworkflow: parent\n---\nfixture:nesvo ' +
-        JSON.stringify([launchCall('pinned')]),
+        JSON.stringify([{ ...launchCall('pinned'), fixtureReply: 'receipt' }]),
     );
     const codex = await start('Codex');
     assert.equal(codex.type, 'workflow-run', JSON.stringify(codex));
@@ -37760,6 +37794,11 @@ test(
     );
     assert.equal(codexChild.title, 'pinned');
     assert.equal(codexChild.provider, 'Codex');
+    await finishedChild(host, codex.run.sessionId);
+    assert.equal(
+      (await reviewFor(codex.run.sessionId))?.summary,
+      'Started a child workflow.',
+    );
     await host.request('stop-workflow-run', { runId: codex.run.id });
   },
 );

@@ -35,6 +35,7 @@ import {
   sessionLifecycle,
   sessionLifecycleLines,
   sessionProjectLabel,
+  ModeIcon,
   ProviderGlyph,
   sessionFilterLabels,
   sessionFilters,
@@ -386,7 +387,13 @@ export function SessionSidebar({
     );
     const metadata = (
       <span className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 shrink truncate" title={directory}>
+        <span
+          className={cn(
+            'min-w-0 shrink truncate',
+            session.mode === 'full-access' && 'min-w-[5ch]',
+          )}
+          title={directory}
+        >
           {directory}
         </span>
         {branchLabel && (
@@ -435,9 +442,15 @@ export function SessionSidebar({
         )}
         <span className="min-w-0 flex-1" />
         {session.mode === 'full-access' && (
-          <span className="shrink-0 font-medium text-warning-foreground">
-            Full access
-          </span>
+          <Hint label="Full access">
+            <span className="shrink-0 text-warning-foreground">
+              <ModeIcon
+                mode="full-access"
+                className="size-3"
+                aria-hidden="true"
+              />
+            </span>
+          </Hint>
         )}
         {indicator.needsYou && (
           <span className="ml-auto shrink-0">{status}</span>
