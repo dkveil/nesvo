@@ -51,7 +51,10 @@ import { ModelPicker } from '@/features/new-thread/model-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/shared/ui/popover';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
 import { ModeSwitch } from '@/features/session-mode/mode-switch';
-import { cycleMode } from '@/features/session-mode/cycle-mode';
+import {
+  cycleMode,
+  isModeCycleShortcut,
+} from '@/features/session-mode/cycle-mode';
 import { mcpChangeLabel } from '@/features/session-mcp/mcp-labels';
 import { resolveProviderEffort } from '@/features/new-thread/reasoning-effort';
 import { entityKey } from '@/shared/lib/host-key';
@@ -425,11 +428,9 @@ export function Conversation({
   const chooseMode = (next: SessionMode | null) => {
     onSelectMode(next === session.mode && next !== 'full-access' ? null : next);
   };
+  const cycleModes = modes.filter(mode => mode !== 'full-access');
   const cycleSessionMode = () => {
-    const next = cycleMode(
-      modes.filter(mode => mode !== 'full-access'),
-      pendingMode ?? session.mode,
-    );
+    const next = cycleMode(cycleModes, pendingMode ?? session.mode);
     chooseMode(next);
     setModeNotice(
       `Permission mode: ${modeLabel(session.provider, next)}${next === session.mode ? '' : ' from the next turn'}`,
@@ -738,15 +739,14 @@ export function Conversation({
                     start: draft.length,
                     end: draft.length,
                   };
-                  if (
-                    event.key === 'Tab' &&
-                    event.shiftKey &&
-                    !event.altKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    if (!modeLockedReason && connected && modes.length > 1) {
+                  if (isModeCycleShortcut(event.nativeEvent)) {
+                    if (
+                      !modeLockedReason &&
+                      connected &&
+                      (cycleModes.length > 1 ||
+                        (cycleModes.length === 1 &&
+                          (pendingMode ?? session.mode) === 'full-access'))
+                    ) {
                       event.preventDefault();
                       cycleSessionMode();
                     }

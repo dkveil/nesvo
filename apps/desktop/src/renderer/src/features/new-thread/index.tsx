@@ -32,6 +32,10 @@ import {
   type TypedSubmission,
 } from '@/features/select-skill';
 import { SelectedSkillChip } from '@/features/select-skill/selected-skill-chip';
+import {
+  cycleMode,
+  isModeCycleShortcut,
+} from '@/features/session-mode/cycle-mode';
 import type { ProviderProfile } from '@nesvo/contracts';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
@@ -286,6 +290,7 @@ export function NewThread({
     readNewSessionDefaults().profileIds[defaultProfileKey(hostId, provider)] ??
     null;
   const providerState = statuses[setup.provider];
+  const modes = providerModes(setup.provider, providerState.status);
   const browserAvailable =
     !piped && !!computer?.capabilities.includes('session-browser');
   const browserReason =
@@ -606,8 +611,21 @@ export function NewThread({
                     onChange={event => setText(event.target.value)}
                     onKeyDown={event => {
                       onSkillKeyDown(event);
+                      if (event.defaultPrevented) return;
                       if (
-                        !event.defaultPrevented &&
+                        providerReady &&
+                        connected &&
+                        modes.length > 1 &&
+                        isModeCycleShortcut(event.nativeEvent)
+                      ) {
+                        event.preventDefault();
+                        onSetupChange({
+                          ...setup,
+                          mode: cycleMode(modes, setup.mode),
+                        });
+                        return;
+                      }
+                      if (
                         event.key === 'Enter' &&
                         !event.shiftKey &&
                         !event.nativeEvent.isComposing
@@ -804,7 +822,7 @@ export function NewThread({
                 <div className="flex-1" />
                 <PermissionPicker
                   provider={setup.provider}
-                  modes={providerModes(setup.provider, providerState.status)}
+                  modes={modes}
                   mode={setup.mode}
                   disabled={pending}
                   onChange={mode => onSetupChange({ ...setup, mode })}

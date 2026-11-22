@@ -3188,6 +3188,22 @@ async function smokeDesktop() {
   await modelChip.press('Escape');
   await modelHint.waitFor({ state: 'hidden' });
   assert.equal(await newThread.locator('[data-session-mcp]').count(), 0);
+  const draftEditor = newThread.getByRole('textbox', { name: 'Message' });
+  const draftPermissions = newThread.getByRole('button', {
+    name: 'Permissions',
+    exact: true,
+  });
+  const draftModes = (
+    await page.evaluate(() => window.nesvo.claudeStatus())
+  ).modes.filter(mode => mode !== 'full-access');
+  if (draftModes.includes('accept-edits')) {
+    await draftEditor.press('Shift+Tab');
+    await waitForFocus(draftEditor);
+    assert.equal((await draftPermissions.textContent()).trim(), 'Accept edits');
+    for (let step = 1; step < draftModes.length; step += 1)
+      await page.keyboard.press('Shift+Tab');
+    assert.equal((await draftPermissions.textContent()).trim(), 'Plan');
+  }
   await screenshot('-new-session');
   await startThread({ title: 'Prototype analysis' });
   await page
