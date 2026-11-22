@@ -155,3 +155,7 @@ The coordinator records its pending wait and worker identities. After a desktop 
 ## D91: Orchestrator workflows P1
 
 Damian approved the package on November 22, 2026. Workflow authors can launch approved child workflows through session control, with Inbox review for undeclared or changed definitions. The package also covers item-specific child mappings, a run-tree session limit, action-specific gates, parallel child checks joined before a decision, explicit child PR output and the graph editor's author permission picker. See [Workflows](workflows.md#starting-workflows-from-an-orchestrator) for the operating contract and keep delivery on `t3/orchestrator-p1` for owner review.
+
+## D92: Desktop composer parity
+
+D92 approves composer interruption, command and history search shortcuts, first-message attachments and workspace file references, provider-specific follow-up delivery, and the shared /clear, /model and /compact commands. Desktop evidence uses isolated profiles, screenshots and separate native provider results.
