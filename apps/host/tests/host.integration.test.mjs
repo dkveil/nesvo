@@ -17213,8 +17213,12 @@ test(
         `.agents/workflows/${kind}/${name}.md`,
         `---\nname: ${name}\n${fields}\n---\n${body}\n`,
       );
-    const workflow = (name, steps) =>
-      definition('workflows', name, `steps: ${JSON.stringify(steps)}`);
+    const workflow = (name, steps, fields = '') =>
+      definition(
+        'workflows',
+        name,
+        `steps: ${JSON.stringify(steps)}\n${fields}`,
+      );
     const step = (name, type, fields, body) =>
       definition(
         'steps',
@@ -17262,7 +17266,46 @@ test(
       `on_fail: fix\nsession: ${session('nested', '{{ steps.prepare.outputs.stage }}', true)}`,
       '{{ steps.prepare.outputs.task }}',
     );
-    await workflow('single', ['prepare', 'worker']);
+    const pr = 'https://github.com/example/workflow-fixture/pull/104';
+    const gh = join(root, 'github-fixture.mjs');
+    const prHead = join(root, 'pull-request-head.txt');
+    await writeFile(
+      gh,
+      [
+        "import assert from 'node:assert/strict';",
+        "import { execFileSync } from 'node:child_process';",
+        "import { readFileSync, writeFileSync } from 'node:fs';",
+        `const headFile = ${JSON.stringify(prHead)};`,
+        `const url = ${JSON.stringify(pr)};`,
+        'const args = process.argv.slice(2);',
+        "if (args[0] === 'repo') {",
+        "  assert.deepEqual(args, ['repo', 'view', 'example/workflow-fixture', '--json', 'nameWithOwner']);",
+        "  console.log(JSON.stringify({ nameWithOwner: 'example/workflow-fixture' }));",
+        "} else if (args[1] === 'create') {",
+        "  assert.deepEqual(args, ['pr', 'create']);",
+        "  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();",
+        '  writeFileSync(headFile, head);',
+        '  console.log(JSON.stringify({ pr: url }));',
+        '} else {',
+        "  assert.deepEqual(args, ['pr', 'view', url, '--json', 'url,headRefOid,statusCheckRollup']);",
+        "  console.log(JSON.stringify({ url, headRefOid: readFileSync(headFile, 'utf8'), statusCheckRollup: [{ __typename: 'CheckRun', name: 'fixture-ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] }));",
+        '}',
+      ].join('\n'),
+    );
+    await step('open-pr', 'action', '', `node "${gh}" pr create`);
+    await workflow('worker-with-pr', ['verify', 'open-pr']);
+    await step(
+      'grandchild',
+      'session',
+      `session: ${session('worker-with-pr', 'Verification')}`,
+      'fixture:context',
+    );
+    await step('ci', 'wait-ci', 'pr: steps.worker.outputs.pr', '');
+    await workflow(
+      'single',
+      ['prepare', 'worker', 'ci'],
+      'max_child_sessions: 2',
+    );
     const policy = (maxParallel, softLimit) =>
       JSON.stringify({
         max_parallel: maxParallel,
@@ -17293,6 +17336,54 @@ test(
       await workflow(name, [name]);
     };
     await fanOut('batch', 2, 1);
+    await step(
+      'parallel-reviews',
+      'fan-out',
+      [
+        'timeout: 30s',
+        `session: ${JSON.stringify({ ...JSON.parse(session('worker-gates', '{{ item.id }}')), model: '{{ item.model }}', effort: '{{ item.effort }}', repository: '{{ item.repo }}', directory: '{{ item.folder }}' })}`,
+        'items: { kind: inline, values: [{ id: report, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: next, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: refused, model: haiku, effort: low, folder: ., repo: example/untracked }] }',
+        `policy: ${policy(2)}`,
+      ].join('\n'),
+      'fixture:context',
+    );
+    await step(
+      'background-check',
+      'session',
+      `session: ${session('worker-gates', 'Background regression')}`,
+      'fixture:context',
+    );
+    await step(
+      'main-check',
+      'action',
+      '',
+      cmd('sleep 1', 'ping -n 2 127.0.0.1 > nul'),
+    );
+    await step(
+      'approve-release',
+      'human',
+      'join: reached',
+      'Review each branch.',
+    );
+    await step(
+      'publish',
+      'action',
+      'effect: external\nrequires_gates: [approve-release]',
+      cmd('echo published', 'echo published'),
+    );
+    await step('approve-next', 'human', '', 'Review the next action.');
+    await workflow(
+      'parallel-tree',
+      [
+        'main-check',
+        'background-check',
+        'parallel-reviews',
+        'approve-release',
+        'publish',
+        'approve-next',
+      ],
+      'max_child_sessions: 1\nedges: [main-check -> approve-release, background-check -> approve-release, parallel-reviews -> approve-release, approve-release -> publish, publish -> approve-next]',
+    );
     await fanOut('restart', 1);
     await step(
       'empty-batch',
@@ -17320,6 +17411,7 @@ test(
       'restart',
       'review-restart',
       'empty-batch',
+      'parallel-tree',
     ])
       await write(
         `${name}.md`,
@@ -17340,6 +17432,12 @@ test(
     await git('init', '-q');
     await git('add', '.');
     await git('commit', '-qm', 'Workflow fixtures');
+    await git(
+      'remote',
+      'add',
+      'origin',
+      'https://github.com/example/workflow-fixture.git',
+    );
     const setResources = (freeRamMb, remainingPercent) =>
       writeFile(resources, JSON.stringify({ freeRamMb, remainingPercent }));
     const boot = () => {
@@ -17348,6 +17446,7 @@ test(
         NESVO_WORKFLOWS_HOME: join(root, 'empty-home'),
         NESVO_TEST_WORKFLOW_RESOURCES: resources,
         NESVO_FIXTURE_CHATTY_MS: '30000',
+        NESVO_GH_EXECUTABLE: gh,
       });
       hosts.push(instance);
       return instance;
@@ -17398,10 +17497,101 @@ test(
         session => session.parentId === parent.sessionId,
       );
 
+    await writeFile(join(directory, 'usage-control.json'), '{}');
+    const tracked = await host.request('add-tracked-repository', {
+      repository: 'example/workflow-fixture',
+      directory: project,
+    });
+    assert.equal(
+      tracked.repositories?.[0]?.directory,
+      project,
+      JSON.stringify(tracked),
+    );
+    await setResources(8192, 100);
+    const treeResponse = await host.request('start-workflow-task', {
+      directory: project,
+      specPath: 'parallel-tree.md',
+      workflowName: 'parallel-tree',
+      provider: 'Claude Code',
+      model: 'default',
+      mode: 'read-only',
+      isolation: 'none',
+      gateProvider: 'Claude Code',
+      gateModel: 'default',
+    });
+    assert.equal(
+      treeResponse.type,
+      'workflow-run',
+      JSON.stringify(treeResponse),
+    );
+    const tree = treeResponse.run;
+    const joined = await wait(
+      tree,
+      current => current.run.status === 'awaiting-human' && current,
+    );
+    const main = joined.steps.find(step => step.name === 'main-check');
+    const reviews = joined.steps.find(step => step.name === 'parallel-reviews');
+    const background = joined.steps.find(
+      step => step.name === 'background-check',
+    );
+    const approval = joined.steps.find(step => step.name === 'approve-release');
+    assert.equal(reviews.result.outputs.passed, '2');
+    assert.match(reviews.result.items[2].report.summary, /tracked repository/);
+    assert.equal(background.state, 'passed');
+    assert.ok(reviews.startedAt <= main.result.finishedAt);
+    assert.ok(
+      approval.startedAt >= reviews.result.finishedAt &&
+        approval.startedAt >= background.result.finishedAt,
+    );
+    const children = await sessions(tree);
+    assert.equal(
+      children.filter(
+        child => child.model === 'haiku' && child.effort === 'low',
+      ).length,
+      2,
+    );
+    const lives = await Promise.all(
+      children.map(child => detail(child.workflowRunId)),
+    );
+    lives.sort((a, b) => a.run.createdAt.localeCompare(b.run.createdAt));
+    assert.ok(lives[0].run.createdAt <= main.result.finishedAt);
+    for (let index = 1; index < lives.length; index++)
+      assert.ok(lives[index].run.createdAt >= lives[index - 1].run.finishedAt);
+    assert.equal(
+      (
+        await host.request('decide-workflow-gate', {
+          runId: tree.id,
+          stepId: approval.id,
+          reviewId: approval.reviewId,
+          version: approval.reviewVersion,
+          decisionId: randomUUID(),
+          decision: 'accept',
+        })
+      ).type,
+      'workflow-run',
+    );
+    await wait(
+      tree,
+      current =>
+        current.steps.find(step => step.name === 'approve-next')?.state ===
+        'awaiting-human',
+    );
+    assert.equal(
+      (await detail(tree.id)).steps.find(step => step.name === 'publish').state,
+      'done',
+    );
+    await host.request('stop-workflow-run', { runId: tree.id });
     const single = await start('single');
     const passed = await wait(
       single,
       current => current.run.status === 'passed' && current,
+    );
+    const prStep = passed.steps.find(step => step.name === 'worker');
+    assert.equal(prStep.result.outputs.pr, pr);
+    assert.equal(prStep.result.items[0].report.pr, pr);
+    assert.equal(
+      passed.steps.find(step => step.name === 'ci').result.outputs.head_sha,
+      (await git('rev-parse', 'HEAD')).stdout.trim(),
     );
     const worker = (await sessions(single))[0];
     assert.equal(worker.title, 'W5');
@@ -17410,7 +17600,7 @@ test(
     assert.equal(worker.messages[0].body, 'fixture:context');
     const verification = await sessions({ sessionId: worker.id });
     assert.equal(verification.length, 1);
-    const item = passed.steps.at(-1).result.items[0];
+    const item = prStep.result.items[0];
     assert.equal(item.sessionId, worker.id);
     assert.equal(item.report.status, 'passed');
     assert.equal(item.report.summary, 'Fixture context reply.');
@@ -37372,5 +37562,204 @@ test(
     await stat(join(directory, 'codex-reloaded'));
     const signedOut = await inspect(codex, action('logout'), true);
     assert.equal(status(signedOut, 'fixture-oauth'), 'needs-authorization');
+  },
+);
+
+test(
+  'workflow authors start pinned children or request an exact Inbox decision',
+  { timeout: 90_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-orchestrator-p1-')),
+    );
+    const project = join(root, 'project');
+    const data = join(root, 'data');
+    let host;
+    t.after(async () => {
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 150,
+      });
+    });
+    const write = async (path, text) => {
+      const target = join(project, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, text);
+    };
+    const workflow = (name, steps, extra = '') =>
+      write(
+        '.agents/workflows/workflows/' + name + '.md',
+        '---\nname: ' + name + '\nsteps: [' + steps + ']\n' + extra + '---\n',
+      );
+    await write(
+      '.agents/workflows/steps/approve.md',
+      '---\nname: approve\ntype: human\nphase: pre-done\n---\nApprove the fixture.\n',
+    );
+    await workflow(
+      'parent',
+      'approve',
+      'launches: [pinned, changed]\nmax_child_sessions: 3\n',
+    );
+    await workflow('pinned', 'approve');
+    await workflow('changed', 'approve');
+    await workflow('unlisted', 'approve');
+    await workflow('stale', 'approve');
+    await workflow('declined', 'approve');
+    const specPath = '.agents/tasks/parent.md';
+    const input = workflow => ({ workflow, prompt: 'fixture:context' });
+    const launchCall = workflow => ({
+      tool: 'session_start_workflow',
+      arguments: input(workflow),
+    });
+    await write(
+      specPath,
+      '---\nworkflow: parent\n---\nfixture:nesvo ' +
+        JSON.stringify([
+          launchCall('pinned'),
+          launchCall('unlisted'),
+          launchCall('stale'),
+          launchCall('declined'),
+        ]),
+    );
+    const boot = () =>
+      launch(data, join(root, 'pid.json'), {
+        NESVO_WORKFLOWS_HOME: join(root, 'global'),
+      });
+    host = boot();
+    const initial = await host.request('read-session-control-policy');
+    const enabled = await host.request('save-session-control-policy', {
+      ...initial.policy,
+      enabled: true,
+    });
+    assert.equal(enabled.policy?.enabled, true, JSON.stringify(enabled));
+    const start = provider =>
+      host.request('start-workflow-task', {
+        specPath,
+        directory: project,
+        workflowName: 'parent',
+        provider,
+        model: 'default',
+        mode: 'read-only',
+        isolation: 'none',
+        gateProvider: 'Claude Code',
+        gateModel: 'default',
+      });
+    const wait = async check => {
+      const deadline = Date.now() + 18_000;
+      for (;;) {
+        const result = await check();
+        if (result) return result;
+        assert.ok(Date.now() < deadline, host.error());
+        await delay(100);
+      }
+    };
+    const inbox = async () => (await host.request('list-inbox-items')).items;
+    const childSessions = async id =>
+      (await host.request('list-sessions')).sessions.filter(
+        session => session.parentId === id,
+      );
+    const gate = async runId => {
+      const detail = (await host.request('get-workflow-run', { runId })).detail;
+      return detail?.run.status === 'awaiting-human' && detail.steps[0];
+    };
+    const settleGate = async (runId, step) => {
+      const reply = await host.request('decide-workflow-gate', {
+        runId,
+        stepId: step.id,
+        reviewId: step.reviewId,
+        version: step.reviewVersion,
+        decisionId: randomUUID(),
+        decision: 'accept',
+      });
+      assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
+      return reply;
+    };
+    const response = await start('Claude Code');
+    assert.equal(response.type, 'workflow-run', JSON.stringify(response));
+    const parent = response.run;
+    const finished = await finishedChild(host, parent.sessionId);
+    const [child] = await childSessions(parent.sessionId);
+    assert.ok(child, agent(finished).body);
+    assert.equal(child.title, 'pinned');
+    const requested = (await inbox()).find(
+      item =>
+        item.binding === 'workflow-launch' &&
+        item.sessionId === parent.sessionId &&
+        item.subject === 'Start child workflow unlisted',
+    );
+    assert.ok(requested, agent(finished).body);
+    assert.equal(requested.status, 'pending');
+    assert.equal((await childSessions(parent.sessionId)).length, 1);
+    const childGate = await wait(() => gate(child.workflowRunId));
+    const stale = (await inbox()).find(
+      item => item.subject === 'Start child workflow stale',
+    );
+    const declined = (await inbox()).find(
+      item => item.subject === 'Start child workflow declined',
+    );
+    assert.ok(stale && declined, agent(finished).body);
+    await workflow('stale', 'approve', 'description: Changed while waiting\n');
+    const refused = await host.request('decide-inbox-item', {
+      itemId: stale.id,
+      decision: 'approve',
+    });
+    assert.equal(refused.item?.status, 'interrupted');
+    assert.match(refused.item.outcome, /definition changed/);
+    assert.equal(
+      (
+        await host.request('decide-inbox-item', {
+          itemId: declined.id,
+          decision: 'decline',
+        })
+      ).item?.status,
+      'declined',
+    );
+    const approved = await host.request('decide-inbox-item', {
+      itemId: requested.id,
+      decision: 'approve',
+    });
+    assert.equal(approved.item?.status, 'approved', JSON.stringify(approved));
+    const retried = await host.request('decide-inbox-item', {
+      itemId: requested.id,
+      decision: 'approve',
+    });
+    assert.deepEqual(retried.item, approved.item);
+    const children = await childSessions(parent.sessionId);
+    assert.equal(children.length, 2);
+    assert.equal(children.find(item => item.title === 'pinned').id, child.id);
+    const unlisted = children.find(item => item.title === 'unlisted');
+    assert.ok(unlisted);
+    const approvedGate = await wait(() => gate(unlisted.workflowRunId));
+    await settleGate(child.workflowRunId, childGate);
+    await settleGate(unlisted.workflowRunId, approvedGate);
+    await settleGate(parent.id, await wait(() => gate(parent.id)));
+    await wait(
+      async () =>
+        (await host.request('get-workflow-run', { runId: parent.id })).detail
+          ?.run.status === 'passed',
+    );
+    await host.stop();
+    host = boot();
+    assert.equal((await childSessions(parent.sessionId)).length, 2);
+    assert.equal(
+      (await inbox()).find(item => item.id === requested.id)?.status,
+      'approved',
+    );
+    await write(
+      specPath,
+      '---\nworkflow: parent\n---\nfixture:nesvo ' +
+        JSON.stringify([launchCall('pinned')]),
+    );
+    const codex = await start('Codex');
+    assert.equal(codex.type, 'workflow-run', JSON.stringify(codex));
+    const codexChild = await wait(
+      async () => (await childSessions(codex.run.sessionId))[0],
+    );
+    assert.equal(codexChild.title, 'pinned');
+    assert.equal(codexChild.provider, 'Codex');
+    await host.request('stop-workflow-run', { runId: codex.run.id });
   },
 );

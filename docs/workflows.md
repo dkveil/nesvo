@@ -142,6 +142,8 @@ A `wait-ci` step polls on the session host using the installed `gh` CLI. The bod
 
 Outputs are `status` (`success`, `failure` or `timeout`), `failing_checks` (newline-separated names), and `head_sha` when known. Failure and timeout follow the same routing and retry rules as other failed checks.
 
+To check a PR from a child, set `pr: steps.<child-step>.outputs.pr`. A child report exports `pr` from its linked pull request or a single explicit `pr` output from its steps, including a nested `session` step. A report with conflicting PRs has no `pr` output. The wait resolves the reference on the host and records the observed head for every later poll.
+
 ### Repeating a sequence
 
 An `until` step follows the steps it repeats. Set `repeat` to their names in order, `condition` to a string comparison and `max_iterations` to a number from 1 to 20. The following step checks the output of a `read-status` step of type `action`.
@@ -169,6 +171,14 @@ Set `probe` to `all` (default), `secrets`, `personal-data`, `test-integrity` or 
 
 Connect the probe to an agent in the graph. The next downstream agent sees the upstream findings and must justify each one or identify the fix required. Separate phases can also pass findings forward. The agent remains read-only and can report a required correction, which fails its step. The probe itself passes even when it reports findings. View the findings on the probe result and the assessments in the agent result. For large sets the agent also receives a grouped item for the overflow. Probe-review turns send masked context and display the reviewed findings and sanitized assessments in the workflow result.
 
+### Starting workflows from an orchestrator
+
+Enable Session control on the computer, then explicitly start a workflow task. Give its author a task spec that calls `session_start_workflow` with `workflow` and `prompt` and optionally `title` or `worktree`. Both Claude Code and Codex use this contract. An ordinary child session still starts through `session_create` in an eligible coordinator session.
+
+Add the child workflow names to the parent workflow frontmatter, for example `launches: [review-change, check-regression]`. The host pins the definitions available at task start. The parent and child fingerprints must still match for direct launch. If the workflow is undeclared or a fingerprint changed, the tool returns the pending Inbox request ID. Approval applies to that exact child definition and task on the requesting computer. A subsequent definition change requires a fresh request. Declining settles the request. The child retains its own workflow checks and gates. The host keeps the launch receipt and does not replay launches or approvals on restart.
+
+A tool-launched child uses the parent provider and model and the child workflow's declared mode, defaulting to read-only. The computer's session control policy limits the provider, model, mode and worktree. Writable children require an enabled worktree. To start with a different provider or in another checkout, use a `session` or `fan-out` mapping in the workflow definition.
+
 ### Running a child workflow
 
 A `session` step starts a child of the run's session and waits for its workflow. The `session` mapping names the `workflow`, `provider`, `model`, `mode` and `title`. Set `effort` when you want a provider-specific effort. Set `directory` to an absolute path or a path relative to the parent run folder. The default is the parent run folder. With `worktree: true`, the host creates a session worktree from that checkout and uses its configured worktree recipe and existing approval flow.
@@ -194,6 +204,10 @@ The run lists queued items and the reason they are waiting. Items start as capac
 The step timeout includes queued time and time while the host is down. Stop on the parent run stops its children and clears the queue. On restart, a running step reconnects to recorded children, keeps completed reports, and marks items that never started as interrupted. An interrupted provider turn stays interrupted. A child already waiting for human input can still receive that decision. Child steps have no automatic retries.
 
 An empty list, including a Markdown table with headers and no rows, passes without starting children. The step publishes `total: "0"`, `passed: "0"` and `items: "[]"` and follows its success edges.
+
+In a child mapping, model, effort, directory and repository may use `{{ item.* }}`. For example, set `model: "{{ item.model }}"`, `effort: "{{ item.effort }}"` and `repository: "{{ item.repo }}"`. The host validates the expanded values and resolves `repository` against the computer's tracked repositories. The entry needs a local Git checkout that still matches its remote. Use `directory` to choose a subfolder inside that checkout or the run folder. Provider and mode are fixed by the declaration.
+
+The root workflow may declare `max_child_sessions: 3` to limit its active child runs across all branches and depths. Each fan-out also applies its own `max_parallel`. Active ancestor children occupy slots while they wait for descendants, so size the tree limit for its nesting and parallel branches.
 
 #### Example orchestrator
 
@@ -309,6 +323,22 @@ edges:
 
 Use `join: reached` on `results` to omit routes disabled by a false condition. It waits for all active inputs and requires at least one. A failed active input still has to satisfy its outcome. A missing condition input needs attention. Use `required: true` to require a step to pass even on conditional graphs. Human and CI gates are required on these graphs.
 
+### Parallel checks before a decision
+
+Use independent graph roots in the same phase. In this example `main-check` can run while `background-reviews` fans out to independent read-only child workflows with `max_parallel: 3`. The human step starts after both succeed.
+
+```yaml
+steps: [main-check, background-reviews, approve-release]
+max_child_sessions: 3
+edges:
+  - main-check -> approve-release
+  - background-reviews -> approve-release
+```
+
+For conditional review branches, use `join: reached` on the shared step. It waits for every reached branch. Use an all-join when every branch must pass.
+
+An external command or action can name its own upstream gates with `requires_gates: [approve-release, wait-release-ci]` in the step file. The list must include a human gate. The host verifies the current passing results before starting the action. Human gates in this list require an operator decision, including approval of the full selection in a file gate. Graphs without a named list retain their existing gate rules.
+
 ### Light and full lanes
 
 Declare both lanes to classify a plan before implementation. Name one optional pre-done agent review for the light lane. Common checks remain required, and successors of the deep review use a reached join with a common input.
@@ -319,7 +349,7 @@ lanes:
   full: {}
 ```
 
-The Run menu lets you choose full in advance. The host also chooses full when a plan is uncertain or a saved diff is incomplete, touches protected files or exceeds the light limits. Full remains in effect after corrections. The run inspector shows the effective lane and its reason.
+The Run menu shows the author provider's reported permission modes. It defaults to the workflow's `mode`, the current session mode when applicable, or read-only. Full access requires the computer's switch and a separate confirmation for the prepared task session. The Run menu also lets you choose the full lane in advance. The host also chooses full when a plan is uncertain or a saved diff is incomplete, touches protected files or exceeds the light limits. Full remains in effect after corrections. The run inspector shows the effective lane and its reason.
 
 ## Validation in plain words
 

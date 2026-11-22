@@ -1455,7 +1455,11 @@ if (args.length === 1 && args[0] === '--version') {
         unlinkSync(join(thread.cwd, 'deleted.txt'));
         complete('Codex fixture initial files.');
       } else if (command.startsWith('fixture:nesvo ')) {
-        const calls = JSON.parse(command.slice('fixture:nesvo '.length));
+        const calls = JSON.parse(
+          command
+            .slice('fixture:nesvo '.length)
+            .split('\n\nImplement the task as planned.')[0],
+        );
         void runControl(Array.isArray(calls) ? calls : [calls]);
       } else if (/^fixture:delegate(?:-|$)/.test(command)) {
         const variant = command.slice('fixture:delegate-'.length) || 'default';

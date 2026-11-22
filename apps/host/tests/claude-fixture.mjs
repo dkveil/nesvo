@@ -663,13 +663,14 @@ if (args.length === 1 && args[0] === '--version') {
       const coordinates =
         permissionMode === 'plan' &&
         !presentsPlan &&
-        controlTools.includes('session_create');
+        (controlTools.includes('session_create') ||
+          controlTools.includes('session_start_workflow'));
       assert.equal(!!systemPrompt, coordinates);
       if (coordinates) {
         assert.match(systemPrompt, /Plan mode keeps the workspace read-only/);
         assert.match(
           systemPrompt,
-          /including creating allowed children in Plan mode/,
+          /including starting allowed child sessions and workflows in Plan mode/,
         );
       }
       if (process.env.NESVO_FIXTURE_CONTROL_LOG)
@@ -1916,7 +1917,11 @@ if (args.length === 1 && args[0] === '--version') {
       'Renamed the automation.',
     );
   } else if (command.startsWith('fixture:nesvo ')) {
-    const parsed = JSON.parse(command.slice('fixture:nesvo '.length));
+    const parsed = JSON.parse(
+      command
+        .slice('fixture:nesvo '.length)
+        .split('\n\nImplement the task as planned.')[0],
+    );
     const calls = Array.isArray(parsed) ? parsed : [parsed];
     const results = [];
     let lastCursor = 0;
