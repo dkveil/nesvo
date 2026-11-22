@@ -143,19 +143,25 @@ export const expandReferences = (
   text: string,
   items: FileReference[],
   leading: number,
+  format: 'message' | 'title' = 'message',
 ) => {
-  const placements = items
+  const references = items
     .map(item => ({
       offset: Math.max(0, Math.min(text.length, item.offset - leading)),
-      label: ` @${JSON.stringify(item.path)} `,
+      path: item.path,
     }))
     .sort((a, b) => a.offset - b.offset);
   let result = '';
   let position = 0;
-  for (const { offset, label } of placements) {
-    result += text.slice(position, offset) + label;
+  const placements = references.map(({ offset, path }) => {
+    result += text.slice(position, offset);
+    const start = result.length;
+    if (result && !/\s$/.test(result)) result += ' ';
+    result += `@${format === 'message' && path.includes(' ') ? JSON.stringify(path) : path}`;
+    if (offset < text.length && !/\s/.test(text.charAt(offset))) result += ' ';
     position = offset;
-  }
+    return { offset, length: result.length - start };
+  });
   result += text.slice(position);
   const trim = result.length - result.trimStart().length;
   const rendered = result.trim();
@@ -170,10 +176,7 @@ export const expandReferences = (
             trim +
             placements
               .filter(placement => placement.offset <= offset)
-              .reduce(
-                (length, placement) => length + placement.label.length,
-                0,
-              ),
+              .reduce((length, placement) => length + placement.length, 0),
         ),
       ),
   };

@@ -28,7 +28,7 @@ The slash menu groups local actions with the available skills. /clear creates a 
 
 Enter during a turn uses the provider?s supported delivery. On a steerable turn, Enter sends to the recorded native turn and Tab adds a queued follow-up. Other active turns queue on Enter. Messages with next-turn settings or extra context use the queue. The history identifies accepted steering, and held messages stay held until the operator releases them. Reconnection restores state without repeating a send.
 
-Typing @ in either composer opens a bounded fuzzy lookup on the selected computer. The host verifies the draft folder or resolves the existing session workspace and excludes private entries and symbolic links. Selection adds a removable file reference chip. Ready attachments and file chips stay with the desktop draft. The sent message includes the relative path at the chip position, so the provider can read it under the session?s existing permissions.
+Typing @ in either composer opens a bounded fuzzy lookup on the selected computer. The host verifies the draft folder or resolves the existing session workspace and excludes private entries and symbolic links. Selection adds a removable file reference chip. Ready attachments and file chips stay with the desktop draft. The sent message includes the relative path at the chip position, for example `@README.md` or `@"guide notes.md"`. The provider can read the file under the session's existing permissions. Titles derived from the first message display the plain path after `@`.
 
 ## New thread
 

@@ -268,9 +268,12 @@ export function NewThread({
               : undefined,
         }),
   });
-  const previewTitle = text.trim()
-    ? deriveThreadTitle(text.trim())
-    : 'New session';
+  const previewTitle =
+    text.trim() || references.items.length
+      ? deriveThreadTitle(
+          expandReferences(text, references.items, 0, 'title').text,
+        )
+      : 'New session';
   useEffect(() => {
     if (!customWorktrees || !useWorktree || attached) return;
     let current = true;
@@ -557,6 +560,9 @@ export function NewThread({
         throw new Error(
           'Shorten the message or remove file references before sending.',
         );
+      const title = deriveThreadTitle(
+        expandReferences(message, mentions, 0, 'title').text,
+      );
       const files = placeInText(
         attachments.items.flatMap(item =>
           item.attachment
@@ -577,7 +583,7 @@ export function NewThread({
           {
             action: 'effective',
             directory: setup.directory,
-            title: deriveThreadTitle(expanded),
+            title,
             branch: isolated.branch,
             fields: isolated.task,
           },
@@ -597,7 +603,7 @@ export function NewThread({
       const start = () =>
         onStart(
           {
-            title: deriveThreadTitle(expanded),
+            title,
             provider: setup.provider,
             ...(setup.profileId ? { profileId: setup.profileId } : {}),
             model,
