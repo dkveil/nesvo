@@ -13,9 +13,20 @@ export const listWorkspaceDirectorySchema = z.strictObject({
   sessionId: z.uuid(),
   path: z.string().max(4096),
 });
-export const searchWorkspaceFilesSchema = listWorkspaceDirectorySchema.extend({
-  query: z.string().trim().min(1).max(100),
-});
+const fuzzyQuery = z.string().trim().max(100);
+export const searchWorkspaceFilesSchema = z.union([
+  listWorkspaceDirectorySchema.extend({ query: fuzzyQuery.min(1) }),
+  listWorkspaceDirectorySchema.extend({
+    query: fuzzyQuery,
+    fuzzy: z.literal(true),
+  }),
+  z.strictObject({
+    directory: z.string().trim().min(1).max(4096),
+    path: z.literal(''),
+    query: fuzzyQuery,
+    fuzzy: z.literal(true),
+  }),
+]);
 export const readWorkspaceFileSchema = listWorkspaceDirectorySchema.extend({
   path: z.string().min(1).max(4096),
 });
@@ -33,7 +44,7 @@ export const workspaceDirectorySchema = z.strictObject({
   detail: z.string().nullable(),
 });
 export const workspaceSearchSchema = z.strictObject({
-  sessionId: z.uuid(),
+  sessionId: z.uuid().nullable(),
   path: z.string().max(4096),
   query: z.string(),
   matches: z.array(workspaceEntrySchema).max(workspaceLimits.matches),

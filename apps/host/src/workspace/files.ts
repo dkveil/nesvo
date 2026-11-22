@@ -12,6 +12,7 @@ import {
   type WorkspaceFile,
   type WorkspaceSearch,
 } from '@nesvo/contracts';
+import { resolveFolder } from './folder';
 
 const excludedNames = new Set([
   '.git',
@@ -94,6 +95,30 @@ function samePath(left: string, right: string): boolean {
   return process.platform === 'win32'
     ? left.toLowerCase() === right.toLowerCase()
     : left === right;
+}
+
+function subsequenceDistance(text: string, query: string): number {
+  let position = 0;
+  let first = -1;
+  for (const character of query) {
+    const index = text.indexOf(character, position);
+    if (index < 0) return Infinity;
+    if (first < 0) first = index;
+    position = index + 1;
+  }
+  return position - query.length + first;
+}
+
+function fileMatch(name: string, path: string, query: string): number {
+  if (!query) return 0;
+  const filename = name.toLowerCase();
+  if (filename === query) return 0;
+  if (filename.startsWith(query)) return 1;
+  if (filename.includes(query)) return 2;
+  if (path.includes(query)) return 3;
+  const distance = subsequenceDistance(filename, query);
+  if (Number.isFinite(distance)) return 4 + distance / (distance + 1);
+  return 5 + subsequenceDistance(path, query);
 }
 
 function inside(root: string, path: string): boolean {
@@ -293,10 +318,20 @@ export class WorkspaceFiles {
     input: SearchWorkspaceFilesInput,
     signal?: AbortSignal,
   ): Promise<WorkspaceSearch> {
-    const root = this.root(input.sessionId);
+    const sessionId = 'sessionId' in input ? input.sessionId : null;
+    const root =
+      'directory' in input
+        ? await resolveFolder(input.directory, signal)
+        : this.root(input.sessionId);
+    if (!sessionId && root.split(sep).some(excluded))
+      throw new WorkspaceError(
+        'invalid-request',
+        'Choose a project folder outside private or generated directories.',
+      );
     const path = pathParts(input.path).join('/');
-    const query = input.query.toLowerCase();
-    const matches: WorkspaceEntry[] = [];
+    const query = input.query.toLowerCase().replaceAll('\\', '/');
+    const fuzzy = 'fuzzy' in input;
+    const matches: { entry: WorkspaceEntry; score: number }[] = [];
     let truncated = false;
     let detail = policyDetail;
     let visited = 0;
@@ -309,7 +344,7 @@ export class WorkspaceFiles {
           if (
             depth > workspaceLimits.depth ||
             visited >= workspaceLimits.visited ||
-            matches.length >= workspaceLimits.matches
+            (!fuzzy && matches.length >= workspaceLimits.matches)
           ) {
             truncated = true;
             if (depth > workspaceLimits.depth) continue;
@@ -330,7 +365,7 @@ export class WorkspaceFiles {
               if (!entry) break;
               if (
                 ++visited > workspaceLimits.visited ||
-                matches.length >= workspaceLimits.matches
+                (!fuzzy && matches.length >= workspaceLimits.matches)
               ) {
                 truncated = true;
                 break;
@@ -339,8 +374,13 @@ export class WorkspaceFiles {
               const childPath = relativePath
                 ? `${relativePath}/${entry.name}`
                 : entry.name;
-              if (entry.isFile() && !childPath.toLowerCase().includes(query))
-                continue;
+              const lower = childPath.toLowerCase();
+              const score = fuzzy
+                ? fileMatch(entry.name, lower, query)
+                : lower.includes(query)
+                  ? 0
+                  : Infinity;
+              if (entry.isFile() && !Number.isFinite(score)) continue;
               let child;
               try {
                 child = await target(root, childPath, check);
@@ -349,17 +389,15 @@ export class WorkspaceFiles {
                 truncated = true;
                 continue;
               }
-              if (
-                child.stat.isFile() &&
-                childPath.toLowerCase().includes(query)
-              )
+              if (child.stat.isFile() && Number.isFinite(score))
                 matches.push({
-                  name: entry.name,
-                  path: child.relativePath,
-                  kind: child.stat.isDirectory() ? 'directory' : 'file',
-                  size: child.stat.isDirectory()
-                    ? null
-                    : Number(child.stat.size),
+                  score,
+                  entry: {
+                    name: entry.name,
+                    path: child.relativePath,
+                    kind: 'file',
+                    size: Number(child.stat.size),
+                  },
                 });
               if (child.stat.isDirectory())
                 queue.push({
@@ -377,13 +415,24 @@ export class WorkspaceFiles {
       truncated = true;
       detail = `${error.message} ${policyDetail}`;
     }
+    if (matches.length > workspaceLimits.matches) truncated = true;
     if (truncated && detail === policyDetail)
       detail = `Search results are incomplete because a limit was reached or a path changed. ${policyDetail}`;
     return {
-      sessionId: input.sessionId,
+      sessionId,
       path,
       query: input.query,
-      matches: order(matches),
+      matches: fuzzy
+        ? matches
+            .sort(
+              (a, b) =>
+                a.score - b.score ||
+                a.entry.path.length - b.entry.path.length ||
+                a.entry.path.localeCompare(b.entry.path),
+            )
+            .slice(0, workspaceLimits.matches)
+            .map(item => item.entry)
+        : order(matches.map(item => item.entry)),
       truncated,
       detail,
     };

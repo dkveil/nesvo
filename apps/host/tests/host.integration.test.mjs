@@ -6497,6 +6497,9 @@ test(
         'external-session-messages',
         'session-message-watchers',
         'coordinator-orchestration',
+        'operator-turn-steering',
+        'fresh-conversation',
+        'workspace-file-mentions',
         'portable-checks',
         'setup-profile-v1',
         'setup-profile-values-v1',
@@ -7147,6 +7150,24 @@ test(
       ['notes/nested/context.txt'],
     );
     assert.equal(searched.search.truncated, false);
+    const fuzzy = await host.request('search-workspace-files', {
+      directory: explorerRoot,
+      path: '',
+      query: 'ctx',
+      fuzzy: true,
+    });
+    assert.equal(fuzzy.type, 'workspace-search');
+    assert.equal(fuzzy.search.sessionId, null);
+    assert.equal(fuzzy.search.matches[0].path, 'notes/nested/context.txt');
+    const privateMatches = await workspaceRequest(
+      'search-workspace-files',
+      '',
+      {
+        fuzzy: true,
+        query: '.env',
+      },
+    );
+    assert.deepEqual(privateMatches.search.matches, []);
     const directoriesAreNotFiles = await workspaceRequest(
       'search-workspace-files',
       '',
@@ -12170,6 +12191,9 @@ test(
       'external-session-messages',
       'session-message-watchers',
       'coordinator-orchestration',
+      'operator-turn-steering',
+      'fresh-conversation',
+      'workspace-file-mentions',
       'portable-checks',
       'setup-profile-v1',
       'setup-profile-values-v1',
@@ -30120,6 +30144,24 @@ test('conversation compaction and provider context usage persist for both provid
   const reopened = restored.find(session => session.id === cases[1].id);
   assert.deepEqual(reopened.compactions, cases[1].compactions);
   assert.deepEqual(reopened.context, cases[1].context);
+  const freshRequest = {
+    requestId: randomUUID(),
+    title: 'Fresh conversation',
+    provider: reopened.provider,
+    model: reopened.model,
+    freshFrom: { sessionId: reopened.id, revision: reopened.revision },
+  };
+  const fresh = await host.request('create-session', freshRequest);
+  assert.equal(fresh.type, 'session', JSON.stringify(fresh));
+  assert.notEqual(fresh.session.id, reopened.id);
+  assert.equal(fresh.session.directory, reopened.directory);
+  assert.equal(fresh.session.mode, reopened.mode);
+  assert.equal(fresh.session.providerInitialized, false);
+  assert.deepEqual(fresh.session.messages, []);
+  assert.equal(
+    (await host.request('create-session', freshRequest)).session.id,
+    fresh.session.id,
+  );
   const reset = await host.request('restart-session', {
     sessionId: reopened.id,
     revision: reopened.revision,
@@ -36134,6 +36176,9 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'external-session-messages',
     'session-message-watchers',
     'coordinator-orchestration',
+    'operator-turn-steering',
+    'fresh-conversation',
+    'workspace-file-mentions',
     'portable-checks',
     'setup-profile-v1',
     'setup-profile-values-v1',
