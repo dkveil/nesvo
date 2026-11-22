@@ -8,6 +8,11 @@ type ShortcutEntry = {
 
 export const shortcuts = {
   commandPalette: {
+    keys: 'Ctrl K',
+    label: 'Open the command palette',
+    group: 'General',
+  },
+  commandPaletteAlternate: {
     keys: 'Ctrl Shift P',
     label: 'Open the command palette',
     group: 'General',
@@ -18,11 +23,6 @@ export const shortcuts = {
     group: 'General',
   },
   searchHistory: {
-    keys: 'Ctrl K',
-    label: 'Search all history',
-    group: 'General',
-  },
-  searchHistoryAlternate: {
     keys: 'Ctrl Shift F',
     label: 'Search all history',
     group: 'General',
@@ -73,6 +73,11 @@ export const shortcuts = {
     keys: 'Esc',
     label: 'Close a panel, or return focus from it to the composer',
     group: 'Panels',
+  },
+  interrupt: {
+    keys: 'Esc',
+    label: 'Stop the active turn from the composer',
+    group: 'Composer',
   },
   permissionMode: {
     keys: 'Shift Tab',

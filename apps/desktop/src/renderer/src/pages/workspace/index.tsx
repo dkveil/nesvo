@@ -3957,6 +3957,16 @@ ${text}`
     nextNeedsMe,
     lastSession,
     jumpToSection,
+    interruptComposer: () => {
+      if (panel && visiblePanel) {
+        if (panel === 'details') closeCard();
+        else closeDiff();
+        return true;
+      }
+      if (selected?.status !== 'running' || !selected.runId) return false;
+      void stop(selected);
+      return true;
+    },
     focusComposer: () => {
       const composer = document.getElementById('message-input');
       if (!composer) return false;

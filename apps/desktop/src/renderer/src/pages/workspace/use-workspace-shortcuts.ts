@@ -15,6 +15,7 @@ export type WorkspaceShortcutHandlers = {
   lastSession: () => void;
   jumpToSection: (index: number) => void;
   focusComposer: () => boolean;
+  interruptComposer: () => boolean;
 };
 
 const ARROW_OWNERS =
@@ -47,7 +48,7 @@ function primaryShortcut(
     if (key === 'g') return run.reviewPullRequest;
     return null;
   }
-  if (key === 'k') return run.openHistorySearch;
+  if (key === 'k') return () => run.openPalette('all');
   if (key === 'b') return run.toggleSidebar;
   if (key === 'n') return run.newSession;
   if (key === ',') return run.openSettings;
@@ -72,8 +73,14 @@ export function useWorkspaceShortcuts(handlers: WorkspaceShortcutHandlers) {
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
-          isInsidePanel(event.target) &&
-          run.focusComposer()
+          !event.repeat &&
+          !document.querySelector(
+            '[data-slot="popover-content"][data-state="open"], [role="menu"][data-state="open"], [role="dialog"][data-state="open"]',
+          ) &&
+          ((event.target instanceof Element &&
+            event.target.closest('#message-input') &&
+            run.interruptComposer()) ||
+            (isInsidePanel(event.target) && run.focusComposer()))
         )
           event.preventDefault();
         return;
