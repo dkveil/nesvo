@@ -6180,6 +6180,9 @@ async function smokeDesktop() {
   await connectSteps('smoke-check', 'smoke-lint');
   await editor.locator('[data-editor-inspector="edge"]').waitFor();
   await connectSteps('smoke-check', 'smoke-report');
+  await editor
+    .locator('[data-editor-edge="smoke-check -> smoke-report"]')
+    .waitFor({ state: 'visible' });
   const reportEdge = edgeInspector('smoke-check', 'smoke-report');
   await reportEdge
     .getByRole('button', { name: 'On success', exact: true, pressed: true })
