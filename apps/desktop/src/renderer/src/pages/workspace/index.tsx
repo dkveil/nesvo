@@ -2016,19 +2016,12 @@ export function Workspace({
     sendAttempts.current[sessionKey] = attempt;
     sendingRef.current = true;
     setSending(true);
+    setFeedbackNotice(previous =>
+      previous?.key === sessionKey ? null : previous,
+    );
     setErrors(previous => ({ ...previous, [sessionKey]: '' }));
-    const acknowledge = (confirmed: Session) => {
+    const acknowledge = () => {
       delete sendAttempts.current[sessionKey];
-      if (queued) {
-        const entry = confirmed.queue.find(
-          item => item.id === attempt.messageId,
-        );
-        setFeedbackNotice({
-          key: sessionKey,
-          text: entry?.held ? 'Queued. Waiting for Send now.' : 'Queued',
-          warning: false,
-        });
-      }
       onAcknowledge();
     };
     try {
@@ -2053,7 +2046,7 @@ export function Workspace({
         ...(codeComments.length ? { codeComments: [...codeComments] } : {}),
       });
       store.merge([session]);
-      acknowledge(session);
+      acknowledge();
     } catch (failure) {
       const detail = errorDetail(failure);
       if (isCostBudgetRefusal(detail)) {
@@ -2074,7 +2067,7 @@ export function Workspace({
           ) ||
           recovered?.queue.some(item => item.id === attempt.messageId)
         )
-          acknowledge(recovered);
+          acknowledge();
       } catch (recoveryFailure) {
         setErrors(previous => ({
           ...previous,
@@ -2181,7 +2174,7 @@ export function Workspace({
             result.status === 'steered'
               ? 'Steered'
               : result.status === 'queued'
-                ? `Queued. ${result.reason}`
+                ? result.reason
                 : warning
                   ? 'Delivery unconfirmed'
                   : 'Feedback is waiting for a decision.',
