@@ -62,7 +62,7 @@ export function UsageRing({ provider, remaining, level, state }: Props) {
       <ProviderGlyph
         provider={provider}
         className={cn(
-          'size-3',
+          'size-3.5',
           state === 'current' ? 'text-foreground' : 'text-muted-foreground',
         )}
       />
