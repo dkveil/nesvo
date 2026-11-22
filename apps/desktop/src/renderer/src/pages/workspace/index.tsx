@@ -2017,8 +2017,18 @@ export function Workspace({
     sendingRef.current = true;
     setSending(true);
     setErrors(previous => ({ ...previous, [sessionKey]: '' }));
-    const acknowledge = () => {
+    const acknowledge = (confirmed: Session) => {
       delete sendAttempts.current[sessionKey];
+      if (queued) {
+        const entry = confirmed.queue.find(
+          item => item.id === attempt.messageId,
+        );
+        setFeedbackNotice({
+          key: sessionKey,
+          text: entry?.held ? 'Queued. Waiting for Send now.' : 'Queued',
+          warning: false,
+        });
+      }
       onAcknowledge();
     };
     try {
@@ -2043,7 +2053,7 @@ export function Workspace({
         ...(codeComments.length ? { codeComments: [...codeComments] } : {}),
       });
       store.merge([session]);
-      acknowledge();
+      acknowledge(session);
     } catch (failure) {
       const detail = errorDetail(failure);
       if (isCostBudgetRefusal(detail)) {
@@ -2064,7 +2074,7 @@ export function Workspace({
           ) ||
           recovered?.queue.some(item => item.id === attempt.messageId)
         )
-          acknowledge();
+          acknowledge(recovered);
       } catch (recoveryFailure) {
         setErrors(previous => ({
           ...previous,
