@@ -2248,13 +2248,30 @@ export function Workspace({
   ) => {
     const key = entityKey(target);
     const api = desktopApi(target.hostId);
+    if (action === 'start' && sendingRef.current) return false;
+    if (action === 'start') {
+      sendingRef.current = true;
+      setSending(true);
+      setFeedbackNotice(previous => (previous?.key === key ? null : previous));
+    }
     setErrors(previous => ({ ...previous, [key]: '' }));
     try {
       const input = { sessionId: target.id, messageId };
       store.merge([
         await (action === 'cancel'
           ? api.cancelQueued(input)
-          : api.startQueued(input)),
+          : api.startQueued(
+              store.computers
+                .find(computer => computer.id === target.hostId)
+                ?.capabilities.includes('queued-send-now')
+                ? {
+                    ...input,
+                    actionId: crypto.randomUUID(),
+                    expectedRunId:
+                      target.status === 'running' ? target.runId : null,
+                  }
+                : input,
+            )),
       ]);
       return true;
     } catch (failure) {
@@ -2263,6 +2280,11 @@ export function Workspace({
         [key]: `${action === 'cancel' ? 'Could not remove the queued message.' : 'Could not send the queued message.'} ${errorDetail(failure)}`,
       }));
       return false;
+    } finally {
+      if (action === 'start') {
+        sendingRef.current = false;
+        setSending(false);
+      }
     }
   };
   const editQueued = async (
@@ -5770,6 +5792,9 @@ ${text}`
                   !finishedWorktree &&
                   connection === 'ready' &&
                   !selected.workflowStepId
+                }
+                activeQueueSend={
+                  !!selectedComputer?.capabilities.includes('queued-send-now')
                 }
                 onQueuedCancel={messageId =>
                   void changeQueued(selected, messageId, 'cancel')

@@ -35,6 +35,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
 import { CodeBlock } from '@/shared/ui/code-block';
+import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ScrollArea } from '@/shared/ui/scroll-area';
@@ -166,6 +167,7 @@ type Props = {
   searchFiles: DesktopApi['searchWorkspaceFiles'];
   onResend: () => void;
   canQueue: boolean;
+  activeQueueSend: boolean;
   finishedWorktree?: boolean;
   handoff?: ReactNode;
   onQueuedCancel: (messageId: string) => void;
@@ -231,6 +233,7 @@ export function Conversation({
   searchFiles,
   onResend,
   canQueue,
+  activeQueueSend,
   finishedWorktree,
   handoff,
   onQueuedCancel,
@@ -368,6 +371,18 @@ export function Conversation({
     return () => observer.disconnect();
   }, [earlierAvailable, earlierError, firstIndex, session.id]);
   const running = session.status === 'running' || session.status === 'stopping';
+  const queueSendDisabled =
+    session.pendingApprovals.length > 0 ||
+    session.status === 'stopping' ||
+    !!session.externalAttachment ||
+    (running ? !activeQueueSend || !canQueue : !canSend);
+  const queueSendReason = session.pendingApprovals.length
+    ? 'Resolve the pending operation approval before sending.'
+    : running && !activeQueueSend
+      ? 'Update this computer’s host to send queued messages during a turn.'
+      : session.status === 'stopping'
+        ? 'Wait for the turn to finish stopping.'
+        : '';
   const queueing = running || otherRun;
   const [dragging, setDragging] = useState(false);
   const uploading = attachments.items.some(item => item.status === 'uploading');
@@ -1505,17 +1520,17 @@ export function Conversation({
                       >
                         Remove
                       </Button>
-                      {!running && (
+                      <DisabledHint reason={queueSendReason}>
                         <Button
                           type="button"
                           size="xs"
                           variant="ghost"
-                          disabled={!canSend}
+                          disabled={queueSendDisabled}
                           onClick={() => onQueuedStart(entry.id)}
                         >
                           Send now
                         </Button>
-                      )}
+                      </DisabledHint>
                     </div>
                   </article>
                 ))}
