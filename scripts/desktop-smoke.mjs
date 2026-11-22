@@ -6052,13 +6052,6 @@ async function smokeDesktop() {
       name: `Connection ${from} to ${to}`,
       exact: true,
     });
-  const edgeShown = (from, to) =>
-    edgeInspector(from, to)
-      .waitFor({ timeout: 4000 })
-      .then(
-        () => true,
-        () => false,
-      );
   const canvas = editor.getByRole('application', {
     name: 'Workflow graph canvas',
     exact: true,
@@ -6100,51 +6093,24 @@ async function smokeDesktop() {
     throw new Error('Graph editor controls stay outside the canvas.');
   };
   const dragConnection = async (source, target) => {
-    const centre = locator =>
-      locator.evaluate(handle => {
-        const box = handle.getBoundingClientRect();
-        const x = box.x + box.width / 2;
-        const y = box.y + box.height / 2;
-        if (document.elementFromPoint(x, y) !== handle)
-          throw new Error(`Connection handle is obscured: ${handle.ariaLabel}`);
-        return { x, y };
-      });
-    const start = await centre(source);
-    const end = await centre(target);
-    const cdp = await restartedPage.context().newCDPSession(restartedPage);
+    const mouse = restartedPage.mouse;
+    await source.hover();
+    const [start, end] = await Promise.all([
+      source.boundingBox(),
+      target.boundingBox(),
+    ]);
+    assert.ok(start && end, 'Both connection handles must be rendered.');
+    await mouse.down();
     try {
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseMoved',
-        ...start,
-      });
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mousePressed',
-        ...start,
-        button: 'left',
-        buttons: 1,
-        clickCount: 1,
-      });
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseMoved',
-        x: (start.x + end.x) / 2,
-        y: (start.y + end.y) / 2,
-        button: 'left',
-        buttons: 1,
-      });
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseMoved',
-        ...end,
-        button: 'left',
-        buttons: 1,
-      });
-      await cdp.send('Input.dispatchMouseEvent', {
-        type: 'mouseReleased',
-        ...end,
-        button: 'left',
-        clickCount: 1,
-      });
+      await mouse.move(
+        (start.x + start.width / 2 + end.x + end.width / 2) / 2,
+        (start.y + start.height / 2 + end.y + end.height / 2) / 2,
+      );
+      await source.and(canvas.locator('.connectingfrom')).waitFor();
+      await target.hover();
+      await target.and(canvas.locator('.connectingto.valid')).waitFor();
     } finally {
-      await cdp.detach();
+      await mouse.up();
     }
   };
   const connectSteps = async (from, to, expectedRefusal) => {
@@ -6155,35 +6121,37 @@ async function smokeDesktop() {
       exact: true,
     });
     await revealGraphControls([sourceHandle, targetHandle], 40);
-    await dragConnection(sourceHandle, targetHandle);
-    if (expectedRefusal) {
-      await restartedPage
-        .locator('[data-editor-notice]')
-        .filter({ hasText: expectedRefusal })
-        .waitFor();
-      return;
+    try {
+      await dragConnection(sourceHandle, targetHandle);
+      if (expectedRefusal) {
+        await editor
+          .locator('[data-editor-notice]')
+          .filter({ hasText: expectedRefusal })
+          .waitFor();
+        return;
+      }
+      await editor
+        .locator(`[data-editor-edge="${from} -> ${to}"]`)
+        .waitFor({ state: 'attached', timeout: 4000 });
+      await edgeInspector(from, to).waitFor({ timeout: 4000 });
+    } catch (error) {
+      console.log(
+        JSON.stringify({
+          graphEditorConnect: {
+            from: await handleInfo(sourceHandle),
+            to: await handleInfo(targetHandle),
+          },
+        }),
+      );
+      await editorShot(`connect-${from}-${to}`);
+      throw error;
     }
-    if (await edgeShown(from, to)) return;
-    console.log(
-      JSON.stringify({
-        graphEditorConnect: {
-          from: await handleInfo(sourceHandle),
-          to: await handleInfo(targetHandle),
-        },
-      }),
-    );
-    await editorShot(`connect-${from}-${to}`);
-    throw new Error(`The connection ${from} -> ${to} did not appear.`);
   };
   await addGraphStep('smoke-check');
   await addGraphStep('smoke-lint');
   await addGraphStep('smoke-report');
   await connectSteps('smoke-check', 'smoke-lint');
-  await editor.locator('[data-editor-inspector="edge"]').waitFor();
   await connectSteps('smoke-check', 'smoke-report');
-  await editor
-    .locator('[data-editor-edge="smoke-check -> smoke-report"]')
-    .waitFor({ state: 'visible' });
   const reportEdge = edgeInspector('smoke-check', 'smoke-report');
   await reportEdge
     .getByRole('button', { name: 'On success', exact: true, pressed: true })
