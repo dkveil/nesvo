@@ -40,10 +40,10 @@ export function permissionProject(directory: string): string {
   }
 }
 
-const eligibleSession = (session: Session) =>
+const eligibleSession = (session: Session, workflowStart: boolean) =>
   !session.parentId &&
   session.role !== 'worker' &&
-  !session.workflowRunId &&
+  (!session.workflowRunId || (workflowStart && !session.workflowStepId)) &&
   !session.scheduledJobId &&
   !session.externalAttachment &&
   !session.archivedAt;
@@ -96,6 +96,7 @@ export class ClaudeAutonomyStore {
           session.provider,
           session.profileId,
           session.directory,
+          ...(session.workflowRunId ? [session.workflowRunId] : []),
         ]),
       )
       .digest('hex');
@@ -105,14 +106,19 @@ export class ClaudeAutonomyStore {
     return this.settings().epoch;
   }
 
-  confirm(session: Session, directory: string, epoch: string) {
+  confirm(
+    session: Session,
+    directory: string,
+    epoch: string,
+    workflowStart = false,
+  ) {
     if (epoch !== this.epoch())
       throw new SessionError(
         'invalid-request',
         'Full access settings changed. Confirm again.',
       );
     if (
-      !eligibleSession(session) ||
+      !eligibleSession(session, workflowStart) ||
       session.directory !== directory ||
       relative(realpathSync(directory), directory) ||
       session.plan?.status === 'planning' ||
@@ -129,7 +135,7 @@ export class ClaudeAutonomyStore {
     const { epoch } = this.settings();
     if (
       !epoch ||
-      !eligibleSession(session) ||
+      !eligibleSession(session, true) ||
       this.read(this.grantKey(session)) !== this.grantValue(session, epoch) ||
       relative(realpathSync(session.directory), session.directory)
     )

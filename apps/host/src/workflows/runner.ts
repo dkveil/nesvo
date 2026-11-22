@@ -1158,7 +1158,7 @@ export class WorkflowRunner {
     const limit = workflowLimits.stepsPerRun * 4 + 8;
     for (let iteration = 0; iteration < limit; iteration++) {
       const run = this.store.getRun(runId);
-      if (!run) return;
+      if (!run || run.awaitingFullAccess) return;
       const timer = this.retryTimers.get(runId);
       if (timer) this.clearTimer(timer);
       this.retryTimers.delete(runId);
@@ -1536,19 +1536,23 @@ export class WorkflowRunner {
   ): void {
     const definition = run.workflow.steps[step.index];
     if (!definition) return;
-    const protectedEffect = conditionalGraph(run) && hasExternalEffect(definition);
+    const namedGates = definition.requires_gates;
+    const protectedEffect =
+      namedGates || (conditionalGraph(run) && hasExternalEffect(definition));
     const currentSteps = latestAttempts(steps);
     const hasUnmetGate =
       protectedEffect &&
       run.workflow.steps.some(
         (gate, index) =>
           index !== step.index &&
-          requiredStep(gate) &&
+          (namedGates ? namedGates.includes(gate.name) : requiredStep(gate)) &&
           PHASE_RANK[gate.phase] <= PHASE_RANK[definition.phase] &&
           !externalGatePassed(currentSteps.get(index)),
       );
     const blocked = hasUnmetGate
-      ? 'An external step requires all current required checks and gate decisions.'
+      ? namedGates
+        ? 'This action requires its named gates to pass and human decisions to be approved by the operator.'
+        : 'An external step requires all current required checks and gate decisions.'
       : this.unmetNeed(definition, run.workflow.source.scope);
     if (blocked) {
       const now = this.timestamp();

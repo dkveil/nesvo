@@ -150,13 +150,25 @@ const knownFields: Record<Kind, readonly string[]> = {
     'preferred',
     'on_fail',
     'effect',
+    'requires_gates',
     'needs',
     'session',
     'items',
     'policy',
     'max_depth',
   ],
-  workflow: ['name', 'description', 'decisions', 'decision_memory', 'lanes', 'steps', ...graphFields],
+  workflow: [
+    'name',
+    'description',
+    'decision_memory',
+    'decisions',
+    'launches',
+    'max_child_sessions',
+    'mode',
+    'lanes',
+    'steps',
+    ...graphFields,
+  ],
   spec: ['workflow', 'pipeline', 'title'],
 };
 const legacyFields: Partial<Record<Kind, Record<string, string>>> = {
@@ -1209,6 +1221,11 @@ export async function loadCatalog(
     if (checked.issues.some(item => item.severity === 'error')) continue;
     resolvedWorkflows.push({
       name: definition.name,
+      ...(definition.launches ? { launches: definition.launches } : {}),
+      ...(definition.max_child_sessions
+        ? { max_child_sessions: definition.max_child_sessions }
+        : {}),
+      ...(definition.mode ? { mode: definition.mode } : {}),
       ...(definition.lanes ? { lanes: definition.lanes } : {}),
       ...(definition.decision_memory ? { decision_memory: definition.decision_memory } : {}),
       description: definition.description,

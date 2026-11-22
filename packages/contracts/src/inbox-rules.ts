@@ -396,7 +396,13 @@ const inboxItemRuleSchema = z.strictObject({
   description: z.string().max(inboxRuleLimits.description),
 });
 export const ruleInboxItemSchema = inboxItemBaseSchema.extend({
-  binding: z.enum(['provider', 'pull-request', 'workflow-step', 'session']),
+  binding: z.enum([
+    'provider',
+    'pull-request',
+    'workflow-step',
+    'workflow-launch',
+    'session',
+  ]),
   rule: inboxItemRuleSchema,
 });
 export type RuleInboxItem = z.infer<typeof ruleInboxItemSchema>;

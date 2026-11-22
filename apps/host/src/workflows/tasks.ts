@@ -8,6 +8,7 @@ import {
   type StartWorkflowTaskInput,
 } from '@nesvo/contracts';
 import { randomUUID } from 'node:crypto';
+import { workflowLaunchFingerprints } from './orchestrator';
 import {
   mkdirSync,
   readFileSync,
@@ -25,6 +26,7 @@ import { savedSkillInput } from '../skills/service';
 import {
   BudgetRefusal,
   SessionError,
+  confirmClaudeEffort,
   confirmCodexEffort,
   type WorkflowTurnState,
   type RunFinished,
@@ -303,6 +305,8 @@ export class WorkflowTasks {
     signal: AbortSignal,
     automation?: WorkflowAutomationContext,
   ): Promise<WorkflowRun> {
+    if (automation && input.mode === 'full-access')
+      throw new WorkflowRunError('invalid-request', 'Full access requires an operator-started workflow task.');
     if (this.starting)
       throw new WorkflowRunError(
         'busy',
@@ -332,17 +336,23 @@ export class WorkflowTasks {
     let projectRoot: string;
     let loaded: LoadedSpec;
     let workflow: ResolvedWorkflow;
+    let launchFingerprints: WorkflowRun['launchFingerprints'];
     try {
       projectRoot = (await resolveWriteRoots(directory, signal)).projectRoot;
       this.ensureIdle(projectRoot);
       loaded = await loadSpec(specPath, directory, signal);
-      workflow = resolveWorkflow(
-        input.workflowName,
-        await loadCatalog(directory, signal),
-      );
-      if (automation?.profileWorkflowIdentity &&
-        profileWorkflowIdentity(workflow, loaded.source) !== automation.profileWorkflowIdentity)
-        throw new WorkflowRunError('invalid-request', 'The reviewed workflow or task spec changed.');
+      const catalog = await loadCatalog(directory, signal);
+      workflow = resolveWorkflow(input.workflowName, catalog);
+      launchFingerprints = workflowLaunchFingerprints(workflow, catalog);
+      if (
+        automation?.profileWorkflowIdentity &&
+        profileWorkflowIdentity(workflow, loaded.source) !==
+          automation.profileWorkflowIdentity
+      )
+        throw new WorkflowRunError(
+          'invalid-request',
+          'The reviewed workflow or task spec changed.',
+        );
       if (automation?.browser) {
         const steps = workflow.steps.filter(step => step.needs.includes('browser'));
         if (workflow.source.scope !== 'global' || !steps.length || steps.some(step => step.source.scope !== 'global'))
@@ -355,7 +365,11 @@ export class WorkflowTasks {
       if (error instanceof WorkflowRunError) throw error;
       throw definitionFailure(error);
     }
-    if (input.effort) await confirmCodexEffort(input.model, input.effort, signal);
+    if (input.effort) {
+      if (input.provider === 'Claude Code')
+        await confirmClaudeEffort(input.effort, signal);
+      else await confirmCodexEffort(input.model, input.effort, signal);
+    }
     this.ensureIdle(projectRoot);
     const runId = randomUUID();
     const title = bounded(
@@ -393,6 +407,8 @@ export class WorkflowTasks {
           ? automationContext([loaded.spec.body, automation.prompt].filter(Boolean).join('\n\n'), automation.previousReport)
           : loaded.spec.body,
         workflow,
+        launchFingerprints,
+        sessionControl: !automation,
         isolation,
         promptSkill: automation?.promptSkill,
       });
@@ -423,6 +439,8 @@ export class WorkflowTasks {
       loaded,
       body,
       workflow,
+      launchFingerprints,
+      sessionControl,
       isolation,
       promptSkill,
     }: {
@@ -432,6 +450,8 @@ export class WorkflowTasks {
       loaded: LoadedSpec;
       body: string;
       workflow: ResolvedWorkflow;
+      launchFingerprints: WorkflowRun['launchFingerprints'];
+      sessionControl: boolean;
       isolation: WorkflowIsolation | null;
       promptSkill?: WorkflowRun['promptSkill'];
     },
@@ -446,6 +466,8 @@ export class WorkflowTasks {
       id: runId,
       revision: 1,
       workflow,
+      ...(launchFingerprints ? { launchFingerprints } : {}),
+      ...(sessionControl ? { sessionControl: true as const } : {}),
       specPath: loaded.source.path,
       specHash: loaded.source.contentHash,
       specTitle: title,
@@ -457,6 +479,9 @@ export class WorkflowTasks {
       gateProvider: input.gateProvider,
       gateModel: input.gateModel,
       status: 'pending',
+      ...(input.mode === 'full-access'
+        ? { awaitingFullAccess: true as const }
+        : {}),
       ...(workflow.lanes && input.forceFullLane ? { forceFullLane: true } : {}),
       phase: null,
       currentStepIndex: null,
@@ -472,7 +497,7 @@ export class WorkflowTasks {
       title: bounded(title, 100),
       provider: input.provider,
       model: input.model,
-      mode: input.mode,
+      mode: input.mode === 'full-access' ? 'read-only' : input.mode,
       directory: runDirectory,
       ...(input.effort ? { effort: input.effort } : {}),
     };
@@ -496,7 +521,8 @@ export class WorkflowTasks {
       throw new WorkflowRunError('unavailable', 'The run could not be linked to its session.');
     this.ports.store.prune(projectRoot);
     this.ports.snapshots.prune(id => Boolean(this.ports.store.getRun(id)));
-    this.track(this.ports.runner.advanceRun(runId));
+    if (!linked.awaitingFullAccess)
+      this.track(this.ports.runner.advanceRun(runId));
     return linked;
   }
 

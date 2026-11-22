@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { reasoningEffortSchema } from '../reasoning-effort';
 import {
+  claudeModelSchema,
   isProviderSessionMode,
   providerSchema,
   sessionModeSchema,
@@ -59,24 +60,79 @@ export const workflowChildPolicySchema = z
     },
   );
 
+const childField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4096)
+  .regex(/^[^\u0000-\u001f\u007f]+$/);
+const repositoryName = /^[\w-]+\/[\w.-]+$/;
+const template = /\{\{\s*(?:item\.[^{}\s]+|item|index|steps\.[^{}\s]+)\s*\}\}/;
+
+const childSessionShape = {
+  workflow: z
+    .string()
+    .max(64)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  provider: providerSchema,
+  model: z.string().trim().min(1).max(200),
+  effort: reasoningEffortSchema.optional(),
+  mode: sessionModeSchema,
+  directory: childField.optional(),
+  repository: childField.max(200).optional(),
+  worktree: z.boolean().optional(),
+  title: z.string().min(1).max(1000),
+};
+
+export const resolvedWorkflowChildSessionSchema = z
+  .strictObject(childSessionShape)
+  .refine(value => isProviderSessionMode(value.provider, value.mode), {
+    path: ['mode'],
+    message: 'Choose a permission mode supported by the provider.',
+  })
+  .refine(
+    value =>
+      value.provider !== 'Claude Code' ||
+      claudeModelSchema.safeParse(value.model).success,
+    { path: ['model'], message: 'Choose a supported Claude Code model.' },
+  )
+  .refine(value => !value.repository || repositoryName.test(value.repository), {
+    path: ['repository'],
+    message: 'Use a tracked GitHub repository in owner/name form.',
+  });
+
 export const workflowChildSessionSchema = z
   .strictObject({
-    workflow: z
-      .string()
-      .max(64)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    provider: providerSchema,
-    model: z.string().trim().min(1).max(200),
-    effort: reasoningEffortSchema.optional(),
-    mode: sessionModeSchema,
-    directory: z.string().min(1).max(4096).optional(),
-    worktree: z.boolean().optional(),
-    title: z.string().min(1).max(1000),
+    ...childSessionShape,
+    effort: z
+      .union([reasoningEffortSchema, childField.max(200).regex(template)])
+      .optional(),
   })
   .refine(value => isProviderSessionMode(value.provider, value.mode), {
     path: ['mode'],
     message: 'Choose a permission mode supported by the provider.',
-  });
+  })
+  .refine(
+    value =>
+      value.provider !== 'Claude Code' ||
+      template.test(value.model) ||
+      claudeModelSchema.safeParse(value.model).success,
+    { path: ['model'], message: 'Choose a supported Claude Code model.' },
+  )
+  .refine(
+    value =>
+      !value.repository ||
+      template.test(value.repository) ||
+      repositoryName.test(value.repository),
+    {
+      path: ['repository'],
+      message: 'Use a tracked GitHub repository in owner/name form.',
+    },
+  );
+
+export type ResolvedWorkflowChildSession = z.infer<
+  typeof resolvedWorkflowChildSessionSchema
+>;
 
 export const workflowChildReportSchema = z.strictObject({
   status: z.enum([
@@ -90,6 +146,7 @@ export const workflowChildReportSchema = z.strictObject({
   ]),
   summary: z.string().max(2000),
   links: z.array(z.string().max(2048)).max(8),
+  pr: z.string().max(2048).optional(),
   notes: z.array(z.string().max(800)).max(8),
   outputs: z
     .record(z.string().max(64), z.string().max(4000))

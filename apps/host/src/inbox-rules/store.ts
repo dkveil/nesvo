@@ -1,4 +1,8 @@
-import { inboxItemSchema, type InboxItem } from '@nesvo/contracts';
+import {
+  inboxItemSchema,
+  sessionControlTools,
+  type InboxItem,
+} from '@nesvo/contracts';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { managedInboxRules, managedSetupRoute } from '../setup-profile-service';
@@ -22,6 +26,15 @@ export const inboxBindingSchema = z.discriminatedUnion('kind', [
     stepName: z.string().max(200),
     invocation: z.string().length(64).optional(),
     attempt: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    kind: z.literal('workflow-launch'),
+    parentRunId: z.uuid(),
+    directory: z.string().min(1).max(4096),
+    fingerprint: z.string().length(64),
+    provider: z.enum(['Claude Code', 'Codex']),
+    model: z.string().min(1).max(200),
+    input: sessionControlTools.session_start_workflow.input,
   }),
   z.strictObject({
     kind: z.literal('session'),

@@ -1,14 +1,16 @@
 import {
   createSessionSchema,
   findPullRequestUrls,
+  parsePullRequestUrl,
+  type ResolvedWorkflowChildSession,
   type DesktopEvent,
   type WorkflowChildReport,
-  type WorkflowChildSession,
   type WorkflowRun,
 } from '@nesvo/contracts';
 import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { inspectCodex } from '../providers/codex';
 import type { SessionService } from '../sessions/service';
 import type { SessionStore } from '../sessions/store';
 import { loadCatalog, resolveWorkflow, resolveWriteRoots } from './definitions';
@@ -53,12 +55,15 @@ export function childReport(
 }
 
 export class ChildRuns {
+  private readonly starting = new Map<string, string>();
+
   constructor(
     private readonly ports: {
       workflows: WorkflowRunStore;
       store: Pick<SessionStore, 'get' | 'createdSessionId'>;
       sessions: ChildSessions;
       snapshots: SpecSnapshots;
+      repository: (name: string) => Promise<string>;
       emit: (event: DesktopEvent) => void;
       advance: (runId: string) => Promise<void>;
       stop: (runId: string) => void;
@@ -74,11 +79,76 @@ export class ChildRuns {
     return this.ports.store.createdSessionId(runIdOf(execution, index)) ?? null;
   }
 
+  private tree(run: WorkflowRun): WorkflowRun[] {
+    const path = [run];
+    while (run.parent) {
+      const parent = this.ports.workflows.getRun(run.parent.runId);
+      if (!parent || path.some(item => item.id === parent.id)) break;
+      path.push(parent);
+      run = parent;
+    }
+    return path;
+  }
+
+  capacityWait(run: WorkflowRun): string | null {
+    const path = this.tree(run);
+    const root = path.at(-1)!;
+    const limit = root.workflow.max_child_sessions;
+    if (!limit) return null;
+    if (path.length > limit)
+      throw new Error(
+        'The run tree child limit is too low for this nesting depth.',
+      );
+    const occupied = new Set<string>();
+    const pending = [root];
+    for (const parent of pending) {
+      for (const child of this.ports.workflows.childRuns(parent.id)) {
+        if (hasActiveWorkflow(child.status)) occupied.add(child.id);
+        pending.push(child);
+      }
+    }
+    for (const [id, rootId] of this.starting)
+      if (rootId === root.id) occupied.add(id);
+    return occupied.size >= limit
+      ? 'Waiting for a child session slot in this run tree.'
+      : null;
+  }
+
+  private async directory(
+    run: WorkflowRun,
+    definition: ResolvedWorkflowChildSession,
+    templated: boolean,
+  ): Promise<string> {
+    const root = realpathSync(
+      definition.repository
+        ? await this.ports.repository(definition.repository)
+        : run.directory,
+    );
+    let directory: string;
+    try {
+      directory = realpathSync(resolve(root, definition.directory ?? '.'));
+      if (!statSync(directory).isDirectory()) throw new Error();
+    } catch {
+      throw new Error(
+        'The child session folder does not exist or cannot be accessed.',
+      );
+    }
+    const path = relative(root, directory);
+    if (
+      (definition.repository || templated) &&
+      (isAbsolute(path) || path === '..' || path.startsWith('..' + sep))
+    )
+      throw new Error(
+        'A child folder selected from items must stay inside the run folder or its tracked repository.',
+      );
+    return directory;
+  }
+
   folderWait(
     execution: StepExecution,
-    definition: WorkflowChildSession,
+    definition: ResolvedWorkflowChildSession,
   ): string | null {
-    if (definition.worktree) return null;
+    if (definition.worktree || definition.repository) return null;
     return this.ports.sessions.folderBusyMessage(
       resolve(execution.run.directory, definition.directory ?? '.'),
       definition.mode === 'read-only' ? 'read' : 'write',
@@ -87,37 +157,113 @@ export class ChildRuns {
 
   async start(
     execution: StepExecution,
-    definition: WorkflowChildSession,
-    item: { index: number; title: string; prompt: string },
+    definition: ResolvedWorkflowChildSession,
+    item: {
+      index: number;
+      title: string;
+      prompt: string;
+      directoryTemplated: boolean;
+      modelTemplated: boolean;
+    },
   ): Promise<WorkflowRun> {
     const runId = runIdOf(execution, item.index);
     const existing = this.ports.workflows.getRun(runId);
     if (existing) return existing;
     const { run, signal, step } = execution;
+    return this.withSlot(run, runId, async () => {
+      if (
+        item.modelTemplated &&
+        definition.provider === 'Codex' &&
+        definition.model !== 'default' &&
+        !definition.effort
+      ) {
+        const status = await inspectCodex(signal);
+        if (
+          status.status !== 'ready' ||
+          !status.models.some(model => model.id === definition.model)
+        )
+          throw new Error(
+            'Codex does not report the expanded child model on this computer.',
+          );
+      }
+      const directory = await this.directory(
+        run,
+        definition,
+        item.directoryTemplated,
+      );
+      const workflow = resolveWorkflow(
+        definition.workflow,
+        await loadCatalog(directory, signal),
+      );
+      return this.startPinned({
+        run,
+        signal,
+        definition,
+        item,
+        directory,
+        workflow,
+        runId,
+        stepId: step.id,
+        maxDepth: execution.definition.max_depth,
+        promptSkill: execution.definition.prompt_skill,
+        now: execution.now,
+      });
+    });
+  }
+
+  async withSlot<T>(
+    run: WorkflowRun,
+    runId: string,
+    start: () => Promise<T>,
+  ): Promise<T> {
+    const reason = this.capacityWait(run);
+    if (reason) throw new Error(reason);
+    this.starting.set(runId, this.tree(run).at(-1)!.id);
+    try {
+      return await start();
+    } finally {
+      this.starting.delete(runId);
+    }
+  }
+
+  async startPinned({
+    run,
+    signal,
+    definition,
+    item,
+    directory,
+    workflow,
+    runId,
+    stepId,
+    maxDepth: requestedDepth,
+    promptSkill,
+    launchFingerprints,
+    now: timestamp,
+  }: {
+    run: WorkflowRun;
+    signal: AbortSignal;
+    definition: ResolvedWorkflowChildSession;
+    item: { index: number; title: string; prompt: string };
+    directory: string;
+    workflow: WorkflowRun['workflow'];
+    runId: string;
+    stepId: string | null;
+    maxDepth?: number | undefined;
+    promptSkill?: WorkflowRun['promptSkill'];
+    launchFingerprints?: WorkflowRun['launchFingerprints'];
+    now: () => Date;
+  }): Promise<WorkflowRun> {
+    const existing = this.ports.workflows.getRun(runId);
+    if (existing) return existing;
     const depth = (run.parent?.depth ?? 0) + 1;
     const maxDepth = Math.min(
       run.parent?.maxDepth ?? 8,
-      execution.definition.max_depth ?? run.parent?.maxDepth ?? 2,
+      requestedDepth ?? run.parent?.maxDepth ?? 2,
     );
     if (depth > maxDepth)
       throw new Error(`Nested workflow depth limit reached (${maxDepth}).`);
     const parent = run.sessionId && this.ports.store.get(run.sessionId);
     if (!parent) throw new Error('The parent session is unavailable.');
-    let directory: string;
-    try {
-      directory = realpathSync(
-        resolve(run.directory, definition.directory ?? '.'),
-      );
-      if (!statSync(directory).isDirectory()) throw new Error();
-    } catch {
-      throw new Error(
-        'The child session folder does not exist or cannot be accessed.',
-      );
-    }
-    const workflow = resolveWorkflow(
-      definition.workflow,
-      await loadCatalog(directory, signal),
-    );
     const { projectRoot } = await resolveWriteRoots(directory, signal);
     signal.throwIfAborted();
     const session = await this.ports.sessions.createWithEffort(
@@ -137,20 +283,24 @@ export class ChildRuns {
     );
     if (run.workflow.decisions)
       this.ports.sessions.setDecisionRoute(session.id, run.workflow.decisions);
-    const now = execution.now().toISOString();
-    const stopped = signal.aborted;
+    const now = timestamp().toISOString();
+    const stopped =
+      signal.aborted ||
+      this.ports.workflows.getRun(run.id)?.status === 'stopped';
     const child: WorkflowRun = {
       id: runId,
       revision: 1,
       workflow,
+      ...(launchFingerprints ? { launchFingerprints } : {}),
+      ...(stepId === null ? { sessionControl: true as const } : {}),
       specPath: run.specPath,
       specHash: createHash('sha256').update(item.prompt).digest('hex'),
       specTitle: item.title,
-      ...(execution.definition.prompt_skill ? { promptSkill: execution.definition.prompt_skill } : {}),
+      ...(promptSkill ? { promptSkill } : {}),
       sessionId: session.id,
       parent: {
         runId: run.id,
-        stepId: step.id,
+        stepId,
         index: item.index,
         depth,
         maxDepth,
@@ -231,6 +381,27 @@ export class ChildRuns {
         .slice(0, 8)
         .map(([key, value]) => [key, scrub(String(value), 1000)]),
     );
+    const prs = new Set<string>();
+    for (const value of results.map(result => result.outputs.pr)) {
+      const reference = value ? parsePullRequestUrl(value) : null;
+      if (reference)
+        prs.add(
+          'https://github.com/' +
+            reference.repository.toLowerCase() +
+            '/pull/' +
+            reference.number,
+        );
+    }
+    delete report.outputs.pr;
+    const linked = session?.pullRequest;
+    if (linked)
+      prs.add(
+        'https://github.com/' +
+          linked.repository.toLowerCase() +
+          '/pull/' +
+          linked.number,
+      );
+    if (prs.size === 1) report.pr = [...prs][0]!;
     const mentions = [
       ...(session?.pullRequest ? [session.pullRequest] : []),
       ...findPullRequestUrls(
@@ -246,7 +417,7 @@ export class ChildRuns {
           pr => `https://github.com/${pr.repository}/pull/${pr.number}`,
         ),
       ),
-    ];
+    ].slice(0, 8);
     return report;
   }
 

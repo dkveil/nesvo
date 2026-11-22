@@ -35,6 +35,7 @@ export type GraphStep = {
   condition?: string;
   join?: 'all' | 'reached' | undefined;
   required?: boolean | undefined;
+  requires_gates?: readonly string[] | undefined;
   decision?: { kind: string } | undefined;
 };
 export type GraphLayout = Readonly<Record<string, readonly [number, number]>>;
@@ -737,14 +738,39 @@ export const resolveGraph = (
         );
     }
   }
-  if (conditional) {
+  {
     const gates = known.filter(
       step => step.type === 'human' || step.type === 'wait-ci',
     );
     for (const step of known) {
       const definition = stepsByName.get(step.name);
-      if (!definition || !hasExternalEffect(definition)) continue;
+      if (
+        !definition ||
+        (!definition.requires_gates &&
+          (!conditional || !hasExternalEffect(definition)))
+      )
+        continue;
       const upstream = new Set(ancestors({ edges }, step.name));
+      if (definition.requires_gates) {
+        const eligible = gates.filter(
+          gate =>
+            phaseRank[gate.phase] < phaseRank[step.phase] ||
+            upstream.has(gate.name),
+        );
+        const required = definition.requires_gates;
+        if (
+          required.some(name => !eligible.some(gate => gate.name === name)) ||
+          !eligible.some(
+            gate => gate.type === 'human' && required.includes(gate.name),
+          )
+        )
+          report.add(
+            'E13',
+            'Name upstream human or CI gates and include at least one human gate.',
+            [step.name],
+          );
+        continue;
+      }
       if (
         !gates.some(
           gate =>

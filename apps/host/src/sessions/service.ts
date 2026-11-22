@@ -75,6 +75,7 @@ import {
   type TurnQuestion,
   d87SessionControlTools,
   sessionControlToolDefinitions,
+  sessionControlTools,
   sessionPlanLimits,
   stageToolDefinitions,
   claudeCommandRefusal,
@@ -268,6 +269,7 @@ const isActiveDelegation = (proposal: Delegation): boolean =>
 function resolveTurnMode(
   session: Session,
   mode: SendMessageInput['mode'],
+  workflowStart = false,
 ): Session['mode'] {
   if (!mode || mode === session.mode) return session.mode;
   if (
@@ -278,7 +280,7 @@ function resolveTurnMode(
       'invalid-request',
       'Worker permissions are set by the parent decision.',
     );
-  if (session.workflowRunId)
+  if (session.workflowRunId && !(workflowStart && mode === 'full-access'))
     throw new SessionError(
       'invalid-request',
       'Workflow sessions keep the permissions chosen when the task started.',
@@ -302,10 +304,11 @@ function resolveTurnMode(
 function resolveTurnSelection(
   session: Session,
   input: Pick<SendMessageInput, 'model' | 'effort' | 'mode'>,
+  workflowStart = false,
 ): TurnSelection {
   const model = input.model ?? session.model;
   const effort = input.effort === undefined ? session.effort : input.effort;
-  const mode = resolveTurnMode(session, input.mode);
+  const mode = resolveTurnMode(session, input.mode, workflowStart);
   if (
     session.provider === 'Claude Code' &&
     !claudeModelSchema.safeParse(model).success
@@ -3652,7 +3655,11 @@ export class SessionService {
     Map<string, () => AllowCandidate | { reason: string }>
   >();
 
-  async claudeAutonomy(input: ClaudeAutonomyInput, signal: AbortSignal) {
+  async claudeAutonomy(
+    input: ClaudeAutonomyInput,
+    signal: AbortSignal,
+    workflowStart?: () => boolean,
+  ) {
     const autonomy = this.options.autonomy!;
     if (input.action === 'validate-rule') {
       const { active, approval } = this.findApproval(input);
@@ -3736,13 +3743,19 @@ export class SessionService {
             'The session changed. Review Full access again.',
           );
       }
-      autonomy.confirm(current, input.directory, epoch);
+      if (workflowStart && !workflowStart())
+        throw new SessionError(
+          'invalid-request',
+          'The workflow is no longer waiting for Full access.',
+        );
+      autonomy.confirm(current, input.directory, epoch, !!workflowStart);
       if (input.expectedModeRevision !== undefined)
         this.changeSelection(
           current.id,
           { mode: 'full-access' },
           { kind: 'owner', via: 'desktop', sessionId: null },
           true,
+          !!workflowStart,
         );
     }
     return autonomy.get();
@@ -3760,6 +3773,7 @@ export class SessionService {
   private turnSelection(
     session: Session,
     input: Pick<SendMessageInput, 'model' | 'effort' | 'mode'>,
+    workflowStart = false,
   ): TurnSelection {
     if (input.mode === 'full-access') this.requireFullAccess(session);
     const selection = resolveTurnSelection(
@@ -3767,6 +3781,7 @@ export class SessionService {
       session.plan?.status === 'planning'
         ? { ...input, mode: 'read-only' }
         : input,
+      workflowStart,
     );
     if (selection.mode === 'full-access') this.requireFullAccess(session);
     return selection;
@@ -4646,11 +4661,13 @@ export class SessionService {
     change: Pick<SendMessageInput, 'model' | 'effort' | 'mode'>,
     actor?: StageActor,
     confirmedFullAccess = false,
+    workflowStart = false,
   ): Session {
     const { session, selection } = this.validateSelection(
       sessionId,
       change,
       confirmedFullAccess,
+      workflowStart,
     );
     const from = session.mode;
     session.model = selection.model;
@@ -4684,6 +4701,7 @@ export class SessionService {
     sessionId: string,
     change: Pick<SendMessageInput, 'model' | 'effort' | 'mode'>,
     confirmedFullAccess = false,
+    workflowStart = false,
   ): { session: Session; selection: TurnSelection } {
     const session = this.acceptingSession(sessionId);
     this.ensureSessionIdle(
@@ -4695,7 +4713,10 @@ export class SessionService {
         'invalid-request',
         'Confirm Full access in the session composer.',
       );
-    return { session, selection: this.turnSelection(session, change) };
+    return {
+      session,
+      selection: this.turnSelection(session, change, workflowStart),
+    };
   }
 
   requestParent(sessionId: string, request: SessionParentRequest): Session {
@@ -5105,7 +5126,9 @@ export class SessionService {
       !ephemeral &&
       !instructionsOnly &&
       !assistantPrompt &&
-      !unattended &&
+      (!unattended ||
+        (!!session.workflowRunId &&
+          !!this.options.control?.available(session))) &&
       !privateResponse &&
       !session.pendingClaudeFork
         ? this.options.control
@@ -5129,9 +5152,15 @@ export class SessionService {
           ? [
               ...sessionControlToolDefinitions().filter(
                 tool =>
-                  session.provider !== 'Codex' ||
-                  session.orchestrationTools ||
-                  !d87SessionControlTools.has(tool.name),
+                  (session.workflowRunId &&
+                  !session.workflowStepId &&
+                  !session.scheduledJobId
+                    ? tool.name === 'session_start_workflow' ||
+                      !sessionControlTools[tool.name].mutation
+                    : tool.name !== 'session_start_workflow') &&
+                  (session.provider !== 'Codex' ||
+                    session.orchestrationTools ||
+                    !d87SessionControlTools.has(tool.name)),
               ),
               ...(hasStageTools(session) ? stageToolDefinitions() : []),
             ]

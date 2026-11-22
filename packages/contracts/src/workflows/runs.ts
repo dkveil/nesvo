@@ -109,10 +109,15 @@ export const workflowRunSchema = z.strictObject({
   sessionId: idSchema.nullable(),
   manual: z.literal(true).optional(),
   promptSkill: promptSkillSchema.optional(),
+  sessionControl: z.literal(true).optional(),
+  awaitingFullAccess: z.literal(true).optional(),
+  launchFingerprints: z
+    .record(z.string().max(64), definitionHashSchema)
+    .optional(),
   parent: z
     .strictObject({
       runId: idSchema,
-      stepId: idSchema,
+      stepId: idSchema.nullable(),
       index: z.number().int().nonnegative(),
       depth: z.number().int().positive(),
       maxDepth: z.number().int().positive(),

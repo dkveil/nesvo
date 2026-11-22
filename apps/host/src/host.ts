@@ -133,6 +133,7 @@ import { EvidenceError, EvidenceStore } from './workflows/evidence';
 import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
 import { ChildRuns } from './workflows/child-runs';
+import { WorkflowOrchestrator } from './workflows/orchestrator';
 import { createWaitCiExecutor } from './workflows/steps/wait-ci';
 import {
   WorkflowRunError,
@@ -688,6 +689,7 @@ export const serveHost = ({
         service => Effect.promise(() => service.close()),
       );
       recipes.current = worktreeRecipes;
+      let orchestrator: WorkflowOrchestrator;
       const sessionControl = new SessionControl({
         store: controlStore,
         reviews: reviewStore,
@@ -696,6 +698,14 @@ export const serveHost = ({
         route: session => inbox.current?.sessionRoute(session) ?? 'inbox',
         gate: (sessionId, runId) => inboxStore.deliveryGate(sessionId, runId),
         wakeChanged: () => emit({ type: 'coordinator-wake-changed' }),
+        workflowAuthor: session =>
+          !!session.workflowRunId &&
+          !session.workflowStepId &&
+          !session.scheduledJobId &&
+          workflowRunStore.getRun(session.workflowRunId)?.sessionControl ===
+            true,
+        launchWorkflow: (session, input, actionId, signal) =>
+          orchestrator.request(session, input, actionId, signal),
       });
       control.current = sessionControl;
       yield* Effect.acquireRelease(
@@ -778,6 +788,8 @@ export const serveHost = ({
               sessionChanges.read({ sessionId }, signal),
             group: groupId => groupStore.get(groupId),
             workflowRun: runId => workflowRunStore.getRun(runId),
+            launchWorkflow: (item, binding) =>
+              orchestrator.approve(item, binding),
             actOnPullRequest: input => pullRequests.act(input),
             ciStatus: async (session, signal) => {
               const reference = session.pullRequest;
@@ -956,6 +968,7 @@ export const serveHost = ({
             sessions,
             snapshots,
             emit,
+            repository: name => trackedRepositories.workflowCheckout(name),
             advance: (id): Promise<void> => runner.advanceRun(id),
             stop: id => {
               runner.stop(id);
@@ -971,6 +984,15 @@ export const serveHost = ({
                   })
                   .catch(() => undefined);
             },
+          });
+          orchestrator = new WorkflowOrchestrator({
+            children,
+            runs: workflowRunStore,
+            inbox: inboxStore,
+            policy: () => sessionControl.policy(),
+            session: id => sessions.snapshot(id),
+            emit,
+            signal: probes.controller.signal,
           });
           const childExecutor = createChildExecutor(children, provider =>
             usage.read({ provider }),
@@ -1184,8 +1206,23 @@ export const serveHost = ({
               snapshots,
               dataDirectory: directory,
               emit,
-              beforeCreate: (input, id, title, signal) =>
-                usageGates.require(
+              beforeCreate: async (input, id, title, signal) => {
+                if (input.mode === 'full-access') {
+                  if (!claudeAutonomy.epoch())
+                    throw new SessionError(
+                      'invalid-request',
+                      'Enable Allow Full access mode in Settings first.',
+                    );
+                  const status = await (input.provider === 'Claude Code'
+                    ? inspectClaude(signal)
+                    : inspectCodex(signal));
+                  if (!status.modes.includes('full-access'))
+                    throw new SessionError(
+                      'invalid-request',
+                      'The installed provider does not offer Full access.',
+                    );
+                }
+                return usageGates.require(
                   {
                     id,
                     kind: 'create',
@@ -1197,7 +1234,8 @@ export const serveHost = ({
                   },
                   input,
                   signal,
-                ),
+                );
+              },
             }),
         ),
         service => Effect.promise(() => service.close()),
@@ -4246,11 +4284,66 @@ export const serveHost = ({
         )
           yield* Effect.promise(() => costs.refreshBudgets());
         if (request.method === 'claude-autonomy') {
+          const input = request.input;
+          const session =
+            input.action === 'confirm-full-access'
+              ? sessions.snapshot(input.sessionId)
+              : undefined;
+          const run = session?.workflowRunId
+            ? workflowRunStore.getRun(session.workflowRunId)
+            : undefined;
+          const prepare =
+            run?.awaitingFullAccess &&
+            run.status === 'pending' &&
+            input.action === 'confirm-full-access';
           const pending = sessions
-            .claudeAutonomy(request.input, probes.controller.signal)
-            .then(autonomy =>
-              send({ type: 'claude-autonomy', id: request.id, autonomy }),
+            .claudeAutonomy(
+              prepare
+                ? {
+                    ...input,
+                    expectedModeRevision:
+                      input.expectedModeRevision ??
+                      store.modeRevision(input.sessionId),
+                  }
+                : input,
+              probes.controller.signal,
+              prepare
+                ? () => {
+                    const current = workflowRunStore.getRun(run.id);
+                    return (
+                      current?.status === 'pending' &&
+                      current.awaitingFullAccess === true
+                    );
+                  }
+                : undefined,
             )
+            .then(autonomy => {
+              if (prepare) {
+                const current = workflowRunStore.getRun(run.id);
+                if (
+                  !current?.awaitingFullAccess ||
+                  current.status !== 'pending'
+                )
+                  throw new SessionError(
+                    'invalid-request',
+                    'The workflow is no longer waiting for Full access.',
+                  );
+                const next = {
+                  ...current,
+                  revision: current.revision + 1,
+                  updatedAt: new Date().toISOString(),
+                };
+                delete next.awaitingFullAccess;
+                if (!workflowRunStore.replaceRun(next, current.revision))
+                  throw new SessionError(
+                    'busy',
+                    'The workflow changed. Try again.',
+                  );
+                emit({ type: 'workflow-run-changed', run: next });
+                void workflows.advanceRun(next.id).catch(() => undefined);
+              }
+              send({ type: 'claude-autonomy', id: request.id, autonomy });
+            })
             .catch(error =>
               send({
                 type: 'error',

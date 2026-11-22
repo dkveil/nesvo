@@ -67,6 +67,13 @@ type SessionControlParams = {
   route: (session: Session) => DecisionRoute;
   gate: (sessionId: string, runId: string) => 'hold' | 'declined' | null;
   wakeChanged: () => void;
+  workflowAuthor: (session: Session) => boolean;
+  launchWorkflow: (
+    session: Session,
+    input: SessionControlToolInput<'session_start_workflow'>,
+    actionId: string,
+    signal: AbortSignal,
+  ) => Promise<Record<string, unknown>>;
 };
 
 type Handler<T extends SessionControlToolName> = (context: {
@@ -229,9 +236,25 @@ export class SessionControl {
 
   bridge(): SessionControlBridge {
     return {
-      available: session => this.eligible(session, this.policy()),
+      available: session => this.toolsEnabled(session, this.policy()),
       call: (caller, call, signal) => this.call(caller, call, signal),
     };
+  }
+
+  private workflowAuthor(session: Session): boolean {
+    return this.params.workflowAuthor(session);
+  }
+
+  private allowedTool(session: Session, tool: SessionControlToolName): boolean {
+    if (tool === 'session_start_workflow') return this.workflowAuthor(session);
+    return !this.workflowAuthor(session) || !sessionControlTools[tool].mutation;
+  }
+
+  private toolsEnabled(session: Session, policy: CoordinatorPolicy): boolean {
+    return (
+      this.eligible(session, policy) ||
+      (policy.enabled && this.workflowAuthor(session))
+    );
   }
 
   private eligible(session: Session, policy: CoordinatorPolicy): boolean {
@@ -309,7 +332,7 @@ export class SessionControl {
     if (
       isStageToolName(tool)
         ? !hasStageTools(coordinator)
-        : !this.eligible(coordinator, policy) &&
+        : !this.toolsEnabled(coordinator, policy) &&
           !(
             tool === 'session_delegate' &&
             isCoordinatorCandidate(coordinator) &&
@@ -857,13 +880,18 @@ export class SessionControl {
       coordinator.runId !== caller.runId ||
       coordinator.status !== 'running' ||
       !(
-        this.eligible(coordinator, policy) ||
+        this.toolsEnabled(coordinator, policy) ||
         (!policy.enabled && isCoordinatorCandidate(coordinator))
       )
     )
       return refusal(
         'unsupported',
         'This running session is outside the allowed coordinator group.',
+      );
+    if (!this.allowedTool(coordinator, tool))
+      return refusal(
+        'forbidden-by-policy',
+        'This tool is unavailable for this session.',
       );
     const parsed = sessionControlTools[tool].input.safeParse(input);
     if (!parsed.success)
@@ -1167,6 +1195,10 @@ export class SessionControl {
         signal,
       );
     },
+    session_start_workflow: async ({ coordinator, input, actionId, signal }) =>
+      success(
+        await this.params.launchWorkflow(coordinator, input, actionId, signal),
+      ),
     session_create: async ({
       coordinator,
       input,

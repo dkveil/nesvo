@@ -61,27 +61,21 @@ export const startWorkflowTaskSchema = z
   })
   .superRefine((value, context) => {
     if (
-      !isProviderSessionMode(value.provider, value.mode) ||
+      (value.mode !== 'full-access' &&
+        !isProviderSessionMode(value.provider, value.mode)) ||
       (value.provider === 'Claude Code' &&
-        (value.mode !== 'read-only' ||
-          !claudeModelSchema.safeParse(value.model).success))
+        !claudeModelSchema.safeParse(value.model).success)
     )
       context.addIssue({
         code: 'custom',
         path: ['model'],
         message: `Unsupported ${value.provider} model or mode`,
       });
-    if (
-      value.effort &&
-      (value.provider === 'Claude Code' || value.model === 'default')
-    )
+    if (value.effort && value.provider === 'Codex' && value.model === 'default')
       context.addIssue({
         code: 'custom',
         path: ['effort'],
-        message:
-          value.provider === 'Claude Code'
-            ? 'Claude Code workflow tasks do not accept an effort yet'
-            : 'Choose a specific Codex model to set a reasoning effort',
+        message: 'Choose a specific Codex model to set a reasoning effort',
       });
     if (
       value.gateProvider === 'Claude Code' &&

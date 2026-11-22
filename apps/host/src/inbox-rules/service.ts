@@ -128,6 +128,10 @@ export type InboxRulesPorts = {
   changes: (sessionId: string, signal: AbortSignal) => Promise<SessionChanges>;
   group: (groupId: string) => SessionGroup | undefined;
   workflowRun: (runId: string) => WorkflowRun | undefined;
+  launchWorkflow: (
+    item: RuleInboxItem,
+    binding: Extract<InboxBinding, { kind: 'workflow-launch' }>,
+  ) => Promise<string>;
   actOnPullRequest: (
     input: z.output<typeof actOnPullRequestSchema>,
   ) => Promise<PullRequestActionResult>;
@@ -1762,6 +1766,22 @@ export class InboxRules {
       } catch (error) {
         return {
           outcome: `Approved, but the action failed: ${error instanceof Error ? error.message : 'unknown error'}`.slice(0, 1000),
+        };
+      }
+    }
+    if (binding.kind === 'workflow-launch') {
+      if (item.status !== 'approved')
+        return { outcome: 'Child workflow declined.' };
+      try {
+        const sessionId = await this.ports.launchWorkflow(item, binding);
+        return { outcome: 'Child workflow started. Session ' + sessionId };
+      } catch (error) {
+        return {
+          status: 'interrupted',
+          outcome: (error instanceof Error
+            ? error.message
+            : 'The child workflow could not start.'
+          ).slice(0, 1000),
         };
       }
     }

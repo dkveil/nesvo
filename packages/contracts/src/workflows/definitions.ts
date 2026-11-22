@@ -3,6 +3,7 @@ import { workflowLanesSchema } from './lanes';
 import { humanDecisionFormSchema } from './human-decisions';
 import { checkIntentSchema, checkPreferencesSchema } from './checks';
 import { promptSkillSchema, type PromptSkill } from '../skills';
+import { sessionModeSchema } from '../sessions';
 import { decisionRouteSchema } from '../decision-route';
 import {
   GATE_RULES_PER_STEP,
@@ -131,6 +132,12 @@ export const stepNeedSchema = z
 const hasDuplicates = (values: readonly string[]) =>
   new Set(values).size !== values.length;
 
+const workflowGateNamesSchema = z
+  .array(stepNameSchema)
+  .min(1)
+  .max(workflowDefinitionLimits.workflowSteps)
+  .refine(values => !hasDuplicates(values), 'List each name once.');
+
 const stepDefinitionShape = {
   delegate: stepNameSchema.optional(),
   decision: humanDecisionFormSchema.optional(),
@@ -186,6 +193,7 @@ const stepDefinitionShape = {
     .default(0),
   on_fail: stepOnFailSchema.default('stop'),
   effect: stepEffectSchema.default('local'),
+  requires_gates: workflowGateNamesSchema.optional(),
   explicitLocalEffect: z.literal(true).optional(),
   needs: z
     .array(stepNeedSchema)
@@ -217,10 +225,21 @@ type StepRuleSubject = {
   retry_backoff?: string;
   idempotent?: boolean;
   effect: z.infer<typeof stepEffectSchema>;
+  requires_gates?: string[];
   body: string;
 };
 
 const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
+  if (
+    value.requires_gates &&
+    value.type !== 'command' &&
+    value.type !== 'action'
+  )
+    context.addIssue({
+      code: 'custom',
+      path: ['requires_gates'],
+      message: 'Only command and action steps can require named gates.',
+    });
   if (value.type !== 'human' && value.delegate)
     context.addIssue({
       code: 'custom',
@@ -366,6 +385,9 @@ const workflowStepNamesSchema = z
   .refine(values => !hasDuplicates(values), 'List each step once.');
 
 const workflowDefinitionShape = {
+  launches: workflowGateNamesSchema.optional(),
+  max_child_sessions: z.number().int().min(1).max(32).optional(),
+  mode: sessionModeSchema.exclude(['full-access']).optional(),
   decision_memory: z.enum(['review', 'automatic']).optional(),
   lanes: workflowLanesSchema.optional(),
   name: stepNameSchema,

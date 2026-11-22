@@ -459,6 +459,21 @@ export const sessionControlTools = {
     description:
       'Create a child session on this computer and send its first prompt. The child belongs to you. directory is relative to your folder (or absolute) and must stay inside it; without directory the default session folder of this computer applies when it is inside your folder, otherwise your folder, and the result says so. worktree starts it in a new Git worktree of that folder. With planFirst the first turn is read-only and returns a plan that you accept or correct with session_decide. browser gives the child browser access when this computer supports it; otherwise its first turn fails and says why. The computer owner limits providers, models and modes in Settings; refusals say why.',
   },
+  session_start_workflow: {
+    title: 'Start child workflow',
+    mutation: true,
+    input: z.strictObject({
+      workflow: z
+        .string()
+        .max(64)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      prompt: z.string().trim().min(1).max(32_768),
+      title: z.string().trim().min(1).max(100).optional(),
+      worktree: z.boolean().optional(),
+    }),
+    description:
+      'Start a child workflow on this computer. You must be the author of a running workflow. Nesvo starts pinned, declared workflows directly and sends other requests to the owner in the Inbox. The child runs with its own gates and a mode allowed by the owner. A writable child needs an enabled Git worktree.',
+  },
   session_send: {
     title: 'Send to session',
     mutation: true,
@@ -610,6 +625,7 @@ export const sessionControlToolTitle = (name: string): string =>
       ? stageTools[name].title
       : 'Use Nesvo tool';
 export const d87SessionControlTools: ReadonlySet<string> = new Set([
+  'session_start_workflow',
   'events_ack',
   'session_steer',
   'session_read',

@@ -258,6 +258,18 @@ export class TrackedRepositories {
     );
   }
 
+  async workflowCheckout(repository: string) {
+    const tracked = this.list().find(item =>
+      sameRepository(item.repository, repository),
+    );
+    if (!tracked?.directory)
+      throw new PullRequestError(
+        'invalid-request',
+        'Choose a tracked repository with an approved local checkout.',
+      );
+    return this.checkout(tracked.directory, tracked.repository);
+  }
+
   private async checkout(directory: string, repository: string) {
     const folder = await resolveFolder(directory, this.signal);
     const remotes = await readGitHubFetchRemotes(

@@ -1,5 +1,7 @@
 import {
   parseDurationMs,
+  resolvedWorkflowChildSessionSchema,
+  type ResolvedWorkflowChildSession,
   type ProviderUsage,
   type WorkflowChildItem,
   type WorkflowChildSession,
@@ -17,6 +19,9 @@ type Work = {
   item: WorkflowChildItem;
   source: WorkflowItem;
   prompt: string;
+  session?: ResolvedWorkflowChildSession;
+  directoryTemplated?: boolean;
+  modelTemplated?: boolean;
 };
 
 const finished = (
@@ -45,6 +50,28 @@ function prepare(
     },
   };
   try {
+    const expand = (value: string | undefined, limit: number) =>
+      value === undefined
+        ? undefined
+        : renderChildTemplate(value, execution, source, index, limit);
+    const expanded = resolvedWorkflowChildSessionSchema.safeParse({
+      ...session,
+      model: expand(session.model, 200),
+      effort: expand(session.effort, 200),
+      directory: expand(session.directory, 4096),
+      repository: expand(session.repository, 200),
+    });
+    if (!expanded.success) {
+      const field = expanded.error.issues[0]?.path[0];
+      throw new Error(
+        'Invalid child session ' +
+          String(field ?? 'mapping') +
+          ' after template expansion.',
+      );
+    }
+    work.session = expanded.data;
+    work.directoryTemplated = session.directory?.includes('{{') ?? false;
+    work.modelTemplated = session.model.includes('{{');
     const title = renderChildTemplate(
       session.title,
       execution,
@@ -97,7 +124,7 @@ function childResult(
         ...report.outputs,
         status: report.status,
         summary: report.summary,
-        ...(report.links[0] ? { pr: report.links[0] } : {}),
+        ...(report.pr ? { pr: report.pr } : {}),
         ...(item.sessionId ? { sessionId: item.sessionId } : {}),
       },
     );
@@ -248,6 +275,7 @@ export function createChildExecutor(
                 (execution.recovering === true && failed.length > 0),
             );
         } else {
+          const selected = next.session!;
           const active = work.filter(
             ({ item }) => item.state === 'running',
           ).length;
@@ -260,7 +288,9 @@ export function createChildExecutor(
                   active,
                   () => readUsage(session.provider),
                 )
-              : null) ?? children.folderWait(execution, session);
+              : null) ??
+            children.capacityWait(execution.run) ??
+            children.folderWait(execution, selected);
           if (wait) {
             for (const entry of waiting)
               entry.item = { ...entry.item, reason: wait };
@@ -269,9 +299,11 @@ export function createChildExecutor(
             next.item = { ...next.item, state: 'starting', reason: null };
             save();
             try {
-              const child = await children.start(execution, session, {
+              const child = await children.start(execution, selected, {
                 ...next.item,
                 prompt: next.prompt,
+                directoryTemplated: next.directoryTemplated ?? false,
+                modelTemplated: next.modelTemplated ?? false,
               });
               if (child.sessionId && definition.type === 'session')
                 execution.link(child.sessionId);
