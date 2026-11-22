@@ -3942,7 +3942,7 @@ async function smokeDesktop() {
   const waitForUniqueSkillChoice = async () => {
     await page.waitForFunction(() => {
       const picker = document.querySelector(
-        '[role="listbox"][aria-label="Skills"]',
+        '[role="listbox"][aria-label="Commands and skills"]',
       );
       const choices = [
         ...(picker?.querySelectorAll('[role="option"]') ?? []),
