@@ -1938,7 +1938,10 @@ export const serveHost = ({
             await iterator.return?.();
           }),
       );
-      const stopSessionRun = (input: Parameters<SessionService['stop']>[0]) => {
+      const stopSessionRun = (
+        input: Parameters<SessionService['stop']>[0],
+        queue: 'hold' | 'continue' = 'hold',
+      ) => {
         const bound = store.get(input.sessionId);
         if (
           bound?.workflowRunId &&
@@ -1951,7 +1954,7 @@ export const serveHost = ({
             sessions.stopActive(bound.id);
           }
         }
-        return sessions.stop(input);
+        return sessions.stop(input, undefined, queue);
       };
       while (true) {
         const item = yield* Effect.tryPromise(() => iterator.next());
@@ -4541,10 +4544,8 @@ export const serveHost = ({
           const operation =
             request.method === 'send-message'
               ? sessions.sendWithUsage(request.input, signal)
-              : sessions.startQueuedWithUsage(
-                  request.input,
-                  signal,
-                  stopSessionRun,
+              : sessions.startQueuedWithUsage(request.input, signal, input =>
+                  stopSessionRun(input, 'continue'),
                 );
           const pending = operation
             .then(session => send({ type: 'session', id: request.id, session }))

@@ -426,6 +426,7 @@ type ActiveRun = {
   persistTimer?: ReturnType<typeof setTimeout>;
   persistenceError?: boolean;
   finalizing?: boolean;
+  continueQueueAfterStop?: boolean;
   steering?: Promise<unknown>;
   release?: () => void;
 };
@@ -4213,9 +4214,10 @@ export class SessionService {
   async startQueuedWithUsage(
     input: StartQueuedInput,
     signal: AbortSignal,
-    stop: (input: StopRunInput) => Session,
+    interrupt: (input: StopRunInput) => Session,
   ) {
-    if ('actionId' in input) return this.sendQueuedNow(input, signal, stop);
+    if ('actionId' in input)
+      return this.sendQueuedNow(input, signal, interrupt);
     const session = this.current(input.sessionId);
     const entry = session.queue.find(item => item.id === input.messageId);
     if (entry)
@@ -4228,7 +4230,7 @@ export class SessionService {
   private async sendQueuedNow(
     input: SendQueuedNowInput,
     signal: AbortSignal,
-    stop: (input: StopRunInput) => Session,
+    interrupt: (input: StopRunInput) => Session,
   ): Promise<Session> {
     const actions = this.options.queueActions;
     if (!actions)
@@ -4269,9 +4271,11 @@ export class SessionService {
       signal.throwIfAborted();
       if (active) {
         this.queueSendRun(this.current(sessionId), expectedRunId);
-        stop({ sessionId, runId: expectedRunId! });
+        interrupt({ sessionId, runId: expectedRunId! });
         await active.finished;
         signal.throwIfAborted();
+        if (!active.continueQueueAfterStop)
+          throw new SessionError('busy', 'Send now was cancelled by Stop.');
         if (this.current(sessionId).runId !== expectedRunId || this.closing)
           throw new SessionError(
             'busy',
@@ -4948,7 +4952,11 @@ export class SessionService {
     return structuredClone(session);
   }
 
-  stop(input: StopRunInput, reason?: SessionInterruption['reason']): Session {
+  stop(
+    input: StopRunInput,
+    reason?: SessionInterruption['reason'],
+    queue: 'hold' | 'continue' = 'hold',
+  ): Session {
     const active = this.active.get(input.sessionId);
     if (!active || active.session.runId !== input.runId) {
       const session =
@@ -4964,7 +4972,15 @@ export class SessionService {
       return this.snapshot(session.id) ?? structuredClone(session);
     }
     if (!reason) this.options.control?.stopped?.(active.session.id);
-    if (active.finalizing) return structuredClone(active.session);
+    if (active.finalizing) {
+      if (active.continueQueueAfterStop && queue === 'hold') {
+        active.continueQueueAfterStop = false;
+        holdQueue(active.session);
+        this.publish(active.session);
+      }
+      return structuredClone(active.session);
+    }
+    active.continueQueueAfterStop = queue === 'continue';
     if (
       reason &&
       (active.session.status !== 'stopping' || active.session.interruption)
@@ -5925,7 +5941,11 @@ export class SessionService {
             'The probe review was returned to the workflow. Open the step result to see its findings and assessments.';
         session.activity = null;
         session.pendingApprovals = [];
-        if (session.status !== 'completed') holdQueue(session);
+        if (
+          session.status !== 'completed' &&
+          !(session.status === 'stopped' && active.continueQueueAfterStop)
+        )
+          holdQueue(session);
         session.messages.at(-1)!.state = session.status;
         session.messages.at(-1)!.completedAt = new Date().toISOString();
         session.messages.at(-1)!.usage = result.usage ?? null;

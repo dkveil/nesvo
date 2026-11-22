@@ -33577,9 +33577,9 @@ test('Send now delivers one queued message bound to its action and active run', 
   const claude = await create('Claude Code');
   const claudeRun = await send('send-message', claude, 'fixture:hold');
   await wait(claude, session => agent(session)?.body === 'Fixture is waiting.');
-  const older = await send('queue-message', claude, 'First held message.');
-  const chosen = await send('queue-message', claude, 'fixture:stream');
-  const newer = await send('queue-message', claude, 'Last held message.');
+  const older = await send('queue-message', claude, 'fixture:say BEFORE');
+  const chosen = await send('queue-message', claude, 'fixture:say MIDDLE');
+  const newer = await send('queue-message', claude, 'fixture:say AFTER');
   const claudeAction = action(claude, chosen.messageId, claudeRun.runId);
   const next = await start(claudeAction);
   assert.equal(next.type, 'session', JSON.stringify(next));
@@ -33595,19 +33595,64 @@ test('Send now delivers one queued message bound to its action and active run', 
   assert.deepEqual(
     next.session.queue.map(item => [item.id, item.held]),
     [
-      [older.messageId, true],
-      [newer.messageId, true],
+      [older.messageId, false],
+      [newer.messageId, false],
     ],
   );
-  assert.equal((await start(claudeAction)).session.runId, next.session.runId);
+  assert.equal((await start(claudeAction)).type, 'session');
   assert.equal(
     (await start({ ...claudeAction, messageId: newer.messageId })).code,
     'invalid-request',
   );
+  const continued = await wait(
+    claude,
+    session =>
+      session.status === 'completed' &&
+      session.queue.length === 0 &&
+      agent(session)?.body === 'AFTER',
+  );
+  assert.deepEqual(
+    continued.messages
+      .filter(message => message.author === 'operator')
+      .map(message => message.id),
+    [claudeRun.messageId, chosen.messageId, older.messageId, newer.messageId],
+  );
+  assert.deepEqual(
+    continued.messages
+      .filter(message => message.author === 'agent')
+      .slice(1)
+      .map(message => [message.state, message.body]),
+    [
+      ['completed', 'MIDDLE'],
+      ['completed', 'BEFORE'],
+      ['completed', 'AFTER'],
+    ],
+  );
+  const manual = await send('send-message', claude, 'fixture:hold');
   await wait(
     claude,
     session =>
-      session.runId === next.session.runId && session.status === 'completed',
+      session.runId === manual.runId &&
+      agent(session)?.body === 'Fixture is waiting.',
+  );
+  const heldFirst = await send('queue-message', claude, 'First held message.');
+  const heldSecond = await send(
+    'queue-message',
+    claude,
+    'Second held message.',
+  );
+  await host.request('stop-run', { sessionId: claude, runId: manual.runId });
+  const stopped = await wait(
+    claude,
+    session => session.runId === manual.runId && session.status === 'stopped',
+  );
+  const heldQueue = [
+    [heldFirst.messageId, true],
+    [heldSecond.messageId, true],
+  ];
+  assert.deepEqual(
+    stopped.queue.map(item => [item.id, item.held]),
+    heldQueue,
   );
 
   const approval = await create('Codex', 'supervised');
@@ -33628,7 +33673,7 @@ test('Send now delivers one queued message bound to its action and active run', 
   host = launch(directory, pidFile);
   const replayed = await start(claudeAction);
   assert.equal(replayed.type, 'session', JSON.stringify(replayed));
-  assert.equal(replayed.session.runId, next.session.runId);
+  assert.equal(replayed.session.runId, manual.runId);
   assert.equal(
     replayed.session.messages.filter(message => message.id === chosen.messageId)
       .length,
@@ -33636,17 +33681,14 @@ test('Send now delivers one queued message bound to its action and active run', 
   );
   assert.deepEqual(
     replayed.session.queue.map(item => [item.id, item.held]),
-    [
-      [older.messageId, true],
-      [newer.messageId, true],
-    ],
+    heldQueue,
   );
-  const released = await start(action(claude, older.messageId, null));
+  const released = await start(action(claude, heldFirst.messageId, null));
   assert.equal(released.type, 'session', JSON.stringify(released));
-  assert.equal(released.session.messages.at(-2).id, older.messageId);
+  assert.equal(released.session.messages.at(-2).id, heldFirst.messageId);
   assert.deepEqual(
     released.session.queue.map(item => [item.id, item.held]),
-    [[newer.messageId, true]],
+    [[heldSecond.messageId, true]],
   );
 });
 

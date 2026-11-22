@@ -16,7 +16,7 @@ Automation ritual fixtures exercise a writable turn in a real temporary Git work
 
 D92 exercises the built desktop with an isolated data directory. The keyboard scenario checks that Escape dismisses overlays before interrupting a turn, that the command palette searches sessions, and that history search has its own entry and shortcut. The composer scenario checks fuzzy file selection, pasted images and draft restoration before the first send, then local slash commands. Run the interrupt, active-turn delivery and compaction paths with each installed provider and record successful native events separately from fixture results.
 
-The D92 Send now scenario selects a queued message out of order, checks the exact turn for steering and the separate turn after a stop, and verifies the order of the remaining messages. It also checks the approval guard, held items and duplicate action IDs after host restart. Exercise both delivery paths in the built desktop with successful low-cost provider turns.
+The D92 Send now scenario selects the middle of three queued messages. It checks the exact turn for steering and verifies that an interrupting Send now runs the selected message first, then starts the other two automatically in order. It also checks the approval guard, holds after manual Stop and duplicate action IDs after host restart. Exercise both delivery paths in the built desktop with successful low-cost provider turns.
 
 The saved prompt skill case persists a Codex project skill across a host restart and checks native delivery in a real managed worktree. A changed and a disabled source both fail the automation before a provider turn begins. The desktop scenario uses `/` in the automation editor, workflow step inspector and workflow assistant.
 
