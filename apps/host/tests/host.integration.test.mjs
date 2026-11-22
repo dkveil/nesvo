@@ -6507,6 +6507,7 @@ test(
         'operator-turn-steering',
         'fresh-conversation',
         'workspace-file-mentions',
+        'queued-send-now',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -12201,6 +12202,7 @@ test(
       'operator-turn-steering',
       'fresh-conversation',
       'workspace-file-mentions',
+      'queued-send-now',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -33459,6 +33461,195 @@ test('D87 preserves a prepared wake receipt across a crash and requires a new Co
   assert.ok(launches[1].body.includes(settled.runId));
 });
 
+test('Send now delivers one queued message bound to its action and active run', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nesvo-send-now-'));
+  const pidFile = join(directory, 'fixture.pid');
+  let host = launch(directory, pidFile);
+  t.after(async () => {
+    await host.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const create = async (provider, mode = 'read-only') => {
+    const reply = await host.request('create-session', {
+      title: `${provider} queue`,
+      provider,
+      model: provider === 'Codex' ? 'fixture-codex' : 'haiku',
+      directory,
+      mode,
+    });
+    assert.equal(reply.type, 'session', JSON.stringify(reply));
+    return reply.session.id;
+  };
+  const send = async (method, sessionId, text) => {
+    const messageId = randomUUID();
+    const reply = await host.request(method, { sessionId, messageId, text });
+    assert.equal(reply.type, 'session', JSON.stringify(reply));
+    return { messageId, runId: reply.session.runId };
+  };
+  const details = async sessionId =>
+    (await host.request('get-session', { sessionId })).session;
+  const wait = (sessionId, predicate) =>
+    host.event(session => session.id === sessionId && predicate(session));
+  const start = input => host.request('start-queued', input);
+  const action = (sessionId, messageId, expectedRunId) => ({
+    sessionId,
+    messageId,
+    expectedRunId,
+    actionId: randomUUID(),
+  });
+
+  const codex = await create('Codex');
+  const codexRun = await send('send-message', codex, 'fixture:steer-native');
+  await wait(codex, session =>
+    agent(session)?.body.includes('Waiting for feedback.'),
+  );
+  const first = await send('queue-message', codex, 'fixture:stream');
+  const middle = await send(
+    'queue-message',
+    codex,
+    'Steer to the current question.',
+  );
+  const last = await send('queue-message', codex, 'fixture:stream');
+  const codexAction = action(codex, middle.messageId, codexRun.runId);
+  const native = await start(codexAction);
+  assert.equal(native.type, 'session', JSON.stringify(native));
+  const steered = await wait(
+    codex,
+    session =>
+      session.messages.some(
+        message =>
+          message.id === middle.messageId && message.origin === 'steering',
+      ) && session.queue.length === 2,
+  );
+  assert.deepEqual(
+    steered.queue.map(item => item.id),
+    [first.messageId, last.messageId],
+  );
+  assert.equal(
+    steered.messages.find(message => message.id === middle.messageId).runId,
+    codexRun.runId,
+  );
+  const drained = await wait(
+    codex,
+    session => session.status === 'completed' && session.queue.length === 0,
+  );
+  assert.deepEqual(
+    drained.messages
+      .filter(message => message.author === 'operator')
+      .map(message => message.id),
+    [codexRun.messageId, middle.messageId, first.messageId, last.messageId],
+  );
+
+  const ambiguousRun = await send(
+    'send-message',
+    codex,
+    'fixture:steer-unknown',
+  );
+  await wait(
+    codex,
+    session =>
+      session.runId === ambiguousRun.runId &&
+      agent(session)?.body.includes('Waiting for feedback.'),
+  );
+  const ambiguous = await send(
+    'queue-message',
+    codex,
+    'An unconfirmed follow-up.',
+  );
+  const uncertain = await start(
+    action(codex, ambiguous.messageId, ambiguousRun.runId),
+  );
+  assert.match(uncertain.message, /delivery could not be confirmed/i);
+  const unconfirmed = await wait(
+    codex,
+    session =>
+      session.runId === ambiguousRun.runId && session.status === 'completed',
+  );
+  assert.equal(
+    unconfirmed.messages.some(message => message.id === ambiguous.messageId),
+    false,
+  );
+  assert.deepEqual(
+    unconfirmed.queue.map(item => [item.id, item.held]),
+    [[ambiguous.messageId, true]],
+  );
+
+  const claude = await create('Claude Code');
+  const claudeRun = await send('send-message', claude, 'fixture:hold');
+  await wait(claude, session => agent(session)?.body === 'Fixture is waiting.');
+  const older = await send('queue-message', claude, 'First held message.');
+  const chosen = await send('queue-message', claude, 'fixture:stream');
+  const newer = await send('queue-message', claude, 'Last held message.');
+  const claudeAction = action(claude, chosen.messageId, claudeRun.runId);
+  const next = await start(claudeAction);
+  assert.equal(next.type, 'session', JSON.stringify(next));
+  assert.notEqual(next.session.runId, claudeRun.runId);
+  assert.equal(
+    next.session.messages.find(
+      message =>
+        message.runId === claudeRun.runId && message.author === 'agent',
+    ).state,
+    'stopped',
+  );
+  assert.equal(next.session.messages.at(-2).id, chosen.messageId);
+  assert.deepEqual(
+    next.session.queue.map(item => [item.id, item.held]),
+    [
+      [older.messageId, true],
+      [newer.messageId, true],
+    ],
+  );
+  assert.equal((await start(claudeAction)).session.runId, next.session.runId);
+  assert.equal(
+    (await start({ ...claudeAction, messageId: newer.messageId })).code,
+    'invalid-request',
+  );
+  await wait(
+    claude,
+    session =>
+      session.runId === next.session.runId && session.status === 'completed',
+  );
+
+  const approval = await create('Codex', 'supervised');
+  const approvalRun = await send('send-message', approval, 'fixture:approve');
+  await wait(approval, session => session.pendingApprovals.length > 0);
+  const pending = await send('queue-message', approval, 'Keep this queued.');
+  const blocked = await start(
+    action(approval, pending.messageId, approvalRun.runId),
+  );
+  assert.equal(blocked.code, 'busy');
+  assert.match(blocked.message, /pending operation approval/i);
+  assert.equal((await details(approval)).pendingApprovals.length, 1);
+  await host.request('stop-run', {
+    sessionId: approval,
+    runId: approvalRun.runId,
+  });
+  await host.stop();
+  host = launch(directory, pidFile);
+  const replayed = await start(claudeAction);
+  assert.equal(replayed.type, 'session', JSON.stringify(replayed));
+  assert.equal(replayed.session.runId, next.session.runId);
+  assert.equal(
+    replayed.session.messages.filter(message => message.id === chosen.messageId)
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    replayed.session.queue.map(item => [item.id, item.held]),
+    [
+      [older.messageId, true],
+      [newer.messageId, true],
+    ],
+  );
+  const released = await start(action(claude, older.messageId, null));
+  assert.equal(released.type, 'session', JSON.stringify(released));
+  assert.equal(released.session.messages.at(-2).id, older.messageId);
+  assert.deepEqual(
+    released.session.queue.map(item => [item.id, item.held]),
+    [[newer.messageId, true]],
+  );
+});
+
 test('D87 steering stays bound to a child run and queues only after definite refusal', async t => {
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-d87-steer-')),
@@ -36186,6 +36377,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'operator-turn-steering',
     'fresh-conversation',
     'workspace-file-mentions',
+    'queued-send-now',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {

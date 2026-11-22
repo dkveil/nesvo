@@ -242,6 +242,7 @@ import {
   restartSessionSchema,
   compactSessionSchema,
   queuedMessageRefSchema,
+  startQueuedSchema,
   stopRunSchema,
   respondApprovalSchema,
   decideDelegationSchema,
@@ -258,6 +259,7 @@ import {
   type RestartSessionInput,
   type CompactSessionInput,
   type QueuedMessageRefInput,
+  type StartQueuedInput,
   type StopRunInput,
   type RespondApprovalInput,
   type DecideDelegationInput,
@@ -1459,7 +1461,7 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
   z.strictObject({
     id: z.uuid(),
     method: z.literal('start-queued'),
-    input: queuedMessageRefSchema,
+    input: startQueuedSchema,
   }),
   z.strictObject({
     id: z.uuid(),
@@ -3028,7 +3030,7 @@ export type DesktopApi = {
     hostId?: HostId,
   ) => Promise<DesktopSession>;
   startQueued: (
-    input: QueuedMessageRefInput,
+    input: StartQueuedInput,
     hostId?: HostId,
   ) => Promise<DesktopSession>;
   stopRun: (input: StopRunInput, hostId?: HostId) => Promise<DesktopSession>;

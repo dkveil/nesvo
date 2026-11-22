@@ -2,7 +2,7 @@ import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
 import type { AllowCandidate } from '../providers/claude-allow-pattern';
 import type { ClaudeAutonomyInput } from '@nesvo/contracts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -48,7 +48,9 @@ import {
   type Delegation,
   type DesktopEvent,
   type QueuedMessageRefInput,
+  type SendQueuedNowInput,
   type SendMessageInput,
+  type StartQueuedInput,
   type SetSessionTerminalInput,
   type Session,
   type StopRunInput,
@@ -130,6 +132,7 @@ import type {
   SessionControlBridge,
   SessionControlCall,
 } from '../session-control/types';
+import type { SessionControlStore } from '../session-control/store';
 import { AttachmentError, AttachmentStore } from './attachments';
 import { sameCodeComments, withCodeComments } from './code-comments';
 import { finishActivities, updateActivity } from './activities';
@@ -396,6 +399,14 @@ const queuedSend = (
   codeComments: entry.codeComments,
 });
 
+const canSteerQueued = (entry: Session['queue'][number]) =>
+  !entry.skillId &&
+  entry.model === undefined &&
+  entry.effort === undefined &&
+  entry.mode === undefined &&
+  !entry.attachments?.length &&
+  !entry.codeComments?.length;
+
 const canonicalDirectory = (directory: string) => {
   try {
     return realpathSync(directory);
@@ -456,6 +467,7 @@ export const isCoordinatorCandidate = (session: Session): boolean =>
   !session.scheduledJobId;
 
 export type SessionServiceOptions = {
+  queueActions?: Pick<SessionControlStore, 'action' | 'saveAction'>;
   customWorktrees?: CustomWorktreeProviders;
   usageGates?: ProviderUsageGates;
   readonlyGrants?: ReadonlyMcpGrants;
@@ -619,6 +631,7 @@ export class SessionService {
   private readonly emittedRevisions = new Map<string, number>();
   private readonly folders = new FolderLocks();
   private readonly waiting = new Map<string, string>();
+  private readonly sendingQueued = new Map<string, string>();
   private readonly reviewDecisions = new Set<AbortController>();
   private closing = false;
   private removingWorktrees = 0;
@@ -3651,8 +3664,11 @@ export class SessionService {
     text: string,
     deliveredAt: string,
     writeRelated: () => void,
+    fromQueue = false,
   ) {
     const previous = child.messages;
+    const queue = child.queue;
+    if (fromQueue) child.queue = queue.filter(item => item.id !== messageId);
     child.messages = [
       ...previous.slice(0, -1),
       {
@@ -3681,6 +3697,7 @@ export class SessionService {
       this.publish(child, writeRelated);
     } catch (error) {
       child.messages = previous;
+      child.queue = queue;
       throw error;
     }
   }
@@ -4173,6 +4190,8 @@ export class SessionService {
 
   cancelQueued(input: QueuedMessageRefInput): Session {
     const session = this.acceptingSession(input.sessionId);
+    if (this.sendingQueued.get(session.id) === input.messageId)
+      throw new SessionError('busy', 'This queued message is being sent.');
     const queue = session.queue;
     if (!queue.some(item => item.id === input.messageId)) {
       if (session.messages.some(message => message.id === input.messageId))
@@ -4192,27 +4211,177 @@ export class SessionService {
   }
 
   async startQueuedWithUsage(
-    input: QueuedMessageRefInput,
+    input: StartQueuedInput,
     signal: AbortSignal,
+    stop: (input: StopRunInput) => Session,
   ) {
+    if ('actionId' in input) return this.sendQueuedNow(input, signal, stop);
     const session = this.current(input.sessionId);
     const entry = session.queue.find(item => item.id === input.messageId);
     if (entry)
       await this.requireSendUsage(session, queuedSend(session, entry), signal);
-    return this.startQueued(input, true);
+    if (this.sendingQueued.has(session.id))
+      throw new SessionError('busy', 'Wait for the queued message to settle.');
+    return this.startQueued(input);
   }
 
-  startQueued(
-    input: QueuedMessageRefInput,
-    operatorInitiated = false,
-  ): Session {
-    const session = this.acceptingSession(input.sessionId);
-    const entry = session.queue.find(item => item.id === input.messageId);
+  private async sendQueuedNow(
+    input: SendQueuedNowInput,
+    signal: AbortSignal,
+    stop: (input: StopRunInput) => Session,
+  ): Promise<Session> {
+    const actions = this.options.queueActions;
+    if (!actions)
+      throw new SessionError(
+        'unavailable',
+        'Send now is unavailable on this host.',
+      );
+    const { actionId, sessionId, messageId, expectedRunId } = input;
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify([sessionId, messageId, expectedRunId]))
+      .digest('hex');
+    const previous = actions.action(actionId);
+    if (previous) {
+      if (
+        previous.tool !== 'send-queued-now' ||
+        previous.inputHash !== fingerprint
+      )
+        throw new SessionError(
+          'invalid-request',
+          'This action ID is already in use.',
+        );
+      return structuredClone(this.current(sessionId));
+    }
+    if (this.sendingQueued.has(sessionId))
+      throw new SessionError('busy', 'Wait for the queued message to settle.');
+    const session = this.acceptingSession(sessionId);
+    const entry = this.queuedEntry(session, messageId);
+    const active = this.queueSendRun(session, expectedRunId);
+    signal.throwIfAborted();
+    actions.saveAction(actionId, sessionId, 'send-queued-now', '', fingerprint);
+    this.sendingQueued.set(sessionId, messageId);
+    try {
+      if (active && session.provider === 'Codex' && canSteerQueued(entry)) {
+        const steered = await this.steerQueued(session, entry, signal);
+        if (steered) return structuredClone(this.current(sessionId));
+      }
+      await this.requireSendUsage(session, queuedSend(session, entry), signal);
+      signal.throwIfAborted();
+      if (active) {
+        this.queueSendRun(this.current(sessionId), expectedRunId);
+        stop({ sessionId, runId: expectedRunId! });
+        await active.finished;
+        signal.throwIfAborted();
+        if (this.current(sessionId).runId !== expectedRunId || this.closing)
+          throw new SessionError(
+            'busy',
+            'The original run has ended. Refresh the session.',
+          );
+      } else {
+        this.queueSendRun(this.current(sessionId), null);
+      }
+      return this.startQueued(input);
+    } finally {
+      this.sendingQueued.delete(sessionId);
+      const current = this.linkableSession(sessionId);
+      if (current && !this.unsaved.has(sessionId))
+        this.startNextQueued(current);
+    }
+  }
+
+  private queueSendRun(session: Session, expectedRunId: string | null) {
+    if (session.pendingApprovals.length)
+      throw new SessionError(
+        'busy',
+        'Resolve the pending operation approval before sending.',
+      );
+    if (session.externalAttachment)
+      throw new SessionError('busy', TERMINAL_ATTACHED_MESSAGE);
+    this.ensureWorktreeOpen(session);
+    this.ensureNoStageDecision(session);
+    const active = this.active.get(session.id);
+    if (!expectedRunId && !active && !this.isRunning(session.id)) return;
+    if (
+      !expectedRunId ||
+      !active ||
+      active.finalizing ||
+      session.status !== 'running' ||
+      session.runId !== expectedRunId
+    )
+      throw new SessionError(
+        'busy',
+        'The active run changed. Refresh the session.',
+      );
+    if (active.steering)
+      throw new SessionError(
+        'busy',
+        'Wait for the previous steering request to settle.',
+      );
+    return active;
+  }
+
+  private async steerQueued(
+    session: Session,
+    entry: Session['queue'][number],
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return this.withSteering(
+      session.id,
+      session.runId!,
+      async (running, steer) => {
+        const setHeld = (held: boolean) => {
+          if (this.queuedEntry(running, entry.id).held === held) return;
+          const queue = running.queue;
+          running.queue = queue.map(item =>
+            item.id === entry.id ? { ...item, held } : item,
+          );
+          try {
+            this.publish(running);
+          } catch (error) {
+            running.queue = queue;
+            throw error;
+          }
+        };
+        setHeld(true);
+        const delivery = await steer(entry.text, signal);
+        if (delivery.status === 'steered') {
+          this.recordSteeredMessage(
+            running,
+            entry.id,
+            null,
+            entry.text,
+            delivery.deliveredAt,
+            () => undefined,
+            true,
+          );
+          return true;
+        }
+        if (delivery.status === 'unsupported' || delivery.status === 'busy')
+          setHeld(entry.held);
+        if (delivery.status === 'unsupported') return false;
+        throw new SessionError(
+          'busy',
+          delivery.status === 'delivery-unknown'
+            ? 'Delivery could not be confirmed. The message is held. Review the conversation before sending it again.'
+            : 'The active turn is no longer ready to receive feedback.',
+        );
+      },
+    );
+  }
+
+  private queuedEntry(session: Session, messageId: string) {
+    const entry = session.queue.find(item => item.id === messageId);
     if (!entry)
       throw new SessionError(
         'not-found',
         'This queued message is no longer waiting. Refresh the session.',
       );
+    return entry;
+  }
+
+  private startQueued(input: QueuedMessageRefInput): Session {
+    const session = this.acceptingSession(input.sessionId);
+    const entry = this.queuedEntry(session, input.messageId);
     this.ensureSessionIdle(
       session,
       'Wait for the active run to finish or use Stop.',
@@ -4223,7 +4392,7 @@ export class SessionService {
       )
     )
       return this.waitWithEntry(session, entry);
-    return this.send(queuedSend(session, entry), { operatorInitiated });
+    return this.send(queuedSend(session, entry), { operatorInitiated: true });
   }
 
   private waitWithEntry(
@@ -4339,6 +4508,7 @@ export class SessionService {
     if (this.closing || !this.waiting.size) return;
     const candidates = [...this.waiting.keys()]
       .flatMap(id => {
+        if (this.sendingQueued.has(id)) return [];
         const session =
           this.active.get(id)?.session ??
           this.unsaved.get(id) ??

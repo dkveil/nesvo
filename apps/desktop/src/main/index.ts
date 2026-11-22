@@ -120,6 +120,7 @@ import {
   updateSessionGroupSchema,
   sendMessageSchema,
   queuedMessageRefSchema,
+  startQueuedSchema,
   stopRunSchema,
   listWorkspaceDirectorySchema,
   searchWorkspaceFilesSchema,
@@ -2244,7 +2245,7 @@ void app.whenReady().then(async () => {
       authorize(event);
       return computers.execute(
         'start-queued',
-        queuedMessageRefSchema.parse(input),
+        startQueuedSchema.parse(input),
         route(hostId),
       );
     },

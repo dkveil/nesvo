@@ -593,6 +593,7 @@ export const serveHost = ({
                 profiles,
                 mcp: mcpPolicy,
                 customWorktrees,
+                queueActions: controlStore,
                 usageGates,
                 readonlyGrants,
                 externalMessages: {
@@ -1937,6 +1938,21 @@ export const serveHost = ({
             await iterator.return?.();
           }),
       );
+      const stopSessionRun = (input: Parameters<SessionService['stop']>[0]) => {
+        const bound = store.get(input.sessionId);
+        if (
+          bound?.workflowRunId &&
+          sessions.isWorkflowTurnActive(bound.id, input.runId) &&
+          workflowRunStore.getRun(bound.workflowRunId)?.sessionId === bound.id
+        ) {
+          try {
+            workflows.stop(bound.workflowRunId);
+          } catch {
+            sessions.stopActive(bound.id);
+          }
+        }
+        return sessions.stop(input);
+      };
       while (true) {
         const item = yield* Effect.tryPromise(() => iterator.next());
         if (item.done) return;
@@ -4525,7 +4541,11 @@ export const serveHost = ({
           const operation =
             request.method === 'send-message'
               ? sessions.sendWithUsage(request.input, signal)
-              : sessions.startQueuedWithUsage(request.input, signal);
+              : sessions.startQueuedWithUsage(
+                  request.input,
+                  signal,
+                  stopSessionRun,
+                );
           const pending = operation
             .then(session => send({ type: 'session', id: request.id, session }))
             .catch(error =>
@@ -4849,26 +4869,12 @@ export const serveHost = ({
                 id: request.id,
                 session: sessions.cancelQueued(request.input),
               };
-            if (request.method === 'stop-run') {
-              const bound = store.get(request.input.sessionId);
-              if (
-                bound?.workflowRunId &&
-                sessions.isWorkflowTurnActive(bound.id, request.input.runId) &&
-                workflowRunStore.getRun(bound.workflowRunId)?.sessionId ===
-                  bound.id
-              ) {
-                try {
-                  workflows.stop(bound.workflowRunId);
-                } catch {
-                  sessions.stopActive(bound.id);
-                }
-              }
+            if (request.method === 'stop-run')
               return {
                 type: 'session',
                 id: request.id,
-                session: sessions.stop(request.input),
+                session: stopSessionRun(request.input),
               };
-            }
             if (request.method === 'respond-approval') {
               const answered = sessions.respondApproval(request.input);
               if (answered.parentId)

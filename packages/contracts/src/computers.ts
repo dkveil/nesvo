@@ -103,6 +103,7 @@ export const hostCapabilitySchema = z.enum([
   'operator-turn-steering',
   'fresh-conversation',
   'workspace-file-mentions',
+  'queued-send-now',
 ]);
 export type HostCapability = z.infer<typeof hostCapabilitySchema>;
 

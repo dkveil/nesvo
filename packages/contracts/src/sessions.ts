@@ -462,6 +462,14 @@ export const queuedMessageRefSchema = z.strictObject({
   sessionId: z.uuid(),
   messageId: z.uuid(),
 });
+export const sendQueuedNowSchema = queuedMessageRefSchema.extend({
+  actionId: z.uuid(),
+  expectedRunId: z.uuid().nullable(),
+});
+export const startQueuedSchema = z.union([
+  sendQueuedNowSchema,
+  queuedMessageRefSchema,
+]);
 export const sessionQueueLimit = 20;
 export const stopRunSchema = z.strictObject({
   sessionId: z.uuid(),
@@ -796,6 +804,8 @@ export type RestartSessionInput = z.infer<typeof restartSessionSchema>;
 export type CompactSessionInput = z.infer<typeof compactSessionSchema>;
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 export type QueuedMessageRefInput = z.infer<typeof queuedMessageRefSchema>;
+export type SendQueuedNowInput = z.infer<typeof sendQueuedNowSchema>;
+export type StartQueuedInput = z.infer<typeof startQueuedSchema>;
 export type StopRunInput = z.infer<typeof stopRunSchema>;
 export type ClaudeStatus = z.infer<typeof claudeStatusSchema>;
 export type BrowserSupport = z.infer<typeof browserSupportSchema>;

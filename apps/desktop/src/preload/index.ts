@@ -117,6 +117,7 @@ import {
   updateSessionGroupSchema,
   sendMessageSchema,
   queuedMessageRefSchema,
+  startQueuedSchema,
   stopRunSchema,
   listWorkspaceDirectorySchema,
   searchWorkspaceFilesSchema,
@@ -1381,7 +1382,7 @@ const api: DesktopApi = {
     desktopSessionSchema.parse(
       await ipcRenderer.invoke(
         'nesvo:start-queued',
-        queuedMessageRefSchema.parse(input),
+        startQueuedSchema.parse(input),
         route(hostId),
       ),
     ),

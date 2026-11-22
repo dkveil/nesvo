@@ -366,6 +366,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update the host on this computer to start a fresh conversation with /clear.',
   'workspace-file-mentions':
     'Update the host on this computer to look up files from the composer.',
+  'queued-send-now':
+    'Update the host on this computer to send queued messages during an active turn.',
 };
 
 const hasFileAttachments = (input: unknown) =>

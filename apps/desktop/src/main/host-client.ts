@@ -24,6 +24,7 @@ import {
   type MoveSessionInput,
   type SendMessageInput,
   type QueuedMessageRefInput,
+  type StartQueuedInput,
   type RespondApprovalInput,
   type StopRunInput,
   type HostRequest,
@@ -355,7 +356,7 @@ export function startHost(directory: string, workLaptopMode: boolean) {
         throw new Error('Unexpected host response');
       return response.session;
     },
-    startQueued: async (input: QueuedMessageRefInput) => {
+    startQueued: async (input: StartQueuedInput) => {
       const response = await request('start-queued', input);
       if (response.type !== 'session')
         throw new Error('Unexpected host response');
