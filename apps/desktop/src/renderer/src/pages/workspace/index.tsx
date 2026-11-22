@@ -2032,7 +2032,27 @@ export function Workspace({
       setSending(false);
     }
   };
-  const send = async (typed?: { text: string; skill: SelectedSkill }) => {
+  const canSteerSelected =
+    !!selected?.runId &&
+    selected.provider === 'Codex' &&
+    selected.status === 'running' &&
+    (selected.parentId
+      ? orchestration
+      : !!selectedComputer?.capabilities.includes('operator-turn-steering') &&
+        !selected.workflowRunId &&
+        !selected.workflowStepId &&
+        !selected.scheduledJobId &&
+        selected.role !== 'worker') &&
+    !selected.pendingApprovals.length &&
+    !selected.queue.some(item => item.held) &&
+    !pendingModeOf(selected) &&
+    !modelSelections[selectedKey] &&
+    !selectedSkills[selectedKey] &&
+    !composerAttachments.items(selectedKey).length;
+  const send = async (
+    typed?: { text: string; skill: SelectedSkill },
+    forceQueue = false,
+  ) => {
     if (!selected || sendingRef.current || connection !== 'ready') return;
     if (
       !folderBusy &&
@@ -2063,11 +2083,11 @@ export function Workspace({
     const mode = pendingModeOf(selected);
     const running =
       selected.status === 'running' || selected.status === 'stopping';
+    setFeedbackNotice(null);
     if (
-      orchestration &&
-      selected.parentId &&
+      !forceQueue &&
+      canSteerSelected &&
       selected.runId &&
-      selected.status === 'running' &&
       !skill &&
       !selection &&
       !mode &&
@@ -2076,7 +2096,6 @@ export function Workspace({
     ) {
       sendingRef.current = true;
       setSending(true);
-      setFeedbackNotice(null);
       try {
         const result = await window.nesvo.steerChildSession(
           {
@@ -5383,17 +5402,7 @@ ${text}`
                     ? feedbackNotice
                     : undefined
                 }
-                canSteer={
-                  orchestration &&
-                  !!selected.parentId &&
-                  selected.provider === 'Codex' &&
-                  selected.status === 'running' &&
-                  !selected.pendingApprovals.length &&
-                  !pendingModeOf(selected) &&
-                  !modelSelections[selectedKey] &&
-                  !selectedSkills[selectedKey] &&
-                  !composerAttachments.items(selectedKey).length
-                }
+                canSteer={canSteerSelected}
                 activityBar={
                   subsessionActivity?.visible && (
                     <SubsessionBar
@@ -5586,7 +5595,7 @@ ${text}`
                 error={errors[selectedKey] ?? ''}
                 onManageBudget={() => openCostsView(true)}
                 onDraft={value => changeDraft(selectedKey, value)}
-                onSend={typed => void send(typed)}
+                onSend={(typed, forceQueue) => void send(typed, forceQueue)}
                 onStop={() => void stop()}
                 canQueue={
                   !sending &&

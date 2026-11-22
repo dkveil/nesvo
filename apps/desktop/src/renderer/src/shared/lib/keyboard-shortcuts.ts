@@ -85,6 +85,11 @@ export const shortcuts = {
     group: 'Composer',
   },
   send: { keys: 'Enter', label: 'Send the message', group: 'Composer' },
+  queue: {
+    keys: 'Tab',
+    label: 'Queue a follow-up when Enter would steer the active turn',
+    group: 'Composer',
+  },
   newLine: { keys: 'Shift Enter', label: 'New line', group: 'Composer' },
 } as const satisfies Record<string, ShortcutEntry>;
 

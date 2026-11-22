@@ -3046,6 +3046,7 @@ async function smokeDesktop() {
     'external-session-messages',
     'session-message-watchers',
     'coordinator-orchestration',
+    'operator-turn-steering',
     'portable-checks',
     'setup-profile-v1',
     'setup-profile-values-v1',

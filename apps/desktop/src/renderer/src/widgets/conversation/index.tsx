@@ -156,7 +156,10 @@ type Props = {
   error: string;
   onManageBudget: () => void;
   onDraft: (value: string) => void;
-  onSend: (typed?: { text: string; skill: SelectedSkill }) => void;
+  onSend: (
+    typed?: { text: string; skill: SelectedSkill },
+    forceQueue?: boolean,
+  ) => void;
   onStop: () => void;
   onResend: () => void;
   canQueue: boolean;
@@ -311,6 +314,8 @@ export function Conversation({
   );
   const attachmentsReady = !uploading && !attachmentFailed;
   const canSubmit = (queueing ? canQueue : canSend) && attachmentsReady;
+  const steerDraft =
+    canSteer && !codeComments.length && !draft.trimStart().startsWith('/');
   const addFiles = (files: File[], offset?: number | null) => {
     if (attachments.support.enabled)
       attachments.onAdd(
@@ -557,15 +562,15 @@ export function Conversation({
   const queueButton = (
     <Hint
       label={
-        canSteer
-          ? 'Deliver feedback to the active turn'
-          : running
-            ? 'Send when this turn ends'
-            : 'Keep queued until you choose Send now'
+        running && !session.queue.some(item => item.held)
+          ? 'Send when this turn ends'
+          : 'Keep queued until you choose Send now'
       }
     >
       <ComposerSend
-        label={canSteer ? 'Steer' : 'Queue message'}
+        label="Queue message"
+        data-queue-message
+        shortcut={steerDraft ? 'Tab' : undefined}
         tooltip={false}
         disabled={!draft.trim() || !canQueue || !attachmentsReady}
       >
@@ -662,17 +667,20 @@ export function Conversation({
           onSubmit={event => {
             event.preventDefault();
             if (!draft.trim() || !canSubmit) return;
+            const submitter = (event.nativeEvent as SubmitEvent).submitter;
+            const forceQueue =
+              submitter?.hasAttribute('data-queue-message') ?? false;
             setRecall(null);
             if (selectedSkill || !hasTypedCommand) {
-              onSend();
+              onSend(undefined, forceQueue);
               return;
             }
             const submitted = draft;
             void resolveTyped(submitted).then(typed => {
               if (latestDraft.current !== submitted) return;
               if (typed.status === 'skill')
-                onSend({ text: typed.text, skill: typed.skill });
-              else if (typed.status === 'none') onSend();
+                onSend({ text: typed.text, skill: typed.skill }, forceQueue);
+              else if (typed.status === 'none') onSend(undefined, forceQueue);
             });
           }}
         >
@@ -751,6 +759,27 @@ export function Conversation({
                       cycleSessionMode();
                     }
                     return;
+                  }
+                  if (
+                    event.key === 'Tab' &&
+                    steerDraft &&
+                    draft.trim() &&
+                    canSubmit &&
+                    !event.shiftKey &&
+                    !event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    const form = target.closest('form');
+                    const button = form?.querySelector<HTMLButtonElement>(
+                      '[data-queue-message]',
+                    );
+                    if (button) {
+                      event.preventDefault();
+                      form?.requestSubmit(button);
+                      return;
+                    }
                   }
                   if (
                     event.key === 'Enter' &&
@@ -919,6 +948,13 @@ export function Conversation({
                       onRefreshProvider={onRefreshProvider}
                     />
                     {running && !!draft.trim() && queueButton}
+                    {running && steerDraft && !!draft.trim() && (
+                      <ComposerSend
+                        label="Steer active turn"
+                        disabled={!canSubmit}
+                        shortcut="Enter"
+                      />
+                    )}
                     {running ? (
                       !waitingLabel && (
                         <Hint

@@ -90,13 +90,30 @@ export class ChildSteering {
       targetRunId: input.expectedRunId,
     };
     const child = sessions.snapshot(input.sessionId);
-    if (!child || !child.parentId || (sender && child.parentId !== sender.id))
+    if (!child || (sender && child.parentId !== sender.id))
       throw new SteeringRefusal(
         'not-in-subtree',
         'Choose a direct child session.',
       );
+    if (
+      !sender &&
+      !child.parentId &&
+      (child.workflowRunId ||
+        child.workflowStepId ||
+        child.scheduledJobId ||
+        child.role === 'worker')
+    )
+      throw new SteeringRefusal(
+        'busy',
+        'Use the controls for this managed session.',
+      );
     const previous = this.receipt(key, fingerprint);
     if (previous) return this.result(previous);
+    if (!sender && child.queue.some(item => item.held))
+      throw new SteeringRefusal(
+        'busy',
+        'The queue is held. Use Queue message or Send now.',
+      );
     if (child.runId !== input.expectedRunId)
       throw new SteeringRefusal(
         'stale-run',
