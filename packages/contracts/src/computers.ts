@@ -94,6 +94,7 @@ export const hostCapabilitySchema = z.enum([
   'session-message-watchers',
   'coordinator-orchestration',
   'operator-turn-steering',
+  'fresh-conversation',
   'portable-checks',
   'setup-profile-v1',
   'setup-profile-values-v1',

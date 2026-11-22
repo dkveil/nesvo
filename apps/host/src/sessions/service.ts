@@ -1356,6 +1356,7 @@ export class SessionService {
       origin?: SessionOrigin;
       worktree?: { id: string; metadata: NonNullable<Session['worktree']> };
       parentId?: string;
+      configuration?: Pick<Session, 'mcp' | 'workflow' | 'delegationEnabled'>;
     } = {},
   ): Session {
     const existing = this.sessionForCreateRequest(input.requestId);
@@ -1394,6 +1395,7 @@ export class SessionService {
       options.origin,
       options.worktree,
       options.parentId,
+      options.configuration,
     );
     this.emitSession(session);
     if (options.worktree) this.options.worktreeCreated?.(session);
@@ -1853,6 +1855,38 @@ export class SessionService {
     if (existing) {
       this.confirmUnchangedProfile(existing, input.profileId ?? null);
       return existing;
+    }
+    if (input.freshFrom) {
+      const source = this.threadActionSession(input.freshFrom.sessionId);
+      if (source.revision !== input.freshFrom.revision)
+        throw new SessionError(
+          'invalid-request',
+          'The session changed. Choose /clear again.',
+        );
+      this.ensureWorktreeOpen(source);
+      this.confirmUnchangedProfile(source, input.profileId ?? null);
+      return this.create(
+        {
+          requestId: input.requestId,
+          title: 'New conversation',
+          provider: source.provider,
+          profileId: source.profileId,
+          directory: source.directory,
+          mode: source.mode === 'full-access' ? 'read-only' : source.mode,
+          model: source.model,
+          effort: source.effort ?? undefined,
+          groupId: source.groupId ?? undefined,
+          browser: source.browser,
+          reviewEveryResult: source.reviewEveryResult,
+        },
+        {
+          configuration: {
+            mcp: source.mcp,
+            workflow: source.workflow,
+            delegationEnabled: source.delegationEnabled,
+          },
+        },
+      );
     }
     await this.requireCreateUsage(input, signal);
     const profileDirectory = await this.options.profiles?.directory(

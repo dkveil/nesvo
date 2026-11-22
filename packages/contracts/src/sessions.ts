@@ -374,6 +374,12 @@ export const createSessionSchema = z
     planFirst: z.boolean().optional(),
     browser: z.boolean().optional(),
     reviewEveryResult: z.boolean().optional(),
+    freshFrom: z
+      .strictObject({
+        sessionId: z.uuid(),
+        revision: z.number().int().nonnegative(),
+      })
+      .optional(),
   })
   .superRefine((value, context) => {
     if (

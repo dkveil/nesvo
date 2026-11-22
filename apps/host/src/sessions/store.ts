@@ -319,8 +319,10 @@ export class SessionStore {
     origin?: SessionOrigin,
     worktree?: { id: string; metadata: NonNullable<Session['worktree']> },
     parentId?: string,
+    configuration?: Pick<Session, 'mcp' | 'workflow' | 'delegationEnabled'>,
   ): Session {
     const session = this.newSession(input, directory, origin, worktree);
+    if (configuration) Object.assign(session, configuration);
     if (parentId) session.parentId = parentId;
     if (origin?.kind === 'import' && origin.presentation)
       Object.assign(session, origin.presentation);

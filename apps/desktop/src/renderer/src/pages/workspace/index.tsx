@@ -1054,6 +1054,12 @@ export function Workspace({
   const [forkTarget, setForkTarget] = useState<Session | null>(null);
   const [restartError, setRestartError] = useState('');
   const [compactTarget, setCompactTarget] = useState<Session | null>(null);
+  const clearAttempt = useRef<{
+    source: string;
+    revision: number;
+    id: string;
+  } | null>(null);
+  const clearing = useRef(false);
   const [compactError, setCompactError] = useState('');
   const [finishingWorktree, setFinishingWorktree] = useState(false);
   const [renameTarget, setRenameTarget] = useState<Session | null>(null);
@@ -3197,6 +3203,71 @@ ${text}`
     !store.hostReady(session.hostId) ||
     session.status === 'running' ||
     session.status === 'stopping';
+  const runConversationCommand = async (
+    command: 'clear' | 'compact',
+    target: Session,
+  ) => {
+    const key = entityKey(target);
+    const computer = store.computers.find(item => item.id === target.hostId);
+    const unavailable = managedSession(target)
+      ? 'This conversation is managed by its parent run.'
+      : !store.hostReady(target.hostId)
+        ? 'Connect this computer to use the command.'
+        : threadActionBusy(target)
+          ? 'Wait for the current action to finish or use Stop.'
+          : command === 'compact' && !supportsCompaction(target.hostId)
+            ? 'Conversation compaction is unavailable on this computer.'
+            : command === 'clear' &&
+                !computer?.capabilities.includes('fresh-conversation')
+              ? 'Update the host on this computer to use /clear.'
+              : '';
+    if (unavailable) {
+      setErrors(previous => ({ ...previous, [key]: unavailable }));
+      return;
+    }
+    if (command === 'compact') {
+      await compactSession(target);
+      return;
+    }
+    if (clearing.current) return;
+    clearing.current = true;
+    setThreadActionPending(true);
+    const origin = navigationVersion.current;
+    try {
+      if (
+        clearAttempt.current?.source !== key ||
+        clearAttempt.current.revision !== target.revision
+      )
+        clearAttempt.current = {
+          source: key,
+          revision: target.revision,
+          id: crypto.randomUUID(),
+        };
+      const session = await desktopApi(target.hostId).createSession({
+        requestId: clearAttempt.current.id,
+        title: 'New conversation',
+        provider: target.provider,
+        model: target.model,
+        mode: 'read-only',
+        profileId: target.profileId,
+        freshFrom: { sessionId: target.id, revision: target.revision },
+      });
+      clearAttempt.current = null;
+      store.merge([session]);
+      if (target.mode === 'full-access')
+        setErrors(previous => ({
+          ...previous,
+          [entityKey(session)]:
+            'The new conversation starts in Read-only. Full access requires its own confirmation.',
+        }));
+      if (navigationVersion.current === origin) select(entityKey(session));
+    } catch (failure) {
+      setErrors(previous => ({ ...previous, [key]: errorDetail(failure) }));
+    } finally {
+      clearing.current = false;
+      setThreadActionPending(false);
+    }
+  };
   const sessionConversationActions = (session: Session) =>
     !window.nesvo || managedSession(session)
       ? []
@@ -5596,6 +5667,9 @@ ${text}`
                 onManageBudget={() => openCostsView(true)}
                 onDraft={value => changeDraft(selectedKey, value)}
                 onSend={(typed, forceQueue) => void send(typed, forceQueue)}
+                onLocalCommand={command =>
+                  void runConversationCommand(command, selected)
+                }
                 onStop={() => void stop()}
                 canQueue={
                   !sending &&

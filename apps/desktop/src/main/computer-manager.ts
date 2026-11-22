@@ -348,6 +348,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update the host on this computer to use coordinator updates, child feedback and history.',
   'operator-turn-steering':
     'Update the host on this computer to steer active turns.',
+  'fresh-conversation':
+    'Update the host on this computer to start a fresh conversation with /clear.',
   'portable-checks':
     "Update this computer's Nesvo host and reconnect to use portable checks.",
   'setup-profile-v1':

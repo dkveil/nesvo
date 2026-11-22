@@ -36,6 +36,8 @@ type Props = {
   pending?: boolean;
   compact?: boolean;
   triggerClassName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onChange: (provider: Provider, model: string, effort: string) => void;
   onRefreshProvider: (provider: Provider) => void;
 };
@@ -56,10 +58,14 @@ export function ModelPicker({
   pending = false,
   compact = false,
   triggerClassName,
+  open: controlledOpen,
+  onOpenChange,
   onChange,
   onRefreshProvider,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = onOpenChange ?? setLocalOpen;
   const [activeId, setActiveId] = useState<string | null>(null);
   const state = statuses[provider];
   const modelsFor = (item: Provider) => {

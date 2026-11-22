@@ -24,11 +24,8 @@ import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
 import { SearchField } from '@/shared/ui/search-field';
 import { StatusMessage } from '@/shared/ui/status-message';
-import {
-  findNativeCommand,
-  menuEntries,
-  type MenuEntry,
-} from './command-entries';
+import { localCommands, type LocalCommand } from './local-commands';
+import { findNativeCommand, menuEntries } from './command-entries';
 import {
   resolveTypedSkill,
   skillCommand,
@@ -79,6 +76,7 @@ type Props = {
   requireSnapshot?: boolean;
   nativeCommands?: boolean;
   onCommand?: (name: string) => void;
+  onLocalCommand?: (name: LocalCommand) => void;
   onSelect: (skill: SelectedSkill) => void;
   onFocusMessage: () => void;
   children: (controls: Controls) => ReactNode;
@@ -122,6 +120,7 @@ export function SelectSkill({
   requireSnapshot = false,
   nativeCommands = false,
   onCommand,
+  onLocalCommand,
   onSelect,
   onFocusMessage,
   children,
@@ -167,18 +166,36 @@ export function SelectSkill({
       ? (commandsCurrent.list.detail ??
         'Claude Code did not list its commands.')
       : null);
-  const entries = catalog
-    ? menuEntries(
-        catalog,
-        commandsEnabled ? commandList?.commands : undefined,
-        query,
-      )
+  const localEntries = onLocalCommand
+    ? localCommands
+        .filter(command => command.name.includes(query))
+        .map(command => ({
+          kind: 'local' as const,
+          id: `local:${command.name}`,
+          command,
+        }))
     : [];
+  const entries = [
+    ...localEntries,
+    ...(catalog
+      ? menuEntries(
+          catalog,
+          commandsEnabled
+            ? commandList?.commands.filter(
+                command =>
+                  !onLocalCommand ||
+                  !localCommands.some(local => local.name === command.name),
+              )
+            : undefined,
+          query,
+        )
+      : []),
+  ];
   const reasonFor = (skill: SkillEntry) =>
     unavailableReason(skill, catalog) ||
     (requireSnapshot && !skill.contentHash ? 'Snapshot unavailable' : '');
-  const isSelectable = (entry: MenuEntry) =>
-    entry.kind === 'command' || !reasonFor(entry.skill);
+  const isSelectable = (entry: (typeof entries)[number]) =>
+    entry.kind !== 'skill' || !reasonFor(entry.skill);
   const selectedEntry = catalog?.skills.find(
     skill => skill.id === selection?.id,
   );
@@ -258,10 +275,14 @@ export function SelectSkill({
     onSelect(toSelected(skill));
     requestAnimationFrame(onFocusMessage);
   };
-  const choose = (entry: MenuEntry) => {
+  const choose = (entry: (typeof entries)[number]) => {
     if (entry.kind === 'skill') return chooseSkill(entry.skill);
     close();
     setTypedError('');
+    if (entry.kind === 'local') {
+      onLocalCommand?.(entry.command.name);
+      return;
+    }
     onCommand?.(entry.command.name);
     requestAnimationFrame(onFocusMessage);
   };
@@ -461,11 +482,17 @@ export function SelectSkill({
             </Button>
           </div>
         )}
-        {catalog && (
+        {(catalog || localEntries.length > 0) && (
           <Listbox
             id={listId}
-            label="Skills"
+            label={onLocalCommand ? 'Commands and skills' : 'Skills'}
             options={entries.map(entry => {
+              if (entry.kind === 'local')
+                return {
+                  value: entry.id,
+                  label: `/${entry.command.name}`,
+                  description: entry.command.description,
+                };
               if (entry.kind === 'command')
                 return {
                   value: entry.id,

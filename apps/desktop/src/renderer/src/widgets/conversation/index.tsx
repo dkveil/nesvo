@@ -48,6 +48,10 @@ import {
 import { SelectSkill, type SelectedSkill } from '@/features/select-skill';
 import { SelectedSkillChip } from '@/features/select-skill/selected-skill-chip';
 import { ModelPicker } from '@/features/new-thread/model-picker';
+import {
+  localCommandOf,
+  type LocalCommand,
+} from '@/features/select-skill/local-commands';
 import { Popover, PopoverTrigger, PopoverContent } from '@/shared/ui/popover';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
 import { ModeSwitch } from '@/features/session-mode/mode-switch';
@@ -161,6 +165,7 @@ type Props = {
     forceQueue?: boolean,
   ) => void;
   onStop: () => void;
+  onLocalCommand: (command: Exclude<LocalCommand, 'model'>) => void;
   onResend: () => void;
   canQueue: boolean;
   finishedWorktree?: boolean;
@@ -222,6 +227,7 @@ export function Conversation({
   onDraft,
   onSend,
   onStop,
+  onLocalCommand,
   onResend,
   canQueue,
   finishedWorktree,
@@ -250,6 +256,12 @@ export function Conversation({
   const sessionKey = entityKey(session);
   const codeComments = useCodeComments(sessionKey);
   const messageInput = useRef<ComposerEditorHandle>(null);
+  const [modelOpen, setModelOpen] = useState(false);
+  const runLocalCommand = (command: LocalCommand) => {
+    onDraft(draft.replace(/^\s*\/[^\s]*\s?/, ''));
+    if (command === 'model') requestAnimationFrame(() => setModelOpen(true));
+    else onLocalCommand(command);
+  };
   const latestDraft = useRef(draft);
   useEffect(() => {
     latestDraft.current = draft;
@@ -589,6 +601,7 @@ export function Conversation({
       api={skillApi}
       enabled={connected}
       nativeCommands={nativeCommands}
+      onLocalCommand={runLocalCommand}
       onCommand={name => {
         const next = /^\/[^\s]*\s?/.test(draft)
           ? draft.replace(/^\/[^\s]*\s?/, `/${name} `)
@@ -666,6 +679,11 @@ export function Conversation({
           }}
           onSubmit={event => {
             event.preventDefault();
+            const command = localCommandOf(draft);
+            if (command && !selectedSkill) {
+              runLocalCommand(command);
+              return;
+            }
             if (!draft.trim() || !canSubmit) return;
             const submitter = (event.nativeEvent as SubmitEvent).submitter;
             const forceQueue =
@@ -790,7 +808,7 @@ export function Conversation({
                     !event.nativeEvent.isComposing
                   ) {
                     event.preventDefault();
-                    if (!running || canQueue)
+                    if (!running || canQueue || localCommandOf(draft))
                       target.closest('form')?.requestSubmit();
                     return;
                   }
@@ -922,6 +940,8 @@ export function Conversation({
                   <>
                     {contextMeter}
                     <ModelPicker
+                      open={connected && modelOpen}
+                      onOpenChange={setModelOpen}
                       provider={session.provider}
                       model={pendingSelection?.model ?? session.model}
                       effort={

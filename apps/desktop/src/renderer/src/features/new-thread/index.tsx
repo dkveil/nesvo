@@ -33,6 +33,10 @@ import {
 } from '@/features/select-skill';
 import { SelectedSkillChip } from '@/features/select-skill/selected-skill-chip';
 import {
+  localCommandOf,
+  type LocalCommand,
+} from '@/features/select-skill/local-commands';
+import {
   cycleMode,
   isModeCycleShortcut,
 } from '@/features/session-mode/cycle-mode';
@@ -136,6 +140,17 @@ export function NewThread({
   onStartWorkflow,
 }: Props) {
   const [text, setText] = useState('');
+  const [modelOpen, setModelOpen] = useState(false);
+  const runLocalCommand = (command: LocalCommand) => {
+    setText(text.replace(/^\s*\/[^\s]*\s?/, ''));
+    if (command === 'model') requestAnimationFrame(() => setModelOpen(true));
+    else
+      setError(
+        command === 'clear'
+          ? 'This conversation is already new.'
+          : 'Send a message before compacting this conversation.',
+      );
+  };
   const [skill, setSkill] = useState<SelectedSkill | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -405,6 +420,11 @@ export function NewThread({
   const submit = async (
     resolveTyped: (draft: string) => Promise<TypedSubmission>,
   ) => {
+    const command = localCommandOf(text);
+    if (command && !skill && !piped && !pending) {
+      runLocalCommand(command);
+      return;
+    }
     if (!canSend || submitting.current) return;
     if (workflow?.workflowName) {
       submitting.current = true;
@@ -564,6 +584,7 @@ export function NewThread({
           api={hostApi}
           enabled={connected && !pending && !piped}
           draft={text}
+          onLocalCommand={runLocalCommand}
           onSelect={next => {
             setSkill(next);
             if (text.startsWith('/')) setText(text.replace(/^\/[^\s]*\s?/, ''));
@@ -660,6 +681,8 @@ export function NewThread({
                     end={
                       <>
                         <ModelPicker
+                          open={modelOpen}
+                          onOpenChange={setModelOpen}
                           provider={setup.provider}
                           model={model}
                           effort={effort}
