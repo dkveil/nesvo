@@ -2260,7 +2260,7 @@ async function smokeDesktop() {
     );
   };
   const skillPicker = page.getByRole('listbox', {
-    name: 'Skills',
+    name: 'Commands and skills',
     exact: true,
   });
   const waitReview = async (
@@ -3048,6 +3048,7 @@ async function smokeDesktop() {
     'coordinator-orchestration',
     'operator-turn-steering',
     'fresh-conversation',
+    'workspace-file-mentions',
     'portable-checks',
     'setup-profile-v1',
     'setup-profile-values-v1',
@@ -3593,7 +3594,7 @@ async function smokeDesktop() {
   assert.equal(
     await newThread
       .getByRole('textbox', { name: 'Message', exact: true })
-      .inputValue(),
+      .textContent(),
     'Workspace analysis',
   );
   const branchLocation = join(directory, 'branch-location');
@@ -4122,7 +4123,7 @@ async function smokeDesktop() {
   await page.keyboard.press('Escape');
   await cleanup.waitFor({ state: 'hidden' });
   assert.equal(await guide.count(), 0);
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('Control+k');
   const palette = page.getByRole('combobox', {
     name: 'Command palette',
     exact: true,
@@ -4163,7 +4164,7 @@ async function smokeDesktop() {
     await page.evaluate(() => localStorage.getItem('nesvo.onboarding.v1')),
     'completed',
   );
-  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.press('Control+k');
   await palette.waitFor();
   await palette.fill('Prototype analysis');
   await page

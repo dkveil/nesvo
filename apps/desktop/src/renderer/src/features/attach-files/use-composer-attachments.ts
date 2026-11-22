@@ -4,6 +4,7 @@ import {
   attachmentKind,
   attachmentLimitMessage,
   attachmentLimits,
+  messageAttachmentsSchema,
   type AttachmentKind,
   type DesktopApi,
   type MessageAttachment,
@@ -29,7 +30,68 @@ export type AttachmentPlacement = {
   removed: readonly string[];
 };
 
+export type ComposerAttachments = {
+  items: ComposerAttachment[];
+  notice: string;
+  api: Pick<DesktopApi, 'readAttachment' | 'openAttachment'>;
+  onAdd: (
+    files: File[],
+    offset: number | null,
+    support: AttachmentSupport,
+  ) => void;
+  onPlace: (placement: AttachmentPlacement) => void;
+  onRemove: (localId: string) => void;
+  onNotice: (notice: string) => void;
+};
+
 type AttachmentMap = Record<string, ComposerAttachment[]>;
+const storageKey = 'nesvo.draft-attachments';
+
+const readyItem = ({
+  offset,
+  ...attachment
+}: MessageAttachment): ComposerAttachment => ({
+  localId: crypto.randomUUID(),
+  name: attachment.name,
+  size: attachment.size,
+  kind: attachmentKind(attachment.mediaType),
+  previewUrl: null,
+  status: 'ready',
+  error: '',
+  attachment,
+  offset: offset ?? null,
+});
+
+const readyAttachments = (items: ComposerAttachment[]) =>
+  items.flatMap(item =>
+    item.status === 'ready' && item.attachment
+      ? [
+          item.offset == null
+            ? item.attachment
+            : { ...item.attachment, offset: item.offset },
+        ]
+      : [],
+  );
+
+const readItems = (): AttachmentMap => {
+  try {
+    const document: unknown = JSON.parse(
+      localStorage.getItem(storageKey) ?? '{}',
+    );
+    if (!document || typeof document !== 'object' || Array.isArray(document))
+      return {};
+    return Object.fromEntries(
+      Object.entries(document)
+        .slice(-50)
+        .flatMap(([key, value]) => {
+          const parsed = messageAttachmentsSchema.safeParse(value);
+          return parsed.success ? [[key, parsed.data.map(readyItem)]] : [];
+        }),
+    );
+  } catch {
+    return {};
+  }
+};
 
 const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
@@ -57,11 +119,23 @@ export const formatBytes = (bytes: number) =>
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 export const useComposerAttachments = () => {
-  const [items, setItems] = useState<AttachmentMap>({});
+  const [items, setItems] = useState<AttachmentMap>(readItems);
   const [notices, setNotices] = useState<Record<string, string>>({});
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
+    try {
+      const drafts = Object.entries(items).flatMap(([key, list]) => {
+        const ready = readyAttachments(list);
+        return ready.length ? [[key, ready]] : [];
+      });
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(Object.fromEntries(drafts.slice(-50))),
+      );
+    } catch {
+      return;
+    }
   }, [items]);
   useEffect(
     () => () => {
@@ -229,32 +303,13 @@ export const useComposerAttachments = () => {
             attachment =>
               !list.some(item => item.attachment?.id === attachment.id),
           )
-          .map(({ offset, ...attachment }) => ({
-            localId: crypto.randomUUID(),
-            name: attachment.name,
-            size: attachment.size,
-            kind: attachmentKind(attachment.mediaType),
-            previewUrl: null,
-            status: 'ready' as const,
-            error: '',
-            attachment,
-            offset: offset ?? null,
-          })),
+          .map(readyItem),
       ]),
     [change],
   );
   const pending = (key: string) =>
     (items[key] ?? []).some(item => item.status !== 'ready');
-  const ready = (key: string) =>
-    (items[key] ?? []).flatMap(item =>
-      item.status === 'ready' && item.attachment
-        ? [
-            item.offset == null
-              ? item.attachment
-              : { ...item.attachment, offset: item.offset },
-          ]
-        : [],
-    );
+  const ready = (key: string) => readyAttachments(items[key] ?? []);
   return {
     items: (key: string) => items[key] ?? [],
     notice: (key: string) => notices[key] ?? '',

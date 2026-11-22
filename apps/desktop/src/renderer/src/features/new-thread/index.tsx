@@ -12,6 +12,7 @@ import type {
   DesktopSession,
   ListMcpServersInput,
   McpServerList,
+  MessageAttachment,
   AttachWorktree,
   WorktreeProviderReply,
   StartWorkflowTaskInput,
@@ -46,12 +47,28 @@ import { useProfileStatus } from '@/features/provider-profiles/use-profile-statu
 import { ImportConversation } from '@/features/import-conversation';
 import { ProviderSetup } from '@/features/provider-setup';
 import { WorktreeRecipeHint } from '@/features/worktree-recipe';
+import { AttachButton } from '@/features/attach-files/attach-button';
+import { AttachmentPreviewProvider } from '@/features/attach-files/attachment-preview';
+import { attachmentSupport } from '@/features/attach-files/attachment-support';
+import { AttachmentTray } from '@/features/attach-files/attachment-tray';
+import { composerTokens } from '@/features/attach-files/composer-tokens';
+import { placeInText } from '@/features/attach-files/placement';
+import type { ComposerAttachments } from '@/features/attach-files/use-composer-attachments';
 import {
-  Composer,
-  ComposerInput,
-  ComposerSend,
-  ComposerToolbar,
-} from '@/shared/ui/composer';
+  expandReferences,
+  placeReferences,
+  referenceLimit,
+  referenceTokens,
+  removeTextPlacement,
+  type FileReference,
+  type ReferenceDraft,
+} from '@/features/file-mentions/references';
+import { useFileMentionPicker } from '@/features/file-mentions/use-file-mention-picker';
+import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
+import {
+  ComposerEditor,
+  type ComposerEditorHandle,
+} from '@/shared/ui/composer-editor';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
@@ -89,6 +106,10 @@ export type ThreadSetup = {
 
 type Props = {
   setup: ThreadSetup;
+  draft: string;
+  onDraft: (text: string) => void;
+  attachments: ComposerAttachments;
+  references: ReferenceDraft;
   onSetupChange: (setup: ThreadSetup) => void;
   computers: Computer[];
   defaultFolders: Readonly<Record<string, string | null>>;
@@ -114,6 +135,8 @@ type Props = {
     input: CreateSessionInput,
     text: string,
     skill: SelectedSkill | null,
+    attachments: MessageAttachment[],
+    references: FileReference[],
   ) => Promise<void>;
   onStartWorkflow: (
     input: StartWorkflowTaskInput,
@@ -124,6 +147,10 @@ const MAX_MESSAGE_LENGTH = 32000;
 
 export function NewThread({
   setup,
+  draft: text,
+  onDraft: setText,
+  attachments,
+  references,
   onSetupChange,
   computers,
   defaultFolders,
@@ -139,10 +166,24 @@ export function NewThread({
   onAdopted,
   onStartWorkflow,
 }: Props) {
-  const [text, setText] = useState('');
   const [modelOpen, setModelOpen] = useState(false);
+  const removePromptText = (start: number, end: number) => {
+    setText(text.slice(0, start) + text.slice(end));
+    attachments.onPlace(
+      removeTextPlacement(
+        attachments.items.map(item => ({
+          id: item.localId,
+          offset: item.offset,
+        })),
+        start,
+        end,
+      ),
+    );
+    return removeTextPlacement(references.items, start, end);
+  };
   const runLocalCommand = (command: LocalCommand) => {
-    setText(text.replace(/^\s*\/[^\s]*\s?/, ''));
+    const prefix = /^\s*\/[^\s]*\s?/.exec(text)?.[0];
+    if (prefix) placeReferences(references, removePromptText(0, prefix.length));
     if (command === 'model') requestAnimationFrame(() => setModelOpen(true));
     else
       setError(
@@ -180,7 +221,7 @@ export function NewThread({
     start: () => Promise<void>;
   }>();
   const piped = !!workflow?.workflowName;
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<ComposerEditorHandle>(null);
   const submitting = useRef(false);
   const mounted = useRef(true);
   const latestSetup = useRef(setup);
@@ -345,6 +386,55 @@ export function NewThread({
     model,
     setup.effort,
   );
+  const support = attachmentSupport({
+    provider: setup.provider,
+    model,
+    modelLabel:
+      models.find(option => option.id === model)?.label ?? 'This model',
+    state: providerState,
+    capabilities: computer?.capabilities ?? [],
+  });
+  const attachmentsReady = attachments.items.every(
+    item => item.status === 'ready' && support[item.kind].enabled,
+  );
+  const mentions = useFileMentionPicker({
+    scope: { directory: setup.directory.trim() },
+    hostId: setup.hostId,
+    api: window.nesvo.searchWorkspaceFiles,
+    enabled:
+      connected &&
+      !pending &&
+      !piped &&
+      !!setup.directory.trim() &&
+      !!computer?.capabilities.includes('workspace-file-mentions'),
+    value: text,
+    onPick: (path, start, end) => {
+      if (references.items.length >= referenceLimit) {
+        attachments.onNotice(
+          `Reference up to ${referenceLimit} files per message.`,
+        );
+        return;
+      }
+      const { offsets } = removePromptText(start, end);
+      references.onChange([
+        ...references.items.map(item => ({
+          ...item,
+          offset: offsets[item.id] ?? item.offset,
+        })),
+        { id: crypto.randomUUID(), path, offset: start },
+      ]);
+    },
+  });
+  const addFiles = (
+    files: File[],
+    offset = input.current?.selection().start ?? text.length,
+  ) => {
+    if (!piped && connected && !pending)
+      attachments.onAdd(files, offset, support);
+  };
+  useEffect(() => {
+    if (!showSetup) input.current?.focus();
+  }, [showSetup]);
   const project = setup.directory.trim()
     ? directoryLabel(setup.directory.trim())
     : '';
@@ -365,7 +455,9 @@ export function NewThread({
     !pending &&
     !blockedReason &&
     (piped || !useWorktree || (worktreeAvailable && isolation.success)) &&
-    (workflow?.workflowName ? !!workflow.specPath.trim() : !!text.trim());
+    (workflow?.workflowName
+      ? !!workflow.specPath.trim()
+      : !!text.trim() || !!references.items.length);
   const changeWorkflow = (next: WorkflowChoice | null) => {
     if (next?.workflowName) setSkill(null);
     setWorkflow(next);
@@ -425,7 +517,7 @@ export function NewThread({
       runLocalCommand(command);
       return;
     }
-    if (!canSend || submitting.current) return;
+    if (!canSend || submitting.current || (!piped && !attachmentsReady)) return;
     if (workflow?.workflowName) {
       submitting.current = true;
       setPending(true);
@@ -455,6 +547,29 @@ export function NewThread({
       }
       const message = typed?.status === 'skill' ? typed.text : text.trim();
       const chosen = typed?.status === 'skill' ? typed.skill : skill;
+      const leading = Math.max(0, text.indexOf(message));
+      const mentions = references.items.map(item => ({
+        ...item,
+        offset: Math.max(0, Math.min(message.length, item.offset - leading)),
+      }));
+      const expanded = expandReferences(message, mentions, 0).text;
+      if (!expanded || expanded.length > MAX_MESSAGE_LENGTH)
+        throw new Error(
+          'Shorten the message or remove file references before sending.',
+        );
+      const files = placeInText(
+        attachments.items.flatMap(item =>
+          item.attachment
+            ? [
+                item.offset == null
+                  ? item.attachment
+                  : { ...item.attachment, offset: item.offset },
+              ]
+            : [],
+        ),
+        leading,
+        message.length,
+      );
       let isolated =
         useWorktree && isolation.success ? isolation.data : undefined;
       if (customWorktrees && isolated && !attached) {
@@ -462,7 +577,7 @@ export function NewThread({
           {
             action: 'effective',
             directory: setup.directory,
-            title: deriveThreadTitle(message),
+            title: deriveThreadTitle(expanded),
             branch: isolated.branch,
             fields: isolated.task,
           },
@@ -482,7 +597,7 @@ export function NewThread({
       const start = () =>
         onStart(
           {
-            title: deriveThreadTitle(message),
+            title: deriveThreadTitle(expanded),
             provider: setup.provider,
             ...(setup.profileId ? { profileId: setup.profileId } : {}),
             model,
@@ -495,6 +610,8 @@ export function NewThread({
           },
           message,
           chosen,
+          files,
+          mentions,
         );
       if (
         gitRepository &&
@@ -587,7 +704,9 @@ export function NewThread({
           onLocalCommand={runLocalCommand}
           onSelect={next => {
             setSkill(next);
-            if (text.startsWith('/')) setText(text.replace(/^\/[^\s]*\s?/, ''));
+            const prefix = /^\/[^\s]*\s?/.exec(text)?.[0];
+            if (prefix)
+              placeReferences(references, removePromptText(0, prefix.length));
           }}
           onFocusMessage={() => input.current?.focus()}
         >
@@ -600,127 +719,207 @@ export function NewThread({
             inputAria,
           }) => (
             <form
+              onDragOver={event => {
+                if (!piped && event.dataTransfer.types.includes('Files'))
+                  event.preventDefault();
+              }}
+              onDrop={event => {
+                if (piped || !event.dataTransfer.types.includes('Files'))
+                  return;
+                event.preventDefault();
+                addFiles(
+                  [...event.dataTransfer.files],
+                  input.current?.offsetAt(event.clientX, event.clientY) ??
+                    undefined,
+                );
+              }}
               onSubmit={event => {
                 event.preventDefault();
                 void submit(resolveTyped);
               }}
               className="space-y-2"
             >
-              <label htmlFor="thread-input" className="sr-only">
-                Message
-              </label>
               {anchor(
                 <Composer className="z-10">
-                  {skill && (
-                    <SelectedSkillChip
-                      skill={skill}
-                      onRemove={() => setSkill(null)}
-                    />
-                  )}
-                  <ComposerInput
-                    ref={input}
-                    id="thread-input"
-                    autoFocus
-                    placeholder={
-                      piped
-                        ? 'Task title (optional). The spec starts the task.'
-                        : 'Ask anything. / for skills'
-                    }
-                    value={text}
-                    {...inputAria}
-                    onInput={onInput}
-                    onChange={event => setText(event.target.value)}
-                    onKeyDown={event => {
-                      onSkillKeyDown(event);
-                      if (event.defaultPrevented) return;
-                      if (
-                        providerReady &&
-                        connected &&
-                        modes.length > 1 &&
-                        isModeCycleShortcut(event.nativeEvent)
-                      ) {
-                        event.preventDefault();
-                        onSetupChange({
-                          ...setup,
-                          mode: cycleMode(modes, setup.mode),
-                        });
-                        return;
-                      }
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault();
-                        void submit(resolveTyped);
-                      }
-                    }}
-                    maxLength={MAX_MESSAGE_LENGTH}
-                    disabled={pending}
-                  />
-                  <ComposerToolbar
-                    start={
-                      <>
-                        <WorkflowPicker
-                          key={`${setup.hostId}:${setup.directory.trim()}`}
-                          hostId={setup.hostId}
-                          directory={setup.directory}
-                          connected={connected}
-                          authorProvider={setup.provider}
-                          statuses={statuses}
-                          api={hostApi.workflows}
-                          value={workflow}
-                          disabled={pending}
-                          onChange={changeWorkflow}
-                        />
-                        <span className="min-w-0 truncate">
-                          {pending ? 'Starting…' : blockedReason}
-                        </span>
-                      </>
-                    }
-                    end={
-                      <>
-                        <ModelPicker
-                          open={modelOpen}
-                          onOpenChange={setModelOpen}
-                          provider={setup.provider}
-                          model={model}
-                          effort={effort}
-                          claudeEffort
-                          statuses={statuses}
-                          disabled={pending}
-                          onChange={(provider, nextModel, nextEffort) => {
-                            if (provider !== setup.provider) setSkill(null);
-                            onSetupChange({
-                              ...setup,
-                              provider,
-                              profileId:
-                                provider === setup.provider
-                                  ? setup.profileId
-                                  : accountFor(setup.hostId, provider),
-                              model: nextModel,
-                              effort: nextEffort,
-                              mode: providerModes(
-                                provider,
-                                statuses[provider].status,
-                              ).includes(setup.mode)
-                                ? setup.mode
-                                : 'read-only',
-                            });
+                  <AttachmentPreviewProvider
+                    hostId={setup.hostId}
+                    sessionId=""
+                    api={attachments.api}
+                  >
+                    {!piped && (
+                      <AttachmentTray
+                        items={attachments.items.filter(
+                          item => item.kind === 'image' || item.offset == null,
+                        )}
+                        onRemove={attachments.onRemove}
+                      />
+                    )}
+                    {skill && (
+                      <SelectedSkillChip
+                        skill={skill}
+                        onRemove={() => setSkill(null)}
+                      />
+                    )}
+                    {mentions.wrap(
+                      <div>
+                        <ComposerEditor
+                          ref={input}
+                          id="thread-input"
+                          aria-label="Message"
+                          placeholder={
+                            piped
+                              ? 'Task title (optional). The spec starts the task.'
+                              : 'Ask anything. / for commands'
+                          }
+                          value={text}
+                          {...inputAria}
+                          {...mentions.inputAria}
+                          onInput={onInput}
+                          tokens={
+                            piped
+                              ? []
+                              : [
+                                  ...composerTokens(
+                                    attachments.items,
+                                    attachments.onRemove,
+                                  ),
+                                  ...referenceTokens(references),
+                                ]
+                          }
+                          onChange={({ value, offsets, removed }) => {
+                            setText(value);
+                            if (!piped) {
+                              attachments.onPlace({ offsets, removed });
+                              placeReferences(references, { offsets, removed });
+                              mentions.onEdit(
+                                value,
+                                input.current?.selection().start ??
+                                  value.length,
+                              );
+                            }
                           }}
-                          onRefreshProvider={onRefreshProvider}
+                          onPaste={event => {
+                            const files = [...event.clipboardData.files];
+                            if (piped || !files.length) return;
+                            addFiles(files);
+                            if (!event.clipboardData.getData('text/plain'))
+                              event.preventDefault();
+                          }}
+                          onKeyDown={event => {
+                            mentions.onKeyDown(event);
+                            onSkillKeyDown(event);
+                            if (event.defaultPrevented) return;
+                            if (
+                              providerReady &&
+                              connected &&
+                              modes.length > 1 &&
+                              isModeCycleShortcut(event.nativeEvent)
+                            ) {
+                              event.preventDefault();
+                              onSetupChange({
+                                ...setup,
+                                mode: cycleMode(modes, setup.mode),
+                              });
+                              return;
+                            }
+                            if (
+                              event.key === 'Enter' &&
+                              !event.shiftKey &&
+                              !event.nativeEvent.isComposing
+                            ) {
+                              event.preventDefault();
+                              void submit(resolveTyped);
+                            }
+                          }}
+                          maxLength={MAX_MESSAGE_LENGTH}
+                          disabled={pending}
                         />
-                        <ComposerSend
-                          disabled={!canSend}
-                          label={piped ? 'Start workflow task' : 'Send message'}
-                          shortcut="Enter"
-                        />
-                      </>
-                    }
-                  />
+                      </div>,
+                    )}
+                    <ComposerToolbar
+                      start={
+                        <>
+                          {!piped && (
+                            <AttachButton
+                              support={support}
+                              disabled={!connected || pending}
+                              onFiles={addFiles}
+                            />
+                          )}
+                          <WorkflowPicker
+                            key={`${setup.hostId}:${setup.directory.trim()}`}
+                            hostId={setup.hostId}
+                            directory={setup.directory}
+                            connected={connected}
+                            authorProvider={setup.provider}
+                            statuses={statuses}
+                            api={hostApi.workflows}
+                            value={workflow}
+                            disabled={pending}
+                            onChange={changeWorkflow}
+                          />
+                          <span className="min-w-0 truncate">
+                            {pending ? 'Starting…' : blockedReason}
+                          </span>
+                        </>
+                      }
+                      end={
+                        <>
+                          <ModelPicker
+                            open={modelOpen}
+                            onOpenChange={setModelOpen}
+                            provider={setup.provider}
+                            model={model}
+                            effort={effort}
+                            claudeEffort
+                            statuses={statuses}
+                            disabled={pending}
+                            onChange={(provider, nextModel, nextEffort) => {
+                              if (provider !== setup.provider) setSkill(null);
+                              onSetupChange({
+                                ...setup,
+                                provider,
+                                profileId:
+                                  provider === setup.provider
+                                    ? setup.profileId
+                                    : accountFor(setup.hostId, provider),
+                                model: nextModel,
+                                effort: nextEffort,
+                                mode: providerModes(
+                                  provider,
+                                  statuses[provider].status,
+                                ).includes(setup.mode)
+                                  ? setup.mode
+                                  : 'read-only',
+                              });
+                            }}
+                            onRefreshProvider={onRefreshProvider}
+                          />
+                          <ComposerSend
+                            disabled={!canSend || (!piped && !attachmentsReady)}
+                            label={
+                              piped ? 'Start workflow task' : 'Send message'
+                            }
+                            shortcut="Enter"
+                          />
+                        </>
+                      }
+                    />
+                  </AttachmentPreviewProvider>
                 </Composer>,
               )}
               {notice}
+              {!piped &&
+                (attachments.notice ||
+                  (!attachmentsReady &&
+                    attachments.items.some(
+                      item => item.status !== 'uploading',
+                    ))) && (
+                  <StatusMessage tone="warning">
+                    {attachments.notice ||
+                      'Remove files that cannot be attached before sending.'}
+                  </StatusMessage>
+                )}
               {setupSummary}
               <div className="flex min-w-0 flex-wrap items-center gap-1 px-2">
                 <HostPicker

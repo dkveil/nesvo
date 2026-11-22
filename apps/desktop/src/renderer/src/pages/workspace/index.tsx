@@ -274,7 +274,15 @@ import { supportsScheduledJobs, useScheduledJobs } from './use-scheduled-jobs';
 import { readDrafts, writeDrafts } from './draft-store';
 import { SessionWorkflowChip } from '@/features/session-workflow';
 import { attachmentSupport } from '@/features/attach-files/attachment-support';
-import { useComposerAttachments } from '@/features/attach-files/use-composer-attachments';
+import {
+  expandReferences,
+  useFileReferences,
+  type FileReference,
+} from '@/features/file-mentions/references';
+import {
+  useComposerAttachments,
+  type ComposerAttachments,
+} from '@/features/attach-files/use-composer-attachments';
 import {
   addCodeComment,
   clearCodeComments,
@@ -1107,6 +1115,34 @@ export function Workspace({
     >
   >({});
   const composerAttachments = useComposerAttachments();
+  const newThreadDraftKey = `new:${threadSetup.hostId}:${threadSetup.directory.trim()}`;
+  const fileReferences = useFileReferences();
+  const referenceDraft = (key: string) => {
+    const draft = fileReferences(key);
+    return {
+      ...draft,
+      onChange: (items: FileReference[]) => {
+        draftVersions.current[key] = (draftVersions.current[key] ?? 0) + 1;
+        draft.onChange(items);
+      },
+    };
+  };
+  const attachmentDraft = (
+    key: string,
+    hostId: string,
+  ): ComposerAttachments => {
+    const api = desktopApi(hostId);
+    return {
+      items: composerAttachments.items(key),
+      notice: composerAttachments.notice(key),
+      api,
+      onAdd: (files, offset, support) =>
+        composerAttachments.add(key, api, support, files, offset),
+      onPlace: placement => composerAttachments.place(key, placement),
+      onRemove: id => composerAttachments.remove(key, id),
+      onNotice: notice => composerAttachments.notify(key, notice),
+    };
+  };
   const stopping = useRef(new Set<string>());
   const automations = useScheduledJobs(store.computers);
   const inboxRules = useInboxItems(store.computers);
@@ -2042,6 +2078,10 @@ export function Workspace({
     !!selected?.runId &&
     selected.provider === 'Codex' &&
     selected.status === 'running' &&
+    selected.messages.some(
+      message =>
+        message.runId === selected.runId && message.author === 'operator',
+    ) &&
     (selected.parentId
       ? orchestration
       : !!selectedComputer?.capabilities.includes('operator-turn-steering') &&
@@ -2054,7 +2094,8 @@ export function Workspace({
     !pendingModeOf(selected) &&
     !modelSelections[selectedKey] &&
     !selectedSkills[selectedKey] &&
-    !composerAttachments.items(selectedKey).length;
+    !composerAttachments.items(selectedKey).length &&
+    !fileReferences(selectedKey).items.length;
   const send = async (
     typed?: { text: string; skill: SelectedSkill },
     forceQueue = false,
@@ -2070,18 +2111,25 @@ export function Workspace({
       return;
     const sessionKey = entityKey(selected);
     const draft = drafts[sessionKey] ?? '';
-    const text = typed?.text ?? draft.trim();
+    const base = typed?.text ?? draft.trim();
+    const leading = Math.max(0, draft.indexOf(base));
+    const references = fileReferences(sessionKey);
+    const { text, offset } = expandReferences(base, references.items, leading);
     if (!text || text.length > 32000) return;
     if (composerAttachments.pending(sessionKey)) return;
     const attachments = placeInText(
       composerAttachments.ready(sessionKey),
-      Math.max(0, draft.indexOf(text)),
-      text.length,
+      leading,
+      base.length,
+    ).map(item =>
+      item.offset == null ? item : { ...item, offset: offset(item.offset) },
     );
     const codeComments = readyCodeComments(
       sessionKey,
-      Math.max(0, draft.indexOf(text)),
-      text.length,
+      leading,
+      base.length,
+    ).map(item =>
+      item.offset == null ? item : { ...item, offset: offset(item.offset) },
     );
     const version = draftVersions.current[sessionKey] ?? 0;
     const skill = typed?.skill ?? selectedSkills[sessionKey] ?? null;
@@ -2152,6 +2200,7 @@ export function Workspace({
         if ((draftVersions.current[sessionKey] ?? 0) === version) {
           setDrafts(previous => ({ ...previous, [sessionKey]: '' }));
           setSelectedSkills(previous => ({ ...previous, [sessionKey]: null }));
+          references.onChange([]);
         }
       },
       folderBusy || running,
@@ -2239,8 +2288,12 @@ export function Workspace({
     input: CreateSessionInput,
     text: string,
     skill: SelectedSkill | null,
+    attachments: MessageAttachment[],
+    references: FileReference[],
   ) => {
     const hostId = threadSetup.hostId;
+    const draftVersion = draftVersions.current[newThreadDraftKey] ?? 0;
+    const expanded = expandReferences(text, references, 0);
     if (threadRequest.current || sendingRef.current)
       throw new Error('Another thread is still starting.');
     if (!store.hostReady(hostId))
@@ -2259,6 +2312,8 @@ export function Workspace({
         text,
         skill?.id,
         skill?.contentHash,
+        attachments,
+        references,
       ]);
       if (pendingCreation.current?.fingerprint !== fingerprint)
         pendingCreation.current = {
@@ -2279,15 +2334,24 @@ export function Workspace({
       const key = entityKey(session);
       draftVersions.current[key] = (draftVersions.current[key] ?? 0) + 1;
       const version = draftVersions.current[key];
+      composerAttachments.restore(key, attachments);
+      fileReferences(key).onChange(references);
+      if ((draftVersions.current[newThreadDraftKey] ?? 0) === draftVersion) {
+        composerAttachments.clear(newThreadDraftKey, attachments);
+        fileReferences(newThreadDraftKey).onChange([]);
+        setDrafts(previous => ({ ...previous, [newThreadDraftKey]: '' }));
+      }
       setDrafts(previous => ({ ...previous, [key]: text }));
       setSelectedSkills(previous => ({ ...previous, [key]: skill }));
       if (navigationVersion.current === origin) select(key);
       await deliver(
         session,
-        text,
+        expanded.text,
         skill,
         () => {
+          composerAttachments.clear(key, attachments);
           if ((draftVersions.current[key] ?? 0) === version) {
+            fileReferences(key).onChange([]);
             setDrafts(previous => ({ ...previous, [key]: '' }));
             setSelectedSkills(previous => ({ ...previous, [key]: null }));
           }
@@ -2296,6 +2360,13 @@ export function Workspace({
           supportsWorktreeRecipes(
             store.computers.find(computer => computer.id === hostId),
           ),
+        null,
+        null,
+        attachments.map(item =>
+          item.offset == null
+            ? item
+            : { ...item, offset: expanded.offset(item.offset) },
+        ),
       );
     } finally {
       threadRequest.current = false;
@@ -4968,6 +5039,13 @@ ${text}`
           {showingNewThread ? (
             <NewThread
               setup={threadSetup}
+              draft={drafts[newThreadDraftKey] ?? ''}
+              onDraft={value => changeDraft(newThreadDraftKey, value)}
+              attachments={attachmentDraft(
+                newThreadDraftKey,
+                threadSetup.hostId,
+              )}
+              references={referenceDraft(newThreadDraftKey)}
               onSetupChange={setThreadSetup}
               computers={store.computers}
               defaultFolders={defaultFolders.folders}
@@ -5670,6 +5748,13 @@ ${text}`
                 onLocalCommand={command =>
                   void runConversationCommand(command, selected)
                 }
+                references={referenceDraft(selectedKey)}
+                fileMentionEnabled={
+                  !!selectedComputer?.capabilities.includes(
+                    'workspace-file-mentions',
+                  )
+                }
+                searchFiles={window.nesvo.searchWorkspaceFiles}
                 onStop={() => void stop()}
                 canQueue={
                   !sending &&
@@ -5721,8 +5806,7 @@ ${text}`
                 }}
                 canChangeMode={supportsModes(selectedHostId)}
                 attachments={{
-                  items: composerAttachments.items(selectedKey),
-                  notice: composerAttachments.notice(selectedKey),
+                  ...attachmentDraft(selectedKey, selectedHostId),
                   support: attachmentSupport({
                     provider: selected.provider,
                     model:
@@ -5737,21 +5821,6 @@ ${text}`
                     state: selectedProviderState,
                     capabilities: selectedComputer?.capabilities ?? [],
                   }),
-                  api: desktopApi(selectedHostId),
-                  onAdd: (files, offset, support) =>
-                    composerAttachments.add(
-                      selectedKey,
-                      desktopApi(selectedHostId),
-                      support,
-                      files,
-                      offset,
-                    ),
-                  onPlace: placement =>
-                    composerAttachments.place(selectedKey, placement),
-                  onRemove: localId =>
-                    composerAttachments.remove(selectedKey, localId),
-                  onNotice: notice =>
-                    composerAttachments.notify(selectedKey, notice),
                 }}
                 workflowChip={
                   <SessionWorkflowChip

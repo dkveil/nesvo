@@ -73,10 +73,16 @@ import {
   shiftCodeComments,
   useCodeComments,
 } from '@/features/code-comments/store';
+import type { ComposerAttachments } from '@/features/attach-files/use-composer-attachments';
 import {
-  type AttachmentPlacement,
-  type ComposerAttachment,
-} from '@/features/attach-files/use-composer-attachments';
+  expandReferences,
+  placeReferences,
+  referenceLimit,
+  referenceTokens,
+  removeTextPlacement,
+  type ReferenceDraft,
+} from '@/features/file-mentions/references';
+import { useFileMentionPicker } from '@/features/file-mentions/use-file-mention-picker';
 import { MessageBody } from './message-body';
 import { interruptionLabels } from './interruption-labels';
 import { MessageArticle } from './message-article';
@@ -98,19 +104,8 @@ const ANNOUNCED_REPLY_LENGTH = 280;
 const EAGER_TAIL_MESSAGES = 8;
 const noActivities: Session['activities'] = [];
 
-export type ConversationAttachments = {
-  items: ComposerAttachment[];
-  notice: string;
+type ConversationAttachments = ComposerAttachments & {
   support: AttachmentSupport;
-  api: Pick<DesktopApi, 'readAttachment' | 'openAttachment'>;
-  onAdd: (
-    files: File[],
-    offset: number | null,
-    support: AttachmentSupport,
-  ) => void;
-  onPlace: (placement: AttachmentPlacement) => void;
-  onRemove: (localId: string) => void;
-  onNotice: (notice: string) => void;
 };
 
 export type ModelSelection = {
@@ -166,6 +161,9 @@ type Props = {
   ) => void;
   onStop: () => void;
   onLocalCommand: (command: Exclude<LocalCommand, 'model'>) => void;
+  references: ReferenceDraft;
+  fileMentionEnabled: boolean;
+  searchFiles: DesktopApi['searchWorkspaceFiles'];
   onResend: () => void;
   canQueue: boolean;
   finishedWorktree?: boolean;
@@ -228,6 +226,9 @@ export function Conversation({
   onSend,
   onStop,
   onLocalCommand,
+  references,
+  fileMentionEnabled,
+  searchFiles,
   onResend,
   canQueue,
   finishedWorktree,
@@ -256,9 +257,58 @@ export function Conversation({
   const sessionKey = entityKey(session);
   const codeComments = useCodeComments(sessionKey);
   const messageInput = useRef<ComposerEditorHandle>(null);
+  const removePromptText = (start: number, end: number) => {
+    onDraft(draft.slice(0, start) + draft.slice(end));
+    attachments.onPlace(
+      removeTextPlacement(
+        attachments.items.map(item => ({
+          id: item.localId,
+          offset: item.offset,
+        })),
+        start,
+        end,
+      ),
+    );
+    placeCodeComments(
+      sessionKey,
+      removeTextPlacement(
+        codeComments.map(item => ({
+          id: item.comment.id,
+          offset: item.offset,
+        })),
+        start,
+        end,
+      ),
+    );
+    return removeTextPlacement(references.items, start, end);
+  };
+  const mentions = useFileMentionPicker({
+    scope: { sessionId: session.id },
+    hostId: session.hostId,
+    api: searchFiles,
+    enabled: connected && fileMentionEnabled,
+    value: draft,
+    onPick: (path, start, end) => {
+      if (references.items.length >= referenceLimit) {
+        attachments.onNotice(
+          `Reference up to ${referenceLimit} files per message.`,
+        );
+        return;
+      }
+      const { offsets } = removePromptText(start, end);
+      references.onChange([
+        ...references.items.map(item => ({
+          ...item,
+          offset: offsets[item.id] ?? item.offset,
+        })),
+        { id: crypto.randomUUID(), path, offset: start },
+      ]);
+    },
+  });
   const [modelOpen, setModelOpen] = useState(false);
   const runLocalCommand = (command: LocalCommand) => {
-    onDraft(draft.replace(/^\s*\/[^\s]*\s?/, ''));
+    const prefix = /^\s*\/[^\s]*\s?/.exec(draft)?.[0];
+    if (prefix) placeReferences(references, removePromptText(0, prefix.length));
     if (command === 'model') requestAnimationFrame(() => setModelOpen(true));
     else onLocalCommand(command);
   };
@@ -325,7 +375,13 @@ export function Conversation({
     item => item.status === 'failed',
   );
   const attachmentsReady = !uploading && !attachmentFailed;
-  const canSubmit = (queueing ? canQueue : canSend) && attachmentsReady;
+  const expandedTooLong =
+    references.items.length > 0 &&
+    expandReferences(draft, references.items, 0).text.length >
+      MESSAGE_MAX_LENGTH;
+  const canSubmit =
+    (queueing ? canQueue : canSend) && attachmentsReady && !expandedTooLong;
+  const hasMessage = !!draft.trim() || !!references.items.length;
   const steerDraft =
     canSteer && !codeComments.length && !draft.trimStart().startsWith('/');
   const addFiles = (files: File[], offset?: number | null) => {
@@ -479,7 +535,7 @@ export function Conversation({
   const operatorBodies = session.messages
     .filter(message => message.author === 'operator')
     .map(message => message.body);
-  const limitReached = draft.length >= MESSAGE_MAX_LENGTH;
+  const limitReached = draft.length >= MESSAGE_MAX_LENGTH || expandedTooLong;
   const lastMessage = session.messages.at(-1);
   const lastOperator = session.messages.findLast(
     message => message.author === 'operator',
@@ -584,7 +640,7 @@ export function Conversation({
         data-queue-message
         shortcut={steerDraft ? 'Tab' : undefined}
         tooltip={false}
-        disabled={!draft.trim() || !canQueue || !attachmentsReady}
+        disabled={!hasMessage || !canSubmit}
       >
         <ListEnd />
       </ComposerSend>
@@ -684,7 +740,7 @@ export function Conversation({
               runLocalCommand(command);
               return;
             }
-            if (!draft.trim() || !canSubmit) return;
+            if (!hasMessage || !canSubmit) return;
             const submitter = (event.nativeEvent as SubmitEvent).submitter;
             const forceQueue =
               submitter?.hasAttribute('data-queue-message') ?? false;
@@ -752,146 +808,162 @@ export function Conversation({
                   onRemove={() => onSkillChange(null)}
                 />
               )}
-              <ComposerEditor
-                ref={messageInput}
-                id="message-input"
-                aria-label="Message"
-                {...inputAria}
-                onKeyDown={event => {
-                  onKeyDown(event);
-                  if (event.defaultPrevented) return;
-                  const target = event.currentTarget;
-                  const selection = messageInput.current?.selection() ?? {
-                    start: draft.length,
-                    end: draft.length,
-                  };
-                  if (isModeCycleShortcut(event.nativeEvent)) {
-                    if (
-                      !modeLockedReason &&
-                      connected &&
-                      (cycleModes.length > 1 ||
-                        (cycleModes.length === 1 &&
-                          (pendingMode ?? session.mode) === 'full-access'))
-                    ) {
-                      event.preventDefault();
-                      cycleSessionMode();
+              {mentions.wrap(
+                <div>
+                  <ComposerEditor
+                    ref={messageInput}
+                    id="message-input"
+                    aria-label="Message"
+                    {...inputAria}
+                    {...mentions.inputAria}
+                    onKeyDown={event => {
+                      mentions.onKeyDown(event);
+                      onKeyDown(event);
+                      if (event.defaultPrevented) return;
+                      const target = event.currentTarget;
+                      const selection = messageInput.current?.selection() ?? {
+                        start: draft.length,
+                        end: draft.length,
+                      };
+                      if (isModeCycleShortcut(event.nativeEvent)) {
+                        if (
+                          !modeLockedReason &&
+                          connected &&
+                          (cycleModes.length > 1 ||
+                            (cycleModes.length === 1 &&
+                              (pendingMode ?? session.mode) === 'full-access'))
+                        ) {
+                          event.preventDefault();
+                          cycleSessionMode();
+                        }
+                        return;
+                      }
+                      if (
+                        event.key === 'Tab' &&
+                        steerDraft &&
+                        draft.trim() &&
+                        canSubmit &&
+                        !event.shiftKey &&
+                        !event.altKey &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        const form = target.closest('form');
+                        const button = form?.querySelector<HTMLButtonElement>(
+                          '[data-queue-message]',
+                        );
+                        if (button) {
+                          event.preventDefault();
+                          form?.requestSubmit(button);
+                          return;
+                        }
+                      }
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.altKey &&
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        if (!running || canQueue || localCommandOf(draft))
+                          target.closest('form')?.requestSubmit();
+                        return;
+                      }
+                      if (
+                        event.shiftKey ||
+                        event.altKey ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.nativeEvent.isComposing ||
+                        selection.start !== selection.end
+                      )
+                        return;
+                      if (draft && draft !== recall?.text) return;
+                      if (event.key === 'ArrowUp') {
+                        if (draft.slice(0, selection.start).includes('\n'))
+                          return;
+                        const index = recall
+                          ? Math.max(0, recall.index - 1)
+                          : operatorBodies.length - 1;
+                        const text = operatorBodies[index];
+                        if (!text) return;
+                        event.preventDefault();
+                        setRecall({ sessionId: session.id, index, text });
+                        onDraft(text);
+                      } else if (event.key === 'ArrowDown' && recall) {
+                        if (draft.slice(selection.end).includes('\n')) return;
+                        event.preventDefault();
+                        const index = recall.index + 1;
+                        const text = operatorBodies[index];
+                        if (text) {
+                          setRecall({ sessionId: session.id, index, text });
+                          onDraft(text);
+                        } else {
+                          setRecall(null);
+                          onDraft('');
+                        }
+                      }
+                    }}
+                    onPaste={event => {
+                      const pasted = event.clipboardData.getData('text');
+                      const files = [...event.clipboardData.files];
+                      const selection = messageInput.current?.selection() ?? {
+                        start: draft.length,
+                        end: draft.length,
+                      };
+                      if (files.length) {
+                        addFiles(files, selection.start);
+                        if (!pasted) {
+                          event.preventDefault();
+                          return;
+                        }
+                      }
+                      const selected = selection.end - selection.start;
+                      if (
+                        draft.length - selected + pasted.length <=
+                        MESSAGE_MAX_LENGTH
+                      )
+                        return;
+                      setPasteTruncated(true);
+                      window.clearTimeout(pasteTimer.current);
+                      pasteTimer.current = window.setTimeout(
+                        () => setPasteTruncated(false),
+                        PASTE_NOTICE_MS,
+                      );
+                    }}
+                    onInput={onInput}
+                    placeholder={
+                      codeComments.length
+                        ? 'Describe what to do with the code comments'
+                        : 'Ask anything. / for commands'
                     }
-                    return;
-                  }
-                  if (
-                    event.key === 'Tab' &&
-                    steerDraft &&
-                    draft.trim() &&
-                    canSubmit &&
-                    !event.shiftKey &&
-                    !event.altKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    const form = target.closest('form');
-                    const button = form?.querySelector<HTMLButtonElement>(
-                      '[data-queue-message]',
-                    );
-                    if (button) {
-                      event.preventDefault();
-                      form?.requestSubmit(button);
-                      return;
-                    }
-                  }
-                  if (
-                    event.key === 'Enter' &&
-                    !event.shiftKey &&
-                    !event.altKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    if (!running || canQueue || localCommandOf(draft))
-                      target.closest('form')?.requestSubmit();
-                    return;
-                  }
-                  if (
-                    event.shiftKey ||
-                    event.altKey ||
-                    event.ctrlKey ||
-                    event.metaKey ||
-                    event.nativeEvent.isComposing ||
-                    selection.start !== selection.end
-                  )
-                    return;
-                  if (draft && draft !== recall?.text) return;
-                  if (event.key === 'ArrowUp') {
-                    if (draft.slice(0, selection.start).includes('\n')) return;
-                    const index = recall
-                      ? Math.max(0, recall.index - 1)
-                      : operatorBodies.length - 1;
-                    const text = operatorBodies[index];
-                    if (!text) return;
-                    event.preventDefault();
-                    setRecall({ sessionId: session.id, index, text });
-                    onDraft(text);
-                  } else if (event.key === 'ArrowDown' && recall) {
-                    if (draft.slice(selection.end).includes('\n')) return;
-                    event.preventDefault();
-                    const index = recall.index + 1;
-                    const text = operatorBodies[index];
-                    if (text) {
-                      setRecall({ sessionId: session.id, index, text });
-                      onDraft(text);
-                    } else {
+                    value={draft}
+                    tokens={[
+                      ...composerTokens(
+                        attachments.items,
+                        attachments.onRemove,
+                      ),
+                      ...codeCommentTokens(codeComments, draft.length),
+                      ...referenceTokens(references),
+                    ]}
+                    onChange={({ value, offsets, removed }) => {
                       setRecall(null);
-                      onDraft('');
-                    }
-                  }
-                }}
-                onPaste={event => {
-                  const pasted = event.clipboardData.getData('text');
-                  const files = [...event.clipboardData.files];
-                  const selection = messageInput.current?.selection() ?? {
-                    start: draft.length,
-                    end: draft.length,
-                  };
-                  if (files.length) {
-                    addFiles(files, selection.start);
-                    if (!pasted) {
-                      event.preventDefault();
-                      return;
-                    }
-                  }
-                  const selected = selection.end - selection.start;
-                  if (
-                    draft.length - selected + pasted.length <=
-                    MESSAGE_MAX_LENGTH
-                  )
-                    return;
-                  setPasteTruncated(true);
-                  window.clearTimeout(pasteTimer.current);
-                  pasteTimer.current = window.setTimeout(
-                    () => setPasteTruncated(false),
-                    PASTE_NOTICE_MS,
-                  );
-                }}
-                onInput={onInput}
-                placeholder={
-                  codeComments.length
-                    ? 'Describe what to do with the code comments'
-                    : 'Ask anything. / for skills'
-                }
-                value={draft}
-                tokens={[
-                  ...composerTokens(attachments.items, attachments.onRemove),
-                  ...codeCommentTokens(codeComments, draft.length),
-                ]}
-                onChange={({ value, offsets, removed }) => {
-                  setRecall(null);
-                  onDraft(value);
-                  attachments.onPlace({ offsets, removed });
-                  placeCodeComments(sessionKey, { offsets, removed });
-                }}
-                maxLength={MESSAGE_MAX_LENGTH}
-              />
+                      onDraft(value);
+                      attachments.onPlace({ offsets, removed });
+                      placeCodeComments(sessionKey, { offsets, removed });
+                      placeReferences(references, { offsets, removed });
+                      mentions.onEdit(
+                        value,
+                        messageInput.current?.selection().start ?? value.length,
+                      );
+                    }}
+                    maxLength={MESSAGE_MAX_LENGTH}
+                  />
+                </div>,
+              )}
               <ComposerToolbar
                 className="flex-wrap"
                 containerClassName="py-0.5"
@@ -967,10 +1039,10 @@ export function Conversation({
                       }
                       onRefreshProvider={onRefreshProvider}
                     />
-                    {running && !!draft.trim() && queueButton}
+                    {running && hasMessage && queueButton}
                     {running && steerDraft && !!draft.trim() && (
                       <ComposerSend
-                        label="Steer active turn"
+                        label="Steer"
                         disabled={!canSubmit}
                         shortcut="Enter"
                       />
@@ -1004,9 +1076,7 @@ export function Conversation({
                       queueButton
                     ) : (
                       <ComposerSend
-                        disabled={
-                          !draft.trim() || !canSend || !attachmentsReady
-                        }
+                        disabled={!hasMessage || !canSubmit}
                         shortcut="Enter"
                       />
                     )}
