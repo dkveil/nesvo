@@ -20,8 +20,9 @@ type Props = {
   connected: boolean;
   now: number;
   expanded: boolean;
+  controls: string;
   layout: Exclude<UsageLayout, 'account'>;
-  onOpen: (trigger: HTMLButtonElement) => void;
+  onToggle: (trigger: HTMLButtonElement) => void;
 };
 
 export function UsageIndicator({
@@ -30,8 +31,9 @@ export function UsageIndicator({
   connected,
   now,
   expanded,
+  controls,
   layout,
-  onOpen,
+  onToggle,
 }: Props) {
   const window = !state.error ? observedWindow(state.data) : undefined;
   const indicator = indicatorStateOf(state, window, connected, now);
@@ -54,10 +56,11 @@ export function UsageIndicator({
           shape="round"
           aria-haspopup="dialog"
           aria-expanded={expanded}
+          aria-controls={controls}
           data-provider-indicator={provider}
           data-usage-state={indicator}
           data-usage-stale={indicator === 'stale'}
-          onClick={event => onOpen(event.currentTarget)}
+          onClick={event => onToggle(event.currentTarget)}
         >
           <UsageRing
             provider={provider}

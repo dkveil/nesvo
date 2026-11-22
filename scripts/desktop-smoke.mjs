@@ -2689,6 +2689,39 @@ async function smokeDesktop() {
     })
     .waitFor();
   await screenshot('-provider-rail');
+  const rail = page.getByRole('navigation', { name: 'Primary', exact: true });
+  const railCodex = rail.locator('[data-provider-indicator="Codex"]');
+  const railClaude = rail.locator('[data-provider-indicator="Claude Code"]');
+  const railAccount = rail.getByRole('button', {
+    name: 'Account and limits',
+    exact: true,
+  });
+  const railLimits = page.getByRole('dialog', {
+    name: 'Account and limits',
+    exact: true,
+  });
+  await railCodex.click();
+  await railLimits.getByRole('region', { name: 'Codex usage' }).waitFor();
+  await railClaude.click();
+  await railLimits.getByRole('region', { name: 'Claude Code usage' }).waitFor();
+  await railLimits
+    .getByRole('region', { name: 'Codex usage' })
+    .waitFor({ state: 'hidden' });
+  assert.equal(await railClaude.getAttribute('aria-expanded'), 'true');
+  await railAccount.click();
+  await railLimits.getByRole('region', { name: 'Codex usage' }).waitFor();
+  await railLimits.getByRole('region', { name: 'Claude Code usage' }).waitFor();
+  await railAccount.click();
+  await railLimits.waitFor({ state: 'hidden' });
+  await railCodex.press('Enter');
+  await railLimits.getByRole('region', { name: 'Codex usage' }).waitFor();
+  await railCodex.click();
+  await railLimits.waitFor({ state: 'hidden' });
+  await railClaude.press('Enter');
+  await railLimits.getByRole('region', { name: 'Claude Code usage' }).waitFor();
+  await page.keyboard.press('Escape');
+  await railLimits.waitFor({ state: 'hidden' });
+  await waitForFocus(railClaude);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsNav
     .getByRole('button', { name: 'Permissions', exact: true })
