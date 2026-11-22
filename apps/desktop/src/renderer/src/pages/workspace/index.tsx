@@ -1115,7 +1115,9 @@ export function Workspace({
     >
   >({});
   const composerAttachments = useComposerAttachments();
-  const newThreadDraftKey = `new:${threadSetup.hostId}:${threadSetup.directory.trim()}`;
+  const newThreadDraftKey = 'new-thread';
+  const newThreadAttachmentKey = `new:${threadSetup.hostId}`;
+  const newThreadReferenceKey = `${newThreadAttachmentKey}:${threadSetup.directory.trim()}`;
   const fileReferences = useFileReferences();
   const referenceDraft = (key: string) => {
     const draft = fileReferences(key);
@@ -2293,6 +2295,7 @@ export function Workspace({
   ) => {
     const hostId = threadSetup.hostId;
     const draftVersion = draftVersions.current[newThreadDraftKey] ?? 0;
+    const referenceVersion = draftVersions.current[newThreadReferenceKey] ?? 0;
     const expanded = expandReferences(text, references, 0);
     if (threadRequest.current || sendingRef.current)
       throw new Error('Another thread is still starting.');
@@ -2337,10 +2340,13 @@ export function Workspace({
       composerAttachments.restore(key, attachments);
       fileReferences(key).onChange(references);
       if ((draftVersions.current[newThreadDraftKey] ?? 0) === draftVersion) {
-        composerAttachments.clear(newThreadDraftKey, attachments);
-        fileReferences(newThreadDraftKey).onChange([]);
         setDrafts(previous => ({ ...previous, [newThreadDraftKey]: '' }));
       }
+      composerAttachments.clear(newThreadAttachmentKey, attachments);
+      if (
+        (draftVersions.current[newThreadReferenceKey] ?? 0) === referenceVersion
+      )
+        fileReferences(newThreadReferenceKey).onChange([]);
       setDrafts(previous => ({ ...previous, [key]: text }));
       setSelectedSkills(previous => ({ ...previous, [key]: skill }));
       if (navigationVersion.current === origin) select(key);
@@ -5042,10 +5048,10 @@ ${text}`
               draft={drafts[newThreadDraftKey] ?? ''}
               onDraft={value => changeDraft(newThreadDraftKey, value)}
               attachments={attachmentDraft(
-                newThreadDraftKey,
+                newThreadAttachmentKey,
                 threadSetup.hostId,
               )}
-              references={referenceDraft(newThreadDraftKey)}
+              references={referenceDraft(newThreadReferenceKey)}
               onSetupChange={setThreadSetup}
               computers={store.computers}
               defaultFolders={defaultFolders.folders}
