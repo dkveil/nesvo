@@ -20839,7 +20839,14 @@ test(
         body: 'echo after',
       },
     ];
+    steps.push({
+      name: 'verify-author',
+      type: 'agent',
+      phase: 'pre-done',
+      body: 'fixture:verdict-pass\nCheck that the change matches the spec.',
+    });
     const workflows = {
+      authorturn: ['verify-author', 'after'],
       pass: ['verify-pass', 'after'],
       noevidence: ['verify-no-evidence', 'after'],
       repair: ['verify-repair'],
@@ -21111,6 +21118,34 @@ test(
         assert.equal(followUp.code, 'invalid-request');
         assert.match(followUp.message, /records a workflow gate/);
         assert.equal(operatorMessages(await sessionOf(session.id)).length, 1);
+      },
+    );
+
+    await t.test(
+      'an agent step without runs_in is a read-only turn in the workflow session',
+      async () => {
+        const run = await started('authorturn');
+        const finished = await settled(run.id);
+        assert.equal(finished.run.status, 'passed', JSON.stringify(finished));
+        const step = stepNamed(finished, 'verify-author');
+        assert.equal(step.state, 'passed');
+        assert.equal(step.sessionId, run.sessionId);
+        assert.equal(
+          step.result.summary,
+          'Fixture verified the change against the quoted spec.',
+        );
+        assert.deepEqual(step.result.outputs, { checked: 'sample.txt' });
+        const session = await sessionOf(run.sessionId);
+        assert.equal(session.workflowStepId, null);
+        const request = operatorMessages(session).at(-1);
+        assert.equal(request.origin, 'workflow');
+        assert.match(
+          request.body,
+          /^Complete this workflow step and finish with the JSON verdict\./,
+        );
+        assert.doesNotMatch(request.body, /<task-spec>/);
+        assert.match(request.body, /<step-instructions>\nfixture:verdict-pass/);
+        assert.equal(stepNamed(finished, 'after').state, 'passed');
       },
     );
 
