@@ -29,6 +29,7 @@ import type {
 } from '../../sessions/service';
 import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
+import { commandRules } from '../agent-commands';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -170,6 +171,7 @@ export const verdictPrompt = ({
   hasSession,
   body,
   skill,
+  commands = [],
   probeFindings = [],
   lessons = null,
   gateRules = null,
@@ -179,6 +181,7 @@ export const verdictPrompt = ({
   hasSession: boolean;
   body: string;
   skill: string | null;
+  commands?: readonly string[];
   probeFindings?: readonly Evidence[];
   lessons?: string | null;
   gateRules?: string | null;
@@ -217,6 +220,15 @@ export const verdictPrompt = ({
     '',
     ...instructions,
     '',
+    ...(commands.length
+      ? [
+          'The owner approved these command prefixes for this step. You may run a command with the Bash tool when it starts with one of them. Run one command per call, without pipes, redirection, variables or subshells unless a listed prefix names a shell. Other commands are refused.',
+          '<approved-commands>',
+          ...commands,
+          '</approved-commands>',
+          '',
+        ]
+      : []),
     ...(gateRules ? [gateRules, ''] : []),
     ...(lessons ? [lessons, ''] : []),
     ...(gateRules || lessons ? ['When a fail verdict shows a broken gate rule or owner lesson, include its delivered ID in the rule field of the evidence item. Leave rule empty for other evidence.', ''] : []),
@@ -498,6 +510,9 @@ export const createAgentExecutor =
       skill = resolved;
     }
 
+    const commands = definition.commands
+      ? commandRules(definition.commands, step.name)
+      : null;
     const browser = definition.needs.includes('browser');
     if (browser) {
       const unavailable = ports.browser
@@ -526,6 +541,7 @@ export const createAgentExecutor =
       review,
       hasSession: run.sessionId !== null,
       body: display(definition.body),
+      commands: definition.commands ?? [],
       skill: definition.prompt_skill?.name ?? definition.skill,
       probeFindings: findings,
       gateRules: gateRules.block,
@@ -599,6 +615,7 @@ export const createAgentExecutor =
             ephemeral: true,
             privateResponse,
             instructionsOnly: true,
+            ...(commands ? { commandRules: commands } : {}),
             ...skill,
           });
         let sent = send();

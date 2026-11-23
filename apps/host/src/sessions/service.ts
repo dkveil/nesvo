@@ -171,6 +171,7 @@ import {
   compareWorkspace,
   type WorkspaceSnapshot,
 } from '../review/workspace';
+import type { CommandRules } from '../workflows/agent-commands';
 import { loadCatalog } from '../workflows/definitions';
 import { resolveFolder } from '../workspace/folder';
 import {
@@ -463,6 +464,7 @@ export type WorkflowTurn = {
   privateResponse?: boolean;
   assistantPrompt?: string;
   isolatedPrompt?: string;
+  commandRules?: CommandRules;
 };
 
 export const isCoordinatorCandidate = (session: Session): boolean =>
@@ -575,6 +577,7 @@ type LaunchTurn = {
   previousSelection?: TurnSelection;
   unattended?: boolean;
   privateResponse?: boolean;
+  commandRules?: CommandRules;
 };
 
 export type RunOutcome = {
@@ -987,6 +990,7 @@ export class SessionService {
         isolatedContext:
           !!turn.isolatedPrompt && turn.assistant && turn.readOnly,
         privateResponse: turn.readOnly && turn.privateResponse,
+        commandRules: turn.readOnly ? turn.commandRules : undefined,
       },
     );
     return 'sent';
@@ -5498,6 +5502,7 @@ export class SessionService {
       unattended,
       privateResponse,
       coordinatorWake,
+      commandRules,
     }: LaunchTurn,
   ): void {
     const inherited =
@@ -5939,6 +5944,7 @@ export class SessionService {
                 effort: session.effort,
                 ...(images.paths.length ? { images: images.paths } : {}),
                 ...(readOnly ? { turnSandbox: 'read-only' as const } : {}),
+                ...(commandRules ? { commandRules } : {}),
                 ...(instructionsOnly ? { instructionsOnly } : {}),
                 ...(isolatedContext ? { isolatedContext } : {}),
                 ...(selected
@@ -6081,6 +6087,7 @@ export class SessionService {
                 sessionId: session.providerSessionId!,
                 forkFrom: session.pendingClaudeFork ?? undefined,
                 ...(session.browser ? { browser: true } : {}),
+                ...(commandRules ? { commandRules } : {}),
                 ...(inboxRules ? { gate: inboxRules.gate } : {}),
               });
         return provider.done;

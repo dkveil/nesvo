@@ -1,3 +1,4 @@
+import type { CommandRules } from '../workflows/agent-commands';
 import type { ProviderToolSubject, TurnGate } from '../inbox-rules/turn-gate';
 import {
   claudeEffortDocumentedUnsupported,
@@ -1604,6 +1605,9 @@ export async function claudeSupportsHostPrompts(
   return inspection.supportsHostPrompts === true;
 }
 
+const HELD_COMMAND_MESSAGE =
+  'An Inbox rule holds this command and a workflow agent step cannot wait for that decision. Disable the rule for this step or run the command from an action step.';
+
 export function startClaude(options: {
   directory: string;
   sessionId: string;
@@ -1639,6 +1643,7 @@ export function startClaude(options: {
   planTurn?: boolean;
   questions?: boolean;
   browser?: boolean;
+  commandRules?: CommandRules;
   gate?: TurnGate;
   onEvent: (event: ClaudeEvent) => void;
 }): {
@@ -1740,11 +1745,25 @@ export function startClaude(options: {
       const assistantMode = ['dontAsk', 'default'].find(candidate =>
         inspection.permissionModes.includes(candidate),
       );
-      const permissionMode =
-        options.assistantPrompt && options.mode === 'read-only' && assistantMode
+      const readOnly = options.mode === 'read-only';
+      const commandTurn = readOnly && !!options.commandRules;
+      if (
+        commandTurn &&
+        (inspection.supportsHostPrompts !== true ||
+          !inspection.permissionModes.includes('default'))
+      )
+        return {
+          status: 'failed',
+          error:
+            'This Claude Code version cannot ask Nesvo about commands, so the step cannot run its approved commands. Update the CLI. No provider turn was started.',
+        };
+      const permissionMode = commandTurn
+        ? 'default'
+        : options.assistantPrompt &&
+            options.mode === 'read-only' &&
+            assistantMode
           ? assistantMode
           : permission.cli;
-      const readOnly = options.mode === 'read-only';
       const integrations = await options.mcpTurn?.verify();
       const isolatedPlan =
         readOnly && (options.planHooks || options.readonlyMcpGrant);
@@ -1819,6 +1838,7 @@ export function startClaude(options: {
             ...(presentsPlan ? [EXIT_PLAN_TOOL] : []),
             ...(canAskQuestion ? [QUESTION_TOOL] : []),
             ...(webFetch ? ['WebFetch'] : []),
+            ...(commandTurn ? ['Bash'] : []),
           ].join(',');
       const askRules =
         !readOnly && canAsk
@@ -1832,18 +1852,20 @@ export function startClaude(options: {
           : [];
       const controlled = !!options.control && canAsk;
       const hostPrompts =
-        canAsk &&
-        (!readOnly ||
-          Object.keys(servers).length > 0 ||
-          controlled ||
-          presentsPlan ||
-          canAskQuestion ||
-          !!options.browser);
+        commandTurn ||
+        (canAsk &&
+          (!readOnly ||
+            Object.keys(servers).length > 0 ||
+            controlled ||
+            presentsPlan ||
+            canAskQuestion ||
+            !!options.browser));
       const allowedTools = textOnly
         ? ''
         : [
             ...permission.allowed,
-            ...(options.browser && (!hostPrompts || presentsPlan)
+            ...(options.browser &&
+            (!hostPrompts || presentsPlan || commandTurn)
               ? unattendedBrowserTools
               : []),
           ].join(',');
@@ -2198,6 +2220,28 @@ export function startClaude(options: {
           !unattendedBrowserTools.includes(String(request.tool_name))
         ) {
           deny(ask.requestId, PLAN_BROWSER_MESSAGE);
+          return;
+        }
+        if (commandTurn && request.tool_name === 'Bash') {
+          const verdict = gate?.holds({ tool: 'Bash', input: ask.input })
+            ? { allowed: false as const, reason: HELD_COMMAND_MESSAGE }
+            : options.commandRules!.decide(
+                typeof ask.input.command === 'string' ? ask.input.command : '',
+              );
+          if (!verdict.allowed) {
+            deny(ask.requestId, verdict.reason);
+            return;
+          }
+          try {
+            writeFrame(
+              claudePermissionAnswer(ask.requestId, {
+                behavior: 'allow',
+                input: ask.input,
+              }),
+            );
+          } catch {
+            fail('Claude permission answer could not be delivered.');
+          }
           return;
         }
         if (readOnly && !String(request.tool_name).startsWith('mcp__')) {

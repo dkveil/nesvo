@@ -1,3 +1,4 @@
+import type { CommandRules } from '../workflows/agent-commands';
 import type { ProviderToolSubject } from '../inbox-rules/turn-gate';
 import { isDeepStrictEqual } from 'node:util';
 import { codexProjectOverride, tomlInline } from '../mcp/codex-overrides';
@@ -1678,6 +1679,7 @@ type CodexRunOptions = {
   mode: 'read-only' | 'supervised' | 'full-access';
   assertFullAccess?: () => void;
   turnSandbox?: 'read-only';
+  commandRules?: CommandRules;
   environment?: Readonly<Record<string, string>>;
   skillId?: string;
   skillRoots?: string[];
@@ -2161,6 +2163,22 @@ export function startCodex(options: CodexRunOptions): {
         message.method === 'item/commandExecution/requestApproval';
       const file = message.method === 'item/fileChange/requestApproval';
       if (!command && !file) return rejectRequest(peer, message);
+      if (
+        command &&
+        options.commandRules &&
+        options.turnSandbox === 'read-only' &&
+        threadId &&
+        params?.threadId === threadId &&
+        params.turnId === turnId &&
+        typeof params.command === 'string'
+      ) {
+        const verdict = options.commandRules.decide(params.command);
+        peer.send({
+          id: rpcId,
+          result: { decision: verdict.allowed ? 'accept' : 'decline' },
+        });
+        return;
+      }
       if (
         options.mode !== 'supervised' ||
         !threadId ||
@@ -2696,7 +2714,11 @@ export function startCodex(options: CodexRunOptions): {
                 excludeSlashTmp: true,
               };
       const readOnlyTurn = options.turnSandbox === 'read-only';
-      const turnApprovalPolicy = readOnlyTurn ? 'never' : approvalPolicy;
+      const turnApprovalPolicy = readOnlyTurn
+        ? options.commandRules
+          ? 'untrusted'
+          : 'never'
+        : approvalPolicy;
       const turnSandboxPolicy = readOnlyTurn
         ? { type: 'readOnly', networkAccess: false }
         : sandboxPolicy;
