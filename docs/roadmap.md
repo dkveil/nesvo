@@ -148,13 +148,23 @@ The Claude terminal opens from the session header and renders read-only tool act
 
 D81 authorizes parallel writable workers in host-managed Git worktrees. Each branch starts from the coordinator's current commit and derives its name from the coordinator branch. The owner reviews the branch diff and explicitly confirms merge or discard before the host removes the checkout. Non-Git folders keep the D55 scope guards.
 
-The per-computer coordinator policy defaults to four sessions per group including the coordinator and caps the group at eight. By default, children cannot delegate. The owner can allow one additional level within the same group limit. Both providers use the shared session control contract and existing Inbox decisions. Existing Codex threads keep their recorded tool names and thread identity.
+The per-computer coordinator policy defaults to four sessions per group including the coordinator. The owner can raise the group size up to 32 (D95). By default, children cannot delegate. The owner can allow one additional level within the same group limit. Both providers use the shared session control contract and existing Inbox decisions. Existing Codex threads keep their recorded tool names and thread identity.
 
 The coordinator records its pending wait and worker identities. After a desktop reconnect the host still owns active turns. After host recovery, the Inbox and session header offer Continue for a recovered wait. A new coordinator turn receives the saved outcomes only on that explicit action. The coordinator header and its Workers list identify workers interrupted by restart. Continue resumes the selected worker's recorded thread in the original workspace with a short recovery note. Continue all applies the same action to each eligible worker shown. An interrupted plan still requires approval before edits. Recovery never replays a provider turn, queued message or decision.
 
 ## D91: Orchestrator workflows P1
 
 Damian approved the package on November 22, 2026. Workflow authors can launch approved child workflows through session control, with Inbox review for undeclared or changed definitions. The package also covers item-specific child mappings, a run-tree session limit, action-specific gates, parallel child checks joined before a decision, explicit child PR output and the graph editor's author permission picker. See [Workflows](workflows.md#starting-workflows-from-an-orchestrator) for the operating contract and keep delivery on `t3/orchestrator-p1` for owner review.
+
+## D95: Coordinator sessions start workflows
+
+Damian approved the package on November 23, 2026 for `0.0.1-alpha.5`, under the release principle recorded as D98: guards are owner-changeable defaults. An ordinary coordinator session starts workflow runs through `session_start_workflow`, and `session_create` accepts `workflow` with the same effect. The call names the workflow, the task as text or as a task spec, the folder or a tracked repository, worktree isolation and the author provider, model, effort and mode.
+
+The launch policy of the computer lists the workflow, folder and mode combinations that start directly, by exact value or wildcard. It starts empty, so every launch first asks the owner. A launch outside the policy becomes an Inbox decision with Allow once and Always allow, and Always allow saves that workflow, folder and mode to the policy with a change receipt, history and Undo. The policy is editable in Settings › Session control › Workflow launches and through the `launch-policy` configuration area of the `nesvo` CLI and MCP tools, together with the group size and nesting limits. A proposed widening is confirmed by the owner in the desktop.
+
+A launched run executes its pinned definition with every gate. Human gates wait for the owner and no session control tool decides them. The launching session receives the launch decision, each settled step, each human gate and the final report through `events_wait`, and `session_status` carries the run status, the open gate and the report. Launches are idempotent by action ID, occupy a slot of the coordinator group while the run is active and are not replayed after a restart. A Full access launch needs the D82 host switch and an explicit policy entry or the owner's decision. The maximum group size setting now accepts up to 32 sessions and still defaults to four.
+
+Every owner decision of this package passes through `resolveLaunchDecision`, which answers ask. A later package can answer from a computer-wide autonomy setting without changing the launch path.
 
 ## D92: Desktop composer parity
 

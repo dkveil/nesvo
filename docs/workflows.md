@@ -171,13 +171,40 @@ Set `probe` to `all` (default), `secrets`, `personal-data`, `test-integrity` or 
 
 Connect the probe to an agent in the graph. The next downstream agent sees the upstream findings and must justify each one or identify the fix required. Separate phases can also pass findings forward. The agent remains read-only and can report a required correction, which fails its step. The probe itself passes even when it reports findings. View the findings on the probe result and the assessments in the agent result. For large sets the agent also receives a grouped item for the overflow. Probe-review turns send masked context and display the reviewed findings and sanitized assessments in the workflow result.
 
-### Starting workflows from an orchestrator
+### Starting workflows from a coordinator session
 
-Enable Session control on the computer, then explicitly start a workflow task. Give its author a task spec that calls `session_start_workflow` with `workflow` and `prompt` and optionally `title` or `worktree`. Both Claude Code and Codex use this contract. An ordinary child session still starts through `session_create` in an eligible coordinator session.
+Enable Session control on the computer. Any coordinating session can then call `session_start_workflow`, the workflow start tool:
+
+| Field | Meaning |
+| --- | --- |
+| `workflow` | Name of a workflow available in the target folder. |
+| `prompt` or `spec` | The task as text, or the path of a task spec file inside the project. Give exactly one. |
+| `directory` or `repository` | The folder, absolute or relative to the caller's folder, or a tracked repository as `owner/name`. Without either the caller's folder applies. |
+| `worktree` | Runs in a new Git worktree of that folder. Needs Create worktrees in Settings › Session control. A writable run in the caller's own folder requires it. |
+| `provider`, `model`, `effort`, `mode` | The author session. Defaults: the caller's provider and model, and the mode declared by the workflow, otherwise read-only. |
+| `title` | Title of the author session. |
+
+`session_create` with `workflow` is the same start: the child becomes the author of a run of that workflow and the prompt is its task. A workflow saved on a session with the composer picker, or as a group default, is an assignment. It selects what Run workflow starts and pre-fills new sessions. It starts nothing by itself.
+
+**Launch policy.** Settings › Session control › Workflow launches lists the launches that start directly. Each entry holds a workflow, a folder and the allowed permission modes. `*` is a wildcard in the workflow and folder, so `*` alone means any, and `/work/*` covers the folders below `/work`. The list starts empty. A launch outside it returns `pending` with the Inbox request ID, and the Inbox row offers Allow once, Always allow and Decline. Always allow adds that exact workflow, folder and mode to the policy. The same policy is the `launch-policy` area for agents:
+
+```
+nesvo config get launch-policy workflows
+nesvo config propose launch-policy workflows --op update --action-id <uuid> --base <revision> --input-file policy.json
+nesvo config get launch-policy limits
+```
+
+`workflows` holds `{ "kind": "launch-policy", "value": { "entries": [{ "workflow": "ship-change", "folder": "/work/app", "modes": ["read-only"] }] } }`. `limits` holds the maximum group size and the nesting switch as `{ "kind": "launch-limits", "value": { "groupSize": 4, "nested": false } }`. A change that widens the policy or raises a limit is a proposal the owner confirms in the desktop. A narrowing change is an ordinary reviewed proposal. Every applied change has a receipt, a history row and Undo. The MCP tools `config_get`, `config_propose` and `config_apply` take the same targets.
+
+**Gates and events.** The run executes the definition pinned at launch with all of its checks and gates. A `human` step waits for the owner in the Inbox. The launching session can read the run and stop it, and its message, steering, mode, plan and answer tools are refused for a workflow child. `events_wait` delivers `workflow-started` or `workflow-declined` for an Inbox decision, `workflow-step` for each settled step, `workflow-gate` when a human gate opens and `workflow-report` when the run ends. Each event names the run, the workflow, the step and its state. `session_status` adds the run status, the open gate and the final report to the child. An active run occupies one slot of the coordinator group; the tool reports when the Maximum group size setting is reached.
+
+**Full access.** A launch may ask for `mode: full-access` when Allow Full access mode is on for the computer. It starts directly with a policy entry that lists Full access, otherwise the owner decides it in the Inbox. The host then confirms Full access for that author session.
+
+Workflow authors keep the D91 contract below and may use the same fields. An ordinary child session still starts through `session_create` without `workflow`.
 
 Add the child workflow names to the parent workflow frontmatter, for example `launches: [review-change, check-regression]`. The host pins the definitions available at task start. The parent and child fingerprints must still match for direct launch. If the workflow is undeclared or a fingerprint changed, the tool returns the pending Inbox request ID. Approval applies to that exact child definition and task on the requesting computer. A subsequent definition change requires a fresh request. Declining settles the request. The child retains its own workflow checks and gates. The host keeps the launch receipt and does not replay launches or approvals on restart.
 
-A tool-launched child uses the parent provider and model and the child workflow's declared mode, defaulting to read-only. The computer's session control policy limits the provider, model, mode and worktree. Writable children require an enabled worktree. To start with a different provider or in another checkout, use a `session` or `fan-out` mapping in the workflow definition.
+A tool-launched child uses the parent provider and model and the child workflow's declared mode, defaulting to read-only, unless the call names them. The computer's session control policy limits the provider, model and worktree, and the launch policy can also admit a launch directly. A writable child in the parent folder requires an enabled worktree. To start with a different provider or in another checkout, use a `session` or `fan-out` mapping in the workflow definition.
 
 ### Running a child workflow
 
