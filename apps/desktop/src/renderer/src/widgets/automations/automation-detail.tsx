@@ -52,8 +52,13 @@ import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComputerChip, FolderChip, ModelChip, ScheduleChip } from './job-chips';
 import { RunStatus } from './run-status';
-import { JobAccess, RunAccess } from './run-access';
-import { AutomationApproval, shortHash } from '@/features/edit-automation';
+import {
+  JobAccess,
+  RunAccess,
+  runAccessEntries,
+  runAccessLine,
+} from './run-access';
+import { AutomationApproval } from '@/features/edit-automation';
 
 type Props = {
   job: ScheduledJob;
@@ -216,6 +221,7 @@ export function AutomationDetail({
                     },
                   ]
                 : []),
+              ...runAccessEntries(selectedRun, job),
             ]}
           />
           {runProblem(selectedRun) && (
@@ -251,7 +257,7 @@ export function AutomationDetail({
               )}
             </section>
           )}
-          <RunAccess run={selectedRun} job={job} />
+          <RunAccess run={selectedRun} />
         </PanelBody>
         {selectedSession && (
           <SidePanelFooter label="Run actions" className="justify-end gap-2">
@@ -420,6 +426,7 @@ export function AutomationDetail({
                     data-run-status={run.status}
                   >
                     <ListRow
+                      density="two-line"
                       title={
                         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui">
                           <RunStatus run={run} className="text-ui" />
@@ -502,25 +509,18 @@ export function AutomationDetail({
                       </StatusMessage>
                     )}
                     {run.report && (
-                      <p className="line-clamp-2 px-3 pb-2 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-                        {run.report}
-                      </p>
+                      <div className="px-3 pb-2">
+                        <p className="line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                          {run.report}
+                        </p>
+                      </div>
                     )}
-                    {run.approvedHash && (
+                    {runAccessLine(run) && (
                       <p
                         className="px-3 pb-2 text-2xs text-muted-foreground"
                         data-run-authority=""
                       >
-                        Definition{' '}
-                        <span className="font-mono">
-                          {shortHash(run.approvedHash)}
-                        </span>
-                        {run.mode === 'full-access'
-                          ? ' · Full access'
-                          : ` · ${(run.ruleUses ?? []).reduce((total, use) => total + use.count, 0)} rule uses`}
-                        {run.refusals?.length
-                          ? ` · ${run.refusals.filter(item => item.outcome === 'refused').length} refused`
-                          : ''}
+                        {runAccessLine(run)}
                       </p>
                     )}
                   </li>

@@ -15,7 +15,6 @@ import {
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import {
   Select,
@@ -24,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
-import { Switch } from '@/shared/ui/switch';
 import { AutomationRulesField } from './automation-rules-field';
 import { errorMessages } from './field-messages';
 import type { AutomationEditorState } from './use-automation-editor';
@@ -64,11 +62,15 @@ const workspaceOptions: Record<
 };
 
 const permissionHints: Record<ScheduledJobPermissionName, string> = {
-  pushBranches:
-    'Matching git push commands run without asking. Off: every push waits in the Inbox.',
-  forcePush: 'Also allows --force and --force-with-lease.',
-  pushDefaultBranch:
-    'Also allows pushes to the default branch of the remote, main or master.',
+  pushBranches: 'A push that matches a rule runs without asking.',
+  forcePush: 'Force pushes too.',
+  pushDefaultBranch: 'Pushes to the default branch too.',
+};
+
+const pushLabels: Record<ScheduledJobPermissionName, string> = {
+  pushBranches: 'Branches',
+  forcePush: 'Force',
+  pushDefaultBranch: 'Default',
 };
 
 const concurrencyLabels: Record<ScheduledJobConcurrency, string> = {
@@ -81,64 +83,69 @@ export function AutomationModeField({ editor }: SectionProps) {
     editor;
   if (values.reviewMode || values.browser) return null;
   const offered = modes.includes(mode) ? modes : [mode, ...modes];
+  const fullAccessOff = fullAccess === 'off' && modes.includes('full-access');
   return (
     <Field
       id="automation-mode"
       label={values.workflow ? 'Author permission mode' : 'Permission mode'}
-      as="span"
-      hint={automationModeDescription(values.provider, mode)}
-    >
-      <div className="space-y-1.5" data-field="mode" tabIndex={-1}>
-        <SegmentedControl
-          label="Permission mode"
-          size="md"
-          fullWidth
-          disabled={pending || values.redCi}
-          value={mode}
-          onChange={next => change({ mode: next })}
-          options={offered.map(candidate => ({
-            value: candidate,
-            label: modeLabel(values.provider, candidate),
-            icon: <ModeIcon mode={candidate} aria-hidden="true" />,
-            disabled:
-              !modes.includes(candidate) ||
-              (candidate === 'full-access' && fullAccess !== 'on'),
-            tooltip:
-              candidate === 'full-access' && fullAccess !== 'on'
-                ? `Turn on ${FULL_ACCESS_SETTING}`
-                : undefined,
-          }))}
-        />
-        {mode === 'full-access' && (
-          <p className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-            <Badge size="sm" tone="warning">
-              Full access
-            </Badge>
-            Recorded on this automation and on each run.
-          </p>
-        )}
-        {fullAccess === 'off' && modes.includes('full-access') && (
-          <InlineNotice
-            tone={mode === 'full-access' ? 'warning' : 'info'}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1"
-          >
-            <span>
+      hint={
+        <>
+          {automationModeDescription(values.provider, mode)}
+          {fullAccessOff && (
+            <span className="block" data-full-access="off">
               Full access is off on this computer. Turn on {FULL_ACCESS_SETTING}
-              .
+              .{' '}
+              {openPermissions && (
+                <Button
+                  type="button"
+                  size="inline"
+                  variant="link"
+                  onClick={openPermissions}
+                >
+                  Open Permissions
+                </Button>
+              )}
             </span>
-            {openPermissions && (
-              <Button
-                type="button"
-                size="sm"
-                variant="link"
-                onClick={openPermissions}
-              >
-                Open Permissions
-              </Button>
-            )}
-          </InlineNotice>
-        )}
-      </div>
+          )}
+        </>
+      }
+    >
+      <Select
+        value={mode}
+        disabled={pending || values.redCi}
+        onValueChange={next => change({ mode: next as SessionMode })}
+      >
+        <SelectTrigger
+          id="automation-mode"
+          size="md"
+          className="w-full"
+          data-field="mode"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" side="bottom" align="start">
+          {offered.map(candidate => (
+            <SelectItem
+              key={candidate}
+              value={candidate}
+              disabled={
+                !modes.includes(candidate) ||
+                (candidate === 'full-access' && fullAccess !== 'on')
+              }
+            >
+              <span className="flex items-center gap-2">
+                <ModeIcon mode={candidate} aria-hidden="true" />
+                {modeLabel(values.provider, candidate)}
+                {candidate === 'full-access' && (
+                  <Badge size="sm" tone="warning">
+                    {fullAccess === 'on' ? 'No prompts' : 'Off'}
+                  </Badge>
+                )}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </Field>
   );
 }
@@ -178,6 +185,9 @@ export function AutomationRuleFields({ editor }: SectionProps) {
   const { values, pending, change, mode, visible } = editor;
   if (mode === 'read-only' || mode === 'full-access' || values.reviewMode)
     return null;
+  const selected = scheduledJobPermissionNames.filter(
+    name => values.permissions[name],
+  );
   return (
     <>
       <AutomationRulesField
@@ -188,36 +198,43 @@ export function AutomationRuleFields({ editor }: SectionProps) {
         messages={errorMessages(visible('rules'))}
         onChange={rules => change({ rules })}
       />
-      {scheduledJobPermissionNames.map(name => (
-        <Field
-          key={name}
-          id={`automation-${name}`}
-          label={scheduledJobPermissionLabels[name]}
-          hint={permissionHints[name]}
-          layout="switch"
-        >
-          <Switch
-            id={`automation-${name}`}
-            checked={values.permissions[name]}
-            disabled={
-              pending ||
-              (name !== 'pushBranches' && !values.permissions.pushBranches)
-            }
-            onCheckedChange={checked =>
-              change({
-                permissions:
-                  name === 'pushBranches' && !checked
-                    ? {
-                        pushBranches: false,
-                        forcePush: false,
-                        pushDefaultBranch: false,
-                      }
-                    : { ...values.permissions, [name]: checked },
-              })
-            }
-          />
-        </Field>
-      ))}
+      <Field
+        id="automation-pushes"
+        label="Pushes without asking"
+        as="span"
+        hint={
+          selected.length
+            ? selected.map(name => permissionHints[name]).join(' ')
+            : 'Every git push waits in the Inbox.'
+        }
+      >
+        <SegmentedControl
+          mode="multiple"
+          label="Pushes without asking"
+          size="md"
+          fullWidth
+          disabled={pending}
+          value={selected}
+          onChange={next => {
+            const branches =
+              next.includes('pushBranches') ||
+              (!selected.includes('pushBranches') && next.length > 0);
+            change({
+              permissions: {
+                pushBranches: branches,
+                forcePush: branches && next.includes('forcePush'),
+                pushDefaultBranch:
+                  branches && next.includes('pushDefaultBranch'),
+              },
+            });
+          }}
+          options={scheduledJobPermissionNames.map(name => ({
+            value: name,
+            label: pushLabels[name],
+            ariaLabel: scheduledJobPermissionLabels[name],
+          }))}
+        />
+      </Field>
     </>
   );
 }

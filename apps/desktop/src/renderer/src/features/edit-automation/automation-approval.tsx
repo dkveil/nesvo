@@ -2,7 +2,6 @@ import type { ScheduledJobApproval, SessionMode } from '@nesvo/contracts';
 import { formatDateTime } from '@/shared/lib/format-date';
 import { Button } from '@/shared/ui/button';
 import { InlineNotice } from '@/shared/ui/inline-notice';
-import { shortHash } from './short-hash';
 
 type AutomationApprovalProps = {
   approval: ScheduledJobApproval | undefined;
@@ -42,10 +41,8 @@ export function AutomationApproval({
         className="flex flex-wrap items-center gap-x-2 gap-y-1"
       >
         <span>
-          Approval needed. {approval.reason}{' '}
-          {editing
-            ? 'Saving here approves the definition you see.'
-            : `Definition ${shortHash(approval.hash)}.`}
+          Approval needed. {approval.reason}
+          {editing ? ' Saving here approves what you see.' : ''}
         </span>
         {onApprove && (
           <Button
@@ -66,9 +63,8 @@ export function AutomationApproval({
         className="text-xs text-muted-foreground"
         data-automation-approval="on-save"
       >
-        Saving approves this exact definition: prompt or skill, provider, model,
-        mode, workspace and rules. A change made anywhere else waits for your
-        approval.
+        Saving approves this exact definition. A change made anywhere else waits
+        for your approval.
       </p>
     );
   if (approval?.state !== 'approved' || !approval.approvedAt) return null;
@@ -78,8 +74,7 @@ export function AutomationApproval({
       data-automation-approval="approved"
     >
       Approved by {approvers[approval.approvedBy ?? 'owner']} on{' '}
-      {formatDateTime(approval.approvedAt)} · definition{' '}
-      <span className="font-mono">{shortHash(approval.hash)}</span>
+      {formatDateTime(approval.approvedAt)}
     </p>
   );
 }

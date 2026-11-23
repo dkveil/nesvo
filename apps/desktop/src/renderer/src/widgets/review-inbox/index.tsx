@@ -41,7 +41,7 @@ import {
 } from '@/entities/session';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
-import { shortHash } from '@/features/edit-automation';
+import { automationRefusal } from '@/features/session-mode/automation-refusal';
 import type { Computer } from '@nesvo/contracts';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import type { ScheduledJob } from '@/entities/scheduled-job';
@@ -1131,7 +1131,7 @@ export function ReviewInbox({
                     }
                     why={
                       approving
-                        ? 'Automation changed outside the editor'
+                        ? 'Needs your approval before it runs'
                         : undefined
                     }
                     aria-label={`${approving ? 'Automation approval' : 'Automation note'}: ${job.name}`}
@@ -1142,9 +1142,7 @@ export function ReviewInbox({
                     location={location(job.hostId)}
                     summary={
                       <p className="text-ui text-muted-foreground [overflow-wrap:anywhere]">
-                        {approving
-                          ? `${job.approval?.reason ?? ''} It will not run until you approve definition ${shortHash(job.approval?.hash ?? '')}.`
-                          : job.notice?.message}
+                        {approving ? job.approval?.reason : job.notice?.message}
                       </p>
                     }
                     meta={
@@ -1425,9 +1423,11 @@ export function ReviewInbox({
                     key={`approval/${row.id}`}
                     data-inbox-kind="decision-needed"
                     why={
-                      approval.kind === 'command'
-                        ? `Wants to run ${compactPreview(approval.detail, 100).split(/\s+/, 2).join(' ')}`
-                        : `Requests approval: ${approval.title}`
+                      approval.automation
+                        ? automationRefusal(approval.automation)
+                        : approval.kind === 'command'
+                          ? `Wants to run ${compactPreview(approval.detail, 100).split(/\s+/, 2).join(' ')}`
+                          : `Requests approval: ${approval.title}`
                     }
                     {...rowAnchor(session.hostId, row.id)}
                     aria-label={`Operation approval: ${session.title}`}

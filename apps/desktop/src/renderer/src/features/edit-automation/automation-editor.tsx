@@ -103,6 +103,11 @@ export function AutomationEditor(props: AutomationEditorProps) {
                 <AutomationModeField editor={editor} />
                 <AutomationWorkspaceField editor={editor} />
                 <AutomationRuleFields editor={editor} />
+                <AutomationApproval
+                  approval={editor.job?.approval}
+                  mode={editor.mode}
+                  editing
+                />
               </EditorGroup>
             )}
           </div>
@@ -118,16 +123,11 @@ export function AutomationEditor(props: AutomationEditorProps) {
           </div>
         </div>
       </PanelBody>
-      <div className="shrink-0 space-y-2 px-3 pb-2">
-        <AutomationApproval
-          approval={editor.job?.approval}
-          mode={editor.mode}
-          editing
-        />
-        {(editor.error || editor.blockedReason || editor.stale) && (
+      {(editor.error || editor.blockedReason || editor.stale) && (
+        <div className="shrink-0 px-3 pb-2">
           <AutomationEditorMessages editor={editor} />
-        )}
-      </div>
+        </div>
+      )}
       {editor.editing ? (
         <SidePanelFooter
           label="Automation actions"

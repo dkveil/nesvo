@@ -6,6 +6,7 @@ import {
   type Approval,
   type RespondApprovalInput,
 } from '@nesvo/contracts';
+import { automationRefusal } from './automation-refusal';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -198,30 +199,26 @@ export function ApprovalActions({
           </Button>
         </div>
       )}
-      {automation ? (
-        <p
-          data-automation-refusal=""
-          className={
-            compact
-              ? 'col-span-full text-2xs text-muted-foreground'
-              : 'text-2xs text-muted-foreground'
-          }
-        >
-          Outside this automation’s rules. {automation.allowedBy}
-        </p>
-      ) : (
-        approval.allowRuleReason && (
-          <p
-            className={
-              compact
-                ? 'col-span-full text-2xs text-muted-foreground'
-                : 'text-2xs text-muted-foreground'
-            }
-          >
-            Always allow unavailable. {approval.allowRuleReason}
-          </p>
-        )
-      )}
+      {automation
+        ? !compact && (
+            <p
+              data-automation-refusal=""
+              className="text-2xs text-muted-foreground"
+            >
+              {automationRefusal(automation)}
+            </p>
+          )
+        : approval.allowRuleReason && (
+            <p
+              className={
+                compact
+                  ? 'col-span-full text-2xs text-muted-foreground'
+                  : 'text-2xs text-muted-foreground'
+              }
+            >
+              Always allow unavailable. {approval.allowRuleReason}
+            </p>
+          )}
       {scope && (
         <form
           className={
