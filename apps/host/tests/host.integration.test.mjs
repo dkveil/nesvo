@@ -14462,7 +14462,7 @@ test(
           [
             [
               'warning',
-              'Step "publish" in workflow "release" looks like an external action (git push, gh pr, gh api, curl or wget) without a human step before it',
+              'Step "publish" in workflow "release" looks like an external action (git push, a gh command that changes GitHub, curl or wget) without a human step before it',
             ],
           ],
         );
@@ -21690,7 +21690,7 @@ test(
           [
             'warning',
             null,
-            'Step "publish" looks like an external action (git push, gh pr, gh api, curl or wget) and a path reaches it without a human step',
+            'Step "publish" looks like an external action (git push, a gh command that changes GitHub, curl or wget) and a path reaches it without a human step',
           ],
         ]);
         for (const name of ['open-path', 'guarded', 'placed', 'parallel'])
@@ -21754,6 +21754,329 @@ test(
         ])
           assert.ok(errors(command).includes('E13'), command);
         assert.ok(errors('gh pr list', 'external').includes('E13'));
+      },
+    );
+
+    await t.test(
+      'an external step needs a human gate on each route unless the definition waives it',
+      () => {
+        const step = (type, extra = {}) => ({
+          type,
+          phase: 'pre-push',
+          effect: 'local',
+          body: 'echo ok',
+          ...extra,
+        });
+        const release = step('action', {
+          effect: 'external',
+          body: 'gh release create v1',
+        });
+        const base = {
+          build: step('command', { required: true }),
+          side: step('command'),
+          approve: step('human', { body: 'Approve' }),
+          ci: step('wait-ci', { body: '' }),
+          merge: step('command'),
+          publish: release,
+        };
+        const rules = (input, steps = base) =>
+          contracts
+            .resolveGraph(
+              { name: 'release', ...input },
+              new Map(Object.entries(steps)),
+            )
+            .issues.filter(issue => issue.rule === 'E13');
+        const gated = {
+          steps: ['build', 'approve', 'publish', 'ci'],
+          edges: ['build -> approve', 'approve -> publish', 'build -> ci'],
+        };
+        assert.deepEqual(rules(gated), []);
+        const diamond = {
+          steps: ['build', 'side', 'approve', 'merge', 'publish'],
+          edges: [
+            'build -> approve',
+            'build -> side',
+            'approve -> merge',
+            'side -> merge',
+            'merge -> publish',
+          ],
+        };
+        assert.deepEqual(rules(diamond), []);
+        const bypass = { ...base, merge: step('command', { join: 'reached' }) };
+        const [refusal] = rules(diamond, bypass);
+        assert.deepEqual(refusal.steps, ['publish']);
+        for (const field of [
+          'requires_gates',
+          'waive_human_gate: true',
+          'waive_human_gates: true',
+          'effect: local',
+        ])
+          assert.ok(refusal.message.includes(field), field);
+        const waived = {
+          ...bypass,
+          publish: { ...release, waive_human_gate: true },
+        };
+        assert.deepEqual(rules(diamond, waived), []);
+        assert.deepEqual(
+          contracts
+            .stepReviewFlags({ name: 'publish', ...waived.publish })
+            .map(flag => flag.kind),
+          ['waived-gate'],
+        );
+        assert.deepEqual(
+          rules({ ...diamond, waive_human_gates: true }, bypass),
+          [],
+        );
+        assert.deepEqual(
+          contracts
+            .stepReviewFlags(
+              { name: 'publish', ...release },
+              { waive_human_gates: true },
+            )
+            .map(flag => flag.kind),
+          ['waived-gate'],
+        );
+        const reading = {
+          ...bypass,
+          publish: step('command', { body: 'gh pr view 7 --json state' }),
+        };
+        assert.deepEqual(rules(diamond, reading), []);
+        assert.deepEqual(
+          contracts.stepReviewFlags({ name: 'publish', ...reading.publish }),
+          [],
+        );
+        const overridden = {
+          ...bypass,
+          publish: step('command', {
+            body: 'git push origin HEAD',
+            explicitLocalEffect: true,
+          }),
+        };
+        assert.deepEqual(rules(diamond, overridden), []);
+        const [override] = contracts.stepReviewFlags({
+          name: 'publish',
+          ...overridden.publish,
+        });
+        assert.equal(override.kind, 'local-override');
+        assert.ok(override.message.includes('effect: local'));
+        const named = gates => ({
+          ...base,
+          publish: { ...release, requires_gates: gates },
+        });
+        assert.deepEqual(rules(gated, named(['approve'])), []);
+        assert.equal(
+          rules(gated, named(['ci']))[0].message,
+          'Name upstream human or CI gates and include at least one human gate.',
+        );
+        assert.ok(
+          issuesFor(
+            join(project, '.agents', 'workflows', 'steps', 'local-probe.md'),
+          ).some(
+            issue =>
+              issue.severity === 'warning' &&
+              issue.message.startsWith(
+                'Review: Step "local-probe" declares effect: local',
+              ),
+          ),
+        );
+      },
+    );
+
+    await t.test(
+      'one table classifies Git and code-host commands for the heuristic and for agent prefixes',
+      async () => {
+        const expected = {
+          'git status --short': 'read',
+          'git -C repo push origin HEAD': 'remote',
+          'git commit -m message': 'local',
+          'git stash list': 'read',
+          'git stash': 'local',
+          'gh pr view 7': 'read',
+          'gh pr checkout 7': 'local',
+          'gh pr merge 7': 'remote',
+          'gh issue comment 3': 'remote',
+          'gh release list': 'read',
+          'gh api repos/owner/repo': 'read',
+          'gh api repos/owner/repo -f name=changed': 'remote',
+          'curl example.com': 'remote',
+          'bun test': 'unclassified',
+          'bash -c ls': 'shell',
+        };
+        for (const [line, effect] of Object.entries(expected)) {
+          assert.equal(
+            contracts.classifyCommand(line.split(' ')),
+            effect,
+            line,
+          );
+          assert.equal(contracts.looksExternal(line), effect === 'remote', line);
+        }
+        const prefixes = {
+          'gh pr view': 'read',
+          'gh pr': 'remote',
+          gh: 'remote',
+          'git stash': 'local',
+          'git status': 'read',
+          'gh api': 'remote',
+          'gh api -X GET': 'read',
+          'bun run lint': 'unclassified',
+          'bash -c': 'shell',
+        };
+        for (const [prefix, effect] of Object.entries(prefixes))
+          assert.equal(
+            contracts.classifyCommandPrefix(prefix.split(' ')),
+            effect,
+            prefix,
+          );
+        assert.deepEqual(
+          contracts
+            .stepReviewFlags({
+              name: 'inspect',
+              type: 'agent',
+              phase: 'pre-done',
+              effect: 'local',
+              body: 'Check the pull request.',
+              commands: ['gh pr view', 'gh pr merge', 'bash -c', 'bun test'],
+            })
+            .map(flag => flag.message),
+          [
+            'Step "inspect" lets its agent run "gh pr merge", which can change state outside this computer.',
+            'Step "inspect" lets its agent run "bash -c", which runs any shell line, including operators and redirection.',
+          ],
+        );
+        const { commandRules } = await bundle(
+          '../src/workflows/agent-commands.ts',
+          'agent-commands',
+        );
+        const rules = commandRules(
+          ['gh pr view', 'git status', 'bash -c'],
+          'inspect',
+        );
+        for (const line of [
+          'gh pr view 7 --json state',
+          'GH.exe pr view 7',
+          'git status --short',
+          'bash -c "gh pr list | head -1"',
+          "/bin/zsh -lc 'gh pr view 7'",
+        ])
+          assert.equal(rules.decide(line).allowed, true, line);
+        for (const [line, hint] of [
+          ['gh pr merge 7', 'commands in step "inspect"'],
+          ['gh pr viewer 7', 'commands in step "inspect"'],
+          ['./gh pr view 7', 'commands in step "inspect"'],
+          ['gh pr view 7 | cat', '"bash -c"'],
+          ['gh pr view $(cat number)', '"bash -c"'],
+          ['git status > out.txt', '"bash -c"'],
+          ['TOKEN=1 git status', '"bash -c"'],
+        ]) {
+          const verdict = rules.decide(line);
+          assert.equal(verdict.allowed, false, line);
+          assert.ok(verdict.reason.includes(hint), line);
+        }
+        assert.equal(
+          commandRules(['gh pr view'], 'inspect').decide(
+            'bash -c "gh pr view 7; rm -rf build"',
+          ).allowed,
+          false,
+        );
+      },
+    );
+
+    await t.test(
+      'child mappings template provider and mode and honour declared limits',
+      () => {
+        const session = {
+          workflow: 'worker',
+          provider: '{{ item.provider }}',
+          model: '{{ item.model }}',
+          mode: '{{ steps.plan.outputs.mode }}',
+          title: 'Stage {{ item.id }}',
+          browser: true,
+        };
+        assert.equal(
+          contracts.workflowChildSessionSchema.safeParse(session).success,
+          true,
+        );
+        assert.equal(
+          contracts.workflowChildSessionSchema.safeParse({
+            ...session,
+            workflow: undefined,
+          }).success,
+          true,
+        );
+        assert.equal(
+          contracts.workflowChildSessionSchema.safeParse({
+            ...session,
+            provider: 'Codex',
+            mode: 'auto',
+          }).success,
+          false,
+        );
+        const resolved = {
+          ...session,
+          provider: 'Claude Code',
+          model: 'haiku',
+          mode: 'accept-edits',
+        };
+        assert.equal(
+          contracts.resolvedWorkflowChildSessionSchema.safeParse(resolved)
+            .success,
+          true,
+        );
+        assert.equal(
+          contracts.resolvedWorkflowChildSessionSchema.safeParse({
+            ...resolved,
+            mode: 'supervised',
+          }).error.issues[0].path[0],
+          'mode',
+        );
+        assert.equal(contracts.childLimitViolation(resolved, undefined), null);
+        const limits = contracts.workflowChildLimitsSchema.parse({
+          models: ['haiku', 'sonnet'],
+          modes: ['read-only'],
+          repositories: ['owner/api'],
+        });
+        assert.deepEqual(contracts.childLimitViolation(resolved, limits), {
+          field: 'mode',
+          value: 'accept-edits',
+        });
+        assert.equal(
+          contracts.childLimitViolation(
+            { ...resolved, mode: 'read-only', repository: 'owner/web' },
+            limits,
+          ).field,
+          'repository',
+        );
+        assert.equal(contracts.childLimitViolation(session, limits), null);
+        assert.equal(
+          contracts.childLimitMessage('mode', 'accept-edits', 'stages'),
+          'The child session mode "accept-edits" is outside child_limits.modes of workflow "stages". Add it to child_limits.modes in that workflow to allow it.',
+        );
+        assert.equal(
+          contracts.workflowChildLimitsSchema.safeParse({}).success,
+          false,
+        );
+        const flags = workflow =>
+          contracts
+            .stepReviewFlags(
+              {
+                name: 'dispatch',
+                type: 'fan-out',
+                phase: 'pre-done',
+                effect: 'local',
+                body: 'Do {{ item.id }}',
+                session,
+              },
+              workflow,
+            )
+            .map(flag => flag.message);
+        assert.deepEqual(flags({}), [
+          'Step "dispatch" takes the child provider from a template; without child_limits.providers any provider valid on this computer is accepted.',
+          'Step "dispatch" takes the child mode from a template; without child_limits.modes any mode valid on this computer is accepted.',
+        ]);
+        assert.equal(
+          flags({ child_limits: limits })[1],
+          'Step "dispatch" takes the child mode from a template; child_limits.modes allows read-only.',
+        );
       },
     );
 
