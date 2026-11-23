@@ -97,7 +97,9 @@ gh secret set APPLE_API_ISSUER -R dkveil/nesvo < issuer-id.txt
 gh secret set APPLE_TEAM_ID -R dkveil/nesvo < team-id.txt
 ```
 
-Keep the credential files outside Git. The macOS release job writes the private key to a temporary file and removes it when the step exits. Without `CSC_LINK`, the unsigned Mac packages are uploaded as workflow artifacts and release publication is blocked. Windows uses its unsigned build path.
+Keep the credential files outside Git. The macOS release job writes the private key to a temporary file and removes it when the step exits. Windows uses its unsigned build path.
+
+A tagged or dispatched release then runs the release gate, `apps/desktop/scripts/verify-macos-release.sh`, on both architectures. It checks the built app, the app inside each disk image and the app inside each update ZIP with `codesign --verify --deep --strict` against the Developer ID team, every bundled Mach-O file, `xcrun stapler validate` and `spctl --assess --type execute`. Each disk image must pass `codesign --verify --strict`, `xcrun stapler validate` and `spctl --assess --type open --context context:primary-signature`. Gatekeeper must report `source=Notarized Developer ID`. Any failure, including missing signing secrets, fails the macOS job, so the publish job never runs and no unsigned file reaches a GitHub Release. The unsigned or rejected packages remain available as workflow artifacts for inspection. The CI and Platforms workflows keep the unsigned path for non-release builds.
 
 ## External Inbox CLI from source
 

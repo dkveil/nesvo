@@ -54,6 +54,7 @@ jobs:
           sparse-checkout: |
             apps/desktop/scripts/package-mac-app.mjs
             apps/desktop/scripts/brand-mac-helpers.mjs
+            apps/desktop/scripts/verify-macos-release.sh
           sparse-checkout-cone-mode: false
       - name: Build Windows x64 installer
         if: runner.os == 'Windows'
@@ -147,35 +148,18 @@ jobs:
           verify_package arm64 arm64 apps/desktop/release/mac-arm64/Nesvo.app
           verify_package x64 x86_64 apps/desktop/release/mac/Nesvo.app
           printf 'signed=%s\n' "$signed" >> "$GITHUB_OUTPUT"
-      - name: Assess apps from the notarized disk images
-        if: runner.os == 'macOS' && steps.mac-release.outputs.signed == 'true'
+      - name: Require signed, notarized and stapled macOS artifacts
+        if: runner.os == 'macOS'
         shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ steps.mac-release.outputs.signed == 'true' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           sw_vers
-          work="$(mktemp -d "$RUNNER_TEMP/nesvo-assessment.XXXXXX")"
-          for arch in arm64 x64; do
-            dmg="apps/desktop/release/Nesvo-macOS-$arch.dmg"
-            volume="$work/$arch/volume"
-            app="$work/$arch/Nesvo.app"
-            mkdir -p "$volume"
-            hdiutil attach -quiet -readonly -nobrowse -mountpoint "$volume" "$dmg"
-            trap 'hdiutil detach -quiet "$volume" || true' EXIT
-            ditto "$volume/Nesvo.app" "$app"
-            hdiutil detach -quiet "$volume"
-            trap - EXIT
-            codesign --verify --deep --strict "$app"
-            xcrun stapler validate "$app"
-            assessment_status=0
-            assessment="$(LC_ALL=C spctl -a -vv -t exec "$app" 2>&1)" || assessment_status=$?
-            sed '/^origin=/d' <<< "$assessment"
-            if [[ "$assessment_status" != 0 ]] ||
-              ! grep -Fxq 'source=Notarized Developer ID' <<< "$assessment"; then
-              printf '::warning::Runner Gatekeeper did not confirm notarized Developer ID for %s (exit %s).\n' "$arch" "$assessment_status"
-            fi
-            if ! syspolicy_check distribution "$app"; then
-              printf '::warning::Runner system policy assessment reported an issue for %s.\n' "$arch"
-            fi
-          done
+          gate=apps/desktop/scripts/verify-macos-release.sh
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            gate=.release-tools/apps/desktop/scripts/verify-macos-release.sh
+          fi
+          bash "$gate" apps/desktop/release "$APPLE_TEAM_ID"
       - name: Check signed native package
         if: runner.os == 'macOS' && steps.mac-release.outputs.signed == 'true'
         shell: bash
@@ -186,12 +170,6 @@ jobs:
           fi
           export NESVO_PACKAGED_EXECUTABLE="$GITHUB_WORKSPACE/apps/desktop/release/$package_dir/Nesvo.app/Contents/MacOS/Nesvo"
           bun run smoke:desktop:package
-      - name: Require signed macOS disk images for publication
-        if: runner.os == 'macOS' && steps.mac-release.outputs.signed != 'true'
-        shell: bash
-        run: |
-          printf 'Publishing requires signed and notarized macOS disk images. Unsigned images are available in the workflow artifacts.\n' >&2
-          exit 1
       - name: Validate updater metadata
         run: bun apps/desktop/scripts/verify-update-assets.mjs apps/desktop/release
       - name: Upload Windows installer and update metadata
