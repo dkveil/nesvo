@@ -25,6 +25,13 @@ import {
   AutomationEditorMessages,
 } from './automation-editor-actions';
 import {
+  AutomationConcurrencyField,
+  AutomationModeField,
+  AutomationRuleFields,
+  AutomationWorkspaceField,
+} from './automation-access-fields';
+import { AutomationApproval } from './automation-approval';
+import {
   AutomationLimitFields,
   AutomationLocationField,
   AutomationModelField,
@@ -91,6 +98,13 @@ export function AutomationEditor(props: AutomationEditorProps) {
               <AutomationModelField editor={editor} />
             </EditorGroup>
             <AutomationTaskFields editor={editor} />
+            {editor.supportsRituals && !editor.values.reviewMode && (
+              <EditorGroup title="Access">
+                <AutomationModeField editor={editor} />
+                <AutomationWorkspaceField editor={editor} />
+                <AutomationRuleFields editor={editor} />
+              </EditorGroup>
+            )}
           </div>
           <div className="min-w-0 space-y-3">
             <EditorGroup title="Schedule">
@@ -98,16 +112,22 @@ export function AutomationEditor(props: AutomationEditorProps) {
             </EditorGroup>
             <EditorGroup title="Condition and limits">
               <AutomationTriggerFields editor={editor} />
+              <AutomationConcurrencyField editor={editor} />
               <AutomationLimitFields editor={editor} />
             </EditorGroup>
           </div>
         </div>
       </PanelBody>
-      {(editor.error || editor.blockedReason || editor.stale) && (
-        <div className="shrink-0 px-3 pb-2">
+      <div className="shrink-0 space-y-2 px-3 pb-2">
+        <AutomationApproval
+          approval={editor.job?.approval}
+          mode={editor.mode}
+          editing
+        />
+        {(editor.error || editor.blockedReason || editor.stale) && (
           <AutomationEditorMessages editor={editor} />
-        </div>
-      )}
+        )}
+      </div>
       {editor.editing ? (
         <SidePanelFooter
           label="Automation actions"

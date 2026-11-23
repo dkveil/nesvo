@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
-import type { AutomationValues } from './automation-form';
+import { writableMode, type AutomationValues } from './automation-form';
 import type { AutomationEditorState } from './use-automation-editor';
 
 const templates = [
@@ -25,7 +25,7 @@ const templates = [
       'Find open dependency-update pull requests in this repository. In the session worktree, prepare updates to address conflicts and failing checks. Summarize the changes and tests.',
     time: '10:00',
     scheduleKind: 'daily',
-    writable: true,
+    mode: 'accept-edits',
   },
   {
     name: 'Morning plan',
@@ -75,9 +75,12 @@ export function RitualTemplates({ editor }: { editor: AutomationEditorState }) {
             checkEnabled: false,
             redCi: false,
             browser: false,
-            writable: false,
+            mode: 'read-only',
             scheduleKind: 'weekdays',
             ...template,
+            ...('mode' in template
+              ? { mode: writableMode(editor.values.provider) }
+              : {}),
             promptSkill: undefined,
             active: false,
           });
@@ -108,7 +111,7 @@ export function RitualTemplates({ editor }: { editor: AutomationEditorState }) {
                     : 'Weekdays'}
                   {'browser' in item
                     ? ' · Browser'
-                    : 'writable' in item
+                    : 'mode' in item
                       ? ' · Worktree'
                       : ''}
                 </span>

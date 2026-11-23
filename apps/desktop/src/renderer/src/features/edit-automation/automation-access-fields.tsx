@@ -1,0 +1,253 @@
+import {
+  scheduledJobPermissionLabels,
+  scheduledJobPermissionNames,
+  type ScheduledJobConcurrency,
+  type ScheduledJobPermissionName,
+  type ScheduledJobWorkspace,
+  type SessionMode,
+} from '@nesvo/contracts';
+import {
+  ModeIcon,
+  modeDescription,
+  modeLabel,
+  type Provider,
+} from '@/entities/session';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Field } from '@/shared/ui/field';
+import { InlineNotice } from '@/shared/ui/inline-notice';
+import { SegmentedControl } from '@/shared/ui/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
+import { Switch } from '@/shared/ui/switch';
+import { AutomationRulesField } from './automation-rules-field';
+import { errorMessages } from './field-messages';
+import type { AutomationEditorState } from './use-automation-editor';
+
+type SectionProps = { editor: AutomationEditorState };
+
+export const FULL_ACCESS_SETTING =
+  'Settings › Permissions › Allow Full access mode';
+
+const automationModeDescription = (provider: Provider, mode: SessionMode) =>
+  mode === 'accept-edits'
+    ? 'Edits files without asking. Shell commands run when a rule below allows them.'
+    : mode === 'auto'
+      ? 'Claude Code’s own review approves routine actions. Pushes and calls it escalates need a rule below.'
+      : mode === 'supervised'
+        ? 'Edits files in the workspace. Commands that ask for approval run when a rule below allows them.'
+        : mode === 'full-access'
+          ? 'Runs commands and edits with your account’s access to files and the network, without asking. Rules are not needed.'
+          : modeDescription(provider, mode);
+
+const workspaceOptions: Record<
+  ScheduledJobWorkspace,
+  { label: string; hint: string }
+> = {
+  worktree: {
+    label: 'Managed worktree',
+    hint: 'Nesvo creates a worktree from the checked-out commit and keeps it for review.',
+  },
+  repository: {
+    label: 'Repository folder',
+    hint: 'Runs in the folder itself, on whatever branch is checked out there.',
+  },
+  'self-managed': {
+    label: 'Worktree the task creates',
+    hint: 'Starts in the folder. Add a rule such as git worktree * so the task can create its own. Nesvo does not manage or remove it.',
+  },
+};
+
+const permissionHints: Record<ScheduledJobPermissionName, string> = {
+  pushBranches:
+    'Matching git push commands run without asking. Off: every push waits in the Inbox.',
+  forcePush: 'Also allows --force and --force-with-lease.',
+  pushDefaultBranch:
+    'Also allows pushes to the default branch of the remote, main or master.',
+};
+
+const concurrencyLabels: Record<ScheduledJobConcurrency, string> = {
+  skip: 'Skip the run and tell me',
+  queue: 'Wait for the previous run',
+};
+
+export function AutomationModeField({ editor }: SectionProps) {
+  const { values, pending, change, mode, modes, fullAccess, openPermissions } =
+    editor;
+  if (values.reviewMode || values.browser) return null;
+  const offered = modes.includes(mode) ? modes : [mode, ...modes];
+  return (
+    <Field
+      id="automation-mode"
+      label={values.workflow ? 'Author permission mode' : 'Permission mode'}
+      as="span"
+      hint={automationModeDescription(values.provider, mode)}
+    >
+      <div className="space-y-1.5" data-field="mode" tabIndex={-1}>
+        <SegmentedControl
+          label="Permission mode"
+          size="md"
+          fullWidth
+          disabled={pending || values.redCi}
+          value={mode}
+          onChange={next => change({ mode: next })}
+          options={offered.map(candidate => ({
+            value: candidate,
+            label: modeLabel(values.provider, candidate),
+            icon: <ModeIcon mode={candidate} aria-hidden="true" />,
+            disabled:
+              !modes.includes(candidate) ||
+              (candidate === 'full-access' && fullAccess !== 'on'),
+            tooltip:
+              candidate === 'full-access' && fullAccess !== 'on'
+                ? `Turn on ${FULL_ACCESS_SETTING}`
+                : undefined,
+          }))}
+        />
+        {mode === 'full-access' && (
+          <p className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+            <Badge size="sm" tone="warning">
+              Full access
+            </Badge>
+            Recorded on this automation and on each run.
+          </p>
+        )}
+        {fullAccess === 'off' && modes.includes('full-access') && (
+          <InlineNotice
+            tone={mode === 'full-access' ? 'warning' : 'info'}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1"
+          >
+            <span>
+              Full access is off on this computer. Turn on {FULL_ACCESS_SETTING}
+              .
+            </span>
+            {openPermissions && (
+              <Button
+                type="button"
+                size="sm"
+                variant="link"
+                onClick={openPermissions}
+              >
+                Open Permissions
+              </Button>
+            )}
+          </InlineNotice>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+export function AutomationWorkspaceField({ editor }: SectionProps) {
+  const { values, pending, change, mode } = editor;
+  if (mode === 'read-only' || values.reviewMode || values.redCi) return null;
+  return (
+    <Field
+      id="automation-workspace"
+      label="Workspace"
+      hint={workspaceOptions[values.workspace].hint}
+    >
+      <Select
+        value={values.workspace}
+        disabled={pending}
+        onValueChange={workspace =>
+          change({ workspace: workspace as ScheduledJobWorkspace })
+        }
+      >
+        <SelectTrigger id="automation-workspace" size="md" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" side="bottom" align="start">
+          {Object.entries(workspaceOptions).map(([value, option]) => (
+            <SelectItem key={value} value={value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+export function AutomationRuleFields({ editor }: SectionProps) {
+  const { values, pending, change, mode, visible } = editor;
+  if (mode === 'read-only' || mode === 'full-access' || values.reviewMode)
+    return null;
+  return (
+    <>
+      <AutomationRulesField
+        hostId={values.hostId}
+        rules={values.rules}
+        disabled={pending}
+        validate={editor.supportsAuthority}
+        messages={errorMessages(visible('rules'))}
+        onChange={rules => change({ rules })}
+      />
+      {scheduledJobPermissionNames.map(name => (
+        <Field
+          key={name}
+          id={`automation-${name}`}
+          label={scheduledJobPermissionLabels[name]}
+          hint={permissionHints[name]}
+          layout="switch"
+        >
+          <Switch
+            id={`automation-${name}`}
+            checked={values.permissions[name]}
+            disabled={
+              pending ||
+              (name !== 'pushBranches' && !values.permissions.pushBranches)
+            }
+            onCheckedChange={checked =>
+              change({
+                permissions:
+                  name === 'pushBranches' && !checked
+                    ? {
+                        pushBranches: false,
+                        forcePush: false,
+                        pushDefaultBranch: false,
+                      }
+                    : { ...values.permissions, [name]: checked },
+              })
+            }
+          />
+        </Field>
+      ))}
+    </>
+  );
+}
+
+export function AutomationConcurrencyField({ editor }: SectionProps) {
+  const { values, pending, change } = editor;
+  if (values.reviewMode) return null;
+  return (
+    <Field
+      id="automation-concurrency"
+      label="If the previous run is still working"
+    >
+      <Select
+        value={values.concurrency}
+        disabled={pending}
+        onValueChange={concurrency =>
+          change({ concurrency: concurrency as ScheduledJobConcurrency })
+        }
+      >
+        <SelectTrigger id="automation-concurrency" size="md" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" side="bottom" align="start">
+          {Object.entries(concurrencyLabels).map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}

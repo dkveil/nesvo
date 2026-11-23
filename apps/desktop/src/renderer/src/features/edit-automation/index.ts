@@ -1,4 +1,6 @@
 export { AutomationEditor } from './automation-editor';
+export { AutomationApproval } from './automation-approval';
+export { shortHash } from './short-hash';
 export {
   automationValues,
   duplicateValues,

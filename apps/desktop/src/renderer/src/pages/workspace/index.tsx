@@ -2989,6 +2989,37 @@ export function Workspace({
       void automations.reload(job.hostId);
     }
   };
+  const resolveAutomation = async (
+    job: ScheduledJob,
+    action: 'approve' | 'acknowledge-notice',
+  ) => {
+    const key = entityKey(job);
+    if (automationPending[key] || hostOffline(job.hostId)) return;
+    const input =
+      action === 'approve'
+        ? job.approval && {
+            action,
+            id: job.id,
+            expectedRevision: job.revision,
+            hash: job.approval.hash,
+          }
+        : job.notice && { action, id: job.id, noticeId: job.notice.id };
+    if (!input) return;
+    setAutomationState(key, true);
+    try {
+      automations.mergeJobs([
+        await window.nesvo.scheduledJobs.resolve(job.hostId, input),
+      ]);
+      setAutomationState(key, false);
+    } catch (failure) {
+      setAutomationState(
+        key,
+        false,
+        `Could not update the automation. ${errorDetail(failure)}`,
+      );
+      void automations.reload(job.hostId);
+    }
+  };
   const setAutomationActive = async (job: ScheduledJob, active: boolean) => {
     const key = entityKey(job);
     if (automationPending[key]) return;
@@ -5419,6 +5450,9 @@ ${text}`
               onAutomationDecision={(job, decision) =>
                 void decideAutomationStart(job, decision)
               }
+              onAutomationResolve={(job, action) =>
+                void resolveAutomation(job, action)
+              }
               sessions={store.sessions}
               loading={store.reviewsLoading}
               error={store.reviewsError}
@@ -6098,6 +6132,7 @@ ${text}`
           }
           onDelete={() => deleteAutomation(automationJob)}
           onStop={run => void stopAutomationRun(automationJob, run)}
+          onApprove={() => void resolveAutomation(automationJob, 'approve')}
           onSession={select}
           onLoadMore={() =>
             void automations.loadRuns(
@@ -6615,6 +6650,7 @@ ${text}`
             void store.refreshProvider(provider, hostId)
           }
           onManageComputers={() => setSettingsPage('computers')}
+          onOpenPermissions={() => setSettingsPage('permissions')}
           reviewApi={desktopApi}
           onSave={(hostId, input, expectedRevision) =>
             window.nesvo.scheduledJobs.save(hostId, input, expectedRevision)

@@ -8,9 +8,11 @@ import {
 import type { ScheduledJob } from '@/entities/scheduled-job';
 import {
   errorDetail,
+  providerModes,
   type Provider,
   type ProviderStates,
 } from '@/entities/session';
+import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
 import { useTrackedRepositories } from '@/entities/tracked-repository';
 import {
   modelEfforts,
@@ -18,6 +20,7 @@ import {
 } from '@/features/new-thread/reasoning-effort';
 import {
   automationValues,
+  providerMode,
   toSaveInput,
   validateAutomation,
   type AutomationField,
@@ -35,6 +38,7 @@ export type AutomationEditorProps = {
   statuses: (hostId: string) => ProviderStates;
   onRefreshProvider: (provider: Provider, hostId: string) => void;
   onManageComputers: () => void;
+  onOpenPermissions?: () => void;
   onSave: (
     hostId: string,
     input: SaveInput,
@@ -53,6 +57,7 @@ const fieldOrder: AutomationField[] = [
   'prompt',
   'review',
   'workspace',
+  'rules',
   'browser',
   'model',
   'minutes',
@@ -72,6 +77,7 @@ export function useAutomationEditor(
     statuses,
     onRefreshProvider,
     onManageComputers,
+    onOpenPermissions,
     onSave,
     onRecover,
     onSaved,
@@ -92,6 +98,13 @@ export function useAutomationEditor(
   const connected = computer?.status === 'connected';
   const supportsRituals =
     !!computer?.capabilities.includes('automation-rituals');
+  const supportsAuthority = !!computer?.capabilities.includes(
+    'automation-authority',
+  );
+  const autonomy = useClaudeAutonomy(
+    values.hostId,
+    connected && !!computer?.capabilities.includes('claude-autonomy'),
+  );
   const supportsCheck = !!computer?.capabilities.includes(
     'scheduled-job-change-triggers',
   );
@@ -136,6 +149,22 @@ export function useAutomationEditor(
       : models.length > 0 && !modelListed
         ? `${values.provider} no longer reports this model. Choose another one or runs may fail.`
         : '';
+  const mode = providerMode(values.provider, values.mode);
+  const reportedModes = providerModes(
+    values.provider,
+    providerState.status,
+    true,
+  );
+  const modes = supportsAuthority
+    ? reportedModes
+    : reportedModes.filter(
+        candidate => candidate !== 'auto' && candidate !== 'full-access',
+      );
+  const fullAccess: 'on' | 'off' | 'unknown' = autonomy.data
+    ? autonomy.data.fullAccessEnabled
+      ? 'on'
+      : 'off'
+    : 'unknown';
   const resolved =
     values.reviewMode && reviewProfile
       ? {
@@ -144,7 +173,7 @@ export function useAutomationEditor(
           model: reviewProfile.model,
           effort: reviewProfile.effort ?? '',
         }
-      : { ...values, model, effort };
+      : { ...values, model, effort, mode };
   const errors = validateAutomation(resolved);
   const visible = (field: AutomationField) =>
     attempted || touched.includes(field) ? errors[field] : undefined;
@@ -157,10 +186,12 @@ export function useAutomationEditor(
           ? `${computer.name} is offline. Connect it to save this automation.`
           : values.checkEnabled && !supportsCheck
             ? 'Update this computer’s Nesvo host to use automation change checks.'
-            : (values.writable || values.redCi || values.browser) &&
+            : (mode !== 'read-only' || values.redCi || values.browser) &&
                 !supportsRituals
               ? 'Update this computer’s Nesvo host to use worktrees, browser workflows or CI triggers.'
-              : '';
+              : mode === 'full-access' && fullAccess === 'off'
+                ? `Full access is off on ${computer.name}. Turn on Settings › Permissions › Allow Full access mode, then save this automation.`
+                : '';
   const locationHints = [
     values.hostId === 'local' ? 'Runs only while Nesvo is open.' : '',
     values.workflow
@@ -246,7 +277,13 @@ export function useAutomationEditor(
     locationHints,
     supportsCheck,
     supportsRituals,
+    supportsAuthority,
     supportsReviews,
+    mode,
+    modes,
+    fullAccess,
+    job,
+    openPermissions: onOpenPermissions,
     reviewProfiles,
     trackedRepositories,
     providerStates,

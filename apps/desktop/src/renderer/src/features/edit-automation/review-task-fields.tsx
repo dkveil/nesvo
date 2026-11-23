@@ -40,7 +40,7 @@ export function ReviewTaskFields({
             checkEnabled: true,
             checkCommand: values.checkCommand || REVIEW_CHECK_COMMAND,
             askFirst: true,
-            writable: false,
+            mode: 'read-only',
             browser: false,
             redCi: false,
           }

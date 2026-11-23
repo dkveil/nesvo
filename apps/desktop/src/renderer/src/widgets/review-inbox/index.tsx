@@ -41,6 +41,7 @@ import {
 } from '@/entities/session';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
+import { shortHash } from '@/features/edit-automation';
 import type { Computer } from '@nesvo/contracts';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import type { ScheduledJob } from '@/entities/scheduled-job';
@@ -119,6 +120,10 @@ type Props = ReviewDecisionProps & {
   automationErrors: Record<string, string>;
   onAutomation: (job: ScheduledJob) => void;
   onAutomationDecision: (job: ScheduledJob, decision: 'start' | 'skip') => void;
+  onAutomationResolve: (
+    job: ScheduledJob,
+    action: 'approve' | 'acknowledge-notice',
+  ) => void;
   originLabel?: (review: Review) => string;
   notice?: ReactNode;
   lessons?: ReactNode;
@@ -424,6 +429,7 @@ export function ReviewInbox({
   automationErrors,
   onAutomation,
   onAutomationDecision,
+  onAutomationResolve,
   originLabel,
   notice,
   lessons,
@@ -502,14 +508,32 @@ export function ReviewInbox({
       }
     }
   if (filter !== 'history')
-    for (const job of automations)
+    for (const job of automations) {
       if (job.pendingStart)
         rows.push({
           type: 'automation',
+          kind: 'start',
           job,
           at: job.pendingStart.at,
           id: `${entityKey(job)}/${job.pendingStart.id}`,
         });
+      if (job.approval?.state === 'withheld')
+        rows.push({
+          type: 'automation',
+          kind: 'approval',
+          job,
+          at: job.updatedAt,
+          id: `${entityKey(job)}/approval/${job.approval.hash}`,
+        });
+      if (job.notice)
+        rows.push({
+          type: 'automation',
+          kind: 'notice',
+          job,
+          at: job.notice.at,
+          id: `${entityKey(job)}/notice/${job.notice.id}`,
+        });
+    }
   if (filter !== 'history')
     for (const { hostId, proposal } of gateRules.rows)
       rows.push({
@@ -1090,6 +1114,88 @@ export function ReviewInbox({
                       deciding={!!rulePending[key]}
                       error={ruleErrors[key]}
                       onDecide={decision => onRuleDecision(item, decision)}
+                    />
+                  </ActionItem>,
+                );
+              }
+              if (row.type === 'automation' && row.kind !== 'start') {
+                const { job, at, kind } = row;
+                const key = entityKey(job);
+                const deciding = !!automationPending[key];
+                const approving = kind === 'approval';
+                return wrap(
+                  <ActionItem
+                    key={`automation/${row.id}`}
+                    data-inbox-kind={
+                      approving ? 'decision-needed' : 'automation-notice'
+                    }
+                    why={
+                      approving
+                        ? 'Automation changed outside the editor'
+                        : undefined
+                    }
+                    aria-label={`${approving ? 'Automation approval' : 'Automation note'}: ${job.name}`}
+                    data-host-id={job.hostId}
+                    title={job.name}
+                    openLabel={`Open automation: ${job.name}`}
+                    onOpen={() => onAutomation(job)}
+                    location={location(job.hostId)}
+                    summary={
+                      <p className="text-ui text-muted-foreground [overflow-wrap:anywhere]">
+                        {approving
+                          ? `${job.approval?.reason ?? ''} It will not run until you approve definition ${shortHash(job.approval?.hash ?? '')}.`
+                          : job.notice?.message}
+                      </p>
+                    }
+                    meta={
+                      <>
+                        <span>
+                          {approving
+                            ? 'Automation approval'
+                            : 'Automation note'}
+                        </span>
+                        <time dateTime={at}>{reviewDate(at)}</time>
+                      </>
+                    }
+                  >
+                    <div
+                      data-inbox-actions=""
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      {approving ? (
+                        <>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!isOperationEnabled(job) || deciding}
+                            onClick={() => onAutomationResolve(job, 'approve')}
+                          >
+                            Approve
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onAutomation(job)}
+                          >
+                            Review
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={!isOperationEnabled(job) || deciding}
+                          onClick={() =>
+                            onAutomationResolve(job, 'acknowledge-notice')
+                          }
+                        >
+                          Dismiss
+                        </Button>
+                      )}
+                    </div>
+                    <OperationStatus
+                      deciding={deciding}
+                      error={automationErrors[key]}
                     />
                   </ActionItem>,
                 );

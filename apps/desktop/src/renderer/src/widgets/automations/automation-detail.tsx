@@ -52,6 +52,8 @@ import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComputerChip, FolderChip, ModelChip, ScheduleChip } from './job-chips';
 import { RunStatus } from './run-status';
+import { JobAccess, RunAccess } from './run-access';
+import { AutomationApproval, shortHash } from '@/features/edit-automation';
 
 type Props = {
   job: ScheduledJob;
@@ -73,6 +75,7 @@ type Props = {
   onDuplicate: () => void;
   onDelete: () => Promise<boolean>;
   onStop: (run: ScheduledJobRun) => void;
+  onApprove: () => void;
   onSession: (sessionKey: string) => void;
   onLoadMore: () => void;
   onRetryRuns: () => void;
@@ -132,6 +135,7 @@ export function AutomationDetail({
   onDuplicate,
   onDelete,
   onStop,
+  onApprove,
   onSession,
   onLoadMore,
   onRetryRuns,
@@ -247,6 +251,7 @@ export function AutomationDetail({
               )}
             </section>
           )}
+          <RunAccess run={selectedRun} job={job} />
         </PanelBody>
         {selectedSession && (
           <SidePanelFooter label="Run actions" className="justify-end gap-2">
@@ -298,14 +303,19 @@ export function AutomationDetail({
                 <ModelChip job={job} />
                 <Hint
                   label={
-                    job.mode !== 'read-only'
-                      ? 'Uses a separate worktree and the selected provider’s permissions.'
-                      : job.provider === 'claude'
-                        ? 'Claude Code can use Read, Glob and Grep only.'
-                        : 'Codex runs in its read-only sandbox.'
+                    job.mode === 'full-access'
+                      ? 'Runs commands and edits with your account’s access, without asking.'
+                      : job.mode !== 'read-only'
+                        ? 'Edits files and runs the calls its rules allow.'
+                        : job.provider === 'claude'
+                          ? 'Claude Code can use Read, Glob and Grep only.'
+                          : 'Codex runs in its read-only sandbox.'
                   }
                 >
-                  <Badge appearance="outline">
+                  <Badge
+                    appearance="outline"
+                    tone={job.mode === 'full-access' ? 'warning' : 'neutral'}
+                  >
                     <Lock aria-hidden="true" />
                     {modeLabel(
                       job.provider === 'claude' ? 'Claude Code' : 'Codex',
@@ -378,6 +388,13 @@ export function AutomationDetail({
               ? `Workflow ${job.workflow.name} · ${job.workflow.specPath}`
               : job.prompt}
           </p>
+          <JobAccess job={job} />
+          <AutomationApproval
+            approval={job.approval}
+            mode={job.mode}
+            pending={pending || !connected}
+            onApprove={onApprove}
+          />
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
         </header>
         <section aria-label="Runs" className="space-y-1">
@@ -487,6 +504,23 @@ export function AutomationDetail({
                     {run.report && (
                       <p className="line-clamp-2 px-3 pb-2 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
                         {run.report}
+                      </p>
+                    )}
+                    {run.approvedHash && (
+                      <p
+                        className="px-3 pb-2 text-2xs text-muted-foreground"
+                        data-run-authority=""
+                      >
+                        Definition{' '}
+                        <span className="font-mono">
+                          {shortHash(run.approvedHash)}
+                        </span>
+                        {run.mode === 'full-access'
+                          ? ' · Full access'
+                          : ` · ${(run.ruleUses ?? []).reduce((total, use) => total + use.count, 0)} rule uses`}
+                        {run.refusals?.length
+                          ? ` · ${run.refusals.filter(item => item.outcome === 'refused').length} refused`
+                          : ''}
                       </p>
                     )}
                   </li>

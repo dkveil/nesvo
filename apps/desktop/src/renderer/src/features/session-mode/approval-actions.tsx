@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
+  scheduledJobPermissionLabels,
   type AllowScope,
   type Approval,
   type RespondApprovalInput,
@@ -66,6 +67,10 @@ export function ApprovalActions({
   }>();
   const scope = editor === 'deny' ? null : editor;
   const fingerprint = approval.fingerprint;
+  const automation = approval.automation;
+  const settings = (automation?.settings ?? [])
+    .map(name => scheduledJobPermissionLabels[name])
+    .join(' and ');
   const validation =
     checked?.scope === scope && checked.pattern === pattern ? checked : null;
   useEffect(() => {
@@ -141,24 +146,43 @@ export function ApprovalActions({
           >
             Allow once
           </Button>
-          {approval.allowPattern && fingerprint && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" disabled={!enabled}>
-                  Always allow…
-                  <ChevronDown />
+          {automation && fingerprint
+            ? (automation.rule || automation.settings.length > 0) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!enabled}
+                  onClick={() =>
+                    automation.rule
+                      ? setEditor('automation')
+                      : onDecide({
+                          decision: 'accept',
+                          allowScope: 'automation',
+                        })
+                  }
+                >
+                  {automation.rule ? 'Always allow…' : 'Always allow'}
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem onSelect={() => setEditor('session')}>
-                  Save a rule for this session
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setEditor('project')}>
-                  Save a rule for this project
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+              )
+            : approval.allowPattern &&
+              fingerprint && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" disabled={!enabled}>
+                      Always allow…
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => setEditor('session')}>
+                      Save a rule for this session
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setEditor('project')}>
+                      Save a rule for this project
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
           <Button
             type="button"
             variant="ghost"
@@ -174,16 +198,29 @@ export function ApprovalActions({
           </Button>
         </div>
       )}
-      {approval.allowRuleReason && (
+      {automation ? (
         <p
+          data-automation-refusal=""
           className={
             compact
               ? 'col-span-full text-2xs text-muted-foreground'
               : 'text-2xs text-muted-foreground'
           }
         >
-          Always allow unavailable. {approval.allowRuleReason}
+          Outside this automation’s rules. {automation.allowedBy}
         </p>
+      ) : (
+        approval.allowRuleReason && (
+          <p
+            className={
+              compact
+                ? 'col-span-full text-2xs text-muted-foreground'
+                : 'text-2xs text-muted-foreground'
+            }
+          >
+            Always allow unavailable. {approval.allowRuleReason}
+          </p>
+        )
       )}
       {scope && (
         <form
@@ -201,7 +238,11 @@ export function ApprovalActions({
           }}
         >
           <Label htmlFor={fieldId} className="text-xs font-medium">
-            {scope === 'session' ? 'Session pattern' : 'Project pattern'}
+            {scope === 'automation'
+              ? 'Automation rule'
+              : scope === 'session'
+                ? 'Session pattern'
+                : 'Project pattern'}
           </Label>
           <Input
             id={fieldId}
@@ -224,7 +265,9 @@ export function ApprovalActions({
           >
             {validation?.error ??
               (validation
-                ? 'Matches this operation.'
+                ? scope === 'automation' && settings
+                  ? `Matches this operation. Also turns on ${settings}.`
+                  : 'Matches this operation.'
                 : pattern.trim()
                   ? 'Checking pattern…'
                   : 'Enter a pattern.')}

@@ -1,15 +1,13 @@
-import { Lock } from 'lucide-react';
-import { modeLabel, type Provider } from '@/entities/session';
 import { cn } from '@/shared/lib/cn';
 import { HostPicker } from '@/features/new-thread/host-picker';
 import { LocationPicker } from '@/features/new-thread/location-picker';
 import { ModelPicker } from '@/features/new-thread/model-picker';
-import { Badge } from '@/shared/ui/badge';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { Switch } from '@/shared/ui/switch';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
+import { writableMode } from './automation-form';
 import { errorMessages, messagesId } from './field-messages';
 import { ReviewTaskFields } from './review-task-fields';
 import { ScheduleFields } from './schedule-fields';
@@ -17,11 +15,6 @@ import { TrackedCheckoutField } from './tracked-checkout-field';
 import type { AutomationEditorState } from './use-automation-editor';
 
 type SectionProps = { editor: AutomationEditorState };
-
-const accessDetail: Record<Provider, string> = {
-  'Claude Code': 'Claude Code can use Read, Glob and Grep only.',
-  Codex: 'Codex runs in its read-only sandbox.',
-};
 
 export function AutomationNameField({ editor }: SectionProps) {
   const { values, visible, pending, change, touch } = editor;
@@ -128,7 +121,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
       )}
       {supportsRituals &&
         !values.reviewMode &&
-        !values.writable &&
+        values.mode === 'read-only' &&
         (!values.workflow || values.browser) && (
           <Field
             id="automation-browser"
@@ -262,23 +255,14 @@ export function AutomationModelField({ editor }: SectionProps) {
     providerStates,
     catalogNotice,
     refreshProvider,
-    supportsRituals,
   } = editor;
   if (values.reviewMode) return null;
-  const writableMode =
-    values.provider === 'Codex' ? 'supervised' : 'accept-edits';
-  const mode = values.writable ? writableMode : 'read-only';
   return (
     <>
       <Field
         id="automation-model"
-        label="Model and access"
+        label="Model"
         as="span"
-        hint={
-          values.writable
-            ? 'Runs in a separate worktree with the selected provider’s permissions.'
-            : accessDetail[values.provider]
-        }
         messages={[
           ...errorMessages(visible('model')),
           ...(catalogNotice
@@ -303,26 +287,8 @@ export function AutomationModelField({ editor }: SectionProps) {
             }
             onRefreshProvider={refreshProvider}
           />
-          <Badge appearance="outline">
-            <Lock aria-hidden="true" />
-            {modeLabel(values.provider, mode)}
-          </Badge>
         </div>
       </Field>
-      {supportsRituals && !values.workflow && !values.browser && (
-        <Field
-          id="automation-writable"
-          label="Edit files in a worktree"
-          layout="switch"
-        >
-          <Switch
-            id="automation-writable"
-            checked={values.writable}
-            disabled={pending || values.redCi}
-            onCheckedChange={writable => change({ writable })}
-          />
-        </Field>
-      )}
     </>
   );
 }
@@ -373,7 +339,12 @@ export function AutomationTriggerFields({ editor }: SectionProps) {
               onCheckedChange={redCi =>
                 change(
                   redCi
-                    ? { redCi, checkEnabled: false, writable: true }
+                    ? {
+                        redCi,
+                        checkEnabled: false,
+                        mode: writableMode(values.provider),
+                        workspace: 'worktree',
+                      }
                     : { redCi },
                 )
               }

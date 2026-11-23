@@ -41,7 +41,13 @@ export type ActionRow =
       id: string;
     }
   | { type: 'rule'; item: HostedInboxItem; at: string; id: string }
-  | { type: 'automation'; job: ScheduledJob; at: string; id: string }
+  | {
+      type: 'automation';
+      kind: 'start' | 'approval' | 'notice';
+      job: ScheduledJob;
+      at: string;
+      id: string;
+    }
   | {
       type: 'workflow-gate';
       run: WorkflowRun;

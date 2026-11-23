@@ -6,9 +6,14 @@ import {
   scheduledJobDefinitionSchema,
   scheduledJobChangeTriggerSchema,
   scheduledJobLimits,
+  isProviderSessionMode,
   type PromptSkill,
   type SaveScheduledJobInput,
+  type ScheduledJobConcurrency,
+  type ScheduledJobPermissions,
   type ScheduledJobSchedule,
+  type ScheduledJobWorkspace,
+  type SessionMode,
 } from '@nesvo/contracts';
 import {
   jobProviders,
@@ -45,10 +50,57 @@ export type AutomationValues = {
   askFirst: boolean;
   reviewMode: boolean;
   reviewProfileId: string;
-  writable: boolean;
+  mode: SessionMode;
+  workspace: ScheduledJobWorkspace;
+  rules: AutomationRule[];
+  permissions: ScheduledJobPermissions;
+  concurrency: ScheduledJobConcurrency;
   browser: boolean;
   redCi: boolean;
 };
+
+export type AutomationRule = {
+  key: string;
+  tool: string;
+  pattern: string;
+  binding?: string;
+};
+
+export const RULE_TOOLS = ['Bash', 'Edit', 'Write', 'WebFetch'] as const;
+
+const NO_PUSH: ScheduledJobPermissions = {
+  pushBranches: false,
+  forcePush: false,
+  pushDefaultBranch: false,
+};
+
+export const ruleBody = (tool: string, pattern: string) => {
+  const prefix = tool + '(';
+  const body =
+    pattern.startsWith(prefix) && pattern.endsWith(')')
+      ? pattern.slice(prefix.length, -1)
+      : pattern;
+  return tool === 'WebFetch' ? body.replace(/^domain:/, '') : body;
+};
+
+export const newRule = (tool = 'Bash', pattern = ''): AutomationRule => ({
+  key: crypto.randomUUID(),
+  tool,
+  pattern,
+});
+
+export const writableMode = (provider: Provider): SessionMode =>
+  provider === 'Codex' ? 'supervised' : 'accept-edits';
+
+export const providerMode = (
+  provider: Provider,
+  mode: SessionMode,
+): SessionMode =>
+  mode === 'read-only' ||
+  mode === 'full-access' ||
+  isProviderSessionMode(provider, mode)
+    ? mode
+    : writableMode(provider);
 
 export type AutomationField =
   | 'name'
@@ -62,6 +114,7 @@ export type AutomationField =
   | 'dailyRunCap'
   | 'review'
   | 'workspace'
+  | 'rules'
   | 'browser';
 
 export type AutomationErrors = Partial<Record<AutomationField, string>>;
@@ -119,7 +172,11 @@ export const newAutomationValues = (
   askFirst: true,
   reviewMode: false,
   reviewProfileId: '',
-  writable: false,
+  mode: 'read-only',
+  workspace: 'worktree',
+  rules: [],
+  permissions: NO_PUSH,
+  concurrency: 'skip',
   browser: false,
   redCi: false,
 });
@@ -157,7 +214,14 @@ export const automationValues = (job: ScheduledJob): AutomationValues => ({
   askFirst: job.changeTrigger?.askFirst ?? true,
   reviewMode: !!job.pullRequestReview,
   reviewProfileId: job.pullRequestReview?.profileId ?? '',
-  writable: job.mode !== 'read-only',
+  mode: job.mode,
+  workspace: job.workspace,
+  rules: job.rules.map(rule => ({
+    ...newRule(rule.tool, ruleBody(rule.tool, rule.pattern)),
+    ...(rule.binding ? { binding: rule.binding } : {}),
+  })),
+  permissions: job.permissions,
+  concurrency: job.concurrency,
   browser: !!job.browser,
   redCi: !!job.redCi,
 });
@@ -223,12 +287,20 @@ export const validateAutomation = (
     errors.prompt = 'Remove control characters from the prompt.';
   if (!values.model) errors.model = 'Choose a model.';
   if (
-    values.writable &&
+    values.mode !== 'read-only' &&
     !values.redCi &&
     values.active &&
     !values.directory.trim()
   )
-    errors.workspace = 'Choose a repository checkout for the worktree.';
+    errors.workspace =
+      values.workspace === 'worktree'
+        ? 'Choose a repository checkout for the worktree.'
+        : 'Choose the repository folder for this automation.';
+  if (
+    values.mode !== 'read-only' &&
+    values.rules.some(rule => !rule.pattern.trim())
+  )
+    errors.rules = 'Enter a pattern for each rule or remove the empty rule.';
   if (
     values.browser &&
     values.active &&
@@ -285,6 +357,8 @@ export const toSaveInput = (
 ): Omit<SaveScheduledJobInput, 'expectedRevision'> | string => {
   const schedule = scheduleOf(values);
   if (!schedule) return 'Check the schedule.';
+  const writes =
+    values.mode !== 'read-only' && !values.reviewMode && !values.browser;
   const definition = {
     name: values.name.trim(),
     prompt: values.reviewMode ? '' : values.prompt.trim(),
@@ -297,12 +371,17 @@ export const toSaveInput = (
     provider: jobProviders[values.provider],
     model: values.model,
     effort: values.provider === 'Codex' && effort ? effort : null,
-    mode:
-      values.writable && !values.workflow && !values.reviewMode
-        ? values.provider === 'Codex'
-          ? 'supervised'
-          : 'accept-edits'
-        : 'read-only',
+    mode: writes ? providerMode(values.provider, values.mode) : 'read-only',
+    workspace: values.redCi ? 'worktree' : values.workspace,
+    rules: writes
+      ? values.rules.map(({ tool, pattern, binding }) => ({
+          tool,
+          pattern: pattern.trim(),
+          ...(binding ? { binding } : {}),
+        }))
+      : [],
+    permissions: writes ? values.permissions : NO_PUSH,
+    concurrency: values.concurrency,
     schedule,
     timeZone: values.timeZone,
     active: values.active,
