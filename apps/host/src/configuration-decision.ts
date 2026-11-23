@@ -40,7 +40,10 @@ export function resolveConfigurationDecision({
 }: ConfigurationDecisionRequest): ConfigurationDecisionOutcome {
   if (category === 'device-grant' || !scope.grants) return 'ask';
   const matching = scope.grants.filter(grant => covers(grant, scope));
-  if (category === 'pending-decision') return matching.length ? 'allow' : 'ask';
+  if (category === 'pending-decision')
+    return matching.some(grant => grant.area === 'decisions' || grant.direct)
+      ? 'allow'
+      : 'ask';
   if (risk === 'direct') return matching.length ? 'allow' : 'ask';
   return matching.some(grant => grant.direct) ? 'allow' : 'ask';
 }

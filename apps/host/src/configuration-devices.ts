@@ -402,7 +402,12 @@ export class ConfigurationDevices {
                     )
                     .map(grant => grant.area),
               decisions:
-                !!this.decisions && hasGrant(device, 'apply', 'decisions'),
+                !!this.decisions &&
+                resolveConfigurationDecision({
+                  category: 'pending-decision',
+                  scope: { area: 'decisions', grants: device.grants },
+                  risk: 'review',
+                }) === 'allow',
               areas: [...this.supported],
               nameOnlyGroupRename: hasGrant(device, 'apply', 'session-groups'),
               authoritySubjects:

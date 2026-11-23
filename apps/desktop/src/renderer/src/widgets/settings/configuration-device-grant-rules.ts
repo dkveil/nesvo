@@ -174,7 +174,7 @@ export const grantStatement = (grants: readonly EditableGrant[]) => {
       direct:
         'This device can change every setting on this computer and answer pending decisions without asking you.',
       apply:
-        'This device can apply presentation changes everywhere; every other change waits for your confirmation.',
+        'This device can read every setting, apply low-risk changes at once and propose everything else for your confirmation.',
       propose:
         'This device can read every setting and propose changes for your confirmation.',
       read: 'This device can read every setting on this computer.',
@@ -182,7 +182,11 @@ export const grantStatement = (grants: readonly EditableGrant[]) => {
     }[levelOf(all)];
   const phrases: { verb: string; level: AccessLevel; tail: string }[] = [
     { verb: 'change', level: 'direct', tail: ' without asking you' },
-    { verb: 'change', level: 'apply', tail: ' with your confirmation' },
+    {
+      verb: 'propose changes to',
+      level: 'apply',
+      tail: ', applying low-risk ones at once',
+    },
     { verb: 'propose changes to', level: 'propose', tail: '' },
     { verb: 'read', level: 'read', tail: '' },
   ];
