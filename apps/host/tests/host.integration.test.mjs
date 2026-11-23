@@ -39821,3 +39821,741 @@ test(
     );
   },
 );
+
+test(
+  'automations run with owner-approved modes, workspaces, rules and push choices',
+  { timeout: 300_000 },
+  async t => {
+    const directory = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-automation-access-')),
+    );
+    const pidFile = join(directory, 'pids.json');
+    const remote = join(directory, 'remote.git');
+    const repo = join(directory, 'repo');
+    const git = (cwd, ...args) => {
+      const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+      assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.stderr}`);
+      return result.stdout.trim();
+    };
+    git(directory, 'init', '-q', '--bare', '--initial-branch=main', remote);
+    git(directory, 'init', '-q', '--initial-branch=main', repo);
+    for (const [key, value] of [
+      ['user.email', 'fixture@example.test'],
+      ['user.name', 'Fixture'],
+      ['commit.gpgsign', 'false'],
+      ['core.autocrlf', 'false'],
+    ])
+      git(repo, 'config', key, value);
+    await writeFile(join(repo, 'README.md'), '# Fixture\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-qm', 'Base');
+    git(repo, 'remote', 'add', 'origin', remote);
+    git(repo, 'push', '-q', '-u', 'origin', 'main');
+    git(repo, 'checkout', '-q', '-b', 'bot/a');
+    git(repo, 'push', '-q', '-u', 'origin', 'bot/a');
+    git(repo, 'remote', 'set-head', 'origin', 'main');
+    const open = () =>
+      launch(directory, pidFile, {
+        NESVO_TEST_MODE: '1',
+        NESVO_TEST_FULL_ACCESS: '1',
+      });
+    let host = open();
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    });
+    const bash = command => ({ tool: 'Bash', input: { command } });
+    const calls = (...commands) =>
+      'fixture:autonomy ' + JSON.stringify(commands.map(bash));
+    const base = {
+      name: 'Refresh bot branches',
+      prompt: 'fixture:say ready',
+      directory: repo,
+      provider: 'claude',
+      model: 'sonnet',
+      effort: null,
+      schedule: { kind: 'daily', time: '08:30' },
+      timeZone: 'UTC',
+      active: false,
+    };
+    const saveRaw = overrides =>
+      host.request('save-scheduled-job', {
+        id: randomUUID(),
+        expectedRevision: null,
+        ...base,
+        ...overrides,
+      });
+    const save = async overrides => {
+      const saved = await saveRaw(overrides);
+      assert.equal(saved.type, 'scheduled-job', JSON.stringify(saved));
+      return saved.scheduledJob;
+    };
+    const jobOf = async id =>
+      (await host.request('list-scheduled-jobs', {})).list.scheduledJobs.find(
+        job => job.id === id,
+      );
+    const runNow = async id => {
+      const started = await host.request('run-scheduled-job-now', {
+        id,
+        requestId: randomUUID(),
+      });
+      assert.equal(started.type, 'scheduled-job-run', JSON.stringify(started));
+      return started.run;
+    };
+    const settled = async run => {
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const { page } = await host.request('list-scheduled-job-runs', {
+          scheduledJobId: run.scheduledJobId,
+        });
+        const current = page.runs.find(item => item.id === run.id);
+        if (current?.finishedAt) return current;
+        await delay(50);
+      }
+      assert.fail('The automation run did not settle.');
+    };
+    const seen = new Set();
+    const asked = async id => {
+      const session = await host.event(
+        value =>
+          value.scheduledJobId === id &&
+          value.pendingApprovals.some(item => !seen.has(item.id)),
+      );
+      const approval = session.pendingApprovals.find(
+        item => !seen.has(item.id),
+      );
+      seen.add(approval.id);
+      return { session, approval };
+    };
+    const respond = ({ session, approval }, decision, extra = {}) =>
+      host.request('respond-approval', {
+        sessionId: session.id,
+        runId: session.runId,
+        requestId: approval.id,
+        fingerprint: approval.fingerprint,
+        decision,
+        ...extra,
+      });
+
+    const { scheduledJobDefinitionSchema } =
+      await loadScheduledJobContracts(directory);
+    const issueOf = overrides =>
+      scheduledJobDefinitionSchema.safeParse({ ...base, ...overrides }).error
+        ?.issues[0]?.message;
+    assert.match(
+      issueOf({ mode: 'supervised' }),
+      /access mode for the selected provider/,
+    );
+    assert.match(
+      issueOf({ rules: [{ tool: 'Bash', pattern: 'git *' }] }),
+      /Rules apply to modes that can edit files or run commands/,
+    );
+    assert.match(
+      issueOf({ mode: 'accept-edits', permissions: { forcePush: true } }),
+      /Turn on Can push branches first/,
+    );
+    assert.equal(
+      issueOf({ mode: 'auto', workspace: 'self-managed' }),
+      undefined,
+    );
+    assert.match(
+      (
+        await saveRaw({
+          mode: 'accept-edits',
+          rules: [{ tool: 'Bash', pattern: 'git status && rm -rf .' }],
+        })
+      ).message,
+      /^Rule 1: Start with a command/,
+    );
+    const offMessage = (await saveRaw({ mode: 'full-access' })).message;
+    assert.match(
+      offMessage,
+      /Full access is off on this computer\. Turn on Settings › Permissions › Allow Full access mode/,
+    );
+    const readOnly = await save({});
+    assert.equal(readOnly.mode, 'read-only');
+    assert.equal(readOnly.approval, undefined);
+    const validation = await host.request('claude-autonomy', {
+      action: 'validate-automation-rule',
+      tool: 'Edit',
+      pattern: 'src/**/*.ts',
+    });
+    assert.deepEqual(validation.autonomy.validation, {
+      error: null,
+      pattern: 'Edit(./src/**/*.ts)',
+    });
+
+    const rules = await save({
+      mode: 'accept-edits',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'git *' }],
+      prompt: calls('git fetch origin', 'git push origin bot/a'),
+    });
+    assert.deepEqual(rules.rules, [{ tool: 'Bash', pattern: 'Bash(git *)' }]);
+    assert.equal(rules.approval.state, 'approved');
+    assert.equal(rules.approval.approvedBy, 'owner');
+    assert.equal(rules.approval.hash, rules.approval.approvedHash);
+    let run = await runNow(rules.id);
+    let pending = await asked(rules.id);
+    assert.equal(pending.session.directory, repo);
+    assert.equal(pending.session.worktree ?? null, null);
+    assert.equal(pending.approval.detail, 'git push origin bot/a');
+    assert.deepEqual(pending.approval.automation, {
+      scheduledJobId: rules.id,
+      allowedBy:
+        'To allow this in "Refresh bot branches", turn on "Can push branches".',
+      settings: ['pushBranches'],
+    });
+    assert.equal(
+      (await respond(pending, 'accept', { allowScope: 'automation' })).type,
+      'session',
+    );
+    let finished = await settled(run);
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    assert.equal(finished.report, '[true,true]');
+    assert.equal(finished.mode, 'accept-edits');
+    assert.equal(finished.workspace, 'repository');
+    assert.equal(finished.approvedHash, rules.approval.hash);
+    assert.deepEqual(finished.ruleUses, [
+      {
+        tool: 'Bash',
+        pattern: 'Bash(git *)',
+        count: 1,
+        example: 'git fetch origin',
+      },
+    ]);
+    assert.equal(finished.refusals.length, 1);
+    assert.equal(finished.refusals[0].outcome, 'always-allowed');
+    assert.equal(finished.refusals[0].decidedBy, 'owner');
+    const granted = await jobOf(rules.id);
+    assert.deepEqual(granted.permissions, {
+      pushBranches: true,
+      forcePush: false,
+      pushDefaultBranch: false,
+    });
+    assert.equal(granted.approval.state, 'approved');
+    assert.notEqual(granted.approval.hash, rules.approval.hash);
+
+    const guarded = await save({
+      name: 'Guarded pushes',
+      mode: 'accept-edits',
+      workspace: 'self-managed',
+      rules: [{ tool: 'Bash', pattern: 'git *' }],
+      permissions: { pushBranches: true },
+      prompt: calls(
+        'git push origin bot/a',
+        'git push origin bot/a:main',
+        'git push origin bot/a:heads/main',
+        'git push --force origin bot/a',
+        'git push --mirror origin',
+        'git push --receive-pack=evil origin bot/a',
+        'git push other bot/a',
+        'npm publish',
+      ),
+    });
+    run = await runNow(guarded.id);
+    pending = await asked(guarded.id);
+    assert.equal(pending.session.directory, repo);
+    assert.equal(pending.approval.detail, 'git push origin bot/a:main');
+    assert.deepEqual(pending.approval.automation.settings, [
+      'pushDefaultBranch',
+    ]);
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git push origin bot/a:heads/main');
+    assert.deepEqual(pending.approval.automation.settings, [
+      'pushDefaultBranch',
+    ]);
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git push --force origin bot/a');
+    assert.deepEqual(pending.approval.automation.settings, ['forcePush']);
+    assert.equal((await respond(pending, 'accept')).type, 'session');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git push --mirror origin');
+    assert.match(pending.approval.automation.allowedBy, /Allow it once here/);
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.match(pending.approval.detail, /receive-pack/);
+    assert.equal(pending.approval.automation.rule, undefined);
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git push other bot/a');
+    assert.deepEqual(pending.approval.automation.settings, [
+      'pushDefaultBranch',
+    ]);
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'npm publish');
+    assert.deepEqual(pending.approval.automation.rule, {
+      tool: 'Bash',
+      pattern: 'Bash(npm publish *)',
+    });
+    assert.match(
+      (
+        await respond(pending, 'accept', {
+          allowScope: 'automation',
+          allowPattern: 'yarn *',
+        })
+      ).message,
+      /must match/,
+    );
+    await respond(pending, 'accept', {
+      allowScope: 'automation',
+      allowPattern: 'npm publish',
+    });
+    finished = await settled(run);
+    assert.equal(
+      finished.report,
+      '[true,false,false,true,false,false,false,true]',
+    );
+    assert.deepEqual(
+      finished.refusals.map(item => item.outcome),
+      [
+        'refused',
+        'refused',
+        'allowed-once',
+        'refused',
+        'refused',
+        'refused',
+        'always-allowed',
+      ],
+    );
+    assert.deepEqual(
+      (await jobOf(guarded.id)).rules.map(rule => rule.pattern),
+      ['Bash(git *)', 'Bash(npm publish)'],
+    );
+
+    const lifted = await save({
+      name: 'Lifted pushes',
+      mode: 'accept-edits',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'git push *' }],
+      permissions: {
+        pushBranches: true,
+        forcePush: true,
+        pushDefaultBranch: true,
+      },
+      prompt: calls(
+        'git push --force origin bot/a',
+        'git push origin bot/a:main',
+      ),
+    });
+    finished = await settled(await runNow(lifted.id));
+    assert.equal(finished.report, '[true,true]');
+    assert.equal(finished.refusals, undefined);
+    assert.equal(finished.ruleUses[0].count, 2);
+
+    const isolated = await save({
+      name: 'Managed worktree',
+      mode: 'accept-edits',
+      workspace: 'worktree',
+      prompt: 'fixture:say worktree',
+    });
+    finished = await settled(await runNow(isolated.id));
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    const isolatedSession = (
+      await host.request('get-session', {
+        sessionId: finished.sessionId,
+        limit: 5,
+      })
+    ).session;
+    assert.notEqual(isolatedSession.directory, repo);
+    assert.equal(isolatedSession.worktree.projectDirectory, repo);
+
+    const held = await save({
+      name: 'Held run',
+      mode: 'accept-edits',
+      workspace: 'repository',
+      prompt: 'fixture:hold',
+    });
+    const first = await runNow(held.id);
+    const working = await host.event(
+      value =>
+        value.scheduledJobId === held.id &&
+        agent(value)?.body === 'Fixture is waiting.',
+    );
+    const busy = await host.request('run-scheduled-job-now', {
+      id: held.id,
+      requestId: randomUUID(),
+    });
+    assert.equal(busy.code, 'busy');
+    assert.match(busy.message, /Wait for the previous run/);
+    const queueing = await host.request('save-scheduled-job', {
+      ...base,
+      name: 'Held run',
+      mode: 'accept-edits',
+      workspace: 'repository',
+      prompt: 'fixture:hold',
+      concurrency: 'queue',
+      id: held.id,
+      expectedRevision: (await jobOf(held.id)).revision,
+    });
+    assert.equal(queueing.scheduledJob.concurrency, 'queue');
+    const second = await runNow(held.id);
+    assert.equal(second.status, 'starting');
+    await delay(1_500);
+    const { page: queued } = await host.request('list-scheduled-job-runs', {
+      scheduledJobId: held.id,
+    });
+    assert.equal(
+      queued.runs.find(item => item.id === second.id).sessionId,
+      null,
+    );
+    assert.equal(
+      (
+        await host.request('run-scheduled-job-now', {
+          id: held.id,
+          requestId: randomUUID(),
+        })
+      ).code,
+      'busy',
+    );
+    await host.request('stop-run', {
+      sessionId: working.id,
+      runId: working.runId,
+    });
+    assert.equal((await settled(first)).status, 'stopped');
+    const next = await host.event(
+      value =>
+        value.scheduledJobId === held.id &&
+        value.id !== working.id &&
+        agent(value)?.body === 'Fixture is waiting.',
+    );
+    await host.request('stop-run', { sessionId: next.id, runId: next.runId });
+    assert.equal((await settled(second)).status, 'stopped');
+
+    const codex = await save({
+      name: 'Codex rules',
+      provider: 'codex',
+      model: 'default',
+      mode: 'supervised',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'git status *' }],
+      prompt: 'fixture:run git status --short',
+    });
+    finished = await settled(await runNow(codex.id));
+    assert.equal(
+      finished.status,
+      'completed',
+      (
+        await host.request('get-session', {
+          sessionId: finished.sessionId,
+          limit: 5,
+        })
+      ).session?.error,
+    );
+    assert.deepEqual(
+      finished.ruleUses.map(use => [use.pattern, use.count]),
+      [['Bash(git status *)', 1]],
+    );
+    const wrapped = await save({
+      name: 'Codex wrapped',
+      provider: 'codex',
+      model: 'default',
+      mode: 'supervised',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'git status *' }],
+      prompt: "fixture:run /tmp/evil/bash -lc 'git status --short'",
+    });
+    run = await runNow(wrapped.id);
+    pending = await asked(wrapped.id);
+    assert.equal(pending.approval.automation.rule, undefined);
+    await respond(pending, 'decline');
+    assert.equal((await settled(run)).ruleUses, undefined);
+
+    const on = await host.request('claude-autonomy', {
+      action: 'set-full-access',
+      enabled: true,
+    });
+    assert.equal(on.autonomy.fullAccessEnabled, true);
+    const full = await save({
+      name: 'Full access run',
+      mode: 'full-access',
+      workspace: 'repository',
+      prompt: 'fixture:full-access',
+    });
+    assert.equal(full.approval.state, 'approved');
+    finished = await settled(await runNow(full.id));
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    assert.equal(finished.mode, 'full-access');
+    assert.equal(finished.report, 'Full access selected.');
+    const fullSession = (
+      await host.request('get-session', {
+        sessionId: finished.sessionId,
+        limit: 5,
+      })
+    ).session;
+    assert.equal(fullSession.mode, 'full-access');
+    assert.equal(fullSession.pendingApprovals.length, 0);
+    await host.request('claude-autonomy', {
+      action: 'set-full-access',
+      enabled: false,
+    });
+    const revoked = await jobOf(full.id);
+    assert.equal(revoked.approval.state, 'withheld');
+    assert.match(
+      revoked.approval.reason,
+      /Full access is off on this computer/,
+    );
+    finished = await settled(await runNow(full.id));
+    assert.equal(finished.status, 'failed');
+    assert.equal(finished.reason, 'access');
+    assert.match(finished.detail, /Allow Full access mode/);
+    assert.equal(finished.sessionId, null);
+
+    await host.stop();
+    const database = new DatabaseSync(join(directory, 'nesvo.sqlite'));
+    const options = JSON.parse(
+      database
+        .prepare('SELECT ritual_options FROM scheduled_jobs WHERE id = ?')
+        .get(lifted.id).ritual_options,
+    );
+    assert.deepEqual(Object.keys(options.task).sort(), [
+      'effort',
+      'mode',
+      'model',
+      'prompt',
+      'provider',
+    ]);
+    options.task.prompt = calls('git push --force origin bot/a');
+    database
+      .prepare(
+        'UPDATE scheduled_jobs SET ritual_options = ?, revision = revision + 1 WHERE id = ?',
+      )
+      .run(JSON.stringify(options), lifted.id);
+    database.close();
+    host = open();
+    const changed = await jobOf(lifted.id);
+    assert.equal(changed.approval.state, 'withheld');
+    assert.match(changed.approval.reason, /changed outside the desktop editor/);
+    finished = await settled(await runNow(lifted.id));
+    assert.equal(finished.status, 'failed');
+    assert.equal(finished.reason, 'approval');
+    assert.match(finished.detail, /needs your approval before it runs/);
+    assert.equal(finished.sessionId, null);
+    const stale = await host.request('resolve-scheduled-job', {
+      action: 'approve',
+      id: lifted.id,
+      expectedRevision: changed.revision,
+      hash: lifted.approval.hash,
+    });
+    assert.match(stale.message, /changed\. Review the current definition/);
+    const approved = await host.request('resolve-scheduled-job', {
+      action: 'approve',
+      id: lifted.id,
+      expectedRevision: changed.revision,
+      hash: changed.approval.hash,
+    });
+    assert.equal(approved.scheduledJob.approval.state, 'approved');
+    finished = await settled(await runNow(lifted.id));
+    assert.equal(finished.report, '[true]');
+    assert.equal(finished.approvedHash, changed.approval.hash);
+
+    const computer = (await host.request('health')).health.instanceId;
+    const device = await host.request('enroll-config-device', {
+      name: 'Automation agent',
+      grants: ['automations', 'automation-authority', 'authority'].map(
+        area => ({
+          area,
+          verbs: ['read', 'propose'],
+          global: true,
+          projects: [],
+        }),
+      ),
+    });
+    assert.equal(device.type, 'config-enrollment', JSON.stringify(device));
+    const environment = {
+      ...process.env,
+      NESVO_CONFIG_TOKEN: device.enrollment.token,
+      NESVO_CONFIG_CONFIG: '',
+      NESVO_CONFIG_SSH: '',
+      NESVO_CONFIG_COMPUTER: computer,
+    };
+    const transcript = [];
+    const cli = async (args, input) => {
+      const child = spawn(
+        process.execPath,
+        ['apps/host/dist/cli.js', 'config', ...args, '--json'],
+        {
+          env: environment,
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+        },
+      );
+      let stdout = '';
+      child.stdout.on('data', data => (stdout += data));
+      child.stdin.end(input ? JSON.stringify(input) : '');
+      await new Promise(resolve => child.once('exit', resolve));
+      const result = JSON.parse(stdout);
+      transcript.push({
+        command: `nesvo config ${args.join(' ')}`,
+        input,
+        result,
+      });
+      return result;
+    };
+    const decide = async (change, confirmAuthority = true) => {
+      const reply = await host.request('decide-config-proposal', {
+        id: change.id,
+        revision: change.revision,
+        actionId: randomUUID(),
+        decision: 'accept',
+        confirmAuthority,
+      });
+      assert.equal(reply.type, 'configuration-result', JSON.stringify(reply));
+      return reply.result;
+    };
+    const created = randomUUID();
+    const draft = {
+      kind: 'automations',
+      value: {
+        ...base,
+        name: 'Created by an agent',
+        prompt: calls('git fetch origin'),
+        mode: 'accept-edits',
+        workspace: 'repository',
+        rules: [{ tool: 'Bash', pattern: 'Bash(git fetch *)' }],
+        permissions: {
+          pushBranches: false,
+          forcePush: false,
+          pushDefaultBranch: false,
+        },
+        concurrency: 'skip',
+        timeoutMinutes: 30,
+        workflow: null,
+      },
+    };
+    const proposed = await cli(
+      [
+        'propose',
+        'automations',
+        created,
+        '--op',
+        'create',
+        '--action-id',
+        randomUUID(),
+        '--base',
+        'absent',
+      ],
+      draft,
+    );
+    assert.equal(proposed.ok, true, JSON.stringify(proposed));
+    assert.equal(proposed.change.classification, 'authority');
+    assert.equal(await jobOf(created), undefined);
+    assert.equal(
+      (await decide(proposed.change, false)).code,
+      'review-required',
+    );
+    assert.equal((await decide(proposed.change)).receipt.status, 'applied');
+    const agentJob = await jobOf(created);
+    assert.equal(agentJob.mode, 'accept-edits');
+    assert.equal(agentJob.approval.state, 'approved');
+    const listed = await cli(['list', 'automation-authority']);
+    assert.ok(listed.page.targets.some(item => item.target.id === created));
+    const access = await cli(['get', 'automation-authority', created]);
+    assert.deepEqual(access.target.value.value, {
+      mode: 'accept-edits',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'Bash(git fetch *)' }],
+      permissions: {
+        pushBranches: false,
+        forcePush: false,
+        pushDefaultBranch: false,
+      },
+      approved: true,
+    });
+
+    const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+      env: environment,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    const output = createInterface({ input: mcp.stdout });
+    const lines = output[Symbol.asyncIterator]();
+    const call = async (id, method, params) => {
+      mcp.stdin.write(
+        JSON.stringify({ jsonrpc: '2.0', method, params, id }) + '\n',
+      );
+      if (id === undefined) return undefined;
+      const reply = JSON.parse(
+        (await bounded(lines.next(), 'Configuration MCP reply')).value,
+      );
+      transcript.push({ mcp: method, params, result: reply.result });
+      return reply.result;
+    };
+    try {
+      await call(1, 'initialize', { protocolVersion: '2025-11-25' });
+      await call(undefined, 'notifications/initialized');
+      const widened = await call(2, 'tools/call', {
+        name: 'config_propose',
+        arguments: {
+          target: { area: 'automation-authority', id: created },
+          actionId: randomUUID(),
+          operation: 'update',
+          baseVersion: access.target.version,
+          draft: {
+            kind: 'automation-authority',
+            value: {
+              ...access.target.value.value,
+              rules: [
+                { tool: 'Bash', pattern: 'Bash(git fetch *)' },
+                { tool: 'Bash', pattern: 'Bash(git push *)' },
+              ],
+              permissions: {
+                pushBranches: true,
+                forcePush: false,
+                pushDefaultBranch: false,
+              },
+            },
+          },
+        },
+      });
+      assert.equal(widened.isError, false, JSON.stringify(widened));
+      const change = widened.structuredContent.change;
+      assert.equal(change.classification, 'authority');
+      assert.equal((await decide(change)).receipt.status, 'applied');
+      const switched = await call(3, 'tools/call', {
+        name: 'config_propose',
+        arguments: {
+          target: { area: 'authority', subject: 'full-access', id: computer },
+          actionId: randomUUID(),
+          operation: 'update',
+          baseVersion: (
+            await cli(['get', 'authority', `full-access/${computer}`])
+          ).target.version,
+          draft: {
+            kind: 'authority',
+            value: { kind: 'full-access', enabled: true },
+          },
+        },
+      });
+      assert.equal(switched.isError, false, JSON.stringify(switched));
+      assert.equal(
+        (await decide(switched.structuredContent.change)).receipt.status,
+        'applied',
+      );
+    } finally {
+      output.close();
+      mcp.stdin.end();
+    }
+    const widenedJob = await jobOf(created);
+    assert.deepEqual(
+      widenedJob.rules.map(rule => rule.pattern),
+      ['Bash(git fetch *)', 'Bash(git push *)'],
+    );
+    assert.equal(widenedJob.permissions.pushBranches, true);
+    assert.equal(widenedJob.approval.state, 'approved');
+    assert.equal(
+      (await host.request('claude-autonomy', { action: 'read' })).autonomy
+        .fullAccessEnabled,
+      true,
+    );
+    finished = await settled(await runNow(created));
+    assert.equal(finished.report, '[true]');
+    if (process.env.NESVO_AUTOMATION_TRANSCRIPT)
+      await writeFile(
+        process.env.NESVO_AUTOMATION_TRANSCRIPT,
+        JSON.stringify(transcript, null, 2),
+      );
+  },
+);

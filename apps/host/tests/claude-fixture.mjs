@@ -555,6 +555,9 @@ if (args.length === 1 && args[0] === '--version') {
     values.get('--tools').split(',').includes('ExitPlanMode');
   const browser = values.has('--chrome');
   const offersWebFetch = values.get('--tools').endsWith(',WebFetch');
+  const offersShell =
+    permissionMode === 'acceptEdits' &&
+    values.get('--tools').split(',').includes('Bash');
   if (offersWebFetch) assert.ok(hostPrompts && permissionMode !== 'plan');
   const allowed = values.get('--allowedTools').split(',');
   const browserTools = allowed.filter(tool =>
@@ -571,6 +574,7 @@ if (args.length === 1 && args[0] === '--version') {
         : presentsPlan
           ? `${READ_TOOLS},ExitPlanMode${offersQuestion ? ',AskUserQuestion' : ''}`
           : MODE_TOOLS.get(permissionMode) +
+            (offersShell ? ',Bash' : '') +
             (offersQuestion ? ',AskUserQuestion' : '') +
             (offersWebFetch ? ',WebFetch' : ''),
     ],
