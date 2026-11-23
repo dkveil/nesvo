@@ -38,10 +38,12 @@ export function desktopUpdates(
     status = { ...status, ...patch };
     publish(status);
   };
-  const fail = (detail: string) => {
+  const fail = (detail: string, retry?: DesktopUpdateStatus['retry']) => {
     log.warn(detail);
-    change({ phase: 'error', detail });
+    change({ phase: 'error', detail, retry, downloadPercent: undefined });
   };
+  const installationFailed = () =>
+    fail('Quit and reopen Nesvo to try installing the update again.');
   if (updater) {
     updater.allowPrerelease = releaseChannel(app.getVersion()) === 'preview';
     updater.allowDowngrade = false;
@@ -49,14 +51,31 @@ export function desktopUpdates(
     updater.autoInstallOnAppQuit = true;
     updater.logger = null;
     updater.on('error', () => {
-      if (status.phase === 'restarting')
-        fail('Nesvo could not start the update installer.');
+      if (status.phase === 'restarting') installationFailed();
+    });
+    updater.on('download-progress', ({ percent }) => {
+      if (
+        stopping ||
+        status.phase !== 'downloading' ||
+        !Number.isFinite(percent)
+      )
+        return;
+      const downloadPercent = Math.floor(Math.max(0, Math.min(100, percent)));
+      if (downloadPercent !== status.downloadPercent)
+        change({ downloadPercent });
     });
   }
 
   const download = async () => {
-    if (!updater || stopping || status.phase !== 'available') return;
-    change({ phase: 'downloading', detail: undefined });
+    const canDownload =
+      status.phase === 'available' || status.retry === 'download';
+    if (!updater || stopping || !canDownload) return;
+    change({
+      phase: 'downloading',
+      detail: undefined,
+      retry: undefined,
+      downloadPercent: undefined,
+    });
     const stage = new AbortController();
     try {
       const staged =
@@ -64,9 +83,9 @@ export function desktopUpdates(
           ? once(nativeUpdater, 'update-downloaded', { signal: stage.signal })
           : undefined;
       await Promise.all([staged, updater.downloadUpdate()]);
-      if (!stopping) change({ phase: 'ready' });
+      if (!stopping) change({ phase: 'ready', downloadPercent: undefined });
     } catch {
-      if (!stopping) fail('The update could not be downloaded. Try again.');
+      if (!stopping) fail('Nesvo could not download the update.', 'download');
     } finally {
       stage.abort();
     }
@@ -83,21 +102,24 @@ export function desktopUpdates(
       phase: 'checking',
       availableVersion: undefined,
       detail: undefined,
+      retry: undefined,
     });
     try {
       const result = await updater.checkForUpdates();
       if (stopping) return;
+      const checkedAt = new Date().toISOString();
       if (!result?.isUpdateAvailable) {
-        change({ phase: 'current' });
+        change({ phase: 'current', checkedAt });
         return;
       }
       change({
         phase: 'available',
         availableVersion: result.updateInfo.version,
+        checkedAt,
       });
       if (status.automaticDownload) await download();
     } catch {
-      if (!stopping) fail('Nesvo could not check for updates. Try again.');
+      if (!stopping) fail('Nesvo could not check for updates.', 'check');
     }
   };
 
@@ -125,7 +147,7 @@ export function desktopUpdates(
         throw new Error('The update preference could not be saved.');
       }
       change({ automaticDownload: enabled });
-      if (enabled) void download();
+      if (enabled && status.phase === 'available') void download();
     },
     requestRestart: () => {
       if (!updater || stopping || status.phase !== 'ready') return false;
@@ -136,7 +158,7 @@ export function desktopUpdates(
       try {
         updater?.quitAndInstall(true, true);
       } catch {
-        fail('Nesvo could not start the update installer.');
+        installationFailed();
       }
     },
     cancelInstallation: () => {

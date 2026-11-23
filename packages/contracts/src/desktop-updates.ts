@@ -14,7 +14,10 @@ export const desktopUpdateStatusSchema = z.strictObject({
   ]),
   automaticDownload: z.boolean(),
   availableVersion: z.string().optional(),
+  checkedAt: z.iso.datetime().optional(),
+  downloadPercent: z.number().int().min(0).max(100).optional(),
   detail: z.string().optional(),
+  retry: z.enum(['check', 'download']).optional(),
 });
 
 export type DesktopUpdateStatus = z.infer<typeof desktopUpdateStatusSchema>;
