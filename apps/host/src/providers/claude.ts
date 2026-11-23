@@ -1747,23 +1747,26 @@ export function startClaude(options: {
       );
       const readOnly = options.mode === 'read-only';
       const commandTurn = readOnly && !!options.commandRules;
+      const askingMode = ['manual', 'default'].find(candidate =>
+        inspection.permissionModes.includes(candidate),
+      );
       if (
         commandTurn &&
-        (inspection.supportsHostPrompts !== true ||
-          !inspection.permissionModes.includes('default'))
+        (inspection.supportsHostPrompts !== true || !askingMode)
       )
         return {
           status: 'failed',
           error:
             'This Claude Code version cannot ask Nesvo about commands, so the step cannot run its approved commands. Update the CLI. No provider turn was started.',
         };
-      const permissionMode = commandTurn
-        ? 'default'
-        : options.assistantPrompt &&
-            options.mode === 'read-only' &&
-            assistantMode
-          ? assistantMode
-          : permission.cli;
+      const permissionMode =
+        commandTurn && askingMode
+          ? askingMode
+          : options.assistantPrompt &&
+              options.mode === 'read-only' &&
+              assistantMode
+            ? assistantMode
+            : permission.cli;
       const integrations = await options.mcpTurn?.verify();
       const isolatedPlan =
         readOnly && (options.planHooks || options.readonlyMcpGrant);
@@ -1981,7 +1984,16 @@ export function startClaude(options: {
       if (systemInstructions)
         args.push('--append-system-prompt', systemInstructions);
       if (options.outputSchema)
-        args.push('--json-schema', JSON.stringify(options.outputSchema));
+        args.push(
+          '--json-schema',
+          JSON.stringify(
+            Object.fromEntries(
+              Object.entries(options.outputSchema).filter(
+                ([key]) => key !== '$schema',
+              ),
+            ),
+          ),
+        );
       if (stopped) return { status: 'stopped', error: null };
       if (options.mode === 'full-access') {
         if (!options.assertFullAccess)
