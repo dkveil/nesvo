@@ -26,7 +26,7 @@ function columnEfforts(
   model: string,
 ): ModelEfforts | null {
   if (provider !== 'Claude Code') return modelEfforts(state, model);
-  const options = claudeEfforts(state);
+  const options = claudeEfforts(state, model);
   return options.length
     ? { options: [{ id: '', description: '' }, ...options], defaultEffort: '' }
     : null;

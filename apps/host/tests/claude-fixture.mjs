@@ -323,7 +323,23 @@ if (args.length === 1 && args[0] === '--version') {
       response: {
         subtype: 'success',
         request_id: frame.request_id,
-        response: { commands: [...FIXTURE_COMMANDS, ...projectCommands] },
+        response: {
+          commands: [...FIXTURE_COMMANDS, ...projectCommands],
+          ...(!process.env.NESVO_FIXTURE_NO_MODEL_REPORT && {
+            models: [
+              { value: 'default', displayName: 'Claude Code default' },
+              { value: 'opus', displayName: 'Opus' },
+              { value: 'sonnet', displayName: 'Sonnet' },
+              {
+                value: 'haiku',
+                resolvedModel: 'claude-fixture-haiku',
+                displayName: 'Haiku',
+                supportsEffort: true,
+                supportedEffortLevels: ['low'],
+              },
+            ],
+          }),
+        },
       },
     });
   }

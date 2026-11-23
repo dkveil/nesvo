@@ -10,7 +10,7 @@ import {
 import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { inspectCodex } from '../providers/codex';
+import { childModelIssues } from './child-models';
 import type { SessionService } from '../sessions/service';
 import type { SessionStore } from '../sessions/store';
 import { loadCatalog, resolveWorkflow, resolveWriteRoots } from './definitions';
@@ -163,29 +163,16 @@ export class ChildRuns {
       title: string;
       prompt: string;
       directoryTemplated: boolean;
-      modelTemplated: boolean;
     },
-  ): Promise<WorkflowRun> {
+  ) {
     const runId = runIdOf(execution, item.index);
     const existing = this.ports.workflows.getRun(runId);
-    if (existing) return existing;
+    if (existing) return { run: existing, warning: null };
     const { run, signal, step } = execution;
     return this.withSlot(run, runId, async () => {
-      if (
-        item.modelTemplated &&
-        definition.provider === 'Codex' &&
-        definition.model !== 'default' &&
-        !definition.effort
-      ) {
-        const status = await inspectCodex(signal);
-        if (
-          status.status !== 'ready' ||
-          !status.models.some(model => model.id === definition.model)
-        )
-          throw new Error(
-            'Codex does not report the expanded child model on this computer.',
-          );
-      }
+      const issues = await childModelIssues(definition, step.id, signal, true);
+      const invalid = issues.find(issue => issue.severity === 'error');
+      if (invalid) throw new Error(invalid.message);
       const directory = await this.directory(
         run,
         definition,
@@ -195,7 +182,7 @@ export class ChildRuns {
         definition.workflow,
         await loadCatalog(directory, signal),
       );
-      return this.startPinned({
+      const child = await this.startPinned({
         run,
         signal,
         definition,
@@ -208,6 +195,7 @@ export class ChildRuns {
         promptSkill: execution.definition.prompt_skill,
         now: execution.now,
       });
+      return { run: child, warning: issues[0]?.message ?? null };
     });
   }
 

@@ -15,11 +15,12 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import {
   activityLimits,
   claudeCommandLimits,
+  claudeModelSchema,
   reasoningEffortSchema,
   SESSION_CONTROL_NAMESPACE,
   sessionControlToolTitle,
@@ -134,12 +135,6 @@ type OwnedProcess = {
   stop: () => Promise<void>;
 };
 
-const models = [
-  { id: 'default', label: 'Claude Code default' },
-  { id: 'opus', label: 'Opus' },
-  { id: 'sonnet', label: 'Sonnet' },
-  { id: 'haiku', label: 'Haiku' },
-] satisfies ClaudeStatus['models'];
 const requiredFlags = [
   '--print',
   '--output-format',
@@ -685,7 +680,10 @@ async function inspect(
     status: state,
     version,
     detail,
-    models: state === 'ready' ? models.map(model => ({ ...model })) : [],
+    models:
+      state === 'ready'
+        ? [{ id: 'default', label: 'Claude Code default' }]
+        : [],
     effort:
       state === 'ready' && efforts.length
         ? { status: 'per-model' }
@@ -1217,20 +1215,21 @@ function reportedCommands(value: unknown): ClaudeCommand[] {
     .slice(0, claudeCommandLimits.entries);
 }
 
-export async function inspectClaudeCommands(options: {
+async function inspectClaudeInitialization(options: {
   directory: string;
   projectSettings: boolean;
   signal?: AbortSignal;
   environment?: Readonly<Record<string, string>>;
-}): Promise<ClaudeCommandReport> {
-  const unavailable = (detail: string): ClaudeCommandReport => ({
-    commands: [],
+}): Promise<{ data: RecordValue | null; detail: string | null }> {
+  type Report = { data: RecordValue | null; detail: string | null };
+  const unavailable = (detail: string): Report => ({
+    data: null,
     detail,
   });
   if (options.signal?.aborted) return unavailable('Stopped.');
   const executable = await executablePath().catch(() => null);
   if (!executable)
-    return unavailable('Install Claude Code to list its commands.');
+    return unavailable('Install Claude Code to report its metadata.');
   const owned = ownProcess(
     executable,
     [
@@ -1259,8 +1258,8 @@ export async function inspectClaudeCommands(options: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: (() => void) | undefined;
   try {
-    const answer = new Promise<ClaudeCommandReport>(resolve => {
-      const finish = (report: ClaudeCommandReport) => {
+    const answer = new Promise<Report>(resolve => {
+      const finish = (report: Report) => {
         resolve(report);
         void owned.stop();
       };
@@ -1272,7 +1271,7 @@ export async function inspectClaudeCommands(options: {
           if (frame?.type === 'control_request')
             return finish(
               unavailable(
-                'Claude Code requested an operation while listing commands.',
+                'Claude Code requested an operation while reading metadata.',
               ),
             );
           const response = object(frame?.response);
@@ -1284,11 +1283,11 @@ export async function inspectClaudeCommands(options: {
           finish(
             response.subtype === 'success'
               ? {
-                  commands: reportedCommands(response.response),
+                  data: object(response.response),
                   detail: null,
                 }
               : unavailable(
-                  'This Claude Code version did not list its commands. Update the CLI.',
+                  'This Claude Code version did not report its metadata. Update the CLI.',
                 ),
           );
         },
@@ -1299,11 +1298,15 @@ export async function inspectClaudeCommands(options: {
       options.signal?.addEventListener('abort', abort, { once: true });
       timer = setTimeout(
         () =>
-          finish(unavailable('Claude Code did not list its commands in time.')),
+          finish(
+            unavailable('Claude Code did not report its metadata in time.'),
+          ),
         15_000,
       );
       void owned.closed.then(() =>
-        finish(unavailable('Claude Code closed before listing its commands.')),
+        finish(
+          unavailable('Claude Code closed before reporting its metadata.'),
+        ),
       );
       owned.child.stdin.write(
         JSON.stringify({
@@ -1315,7 +1318,7 @@ export async function inspectClaudeCommands(options: {
     });
     return await answer;
   } catch {
-    return unavailable('Claude Code commands could not be listed.');
+    return unavailable('Claude Code metadata could not be read.');
   } finally {
     clearTimeout(timer);
     if (abort) options.signal?.removeEventListener('abort', abort);
@@ -1323,6 +1326,74 @@ export async function inspectClaudeCommands(options: {
     owned.child.stdin.end();
     await owned.stop();
   }
+}
+
+export async function inspectClaudeCommands(
+  options: Parameters<typeof inspectClaudeInitialization>[0],
+): Promise<ClaudeCommandReport> {
+  const { data, detail } = await inspectClaudeInitialization(options);
+  return { commands: reportedCommands(data), detail };
+}
+
+export async function inspectClaudeModels(
+  status: ClaudeStatus,
+  signal: AbortSignal,
+  environment?: Readonly<Record<string, string>>,
+): Promise<ClaudeStatus> {
+  if (status.status !== 'ready') return { ...status, modelsCheckedAt: null };
+  const { data } = await inspectClaudeInitialization({
+    directory: tmpdir(),
+    projectSettings: false,
+    signal,
+    environment,
+  });
+  const models = new Map<string, ClaudeStatus['models'][number]>();
+  if (Array.isArray(data?.models) && data.models.length <= 200) {
+    for (const value of data.models) {
+      const entry = object(value);
+      const alias = claudeModelSchema.safeParse(entry?.value);
+      const fullId = claudeModelSchema.safeParse(entry?.resolvedModel);
+      if (
+        !alias.success ||
+        typeof entry?.displayName !== 'string' ||
+        !entry.displayName.trim()
+      )
+        return { ...status, modelsCheckedAt: null };
+      const levelIds: unknown[] | undefined = Array.isArray(
+        entry.supportedEffortLevels,
+      )
+        ? entry.supportedEffortLevels
+        : undefined;
+      const effortOptions =
+        entry.supportsEffort === false
+          ? []
+          : status.efforts.filter(
+              option => !levelIds || levelIds.includes(option.id),
+            );
+      const label = entry.displayName.trim().slice(0, 200);
+      models.set(alias.data, { id: alias.data, label, effortOptions });
+      if (fullId.success && !models.has(fullId.data))
+        models.set(fullId.data, {
+          id: fullId.data,
+          label: fullId.data,
+          effortOptions,
+        });
+    }
+  }
+  if (!models.size) return { ...status, modelsCheckedAt: null };
+  if (!models.has('default'))
+    models.set('default', {
+      id: 'default',
+      label: 'Claude Code default',
+      effortOptions: [],
+    });
+  return {
+    ...status,
+    models: [...models.values()].sort(
+      (a, b) => Number(b.id === 'default') - Number(a.id === 'default'),
+    ),
+    modelsCheckedAt: new Date().toISOString(),
+  };
 }
 
 export async function confirmClaudeFork(
@@ -1400,10 +1471,8 @@ export function startClaude(options: {
     let failure: string | null = null;
     let runConfig: Awaited<ReturnType<typeof writeClaudeRunConfig>> | undefined;
     try {
-      if (!models.some(model => model.id === options.model))
-        throw new Error(
-          'Unsupported Claude model. Choose default, opus, sonnet or haiku.',
-        );
+      if (!claudeModelSchema.safeParse(options.model).success)
+        throw new Error('Choose a valid Claude Code model identifier.');
       if (
         !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(
           options.sessionId,

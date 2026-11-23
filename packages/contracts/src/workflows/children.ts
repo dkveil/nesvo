@@ -69,6 +69,8 @@ const childField = z
 const repositoryName = /^[\w-]+\/[\w.-]+$/;
 const template = /\{\{\s*(?:item\.[^{}\s]+|item|index|steps\.[^{}\s]+)\s*\}\}/;
 
+export const isWorkflowChildTemplate = (value: string) => template.test(value);
+
 const childSessionShape = {
   workflow: z
     .string()

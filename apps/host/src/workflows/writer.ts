@@ -1,3 +1,4 @@
+import { childModelIssues } from './child-models';
 import {
   RULE_ENTRY_FOLDERS,
   stepNameSchema,
@@ -625,6 +626,10 @@ export async function saveDefinition(
   const plannedPath = join(requested, `${input.kind}s`, `${input.name}.md`);
   const checked = checkDocument(input.kind, plannedPath, input.document);
   const issues = [...checked.issues];
+  if (checked.step?.session)
+    issues.push(
+      ...(await childModelIssues(checked.step.session, plannedPath, signal)),
+    );
   if (checked.name !== null && checked.name !== input.name)
     issues.push(
       issueAt(
@@ -671,6 +676,19 @@ export async function saveDefinition(
         layout: checked.layout,
       };
       const steps = new Map(catalog.steps.map(step => [step.name, step]));
+      const modelIssues = (
+        await Promise.all(
+          checked.steps.flatMap(name => {
+            const step = steps.get(name);
+            return step?.session
+              ? [childModelIssues(step.session, step.source.path, signal)]
+              : [];
+          }),
+        )
+      )
+        .flat()
+        .filter(issue => issue.severity === 'error');
+      if (modelIssues.length) return refusedIssues(modelIssues);
       const graph = checkGraph(workflow, path, checked.lines, steps);
       const graphErrors = graph.issues.filter(
         item => item.severity === 'error',

@@ -43,7 +43,10 @@ export const browserSupportSchema = z.discriminatedUnion('status', [
     reason: z.string().min(1).max(500),
   }),
 ]);
-export const claudeModelSchema = z.enum(['default', 'opus', 'sonnet', 'haiku']);
+export const claudeModelSchema = z
+  .string()
+  .max(200)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/+@\[\]-]*$/);
 export const providerSchema = z.enum(['Claude Code', 'Codex']);
 export const sessionModeSchema = z.enum([
   'read-only',
@@ -738,7 +741,14 @@ export const claudeStatusSchema = z.strictObject({
   ]),
   version: z.string().nullable(),
   detail: z.string().nullable(),
-  models: z.array(z.strictObject({ id: claudeModelSchema, label: z.string() })),
+  modelsCheckedAt: z.iso.datetime().nullable().optional(),
+  models: z.array(
+    z.strictObject({
+      id: claudeModelSchema,
+      label: z.string(),
+      effortOptions: z.array(reasoningEffortOptionSchema).max(16).optional(),
+    }),
+  ),
   effort: effortSupportSchema.default({
     status: 'unsupported',
     reason:
@@ -810,6 +820,19 @@ export type StopRunInput = z.infer<typeof stopRunSchema>;
 export type ClaudeStatus = z.infer<typeof claudeStatusSchema>;
 export type BrowserSupport = z.infer<typeof browserSupportSchema>;
 export type CodexStatus = z.infer<typeof codexStatusSchema>;
+
+export function providerModelEffortOptions(
+  status: ClaudeStatus | CodexStatus,
+  model: string,
+) {
+  if ('efforts' in status) {
+    const entry = status.models.find(item => item.id === model);
+    return entry ? (entry.effortOptions ?? status.efforts) : null;
+  }
+  if (model === 'default') return [];
+  const entry = status.models.find(item => item.id === model);
+  return entry ? (entry.efforts?.options ?? []) : null;
+}
 export type Provider = z.infer<typeof providerSchema>;
 export type SessionMode = z.infer<typeof sessionModeSchema>;
 export type SessionWorkflow = z.infer<typeof sessionWorkflowSchema>;

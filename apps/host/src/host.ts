@@ -28,6 +28,7 @@ import { backupDatabaseNow, openDatabase, ownDataDirectory } from './database';
 import { CostStore } from './cost-store';
 import { inspectClaude, inspectClaudeMcp } from './providers/claude';
 import { inspectCodex } from './providers/codex';
+import { readProviderModelCatalog } from './providers/model-catalog';
 import { ProviderProfiles, profileEnvironment } from './providers/profiles';
 import { mcpConnections } from './mcp/connections';
 
@@ -2012,9 +2013,7 @@ export const serveHost = ({
             .directory(provider, request.input?.profileId, signal)
             .then(async directory => {
               const environment = profileEnvironment(provider, directory);
-              return request.method === 'claude-status'
-                ? inspectClaude(signal, environment)
-                : inspectCodex(signal, environment);
+              return readProviderModelCatalog(provider, signal, environment);
             })
             .then(status =>
               send(

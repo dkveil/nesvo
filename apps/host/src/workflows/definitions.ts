@@ -34,6 +34,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { workflowStepGuards } from '../inbox-rules/files';
 import { document, text } from '../skills/portable';
 import { YamlLimitError } from '../skills/yaml-limits';
+import { childModelIssues } from './child-models';
 
 import {
   activeGateRule,
@@ -1239,12 +1240,28 @@ export async function loadCatalog(
     });
   }
   issues.push(...stepWarnings(resolvedSteps));
+  if (read.signal.aborted) throw interruption(read);
+  const stepModelIssues = await Promise.all(
+    [...resolvedSteps.values()].flatMap(step =>
+      step.session
+        ? [childModelIssues(step.session, step.source.path, signal)]
+        : [],
+    ),
+  );
+  const invalidSteps = new Set<string>();
+  for (const issue of stepModelIssues.flat()) {
+    issues.push(issue);
+    if (issue.severity === 'error') invalidSteps.add(issue.path);
+  }
+  const validWorkflows = resolvedWorkflows.filter(workflow =>
+    workflow.steps.every(step => !invalidSteps.has(step.source.path)),
+  );
   const specs: TaskSpecSummary[] = [];
   for (const file of specFiles) {
     const parsed = parseDocument(file, 'spec', taskSpecSchema, issues);
     if (!parsed.value) continue;
     const name = parsed.value.workflow;
-    if (!resolvedWorkflows.some(workflow => workflow.name === name))
+    if (!validWorkflows.some(workflow => workflow.name === name))
       issues.push(
         issue(
           file.path,
@@ -1271,18 +1288,18 @@ export async function loadCatalog(
       ),
     );
   const workflowLimit = workflowDefinitionLimits.catalogWorkflows;
-  if (resolvedWorkflows.length > workflowLimit)
+  if (validWorkflows.length > workflowLimit)
     issues.push(
       issue(
         project ?? global ?? root,
-        `${resolvedWorkflows.length} workflows are defined; only the first ${workflowLimit} are listed.`,
+        `${validWorkflows.length} workflows are defined; only the first ${workflowLimit} are listed.`,
       ),
     );
-  if (read.signal.aborted) throw interruption(read);
+  if (signal.aborted) throw interruption(read);
   return definitionCatalogSchema.parse({
     roots: { global, project },
     steps: catalogSteps.slice(0, stepLimit),
-    workflows: resolvedWorkflows.slice(0, workflowLimit),
+    workflows: validWorkflows.slice(0, workflowLimit),
     specs,
     gateRules: gateRules.rules,
     issues: capIssues(issues),

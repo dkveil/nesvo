@@ -104,6 +104,7 @@ export const hostCapabilitySchema = z.enum([
   'fresh-conversation',
   'workspace-file-mentions',
   'queued-send-now',
+  'provider-model-catalog',
 ]);
 export type HostCapability = z.infer<typeof hostCapabilitySchema>;
 

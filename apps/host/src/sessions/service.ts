@@ -319,7 +319,7 @@ function resolveTurnSelection(
   )
     throw new SessionError(
       'invalid-request',
-      'Unsupported Claude Code model. Choose default, opus, sonnet or haiku.',
+      'Choose a valid Claude Code model identifier.',
     );
   if (
     input.effort &&

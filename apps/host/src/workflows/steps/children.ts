@@ -21,7 +21,6 @@ type Work = {
   prompt: string;
   session?: ResolvedWorkflowChildSession;
   directoryTemplated?: boolean;
-  modelTemplated?: boolean;
 };
 
 const finished = (
@@ -71,7 +70,6 @@ function prepare(
     }
     work.session = expanded.data;
     work.directoryTemplated = session.directory?.includes('{{') ?? false;
-    work.modelTemplated = session.model.includes('{{');
     const title = renderChildTemplate(
       session.title,
       execution,
@@ -180,10 +178,17 @@ export function createChildExecutor(
         ...entry.item,
         sessionId: run.sessionId,
         state: 'running',
-        reason: null,
       };
       const report = children.report(run);
-      if (report) finished(entry, report);
+      if (report) {
+        const warning = entry.item.reason;
+        finished(
+          entry,
+          warning
+            ? { ...report, notes: [warning, ...report.notes].slice(0, 8) }
+            : report,
+        );
+      }
     };
     const cancel = (status: 'stopped' | 'failed', summary: string) => {
       for (const entry of work) {
@@ -299,12 +304,17 @@ export function createChildExecutor(
             next.item = { ...next.item, state: 'starting', reason: null };
             save();
             try {
-              const child = await children.start(execution, selected, {
-                ...next.item,
-                prompt: next.prompt,
-                directoryTemplated: next.directoryTemplated ?? false,
-                modelTemplated: next.modelTemplated ?? false,
-              });
+              const { run: child, warning } = await children.start(
+                execution,
+                selected,
+                {
+                  index: next.item.index,
+                  title: next.item.title,
+                  prompt: next.prompt,
+                  directoryTemplated: next.directoryTemplated ?? false,
+                },
+              );
+              next.item = { ...next.item, reason: warning };
               if (child.sessionId && definition.type === 'session')
                 execution.link(child.sessionId);
               attach(next);

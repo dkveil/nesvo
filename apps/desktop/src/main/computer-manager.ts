@@ -368,6 +368,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update the host on this computer to look up files from the composer.',
   'queued-send-now':
     'Update the host on this computer to send queued messages during an active turn.',
+  'provider-model-catalog':
+    'Update the host on this computer to verify provider models.',
 };
 
 const hasFileAttachments = (input: unknown) =>

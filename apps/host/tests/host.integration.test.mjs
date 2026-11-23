@@ -6508,6 +6508,7 @@ test(
         'fresh-conversation',
         'workspace-file-mentions',
         'queued-send-now',
+        'provider-model-catalog',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -6515,7 +6516,7 @@ test(
     assert.equal(status.status.version, '2.1.0');
     assert.deepEqual(
       status.status.models.map(model => model.id),
-      ['default', 'opus', 'sonnet', 'haiku'],
+      ['default', 'opus', 'sonnet', 'haiku', 'claude-fixture-haiku'],
     );
     assert.deepEqual(status.status.effort, { status: 'per-model' });
     assert.deepEqual(status.status.modes, [
@@ -12203,6 +12204,7 @@ test(
       'fresh-conversation',
       'workspace-file-mentions',
       'queued-send-now',
+      'provider-model-catalog',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -17382,7 +17384,7 @@ test(
       [
         'timeout: 30s',
         `session: ${JSON.stringify({ ...JSON.parse(session('worker-gates', '{{ item.id }}')), model: '{{ item.model }}', effort: '{{ item.effort }}', repository: '{{ item.repo }}', directory: '{{ item.folder }}' })}`,
-        'items: { kind: inline, values: [{ id: report, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: next, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: refused, model: haiku, effort: low, folder: ., repo: example/untracked }] }',
+        'items: { kind: inline, values: [{ id: report, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: next, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: refused, model: haiku, effort: low, folder: ., repo: example/untracked }, { id: unknown-model, model: withdrawn, effort: low, folder: ., repo: example/workflow-fixture }, { id: unsupported-effort, model: haiku, effort: xhigh, folder: ., repo: example/workflow-fixture }] }',
         `policy: ${policy(2)}`,
       ].join('\n'),
       'fixture:context',
@@ -17577,6 +17579,14 @@ test(
     const approval = joined.steps.find(step => step.name === 'approve-release');
     assert.equal(reviews.result.outputs.passed, '2');
     assert.match(reviews.result.items[2].report.summary, /tracked repository/);
+    assert.match(
+      reviews.result.items[3].report.summary,
+      /does not report the model "withdrawn"/,
+    );
+    assert.match(
+      reviews.result.items[4].report.summary,
+      /does not offer the "xhigh" effort/,
+    );
     assert.equal(background.state, 'passed');
     assert.ok(reviews.startedAt <= main.result.finishedAt);
     assert.ok(
@@ -36434,6 +36444,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'fresh-conversation',
     'workspace-file-mentions',
     'queued-send-now',
+    'provider-model-catalog',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
@@ -38093,5 +38104,115 @@ test(
       'Started a child workflow.',
     );
     await host.request('stop-workflow-run', { runId: codex.run.id });
+  },
+);
+
+test(
+  'provider catalogs validate workflow child models and efforts at the host boundary',
+  { timeout: 30_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-model-catalog-')),
+    );
+    const project = join(root, 'project');
+    await mkdir(project);
+    const open = (environment = {}) =>
+      launch(join(root, 'data'), join(root, 'pid'), {
+        NESVO_WORKFLOWS_HOME: join(root, 'global'),
+        ...environment,
+      });
+    let host = open();
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true });
+    });
+    const document = session =>
+      '---\nname: child\ntype: session\nphase: pre-done\nsession: ' +
+      JSON.stringify({
+        workflow: 'review',
+        mode: 'read-only',
+        title: 'Review',
+        ...session,
+      }) +
+      '\n---\nReview the result.\n';
+    const save = (session, expectedHash = null) =>
+      host.request('save-workflow-definition', {
+        directory: project,
+        scope: 'project',
+        kind: 'step',
+        name: 'child',
+        document: document(session),
+        expectedHash,
+      });
+    const [claude, codex] = await Promise.all([
+      host.request('claude-status'),
+      host.request('codex-status'),
+    ]);
+    assert.equal(claude.type, 'claude-status');
+    assert.equal(codex.type, 'codex-status');
+    assert.ok(claude.status.modelsCheckedAt);
+    assert.ok(codex.status.modelsCheckedAt);
+    assert.deepEqual(
+      claude.status.models
+        .find(model => model.id === 'claude-fixture-haiku')
+        .effortOptions.map(option => option.id),
+      ['low'],
+    );
+    assert.equal(
+      codex.status.models.find(model => model.id === 'fixture-codex').efforts
+        .defaultEffort,
+      'medium',
+    );
+    assert.equal(
+      (await host.request('codex-status')).status.modelsCheckedAt,
+      codex.status.modelsCheckedAt,
+    );
+    const refusedModel = await save({ provider: 'Codex', model: 'withdrawn' });
+    assert.equal(refusedModel.type, 'workflow-definition-refused');
+    assert.match(
+      refusedModel.issues[0].message,
+      /does not report the model "withdrawn"/,
+    );
+    const refusedEffort = await save({
+      provider: 'Claude Code',
+      model: 'haiku',
+      effort: 'xhigh',
+    });
+    assert.equal(refusedEffort.type, 'workflow-definition-refused');
+    assert.match(
+      refusedEffort.issues[0].message,
+      /does not offer the "xhigh" effort/,
+    );
+    const accepted = await save({
+      provider: 'Claude Code',
+      model: 'claude-fixture-haiku',
+      effort: 'low',
+    });
+    assert.equal(accepted.type, 'workflow-definitions');
+    const child = accepted.catalog.steps.find(step => step.name === 'child');
+    const template = await save(
+      {
+        provider: 'Codex',
+        model: '{{ item.model }}',
+        effort: '{{ item.effort }}',
+      },
+      child.source.contentHash,
+    );
+    assert.equal(template.type, 'workflow-definitions');
+    await host.stop();
+    host = open({ NESVO_FIXTURE_NO_MODEL_REPORT: '1' });
+    const warned = await save(
+      { provider: 'Claude Code', model: 'unverified', effort: 'low' },
+      template.catalog.steps.find(step => step.name === 'child').source
+        .contentHash,
+    );
+    assert.equal(warned.type, 'workflow-definitions');
+    assert.ok(
+      warned.catalog.issues.some(
+        issue =>
+          issue.severity === 'warning' &&
+          issue.message.includes('model catalog is unavailable'),
+      ),
+    );
   },
 );

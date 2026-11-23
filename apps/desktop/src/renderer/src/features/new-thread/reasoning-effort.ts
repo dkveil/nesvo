@@ -1,4 +1,8 @@
-import type { ModelEfforts, ReasoningEffortOption } from '@nesvo/contracts';
+import {
+  providerModelEffortOptions,
+  type ModelEfforts,
+  type ReasoningEffortOption,
+} from '@nesvo/contracts';
 import type { Provider, ProviderState } from '@/entities/session';
 
 export function modelEfforts(
@@ -9,9 +13,14 @@ export function modelEfforts(
   return option && 'efforts' in option ? option.efforts : null;
 }
 
-export function claudeEfforts(state: ProviderState): ReasoningEffortOption[] {
+export function claudeEfforts(
+  state: ProviderState,
+  model: string,
+): ReasoningEffortOption[] {
   const status = state.status;
-  return status && 'efforts' in status ? status.efforts : [];
+  return status && 'efforts' in status
+    ? (providerModelEffortOptions(status, model) ?? [])
+    : [];
 }
 
 export function resolveEffort(efforts: ModelEfforts | null, chosen: string) {
@@ -28,7 +37,7 @@ export function resolveProviderEffort(
   chosen: string,
 ) {
   if (provider === 'Claude Code')
-    return claudeEfforts(state).some(option => option.id === chosen)
+    return claudeEfforts(state, model).some(option => option.id === chosen)
       ? chosen
       : '';
   return resolveEffort(modelEfforts(state, model), chosen);
