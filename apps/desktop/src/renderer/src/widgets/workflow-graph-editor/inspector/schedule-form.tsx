@@ -1,11 +1,17 @@
 import { useId, useState } from 'react';
 import {
+  isProviderSessionMode,
   workflowDefinitionLimits,
   SCHEDULED_JOB_MAX_INTERVAL_MINUTES,
   scheduledJobLimits,
   type TaskSpecSummary,
 } from '@nesvo/contracts';
-import { errorDetail, type ProviderStates } from '@/entities/session';
+import {
+  errorDetail,
+  modeLabel,
+  providerModes,
+  type ProviderStates,
+} from '@/entities/session';
 import { RepeatField } from '@/features/edit-automation';
 import { ModelPicker } from '@/features/new-thread/model-picker';
 import { Button } from '@/shared/ui/button';
@@ -72,7 +78,16 @@ export function ScheduleForm({
   const [failure, setFailure] = useState('');
   const model =
     values.model || (statuses[values.provider].status?.models[0]?.id ?? '');
-  const effective = { ...values, model };
+  const effective = {
+    ...values,
+    model,
+    mode:
+      values.mode === 'read-only' ||
+      values.mode === 'full-access' ||
+      isProviderSessionMode(values.provider, values.mode)
+        ? values.mode
+        : ('read-only' as const),
+  };
   const input = automationInput(effective, id, directory, workflowName);
   const notes = automationNotes(effective, input);
   const notesOf = (field: string): FieldNote[] =>
@@ -96,6 +111,12 @@ export function ScheduleForm({
     }
   };
   const zones = listTimeZones(values.timeZone);
+  const modes = providerModes(
+    values.provider,
+    statuses[values.provider].status,
+    true,
+  );
+  const mode = modes.includes(values.mode) ? values.mode : 'read-only';
   const locked = disabled || saving;
   const formNotes = [
     ...notesOf('form'),
@@ -314,6 +335,36 @@ export function ScheduleForm({
               onRefreshProvider={onRefreshProvider}
             />
           </div>
+        </Field>
+        <Field
+          id={fieldId('mode')}
+          label="Author permission mode"
+          hint={
+            mode === 'read-only'
+              ? 'The workflow author reads and plans. Choose another mode to let it edit files.'
+              : mode === 'full-access'
+                ? 'Runs without asking. Needs Allow Full access mode in Settings › Permissions on this computer.'
+                : 'Saving here approves this mode for the automation.'
+          }
+          messages={notesOf('mode')}
+        >
+          <Select
+            value={mode}
+            onValueChange={next =>
+              change({ mode: next as ScheduleValues['mode'] })
+            }
+          >
+            <SelectTrigger id={fieldId('mode')} size="sm" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" side="bottom" align="start">
+              {modes.map(candidate => (
+                <SelectItem key={candidate} value={candidate}>
+                  {modeLabel(values.provider, candidate)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field
           id={fieldId('timeoutMinutes')}

@@ -176,15 +176,29 @@ function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
   return { ...push, remote, refspecs };
 }
 
+const prefixOf = (words: Word[]): string =>
+  words
+    .slice(
+      0,
+      managers.has(binary(words[0]!.text)) &&
+        ['run', 'run-script', 'exec', 'dlx', 'x'].includes(
+          words[1]?.text ?? '',
+        )
+        ? 3
+        : 2,
+    )
+    .map(word => word.raw)
+    .join(' ');
+
 export function commandParts(
   command: string,
 ): { text: string; prefix: string }[] {
   return (parse(command.trim()) ?? []).map(part => ({
-    text: part.words.map(word => word.raw).join(' '),
-    prefix: part.words
-      .slice(0, 2)
-      .map(word => word.raw)
-      .join(' '),
+    text: [
+      ...part.words.map(word => word.raw),
+      ...part.writes.flatMap(word => ['>', word.raw]),
+    ].join(' '),
+    prefix: prefixOf(part.words),
   }));
 }
 
@@ -495,17 +509,7 @@ export function analyzeClaudeBash(
     if ('reason' in check) return check;
     if (parts.length === 1) script = definition.value;
   }
-  const raw = parts[0]!.words;
-  const first = binary(raw[0]!.text);
-  const length =
-    managers.has(first) &&
-    ['run', 'run-script', 'exec', 'dlx', 'x'].includes(raw[1]?.text ?? '')
-      ? 3
-      : 2;
-  const prefix = raw
-    .slice(0, length)
-    .map(word => word.raw)
-    .join(' ');
+  const prefix = prefixOf(parts[0]!.words);
   lexeme.lastIndex = 0;
   const normalized = Array.from(
     command.trim().matchAll(lexeme),

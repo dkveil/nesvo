@@ -52,12 +52,8 @@ import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComputerChip, FolderChip, ModelChip, ScheduleChip } from './job-chips';
 import { RunStatus } from './run-status';
-import {
-  JobAccess,
-  RunAccess,
-  runAccessEntries,
-  runAccessLine,
-} from './run-access';
+import { JobAccess, RunAccess } from './run-access';
+import { runAccessEntries, runAccessLine } from './run-access-text';
 import { AutomationApproval } from '@/features/edit-automation';
 
 type Props = {

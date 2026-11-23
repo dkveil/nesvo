@@ -1,5 +1,20 @@
 # Platform verification
 
+## D94 automation access
+
+Recorded on November 24, 2026 on Windows 11 with Claude Code 2.1.328 and the model alias `haiku` (reported as `claude-haiku-5-5`), an isolated data directory and a throwaway repository with a local bare remote. Each run went through the built host.
+
+| Run                                                                    | Outcome                                                                                                                    |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Accept edits, repository folder, rule `Bash(git *)`, Can push branches | Merged `origin/main` into an existing branch and pushed it; four rule uses and a report in the run                         |
+| Rules without the push choice                                          | The push waited in the Inbox, Always allow turned on Can push branches and saved `Bash(git push *)`, and the run finished  |
+| Push to the default branch without its choice                          | Refused with the named setting; the remote default branch was unchanged                                                    |
+| Auto                                                                   | Claude Code decided the routine calls itself; the push reached the host and matched the rule                               |
+| Full access                                                            | Refused with the named setting while the switch was off; with the switch on it committed and force pushed without a prompt |
+| Routine text `/refresh-bot` in read-only                               | The project skill ran as a validated instruction snapshot; an unknown name failed the run with the reason                  |
+
+Codex with `gpt-6-luna` was not run: the account is out of quota until November 26, 2026. Codex rule matching is covered by the fixture case only. macOS and Linux were not run.
+
 ## macOS on master
 
 The native workflow runs the host suite, the unpackaged desktop smoke and the unpacked macOS package smoke on every push to master. The Linux daemon scenario has an explicit Linux-only skip because it exercises Linux runtime ownership and process semantics. The macOS desktop and package scenarios run without an operating-system skip.

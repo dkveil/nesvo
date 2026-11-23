@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { inboxRuleFieldsSchema, inboxSettingsSchema } from './inbox-rules';
 import { repositoryPatternSchema } from './repository-identity';
-import { scheduledJobTimeZoneSchema } from './scheduled-jobs';
+import {
+  scheduledJobLimits,
+  scheduledJobModeSchema,
+  scheduledJobPermissionsSchema,
+  scheduledJobRuleSchema,
+  scheduledJobTimeZoneSchema,
+  scheduledJobWorkspaceSchema,
+} from './scheduled-jobs';
 import {
   externalSessionGroupSchema,
   externalSessionKindSchema,
@@ -256,6 +263,13 @@ export const setupProfileAutomationSchema = z.strictObject({
   maxRunsPerDay: z.number().int().min(1).max(24).optional(),
   desired: z.enum(['paused', 'active']).optional(),
   askFirst: z.boolean().optional(),
+  mode: scheduledJobModeSchema.optional(),
+  workspace: scheduledJobWorkspaceSchema.optional(),
+  rules: z
+    .array(scheduledJobRuleSchema.omit({ binding: true }))
+    .max(scheduledJobLimits.rules)
+    .optional(),
+  permissions: scheduledJobPermissionsSchema.optional(),
 });
 export type SetupProfileAutomation = z.infer<
   typeof setupProfileAutomationSchema

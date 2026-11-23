@@ -1,25 +1,7 @@
-import {
-  scheduledJobPermissionNames,
-  type ScheduledJobPermissionName,
-  type ScheduledJobRefusal,
-} from '@nesvo/contracts';
+import type { ScheduledJobRefusal } from '@nesvo/contracts';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
-import { modeLabel } from '@/entities/session';
-import { shortHash } from '@/features/edit-automation';
 import { SectionLabel } from '@/shared/ui/section-label';
-import { Hint } from '@/shared/ui/tooltip';
-
-const workspacePhrases: Record<ScheduledJob['workspace'], string> = {
-  worktree: 'in a managed worktree',
-  repository: 'in the repository folder',
-  'self-managed': 'in a worktree the task creates',
-};
-
-const pushPhrases: Record<ScheduledJobPermissionName, string> = {
-  pushBranches: 'pushes branches',
-  forcePush: 'force pushes',
-  pushDefaultBranch: 'pushes the default branch',
-};
+import { accessSummary } from './run-access-text';
 
 const refusalOutcomes: Record<ScheduledJobRefusal['outcome'], string> = {
   refused: 'Refused',
@@ -27,29 +9,11 @@ const refusalOutcomes: Record<ScheduledJobRefusal['outcome'], string> = {
   'always-allowed': 'Always allowed',
 };
 
-const providerOf = (job: Pick<ScheduledJob, 'provider'>) =>
-  job.provider === 'claude' ? 'Claude Code' : 'Codex';
-
 const Rule = ({ pattern }: { pattern: string }) => (
   <code className="rounded-sm bg-accent px-1 py-0.5 font-mono text-2xs">
     {pattern}
   </code>
 );
-
-export const accessSummary = (job: ScheduledJob) => {
-  const pushes = scheduledJobPermissionNames
-    .filter(name => job.permissions[name])
-    .map(name => pushPhrases[name]);
-  return [
-    `${modeLabel(providerOf(job), job.mode)} ${workspacePhrases[job.workspace]}`,
-    ...(job.mode === 'full-access'
-      ? []
-      : [pushes.length ? pushes.join(', ') : 'every push asks first']),
-    job.concurrency === 'queue' ? 'waits for the previous run' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-};
 
 export function JobAccess({ job }: { job: ScheduledJob }) {
   if (job.mode === 'read-only') return null;
@@ -67,48 +31,6 @@ export function JobAccess({ job }: { job: ScheduledJob }) {
     </section>
   );
 }
-
-export const runAccessEntries = (run: ScheduledJobRun, job: ScheduledJob) =>
-  !run.mode || run.mode === 'read-only'
-    ? []
-    : [
-        {
-          key: 'mode',
-          label: 'Access',
-          value: `${modeLabel(providerOf(job), run.mode)}${run.workspace ? ` ${workspacePhrases[run.workspace]}` : ''}`,
-        },
-        ...(run.approvedHash
-          ? [
-              {
-                key: 'hash',
-                label: 'Approved definition',
-                value: (
-                  <Hint label={run.approvedHash}>
-                    <span className="font-mono">
-                      {shortHash(run.approvedHash)}
-                    </span>
-                  </Hint>
-                ),
-              },
-            ]
-          : []),
-      ];
-
-export const runAccessLine = (run: ScheduledJobRun) => {
-  const uses = (run.ruleUses ?? []).reduce(
-    (total, use) => total + use.count,
-    0,
-  );
-  const refused = (run.refusals ?? []).filter(
-    item => item.outcome === 'refused',
-  ).length;
-  return [
-    uses ? `${uses} ${uses === 1 ? 'call' : 'calls'} allowed by rules` : '',
-    refused ? `${refused} refused` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-};
 
 export function RunAccess({ run }: { run: ScheduledJobRun }) {
   if (!run.ruleUses?.length && !run.refusals?.length) return null;

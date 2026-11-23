@@ -106,7 +106,7 @@ M1 through M3 are implemented with small checkpoints through c20ca03, with the n
 
 ## R5: Automations and workflows
 
-Automations (scheduled jobs) and Workflows (step graphs) are owned by the host that stores them and run unattended on Local or a Linux daemon, with provider limits checked before each start. Prompt automations default to read-only and can opt into edits in a managed worktree. Missed occurrences are recorded as one skipped run and never replayed, and reconnecting a client reads the stored run and pending result. The R5-G stage adds fixture-based desktop and daemon scenarios and their screenshots. See docs/testing.md. Real Codex on Windows, a scheduled run on the VPS daemon and a real Claude attempt are still pending separate evidence, listed in docs/platforms.md, and the stage needs Damian's review.
+Automations (scheduled jobs) and Workflows (step graphs) are owned by the host that stores them and run unattended on Local or a Linux daemon, with provider limits checked before each start. Prompt automations default to read-only. D94 lets the owner choose any mode the provider reports, the workspace and allow rules; see [Automations](automations.md). Missed occurrences are recorded as one skipped run and never replayed, and reconnecting a client reads the stored run and pending result. The R5-G stage adds fixture-based desktop and daemon scenarios and their screenshots. See docs/testing.md. Real Codex on Windows, a scheduled run on the VPS daemon and a real Claude attempt are still pending separate evidence, listed in docs/platforms.md, and the stage needs Damian's review.
 
 ## D76: Running apps
 
@@ -138,9 +138,9 @@ Day, week and month use the desktop's time zone in Costs and the host's time zon
 
 ## D82: Claude autonomy controls
 
-The owner authorized fewer repeat approvals and an embedded Claude terminal on November 18, 2026. From a reviewable tool call, the operator can allow once or save an editable rule for the session or project on the current computer. The editor validates Bash prefix patterns, relative file globs, configured MCP tool and server patterns, and exact WebFetch domains. Risky commands, uploads and paths outside the session folder are excluded. Rules apply from the next matching call and can be removed in Context or Settings. History records the approved pattern and scope.
+The owner authorized fewer repeat approvals and an embedded Claude terminal on November 18, 2026. From a reviewable tool call, the operator can allow once or save an editable rule for the session or project on the current computer. The editor validates Bash prefix patterns, relative file globs, configured MCP tool and server patterns, and exact WebFetch domains. Risky commands, uploads and paths outside the session folder are excluded by default; D94 lets the owner lift named push exclusions for one automation. Rules apply from the next matching call and can be removed in Context or Settings. History records the approved pattern and scope.
 
-Full access is available only when the installed provider reports support and the computer-wide setting is enabled. The setting starts off. The operator confirms the folder and risk for each session. Messages record the selected mode and a history divider marks mode changes. New sessions, group defaults, workers and automations never inherit Full access. Disabling the setting revokes confirmations and stops active Full access turns.
+Full access is available only when the installed provider reports support and the computer-wide setting is enabled. The setting starts off. The operator confirms the folder and risk for each session. Messages record the selected mode and a history divider marks mode changes. New sessions, group defaults and workers never inherit Full access. An automation uses it only as the owner's explicit choice on that automation (D94). Disabling the setting revokes confirmations and stops active Full access turns.
 
 The Claude terminal opens from the session header and renders read-only tool activity, emitted command output and available edit hunks. The Claude adapter uses JSON streams over pipes. The panel updates as events arrive and shows command output when Claude reports it.
 
@@ -177,3 +177,11 @@ D92 approves composer interruption, command and history search shortcuts, first-
 ## D99: Every setting reachable by an agent
 
 Every owner-facing setting is covered by the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. The owner can grant a configuration device direct apply per area, for pending decisions or for all areas, in Settings › Devices or with `nesvo config device` on that computer. Without a grant a device change stays a preview and the response names the grant. One host function decides whether a change needs the owner, so the computer autonomy level can answer it later. See [Configuration coverage](configuration-coverage.md) and [Configuring Nesvo with an agent](agent-configuration.md).
+
+## D94: Owner-managed authority for automations
+
+Approved on November 23, 2026. An automation declares its permission mode, workspace, allow rules and push choices. Saving it in the desktop editor approves that exact definition; a definition changed elsewhere waits for approval. Calls outside the rules wait in the Inbox with Allow once and Always allow, and run history lists the approved definition and every rule use. Full access is a mode of the automation behind the D82 switch of the computer. Every setting is a typed target of the D85 change service for the command line tool and the MCP tools. See [Automations](automations.md).
+
+## D98: Operator-managed authority
+
+Approved on November 23, 2026. Guards are defaults the owner can change, not prohibitions. New objects keep the safe defaults of the earlier decisions, Nesvo never widens authority by itself, and a refusal names the setting or rule that would allow the action. Earlier wording that made Full access or force push unavailable regardless of the owner's choice is superseded: they are off by default behind an explicit, labelled setting.

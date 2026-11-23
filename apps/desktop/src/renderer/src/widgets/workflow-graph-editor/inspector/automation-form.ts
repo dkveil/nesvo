@@ -5,6 +5,7 @@ import {
   saveScheduledJobSchema,
   scheduledJobLimits,
   type ScheduledJob,
+  type SessionMode,
 } from '@nesvo/contracts';
 import {
   jobProviders,
@@ -39,6 +40,7 @@ export type ScheduleValues = {
   provider: Provider;
   model: string;
   effort: string;
+  mode: SessionMode;
   timeoutMinutes: string;
 };
 
@@ -62,6 +64,7 @@ export const initialScheduleValues = (
   provider,
   model,
   effort: '',
+  mode: 'read-only',
   timeoutMinutes: String(scheduledJobLimits.defaultTimeoutMinutes),
 });
 
@@ -102,7 +105,7 @@ export const automationInput = (
     provider,
     model: values.model,
     effort: provider === 'codex' && values.effort ? values.effort : null,
-    mode: 'read-only',
+    mode: values.mode,
     schedule: scheduleOf(values),
     timeZone: values.timeZone,
     active: true,
@@ -115,6 +118,7 @@ const fieldOf = (path: PropertyKey[]) => {
   const [first, second] = path.map(String);
   if (first === 'schedule') return second ?? 'kind';
   if (first === 'workflow') return second === 'name' ? 'form' : 'specPath';
+  if (first === 'mode') return 'mode';
   return first ?? 'form';
 };
 
@@ -183,4 +187,8 @@ export const definitionOf = (job: ScheduledJob): AutomationInput => ({
   active: job.active,
   timeoutMinutes: job.timeoutMinutes,
   workflow: job.workflow,
+  workspace: job.workspace,
+  rules: job.rules,
+  permissions: job.permissions,
+  concurrency: job.concurrency,
 });

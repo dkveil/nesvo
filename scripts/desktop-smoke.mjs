@@ -7134,11 +7134,11 @@ async function smokeDesktop() {
   );
   await ritualShot('browser-template');
   await selectRitual('Dependency update maintenance');
-  assert.equal(
+  assert.match(
     await automationEditor
-      .getByRole('switch', { name: 'Edit files in a worktree' })
-      .getAttribute('aria-checked'),
-    'true',
+      .getByRole('combobox', { name: 'Permission mode' })
+      .innerText(),
+    /Accept edits/,
   );
   await ritualShot('writable-template');
   await automationEditor

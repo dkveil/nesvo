@@ -180,7 +180,14 @@ async function resolveJob(
     provider: job.provider === 'Claude Code' ? 'claude' : 'codex',
     model: job.model,
     effort: job.effort ?? null,
-    mode: 'read-only',
+    mode: task ? 'read-only' : (job.mode ?? 'read-only'),
+    ...(task
+      ? {}
+      : {
+          workspace: job.workspace,
+          rules: job.rules,
+          permissions: job.permissions,
+        }),
     active: false,
     timeZone: job.timeZone,
     schedule: { kind: 'daily', time: job.schedule },
@@ -275,6 +282,19 @@ export class ProfileAutomations {
           `${resolved.definition.name} · ${job.schedule} · ${job.timeZone}`,
           `${job.provider} · ${job.model}`,
           'Folder: ' + resolved.definition.directory,
+          ...(resolved.definition.mode === 'read-only'
+            ? []
+            : [
+                'Access: ' +
+                  [
+                    resolved.definition.mode,
+                    resolved.definition.workspace,
+                    ...resolved.definition.rules.map(rule => rule.pattern),
+                    ...Object.entries(resolved.definition.permissions)
+                      .filter(([, allowed]) => allowed)
+                      .map(([name]) => name),
+                  ].join(' · '),
+              ]),
           ...(adoption === null
             ? []
             : ['Transfer this existing job and keep its run history.']),
