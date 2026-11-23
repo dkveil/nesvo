@@ -46,7 +46,9 @@ export const browserSupportSchema = z.discriminatedUnion('status', [
 export const claudeModelSchema = z
   .string()
   .max(200)
-  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/+@\[\]-]*$/);
+  .regex(
+    /^(?:default|opus|sonnet|haiku|fable|claude-[a-zA-Z0-9][a-zA-Z0-9.-]*)(?:\[1m\])?$/,
+  );
 export const providerSchema = z.enum(['Claude Code', 'Codex']);
 export const sessionModeSchema = z.enum([
   'read-only',

@@ -17384,7 +17384,7 @@ test(
       [
         'timeout: 30s',
         `session: ${JSON.stringify({ ...JSON.parse(session('worker-gates', '{{ item.id }}')), model: '{{ item.model }}', effort: '{{ item.effort }}', repository: '{{ item.repo }}', directory: '{{ item.folder }}' })}`,
-        'items: { kind: inline, values: [{ id: report, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: next, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: refused, model: haiku, effort: low, folder: ., repo: example/untracked }, { id: unknown-model, model: withdrawn, effort: low, folder: ., repo: example/workflow-fixture }, { id: unsupported-effort, model: haiku, effort: xhigh, folder: ., repo: example/workflow-fixture }] }',
+        'items: { kind: inline, values: [{ id: report, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: next, model: haiku, effort: low, folder: ., repo: example/workflow-fixture }, { id: refused, model: haiku, effort: low, folder: ., repo: example/untracked }, { id: unknown-model, model: claude-withdrawn, effort: low, folder: ., repo: example/workflow-fixture }, { id: unsupported-effort, model: haiku, effort: xhigh, folder: ., repo: example/workflow-fixture }] }',
         `policy: ${policy(2)}`,
       ].join('\n'),
       'fixture:context',
@@ -17581,7 +17581,7 @@ test(
     assert.match(reviews.result.items[2].report.summary, /tracked repository/);
     assert.match(
       reviews.result.items[3].report.summary,
-      /does not report the model "withdrawn"/,
+      /does not report the model "claude-withdrawn"/,
     );
     assert.match(
       reviews.result.items[4].report.summary,
@@ -38202,7 +38202,7 @@ test(
     await host.stop();
     host = open({ NESVO_FIXTURE_NO_MODEL_REPORT: '1' });
     const warned = await save(
-      { provider: 'Claude Code', model: 'unverified', effort: 'low' },
+      { provider: 'Claude Code', model: 'claude-unverified', effort: 'low' },
       template.catalog.steps.find(step => step.name === 'child').source
         .contentHash,
     );

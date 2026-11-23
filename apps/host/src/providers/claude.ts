@@ -1353,11 +1353,7 @@ export async function inspectClaudeModels(
       const entry = object(value);
       const alias = claudeModelSchema.safeParse(entry?.value);
       const fullId = claudeModelSchema.safeParse(entry?.resolvedModel);
-      if (
-        !alias.success ||
-        typeof entry?.displayName !== 'string' ||
-        !entry.displayName.trim()
-      )
+      if (typeof entry?.displayName !== 'string' || !entry.displayName.trim())
         return { ...status, modelsCheckedAt: null };
       const levelIds: unknown[] | undefined = Array.isArray(
         entry.supportedEffortLevels,
@@ -1371,7 +1367,8 @@ export async function inspectClaudeModels(
               option => !levelIds || levelIds.includes(option.id),
             );
       const label = entry.displayName.trim().slice(0, 200);
-      models.set(alias.data, { id: alias.data, label, effortOptions });
+      if (alias.success)
+        models.set(alias.data, { id: alias.data, label, effortOptions });
       if (fullId.success && !models.has(fullId.data))
         models.set(fullId.data, {
           id: fullId.data,
