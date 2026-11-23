@@ -2,6 +2,7 @@ import type {
   AutonomySubject,
   ConfigurationChange,
   GateRuleProposal,
+  InboxItem,
 } from '@nesvo/contracts';
 import { decisionId } from './service';
 import type { PendingDecision } from './session-decisions';
@@ -64,6 +65,30 @@ export function gateRuleDecision(
             action: 'accept',
           },
         },
+      },
+    },
+  ];
+}
+
+export function inboxItemDecision(
+  item: InboxItem,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  if (item.status !== 'pending' || item.action === 'notify') return [];
+  return [
+    {
+      category: 'external-item',
+      key: `inbox-item/${item.id}`,
+      summary: `${item.binding === 'external' ? 'External item' : 'Rule hold'}: ${item.subject.replace(/\s+/g, ' ').slice(0, 160) || item.sessionTitle}`,
+      subject,
+      ...(item.binding === 'external'
+        ? { open: 'Items posted from outside Nesvo always wait for you.' }
+        : item.options.length
+          ? { open: 'This item needs a choice only you can make.' }
+          : {}),
+      request: {
+        method: 'decide-inbox-item',
+        input: { itemId: item.id, decision: 'approve', via: 'desktop' },
       },
     },
   ];

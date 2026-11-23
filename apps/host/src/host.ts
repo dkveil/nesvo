@@ -231,6 +231,7 @@ import { listenForAutonomy } from './autonomy/endpoint';
 import {
   configurationDecision,
   gateRuleDecision,
+  inboxItemDecision,
 } from './autonomy/host-decisions';
 import {
   defaultSetupProfilePath,
@@ -951,6 +952,14 @@ export const serveHost = ({
               const session = store.get(proposal.sessionId);
               return gateRuleDecision(
                 proposal,
+                session ? autonomy.current!.subjectOf(session) : {},
+              );
+            }),
+          'inbox-items': () =>
+            inboxStore.pending().flatMap(({ item }) => {
+              const session = item.sessionId ? store.get(item.sessionId) : null;
+              return inboxItemDecision(
+                item,
                 session ? autonomy.current!.subjectOf(session) : {},
               );
             }),
