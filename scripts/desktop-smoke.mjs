@@ -2494,6 +2494,40 @@ async function smokeDesktop() {
   await page.waitForFunction(
     async () => !(await window.nesvo.readSessionControlPolicy('local')).enabled,
   );
+  await initialContext
+    .getByRole('button', { name: 'Autonomy', exact: true })
+    .click();
+  await initialContext
+    .getByRole('region', { name: 'Autonomy level', exact: true })
+    .waitFor();
+  const autonomyLevel = () =>
+    page.evaluate(
+      async () =>
+        (await window.nesvo.computerAutonomy({ action: 'read' }, 'local'))
+          .autonomy.level,
+    );
+  assert.equal(await autonomyLevel(), 'ask');
+  await initialContext
+    .getByRole('radio', { name: 'Full', exact: true })
+    .click();
+  await page.getByText('Turn on Full on Local?', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await autonomyLevel(), 'ask');
+  await initialContext
+    .getByRole('radio', { name: 'Auto', exact: true })
+    .click();
+  await page.waitForFunction(
+    async () =>
+      (await window.nesvo.computerAutonomy({ action: 'read' }, 'local'))
+        .autonomy.level === 'auto',
+  );
+  await screenshot('-autonomy-settings');
+  await initialContext.getByRole('radio', { name: 'Ask', exact: true }).click();
+  await page.waitForFunction(
+    async () =>
+      (await window.nesvo.computerAutonomy({ action: 'read' }, 'local'))
+        .autonomy.level === 'ask',
+  );
   await page.keyboard.press('Escape');
   await initialContext.waitFor({ state: 'hidden' });
   assert.equal(

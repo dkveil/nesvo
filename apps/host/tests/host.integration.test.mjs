@@ -41075,3 +41075,108 @@ test('D100 autonomy starts from the machine profile layer and is set through the
   host = open();
   assert.equal((await read()).level, 'auto');
 });
+
+test('D100 destructive commands keep asking at Auto and resolve at Full', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-risk-')),
+  );
+  const pidFile = join(directory, 'pids.json');
+  const project = join(directory, 'project');
+  await mkdir(project);
+  const host = launch(directory, pidFile);
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const autonomy = async input => {
+    const response = await host.request('computer-autonomy', input);
+    assert.equal(response.type, 'computer-autonomy', JSON.stringify(response));
+    return response.result;
+  };
+  const created = await host.request('create-session', {
+    title: 'Autonomy risk',
+    provider: 'Codex',
+    model: 'fixture-codex',
+    mode: 'supervised',
+    directory: project,
+  });
+  assert.equal(created.type, 'session', JSON.stringify(created));
+  const sessionId = created.session.id;
+  const send = async text => {
+    const response = await host.request('send-message', {
+      sessionId,
+      messageId: randomUUID(),
+      text,
+    });
+    assert.equal(response.type, 'session', JSON.stringify(response));
+    return response.session;
+  };
+  const finished = run =>
+    host.event(
+      session =>
+        session.id === run.id &&
+        session.runId === run.runId &&
+        !['running', 'stopping'].includes(session.status),
+    );
+  const approvals = () =>
+    host.timeline
+      .filter(
+        message =>
+          message.type === 'autonomy-resolution-recorded' &&
+          message.resolution.category === 'operation-approval' &&
+          message.resolution.status === 'resolved',
+      )
+      .map(message => message.resolution);
+
+  await autonomy({ action: 'set-level', level: 'auto' });
+  const ordinary = await send('fixture:run npm test');
+  assert.equal((await finished(ordinary)).status, 'completed');
+  assert.equal(approvals().length, 1);
+  assert.equal(approvals()[0].level, 'auto');
+  assert.match(approvals()[0].summary, /npm test/);
+
+  const destructive = await send('fixture:run git push --force origin main');
+  const waiting = await host.event(
+    session =>
+      session.id === sessionId &&
+      session.runId === destructive.runId &&
+      session.pendingApprovals.length === 1,
+  );
+  assert.match(waiting.pendingApprovals[0].detail, /git push --force/);
+  await delay(500);
+  assert.equal(approvals().length, 1);
+  assert.equal((await autonomy({ action: 'read' })).autonomy.waiting, 1);
+
+  const scoped = await autonomy({
+    action: 'set-override',
+    scope: { kind: 'session', sessionId },
+    category: 'operation-approval',
+    level: 'full',
+  });
+  assert.equal(scoped.autonomy.overrides.length, 1);
+  await delay(300);
+  assert.equal(approvals().length, 1);
+  assert.equal((await autonomy({ action: 'resolve-waiting' })).resolved, 1);
+  assert.equal((await finished(destructive)).status, 'completed');
+  const forced = approvals().at(-1);
+  assert.equal(forced.level, 'full');
+  assert.deepEqual(forced.scope, { kind: 'session', sessionId });
+
+  const removal = await send('fixture:run rm -rf build');
+  assert.equal((await finished(removal)).status, 'completed');
+  assert.equal(approvals().length, 3);
+  await autonomy({
+    action: 'remove-override',
+    id: scoped.autonomy.overrides[0].id,
+  });
+  const again = await send('fixture:run git branch -D scratch');
+  await host.event(
+    session =>
+      session.id === sessionId &&
+      session.runId === again.runId &&
+      session.pendingApprovals.length === 1,
+  );
+  await delay(500);
+  assert.equal(approvals().length, 3);
+  await autonomy({ action: 'set-level', level: 'ask' });
+});
