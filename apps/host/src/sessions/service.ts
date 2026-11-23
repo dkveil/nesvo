@@ -171,6 +171,7 @@ import {
   compareWorkspace,
   type WorkspaceSnapshot,
 } from '../review/workspace';
+import type { SessionAgentStep } from '@nesvo/contracts';
 import type { CommandRules } from '../workflows/agent-commands';
 import { loadCatalog } from '../workflows/definitions';
 import { resolveFolder } from '../workspace/folder';
@@ -561,6 +562,28 @@ const sameAttachments = (
 ) =>
   (left ?? []).map(attachmentKey).join() ===
   (right ?? []).map(attachmentKey).join();
+
+const narrowedMcpTurn =
+  (verify: VerifyMcpTurn, step: SessionAgentStep): VerifyMcpTurn =>
+  async () => {
+    const policy = await verify();
+    const named = (servers: typeof policy.servers) =>
+      step.mcp
+        ? Object.fromEntries(
+            Object.entries(servers).filter(([name]) =>
+              step.mcp!.includes(name),
+            ),
+          )
+        : servers;
+    return {
+      ...policy,
+      servers: named(policy.servers),
+      projectServers: named(policy.projectServers),
+      ...(step.hooks === false
+        ? { projectHooks: {}, projectDisablesHooks: true }
+        : {}),
+    };
+  };
 
 type LaunchTurn = {
   coordinatorWake?: boolean;
@@ -4605,6 +4628,16 @@ export class SessionService {
     );
   }
 
+  setAgentStep(sessionId: string, agentStep: SessionAgentStep): void {
+    const session =
+      this.active.get(sessionId)?.session ??
+      this.unsaved.get(sessionId) ??
+      this.store.get(sessionId);
+    if (!session?.workflowRunId) return;
+    session.agentStep = agentStep;
+    this.publish(session);
+  }
+
   setDecisionRoute(sessionId: string, route: DecisionRoute): void {
     const session =
       this.active.get(sessionId)?.session ??
@@ -5595,7 +5628,8 @@ export class SessionService {
                     session.workflowStepId ||
                     session.scheduledJobId ||
                     tool.name === 'session_start_workflow' ||
-                    !sessionControlTools[tool.name].mutation) &&
+                    !sessionControlTools[tool.name].mutation ||
+                    session.agentStep?.sessionControl === true) &&
                   (session.provider !== 'Codex' ||
                     session.orchestrationTools ||
                     !d87SessionControlTools.has(tool.name)),
@@ -5803,9 +5837,11 @@ export class SessionService {
         if (controller.signal.aborted)
           return { status: 'stopped', error: null };
         let mcpTurn: VerifyMcpTurn | undefined;
+        const stepIntegrations = session.workflowRunId
+          ? session.agentStep
+          : undefined;
         if (
-          interactiveMcpSession(session) &&
-          !unattended &&
+          (stepIntegrations || (interactiveMcpSession(session) && !unattended)) &&
           !readOnly &&
           !outputSchema &&
           !ephemeral &&
@@ -5814,7 +5850,7 @@ export class SessionService {
           !session.pendingClaudeFork
         ) {
           try {
-            mcpTurn = await this.options.mcp?.prepare(
+            const prepared = await this.options.mcp?.prepare(
               session.provider,
               session.directory,
               controller.signal,
@@ -5822,6 +5858,10 @@ export class SessionService {
                 ? turnEnvironment?.CODEX_HOME
                 : turnEnvironment?.CLAUDE_CONFIG_DIR,
             );
+            mcpTurn =
+              prepared && stepIntegrations
+                ? narrowedMcpTurn(prepared, stepIntegrations)
+                : prepared;
           } catch {
             return controller.signal.aborted
               ? { status: 'stopped', error: null }

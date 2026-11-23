@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MCP_SERVER_NAME_PATTERN, mcpLimits } from '../mcp-selection';
 import { reasoningEffortSchema } from '../reasoning-effort';
 import {
   claudeModelSchema,
@@ -60,7 +61,7 @@ export const workflowChildPolicySchema = z
     },
   );
 
-const childField = z
+export const childFieldSchema = z
   .string()
   .trim()
   .min(1)
@@ -71,7 +72,9 @@ const template = /\{\{\s*(?:item\.[^{}\s]+|item|index|steps\.[^{}\s]+)\s*\}\}/;
 
 export const isWorkflowChildTemplate = (value: string) => template.test(value);
 
-const templated = (limit: number) => childField.max(limit).regex(template);
+export const templatedChildField = (limit: number) =>
+  childFieldSchema.max(limit).regex(template);
+const templated = templatedChildField;
 
 const childSessionShape = {
   workflow: z
@@ -83,11 +86,17 @@ const childSessionShape = {
   model: z.string().trim().min(1).max(200),
   effort: reasoningEffortSchema.optional(),
   mode: sessionModeSchema,
-  directory: childField.optional(),
-  repository: childField.max(200).optional(),
+  directory: childFieldSchema.optional(),
+  repository: childFieldSchema.max(200).optional(),
   worktree: z.boolean().optional(),
   title: z.string().min(1).max(1000),
   browser: z.boolean().optional(),
+  session_control: z.boolean().optional(),
+  mcp: z
+    .array(z.string().regex(MCP_SERVER_NAME_PATTERN))
+    .max(mcpLimits.enabled)
+    .optional(),
+  hooks: z.boolean().optional(),
 };
 
 export const resolvedWorkflowChildSessionSchema = z
@@ -164,8 +173,8 @@ const limitList = <T extends z.ZodType>(entry: T) =>
 
 export const workflowChildLimitsSchema = z
   .strictObject({
-    folders: limitList(childField),
-    repositories: limitList(childField.max(200).regex(repositoryName)),
+    folders: limitList(childFieldSchema),
+    repositories: limitList(childFieldSchema.max(200).regex(repositoryName)),
     providers: limitList(providerSchema),
     models: limitList(z.string().trim().min(1).max(200)),
     modes: limitList(sessionModeSchema),

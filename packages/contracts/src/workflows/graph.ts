@@ -38,6 +38,7 @@ export type GraphStep = {
   required?: boolean | undefined;
   requires_gates?: readonly string[] | undefined;
   waive_human_gate?: true | undefined;
+  runs_in?: 'author' | 'new' | undefined;
   decision?: { kind: string } | undefined;
 };
 export type GraphLayout = Readonly<Record<string, readonly [number, number]>>;
@@ -144,7 +145,7 @@ export const graphMessages = {
   ungatedExternal: (step: string) =>
     `Step "${step}" has an external effect and can start without a human gate upstream. Add a human step before it on every route, name its gates in requires_gates, set waive_human_gate: true on the step or waive_human_gates: true on the workflow, or declare effect: local`,
   parallelAgents: (first: string, second: string) =>
-    `Steps "${first}" and "${second}" are agent steps that could start together; they run one at a time on this computer`,
+    `Steps "${first}" and "${second}" are agent steps in the workflow session and run one after the other; set runs_in: new on a step to let it run in parallel`,
 } as const;
 
 export const parseEdge = (text: string): GraphEdge | null => {
@@ -536,7 +537,12 @@ const parallelAgentWarning = (
   for (const phase of phases) {
     const agents = input.steps.filter(name => {
       const step = stepsByName.get(name);
-      return step?.type === 'agent' && step.phase === phase && startable(name);
+      return (
+        step?.type === 'agent' &&
+        step.runs_in !== 'new' &&
+        step.phase === phase &&
+        startable(name)
+      );
     });
     for (const [index, first] of agents.entries())
       for (const second of agents.slice(index + 1)) {

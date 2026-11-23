@@ -20,6 +20,12 @@ import {
 } from './children';
 import { COMMAND_PREFIX_PATTERN } from './command-effects';
 import {
+  AGENT_TASK_FIELDS,
+  agentTaskSettingsShape,
+  agentTaskVerifierSchema,
+  enforceAgentTaskRules,
+} from './agent-task';
+import {
   implicitEdges,
   WORKFLOW_EDGE_CONDITIONS,
   parseEdge,
@@ -213,6 +219,7 @@ const stepDefinitionShape = {
     .refine(values => !hasDuplicates(values), 'List each prefix once.')
     .optional(),
   explicitLocalEffect: z.literal(true).optional(),
+  ...agentTaskSettingsShape,
   needs: z
     .array(stepNeedSchema)
     .max(workflowDefinitionLimits.needs)
@@ -221,7 +228,9 @@ const stepDefinitionShape = {
   body: z.string().max(workflowDefinitionLimits.body),
 };
 
-type StepRuleSubject = {
+type StepRuleSubject = Partial<
+  z.infer<z.ZodObject<typeof agentTaskSettingsShape>>
+> & {
   delegate?: string;
   decision?: z.infer<typeof humanDecisionFormSchema>;
   type: z.infer<typeof stepTypeSchema>;
@@ -269,6 +278,22 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
       code: 'custom',
       path: ['waive_human_gate'],
       message: 'Only command and action steps can waive the human gate.',
+    });
+  if (value.type === 'agent') enforceAgentTaskRules(value, context);
+  else
+    for (const field of AGENT_TASK_FIELDS)
+      if (value[field] !== undefined)
+        context.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'This field belongs to an agent step.',
+        });
+  if (value.commands && value.mode && value.mode !== 'read-only')
+    context.addIssue({
+      code: 'custom',
+      path: ['commands'],
+      message:
+        'Command prefixes apply to a step without a mode. A step that names a mode uses that mode.',
     });
   if (value.commands && value.type !== 'agent')
     context.addIssue({
@@ -424,6 +449,7 @@ const workflowDefinitionShape = {
   launches: workflowGateNamesSchema.optional(),
   max_child_sessions: z.number().int().min(1).max(32).optional(),
   child_limits: workflowChildLimitsSchema.optional(),
+  step_sessions: agentTaskVerifierSchema.optional(),
   waive_human_gates: z.literal(true).optional(),
   mode: sessionModeSchema.exclude(['full-access']).optional(),
   decision_memory: z.enum(['review', 'automatic']).optional(),

@@ -17,3 +17,4 @@ export * from './sharing';
 export * from './children';
 export * from './command-effects';
 export * from './review-flags';
+export * from './agent-task';

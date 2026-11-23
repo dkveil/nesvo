@@ -598,9 +598,18 @@ const EXCLUSIVE_STEP_TYPES = {
 } as const satisfies Record<StepType, readonly StepType[]>;
 
 const admits = (
-  rows: readonly WorkflowStepRecord[],
+  all: readonly WorkflowStepRecord[],
   step: WorkflowStepRecord,
+  run: WorkflowRun,
 ): boolean => {
+  const ownSession = (row: WorkflowStepRecord) =>
+    row.type === 'agent' && run.workflow.steps[row.index]?.runs_in === 'new';
+  if (ownSession(step))
+    return (
+      all.filter(other => other.state === 'running' && !isSerial(other))
+        .length < PARALLEL_STEP_LIMIT
+    );
+  const rows = all.filter(row => !ownSession(row));
   const excluded: readonly StepType[] = EXCLUSIVE_STEP_TYPES[step.type];
   if (
     rows.some(
@@ -713,7 +722,7 @@ const checkingMove = (
             Boolean(outcomeOf(named.get(name))),
           ),
       );
-  const start = ready.find(step => admits(all, step));
+  const start = ready.find(step => admits(all, step, run));
   if (start) return { kind: 'start-step', step: start };
   if (run.workflow.graph.explicit) {
     for (const step of pending) {

@@ -43,10 +43,6 @@ import {
 
 const MINUTE_MS = 60_000;
 const WORKFLOW_POLL_MS = 1_000;
-const GATE_PROVIDERS = {
-  claude: 'Codex',
-  codex: 'Claude Code',
-} as const satisfies Record<ScheduledJob['provider'], Session['provider']>;
 const SESSION_PROVIDERS = {
   claude: 'Claude Code',
   codex: 'Codex',
@@ -403,7 +399,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
           isolation,
           gateProvider: scheduledJob.browser
             ? 'Claude Code'
-            : GATE_PROVIDERS[scheduledJob.provider],
+            : SESSION_PROVIDERS[scheduledJob.provider],
           gateModel: 'default',
         },
         signal,

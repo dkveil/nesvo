@@ -29,7 +29,10 @@ import type { SpecSnapshots } from './tasks';
 
 type ChildSessions = Pick<
   SessionService,
-  'createWithEffort' | 'folderBusyMessage' | 'setDecisionRoute'
+  | 'createWithEffort'
+  | 'folderBusyMessage'
+  | 'setDecisionRoute'
+  | 'setAgentStep'
 >;
 
 export type LaunchOptions = {
@@ -37,6 +40,9 @@ export type LaunchOptions = {
   spec?: { path: string; hash: string };
   fullAccess?: boolean;
 };
+
+const SESSION_CONTROL_REFUSAL =
+  'Session control is off on this computer. Turn on Session control in Settings to let this step start sessions. No child session was started.';
 
 const scrub = (text: string, length: number) =>
   filterResultText(text).slice(0, length);
@@ -116,6 +122,7 @@ export class ChildRuns {
         directory: string,
         signal: AbortSignal,
       ) => Promise<string | null>;
+      sessionControl?: () => boolean;
       emit: (event: DesktopEvent) => void;
       advance: (runId: string) => Promise<void>;
       stop: (runId: string) => void;
@@ -248,6 +255,8 @@ export class ChildRuns {
             await loadCatalog(directory, signal),
           )
         : promptWorkflow();
+      if (definition.session_control && !this.ports.sessionControl?.())
+        throw new Error(SESSION_CONTROL_REFUSAL);
       if (definition.browser) {
         if (
           execution.definition.source.scope !== 'global' ||
@@ -468,6 +477,16 @@ export class ChildRuns {
       parent.id,
     );
     if (decisions) this.ports.sessions.setDecisionRoute(session.id, decisions);
+    const agentStep =
+      definition.session_control ||
+      definition.mcp ||
+      definition.hooks !== undefined;
+    if (agentStep)
+      this.ports.sessions.setAgentStep(session.id, {
+        ...(definition.mcp ? { mcp: definition.mcp } : {}),
+        hooks: definition.hooks ?? true,
+        ...(definition.session_control ? { sessionControl: true } : {}),
+      });
     const now = timestamp().toISOString();
     const stopped = signal.aborted || isStopped?.() === true;
     const child: WorkflowRun = {
@@ -475,7 +494,10 @@ export class ChildRuns {
       revision: 1,
       workflow,
       ...(launchFingerprints ? { launchFingerprints } : {}),
-      ...(sessionControl ? { sessionControl: true as const } : {}),
+      ...(sessionControl || definition.session_control
+        ? { sessionControl: true as const }
+        : {}),
+      ...(definition.session_control ? { delegation: true as const } : {}),
       ...(launch ? { launch } : {}),
       specPath: spec?.path ?? specPath,
       specHash:

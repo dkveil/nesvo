@@ -12,17 +12,12 @@ export type WorkflowChoice = {
   gateEdited: boolean;
 };
 
-export const otherProvider = (provider: Provider): Provider =>
-  provider === 'Codex' ? 'Claude Code' : 'Codex';
-
 export function resolveGate(
   choice: WorkflowChoice | null,
   authorProvider: Provider,
   statuses: ProviderStates,
 ) {
-  const provider = choice?.gateEdited
-    ? choice.gateProvider
-    : otherProvider(authorProvider);
+  const provider = choice?.gateEdited ? choice.gateProvider : authorProvider;
   const models = providerModels(statuses[provider].status);
   const model =
     choice?.gateEdited && selectedOption(models, choice.gateModel)

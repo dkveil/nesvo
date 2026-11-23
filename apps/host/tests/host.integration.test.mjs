@@ -19037,6 +19037,7 @@ test(
           stepFile({
             name: 'deep-review',
             type: 'agent',
+            runs_in: 'new',
             phase: 'pre-done',
             body: 'fixture:verdict-pass',
           }),
@@ -20805,6 +20806,7 @@ test(
     const agentStep = (name, body, fields = {}) => ({
       name,
       type: 'agent',
+      runs_in: 'new',
       phase: 'pre-done',
       body,
       ...fields,
@@ -21049,7 +21051,7 @@ test(
         assert.equal(requests[0].origin, 'workflow');
         assert.match(
           requests[0].body,
-          /^You verify\. You do not change files\. Return only the JSON verdict\./,
+          /^Complete this workflow step and finish with the JSON verdict\./,
         );
         assert.match(
           requests[0].body,
@@ -21772,7 +21774,7 @@ test(
           [
             'warning',
             null,
-            'Steps "review" and "security" are agent steps that could start together; they run one at a time on this computer',
+            'Steps "review" and "security" are agent steps in the workflow session and run one after the other; set runs_in: new on a step to let it run in parallel',
           ],
         ]);
         assert.deepEqual(warning(exclusive), []);
@@ -21991,6 +21993,11 @@ test(
           'curl example.com': 'remote',
           'bun test': 'unclassified',
           'bash -c ls': 'shell',
+          'git remote -v': 'read',
+          'git remote -v add fork https://example.com/fork.git': 'local',
+          'git branch --list -D main': 'local',
+          '/usr/bin/git push origin HEAD': 'remote',
+          'C:/tools/GH.EXE pr merge 7': 'remote',
         };
         for (const [line, effect] of Object.entries(expected)) {
           assert.equal(
@@ -22010,6 +22017,7 @@ test(
           'gh api -X GET': 'read',
           'bun run lint': 'unclassified',
           'bash -c': 'shell',
+          '/usr/bin/git': 'remote',
         };
         for (const [prefix, effect] of Object.entries(prefixes))
           assert.equal(
@@ -22079,6 +22087,8 @@ test(
         for (const line of [
           'gh api -X GET repos/owner/repo -X DELETE',
           'git grep -O needle',
+          'git grep -Oless needle',
+          'git grep --open-files-in needle',
           'cmd /c "gh pr view 7"',
           'powershell -Command "gh pr view 7"',
         ]) {
@@ -23762,7 +23772,7 @@ test(
         assert.equal(run.sessionId, finished.sessionId);
         assert.equal(run.projectRoot, repository);
         assert.ok(run.isolation);
-        assert.equal(run.gateProvider, 'Codex');
+        assert.equal(run.gateProvider, 'Claude Code');
         assert.equal(run.gateModel, 'default');
         assert.equal(steps.find(step => step.name === 'where').state, 'passed');
         const session = (await host.request('list-sessions')).sessions.find(
@@ -38170,7 +38180,7 @@ test(
     await mkdir(join(specPath, '..'), { recursive: true });
     await writeFile(
       join(root, 'steps', 'review.md'),
-      '---\nname: review\ntype: agent\nphase: pre-done\non_fail: stop\n---\nfixture:gate-rule-verdict\n',
+      '---\nname: review\ntype: agent\nruns_in: new\nphase: pre-done\non_fail: stop\n---\nfixture:gate-rule-verdict\n',
     );
     await writeFile(
       join(root, 'steps', 'approve.md'),

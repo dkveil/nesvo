@@ -1,4 +1,5 @@
 import {
+  AGENT_TASK_FIELDS,
   checkGraphList,
   childLimitMessage,
   childLimitViolation,
@@ -158,6 +159,7 @@ const knownFields: Record<Kind, readonly string[]> = {
     'requires_gates',
     'waive_human_gate',
     'commands',
+    ...AGENT_TASK_FIELDS,
     'needs',
     'session',
     'items',

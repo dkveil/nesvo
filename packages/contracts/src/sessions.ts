@@ -22,6 +22,8 @@ import {
 } from './reasoning-effort';
 import { skillHashSchema, skillReferenceSchema } from './skills';
 import {
+  MCP_SERVER_NAME_PATTERN,
+  mcpLimits,
   mcpSelectionSchema,
   messageMcpSchema,
   sessionMcpSchema,
@@ -371,6 +373,15 @@ export const orphanedSessionWorktreeRemovalSchema = z.enum([
   'removed',
   'dirty',
 ]);
+export const sessionAgentStepSchema = z.strictObject({
+  mcp: z
+    .array(z.string().regex(MCP_SERVER_NAME_PATTERN))
+    .max(mcpLimits.enabled)
+    .optional(),
+  hooks: z.boolean().optional(),
+  sessionControl: z.boolean().optional(),
+});
+export type SessionAgentStep = z.infer<typeof sessionAgentStepSchema>;
 export const createSessionSchema = z
   .strictObject({
     requestId: z.uuid().toLowerCase().optional(),
@@ -742,6 +753,7 @@ export const sessionSchema = z.strictObject({
   stageTools: z.boolean().default(false),
   browser: z.boolean().optional(),
   decisionRoute: decisionRouteSchema.optional(),
+  agentStep: sessionAgentStepSchema.optional(),
 });
 export const claudeStatusSchema = z.strictObject({
   status: z.enum([

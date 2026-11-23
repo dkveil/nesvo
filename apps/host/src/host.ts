@@ -155,6 +155,7 @@ import {
 import { EvidenceError, EvidenceStore } from './workflows/evidence';
 import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
+import { createAgentTaskExecutor } from './workflows/steps/agent-task';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
 import {
@@ -1214,6 +1215,7 @@ export const serveHost = ({
             snapshots,
             emit,
             repository: name => trackedRepositories.workflowCheckout(name),
+            sessionControl: () => sessionControl.policy().enabled,
             browser: (provider, directory, signal) =>
               sessions.browserUnavailable(
                 { provider, directory, profileId: null },
@@ -1268,6 +1270,19 @@ export const serveHost = ({
           const childExecutor = createChildExecutor(children, provider =>
             usage.read({ provider }),
           );
+          const agentTaskExecutor: StepExecutor = execution =>
+            createAgentTaskExecutor({
+              child: childExecutor,
+              verify: agentExecutor,
+              author: id => (id ? sessions.snapshot(id) : undefined),
+              session: id => sessions.snapshot(id),
+              children: id =>
+                store.list().filter(session => session.parentId === id),
+              correct: (id, text, messageId) =>
+                sessions.continueWithFeedback(id, text, messageId),
+            })(execution);
+          const agentExecutor: StepExecutor = execution =>
+            createAgentExecutor(agentPorts)(execution);
           const agentPorts: AgentStepPorts = {
             sessions,
             usage,
@@ -1419,7 +1434,12 @@ export const serveHost = ({
                   recommend: gateRecommendation(gatePorts),
                 }),
               ),
-              agent: gated(createAgentExecutor(agentPorts)),
+              agent: gated(execution =>
+                execution.definition.runs_in === 'new' &&
+                execution.definition.mode
+                  ? agentTaskExecutor(execution)
+                  : agentExecutor(execution),
+              ),
               check: gated(
                 createCheckExecutor({
                   ...agentPorts,

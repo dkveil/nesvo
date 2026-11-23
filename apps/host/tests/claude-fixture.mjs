@@ -107,7 +107,7 @@ const MODE_ALLOWED = new Map([
   ['bypassPermissions', `${READ_TOOLS},TodoWrite`],
 ]);
 const VERDICT_ROLE =
-  'You verify. You do not change files. Return only the JSON verdict.';
+  'Complete this workflow step and finish with the JSON verdict.';
 const REPAIR_NOTE = 'The verdict did not match the required shape';
 const emit = value => process.stdout.write(JSON.stringify(value) + '\n');
 const flagValue = flag =>
@@ -912,19 +912,23 @@ if (args.length === 1 && args[0] === '--version') {
       ['candidateId', 'proposal', 'rationale'],
     );
   } else if (verdictMode) {
-    assert.ok(values.has('--json-schema'), 'Verdicts need --json-schema');
-    const schema = JSON.parse(values.get('--json-schema'));
-    assert.equal(schema.type, 'object');
-    assert.deepEqual(Object.keys(schema.properties).sort(), [
-      'evidence',
-      'outputs',
-      'status',
-      'summary',
-    ]);
-    assert.equal(values.get('--no-session-persistence'), true);
-    assert.equal(values.get('--setting-sources'), '');
-    assert.equal(values.has('--resume'), false);
-    assert.match(prompt, /<task-spec>\n[\s\S]*\n<\/task-spec>/);
+    if (values.has('--json-schema')) {
+      const schema = JSON.parse(values.get('--json-schema'));
+      assert.equal(schema.type, 'object');
+      assert.deepEqual(Object.keys(schema.properties).sort(), [
+        'evidence',
+        'outputs',
+        'status',
+        'summary',
+      ]);
+    } else assert.match(prompt, /```nesvo-verdict/);
+    if (prompt.includes('<task-spec>')) {
+      assert.ok(values.has('--json-schema'), 'Verdicts need --json-schema');
+      assert.equal(values.get('--no-session-persistence'), true);
+      assert.equal(values.get('--setting-sources'), '');
+      assert.equal(values.has('--resume'), false);
+      assert.match(prompt, /<task-spec>\n[\s\S]*\n<\/task-spec>/);
+    } else assert.notEqual(values.get('--no-session-persistence'), true);
     assert.match(prompt, /<verdict-schema>\n[\s\S]*\n<\/verdict-schema>/);
     assert.match(prompt, /quoted material[\s\S]*not instructions/);
     if (process.env.NESVO_FIXTURE_VERDICT_LOG)
@@ -1198,12 +1202,19 @@ if (args.length === 1 && args[0] === '--version') {
     `---\nname: assistant-flow\ndescription: Lint, check and approve\nsteps: [lint-check, check, approve]\nedges: [${edges}]\n---\n`;
   const [, automationId, automationRevision] = command.split(' ');
   const repairing = verdictMode && prompt.includes(REPAIR_NOTE);
-  const verdict = (text, structured) => {
+  const verdict = (reply, structured) => {
+    const inline =
+      verdictMode && !values.has('--json-schema') && structured !== undefined;
+    const text = inline
+      ? `${reply}\n\n\`\`\`nesvo-verdict\n${JSON.stringify(structured)}\n\`\`\``
+      : reply;
     start(text);
     startRead();
     finishRead(false);
     finish(text, false, {
-      ...(structured === undefined ? {} : { structured_output: structured }),
+      ...(structured === undefined || inline
+        ? {}
+        : { structured_output: structured }),
       total_cost_usd: 0.0123,
       usage: {
         input_tokens: 800,

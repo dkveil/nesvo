@@ -268,7 +268,8 @@ export class SessionControl {
     return (
       tool === 'session_start_workflow' ||
       !this.workflowAuthor(session) ||
-      !sessionControlTools[tool].mutation
+      !sessionControlTools[tool].mutation ||
+      session.agentStep?.sessionControl === true
     );
   }
 

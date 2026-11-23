@@ -1273,7 +1273,7 @@ if (args.length === 1 && args[0] === '--version') {
       }
       const verdictMode =
         requestPrompt.startsWith(
-          'You verify. You do not change files. Return only the JSON verdict.',
+          'Complete this workflow step and finish with the JSON verdict.',
         ) ||
         requestPrompt.startsWith(
           'The verdict did not match the required shape',
