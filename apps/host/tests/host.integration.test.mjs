@@ -6517,14 +6517,7 @@ test(
     assert.equal(status.status.defaultModel, 'opus');
     assert.deepEqual(
       status.status.models.map(model => model.id),
-      [
-        'default',
-        'claude-fixture-opus',
-        'opus',
-        'sonnet',
-        'haiku',
-        'claude-fixture-haiku',
-      ],
+      ['default', 'opus', 'sonnet', 'haiku'],
     );
     assert.deepEqual(status.status.effort, { status: 'per-model' });
     assert.deepEqual(status.status.modes, [
@@ -38171,10 +38164,20 @@ test(
     );
     assert.equal(codex.status.defaultModel, 'fixture-codex');
     assert.deepEqual(
-      claude.status.models
-        .find(model => model.id === 'claude-fixture-haiku')
-        .effortOptions.map(option => option.id),
+      claude.status.models.map(model => model.id),
+      ['default', 'opus', 'sonnet', 'haiku'],
+    );
+    const haiku = claude.status.models.find(model => model.id === 'haiku');
+    assert.equal(haiku.label, 'Haiku');
+    assert.deepEqual(haiku.aliases, ['claude-fixture-haiku']);
+    assert.deepEqual(
+      haiku.effortOptions.map(option => option.id),
       ['low'],
+    );
+    assert.equal(haiku.defaultEffort, 'low');
+    assert.equal(
+      claude.status.models.find(model => model.id === 'sonnet').defaultEffort,
+      'high',
     );
     assert.equal(
       codex.status.models.find(model => model.id === 'fixture-codex').efforts
@@ -38229,13 +38232,23 @@ test(
     });
     assert.equal(accepted.type, 'workflow-definitions');
     const child = accepted.catalog.steps.find(step => step.name === 'child');
+    assert.equal(child.session.model, 'claude-fixture-haiku');
+    const acceptedAlias = await save(
+      { provider: 'Claude Code', model: 'haiku', effort: 'low' },
+      child.source.contentHash,
+    );
+    assert.equal(acceptedAlias.type, 'workflow-definitions');
+    const aliasChild = acceptedAlias.catalog.steps.find(
+      step => step.name === 'child',
+    );
+    assert.equal(aliasChild.session.model, 'haiku');
     const template = await save(
       {
         provider: 'Codex',
         model: '{{ item.model }}',
         effort: '{{ item.effort }}',
       },
-      child.source.contentHash,
+      aliasChild.source.contentHash,
     );
     assert.equal(template.type, 'workflow-definitions');
     await host.stop();

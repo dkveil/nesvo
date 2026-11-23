@@ -21,6 +21,7 @@ import {
   activityLimits,
   claudeCommandLimits,
   claudeModelSchema,
+  providerModelMatches,
   reasoningEffortSchema,
   SESSION_CONTROL_NAMESPACE,
   sessionControlToolTitle,
@@ -1213,9 +1214,11 @@ function reportedCommands(value: unknown): ClaudeCommand[] {
     .slice(0, claudeCommandLimits.entries);
 }
 
-async function inspectClaudeInitialization(options: {
+async function inspectClaudeMetadata(options: {
   directory: string;
   projectSettings: boolean;
+  model?: string;
+  request?: 'get_settings';
   signal?: AbortSignal;
   environment?: Readonly<Record<string, string>>;
 }): Promise<{ data: RecordValue | null; detail: string | null }> {
@@ -1247,6 +1250,7 @@ async function inspectClaudeInitialization(options: {
       ...isolatedToolArgs,
       '--setting-sources',
       options.projectSettings ? 'user,project,local' : 'user',
+      ...(options.model ? ['--model', options.model] : []),
     ],
     options.directory,
     options.environment,
@@ -1281,7 +1285,9 @@ async function inspectClaudeInitialization(options: {
           finish(
             response.subtype === 'success'
               ? {
-                  data: object(response.response),
+                  data: options.request
+                    ? object(object(response.response)?.applied)
+                    : object(response.response),
                   detail: null,
                 }
               : unavailable(
@@ -1299,7 +1305,7 @@ async function inspectClaudeInitialization(options: {
           finish(
             unavailable('Claude Code did not report its metadata in time.'),
           ),
-        15_000,
+        options.request ? 5_000 : 15_000,
       );
       void owned.closed.then(() =>
         finish(
@@ -1310,7 +1316,9 @@ async function inspectClaudeInitialization(options: {
         JSON.stringify({
           type: 'control_request',
           request_id: requestId,
-          request: { subtype: 'initialize', hooks: {}, sdkMcpServers: [] },
+          request: options.request
+            ? { subtype: options.request }
+            : { subtype: 'initialize', hooks: {}, sdkMcpServers: [] },
         }) + '\n',
       );
     });
@@ -1327,9 +1335,9 @@ async function inspectClaudeInitialization(options: {
 }
 
 export async function inspectClaudeCommands(
-  options: Parameters<typeof inspectClaudeInitialization>[0],
+  options: Parameters<typeof inspectClaudeMetadata>[0],
 ): Promise<ClaudeCommandReport> {
-  const { data, detail } = await inspectClaudeInitialization(options);
+  const { data, detail } = await inspectClaudeMetadata(options);
   return { commands: reportedCommands(data), detail };
 }
 
@@ -1339,20 +1347,26 @@ export async function inspectClaudeModels(
   environment?: Readonly<Record<string, string>>,
 ): Promise<ClaudeStatus> {
   if (status.status !== 'ready') return { ...status, modelsCheckedAt: null };
-  const { data } = await inspectClaudeInitialization({
+  const probe = {
     directory: tmpdir(),
     projectSettings: false,
     signal,
     environment,
-  });
-  const models = new Map<string, ClaudeStatus['models'][number]>();
-  const aliases = new Map<string, string>();
+  };
+  const [{ data }, { data: applied }] = await Promise.all([
+    inspectClaudeMetadata(probe),
+    inspectClaudeMetadata({ ...probe, request: 'get_settings' }),
+  ]);
+  if (!data) return { ...status, modelsCheckedAt: null };
+  type Model = ClaudeStatus['models'][number];
+  const models = new Map<string, Model>();
+  let defaultEntry: Model | undefined;
   let reportedDefault: string | undefined;
   if (Array.isArray(data?.models) && data.models.length <= 200) {
     for (const value of data.models) {
       const entry = object(value);
-      const alias = claudeModelSchema.safeParse(entry?.value);
-      const fullId = claudeModelSchema.safeParse(entry?.resolvedModel);
+      const alias = claudeModelSchema.safeParse(entry?.value).data;
+      const fullId = claudeModelSchema.safeParse(entry?.resolvedModel).data;
       if (typeof entry?.displayName !== 'string' || !entry.displayName.trim())
         return { ...status, modelsCheckedAt: null };
       const levelIds: unknown[] | undefined = Array.isArray(
@@ -1371,57 +1385,100 @@ export async function inspectClaudeModels(
         option =>
           option.id === (entry.defaultEffort ?? entry.defaultReasoningEffort),
       )?.id;
-      const efforts = {
+      const id = alias ?? fullId;
+      if (!id) continue;
+      const model = {
+        id,
+        label,
         effortOptions,
         ...(defaultEffort ? { defaultEffort } : {}),
       };
-      if (alias.success) {
-        models.set(alias.data, { id: alias.data, label, ...efforts });
-        if (fullId.success && alias.data === 'default')
-          reportedDefault = fullId.data;
-        else if (fullId.success && alias.data !== fullId.data)
-          aliases.set(fullId.data, alias.data);
+      if (id === 'default') {
+        defaultEntry = model;
+        reportedDefault = fullId;
+        continue;
       }
-      if (fullId.success && !models.has(fullId.data))
-        models.set(fullId.data, {
-          id: fullId.data,
-          label: fullId.data,
-          ...efforts,
-        });
+      const key = fullId && fullId !== 'default' ? fullId : id;
+      const existing = models.get(key);
+      const preferred =
+        existing && (existing.id !== key || id === key) ? existing : model;
+      const aliases = [
+        ...new Set([key, id, existing?.id, ...(existing?.aliases ?? [])]),
+      ].filter((value): value is string => !!value && value !== preferred.id);
+      models.set(key, { ...preferred, ...(aliases.length ? { aliases } : {}) });
     }
   }
-  const nativeDefault = claudeModelSchema.safeParse(
-    reportedDefault ?? data?.defaultModel ?? data?.currentModel,
-  );
-  const defaultId =
-    nativeDefault.success && nativeDefault.data !== 'default'
-      ? (aliases.get(nativeDefault.data) ?? nativeDefault.data)
+  const choices = [...models.values()];
+  const appliedModel = claudeModelSchema.safeParse(applied?.model).data;
+  const defaultId = claudeModelSchema.safeParse(
+    appliedModel ?? reportedDefault ?? data.defaultModel ?? data.currentModel,
+  ).data;
+  if (
+    !choices.length &&
+    !reportedDefault &&
+    !data.defaultModel &&
+    !data.currentModel
+  )
+    return { ...status, modelsCheckedAt: null };
+  let defaultModel =
+    defaultId && defaultId !== 'default'
+      ? choices.find(model => providerModelMatches(model, defaultId))
       : undefined;
-  if (!models.size && !defaultId) return { ...status, modelsCheckedAt: null };
-  const defaultModel: ClaudeStatus['models'][number] | undefined = defaultId
-    ? (models.get(defaultId) ?? { id: defaultId, label: defaultId })
-    : undefined;
-  if (defaultModel) models.set(defaultModel.id, defaultModel);
-  const defaultEntry = models.get('default');
+  if (!defaultModel && defaultId && defaultId !== 'default') {
+    defaultModel = { id: defaultId, label: defaultId };
+    choices.push(defaultModel);
+  }
+  const readEffort = (model: Model, value: RecordValue | null) => {
+    if (
+      typeof value?.model !== 'string' ||
+      !providerModelMatches(model, value.model)
+    )
+      return;
+    const effort = model.effortOptions?.find(
+      option => option.id === value.effort,
+    )?.id;
+    if (effort) model.defaultEffort = effort;
+  };
+  if (appliedModel && defaultModel) {
+    readEffort(defaultModel, applied);
+    const others = choices.filter(
+      model => model !== defaultModel && model.effortOptions?.length,
+    );
+    for (let start = 0; start < others.length && !signal.aborted; start += 4)
+      await Promise.all(
+        others.slice(start, start + 4).map(async model => {
+          const result = await inspectClaudeMetadata({
+            ...probe,
+            model: model.id,
+            request: 'get_settings',
+          });
+          readEffort(model, result.data);
+        }),
+      );
+  }
+  const matchingDefault =
+    !reportedDefault ||
+    (defaultModel && providerModelMatches(defaultModel, reportedDefault));
   const effortOptions =
-    defaultEntry?.effortOptions ?? defaultModel?.effortOptions ?? [];
+    defaultModel?.effortOptions ??
+    (matchingDefault ? defaultEntry?.effortOptions : undefined) ??
+    [];
   const defaultEffort = effortOptions.find(
     option =>
       option.id ===
-      (defaultEntry?.defaultEffort ?? defaultModel?.defaultEffort),
+      (defaultModel?.defaultEffort ??
+        (matchingDefault ? defaultEntry?.defaultEffort : undefined)),
   )?.id;
-  models.set('default', {
+  const providerDefault: Model = {
     id: 'default',
     label: defaultModel?.label ?? 'Provider default',
     effortOptions,
     ...(defaultEffort ? { defaultEffort } : {}),
-  });
+  };
   return {
     ...status,
     ...(defaultModel ? { defaultModel: defaultModel.id } : {}),
-    models: [...models.values()].sort(
-      (a, b) => Number(b.id === 'default') - Number(a.id === 'default'),
-    ),
+    models: [providerDefault, ...choices],
     modelsCheckedAt: new Date().toISOString(),
   };
 }

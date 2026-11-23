@@ -317,6 +317,32 @@ if (args.length === 1 && args[0] === '--version') {
   for await (const line of createInterface({ input: process.stdin })) {
     const frame = JSON.parse(line);
     assert.equal(frame.type, 'control_request');
+    if (frame.request.subtype === 'get_settings') {
+      const model = args.includes('--model')
+        ? args[args.indexOf('--model') + 1]
+        : 'opus';
+      const applied = {
+        opus: { model: 'claude-fixture-opus', effort: 'medium' },
+        sonnet: { model: 'sonnet', effort: 'high' },
+        haiku: { model: 'claude-fixture-haiku', effort: 'low' },
+      }[model];
+      emit({
+        type: 'control_response',
+        response:
+          process.env.NESVO_FIXTURE_NO_MODEL_REPORT || !applied
+            ? {
+                subtype: 'error',
+                request_id: frame.request_id,
+                error: 'Unavailable',
+              }
+            : {
+                subtype: 'success',
+                request_id: frame.request_id,
+                response: { applied, effective: { effortLevel: 'xhigh' } },
+              },
+      });
+      continue;
+    }
     assert.equal(frame.request.subtype, 'initialize');
     emit({
       type: 'control_response',
@@ -336,9 +362,10 @@ if (args.length === 1 && args[0] === '--version') {
                 value: 'opus',
                 resolvedModel: 'claude-fixture-opus',
                 displayName: 'Opus',
-                defaultEffort: 'medium',
+                defaultEffort: 'low',
               },
               { value: 'sonnet', displayName: 'Sonnet' },
+              { value: 'claude-fixture-haiku', displayName: 'Haiku 5.5' },
               {
                 value: 'haiku',
                 resolvedModel: 'claude-fixture-haiku',

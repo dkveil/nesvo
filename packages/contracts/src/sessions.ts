@@ -743,6 +743,7 @@ export const claudeStatusSchema = z.strictObject({
     z.strictObject({
       id: claudeModelSchema,
       label: z.string(),
+      aliases: z.array(claudeModelSchema).max(200).optional(),
       effortOptions: z.array(reasoningEffortOptionSchema).max(16).optional(),
       defaultEffort: reasoningEffortSchema.optional(),
     }),
@@ -819,12 +820,19 @@ export type ClaudeStatus = z.infer<typeof claudeStatusSchema>;
 export type BrowserSupport = z.infer<typeof browserSupportSchema>;
 export type CodexStatus = z.infer<typeof codexStatusSchema>;
 
+export function providerModelMatches(
+  entry: { id: string; aliases?: readonly string[] | undefined },
+  model: string,
+) {
+  return entry.id === model || entry.aliases?.includes(model) === true;
+}
+
 export function providerModelEffortOptions(
   status: ClaudeStatus | CodexStatus,
   model: string,
 ) {
   if ('efforts' in status) {
-    const entry = status.models.find(item => item.id === model);
+    const entry = status.models.find(item => providerModelMatches(item, model));
     return entry ? (entry.effortOptions ?? status.efforts) : null;
   }
   const entry = status.models.find(item => item.id === model);

@@ -1,6 +1,7 @@
 ﻿import {
   isWorkflowChildTemplate,
   providerModelEffortOptions,
+  providerModelMatches,
   type DefinitionIssue,
   type WorkflowChildSession,
 } from '@nesvo/contracts';
@@ -37,7 +38,7 @@ export async function childModelIssues(
   if (
     literalModel &&
     model !== 'default' &&
-    !catalog.models.some(entry => entry.id === model)
+    !catalog.models.some(entry => providerModelMatches(entry, model))
   )
     return [
       issue(
