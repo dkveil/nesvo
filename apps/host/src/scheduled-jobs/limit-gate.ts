@@ -10,7 +10,7 @@ const EXHAUSTED_PERCENT = 100;
 
 const ACCOUNT_WINDOWS = {
   'Claude Code': (id: string) => id === 'five_hour' || id === 'seven_day',
-  Codex: (id: string) => id.startsWith('codex:'),
+  Codex: (id: string) => id === 'codex:primary' || id === 'codex:secondary',
 } as const satisfies Record<ProviderUsage['provider'], (id: string) => boolean>;
 
 type UsageReader = Pick<ProviderUsageService, 'read'>;

@@ -618,8 +618,36 @@ if (args.length === 1 && args[0] === '--version') {
                   resetsAt: Date.parse('2030-01-07T03:04:05.000Z') / 1000,
                 },
         },
-        rateLimitsByLimitId: null,
-        ordinaryUsageAllowed: control.Codex === 'exhausted' ? false : true,
+        rateLimitsByLimitId:
+          control.Codex === 'other-group-exhausted'
+            ? {
+                codex: {
+                  limitId: 'codex',
+                  limitName: 'Codex',
+                  primary: {
+                    usedPercent: 25,
+                    windowDurationMins: 300,
+                    resetsAt: Date.parse('2030-01-02T03:04:05.000Z') / 1000,
+                  },
+                  secondary: null,
+                },
+                codex_other: {
+                  limitId: 'codex_other',
+                  limitName: 'Other model',
+                  primary: {
+                    usedPercent: 100,
+                    windowDurationMins: 300,
+                    resetsAt: Date.parse('2099-01-02T03:04:05.000Z') / 1000,
+                  },
+                  secondary: null,
+                },
+              }
+            : null,
+        ordinaryUsageAllowed:
+          control.Codex === 'exhausted' ||
+          control.Codex === 'other-group-exhausted'
+            ? false
+            : true,
       });
     } else if (method === 'experimentalFeature/list') {
       response(id, {
