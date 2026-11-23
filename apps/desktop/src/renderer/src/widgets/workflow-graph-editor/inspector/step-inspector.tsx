@@ -105,6 +105,7 @@ export function StepInspectorForm({
   beforeFields,
   usedBy,
   hostId,
+  statuses,
   directory,
   issues,
   onChange,
@@ -454,6 +455,7 @@ export function StepInspectorForm({
         {step.session && (
           <ChildFields
             step={step}
+            statuses={statuses}
             fieldId={fieldId}
             notesOf={notesOf}
             update={update}

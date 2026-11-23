@@ -1,11 +1,15 @@
+﻿import { useState } from 'react';
 import {
   isProviderSessionMode,
+  providerModelEffortOptions,
+  type Provider,
   providerSchema,
   providerSessionModes,
   type WorkflowChildPolicy,
   type WorkflowChildSession,
   type WorkflowItemSource,
 } from '@nesvo/contracts';
+import { effortLabel, type ProviderStates } from '@/entities/session';
 import type { StepDraft } from '@/entities/workflow-graph';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
@@ -16,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import type { FieldNote } from './field-notes';
@@ -45,16 +50,91 @@ const failures = {
 
 type Props = {
   step: StepDraft;
+  statuses?: ProviderStates;
   fieldId: (field: string) => string;
   notesOf: (field: string) => FieldNote[];
   update: (patch: Partial<StepDraft>) => void;
 };
 
-export function ChildFields({ step, fieldId, notesOf, update }: Props) {
+const templated = (value: string | undefined) => value?.includes('{{') ?? false;
+
+export function ChildFields({
+  step,
+  statuses,
+  fieldId,
+  notesOf,
+  update,
+}: Props) {
   const { session, policy, items } = step;
+  const [modelTemplate, setModelTemplate] = useState(false);
+  const [effortTemplate, setEffortTemplate] = useState(false);
+  const [reset, setReset] = useState('');
   if (!session) return null;
+  const modelIsTemplate = modelTemplate || templated(session.model);
+  const effortIsTemplate = effortTemplate || templated(session.effort);
+  const readyCatalog = (provider: Provider) => {
+    const { status, error } = statuses?.[provider] ?? {};
+    return !error && status?.status === 'ready' && status.modelsCheckedAt
+      ? status
+      : null;
+  };
+  const effortOptions = (
+    provider: Provider,
+    model: string,
+    template: boolean,
+  ) => {
+    if (provider === 'Codex' && model === 'default' && !template) return [];
+    const catalog = readyCatalog(provider);
+    if (!catalog) return null;
+    if (!template) return providerModelEffortOptions(catalog, model);
+    const options = catalog.models.flatMap(
+      entry => providerModelEffortOptions(catalog, entry.id) ?? [],
+    );
+    return [...new Map(options.map(option => [option.id, option])).values()];
+  };
+  const catalog = readyCatalog(session.provider);
+  const options = effortOptions(
+    session.provider,
+    session.model,
+    modelIsTemplate,
+  );
+  const modelHint = catalog
+    ? undefined
+    : statuses?.[session.provider].loading
+      ? 'Checking models on this computer…'
+      : 'Model catalog is unavailable on this computer.';
   const setSession = (patch: Partial<WorkflowChildSession>) =>
     update({ session: { ...session, ...patch } });
+  const changeSelection = (
+    provider: Provider,
+    model: string,
+    template: boolean,
+    modelReset = false,
+  ) => {
+    const supported = effortOptions(provider, model, template);
+    const effortReset =
+      !effortIsTemplate &&
+      !!session.effort &&
+      supported !== null &&
+      !supported.some(option => option.id === session.effort);
+    setReset(
+      modelReset && effortReset
+        ? 'Model and effort reset to the provider defaults.'
+        : modelReset
+          ? 'Model reset to the provider default.'
+          : effortReset
+            ? 'Effort reset to the provider default.'
+            : '',
+    );
+    setSession({
+      provider,
+      model,
+      effort: effortReset ? undefined : session.effort,
+      mode: isProviderSessionMode(provider, session.mode)
+        ? session.mode
+        : 'read-only',
+    });
+  };
   const setPolicy = (patch: Partial<WorkflowChildPolicy>) => {
     if (policy) update({ policy: { ...policy, ...patch } });
   };
@@ -90,13 +170,18 @@ export function ChildFields({ step, fieldId, notesOf, update }: Props) {
           value={session.provider}
           onValueChange={value => {
             const provider = providerSchema.parse(value);
-            setSession({
+            const nextCatalog = readyCatalog(provider);
+            const modelReset =
+              !modelIsTemplate &&
+              session.model !== 'default' &&
+              !!nextCatalog &&
+              !nextCatalog.models.some(entry => entry.id === session.model);
+            changeSelection(
               provider,
-              effort: undefined,
-              mode: isProviderSessionMode(provider, session.mode)
-                ? session.mode
-                : 'read-only',
-            });
+              modelReset ? 'default' : session.model,
+              modelIsTemplate,
+              modelReset,
+            );
           }}
         >
           <SelectTrigger size="sm" id={fieldId('child-provider')}>
@@ -130,28 +215,42 @@ export function ChildFields({ step, fieldId, notesOf, update }: Props) {
           </SelectContent>
         </Select>
       </Field>
-      <Field id={fieldId('child-model')} label="Model">
-        <Input
-          id={fieldId('child-model')}
-          size="sm"
-          value={session.model}
-          onChange={event => setSession({ model: event.target.value })}
-        />
-      </Field>
-      <Field
+      <ChildChoice
+        id={fieldId('child-model')}
+        label="Model"
+        hint={modelHint}
+        value={session.model}
+        defaultValue="default"
+        template={modelIsTemplate}
+        templateExample="{{ item.model }}"
+        options={catalog?.models ?? []}
+        onChoose={(model, template) => {
+          setModelTemplate(template);
+          changeSelection(session.provider, model, template);
+        }}
+        onEdit={model => setSession({ model })}
+      />
+      <ChildChoice
         id={fieldId('child-effort')}
         label="Effort"
-        hint="Leave empty to use the provider default."
-      >
-        <Input
-          id={fieldId('child-effort')}
-          size="sm"
-          value={session.effort ?? ''}
-          onChange={event =>
-            setSession({ effort: event.target.value || undefined })
-          }
-        />
-      </Field>
+        value={session.effort ?? ''}
+        defaultValue=""
+        template={effortIsTemplate}
+        templateExample="{{ item.effort }}"
+        options={
+          options?.map(option => ({
+            id: option.id,
+            label: effortLabel(option.id),
+          })) ?? []
+        }
+        onChoose={(effort, template) => {
+          setEffortTemplate(template);
+          setReset('');
+          setSession({ effort: effort || undefined });
+        }}
+        onEdit={effort => setSession({ effort: effort || undefined })}
+      />
+      {reset && <StatusMessage tone="info">{reset}</StatusMessage>}
       <Field
         id={fieldId('child-directory')}
         label="Folder"
@@ -331,5 +430,91 @@ export function ChildFields({ step, fieldId, notesOf, update }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+function ChildChoice({
+  id,
+  label,
+  hint,
+  value,
+  defaultValue,
+  template,
+  templateExample,
+  options,
+  onChoose,
+  onEdit,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: string;
+  defaultValue: string;
+  template: boolean;
+  templateExample: string;
+  options: { id: string; label: string }[];
+  onChoose: (value: string, template: boolean) => void;
+  onEdit: (value: string) => void;
+}) {
+  const saved =
+    !template &&
+    value !== defaultValue &&
+    !options.some(option => option.id === value);
+  const description =
+    hint ??
+    (saved ? 'The saved value is unavailable for this selection.' : undefined);
+  return (
+    <>
+      <Field id={id} label={label} hint={description}>
+        <Select
+          value={template ? 'template' : 'value:' + value}
+          onValueChange={selection =>
+            onChoose(
+              selection === 'template'
+                ? templateExample
+                : selection.slice('value:'.length),
+              selection === 'template',
+            )
+          }
+        >
+          <SelectTrigger
+            id={id}
+            size="sm"
+            className="max-w-full"
+            aria-describedby={description ? id + '-hint' : undefined}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value={'value:' + defaultValue}>
+              Provider default
+            </SelectItem>
+            {options
+              .filter(option => option.id !== defaultValue)
+              .map(option => (
+                <SelectItem key={option.id} value={'value:' + option.id}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            {saved && (
+              <SelectItem value={'value:' + value} disabled>
+                {value} (saved)
+              </SelectItem>
+            )}
+            <SelectItem value="template">Template</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+      {template && (
+        <Field id={id + '-template'} label={label + ' template'}>
+          <Input
+            id={id + '-template'}
+            value={value}
+            placeholder={templateExample}
+            onChange={event => onEdit(event.target.value)}
+          />
+        </Field>
+      )}
+    </>
   );
 }

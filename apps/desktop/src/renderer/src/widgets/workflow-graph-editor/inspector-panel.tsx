@@ -93,6 +93,11 @@ export function InspectorPanel({
 }: Props) {
   const { selection, document } = state;
   if (selection.kind === 'none') return null;
+  const inspectorStatuses = computers.some(
+    computer => computer.id === hostId && computer.status === 'connected',
+  )
+    ? statuses
+    : undefined;
   const node =
     selection.kind === 'node'
       ? document.nodes.find(item => item.id === selection.id)
@@ -176,6 +181,7 @@ export function InspectorPanel({
             mode="create"
             usedBy={[]}
             hostId={hostId}
+            statuses={inspectorStatuses}
             directory={directory}
             issues={state.draftProblems}
             onChange={state.updateDraft}
@@ -222,6 +228,7 @@ export function InspectorPanel({
             renamable={isDraftStep(node.step)}
             usedBy={usedBy(state.catalog, node.id, document.name)}
             hostId={hostId}
+            statuses={inspectorStatuses}
             directory={directory}
             issues={toInspectorIssues(state.nodeIssues.get(node.id) ?? [])}
             onChange={draft => state.updateStep(node.id, draft)}

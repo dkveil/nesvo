@@ -38,6 +38,7 @@ export type StepInspectorProps = {
   beforeFields?: ReactNode;
   usedBy: string[];
   hostId: string;
+  statuses?: ProviderStates;
   directory: string;
   issues: InspectorIssue[];
   onChange: (step: StepDraft) => void;

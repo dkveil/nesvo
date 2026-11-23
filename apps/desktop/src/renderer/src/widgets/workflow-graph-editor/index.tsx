@@ -2,6 +2,7 @@ import '@xyflow/react/dist/base.css';
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -110,6 +111,22 @@ export default function WorkflowGraphEditor({
   assistantAdded = [],
   dock,
 }: Props) {
+  const refreshModels = useEffectEvent(() => {
+    onRefreshProvider('Claude Code');
+    onRefreshProvider('Codex');
+  });
+  const catalogConnected = computers.some(
+    computer =>
+      computer.id === hostId &&
+      computer.status === 'connected' &&
+      computer.capabilities.includes('provider-model-catalog'),
+  );
+  useEffect(() => {
+    if (!catalogConnected) return;
+    refreshModels();
+    const timer = window.setInterval(refreshModels, 60_000);
+    return () => window.clearInterval(timer);
+  }, [catalogConnected, hostId]);
   const state = useEditorState({
     hostId,
     directory,
