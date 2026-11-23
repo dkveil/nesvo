@@ -1,4 +1,5 @@
 import {
+  automationAuthorityValueSchema,
   compareGroupOrder,
   scheduledJobDefinitionSchema,
   saveScheduledJobSchema,
@@ -433,6 +434,114 @@ export function automationConfiguration(
             );
           else if (current)
             service.delete({ id, expectedRevision: current.revision });
+        },
+      };
+    },
+  };
+}
+
+const definitionOf = (job: object) =>
+  scheduledJobDefinitionSchema.parse(
+    Object.fromEntries(
+      Object.keys(scheduledJobDefinitionSchema.shape).map(key => [
+        key,
+        job[key as keyof typeof job],
+      ]),
+    ),
+  );
+
+export function automationAuthorityConfiguration(
+  service: ScheduledJobService,
+  store: ScheduledJobStore,
+): ConfigurationWriter {
+  return {
+    kind: 'database',
+    open: (target: ConfigurationTarget) => {
+      if (target.area !== 'automation-authority' || !('id' in target))
+        return invalid('Choose an automation.');
+      const id = target.id;
+      const current = store.get(id);
+      if (!current)
+        throw new ConfigurationRefusal(
+          'unavailable',
+          'Create the automation before changing its access.',
+        );
+      const revision = store.configurationRevision(id);
+      const approval = service.approvalOf(current);
+      const value: ConfigurationValue = {
+        kind: 'automation-authority',
+        value: {
+          mode: current.mode,
+          workspace: current.workspace,
+          rules: current.rules,
+          permissions: current.permissions,
+          approved: approval?.state !== 'withheld',
+        },
+      };
+      return {
+        read: () => ({
+          value,
+          version: revisionOf(revision),
+          identity: id,
+          label: current.name,
+          dependencies: approval?.hash ?? '',
+        }),
+        prepare: ({ draft }, before) => {
+          if (draft?.kind !== 'automation-authority')
+            return invalid('Choose the access settings of the automation.');
+          const parsed = automationAuthorityValueSchema.parse(draft.value);
+          if (!parsed.approved)
+            return invalid(
+              'Approval is given when the owner confirms this change. Send approved: true.',
+            );
+          if (store.hasActiveRun(id))
+            throw new ConfigurationRefusal(
+              'busy',
+              'Wait for the current automation run to finish.',
+            );
+          const { approved: _approved, ...access } = parsed;
+          const checked = saveScheduledJobSchema.safeParse({
+            ...definitionOf(current),
+            ...access,
+            id,
+            expectedRevision: current.revision,
+          });
+          if (!checked.success)
+            return invalid(checked.error.issues[0]!.message);
+          return {
+            classification: 'authority',
+            after: {
+              ...before,
+              value: draft,
+              version: revisionOf(revision + 1),
+            },
+          };
+        },
+        write: ({ to }) => {
+          if (to.value?.kind !== 'automation-authority')
+            return invalid('Choose the access settings of the automation.');
+          const { approved: _approved, ...access } = to.value.value;
+          const unchanged =
+            isDeepStrictEqual(access.rules, current.rules) &&
+            isDeepStrictEqual(access.permissions, current.permissions) &&
+            access.mode === current.mode &&
+            access.workspace === current.workspace;
+          if (unchanged && approval)
+            service.approve({
+              action: 'approve',
+              id,
+              expectedRevision: current.revision,
+              hash: approval.hash,
+            });
+          else
+            service.save(
+              saveScheduledJobSchema.parse({
+                ...definitionOf(current),
+                ...access,
+                id,
+                expectedRevision: current.revision,
+              }),
+            );
         },
       };
     },

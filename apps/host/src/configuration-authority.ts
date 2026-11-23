@@ -98,6 +98,21 @@ export function authorityConfiguration(
                 'invalid-request',
                 'Choose a name without credential-like text.',
               );
+            if (value.kind === 'full-access')
+              throw new ConfigurationRefusal(
+                'invalid-request',
+                'Choose an action for this setting.',
+              );
+            if (
+              value.kind === 'claude-allow-rule' &&
+              (value.scope === 'automation') !== !!operation.automation
+            )
+              throw new ConfigurationRefusal(
+                'invalid-request',
+                operation.automation
+                  ? 'Use the automation scope for a call made by an automation run.'
+                  : 'Use the session or project scope for this call.',
+              );
             const ownerEffect =
               value.kind === 'claude-allow-rule'
                 ? {
@@ -309,36 +324,42 @@ function authorityOperation(
 ) {
   if (target.subject === 'claude-allow-rule') {
     const matches = sessions.list().flatMap(session => {
-      if (
-        session.provider !== 'Claude Code' ||
-        !session.runId ||
-        !supportsModeProposal(session, directory)
-      )
-        return [];
       const approval = session.pendingApprovals.find(
         item => item.id === target.id,
       );
-      return approval?.allowPattern && approval.fingerprint
-        ? [
-            {
-              sessionId: session.id,
-              runId: session.runId,
-              requestId: approval.id,
-              fingerprint: approval.fingerprint,
-            },
-          ]
-        : [];
+      if (
+        !session.runId ||
+        !approval?.fingerprint ||
+        (approval.automation
+          ? !approval.automation.rule && !approval.automation.settings.length
+          : session.provider !== 'Claude Code' ||
+            !approval.allowPattern ||
+            !supportsModeProposal(session, directory))
+      )
+        return [];
+      return [
+        {
+          automation: !!approval.automation,
+          approval: {
+            sessionId: session.id,
+            runId: session.runId,
+            requestId: approval.id,
+            fingerprint: approval.fingerprint,
+          },
+        },
+      ];
     });
     if (matches.length !== 1)
       throw new ConfigurationRefusal(
         'unavailable',
         'Choose a pending Claude operation with a supported allow rule.',
       );
-    const approval = matches[0]!;
+    const { approval, automation } = matches[0]!;
     return {
-      label: 'Claude allow rule',
+      label: automation ? 'Automation allow rule' : 'Claude allow rule',
       dependencies: approval.fingerprint,
       approval,
+      automation,
     };
   }
   if (
@@ -357,5 +378,7 @@ function authorityOperation(
           ? 'Phone access'
           : 'Computers',
     dependencies: computerId,
+    approval: undefined,
+    automation: false,
   };
 }

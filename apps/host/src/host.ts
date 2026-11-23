@@ -124,6 +124,7 @@ import {
   supportsModeProposal,
 } from './configuration-authority';
 import {
+  automationAuthorityConfiguration,
   automationConfiguration,
   budgetConfiguration,
   groupConfiguration,
@@ -1655,12 +1656,17 @@ export const serveHost = ({
         watchers.configuration(probes.controller.signal),
       );
       configuration.register('external-wake', externalWake.configuration());
+      configuration.register(
+        'automation-authority',
+        automationAuthorityConfiguration(scheduledJobs, scheduledJobStore),
+      );
       const recordAreas = [
         'session-groups',
         'budgets',
         'automations',
         'watchers',
         'external-wake',
+        'automation-authority',
       ] as const;
       const authorityAreas = workLaptopMode
         ? []
@@ -2011,6 +2017,18 @@ export const serveHost = ({
                   { area, subject: 'computers', id: computerId },
                 );
               for (const session of sessions.list()) {
+                if (session.runId)
+                  for (const approval of session.pendingApprovals)
+                    if (
+                      approval.fingerprint &&
+                      (approval.automation?.rule ||
+                        approval.automation?.settings.length)
+                    )
+                      targets.push({
+                        area,
+                        subject: 'claude-allow-rule',
+                        id: approval.id,
+                      });
                 if (!supportsModeProposal(session, directory)) continue;
                 targets.push({ area, subject: 'session-mode', id: session.id });
                 if (session.provider !== 'Claude Code' || !session.runId)
@@ -2044,7 +2062,7 @@ export const serveHost = ({
               return housekeeping.list().groups.map(({ id }) => ({ area, id }));
             if (area === 'budgets')
               return costs.budgets().map(({ id }) => ({ area, id }));
-            if (area === 'automations')
+            if (area === 'automations' || area === 'automation-authority')
               return scheduledJobs.list().map(({ id }) => ({ area, id }));
             if (area === 'watchers')
               return watchers.ids().map(id => ({ area, id }));

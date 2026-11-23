@@ -4,7 +4,14 @@ import { colorSchemeSchema, interfaceZoomSchema } from './appearance';
 import { providerSchema, sessionModeSchema } from './sessions';
 import { ruleEntrySchema } from './rule-entries';
 import { createCostBudgetSchema } from './costs';
-import { scheduledJobDefinitionSchema } from './scheduled-jobs';
+import {
+  scheduledJobDefinitionSchema,
+  scheduledJobLimits,
+  scheduledJobModeSchema,
+  scheduledJobPermissionsSchema,
+  scheduledJobRuleSchema,
+  scheduledJobWorkspaceSchema,
+} from './scheduled-jobs';
 import { moveSessionGroupSchema, sessionGroupSchema } from './session-groups';
 import { allowScopeSchema } from './claude-autonomy';
 import { setupProfileRecipeSchema } from './setup-profile';
@@ -47,7 +54,15 @@ export const configurationRecordAreas = [
   'automations',
   'watchers',
   'external-wake',
+  'automation-authority',
 ] as const;
+export const automationAuthorityValueSchema = z.strictObject({
+  mode: scheduledJobModeSchema,
+  workspace: scheduledJobWorkspaceSchema,
+  rules: z.array(scheduledJobRuleSchema).max(scheduledJobLimits.rules),
+  permissions: scheduledJobPermissionsSchema,
+  approved: z.boolean(),
+});
 export const configurationRecordAreaSchema = z.enum(configurationRecordAreas);
 export const configurationAreaSchema = z.enum([
   'settings',
@@ -257,6 +272,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
     value: z.strictObject({ writeCapable: z.boolean() }),
   }),
   z.strictObject({
+    kind: z.literal('automation-authority'),
+    value: automationAuthorityValueSchema,
+  }),
+  z.strictObject({
     kind: z.literal('entry'),
     value: ruleEntrySchema.omit({ id: true, type: true, provenance: true }),
   }),
@@ -380,7 +399,9 @@ export const configurationMutationSchema = z
     )
       issue('draft', 'The authority proposal does not match its subject.');
     if (
-      ('key' in target || target.area === 'authority') &&
+      ('key' in target ||
+        target.area === 'authority' ||
+        target.area === 'automation-authority') &&
       input.operation !== 'update'
     )
       issue('operation', 'This setting supports updates.');

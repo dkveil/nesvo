@@ -462,7 +462,9 @@ export class ConfigurationChanges {
       const withheld = configurationText(text) !== normalized;
       const operations: ConfigurationMutation['operation'][] = withheld
         ? []
-        : 'key' in target || target.area === 'authority'
+        : 'key' in target ||
+            target.area === 'authority' ||
+            target.area === 'automation-authority'
           ? ['update']
           : value === null
             ? ['create']
@@ -753,7 +755,7 @@ export class ConfigurationChanges {
             'review-required',
             'Review this proposal again after its device grant changed.',
           );
-        if (target.area === 'authority')
+        if (target.area === 'authority' && target.subject === 'session-mode')
           this.confirmMode(target, record.before, record.after, input);
         else
           this.confirmAuthority(
@@ -864,7 +866,7 @@ export class ConfigurationChanges {
                 ? `Undo applies directly only with ${hintText(principal.hint(target, classification))}. Undo it in Change history in Nesvo otherwise.`
                 : 'Undo this change in Change history in Nesvo.',
             );
-        } else if (target.area === 'authority')
+        } else if (target.area === 'authority' && target.subject === 'session-mode')
           this.confirmMode(target, before, after, input);
         else this.confirmAuthority(classification, input.confirmAuthority);
         const undone = this.transition(

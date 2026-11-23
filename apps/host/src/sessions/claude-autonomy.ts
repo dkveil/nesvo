@@ -28,6 +28,7 @@ const storedRuleSchema = z.strictObject({
 });
 const settingsSchema = z.strictObject({
   epoch: z.uuid().nullable().default(null),
+  toggles: z.number().int().nonnegative().default(0),
   entries: z.array(storedRuleSchema).max(maxRules).default([]),
 });
 type Settings = z.infer<typeof settingsSchema>;
@@ -85,7 +86,9 @@ export class ClaudeAutonomyStore {
 
   setEnabled(enabled: boolean) {
     const settings = this.settings();
-    settings.epoch = enabled ? (settings.epoch ?? randomUUID()) : null;
+    if (enabled === (settings.epoch !== null)) return;
+    settings.epoch = enabled ? randomUUID() : null;
+    settings.toggles++;
     this.write(settingsKey, settings);
   }
 

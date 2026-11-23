@@ -3893,19 +3893,7 @@ export class SessionService {
       };
     }
     if (input.action === 'set-full-access') {
-      autonomy.setEnabled(input.enabled);
-      if (!input.enabled) {
-        for (const active of this.active.values()) {
-          if (
-            active.session.mode === 'full-access' &&
-            active.session.status === 'running'
-          )
-            this.stop({
-              sessionId: active.session.id,
-              runId: active.session.runId!,
-            });
-        }
-      }
+      this.setFullAccess(input.enabled);
     } else if (input.action === 'remove-rule') {
       autonomy.remove(input.id);
     } else if (input.action === 'confirm-full-access') {
@@ -3966,6 +3954,21 @@ export class SessionService {
         );
     }
     return autonomy.get();
+  }
+
+  setFullAccess(enabled: boolean): void {
+    this.options.autonomy!.setEnabled(enabled);
+    if (enabled) return;
+    for (const active of this.active.values()) {
+      if (
+        active.session.mode === 'full-access' &&
+        active.session.status === 'running'
+      )
+        this.stop({
+          sessionId: active.session.id,
+          runId: active.session.runId!,
+        });
+    }
   }
 
   private requireFullAccess(session: Session) {
