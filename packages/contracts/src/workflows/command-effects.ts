@@ -137,12 +137,39 @@ const GIT_VALUE_OPTIONS = [
 ];
 const GH_API_METHOD = /^(?:-X|--method)(?:=(.*))?$/;
 const GH_API_BODY = /^(?:-f|-F|--field|--raw-field|--input)(?:=|$)/;
-const EXECUTING_OPTION =
-  /^(?:-O|--open-files-in-pager|--ext-diff|--textconv|--output|--exec|--upload-pack)(?:=|$)/;
+const EXECUTING_OPTIONS = [
+  '--open-files-in-pager',
+  '--ext-diff',
+  '--textconv',
+  '--output',
+  '--exec',
+  '--upload-pack',
+];
+const BARE_READ_ENTRIES = ['remote -v', 'branch --show-current'];
+const EXE_SUFFIX = /[.]exe$/;
+const SHORT_PAGER_OPTION = /^-[A-Za-z]*O/;
 const SEVERITY: readonly CommandEffect[] = ['read', 'local', 'remote'];
 
 export const commandName = (word: string) =>
   /[\\/]/.test(word) ? word : word.toLowerCase().replace(/\.exe$/, '');
+
+const tableName = (word: string) =>
+  word
+    .slice(
+      Math.max(
+        word.lastIndexOf('/'),
+        word.lastIndexOf(String.fromCharCode(92)),
+      ) + 1,
+    )
+    .toLowerCase()
+    .replace(EXE_SUFFIX, '');
+
+const runsProgram = (argument: string) =>
+  argument.startsWith('--')
+    ? EXECUTING_OPTIONS.some(option =>
+        option.startsWith(argument.split('=')[0]!),
+      )
+    : SHORT_PAGER_OPTION.test(argument);
 
 const withoutGitOptions = (args: readonly string[]) => {
   let index = 0;
@@ -155,7 +182,11 @@ const subcommandArgs = (name: string, argv: readonly string[]) =>
   name === 'git' ? withoutGitOptions(argv.slice(1)) : argv.slice(1);
 
 const longestMatch = (table: Subcommands, args: readonly string[]) => {
-  let found: { effect: CommandEffect; length: number } | null = null;
+  let found: {
+    effect: CommandEffect;
+    length: number;
+    entry: string;
+  } | null = null;
   for (const effect of COMMAND_EFFECTS)
     for (const entry of table[effect]) {
       const entryWords = entry.split(' ');
@@ -163,7 +194,7 @@ const longestMatch = (table: Subcommands, args: readonly string[]) => {
         entryWords.length > (found?.length ?? 0) &&
         entryWords.every((word, index) => args[index] === word)
       )
-        found = { effect, length: entryWords.length };
+        found = { effect, length: entryWords.length, entry };
     }
   return found;
 };
@@ -186,22 +217,26 @@ function ghApiEffect(args: readonly string[]): CommandEffect {
 }
 
 export function classifyCommand(argv: readonly string[]): CommandClass {
-  const name = commandName(argv[0] ?? '');
+  const name = tableName(argv[0] ?? '');
   if (SHELL_COMMANDS.includes(name)) return 'shell';
   if (TRANSFER_COMMANDS.includes(name)) return 'remote';
   const table = TABLES[name];
   if (!table) return 'unclassified';
   const args = subcommandArgs(name, argv);
   if (name === 'gh' && args[0] === 'api') return ghApiEffect(args.slice(1));
-  const effect = longestMatch(table, args)?.effect ?? 'unclassified';
-  return effect === 'read' &&
-    args.some(argument => EXECUTING_OPTION.test(argument))
+  const matched = longestMatch(table, args);
+  if (matched?.effect !== 'read') return matched?.effect ?? 'unclassified';
+  const rest = args.slice(matched.length);
+  const optionEntry = matched.entry.split(' ').some(word => word[0] === '-');
+  return args.some(runsProgram) ||
+    (BARE_READ_ENTRIES.includes(matched.entry) && rest.length > 0) ||
+    (optionEntry && rest.some(argument => argument[0] === '-'))
     ? 'local'
-    : effect;
+    : 'read';
 }
 
 export function classifyCommandPrefix(prefix: readonly string[]): CommandClass {
-  const name = commandName(prefix[0] ?? '');
+  const name = tableName(prefix[0] ?? '');
   if (SHELL_COMMANDS.includes(name)) return 'shell';
   if (TRANSFER_COMMANDS.includes(name)) return 'remote';
   const table = TABLES[name];
@@ -228,7 +263,7 @@ export function classifyCommandPrefix(prefix: readonly string[]): CommandClass {
 }
 
 const tableCommand =
-  /\b(git|gh|curl|wget)\b((?:[^;&|\r\n)`'"]|'[^'\r\n]*'|"[^"\r\n]*")*)/g;
+  /\b(git|gh|curl|wget)(?:\.exe)?\b((?:[^;&|\r\n)`'"]|'[^'\r\n]*'|"[^"\r\n]*")*)/gi;
 const scriptWords = (text: string) =>
   [...text.matchAll(/'([^']*)'|"([^"]*)"|([^\s'"]+)/g)].map(
     match => match[1] ?? match[2] ?? match[3]!,
