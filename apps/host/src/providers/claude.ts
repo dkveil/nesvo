@@ -123,7 +123,7 @@ export type ClaudeResult = {
   interruption?: 'provider-disconnected';
   processClosureConfirmed?: true;
   usage?: TurnUsage;
-  limit?: { resetsAt: string | null };
+  limit?: { resetsAt: string | null; windowId: string | null };
   structured?: unknown;
   modeUnavailable?: true;
   effortUnavailable?: true;
@@ -2101,6 +2101,7 @@ export function startClaude(options: {
       let providerCategory: unknown;
       let rateLimitFailure: string | null = null;
       let rateLimitResetsAt: string | null = null;
+      let rateLimitWindowId: string | null = null;
       const fail = (message: string) => {
         failure ??= safeMessage(message);
         void running.stop();
@@ -2968,6 +2969,10 @@ export function startClaude(options: {
               date.getUTCFullYear() <= 9999
                 ? date.toISOString()
                 : null;
+            rateLimitWindowId =
+              typeof info.rateLimitType === 'string' && info.rateLimitType
+                ? info.rateLimitType
+                : null;
             rateLimitFailure = rateLimitResetsAt
               ? `Claude usage limit reached. Resets at ${rateLimitResetsAt}.`
               : 'Claude usage limit reached. Check Claude Code for the reset time.';
@@ -3069,7 +3074,12 @@ export function startClaude(options: {
             rateLimitFailure ? { resetsAt: rateLimitResetsAt } : undefined,
           ),
           ...(rateLimitFailure
-            ? { limit: { resetsAt: rateLimitResetsAt } }
+            ? {
+                limit: {
+                  resetsAt: rateLimitResetsAt,
+                  windowId: rateLimitWindowId,
+                },
+              }
             : {}),
         };
       if (!stopped && resultSeen && successful && askedQuestion)

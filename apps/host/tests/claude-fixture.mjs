@@ -1963,13 +1963,15 @@ if (args.length === 1 && args[0] === '--version') {
   } else if (
     command === 'fixture:limit' ||
     command === 'fixture:rate-limit' ||
-    command === 'fixture:short-limit'
+    command === 'fixture:short-limit' ||
+    command === 'fixture:limit-opus'
   ) {
     emit({
       type: 'rate_limit_event',
       rate_limit_info: {
         status: 'rejected',
-        rateLimitType: 'five_hour',
+        rateLimitType:
+          command === 'fixture:limit-opus' ? 'seven_day_opus' : 'five_hour',
         resetsAt:
           (command === 'fixture:short-limit'
             ? Date.now() + 2500

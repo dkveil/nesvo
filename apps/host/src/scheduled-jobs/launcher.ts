@@ -26,7 +26,7 @@ import {
   isRepositoryRoot,
 } from '../workspace/isolation';
 import { type ProviderUsageService } from '../providers/usage-service';
-import { ProviderLimitGate } from './limit-gate';
+import { holdsProvider, ProviderLimitGate } from './limit-gate';
 import { prepareCiHead, type RedCiHead } from './red-ci';
 import { automationContext } from './reports';
 import type { AutomationAccess } from './authority';
@@ -723,7 +723,10 @@ export class SessionLauncher implements ScheduledJobLauncher {
       .then(
         outcome => {
           const result = toRunOutcome(outcome, timedOut);
-          if (result.resetAt)
+          if (
+            result.resetAt &&
+            holdsProvider(scheduledJob.provider, outcome.limit?.windowId ?? null)
+          )
             this.limits.remember(scheduledJob.provider, result.resetAt);
           if (
             scheduledJob.promptSkill &&

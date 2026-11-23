@@ -19817,6 +19817,39 @@ test(
     );
 
     await t.test(
+      'a model-scoped rejection during a run does not hold a job on another model',
+      async () => {
+        const gate = await limitGate({});
+        try {
+          const rejected = await finishedRun(
+            runNow(
+              save('Opus digest', {
+                prompt: 'fixture:limit-opus',
+                model: 'opus',
+              }),
+            ),
+          );
+          assert.deepEqual(
+            [
+              rejected.status,
+              rejected.reason,
+              rejected.reviewId,
+              rejected.resetAt,
+            ],
+            ['unavailable', 'limit', null, '2099-01-02T03:04:05.000Z'],
+          );
+          const next = await finishedRun(
+            runNow(save('Sonnet digest', { model: 'sonnet' })),
+          );
+          assert.equal(next.status, 'completed', JSON.stringify(next));
+          assert.deepEqual(gate.reads, ['Claude Code', 'Claude Code']);
+        } finally {
+          gate.restore();
+        }
+      },
+    );
+
+    await t.test(
       'a reset time that already passed or is reached later does not hold a run',
       async () => {
         const past = await limitGate({ 'Claude Code': 'exhausted-past' });

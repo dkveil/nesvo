@@ -9,9 +9,16 @@ export const USAGE_PROVIDERS = {
 const EXHAUSTED_PERCENT = 100;
 
 const ACCOUNT_WINDOWS = {
-  'Claude Code': (id: string) => id === 'five_hour' || id === 'seven_day',
+  'Claude Code': (id: string) =>
+    id === 'five_hour' || id === 'seven_day' || id === 'overage',
   Codex: (id: string) => id === 'codex:primary' || id === 'codex:secondary',
 } as const satisfies Record<ProviderUsage['provider'], (id: string) => boolean>;
+
+export const holdsProvider = (
+  provider: ScheduledJob['provider'],
+  windowId: string | null,
+): boolean =>
+  windowId === null || ACCOUNT_WINDOWS[USAGE_PROVIDERS[provider]](windowId);
 
 type UsageReader = Pick<ProviderUsageService, 'read'>;
 

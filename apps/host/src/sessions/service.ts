@@ -669,7 +669,7 @@ export type RunOutcome = {
   error: string | null;
   interruption: SessionInterruption['reason'] | null;
   reviewId: string | null;
-  limit: { resetsAt: string | null } | null;
+  limit: { resetsAt: string | null; windowId: string | null } | null;
   usage: TurnUsage | null;
   structured: unknown;
   text?: string;
@@ -710,7 +710,10 @@ export class SessionService {
   private readonly active = new Map<string, ActiveRun>();
   private readonly waiters = new Map<string, (result: WorkerResult) => void>();
   private readonly unsaved = new Map<string, Session>();
-  private readonly limits = new Map<string, { resetsAt: string | null }>();
+  private readonly limits = new Map<
+    string,
+    { resetsAt: string | null; windowId: string | null }
+  >();
   private readonly structuredOutputs = new Map<string, unknown>();
   private readonly pendingCreates = new Map<string, Promise<Session>>();
   private readonly acceptingWorkers = new Set<string>();
@@ -1961,7 +1964,7 @@ export class SessionService {
 
   private rememberLimit(
     runId: string,
-    limit: { resetsAt: string | null },
+    limit: { resetsAt: string | null; windowId: string | null },
   ): void {
     this.limits.set(runId, limit);
     if (this.limits.size > MAX_REMEMBERED_LIMITS)
