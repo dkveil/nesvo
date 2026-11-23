@@ -8,6 +8,7 @@ import { SessionError } from './sessions/service';
 import {
   configurationHash,
   ConfigurationRefusal,
+  PreEffectRefusal,
   type ConfigurationSlot,
   type ConfigurationWriter,
 } from './workflows/configuration-changes';
@@ -87,7 +88,6 @@ export function operationsConfiguration(
       return input as Input<typeof key>;
     };
     return {
-      refusesBeforeEffect: true,
       undoRefusal: domain.undo,
       read: () => before,
       prepare({ draft }, current, restore) {
@@ -106,11 +106,15 @@ export function operationsConfiguration(
         };
       },
       async write({ to }) {
+        let input: Input<typeof key>;
         try {
-          await domain.run(operation(to.value), signal);
+          input = operation(to.value);
         } catch (error) {
-          refusal(error);
+          if (error instanceof ConfigurationRefusal)
+            throw new PreEffectRefusal(error.code, error.message);
+          throw error;
         }
+        await domain.run(input, signal);
       },
     };
   };

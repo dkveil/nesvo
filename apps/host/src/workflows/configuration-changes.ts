@@ -52,7 +52,6 @@ export type ConfigurationSlot<Effect> = {
   ) => Promise<void>;
   write: (intent: ConfigurationIntent, authorize: () => void) => Effect;
   settle?: (intent: ConfigurationIntent) => void;
-  refusesBeforeEffect?: true;
   undoRefusal?: string;
 };
 
@@ -175,6 +174,8 @@ export class ConfigurationRefusal extends Error {
 function hintText(hint: ConfigurationGrantHint) {
   return `an apply grant${hint.direct ? ' with direct apply' : ''} for the ${hint.area} area`;
 }
+
+export class PreEffectRefusal extends ConfigurationRefusal {}
 
 export const absentConfigurationVersion = { type: 'absent' } as const;
 
@@ -1145,10 +1146,7 @@ export class ConfigurationChanges {
             try {
               await slot.write(intent, authorize);
             } catch (error) {
-              if (
-                slot.refusesBeforeEffect &&
-                error instanceof ConfigurationRefusal
-              ) {
+              if (error instanceof PreEffectRefusal) {
                 this.store.discardIntent(intent.record.change.id);
                 throw error;
               }
