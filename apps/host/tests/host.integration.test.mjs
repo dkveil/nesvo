@@ -38693,6 +38693,40 @@ test(
     assert.equal(released.decidedVia, null);
     assert.equal(released.note, 'Admitted by the launch policy.');
     await wait(() => gate(byAny[0].result.runId));
+    const codex = await host.request('create-session', {
+      provider: 'Codex',
+      directory: project,
+      title: 'Codex wave coordinator',
+      model: 'fixture-codex',
+    });
+    assert.equal(codex.type, 'session', JSON.stringify(codex));
+    const [codexLaunch] = await controlTurn(host, codex.session.id, [
+      start('Codex stage'),
+    ]);
+    assert.equal(codexLaunch.success, true, JSON.stringify(codexLaunch));
+    assert.equal(codexLaunch.result.status, 'started');
+    const codexAuthor = (await host.request('list-sessions')).sessions.find(
+      session => session.id === codexLaunch.result.sessionId,
+    );
+    assert.equal(codexAuthor.provider, 'Codex');
+    assert.equal(codexAuthor.parentId, codex.session.id);
+    await wait(() => gate(codexLaunch.result.runId));
+    const [codexEvents, codexRefusal] = await controlTurn(
+      host,
+      codex.session.id,
+      [
+        { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 10 } },
+        {
+          tool: 'session_send',
+          arguments: { sessionId: codexAuthor.id, text: 'Pass the gate.' },
+        },
+      ],
+    );
+    assert.deepEqual(
+      codexEvents.result.events.map(event => [event.type, event.sessionId]),
+      [['workflow-gate', codexAuthor.id]],
+    );
+    assert.equal(codexRefusal.result.code, 'human-only');
     const last = await controlTurn(host, coordinator.id, [
       { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 5 } },
     ]);
