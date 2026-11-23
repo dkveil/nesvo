@@ -4633,7 +4633,7 @@ export class SessionService {
       this.active.get(sessionId)?.session ??
       this.unsaved.get(sessionId) ??
       this.store.get(sessionId);
-    if (!session?.workflowRunId) return;
+    if (!session?.parentId) return;
     session.agentStep = agentStep;
     this.publish(session);
   }

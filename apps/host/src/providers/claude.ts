@@ -1843,8 +1843,9 @@ export function startClaude(options: {
             ...(webFetch ? ['WebFetch'] : []),
             ...(commandTurn ? ['Bash'] : []),
           ].join(',');
-      const askRules =
-        !readOnly && canAsk
+      const askRules = commandTurn
+        ? ['Bash']
+        : !readOnly && canAsk
           ? [
               ...new Set([
                 ...(gate?.askRules ?? []),

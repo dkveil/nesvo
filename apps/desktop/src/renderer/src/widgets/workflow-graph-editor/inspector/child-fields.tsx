@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Switch } from '@/shared/ui/switch';
+import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Textarea } from '@/shared/ui/textarea';
 import { Hint } from '@/shared/ui/tooltip';
 import type { FieldNote } from './field-notes';
@@ -65,6 +65,9 @@ type Props = {
   notesOf: (field: string) => FieldNote[];
   update: (patch: Partial<StepDraft>) => void;
 };
+
+const CHILD_OPTIONS = ['worktree', 'browser', 'session_control'] as const;
+type ChildOption = (typeof CHILD_OPTIONS)[number];
 
 const templated = (value: string | undefined) => value?.includes('{{') ?? false;
 
@@ -280,41 +283,31 @@ export function ChildFields({
         />
       </Field>
       <Field
-        id={fieldId('child-worktree')}
-        label="Create a worktree"
-        layout="switch"
+        id={fieldId('child-options')}
+        label="Session options"
+        hint="Browser needs a step and workflow from your own workflows folder. Session control lets the child start workers, sessions and workflows within this computer’s limits."
+        as="span"
       >
-        <Switch
-          id={fieldId('child-worktree')}
-          checked={session.worktree ?? false}
-          onCheckedChange={worktree => setSession({ worktree })}
-        />
-      </Field>
-      <Field
-        id={fieldId('child-browser')}
-        label="Use the browser"
-        hint="Needs a step and workflow from your own workflows folder and browser support on this computer."
-        layout="switch"
-      >
-        <Switch
-          id={fieldId('child-browser')}
-          checked={session.browser ?? false}
-          onCheckedChange={browser =>
-            setSession({ browser: browser || undefined })
-          }
-        />
-      </Field>
-      <Field
-        id={fieldId('child-session-control')}
-        label="Session control"
-        hint="Lets the child start workers, sessions and workflows within this computer's Session control limits."
-        layout="switch"
-      >
-        <Switch
-          id={fieldId('child-session-control')}
-          checked={session.session_control ?? false}
-          onCheckedChange={enabled =>
-            setSession({ session_control: enabled || undefined })
+        <SegmentedControl<ChildOption>
+          mode="multiple"
+          label="Session options"
+          size="sm"
+          fullWidth
+          value={CHILD_OPTIONS.filter(option => session[option])}
+          options={[
+            { value: 'worktree', label: 'Worktree' },
+            { value: 'browser', label: 'Browser' },
+            { value: 'session_control', label: 'Session control' },
+          ]}
+          onChange={selected =>
+            setSession(
+              Object.fromEntries(
+                CHILD_OPTIONS.map(option => [
+                  option,
+                  selected.includes(option) || undefined,
+                ]),
+              ),
+            )
           }
         />
       </Field>
@@ -475,7 +468,7 @@ export function ChildFields({
   );
 }
 
-function ChildChoice({
+export function ChildChoice({
   id,
   label,
   hint,

@@ -20,6 +20,7 @@ import {
 } from '@/features/new-thread/reasoning-effort';
 import { resolveGate } from '@/features/new-thread/workflow-choice';
 import { Button } from '@/shared/ui/button';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import {
@@ -265,13 +266,17 @@ export function RunPopover({
           />
         </Field>
         {reviewFlags.length > 0 && (
-          <div className="space-y-1" aria-label="Review flags">
+          <Disclosure
+            title="Review flags"
+            triggerLabel="Review flags"
+            triggerTone="muted"
+            meta={reviewFlags.length}
+            contentClassName="space-y-1.5 px-2"
+          >
             {reviewFlags.map(flag => (
-              <StatusMessage key={flag} tone="warning">
-                {flag}
-              </StatusMessage>
+              <p key={flag}>{flag}</p>
             ))}
-          </div>
+          </Disclosure>
         )}
         {(reason || failure) && (
           <StatusMessage tone={failure ? 'error' : 'info'}>

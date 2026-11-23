@@ -12,7 +12,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { phaseLabels, phaseOrder } from '@/entities/workflow';
 import { stepDefinitionOf, type StepDraft } from '@/entities/workflow-graph';
-import { StatusMessage } from '@/shared/ui/status-message';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import {
@@ -469,6 +469,7 @@ export function StepInspectorForm({
           <AgentFields
             key={baseline}
             step={step}
+            statuses={statuses}
             fieldId={fieldId}
             notesOf={notesOf}
             update={update}
@@ -816,13 +817,17 @@ export function StepInspectorForm({
           </Field>
         )}
         {reviewFlags.length > 0 && (
-          <div className="space-y-1" aria-label="Review flags">
+          <Disclosure
+            title="Review flags"
+            triggerLabel="Review flags"
+            triggerTone="muted"
+            meta={reviewFlags.length}
+            contentClassName="space-y-1.5 px-2"
+          >
             {reviewFlags.map(flag => (
-              <StatusMessage key={flag.message} tone="warning">
-                {flag.message}
-              </StatusMessage>
+              <p key={flag.message}>{flag.message}</p>
             ))}
-          </div>
+          </Disclosure>
         )}
         {formNotes.length > 0 && (
           <div role="alert">
