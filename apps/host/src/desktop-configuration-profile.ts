@@ -19,6 +19,8 @@ const fields = {
   'keep-running': 'keepRunning',
   notifications: 'notifications',
   'new-session': 'newSession',
+  'interface-size': 'interfaceZoom',
+  'automatic-updates': 'automaticUpdates',
 } as const;
 type Key = keyof typeof fields;
 const metadataKey = (field: keyof ConfigurationProfile) =>
@@ -76,6 +78,10 @@ export class DesktopConfigurationProfile {
         return { kind: 'enabled', value: profile.keepRunning };
       if (key === 'notifications' && profile.notifications !== undefined)
         return { kind: 'enabled', value: profile.notifications };
+      if (key === 'interface-size' && profile.interfaceZoom !== undefined)
+        return { kind: 'interface-size', value: profile.interfaceZoom };
+      if (key === 'automatic-updates' && profile.automaticUpdates !== undefined)
+        return { kind: 'enabled', value: profile.automaticUpdates };
       throw new ConfigurationRefusal(
         'unavailable',
         'Open the Local desktop to import this preference.',
@@ -103,7 +109,12 @@ export class DesktopConfigurationProfile {
         );
       },
       (before, after) => {
-        if (key === 'color-scheme' || key === 'notifications') return 'direct';
+        if (
+          key === 'color-scheme' ||
+          key === 'notifications' ||
+          key === 'interface-size'
+        )
+          return 'direct';
         if (key === 'keep-running' && after.kind === 'enabled' && after.value)
           return 'authority';
         if (

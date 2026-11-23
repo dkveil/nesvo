@@ -710,6 +710,13 @@ void app.whenReady().then(async () => {
       keepRunning = profile.keepRunning;
       saveKeepRunningInBackground(app.getPath('userData'), keepRunning);
     }
+    if (profile.interfaceZoom !== undefined)
+      setInterfaceZoom(profile.interfaceZoom);
+    if (
+      profile.automaticUpdates !== undefined &&
+      profile.automaticUpdates !== updates.status().automaticDownload
+    )
+      updates.setAutomaticDownload(profile.automaticUpdates);
   };
   const configProfile = async (input: unknown) => {
     const requested = configurationProfileInputSchema.parse(input);
@@ -721,6 +728,8 @@ void app.whenReady().then(async () => {
             values: {
               colorScheme: nativeTheme.themeSource,
               keepRunning,
+              interfaceZoom,
+              automaticUpdates: updates.status().automaticDownload,
               ...requested.values,
             },
           };
@@ -743,7 +752,12 @@ void app.whenReady().then(async () => {
     if (event.type === 'host-snapshot' && event.hostId === 'local') {
       void configProfile({
         action: 'seed',
-        values: { colorScheme: nativeTheme.themeSource, keepRunning },
+        values: {
+          colorScheme: nativeTheme.themeSource,
+          keepRunning,
+          interfaceZoom,
+          automaticUpdates: updates.status().automaticDownload,
+        },
       }).catch(() => undefined);
     }
     if (event.type === 'configuration-changed' && event.hostId === 'local')

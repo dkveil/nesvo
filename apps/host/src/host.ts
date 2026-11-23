@@ -1548,7 +1548,9 @@ export const serveHost = ({
           if (
             profile &&
             target.area === 'settings' &&
-            (target.key === 'notifications' || target.key === 'keep-running')
+            (target.key === 'notifications' ||
+              target.key === 'keep-running' ||
+              target.key === 'automatic-updates')
           )
             return profile.slot(target);
           if (inboxSettings.kind !== 'database')
@@ -1894,6 +1896,7 @@ export const serveHost = ({
           profile
             ? [
                 { area: 'appearance', key: 'color-scheme' },
+                { area: 'appearance', key: 'interface-size' },
                 { area: 'settings', key: 'notifications' },
               ]
             : [],
@@ -1956,11 +1959,19 @@ export const serveHost = ({
                 ...(desktop?.notifications !== undefined
                   ? [{ area, key: 'notifications' as const }]
                   : []),
+                ...(desktop?.automaticUpdates !== undefined
+                  ? [{ area, key: 'automatic-updates' as const }]
+                  : []),
               ];
             if (area === 'appearance')
-              return desktop?.colorScheme
-                ? [{ area, key: 'color-scheme' }]
-                : [];
+              return [
+                ...(desktop?.colorScheme
+                  ? [{ area, key: 'color-scheme' as const }]
+                  : []),
+                ...(desktop?.interfaceZoom
+                  ? [{ area, key: 'interface-size' as const }]
+                  : []),
+              ];
             if (area === 'defaults')
               return [
                 { area, key: 'folder' },

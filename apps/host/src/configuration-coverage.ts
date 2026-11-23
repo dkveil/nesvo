@@ -28,7 +28,7 @@ const entry = (
 export const configurationCoverage: readonly ConfigurationCoverage[] = [
   entry(
     'settings',
-    'Inbox routing, workflow learning, notifications, keep running',
+    'Inbox routing, workflow learning, notifications, keep running, automatic update downloads',
   ),
   entry(
     'computer',
@@ -42,7 +42,7 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
     'defaults',
     'Default folder, new-session provider, model, mode, worktree',
   ),
-  entry('appearance', 'Color scheme'),
+  entry('appearance', 'Color scheme, interface size'),
   entry(
     'operations',
     'Repository trust, usage holds, read-only integration grants, custom worktree providers, external session routes, worktree recipes, tracked repositories, code review profiles and conventions, saved Claude allow rules',

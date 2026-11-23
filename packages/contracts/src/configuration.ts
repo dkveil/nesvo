@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { decisionRouteSchema } from './decision-route';
-import { colorSchemeSchema } from './appearance';
+import { colorSchemeSchema, interfaceZoomSchema } from './appearance';
 import { providerSchema, sessionModeSchema } from './sessions';
 import { ruleEntrySchema } from './rule-entries';
 import { createCostBudgetSchema } from './costs';
@@ -130,6 +130,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'workflow-learning',
       'notifications',
       'keep-running',
+      'automatic-updates',
     ]),
   }),
   z.strictObject({
@@ -168,7 +169,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
   }),
   z.strictObject({
     area: z.literal('appearance'),
-    key: z.literal('color-scheme'),
+    key: z.enum(['color-scheme', 'interface-size']),
   }),
   z.strictObject({
     area: configurationFileAreaSchema,
@@ -203,6 +204,8 @@ export const configurationProfileSchema = z.strictObject({
   keepRunning: z.boolean().optional(),
   notifications: z.boolean().optional(),
   newSession: configurationSessionDefaultsSchema.optional(),
+  interfaceZoom: interfaceZoomSchema.optional(),
+  automaticUpdates: z.boolean().optional(),
 });
 export const configurationProfileInputSchema = z.strictObject({
   action: z.enum(['read', 'seed', 'save']),
@@ -292,6 +295,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
     kind: z.literal('color-scheme'),
     value: z.enum(['system', 'light', 'dark']),
   }),
+  z.strictObject({
+    kind: z.literal('interface-size'),
+    value: interfaceZoomSchema,
+  }),
 ]);
 
 export const configurationMutationSchema = z
@@ -337,7 +344,7 @@ export const configurationMutationSchema = z
                       ? 'launch-policy'
                       : 'launch-limits'
                     : target.area === 'appearance'
-                      ? 'color-scheme'
+                      ? target.key
                       : target.area === 'defaults'
                         ? target.key
                         : target.key === 'inbox-routing'
