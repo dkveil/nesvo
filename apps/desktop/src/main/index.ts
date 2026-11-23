@@ -573,6 +573,9 @@ void app.whenReady().then(async () => {
       event.preventDefault();
       stepZoom(direction);
     });
+    next.webContents.on('did-finish-load', () =>
+      next.webContents.setZoomFactor(interfaceZoom / 100),
+    );
     next.webContents.on('will-navigate', event => event.preventDefault());
     next.webContents.on('will-redirect', event => event.preventDefault());
     next.webContents.on('will-frame-navigate', event => event.preventDefault());
