@@ -24,6 +24,16 @@ export function App() {
   );
   const [initialSessionProvider, setInitialSessionProvider] =
     useState<Provider | null>();
+  useLayoutEffect(
+    () =>
+      window.nesvo.onInterfaceZoomChanged(zoom => {
+        document.documentElement.style.setProperty(
+          '--interface-zoom',
+          String(zoom / 100),
+        );
+      }),
+    [],
+  );
   useEffect(() => {
     const sync = () => {
       const current = readNewSessionDefaults();

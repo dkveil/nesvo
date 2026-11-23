@@ -57,7 +57,11 @@ import {
   configurationUndoSchema,
   type ConfigurationProfile,
 } from '@nesvo/contracts';
-import { readColorScheme, saveColorScheme } from './appearance-store';
+import { readAppearance, saveAppearance } from './appearance-store';
+import {
+  interfaceZoomShortcut,
+  type ZoomDirection,
+} from './interface-zoom-shortcut';
 import { findImportLink, SHARE_PROTOCOL } from './share-link';
 import { createWorkflowSharing } from './workflow-sharing';
 import {
@@ -67,6 +71,9 @@ import {
 } from './workflow-demo';
 import {
   colorSchemeSchema,
+  defaultInterfaceZoom,
+  interfaceZoomSchema,
+  interfaceZoomSteps,
   desktopAttentionSchema,
   keepRunningInBackgroundSchema,
   createSessionSchema,
@@ -237,6 +244,7 @@ import {
   workflowShareSettingsSchema,
   type AppliedColorScheme,
   type DesktopSession,
+  type InterfaceZoom,
   type WorkspaceEvent,
 } from '@nesvo/contracts';
 
@@ -319,13 +327,42 @@ app.on('child-process-gone', (_event, details) =>
   ),
 );
 
-const applyApplicationMenu = () => {
-  if (process.platform !== 'darwin' && !app.isPackaged) return;
+const applyApplicationMenu = (stepZoom: (direction: ZoomDirection) => void) => {
+  const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(
-    process.platform === 'darwin'
+    isMac || !app.isPackaged
       ? Menu.buildFromTemplate([
-          { role: 'appMenu' },
+          ...(isMac ? [{ role: 'appMenu' } as const] : []),
           { role: 'editMenu' },
+          {
+            label: 'View',
+            submenu: [
+              {
+                label: 'Increase Interface Size',
+                accelerator: 'CommandOrControl+=',
+                click: () => stepZoom(1),
+              },
+              {
+                label: 'Decrease Interface Size',
+                accelerator: 'CommandOrControl+-',
+                click: () => stepZoom(-1),
+              },
+              {
+                label: 'Reset Interface Size',
+                accelerator: 'CommandOrControl+0',
+                click: () => stepZoom(0),
+              },
+              ...(!app.isPackaged
+                ? [
+                    { type: 'separator' } as const,
+                    { role: 'reload' } as const,
+                    { role: 'toggleDevTools' } as const,
+                  ]
+                : []),
+              { type: 'separator' },
+              { role: 'togglefullscreen' },
+            ],
+          },
           { role: 'windowMenu' },
         ])
       : null,
@@ -394,8 +431,9 @@ void app.whenReady().then(async () => {
     });
   }
   log.info(`Nesvo ${app.getVersion()} started.`);
-  applyApplicationMenu();
-  nativeTheme.themeSource = readColorScheme(app.getPath('userData'));
+  const appearance = readAppearance(app.getPath('userData'));
+  nativeTheme.themeSource = appearance.colorScheme;
+  let interfaceZoom = appearance.interfaceZoom;
   const hostDirectory = join(app.getPath('userData'), 'host');
   const policy = await workLaptopPolicy(app.getPath('userData'));
   const startLocalHost = () => {
@@ -432,6 +470,29 @@ void app.whenReady().then(async () => {
   };
   let quitting = false;
   let erasing = false;
+  const setInterfaceZoom = (next: InterfaceZoom) => {
+    if (next === interfaceZoom) return interfaceZoom;
+    saveAppearance(app.getPath('userData'), { interfaceZoom: next });
+    interfaceZoom = next;
+    for (const target of BrowserWindow.getAllWindows()) {
+      target.webContents.setZoomFactor(next / 100);
+      target.webContents.send('nesvo:interface-zoom-changed', next);
+    }
+    return next;
+  };
+  const stepZoom = (direction: ZoomDirection) => {
+    if (erasing || quitting) return;
+    const index = interfaceZoomSteps.indexOf(interfaceZoom) + direction;
+    const next =
+      direction === 0 ? defaultInterfaceZoom : interfaceZoomSteps[index];
+    if (next === undefined) return;
+    try {
+      setInterfaceZoom(next);
+    } catch {
+      log.warn('Could not save the interface size.');
+    }
+  };
+  applyApplicationMenu(stepZoom);
   let restartForUpdate = false;
   let keepRunning = readKeepRunningInBackground(app.getPath('userData'));
   app.once('before-quit', () => {
@@ -484,6 +545,7 @@ void app.whenReady().then(async () => {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
+        zoomFactor: interfaceZoom / 100,
         backgroundThrottling: !smokeTest,
         additionalArguments: [
           `--nesvo-color-scheme=${appliedColorScheme()}`,
@@ -505,6 +567,12 @@ void app.whenReady().then(async () => {
     window = next;
     if (bounds.maximized && !smokeTest) next.maximize();
     next.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    next.webContents.on('before-input-event', (event, input) => {
+      const direction = interfaceZoomShortcut(input);
+      if (direction === undefined) return;
+      event.preventDefault();
+      stepZoom(direction);
+    });
     next.webContents.on('will-navigate', event => event.preventDefault());
     next.webContents.on('will-redirect', event => event.preventDefault());
     next.webContents.on('will-frame-navigate', event => event.preventDefault());
@@ -628,7 +696,9 @@ void app.whenReady().then(async () => {
       : sessions;
   const applyProfile = (profile: ConfigurationProfile) => {
     if (profile.colorScheme !== undefined) {
-      saveColorScheme(app.getPath('userData'), profile.colorScheme);
+      saveAppearance(app.getPath('userData'), {
+        colorScheme: profile.colorScheme,
+      });
       nativeTheme.themeSource = profile.colorScheme;
     }
     if (profile.keepRunning !== undefined) {
@@ -681,6 +751,14 @@ void app.whenReady().then(async () => {
   handle('nesvo:color-scheme', event => {
     authorize(event);
     return nativeTheme.themeSource;
+  });
+  handle('nesvo:interface-zoom', event => {
+    authorize(event);
+    return interfaceZoom;
+  });
+  handle('nesvo:set-interface-zoom', (event, input: unknown) => {
+    authorize(event);
+    return setInterfaceZoom(interfaceZoomSchema.parse(input));
   });
   handle('nesvo:applied-color-scheme', event => {
     authorize(event);

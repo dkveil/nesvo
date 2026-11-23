@@ -29,6 +29,7 @@ import {
   claudeStatusSchema,
   codexStatusSchema,
   colorSchemeSchema,
+  interfaceZoomSchema,
   appliedColorSchemeSchema,
   chooseDirectoryResultSchema,
   onboardingOpenSchema,
@@ -789,6 +790,35 @@ const api: DesktopApi = {
         colorSchemeSchema.parse(scheme),
       ),
     ),
+  setInterfaceZoom: async zoom =>
+    interfaceZoomSchema.parse(
+      await ipcRenderer.invoke(
+        'nesvo:set-interface-zoom',
+        interfaceZoomSchema.parse(zoom),
+      ),
+    ),
+  onInterfaceZoomChanged: listener => {
+    const channel = 'nesvo:interface-zoom-changed';
+    let needsInitialState = true;
+    const receive = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+      const parsed = interfaceZoomSchema.safeParse(payload);
+      if (!parsed.success) return;
+      needsInitialState = false;
+      listener(parsed.data);
+    };
+    ipcRenderer.on(channel, receive);
+    void ipcRenderer
+      .invoke('nesvo:interface-zoom')
+      .then(payload => {
+        const parsed = interfaceZoomSchema.safeParse(payload);
+        if (needsInitialState && parsed.success) listener(parsed.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      needsInitialState = false;
+      ipcRenderer.removeListener(channel, receive);
+    };
+  },
   onAppliedColorScheme: listener => {
     const deliver = (payload: unknown) => {
       const parsed = appliedColorSchemeSchema.safeParse(payload);

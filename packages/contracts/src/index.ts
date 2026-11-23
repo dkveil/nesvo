@@ -168,7 +168,11 @@ import {
   type ReadCostsInput,
 } from './costs';
 import type { MobileGatewayStatus, MobilePairing } from './mobile';
-import type { AppliedColorScheme, ColorScheme } from './appearance';
+import type {
+  AppliedColorScheme,
+  ColorScheme,
+  InterfaceZoom,
+} from './appearance';
 import type { AttentionSession, DesktopAttention } from './attention';
 import {
   databaseBackupSchema,
@@ -2546,6 +2550,10 @@ export type DesktopApi = {
     input: ReviewWorkingRulesInput,
   ) => Promise<WorkingRulesReview>;
   setColorScheme: (scheme: ColorScheme) => Promise<ColorScheme>;
+  setInterfaceZoom: (zoom: InterfaceZoom) => Promise<InterfaceZoom>;
+  onInterfaceZoomChanged: (
+    listener: (zoom: InterfaceZoom) => void,
+  ) => () => void;
   onAppliedColorScheme: (
     listener: (scheme: AppliedColorScheme) => void,
   ) => () => void;

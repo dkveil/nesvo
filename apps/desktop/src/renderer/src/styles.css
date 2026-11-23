@@ -97,7 +97,8 @@
   --duration-fast: 100ms;
   --duration-base: 150ms;
   --duration-slow: 200ms;
-  --shell-topbar-height: 2.5rem;
+  --interface-zoom: 1;
+  --shell-topbar-height: max(2.5rem, env(titlebar-area-height, 0px));
   --rail-width: 2.75rem;
   --brand-wordmark-width: calc(0.75rem * 372 / 64);
   --shell-brand-start: 0.75rem;
@@ -338,7 +339,8 @@
 }
 
 [data-mac-windowed] {
-  --titlebar-inset-left: 5rem;
+  --titlebar-inset-left: calc(80px / var(--interface-zoom));
+  --shell-topbar-height: max(2.5rem, calc(40px / var(--interface-zoom)));
   --mac-titlebar-padding: max(
     var(--sidebar-inset),
     calc(var(--titlebar-inset-left) - var(--rail-width))
