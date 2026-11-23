@@ -19,7 +19,12 @@ import {
   prepareAllowPattern,
   type AllowCandidate,
 } from '../providers/claude-allow-pattern';
-import { gitPushes, type BashLifts } from '../providers/claude-bash-rule';
+import {
+  executesGitHelper,
+  gitPushes,
+  type BashLifts,
+  type GitPush,
+} from '../providers/claude-bash-rule';
 import {
   resolveAutomationDecision,
   type AutomationDecisionResolver,
@@ -53,7 +58,6 @@ type RunAccess = {
   job: ScheduledJob;
   runId: string;
   directory: string;
-  defaultBranch: string | null;
   uses: Map<string, ScheduledJobRuleUse>;
   refusals: ScheduledJobRefusal[];
   pending: Map<string, number>;
@@ -136,37 +140,70 @@ export const normalizeAutomationRules = (
   return { rules: normalized };
 };
 
-export const repositoryDefaultBranch = (directory: string): string | null => {
-  const read = (args: string[]) => {
-    const result = spawnSync('git', args, {
-      cwd: directory,
-      encoding: 'utf8',
-      timeout: 5_000,
-      windowsHide: true,
-    });
-    return result.status === 0 ? result.stdout.trim() : '';
-  };
-  const remote = read(['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD']);
-  if (remote.startsWith('origin/')) return remote.slice('origin/'.length);
-  const configured = read(['config', '--get', 'init.defaultBranch']);
-  const candidates = [configured, 'main', 'master'].filter(Boolean);
-  return (
-    candidates.find(
-      branch =>
-        read(['rev-parse', '--verify', '-q', 'refs/remotes/origin/' + branch]) ||
-        read(['rev-parse', '--verify', '-q', 'refs/heads/' + branch]),
-    ) ?? null
-  );
-};
-
-const currentBranch = (directory: string): string | null => {
-  const result = spawnSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], {
+const gitOutput = (directory: string, args: string[]): string | null => {
+  const result = spawnSync('git', args, {
     cwd: directory,
     encoding: 'utf8',
-    timeout: 5_000,
+    timeout: 30_000,
     windowsHide: true,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   });
-  return result.status === 0 ? result.stdout.trim() || null : null;
+  return result.status === 0 ? result.stdout : null;
+};
+
+const BRANCH_PREFIX = 'refs/heads/';
+
+export type PushPlan = { remote: string; destinations: string[] };
+
+export const plannedPush = (
+  directory: string,
+  push: Pick<GitPush, 'args' | 'relocated'>,
+): PushPlan | null => {
+  if (push.relocated || executesGitHelper(push.args)) return null;
+  const output = gitOutput(directory, [
+    'push',
+    '--dry-run',
+    '--porcelain',
+    '--no-verify',
+    ...push.args.filter(flag => flag !== '--porcelain' && flag !== '--quiet'),
+  ]);
+  if (output === null) return null;
+  const lines = output.split(/\r?\n/);
+  const remote = lines.find(line => line.startsWith('To '))?.slice(3).trim();
+  const destinations = lines.flatMap(line => {
+    const [, refs] = line.split('\t');
+    const destination = refs?.slice(refs.lastIndexOf(':') + 1);
+    return destination ? [destination] : [];
+  });
+  return remote ? { remote, destinations } : null;
+};
+
+export const remoteDefaultBranch = (
+  directory: string,
+  remote: string,
+): string | null => {
+  const head = gitOutput(directory, ['ls-remote', '--symref', remote, 'HEAD'])
+    ?.split(/\r?\n/)
+    .find(line => line.startsWith('ref: ' + BRANCH_PREFIX));
+  return head
+    ? head.slice('ref: '.length + BRANCH_PREFIX.length).split('\t')[0]!
+    : null;
+};
+
+export const pushesDefaultBranch = (
+  directory: string,
+  push: Pick<GitPush, 'args' | 'relocated' | 'all'>,
+): boolean => {
+  if (push.all) return true;
+  const plan = plannedPush(directory, push);
+  if (!plan) return true;
+  const reported = remoteDefaultBranch(directory, plan.remote);
+  const defaults = (reported ? [reported] : ['main', 'master']).map(name =>
+    (BRANCH_PREFIX + name).toLowerCase(),
+  );
+  return plan.destinations.some(destination =>
+    defaults.includes(destination.toLowerCase()),
+  );
 };
 
 const shellScript = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z|da)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/;
@@ -204,9 +241,6 @@ export class AutomationAccess {
       job,
       runId,
       directory,
-      defaultBranch: job.permissions.pushDefaultBranch
-        ? null
-        : repositoryDefaultBranch(directory),
       uses: new Map(),
       refusals: [],
       pending: new Map(),
@@ -248,20 +282,9 @@ export class AutomationAccess {
     for (const push of gitPushes(command)) {
       needed.add('pushBranches');
       if (push.force) needed.add('forcePush');
-      if (permissions.pushDefaultBranch) continue;
-      const targets =
-        push.targets.length || push.all
-          ? push.targets
-          : [push.relocated ? null : currentBranch(access.directory)];
-      const defaults = access.defaultBranch
-        ? [access.defaultBranch]
-        : ['main', 'master'];
       if (
-        push.all ||
-        targets.some(
-          target =>
-            !target || target === 'HEAD' || defaults.includes(target),
-        )
+        !permissions.pushDefaultBranch &&
+        pushesDefaultBranch(access.directory, push)
       )
         needed.add('pushDefaultBranch');
     }
@@ -287,7 +310,8 @@ export class AutomationAccess {
     if (!access) return false;
     if (
       candidate.kind === 'shell' &&
-      this.missing(access, candidate.value).length
+      (gitPushes(candidate.value).some(push => push.deletes) ||
+        this.missing(access, candidate.value).length)
     )
       return false;
     const rule = this.matching(access, candidate);

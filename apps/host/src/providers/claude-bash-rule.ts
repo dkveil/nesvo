@@ -10,9 +10,10 @@ export type GitPush = {
   force: boolean;
   deletes: boolean;
   remote: string | null;
-  targets: string[];
+  refspecs: string[];
   all: boolean;
   relocated: boolean;
+  args: string[];
 };
 
 const lexeme =
@@ -100,7 +101,18 @@ const binary = (value: string) =>
     .replace(/\.(?:exe|cmd|bat|ps1)$/i, '');
 
 const forcePushFlag = /^--force|^-[a-z]*f[a-z]*$|^\+/;
-const deletePushFlag = /^--delete$|^-[a-z]*d[a-z]*$|^:/;
+const deletePushFlag = /^--(?:delete|prune|mirror)$|^-[a-z]*d[a-z]*$|^\+?:/;
+const branchRefspec =
+  /^\+?[A-Za-z0-9][A-Za-z0-9._/-]*(?::[A-Za-z0-9][A-Za-z0-9._/-]*)?$/;
+const executingGitOption =
+  /^--(?:receive-pack|upload-pack|exec|upload-archive)(?:=|$)|^[a-z0-9+.-]+::/i;
+
+export const executesGitHelper = (args: readonly string[]): boolean =>
+  args.some(
+    (flag, index) =>
+      executingGitOption.test(flag) ||
+      (index > 0 && ['--receive-pack', '--exec'].includes(args[index - 1]!)),
+  );
 
 function gitCommand(args: string[]) {
   let index = 0;
@@ -116,7 +128,7 @@ function gitCommand(args: string[]) {
   };
 }
 
-function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
+function pushOf(flags: string[]): Omit<GitPush, 'relocated' | 'args'> {
   const positional: string[] = [];
   for (let index = 0; index < flags.length; index++) {
     const flag = flags[index]!;
@@ -133,14 +145,10 @@ function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
     force: flags.some(flag => forcePushFlag.test(flag)),
     deletes: flags.some(flag => deletePushFlag.test(flag)),
     remote,
-    all: flags.some(flag => /^--(?:all|mirror|branches|tags)$/.test(flag)),
-    targets: refspecs.map(refspec =>
-      refspec
-        .replace(/^\+/, '')
-        .split(':')
-        .at(-1)!
-        .replace(/^refs\/heads\//, ''),
+    all: flags.some(flag =>
+      /^--(?:all|mirror|branches|tags|follow-tags)$/.test(flag),
     ),
+    refspecs,
   };
 }
 
@@ -153,6 +161,7 @@ export function gitPushes(command: string): GitPush[] {
     if (git?.command !== 'push') continue;
     pushes.push({
       ...pushOf(git.flags),
+      args: git.flags,
       relocated: rest.some(word =>
         ['-C', '--git-dir', '--work-tree'].includes(word.text),
       ),
@@ -165,12 +174,10 @@ function gitRisk(args: string[], lifts: BashLifts): string | null {
   const git = gitCommand(args);
   if (!git) return opaque;
   const { command, flags } = git;
-  if (
-    command === 'push' &&
-    lifts.forcePush &&
-    !flags.some(flag => deletePushFlag.test(flag))
-  )
-    return null;
+  if (executesGitHelper(args)) return opaque;
+  if (command === 'push' && flags.some(flag => deletePushFlag.test(flag)))
+    return destructive;
+  if (command === 'push' && lifts.forcePush) return null;
   if (
     [
       'reset',
@@ -384,12 +391,12 @@ export function analyzeClaudeBash(
     for (const { text } of part.writes) {
       if (!file(directory, text)) return { reason: external };
     }
+    const pushed = name === 'git' ? gitCommand(args) : null;
     const refspecs =
-      name === 'git' && gitCommand(args)?.command === 'push' && lifts.forcePush;
+      pushed?.command === 'push' ? pushOf(pushed.flags).refspecs : [];
     for (const argument of args) {
-      const path = refspecs
-        ? location(argument)?.replace(/^\+/, '')
-        : location(argument);
+      if (refspecs.includes(argument) && branchRefspec.test(argument)) continue;
+      const path = location(argument);
       if (
         path &&
         (pathLike(path) || /^[\w.-]+$/.test(path)) &&
