@@ -98,6 +98,7 @@ type Props = {
   onCreate: () => void;
   onCollapse?: () => void;
   collapseToggleRef?: RefObject<HTMLButtonElement | null>;
+  header?: ReactNode;
   footerStart?: ReactNode;
   scheduledJobs?: ScheduledJob[];
   automations?: boolean;
@@ -182,6 +183,7 @@ export function SessionSidebar({
   onCreate,
   onCollapse,
   collapseToggleRef,
+  header,
   footerStart,
   scheduledJobs = [],
   automations = false,
@@ -609,7 +611,15 @@ export function SessionSidebar({
   );
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
-      <div className="drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-2 pl-[calc(0.5rem+var(--titlebar-inset-left))]">
+      <div
+        className={cn(
+          'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-(--sidebar-inset)',
+          header
+            ? 'justify-between pl-(--mac-titlebar-padding)'
+            : 'pl-[calc(0.5rem+var(--titlebar-inset-left))]',
+        )}
+      >
+        {header}
         {inline && onCollapse && (
           <IconButton
             ref={collapseToggleRef}

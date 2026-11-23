@@ -12,8 +12,12 @@ window.nesvo.onAppliedColorScheme(scheme => {
   document.documentElement.classList.toggle('dark', scheme === 'dark');
 });
 if (!colorSchemeApplied) document.documentElement.classList.add('dark');
-if (navigator.userAgent.includes('Macintosh'))
+if (navigator.userAgent.includes('Macintosh')) {
   document.documentElement.dataset.platform = 'mac';
+  window.nesvo.onFullScreenChanged(fullScreen => {
+    document.documentElement.toggleAttribute('data-full-screen', fullScreen);
+  });
+}
 const describeFailure = (value: unknown) =>
   value instanceof Error
     ? {

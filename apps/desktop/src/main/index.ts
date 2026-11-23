@@ -522,6 +522,10 @@ void app.whenReady().then(async () => {
       log.error('The preload script failed.'),
     );
     next.on('focus', () => next.flashFrame(false));
+    const publishFullScreen = () =>
+      next.webContents.send('nesvo:full-screen-changed', next.isFullScreen());
+    next.on('enter-full-screen', publishFullScreen);
+    next.on('leave-full-screen', publishFullScreen);
     next.on('close', event => {
       if (!erasing) saveWindowState(userData, next);
       if (quitting || !keepRunning || smokeTest) return;
@@ -651,6 +655,10 @@ void app.whenReady().then(async () => {
   handle('nesvo:applied-color-scheme', event => {
     authorize(event);
     return appliedColorScheme();
+  });
+  handle('nesvo:full-screen', event => {
+    authorize(event);
+    return window?.isFullScreen() ?? false;
   });
   handle('nesvo:set-color-scheme', async (event, scheme: unknown) => {
     authorize(event);

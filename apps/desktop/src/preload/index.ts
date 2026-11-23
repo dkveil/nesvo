@@ -802,6 +802,23 @@ const api: DesktopApi = {
     return () =>
       ipcRenderer.removeListener('nesvo:applied-color-scheme', receive);
   },
+  onFullScreenChanged: listener => {
+    let needsInitialState = true;
+    const channel = 'nesvo:full-screen-changed';
+    const receive = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+      if (typeof payload !== 'boolean') return;
+      needsInitialState = false;
+      listener(payload);
+    };
+    ipcRenderer.on(channel, receive);
+    void ipcRenderer.invoke('nesvo:full-screen').then((payload: unknown) => {
+      if (needsInitialState && typeof payload === 'boolean') listener(payload);
+    });
+    return () => {
+      needsInitialState = false;
+      ipcRenderer.removeListener(channel, receive);
+    };
+  },
   openExternal: async url => {
     await ipcRenderer.invoke('nesvo:open-external', url);
   },

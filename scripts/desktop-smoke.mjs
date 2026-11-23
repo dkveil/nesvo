@@ -3628,10 +3628,6 @@ async function smokeDesktop() {
     directory,
   );
   const navigation = page.getByRole('navigation', { name: 'Sessions' });
-  const primaryNavigation = page.getByRole('navigation', {
-    name: 'Primary',
-    exact: true,
-  });
   await navigation.getByRole('button', { name: /^Prototype analysis/ }).click();
   assert.equal(
     await page
@@ -5250,9 +5246,24 @@ async function smokeDesktop() {
   );
   await sidebarResizer.dblclick();
   assert.equal(await sidebarResizer.getAttribute('aria-valuenow'), '256');
-  const sidebarToggle = primaryNavigation.getByRole('button', {
+  const sidebarToggle = page.getByRole('button', {
     name: /^(Collapse|Expand) sidebar$/,
   });
+  assert.equal(
+    await sidebarToggle.evaluate(button =>
+      getComputedStyle(button).getPropertyValue('app-region'),
+    ),
+    'no-drag',
+  );
+  assert.equal(
+    await sidebarToggle.evaluate(button => {
+      const row = button.closest('.drag-region')?.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      return !!row && bounds.left >= row.left && bounds.right <= row.right;
+    }),
+    true,
+    'The expanded toggle must stay inside its title bar row.',
+  );
   assert.equal(
     await sidebarToggle.getAttribute('aria-label'),
     'Collapse sidebar',

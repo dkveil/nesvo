@@ -338,7 +338,19 @@
 }
 
 :root[data-platform='mac'] {
+  --mac-titlebar-padding: max(
+    var(--sidebar-inset),
+    calc(var(--titlebar-inset-left) - var(--rail-width))
+  );
+}
+
+:root[data-platform='mac']:not([data-full-screen]) {
   --titlebar-inset-left: 5rem;
+}
+
+:root[data-platform='mac'][data-full-screen] .collapsed-sidebar-toggle {
+  position: absolute;
+  left: 0.375rem;
 }
 
 @property --sidebar-extent {
@@ -418,6 +430,7 @@
   app-region: drag;
 }
 
+.no-drag-region,
 .drag-region :is(button, input, textarea, select, a, [role='button']),
 [data-radix-popper-content-wrapper],
 [data-slot='dialog-overlay'],

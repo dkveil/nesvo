@@ -2549,6 +2549,7 @@ export type DesktopApi = {
   onAppliedColorScheme: (
     listener: (scheme: AppliedColorScheme) => void,
   ) => () => void;
+  onFullScreenChanged: (listener: (fullScreen: boolean) => void) => () => void;
   openExternal: (url: string) => Promise<void>;
   openLogs: () => Promise<void>;
   about: () => Promise<AboutInfo>;

@@ -1,11 +1,10 @@
-import type { ComponentProps, ReactNode, RefObject } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   ChartNoAxesColumn,
   CalendarClock,
   GitPullRequest,
   Inbox,
   Monitor,
-  PanelLeft,
   Settings,
   SquarePen,
   Workflow,
@@ -18,8 +17,8 @@ import { Hint } from '@/shared/ui/tooltip';
 
 type Props = {
   sidebarOpen: boolean;
-  onToggleSidebar: () => void;
-  sidebarToggleRef?: RefObject<HTMLButtonElement | null>;
+  sidebarToggle?: ReactNode;
+  dragTopBar: boolean;
   pendingActions: number;
   inbox: boolean;
   workflows: boolean;
@@ -59,8 +58,8 @@ function RailButton({ active = false, ...props }: RailButtonProps) {
 
 export function NavigationRail({
   sidebarOpen,
-  onToggleSidebar,
-  sidebarToggleRef,
+  sidebarToggle,
+  dragTopBar,
   pendingActions,
   inbox,
   workflows,
@@ -84,17 +83,13 @@ export function NavigationRail({
       aria-label="Primary"
       className="flex h-full w-(--rail-width) shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar pb-2"
     >
-      <div className="drag-region flex h-(--shell-topbar-height) w-full shrink-0 items-center justify-center">
-        <RailButton
-          ref={sidebarToggleRef}
-          className="relative z-20 left-(--titlebar-inset-left)"
-          label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-          shortcut={shortcutKeys('toggleSidebar')}
-          aria-pressed={sidebarOpen}
-          onClick={onToggleSidebar}
-        >
-          <PanelLeft />
-        </RailButton>
+      <div
+        className={cn(
+          'flex h-(--shell-topbar-height) w-full shrink-0 items-center justify-center',
+          dragTopBar && 'drag-region',
+        )}
+      >
+        {sidebarToggle}
       </div>
       <div className="flex flex-col items-center gap-1">
         <div

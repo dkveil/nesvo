@@ -53,6 +53,7 @@ import {
   GitPullRequest,
   History,
   Menu,
+  PanelLeft,
   PanelRight,
   Pencil,
   Pin,
@@ -4280,6 +4281,27 @@ ${text}`
       selectedProviderState.status?.status !== 'ready')
       ? selectedProviderState
       : null;
+  const isMac = document.documentElement.dataset.platform === 'mac';
+  const sidebarToggleButton = (
+    <IconButton
+      ref={sidebarToggle}
+      size={isMac && sidebarOpen ? 28 : 32}
+      className={cn(
+        'no-drag-region',
+        isMac &&
+          !sidebarOpen &&
+          'collapsed-sidebar-toggle hidden md:inline-flex',
+      )}
+      label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+      shortcut={shortcutKeys('toggleSidebar')}
+      aria-pressed={sidebarOpen}
+      tone="sidebar"
+      tooltipSide={isMac && sidebarOpen ? 'bottom' : 'right'}
+      onClick={() => toggleSidebar(!sidebarOpen)}
+    >
+      <PanelLeft />
+    </IconButton>
+  );
   const workspace = (
     <div
       className={cn(
@@ -4499,8 +4521,8 @@ ${text}`
       <div className="hidden h-full shrink-0 md:flex">
         <NavigationRail
           sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => toggleSidebar(!sidebarOpen)}
-          sidebarToggleRef={sidebarToggle}
+          sidebarToggle={isMac ? undefined : sidebarToggleButton}
+          dragTopBar={!isMac || sidebarOpen}
           pendingActions={sidebarProps.pendingActions}
           inbox={sidebarProps.inbox}
           workflows={sidebarProps.workflows}
@@ -4544,6 +4566,15 @@ ${text}`
               >
                 <SessionSidebar
                   {...sidebarProps}
+                  header={
+                    isMac &&
+                    sidebarOpen && (
+                      <>
+                        <BrandWordmark className="select-none" />
+                        {sidebarToggleButton}
+                      </>
+                    )
+                  }
                   navigation="rail"
                   readBranch={readBranch}
                 />
@@ -4564,20 +4595,33 @@ ${text}`
           </>
         )}
       </aside>
-      <div className="pointer-events-none absolute top-0 left-(--rail-width) hidden h-(--shell-topbar-height) items-center pl-(--shell-brand-start) select-none md:flex">
-        <BrandWordmark />
-      </div>
+      {!isMac && (
+        <div className="pointer-events-none absolute top-0 left-(--rail-width) hidden h-(--shell-topbar-height) items-center pl-(--shell-brand-start) select-none md:flex">
+          <BrandWordmark />
+        </div>
+      )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <header
           ref={headerRef}
           className={cn(
-            'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))] pl-[calc(0.5rem+var(--titlebar-inset-left))] md:pl-[max(0.5rem,calc(var(--shell-brand-end)-var(--sidebar-extent)))]',
+            'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))] pl-[calc(0.5rem+var(--titlebar-inset-left))]',
+            isMac
+              ? sidebarOpen
+                ? 'md:pl-(--sidebar-inset)'
+                : 'md:pl-(--mac-titlebar-padding)'
+              : 'md:pl-[max(0.5rem,calc(var(--shell-brand-end)-var(--sidebar-extent)))]',
             visiblePanel === 'pull-request'
               ? 'gap-0.5 pr-(--shell-gutter)'
               : visiblePanel &&
                   'min-[1200px]:gap-0.5 min-[1200px]:pr-(--shell-gutter)',
           )}
         >
+          {isMac && !sidebarOpen && (
+            <>
+              {sidebarToggleButton}
+              <BrandWordmark className="mr-2 hidden select-none md:block" />
+            </>
+          )}
           <div className="md:hidden">
             <ProviderUsage
               key={`${selectedHostId}/compact`}
