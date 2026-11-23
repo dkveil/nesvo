@@ -239,7 +239,11 @@ import {
   type WorkspaceEvent,
 } from '@nesvo/contracts';
 
-app.setName('Nesvo');
+const WINDOWS_APP_ID = 'app.nesvo.desktop';
+const appName = app.isPackaged ? app.getName() : 'Nesvo';
+const windowsAppId = app.isPackaged ? WINDOWS_APP_ID : `${WINDOWS_APP_ID}.dev`;
+app.setName(appName);
+if (process.platform === 'win32') app.setAppUserModelId(windowsAppId);
 nativeTheme.themeSource = 'system';
 const TITLE_BAR_HEIGHT = 40;
 const appliedColorScheme = (): AppliedColorScheme =>
@@ -293,6 +297,7 @@ const ERROR_REPORT_WINDOW_MS = 60_000;
 const MAX_ERROR_REPORTS_PER_WINDOW = 30;
 installTestCommandAudit();
 const smokeTest = process.env.NESVO_SMOKE_TEST === '1';
+const allowNotifications = process.platform !== 'win32' || app.isPackaged;
 const terminalLaunchLog = app.isPackaged
   ? undefined
   : process.env.NESVO_TERMINAL_LAUNCH_LOG;
@@ -314,7 +319,7 @@ app.on('child-process-gone', (_event, details) =>
 );
 
 const applyApplicationMenu = () => {
-  if (!app.isPackaged) return;
+  if (process.platform !== 'darwin' && !app.isPackaged) return;
   Menu.setApplicationMenu(
     process.platform === 'darwin'
       ? Menu.buildFromTemplate([
@@ -365,12 +370,19 @@ if (
   ownsInstance &&
   app.isPackaged &&
   !smokeTest &&
-  process.env.NESVO_TEST_MODE !== '1'
+  process.env.NESVO_TEST_MODE !== '1' &&
+  !app.isDefaultProtocolClient(SHARE_PROTOCOL)
 )
   app.setAsDefaultProtocolClient(SHARE_PROTOCOL);
 void app.whenReady().then(async () => {
   if (!ownsInstance) return;
-  app.setAppUserModelId('app.nesvo.desktop');
+  if (process.platform === 'darwin') {
+    if (!app.isPackaged) app.dock?.setIcon(appIcon);
+    app.setAboutPanelOptions({
+      applicationName: appName,
+      applicationVersion: app.getVersion(),
+    });
+  }
   log.info(`Nesvo ${app.getVersion()} started.`);
   applyApplicationMenu();
   nativeTheme.themeSource = readColorScheme(app.getPath('userData'));
@@ -472,6 +484,14 @@ void app.whenReady().then(async () => {
         ],
       },
     });
+    if (process.platform === 'win32' && app.isPackaged) {
+      next.setAppDetails({
+        appId: windowsAppId,
+        appIconPath: process.execPath,
+        relaunchCommand: `"${process.execPath}"`,
+        relaunchDisplayName: appName,
+      });
+    }
     window = next;
     if (bounds.maximized && !smokeTest) next.maximize();
     next.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -481,13 +501,13 @@ void app.whenReady().then(async () => {
     next.webContents.session.setPermissionRequestHandler(
       (_contents, permission, callback) =>
         callback(
-          permission === 'notifications' ||
+          (permission === 'notifications' && allowNotifications) ||
             permission === 'clipboard-sanitized-write',
         ),
     );
     next.webContents.session.setPermissionCheckHandler(
       (_contents, permission) =>
-        permission === 'notifications' ||
+        (permission === 'notifications' && allowNotifications) ||
         permission === 'clipboard-sanitized-write',
     );
     let rendererCrashes: number[] = [];

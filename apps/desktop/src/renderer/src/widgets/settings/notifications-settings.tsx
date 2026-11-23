@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import notificationIcon from '../../../../../build/icons/256x256.png';
 import {
   readNotificationsEnabled,
   saveNotificationsEnabled,
@@ -16,7 +17,7 @@ const backgroundDescription =
     : 'Keep notifications active after closing the window. Quit from the system tray.';
 
 const blockedMessage =
-  'Notifications are blocked for Nesvo. Allow them in the system notification settings.';
+  'Allow notifications in the system settings. On Windows, use the installed app to test notifications.';
 
 async function notificationPermission() {
   if (Notification.permission !== 'default') return Notification.permission;
@@ -77,6 +78,7 @@ export function NotificationsSettings() {
     }
     const notification = new Notification('Nesvo', {
       body: 'Notifications are working.',
+      icon: notificationIcon,
       tag: 'nesvo-test-notification',
     });
     notification.onclick = () => {

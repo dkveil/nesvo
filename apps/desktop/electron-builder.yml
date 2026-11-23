@@ -1,5 +1,8 @@
 appId: app.nesvo.desktop
 productName: Nesvo
+extraMetadata:
+  name: Nesvo
+afterPack: scripts/brand-mac-helpers.mjs
 directories:
   output: release
   buildResources: build
@@ -44,6 +47,9 @@ win:
   icon: build/icon.ico
 nsis:
   artifactName: Nesvo-Windows-Setup.${ext}
+  include: build/installer.nsh
+  installerHeaderIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   oneClick: true
   perMachine: false
   createDesktopShortcut: true
@@ -52,6 +58,9 @@ mac:
   target: [zip, dmg]
   artifactName: Nesvo-macOS-${arch}.${ext}
   icon: build/icon.icns
+  extendInfo:
+    CFBundleName: Nesvo
+    CFBundleDisplayName: Nesvo
   identity: null
   hardenedRuntime: false
   notarize: false

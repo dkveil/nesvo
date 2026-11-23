@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import notificationIcon from '../../../../../build/icons/256x256.png';
 import { latestStageReport, pendingStageQuestion } from '@nesvo/contracts';
 import { entityKey } from '@/shared/lib/host-key';
 import { readNotificationsEnabled } from '@/shared/lib/notification-preference';
@@ -29,6 +30,7 @@ function notify(
   const key = entityKey(session);
   const show = () => {
     const notification = new Notification(title, {
+      icon: notificationIcon,
       tag: key,
     });
     notification.onclick = () => {
