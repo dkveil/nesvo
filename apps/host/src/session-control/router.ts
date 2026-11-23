@@ -900,7 +900,12 @@ export class SessionControl {
     if (ACTIVE_WORKFLOW_STATUSES.has(run.status)) return;
     const target = this.launchTargets(run);
     if (!target) return;
-    const report = this.params.workflowReport(run);
+    let report: WorkflowChildReport | null = null;
+    try {
+      report = this.params.workflowReport(run);
+    } catch {
+      report = null;
+    }
     for (const parentId of target.ids)
       this.workflowEvent(
         parentId,
@@ -1121,25 +1126,9 @@ export class SessionControl {
     const root = this.groupRoot(coordinator);
     this.creating.set(root.id, (this.creating.get(root.id) ?? 0) + 1);
     try {
-      const result = await this.params.launchWorkflow(
-        coordinator,
-        input,
-        actionId,
-        signal,
+      return success(
+        await this.params.launchWorkflow(coordinator, input, actionId, signal),
       );
-      if (
-        typeof result.sessionId === 'string' &&
-        !this.params.store.child(result.sessionId)
-      )
-        this.params.store.saveChild({
-          sessionId: result.sessionId,
-          parentId: coordinator.id,
-          planStatus: null,
-          planRound: 0,
-          targetMode: null,
-          plan: null,
-        });
-      return success(result);
     } finally {
       const remaining = (this.creating.get(root.id) ?? 1) - 1;
       if (remaining) this.creating.set(root.id, remaining);
