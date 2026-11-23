@@ -12,6 +12,12 @@ import {
   externalInboxMcpPostSchema,
   externalSessionMessageSchema,
 } from '@nesvo/contracts';
+import {
+  autonomyToolNames,
+  autonomyTools,
+  callAutonomyTool,
+} from './autonomy/mcp-tools';
+import { AutonomyClientError } from './autonomy/client';
 import { readFrames } from './daemon-channel';
 import { externalInboxFrameLimit } from './external-inbox-endpoint';
 import {
@@ -112,6 +118,7 @@ const tools = [
       ].includes(name),
     },
   })),
+  ...autonomyTools,
   {
     name: 'session_send',
     description:
@@ -148,6 +155,7 @@ async function callConfiguration(
 }
 
 async function callTool(name: string, args: unknown, signal: AbortSignal) {
+  if (autonomyToolNames.has(name)) return callAutonomyTool(name, args);
   if (Object.hasOwn(configurationTools, name))
     return callConfiguration(name as ConfigTool, args, signal);
   if (name === 'session_send' || name === 'session_notify') {
@@ -287,11 +295,13 @@ export function serveInboxMcp() {
           finish(
             {
               code:
-                issue instanceof InboxClientError
+                issue instanceof InboxClientError ||
+                issue instanceof AutonomyClientError
                   ? issue.code
                   : 'invalid-request',
               message:
-                issue instanceof InboxClientError
+                issue instanceof InboxClientError ||
+                issue instanceof AutonomyClientError
                   ? issue.message
                   : 'The Inbox tool arguments are invalid.',
             },

@@ -18,6 +18,7 @@ import {
 import { serveInboxMcp } from './external-inbox-mcp';
 import { configurationUsage, runConfigurationCli } from './configuration-cli';
 import { profileUsage, runSetupProfileCli } from './setup-profile-cli';
+import { autonomyUsage, runAutonomyCli } from './autonomy/cli';
 
 const usage = `Usage:
   nesvo inbox post --title <text> [--body <text> | --body-file <path>]
@@ -32,7 +33,7 @@ const usage = `Usage:
 Inbox commands accept --computer <id> and --json.
 ${configurationUsage}
 ${profileUsage}
-`;
+${autonomyUsage}`;
 
 const options = {
   title: { type: 'string' },
@@ -75,6 +76,7 @@ async function main(args: string[]) {
   }
   if (args[0] === 'config') return runConfigurationCli(args.slice(1));
   if (args[0] === 'profile') return runSetupProfileCli(args.slice(1));
+  if (args[0] === 'autonomy') return runAutonomyCli(args.slice(1));
   let id: string | undefined;
   try {
     const {
