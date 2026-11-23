@@ -1120,7 +1120,7 @@ export class SessionMessageWatchers {
       if (!definition.titleGroup)
         return {
           target: null,
-          reason: `The event names the session "${line.title}", but this watcher has no group for title routing.`,
+          reason: `No group for the session title "${line.title}"`,
         };
       return {
         target: {
@@ -1135,14 +1135,12 @@ export class SessionMessageWatchers {
     if (!sessionId)
       return {
         target: null,
-        reason:
-          'The event names no session and this watcher has no default session.',
+        reason: 'The event names no session',
       };
     if (!definition.allowedSessionIds.includes(sessionId))
       return {
         target: null,
-        reason:
-          'The event names a session this watcher is not allowed to reach.',
+        reason: 'The named session is not allowed for this watcher',
       };
     return { target: { kind: 'id', sessionId }, reason: '' };
   }

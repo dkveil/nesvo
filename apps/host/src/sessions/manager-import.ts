@@ -76,14 +76,14 @@ type Outcome = ManagerImportResult['outcomes'][number];
 const pageSize = 100;
 const importNotes: Record<AdoptManagerImportInput['source'], string[]> = {
   't3-code': [
-    'T3 Code records no parent sessions in its store, so sessions are imported without coordinator relationships.',
-    'Commands that the source app ran stay in the history as text. Nesvo never runs them again.',
-    'Running, queued or waiting turns, pending approvals and the source app settings are not imported. Imported sessions start read-only.',
+    'T3 Code records no parent sessions, so none are linked.',
+    'Commands the source app ran stay in history as text and never run again.',
+    'Running turns, approvals and app settings are not imported.',
   ],
   'agent-deck': [
-    'Commands that the source app ran stay in the history as text. Nesvo never runs them again.',
-    'Running, queued or waiting turns, pending approvals, tool settings and SSH or container targets are not imported. Imported sessions start read-only.',
-    'Agent Deck keeps managing its own worktrees. Nesvo does not remove or adopt them.',
+    'Commands the source app ran stay in history as text and never run again.',
+    'Running turns, approvals, tool settings and remote targets are not imported.',
+    'Agent Deck keeps managing its own worktrees.',
   ],
 };
 const providers: Provider[] = ['Claude Code', 'Codex'];
@@ -725,13 +725,12 @@ export class ManagerImport {
       if (!parentKey) continue;
       const child = this.link(key);
       const parent = this.link(parentKey);
-      const parentTitle = entries.get(parentKey)?.row.title;
       if (!child) continue;
       if (!parent) {
         notTransferred.push({
           key,
           title: entry.row.title,
-          reason: `Its parent session ${parentTitle ? `"${parentTitle}" ` : ''}was not selected or not imported, so it stays a separate session.`,
+          reason: 'Parent session not imported, so it stays separate.',
         });
         continue;
       }

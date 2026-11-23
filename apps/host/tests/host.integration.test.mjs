@@ -296,7 +296,7 @@ test(
     assert.ok(unrouted.every(item => item.receipt.status === 'inbox'));
     assert.ok(
       unrouted.some(item =>
-        /No single active session titled "Twin"/.test(item.receipt.reason),
+        /No single session titled "Twin"/.test(item.receipt.reason),
       ),
     );
     const inbox = (await host.request('list-inbox-items')).items.filter(
@@ -304,9 +304,7 @@ test(
     );
     assert.equal(inbox.length, 2);
     assert.ok(
-      inbox.every(item =>
-        item.subject.startsWith('Unrouted event from Task system'),
-      ),
+      inbox.every(item => /^No single session titled/.test(item.subject)),
     );
     await call({ action: 'stop', watcherId: saved.id, actionId: randomUUID() });
 
@@ -3550,11 +3548,11 @@ test(
       assert.equal(first.relations, 0);
       assert.match(
         first.notTransferred.find(item => item.key === stage.key).reason,
-        /parent session (".+" )?was not selected/,
+        /Parent session not imported/,
       );
       assert.ok(
         first.notTransferred.some(item =>
-          /stay in the history as text/.test(item.reason),
+          /stay in history as text/.test(item.reason),
         ),
       );
       const second = (

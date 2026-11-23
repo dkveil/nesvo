@@ -410,8 +410,8 @@ export class ExternalSessionIngress {
         ? null
         : target
           ? target.kind === 'title'
-            ? `No single active session titled "${target.title}" was found in the watcher group.`
-            : 'The named session is not active or not allowed for this watcher.'
+            ? `No single session titled "${target.title}" in the watcher group`
+            : 'The named session is not active or not allowed'
           : reason,
     );
   }
@@ -559,13 +559,9 @@ export class ExternalSessionIngress {
         issuer.label,
         {
           title: fallback
-            ? `Unrouted event from ${message.source}`
+            ? fallback.slice(0, 160)
             : `Message from ${message.source}`,
-          body: fallback
-            ? `${fallback}
-
-${message.text}`.slice(0, 4000)
-            : message.text,
+          body: message.text,
           source: message.source,
           ...(target ? { sessionId: target.id } : {}),
           actions: target ? ['Deliver', 'Dismiss'] : ['Dismiss'],
