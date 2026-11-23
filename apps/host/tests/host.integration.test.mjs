@@ -40651,3 +40651,201 @@ test(
       );
   },
 );
+
+test('D100 autonomy resolves operation approvals by level, risk and scope and never twice', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-')),
+  );
+  const pidFile = join(directory, 'pids.json');
+  const project = join(directory, 'project');
+  await mkdir(project);
+  const open = () =>
+    launch(directory, pidFile, {
+      NESVO_TEST_CLAUDE_APPROVAL_TIMEOUT_MS: '8000',
+    });
+  let host = open();
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const autonomy = async input => {
+    const response = await host.request('computer-autonomy', input);
+    assert.equal(response.type, 'computer-autonomy', JSON.stringify(response));
+    return response.result;
+  };
+  const create = async (title, mode = 'accept-edits') => {
+    const created = await host.request('create-session', {
+      title,
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode,
+      directory: project,
+    });
+    assert.equal(created.type, 'session', JSON.stringify(created));
+    return created.session.id;
+  };
+  const send = async (sessionId, text) => {
+    const response = await host.request('send-message', {
+      sessionId,
+      messageId: randomUUID(),
+      text,
+    });
+    assert.equal(response.type, 'session', JSON.stringify(response));
+    return response.session;
+  };
+  const finished = run =>
+    host.event(
+      session =>
+        session.id === run.id &&
+        session.runId === run.runId &&
+        !['running', 'stopping'].includes(session.status),
+    );
+  const pendingApproval = run =>
+    host.event(
+      session =>
+        session.id === run.id &&
+        session.runId === run.runId &&
+        session.pendingApprovals.length === 1,
+    );
+  const resolutions = () =>
+    host.timeline
+      .filter(message => message.type === 'autonomy-resolution-recorded')
+      .map(message => message.resolution);
+  const approved = () =>
+    resolutions().filter(
+      item =>
+        item.category === 'operation-approval' && item.status === 'resolved',
+    );
+  const until = async (read, label) => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const value = read();
+      if (value) return value;
+      await delay(100);
+    }
+    assert.fail(label);
+  };
+
+  const initial = await autonomy({ action: 'read' });
+  assert.equal(initial.autonomy.level, 'ask');
+  assert.deepEqual(initial.autonomy.overrides, []);
+
+  const sessionId = await create('Autonomy root');
+  const asked = await send(sessionId, 'fixture:ask-write');
+  const waiting = await pendingApproval(asked);
+  assert.equal(resolutions().length, 0);
+
+  const raised = await autonomy({ action: 'set-level', level: 'auto' });
+  assert.equal(raised.autonomy.level, 'auto');
+  assert.equal(raised.autonomy.source, 'desktop');
+  assert.equal(raised.autonomy.waiting, 1);
+  await delay(300);
+  assert.equal(resolutions().length, 0);
+  assert.equal(
+    (await host.request('get-session', { sessionId })).session.pendingApprovals
+      .length,
+    1,
+  );
+  const swept = await autonomy({ action: 'resolve-waiting' });
+  assert.equal(swept.resolved, 1);
+  assert.equal((await finished(asked)).status, 'completed');
+  const first = await until(() => approved()[0], 'first approval');
+  assert.equal(first.level, 'auto');
+  assert.deepEqual(first.scope, { kind: 'computer' });
+  assert.match(first.key, new RegExp(`^approval/${sessionId}/${asked.runId}/`));
+  assert.equal(waiting.pendingApprovals[0].id, first.key.split('/').at(-1));
+
+  const automatic = await send(sessionId, 'fixture:ask-write');
+  assert.equal((await finished(automatic)).status, 'completed');
+  assert.equal(approved().length, 2);
+  const accepted = await until(
+    () =>
+      resolutions().find(
+        item =>
+          item.category === 'result-acceptance' &&
+          item.status === 'resolved' &&
+          item.sessionId === sessionId,
+      ),
+    'automatic result acceptance',
+  );
+  assert.match(accepted.key, /^review\/[a-f0-9-]{36}\/\d+$/);
+  const reviews = await host.request('list-reviews');
+  assert.ok(
+    reviews.reviews.some(
+      review =>
+        review.sessionId === sessionId &&
+        review.status === 'accepted' &&
+        `review/${review.id}/${review.version}` === accepted.key,
+    ),
+    JSON.stringify(
+      reviews.reviews.map(review => [review.status, review.version]),
+    ),
+  );
+
+  const quiet = await create('Autonomy quiet');
+  const override = await autonomy({
+    action: 'set-override',
+    scope: { kind: 'session', sessionId: quiet },
+    category: 'operation-approval',
+    level: 'ask',
+  });
+  assert.equal(override.autonomy.overrides.length, 1);
+  const held = await send(quiet, 'fixture:ask-write');
+  const heldPending = await pendingApproval(held);
+  await delay(300);
+  assert.equal(
+    resolutions().filter(item => item.sessionId === quiet).length,
+    0,
+  );
+  assert.equal(
+    (
+      await host.request('respond-approval', {
+        sessionId: quiet,
+        runId: held.runId,
+        requestId: heldPending.pendingApprovals[0].id,
+        decision: 'accept',
+        fingerprint: heldPending.pendingApprovals[0].fingerprint,
+      })
+    ).type,
+    'session',
+  );
+  assert.equal((await finished(held)).status, 'completed');
+
+  const lowered = await autonomy({ action: 'set-level', level: 'ask' });
+  assert.equal(lowered.autonomy.level, 'ask');
+  const again = await send(sessionId, 'fixture:ask-write');
+  const againPending = await pendingApproval(again);
+  await delay(300);
+  assert.equal(approved().length, 2);
+
+  await autonomy({ action: 'set-level', level: 'full' });
+  await host.stop();
+  host = open();
+  const restored = await autonomy({ action: 'read' });
+  assert.equal(restored.autonomy.level, 'full');
+  assert.equal(restored.autonomy.overrides.length, 1);
+  const history = await autonomy({ action: 'history', limit: 50 });
+  const approvals = history.history.filter(
+    item => item.category === 'operation-approval',
+  );
+  assert.equal(approvals.length, 2, JSON.stringify(history.history));
+  assert.ok(history.history.every(item => item.status === 'resolved'));
+  await delay(400);
+  assert.equal(resolutions().length, 0);
+  assert.ok(restored.autonomy.waiting >= 1);
+  const explicit = await autonomy({ action: 'resolve-waiting' });
+  assert.ok(explicit.resolved >= 1);
+  assert.equal(approved().length, 0);
+  assert.equal((await autonomy({ action: 'resolve-waiting' })).resolved, 0);
+  assert.ok(againPending.pendingApprovals[0].id);
+
+  const afterRestart = await send(sessionId, 'fixture:ask-write');
+  assert.equal((await finished(afterRestart)).status, 'completed');
+  const final = await autonomy({
+    action: 'history',
+    limit: 50,
+    category: 'operation-approval',
+  });
+  assert.equal(final.history.length, 3);
+  assert.equal(final.history[0].level, 'full');
+  assert.equal(new Set(final.history.map(item => item.key)).size, 3);
+});
