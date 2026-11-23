@@ -4420,11 +4420,14 @@ async function smokeDesktop() {
       .innerText(),
     stoppedActivitySummary,
   );
+  const orchestratorDirectory = join(directory, 'orchestrator-workspace');
+  await mkdir(orchestratorDirectory);
   await startThread({
     title: 'Prototype orchestration',
     provider: 'Codex',
     model: 'Codex fixture',
     access: 'Read-only',
+    directory: orchestratorDirectory,
   });
   await page
     .getByRole('heading', {
@@ -4436,6 +4439,7 @@ async function smokeDesktop() {
   const orchestrator = await sessionByTitle('Prototype orchestration');
   assert.equal(orchestrator.delegationEnabled, true);
   assert.equal(orchestrator.mode, 'read-only');
+  assert.equal(orchestrator.directory, orchestratorDirectory);
   const coordinatorWake = await page.evaluate(
     sessionId => window.nesvo.readCoordinatorWake({ sessionId }),
     orchestrator.id,
@@ -4565,6 +4569,7 @@ async function smokeDesktop() {
     return children;
   };
   const launchWorkers = async () => {
+    assert.ok((await stat(orchestratorDirectory)).isDirectory());
     await send('fixture:delegate-two-hold');
     await proposal('Fixture worker A')
       .getByRole('button', { name: 'Approve worker', exact: true })
