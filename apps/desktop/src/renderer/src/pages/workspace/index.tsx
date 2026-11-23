@@ -31,6 +31,7 @@ import type {
   WorkflowRun,
 } from '@nesvo/contracts';
 import {
+  providerModelMatches,
   AGENT_REVIEW_BRANCH_PREFIX,
   isGroupableSession,
   routesToParent,
@@ -5898,11 +5899,11 @@ ${text}`
                     model:
                       modelSelections[selectedKey]?.model ?? selected.model,
                     modelLabel:
-                      selectedProviderState?.status?.models.find(
-                        option =>
-                          option.id ===
-                          (modelSelections[selectedKey]?.model ??
-                            selected.model),
+                      selectedProviderState?.status?.models.find(option =>
+                        providerModelMatches(
+                          option,
+                          modelSelections[selectedKey]?.model ?? selected.model,
+                        ),
                       )?.label ?? 'This model',
                     state: selectedProviderState,
                     capabilities: selectedComputer?.capabilities ?? [],

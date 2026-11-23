@@ -1,4 +1,4 @@
-import type { PromptSkill } from '@nesvo/contracts';
+import { providerModelMatches, type PromptSkill } from '@nesvo/contracts';
 import { createPortal } from 'react-dom';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
 import { pendingSkillQuery } from '@/features/select-skill/skill-command';
@@ -126,7 +126,7 @@ function resolvePick(
   const state = statuses[provider];
   const models = state.status?.models ?? [];
   const model =
-    saved && models.some(option => option.id === saved.model)
+    saved && models.some(option => providerModelMatches(option, saved.model))
       ? saved.model
       : (models[0]?.id ?? saved?.model ?? '');
   return {

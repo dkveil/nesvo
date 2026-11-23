@@ -1,4 +1,8 @@
-import type { AttachmentKind, HostCapability } from '@nesvo/contracts';
+import {
+  providerModelMatches,
+  type AttachmentKind,
+  type HostCapability,
+} from '@nesvo/contracts';
 import type { Provider, ProviderState } from '@/entities/session';
 
 export type KindSupport =
@@ -40,7 +44,9 @@ const imageSupport = ({
   if (status.images.status === 'unsupported')
     return unsupported(status.images.reason);
   if (status.images.status === 'per-model') {
-    const entry = status.models.find(option => option.id === model);
+    const entry = status.models.find(option =>
+      providerModelMatches(option, model),
+    );
     if (!entry || !('images' in entry) || !entry.images)
       return unsupported(
         `${modelLabel} does not accept images. Choose another model to attach images.`,

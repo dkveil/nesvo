@@ -13,11 +13,13 @@ import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { menuItem, menuLabel } from '@/shared/ui/menu-styles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SearchField } from '@/shared/ui/search-field';
+import { Hint } from '@/shared/ui/tooltip';
 
 type ListboxOption<T extends string> = {
   value: T;
   label: string;
   description?: ReactNode;
+  hint?: string | undefined;
   wrapDescription?: boolean;
   icon?: ReactNode;
   trailing?: ReactNode;
@@ -176,9 +178,8 @@ export function Listbox<T extends string>({
               .filter(option => (option.group ?? '') === group)
               .map(option => {
                 const selected = option.value === value;
-                return (
+                const row = (
                   <div
-                    key={option.value}
                     id={optionId(option.value)}
                     role="option"
                     aria-label={option.ariaLabel}
@@ -231,6 +232,11 @@ export function Listbox<T extends string>({
                       />
                     )}
                   </div>
+                );
+                return (
+                  <Hint key={option.value} label={option.hint} side="left">
+                    {row}
+                  </Hint>
                 );
               })}
           </div>

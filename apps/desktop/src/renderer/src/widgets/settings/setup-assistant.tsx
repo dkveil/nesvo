@@ -237,7 +237,9 @@ export function SetupAssistant({
           </Field>
           <Field id={id + '-model'} label="Model">
             <Select
-              value={model}
+              value={
+                selectedModel?.resolvedId ? model : (selectedModel?.id ?? model)
+              }
               disabled={!provider || !ready || running || pending}
               onValueChange={value => {
                 setModel(value);
@@ -246,7 +248,7 @@ export function SetupAssistant({
             >
               <SelectTrigger id={id + '-model'}>
                 <SelectValue placeholder="Choose model">
-                  {selectedModel?.resolvedId === model
+                  {selectedModel?.resolvedId && selectedModel.id !== model
                     ? selectedModel.label
                     : undefined}
                 </SelectValue>

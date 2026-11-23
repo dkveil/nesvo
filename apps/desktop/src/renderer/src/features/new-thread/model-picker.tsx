@@ -77,7 +77,12 @@ export function ModelPicker({
     : shownLabel;
   const previewModel = activeId === selected?.id ? model : (activeId ?? model);
   const choose = (id: string) => {
-    onChange(provider, id, resolveProviderEffort(provider, state, id, effort));
+    const next = id === selected?.id && id !== 'default' ? model : id;
+    onChange(
+      provider,
+      next,
+      resolveProviderEffort(provider, state, next, effort),
+    );
     setOpen(false);
   };
   const chooseEffort = (next: string) => {
@@ -174,9 +179,17 @@ export function ModelPicker({
             options={models.map(option => ({
               value: option.id,
               label: option.label,
-              keywords: [option.id, option.resolvedId]
+              keywords: [
+                option.id,
+                option.resolvedId,
+                ...(option.aliases ?? []),
+              ]
                 .filter(Boolean)
                 .join(' '),
+              hint: [
+                option.resolvedId ?? option.id,
+                ...(option.aliases ?? []),
+              ].find(id => id.startsWith('claude-')),
               icon: <ProviderGlyph provider={provider} />,
               trailing: option.resolvedId && <Badge size="xs">Default</Badge>,
             }))}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GitFork, Globe, ListChecks } from 'lucide-react';
 import {
+  providerModelMatches,
   sessionIsolationSchema,
   worktreeTaskFieldsSchema,
 } from '@nesvo/contracts';
@@ -380,7 +381,7 @@ export function NewThread({
     !profiles.length &&
     !setup.profileId;
   const models = providerState.status?.models ?? [];
-  const model = models.some(option => option.id === setup.model)
+  const model = models.some(option => providerModelMatches(option, setup.model))
     ? setup.model
     : (models[0]?.id ?? '');
   const effort = resolveProviderEffort(
@@ -393,7 +394,8 @@ export function NewThread({
     provider: setup.provider,
     model,
     modelLabel:
-      models.find(option => option.id === model)?.label ?? 'This model',
+      models.find(option => providerModelMatches(option, model))?.label ??
+      'This model',
     state: providerState,
     capabilities: computer?.capabilities ?? [],
   });

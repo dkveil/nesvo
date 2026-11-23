@@ -12,6 +12,7 @@ import { cn } from '@/shared/lib/cn';
 import {
   delegationActivityTitle,
   hasEarlierMessages,
+  providerModelMatches,
   sessionControlToolTitle,
   windowOffset,
 } from '@nesvo/contracts';
@@ -468,8 +469,9 @@ export function Conversation({
     !preparation;
   const providerState = statuses[session.provider];
   const labelFor = (id: string) =>
-    providerState.status?.models.find(option => option.id === id)?.label ??
-    modelLabel(id);
+    providerState.status?.models.find(option =>
+      providerModelMatches(option, id),
+    )?.label ?? modelLabel(id);
   const selectionChanges = new Map<string, string>();
   let recorded: Session['messages'][number] | undefined;
   let recordedMode: SessionMode | null = null;

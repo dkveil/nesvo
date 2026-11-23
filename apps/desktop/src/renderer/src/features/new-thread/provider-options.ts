@@ -1,11 +1,20 @@
-import type { ClaudeStatus, CodexStatus } from '@nesvo/contracts';
+import {
+  providerModelMatches,
+  type ClaudeStatus,
+  type CodexStatus,
+} from '@nesvo/contracts';
 
 type Catalog = ClaudeStatus | CodexStatus;
 
-export type ProviderOption = { id: string; label: string; resolvedId?: string };
+export type ProviderOption = {
+  id: string;
+  label: string;
+  resolvedId?: string;
+  aliases?: string[] | undefined;
+};
 
 export function providerOptions(
-  options: { id: string; label: string }[],
+  options: ProviderOption[],
   defaultValue: string,
   resolvedId?: string,
 ): ProviderOption[] {
@@ -14,7 +23,7 @@ export function providerOptions(
     return [{ id: defaultValue, label: 'Provider default' }, ...choices];
   return choices.map(option =>
     option.id === resolvedId
-      ? { id: defaultValue, label: option.label, resolvedId: option.id }
+      ? { ...option, id: defaultValue, resolvedId: option.id }
       : option,
   );
 }
@@ -29,7 +38,8 @@ export function providerModels(catalog?: Catalog | null) {
 
 export function selectedOption(options: ProviderOption[], value: string) {
   return options.find(
-    option => option.id === value || option.resolvedId === value,
+    option =>
+      providerModelMatches(option, value) || option.resolvedId === value,
   );
 }
 
@@ -37,7 +47,9 @@ export function defaultModelEffort(
   catalog: Catalog | null | undefined,
   model: string,
 ) {
-  const entry = catalog?.models.find(option => option.id === model);
+  const entry = catalog?.models.find(option =>
+    providerModelMatches(option, model),
+  );
   if (!entry) return undefined;
   if ('efforts' in entry) return entry.efforts?.defaultEffort;
   return entry.defaultEffort;

@@ -142,6 +142,9 @@ export function GroupDefaultsDialog({
   const selectedCatalog = catalog?.key === catalogKey ? catalog : undefined;
   const models = providerModels(selectedCatalog?.status);
   const selected = selectedOption(models, draft.model);
+  const selection = selected?.resolvedId
+    ? draft.model
+    : (selected?.id ?? draft.model);
   const savedModel = draft.model && !selected;
   const catalogHint =
     provider === ANY
@@ -258,7 +261,7 @@ export function GroupDefaultsDialog({
           </Field>
           <Field id="group-default-model" label="Model" hint={modelHint}>
             <Select
-              value={draft.model ? 'model:' + draft.model : INHERIT_MODEL}
+              value={selection ? 'model:' + selection : INHERIT_MODEL}
               disabled={provider === ANY}
               onValueChange={value => {
                 setModelReset(false);
@@ -277,7 +280,7 @@ export function GroupDefaultsDialog({
                 }
               >
                 <SelectValue>
-                  {selected?.resolvedId === draft.model
+                  {selected?.resolvedId && selected.id !== draft.model
                     ? selected.label
                     : undefined}
                 </SelectValue>

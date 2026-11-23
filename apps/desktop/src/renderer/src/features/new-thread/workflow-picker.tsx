@@ -29,6 +29,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComposerChip } from './composer-chip';
+import { selectedOption } from './provider-options';
 import {
   workflowIssues,
   resolveGate,
@@ -141,6 +142,7 @@ export function WorkflowPicker({
     : '';
   const gateProvider = gate.provider;
   const models = gate.models;
+  const selectedGateModel = selectedOption(models, gate.model);
   return (
     <Popover
       open={open}
@@ -353,7 +355,11 @@ export function WorkflowPicker({
                   }))}
                 />
                 <Select
-                  value={gate.model}
+                  value={
+                    selectedGateModel?.resolvedId
+                      ? gate.model
+                      : (selectedGateModel?.id ?? gate.model)
+                  }
                   onValueChange={gateModel =>
                     choose({
                       gateProvider,
@@ -367,10 +373,10 @@ export function WorkflowPicker({
                     className="min-w-0 flex-1"
                   >
                     <SelectValue>
-                      {
-                        models.find(model => model.resolvedId === gate.model)
-                          ?.label
-                      }
+                      {selectedGateModel?.resolvedId &&
+                      selectedGateModel.id !== gate.model
+                        ? selectedGateModel.label
+                        : undefined}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>

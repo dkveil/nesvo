@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import { Play } from 'lucide-react';
-import type {
-  SessionMode,
-  StartWorkflowTaskInput,
-  TaskSpecSummary,
+import {
+  providerModelMatches,
+  type SessionMode,
+  type StartWorkflowTaskInput,
+  type TaskSpecSummary,
 } from '@nesvo/contracts';
 import {
   errorDetail,
@@ -95,8 +96,8 @@ export function RunPopover({
     mine.find(spec => spec.source.path === specPath) ?? mine[0] ?? null;
   const existing =
     currentSession &&
-    statuses[currentSession.provider].status?.models.some(
-      model => model.id === currentSession.model,
+    statuses[currentSession.provider].status?.models.some(model =>
+      providerModelMatches(model, currentSession.model),
     )
       ? currentSession
       : undefined;

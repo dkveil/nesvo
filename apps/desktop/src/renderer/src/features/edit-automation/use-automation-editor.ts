@@ -1,8 +1,9 @@
 import { useState, type RefObject } from 'react';
-import type {
-  Computer,
-  DesktopApi,
-  SaveScheduledJobInput,
+import {
+  providerModelMatches,
+  type Computer,
+  type DesktopApi,
+  type SaveScheduledJobInput,
 } from '@nesvo/contracts';
 import type { ScheduledJob } from '@/entities/scheduled-job';
 import {
@@ -115,7 +116,9 @@ export function useAutomationEditor(
   const providerStates = statuses(values.hostId);
   const providerState = providerStates[values.provider];
   const models = providerState.status?.models ?? [];
-  const modelListed = models.some(option => option.id === values.model);
+  const modelListed = models.some(option =>
+    providerModelMatches(option, values.model),
+  );
   const model =
     editing || models.length === 0 || modelListed
       ? values.model

@@ -2,6 +2,7 @@
 import {
   isProviderSessionMode,
   providerModelEffortOptions,
+  providerModelMatches,
   type Provider,
   providerSchema,
   providerSessionModes,
@@ -182,7 +183,9 @@ export function ChildFields({
               !modelIsTemplate &&
               session.model !== 'default' &&
               !!nextCatalog &&
-              !nextCatalog.models.some(entry => entry.id === session.model);
+              !nextCatalog.models.some(entry =>
+                providerModelMatches(entry, session.model),
+              );
             changeSelection(
               provider,
               modelReset ? 'default' : session.model,
@@ -464,6 +467,7 @@ function ChildChoice({
   onEdit: (value: string) => void;
 }) {
   const selected = selectedOption(options, value);
+  const selection = selected?.resolvedId ? value : (selected?.id ?? value);
   const saved = !template && !selected;
   const description =
     hint ??
@@ -472,7 +476,7 @@ function ChildChoice({
     <>
       <Field id={id} label={label} hint={description}>
         <Select
-          value={template ? 'template' : 'value:' + value}
+          value={template ? 'template' : 'value:' + selection}
           onValueChange={selection =>
             onChoose(
               selection === 'template'
@@ -489,7 +493,7 @@ function ChildChoice({
             aria-describedby={description ? id + '-hint' : undefined}
           >
             <SelectValue>
-              {!template && selected?.resolvedId === value
+              {!template && selected?.resolvedId && selected.id !== value
                 ? selected.label
                 : undefined}
             </SelectValue>

@@ -16,7 +16,11 @@ import {
   saveNewSessionDefaults,
   type NewSessionDefaults,
 } from '@/features/new-thread/new-session-defaults';
-import { providerModels } from '@/features/new-thread/provider-options';
+import {
+  providerModels,
+  selectedOption,
+  type ProviderOption,
+} from '@/features/new-thread/provider-options';
 import { Badge } from '@/shared/ui/badge';
 import {
   Select,
@@ -40,8 +44,6 @@ type Props = {
   onSaveDefaultFolder: (directory: string | null) => Promise<string | null>;
 };
 
-type Option = { value: string; label: string; resolvedId?: string };
-
 const LAST_USED = 'last-used';
 
 function DefaultSelect({
@@ -55,26 +57,29 @@ function DefaultSelect({
   id: string;
   label: string;
   value: string | null;
-  options: Option[];
+  options: ProviderOption[];
   disabled?: boolean;
   onChange: (value: string | null) => void;
 }) {
-  const resolved = options.find(
-    option => option.resolvedId && option.resolvedId === value,
-  );
+  const selected = value ? selectedOption(options, value) : undefined;
+  const selection = selected?.resolvedId ? value : (selected?.id ?? value);
   return (
     <Select
-      value={value ?? LAST_USED}
+      value={selection ?? LAST_USED}
       disabled={disabled}
       onValueChange={next => onChange(next === LAST_USED ? null : next)}
     >
       <SelectTrigger id={id} aria-label={label} size="md" className="w-52">
-        <SelectValue>{resolved?.label}</SelectValue>
+        <SelectValue>
+          {selected?.resolvedId && selected.id !== value
+            ? selected.label
+            : undefined}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="end" className="max-h-72">
         <SelectItem value={LAST_USED}>Last used</SelectItem>
         {options.map(option => (
-          <SelectItem key={option.value} value={option.value}>
+          <SelectItem key={option.id} value={option.id}>
             {option.label}
             {option.resolvedId && <Badge size="xs">Default</Badge>}
           </SelectItem>
@@ -84,15 +89,9 @@ function DefaultSelect({
   );
 }
 
-function withStored(options: Option[], stored: string | null) {
-  if (
-    !stored ||
-    options.some(
-      option => option.value === stored || option.resolvedId === stored,
-    )
-  )
-    return options;
-  return [...options, { value: stored, label: `${stored} (not reported)` }];
+function withStored(options: ProviderOption[], stored: string | null) {
+  if (!stored || selectedOption(options, stored)) return options;
+  return [...options, { id: stored, label: `${stored} (not reported)` }];
 }
 
 export function DefaultsSettings({
@@ -129,14 +128,11 @@ export function DefaultsSettings({
       ? profile.state.status
       : providerStates[provider].status
     : null;
-  const models = withStored(
-    providerModels(status).map(({ id, ...model }) => ({ value: id, ...model })),
-    defaults.model,
-  );
+  const models = withStored(providerModels(status), defaults.model);
   const modes = provider
     ? withStored(
         providerModes(provider, status).map(mode => ({
-          value: mode,
+          id: mode,
           label: modeLabel(provider, mode),
         })),
         defaults.mode,
@@ -158,7 +154,7 @@ export function DefaultsSettings({
             id="defaults-provider"
             label="Default provider"
             value={provider}
-            options={providers.map(item => ({ value: item, label: item }))}
+            options={providers.map(item => ({ id: item, label: item }))}
             onChange={next =>
               update({
                 provider: next as Provider | null,
