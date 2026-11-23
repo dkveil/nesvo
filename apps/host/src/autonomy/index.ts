@@ -20,6 +20,7 @@ import {
   type AutonomyActor,
 } from './service';
 import {
+  automationDecision,
   gateDecision,
   reviewDecision,
   sessionDecisions,
@@ -115,6 +116,7 @@ export function installAutonomy(ports: Ports) {
             workflow: run.workflow.name,
           });
         }),
+      automations: () => ports.jobs().flatMap(automationDecision),
       ...ports.scans,
     },
   });

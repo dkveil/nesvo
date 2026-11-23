@@ -3,6 +3,7 @@ import type {
   AutonomyRisk,
   AutonomySubject,
   Review,
+  ScheduledJob,
   Session,
   WorkflowStepRecord,
 } from '@nesvo/contracts';
@@ -208,6 +209,23 @@ export function gateDecision(
             ? 'Resolved automatically, following the recorded recommendation.'
             : 'Resolved automatically.',
         },
+      },
+    },
+  ];
+}
+
+export function automationDecision(job: ScheduledJob): PendingDecision[] {
+  const pending = job.pendingStart;
+  if (!pending) return [];
+  return [
+    {
+      category: 'automation-start',
+      key: `automation-start/${job.id}/${pending.id}`,
+      summary: `Start of automation "${job.name}"`,
+      subject: { automationId: job.id, project: job.directory },
+      request: {
+        method: 'decide-scheduled-job-start',
+        input: { id: job.id, pendingId: pending.id, decision: 'start' },
       },
     },
   ];
