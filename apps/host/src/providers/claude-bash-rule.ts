@@ -25,6 +25,7 @@ const external =
   'This call refers to a path outside the session folder or through a link.';
 const escalation = 'This call can elevate privileges or change ownership.';
 const destructive = 'This call can delete data or rewrite Git history.';
+export const DESTRUCTIVE_CALL_REASON = destructive;
 const transfer = 'This call can upload data or execute downloaded content.';
 const managers = new Set(['bun', 'npm', 'pnpm', 'yarn']);
 const shells = new Set([

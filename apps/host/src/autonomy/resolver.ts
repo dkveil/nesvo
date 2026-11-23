@@ -1,0 +1,157 @@
+import type { Session } from '@nesvo/contracts';
+import type { LoopbackSubmit } from './loopback';
+import type { AutonomyService } from './service';
+import type { PendingDecision } from './session-decisions';
+
+const seenLimit = 20_000;
+const sweepIntervalMs = 5_000;
+
+type Sources = {
+  session: (session: Session) => PendingDecision[];
+  sessions: () => Session[];
+  scans: Record<string, () => PendingDecision[]>;
+};
+
+export class AutonomyResolver {
+  private readonly seen = new Set<string>();
+  private readonly asked = new Map<string, string>();
+  private chain: Promise<void> = Promise.resolve();
+  private readonly timer: NodeJS.Timeout;
+
+  constructor(
+    private readonly service: AutonomyService,
+    private readonly submit: LoopbackSubmit,
+    private readonly sources: Sources,
+  ) {
+    service.waiting = () => this.asked.size;
+    service.onBeforeChange(() => this.prime());
+    this.timer = setInterval(() => this.sweep(), sweepIntervalMs);
+    this.timer.unref();
+    if (service.active()) this.prime();
+  }
+
+  observeSession(session: Session) {
+    if (!this.service.active()) return;
+    this.consider(
+      `session/${session.id}`,
+      this.safely(() => this.sources.session(session)),
+    );
+  }
+
+  observe(scan: string) {
+    const source = this.sources.scans[scan];
+    if (!source || !this.service.active()) return;
+    this.consider(scan, this.safely(source));
+  }
+
+  resolveWaiting(): Promise<number> {
+    let resolved = 0;
+    for (const [group, decisions] of this.everything())
+      resolved += this.consider(group, decisions, true);
+    return this.chain.then(() => resolved);
+  }
+
+  close() {
+    clearInterval(this.timer);
+  }
+
+  private safely(read: () => PendingDecision[]) {
+    try {
+      return read();
+    } catch {
+      return [];
+    }
+  }
+
+  private everything(): [string, PendingDecision[]][] {
+    return [
+      ...this.listSessions().map((session): [string, PendingDecision[]] => [
+        `session/${session.id}`,
+        this.safely(() => this.sources.session(session)),
+      ]),
+      ...Object.entries(this.sources.scans).map(
+        ([name, scan]): [string, PendingDecision[]] => [
+          name,
+          this.safely(scan),
+        ],
+      ),
+    ];
+  }
+
+  private listSessions() {
+    try {
+      return this.sources.sessions();
+    } catch {
+      return [];
+    }
+  }
+
+  private prime() {
+    for (const [group, decisions] of this.everything())
+      for (const { key } of decisions) {
+        this.seen.add(key);
+        this.asked.set(key, group);
+      }
+  }
+
+  private sweep() {
+    if (!this.service.active()) {
+      this.asked.clear();
+      return;
+    }
+    for (const name of Object.keys(this.sources.scans)) this.observe(name);
+  }
+
+  private consider(
+    group: string,
+    decisions: PendingDecision[],
+    force = false,
+  ): number {
+    const current = new Set(decisions.map(decision => decision.key));
+    for (const [key, owner] of this.asked)
+      if (owner === group && !current.has(key)) this.asked.delete(key);
+    let claimed = 0;
+    for (const decision of decisions) {
+      if (this.seen.has(decision.key) && !force) continue;
+      this.remember(decision.key);
+      const resolution = decision.open ? null : this.service.claim(decision);
+      if (!resolution) {
+        this.asked.set(decision.key, group);
+        continue;
+      }
+      this.asked.delete(decision.key);
+      claimed++;
+      this.chain = this.chain.then(async () => {
+        const reply = await this.submit(decision.request).catch(() => null);
+        if (reply?.type === 'error' && reply.code === 'busy') {
+          this.service.release(resolution.id);
+          this.seen.delete(decision.key);
+          this.asked.set(decision.key, group);
+          return;
+        }
+        const failure =
+          !reply || reply.type === 'error'
+            ? ((reply && 'message' in reply ? reply.message : null) ??
+              'The host could not deliver this decision.')
+            : null;
+        if (failure) this.asked.set(decision.key, group);
+        this.service.settle(
+          resolution.id,
+          failure ? 'failed' : 'resolved',
+          failure,
+        );
+      });
+    }
+    return claimed;
+  }
+
+  private remember(key: string) {
+    this.seen.add(key);
+    if (this.seen.size <= seenLimit) return;
+    let drop = seenLimit / 2;
+    for (const old of this.seen) {
+      if (drop-- <= 0) break;
+      this.seen.delete(old);
+    }
+  }
+}

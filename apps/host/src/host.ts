@@ -219,6 +219,12 @@ import { WorktreeRecipes } from './worktree-recipes/service';
 import { WorktreeRecipeStore } from './worktree-recipes/store';
 import { RunningAppsError } from './running-apps/scan';
 import { ClaudeAutonomyStore } from './sessions/claude-autonomy';
+import {
+  AutonomyRefusal,
+  createLoopback,
+  installAutonomy,
+  type Autonomy,
+} from './autonomy';
 import { DefaultSessionFolder } from './workspace/default-folder';
 import { SessionControl } from './session-control/router';
 import { SessionControlStore } from './session-control/store';
@@ -453,11 +459,14 @@ export const serveHost = ({
   directory,
   desktopProfile = false,
   workLaptopMode = process.env.NESVO_WORK_LAPTOP_MODE === '1',
-  incoming,
-  send: deliver,
+  incoming: external,
+  send: transport,
 }: HostTransport) =>
   Effect.scoped(
     Effect.gen(function* () {
+      const loopback = createLoopback(external, transport);
+      const { incoming, deliver } = loopback;
+      const autonomy: { current?: Autonomy } = {};
       let windowOf = (session: Session) => toSessionWindow(session);
       const send = (message: HostReply | DesktopEvent) =>
         deliver(toHostMessage(message, windowOf));
@@ -507,6 +516,7 @@ export const serveHost = ({
       const gateRules: { current?: GateRuleService } = {};
       const emit = (message: DesktopEvent) => {
         outgoing = outgoing.then(() => send(message)).catch(() => undefined);
+        autonomy.current?.observe(message);
         if (message.type === 'workflow-run-changed') {
           gateRules.current?.settled(message.run);
           control.current?.workflowRunChanged(message.run);
@@ -600,6 +610,7 @@ export const serveHost = ({
           control.current?.wake.signal();
           observeAssistant(session);
           control.current?.observe(session);
+          autonomy.current?.observeSession(session);
         }
       };
       const sessions = yield* Effect.acquireRelease(
@@ -899,6 +910,27 @@ export const serveHost = ({
         service => Effect.sync(() => service.close()),
       );
       inbox.current = inboxRules;
+      autonomy.current = installAutonomy({
+        database,
+        emit,
+        submit: loopback.submit,
+        sessions: () => store.list(),
+        session: id => store.get(id),
+        review: id => reviewStore.get(id),
+        workflowRun: id => workflowRunStore.getRun(id),
+        workflowStep: id => workflowRunStore.getStep(id),
+        gatePending: (reviewId, version) =>
+          workflowRunStore.isGatePending(reviewId, version),
+        jobs: () => scheduledJobStore.list(),
+        held: sessionId => !!inboxRules.heldReason(sessionId),
+        changeMode: (session, mode) => {
+          sessions.changeSelection(session.id, { mode }, ownerActor('desktop'));
+        },
+        modeRevision: id => store.modeRevision(id),
+      });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => autonomy.current?.close()),
+      );
       const computerId = String(
         database
           .prepare('SELECT value FROM metadata WHERE key = ?')
@@ -2507,6 +2539,7 @@ export const serveHost = ({
         const request = parsed.data;
         if (
           OPERATOR_ACTIVITY_METHODS.has(request.method) &&
+          !loopback.internal(request.id) &&
           !(request.method === 'gate-rules' && request.input.action === 'read')
         )
           sessions.recordOperatorActivity();
@@ -4874,6 +4907,39 @@ export const serveHost = ({
           request.method === 'run-scheduled-job-now'
         )
           yield* Effect.promise(() => costs.refreshBudgets());
+        if (request.method === 'computer-autonomy') {
+          const { id, input } = request;
+          const pending = autonomy
+            .current!.execute(input, {
+              kind: 'operator',
+              source: 'via' in input ? (input.via ?? 'desktop') : 'desktop',
+            })
+            .then((result): HostReply => ({
+              type: 'computer-autonomy',
+              id,
+              result,
+            }))
+            .catch((error: unknown): HostReply => ({
+              type: 'error',
+              id,
+              code:
+                error instanceof AutonomyRefusal
+                  ? error.code === 'unauthorized'
+                    ? 'invalid-request'
+                    : error.code
+                  : 'unavailable',
+              message:
+                error instanceof AutonomyRefusal ||
+                error instanceof SessionError
+                  ? error.message
+                  : 'The autonomy level could not be updated on this computer.',
+            }))
+            .then(send)
+            .catch(() => undefined)
+            .finally(() => probes.pending.delete(pending));
+          probes.pending.add(pending);
+          continue;
+        }
         if (request.method === 'claude-autonomy') {
           const input = request.input;
           const session =
