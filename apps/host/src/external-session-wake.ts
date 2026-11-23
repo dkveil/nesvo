@@ -75,6 +75,14 @@ export class ExternalSessionWake {
   }
 
   signal(sessionId: string) {
+    try {
+      this.wake(sessionId);
+    } catch {
+      return;
+    }
+  }
+
+  private wake(sessionId: string) {
     if (this.pending.has(sessionId)) return;
     const session = this.ports.session(sessionId);
     if (!session || session.archivedAt || this.blockedReason(session)) return;

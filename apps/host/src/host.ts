@@ -959,7 +959,10 @@ export const serveHost = ({
                 message.id,
                 run.status === 'completed' ? 'delivered' : 'uncertain',
               );
-            setImmediate(() => externalWake.signal(run.sessionId));
+            setImmediate(() => {
+              if (!probes.controller.signal.aborted)
+                externalWake.signal(run.sessionId);
+            });
           }),
         ),
         release => Effect.sync(() => release()),

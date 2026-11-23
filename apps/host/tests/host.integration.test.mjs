@@ -611,7 +611,7 @@ test(
     });
     const posted = await cli(send);
     assert.equal(posted.status, 'queued');
-    assert.match(posted.reason, /Coordinator wake is unavailable/);
+    assert.match(posted.reason, /autonomous wake when the owner enabled it/);
     assert.equal(posted.sessionId, sessionId);
     assert.equal(posted.provenance.id, enrollment.device.id);
     await host.request('rename-session', { sessionId, title: 'Renamed notes' });
