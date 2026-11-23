@@ -103,6 +103,14 @@ try {
     { timeout: Math.max(1, readyBy - Date.now()) },
   );
   assert.equal(await page.title(), 'Nesvo');
+  await page.waitForFunction(
+    async () =>
+      (await window.nesvo.listComputers()).some(
+        computer => computer.id === 'local' && computer.status === 'connected',
+      ),
+    undefined,
+    { timeout: Math.max(1, readyBy - Date.now()) },
+  );
   const health = await page.evaluate(() => window.nesvo.health());
   assert.equal(health.status, 'ready');
   assert.equal(health.protocolVersion, 1);
