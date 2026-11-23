@@ -1,5 +1,6 @@
 ﻿import {
   isWorkflowChildTemplate,
+  providerSchema,
   providerModelEffortOptions,
   providerModelMatches,
   type DefinitionIssue,
@@ -8,11 +9,13 @@
 import { readProviderModelCatalog } from '../providers/model-catalog';
 
 export async function childModelIssues(
-  { provider, model, effort }: WorkflowChildSession,
+  { provider: declared, model, effort }: WorkflowChildSession,
   path: string,
   signal: AbortSignal,
   expanded = false,
 ): Promise<DefinitionIssue[]> {
+  const provider = providerSchema.safeParse(declared).data;
+  if (!provider) return [];
   const literalModel = expanded || !isWorkflowChildTemplate(model);
   const literalEffort =
     effort && (expanded || !isWorkflowChildTemplate(effort));

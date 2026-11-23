@@ -1214,6 +1214,12 @@ export const serveHost = ({
             snapshots,
             emit,
             repository: name => trackedRepositories.workflowCheckout(name),
+            browser: (provider, directory, signal) =>
+              sessions.browserUnavailable(
+                { provider, directory, profileId: null },
+                { unattended: false },
+                signal,
+              ),
             advance: (id): Promise<void> => runner.advanceRun(id),
             stop: id => {
               runner.stop(id);

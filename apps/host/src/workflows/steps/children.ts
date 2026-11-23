@@ -1,4 +1,6 @@
 import {
+  childLimitMessage,
+  childLimitViolation,
   parseDurationMs,
   resolvedWorkflowChildSessionSchema,
   type ResolvedWorkflowChildSession,
@@ -53,21 +55,38 @@ function prepare(
       value === undefined
         ? undefined
         : renderChildTemplate(value, execution, source, index, limit);
-    const expanded = resolvedWorkflowChildSessionSchema.safeParse({
+    const rendered = {
       ...session,
+      provider: expand(session.provider, 200),
       model: expand(session.model, 200),
       effort: expand(session.effort, 200),
+      mode: expand(session.mode, 200),
       directory: expand(session.directory, 4096),
       repository: expand(session.repository, 200),
-    });
+    };
+    const expanded = resolvedWorkflowChildSessionSchema.safeParse(rendered);
     if (!expanded.success) {
-      const field = expanded.error.issues[0]?.path[0];
+      const issue = expanded.error.issues[0];
+      const field = String(issue?.path[0] ?? 'mapping');
+      const value = (rendered as Record<string, unknown>)[field];
       throw new Error(
-        'Invalid child session ' +
-          String(field ?? 'mapping') +
-          ' after template expansion.',
+        value === 'full-access'
+          ? 'A child session cannot start in Full access. Set session.mode to a mode the provider reports; Full access is confirmed on the session itself.'
+          : `Invalid child session ${field}${typeof value === 'string' ? ` "${value.slice(0, 100)}"` : ''} after template expansion: ${issue?.message ?? 'the value is not accepted'} Change session.${field} or the value it expands from.`,
       );
     }
+    const violation = childLimitViolation(
+      expanded.data,
+      execution.run.workflow.child_limits,
+    );
+    if (violation)
+      throw new Error(
+        childLimitMessage(
+          violation.field,
+          violation.value,
+          execution.run.workflow.name,
+        ),
+      );
     work.session = expanded.data;
     work.directoryTemplated = session.directory?.includes('{{') ?? false;
     const title = renderChildTemplate(
@@ -146,7 +165,7 @@ function childResult(
 export function createChildExecutor(
   children: ChildRuns,
   readUsage: (
-    provider: WorkflowChildSession['provider'],
+    provider: ResolvedWorkflowChildSession['provider'],
   ) => Promise<ProviderUsage>,
 ): StepExecutor {
   return async input => {
@@ -288,10 +307,10 @@ export function createChildExecutor(
             (policy
               ? await childStartWait(
                   execution,
-                  session.provider,
+                  selected.provider,
                   policy,
                   active,
-                  () => readUsage(session.provider),
+                  () => readUsage(selected.provider),
                 )
               : null) ??
             children.capacityWait(execution.run) ??

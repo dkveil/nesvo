@@ -1,7 +1,9 @@
 import {
+  childLimitMessage,
   createSessionSchema,
   findPullRequestUrls,
   parsePullRequestUrl,
+  resolvedWorkflowSchema,
   type ResolvedWorkflowChildSession,
   type DesktopEvent,
   type Session,
@@ -14,7 +16,12 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { childModelIssues } from './child-models';
 import type { SessionService } from '../sessions/service';
 import type { SessionStore } from '../sessions/store';
-import { loadCatalog, resolveWorkflow, resolveWriteRoots } from './definitions';
+import {
+  inside,
+  loadCatalog,
+  resolveWorkflow,
+  resolveWriteRoots,
+} from './definitions';
 import { filterResultText } from './evidence';
 import { deterministicId, type StepExecution } from './runner';
 import type { WorkflowRunStore } from './store';
@@ -48,6 +55,39 @@ function runIdOf(execution: StepExecution, index: number): string {
   );
 }
 
+export const PROMPT_WORKFLOW_NAME = 'prompt-session';
+const PROMPT_WORKFLOW_BODY = 'exit 0';
+
+function promptWorkflow(): WorkflowRun['workflow'] {
+  const source = {
+    scope: 'global' as const,
+    path: 'builtin:' + PROMPT_WORKFLOW_NAME,
+    contentHash: createHash('sha256')
+      .update(PROMPT_WORKFLOW_BODY)
+      .digest('hex'),
+  };
+  return resolvedWorkflowSchema.parse({
+    name: PROMPT_WORKFLOW_NAME,
+    description: 'Built in: runs one prompt and reports the reply.',
+    source,
+    notes: [],
+    steps: [
+      {
+        name: 'reply-received',
+        type: 'command',
+        phase: 'pre-done',
+        timeout: '1m',
+        body: PROMPT_WORKFLOW_BODY,
+        source,
+        notes: [],
+      },
+    ],
+  });
+}
+
+const BROWSER_SCOPE_REFUSAL =
+  'Browser access for a child session must be declared in a step and workflow from your own workflows folder. Move the step and its workflow to the Global workflows folder to allow it.';
+
 export function childReport(
   status: WorkflowChildReport['status'],
   summary: string,
@@ -71,6 +111,11 @@ export class ChildRuns {
       sessions: ChildSessions;
       snapshots: SpecSnapshots;
       repository: (name: string) => Promise<string>;
+      browser?: (
+        provider: ResolvedWorkflowChildSession['provider'],
+        directory: string,
+        signal: AbortSignal,
+      ) => Promise<string | null>;
       emit: (event: DesktopEvent) => void;
       advance: (runId: string) => Promise<void>;
       stop: (runId: string) => void;
@@ -148,6 +193,18 @@ export class ChildRuns {
       throw new Error(
         'A child folder selected from items must stay inside the run folder or its tracked repository.',
       );
+    const folders = run.workflow.child_limits?.folders;
+    if (
+      folders &&
+      !folders.some(folder => inside(resolve(root, folder), directory))
+    )
+      throw new Error(
+        childLimitMessage(
+          'directory',
+          definition.directory ?? '.',
+          run.workflow.name,
+        ),
+      );
     return directory;
   }
 
@@ -185,10 +242,29 @@ export class ChildRuns {
         definition,
         item.directoryTemplated,
       );
-      const workflow = resolveWorkflow(
-        definition.workflow,
-        await loadCatalog(directory, signal),
-      );
+      const workflow = definition.workflow
+        ? resolveWorkflow(
+            definition.workflow,
+            await loadCatalog(directory, signal),
+          )
+        : promptWorkflow();
+      if (definition.browser) {
+        if (
+          execution.definition.source.scope !== 'global' ||
+          run.workflow.source.scope !== 'global'
+        )
+          throw new Error(BROWSER_SCOPE_REFUSAL);
+        const unavailable = this.ports.browser
+          ? await this.ports
+              .browser(definition.provider, directory, signal)
+              .catch(
+                () => 'Browser access could not be checked on this computer.',
+              )
+          : 'Browser access is not available on this host.';
+        signal.throwIfAborted();
+        if (unavailable)
+          throw new Error(`${unavailable} No child session was started.`);
+      }
       const child = await this.startPinned({
         run,
         signal,
@@ -385,6 +461,7 @@ export class ChildRuns {
         mode: fullAccess ? 'read-only' : definition.mode,
         directory,
         ...(definition.worktree ? { isolation: { kind: 'worktree' } } : {}),
+        ...(definition.browser ? { browser: true } : {}),
         ...(parent.groupId ? { groupId: parent.groupId } : {}),
       }),
       signal,
