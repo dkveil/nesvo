@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
+import { CircleArrowDown } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Progress } from '@/shared/ui/progress';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -51,17 +53,19 @@ function ReadyUpdate({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="xs"
-          className="relative w-9 px-0 text-micro text-muted-foreground"
+        <IconButton
+          label="Update ready"
+          size={32}
+          tone="sidebar"
+          tooltipSide="right"
+          className="relative"
         >
-          Update
+          <CircleArrowDown />
           <StatusDot
             tone="accent"
-            className="absolute top-0.5 right-0.5 size-1"
+            className="absolute top-1.5 right-1.5 size-1.5"
           />
-        </Button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent
         side="right"
