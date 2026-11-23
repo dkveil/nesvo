@@ -21,7 +21,6 @@ import {
 } from '@/shared/ui/dialog';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -76,6 +75,9 @@ const emptyDraft = (directory = ''): Draft => ({
   target: '',
   kinds: 'notify',
 });
+
+const sentence = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
 
 const baseName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
@@ -377,12 +379,11 @@ export function SessionWatcherSettings({
                   <DropdownMenuItem onSelect={() => setDetails(watcher.id)}>
                     Details
                   </DropdownMenuItem>
-                  <DropdownMenuCheckboxItem
-                    checked={watcher.definition.startWithApp === true}
-                    onSelect={() => setWithApp(watcher)}
-                  >
-                    Start with the app
-                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuItem onSelect={() => setWithApp(watcher)}>
+                    {watcher.definition.startWithApp
+                      ? 'Stop starting with the app'
+                      : 'Start with the app'}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
@@ -448,7 +449,7 @@ export function SessionWatcherSettings({
                 {
                   key: 'target',
                   label: 'Delivers to',
-                  value: targetLabel(review.definition),
+                  value: sentence(targetLabel(review.definition)),
                 },
                 {
                   key: 'start',
@@ -603,7 +604,7 @@ export function SessionWatcherSettings({
                 {
                   key: 'target',
                   label: 'Delivers to',
-                  value: targetLabel(selected.definition),
+                  value: sentence(targetLabel(selected.definition)),
                 },
                 {
                   key: 'state',
@@ -691,16 +692,17 @@ export function SessionWatcherSettings({
                             </IconButton>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="min-w-56">
-                            <DropdownMenuCheckboxItem
-                              checked={setting.writeCapable}
+                            <DropdownMenuItem
                               onSelect={() =>
                                 setting.writeCapable
                                   ? void wake(session, true, false)
                                   : setWriteWake(session)
                               }
                             >
-                              Wake while it can write
-                            </DropdownMenuCheckboxItem>
+                              {setting.writeCapable
+                                ? 'Stop waking while it can write'
+                                : 'Wake while it can write'}
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       )}

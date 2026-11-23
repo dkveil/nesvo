@@ -101,15 +101,15 @@ function Result({
           {reasons.map(([reason, titles]) => (
             <ListRow
               key={reason}
-              density="two-line"
-              title={
+              density={titles.length ? 'two-line' : 'compact'}
+              title={reason}
+              description={
                 titles.length
                   ? titles.length === 1
                     ? titles[0]
                     : `${titles[0]} and ${titles.length - 1} more`
-                  : 'All imported sessions'
+                  : undefined
               }
-              description={reason}
             />
           ))}
         </Disclosure>
