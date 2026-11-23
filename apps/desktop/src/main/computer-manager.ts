@@ -306,6 +306,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to finish worktrees after their pull request is merged.',
   'automation-rituals':
     'Update this computer’s Nesvo host and reconnect to use automation worktrees, browser workflows or CI triggers.',
+  'automation-authority':
+    'Update this computer’s Nesvo host and reconnect to choose automation permission modes, workspaces and rules.',
   lessons:
     'Update this computer’s Nesvo host and reconnect to learn lessons from its incidents.',
   'inbox-rules':
@@ -1200,6 +1202,24 @@ export class ComputerManager {
         ('mode' in input &&
           input.mode !== undefined &&
           input.mode !== 'read-only'));
+    const needsAuthority =
+      method === 'resolve-scheduled-job' ||
+      (method === 'save-scheduled-job' &&
+        typeof input === 'object' &&
+        input !== null &&
+        (('mode' in input &&
+          (input.mode === 'auto' || input.mode === 'full-access')) ||
+          ('workspace' in input &&
+            input.workspace !== undefined &&
+            input.workspace !== 'worktree') ||
+          ('rules' in input &&
+            Array.isArray(input.rules) &&
+            input.rules.length > 0) ||
+          ('workflow' in input &&
+            !!input.workflow &&
+            'mode' in input &&
+            input.mode !== undefined &&
+            input.mode !== 'read-only')));
     const needsReviews =
       method === 'save-scheduled-job' &&
       typeof input === 'object' &&
@@ -1217,13 +1237,15 @@ export class ComputerManager {
       method,
       input,
       hostId,
-      needsRituals
-        ? 'automation-rituals'
-        : needsReviews
-          ? 'pull-request-reviews'
-          : needsChangeTriggers
-            ? 'scheduled-job-change-triggers'
-            : 'scheduled-jobs',
+      needsAuthority
+        ? 'automation-authority'
+        : needsRituals
+          ? 'automation-rituals'
+          : needsReviews
+            ? 'pull-request-reviews'
+            : needsChangeTriggers
+              ? 'scheduled-job-change-triggers'
+              : 'scheduled-jobs',
     );
     const expected = {
       'list-scheduled-jobs': 'scheduled-jobs',
@@ -1233,6 +1255,7 @@ export class ComputerManager {
       'list-scheduled-job-runs': 'scheduled-job-runs',
       'run-scheduled-job-now': 'scheduled-job-run',
       'decide-scheduled-job-start': 'scheduled-job',
+      'resolve-scheduled-job': 'scheduled-job',
     }[method];
     if (response.type !== expected)
       throw new Error('Unexpected host response.');

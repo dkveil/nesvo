@@ -3035,6 +3035,7 @@ async function smokeDesktop() {
     'session-resume',
     'merged-worktree-cleanup',
     'automation-rituals',
+    'automation-authority',
     'lessons',
     'inbox-rules',
     'decision-routing',

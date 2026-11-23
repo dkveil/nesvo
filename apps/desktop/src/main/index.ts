@@ -213,6 +213,7 @@ import {
   deleteCostBudgetSchema,
   mobileDeviceSchema,
   decideScheduledJobStartSchema,
+  resolveScheduledJobSchema,
   deleteScheduledJobSchema,
   listScheduledJobRunsSchema,
   listScheduledJobsSchema,
@@ -2161,6 +2162,17 @@ void app.whenReady().then(async () => {
       return computers.executeScheduledJob(
         'decide-scheduled-job-start',
         decideScheduledJobStartSchema.parse(input),
+        hostIdSchema.parse(hostId),
+      );
+    },
+  );
+  handle(
+    'nesvo:resolve-scheduled-job',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      return computers.executeScheduledJob(
+        'resolve-scheduled-job',
+        resolveScheduledJobSchema.parse(input),
         hostIdSchema.parse(hostId),
       );
     },

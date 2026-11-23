@@ -258,6 +258,7 @@ import {
   desktopScheduledJobRunSchema,
   desktopScheduledJobRunPageSchema,
   decideScheduledJobStartSchema,
+  resolveScheduledJobSchema,
   deleteScheduledJobSchema,
   listScheduledJobRunsSchema,
   runScheduledJobNowSchema,
@@ -372,6 +373,14 @@ const scheduledJobs: DesktopApi['scheduledJobs'] = {
       await ipcRenderer.invoke(
         'nesvo:run-scheduled-job-now',
         runScheduledJobNowSchema.parse({ id, requestId }),
+        hostIdSchema.parse(hostId),
+      ),
+    ),
+  resolve: async (hostId, input) =>
+    desktopScheduledJobSchema.parse(
+      await ipcRenderer.invoke(
+        'nesvo:resolve-scheduled-job',
+        resolveScheduledJobSchema.parse(input),
         hostIdSchema.parse(hostId),
       ),
     ),
