@@ -228,7 +228,10 @@ import {
   type Autonomy,
 } from './autonomy';
 import { listenForAutonomy } from './autonomy/endpoint';
-import { configurationDecision } from './autonomy/host-decisions';
+import {
+  configurationDecision,
+  gateRuleDecision,
+} from './autonomy/host-decisions';
 import {
   defaultSetupProfilePath,
   readProfileAutonomy,
@@ -943,6 +946,14 @@ export const serveHost = ({
             configuration
               .list({ status: 'pending' })
               .changes.flatMap(configurationDecision),
+          'gate-proposals': () =>
+            gateRuleStore.proposals().flatMap(proposal => {
+              const session = store.get(proposal.sessionId);
+              return gateRuleDecision(
+                proposal,
+                session ? autonomy.current!.subjectOf(session) : {},
+              );
+            }),
         },
       });
       yield* Effect.addFinalizer(() =>

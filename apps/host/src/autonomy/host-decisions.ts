@@ -1,4 +1,8 @@
-import type { ConfigurationChange } from '@nesvo/contracts';
+import type {
+  AutonomySubject,
+  ConfigurationChange,
+  GateRuleProposal,
+} from '@nesvo/contracts';
 import { decisionId } from './service';
 import type { PendingDecision } from './session-decisions';
 
@@ -30,6 +34,35 @@ export function configurationDecision(
           decision: 'accept',
           confirmAuthority: false,
           reviewRevocation: false,
+        },
+      },
+    },
+  ];
+}
+
+export function gateRuleDecision(
+  proposal: GateRuleProposal,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  if (proposal.status !== 'pending') return [];
+  const key = `gate-rule/${proposal.id}/${proposal.revision}`;
+  return [
+    {
+      category: 'gate-proposal',
+      key,
+      summary: `Proposed rule for ${proposal.workflow}`,
+      subject: { ...subject, workflow: proposal.workflow },
+      undo: 'Settings › Change history',
+      request: {
+        method: 'gate-rules',
+        input: {
+          action: 'decide',
+          decision: {
+            proposalId: proposal.id,
+            revision: proposal.revision,
+            decisionId: decisionId(key),
+            action: 'accept',
+          },
         },
       },
     },
