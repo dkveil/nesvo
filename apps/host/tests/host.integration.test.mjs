@@ -40849,3 +40849,208 @@ test('D100 autonomy resolves operation approvals by level, risk and scope and ne
   assert.equal(final.history[0].level, 'full');
   assert.equal(new Set(final.history.map(item => item.key)).size, 3);
 });
+
+test('D100 autonomy starts from the machine profile layer and is set through the CLI and MCP', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-profile-')),
+  );
+  const pidFile = join(directory, 'pids.json');
+  const root = join(directory, 'profile');
+  const data = join(directory, 'data');
+  await mkdir(root);
+  const entry = join(root, 'profile.yaml');
+  await writeFile(
+    entry,
+    'version: 1\ninclude:\n  shared: shared.yaml\n  machine: machine.yaml\n',
+  );
+  await writeFile(
+    join(root, 'shared.yaml'),
+    'version: 1\nautonomy:\n  level: full\n',
+  );
+  await writeFile(
+    join(root, 'machine.yaml'),
+    'version: 1\nautonomy:\n  level: auto\n  overrides:\n    - scope: { kind: workflow, name: ship }\n      category: workflow-gate\n      level: ask\n',
+  );
+  const environment = { NESVO_PROFILE_PATH: entry, NESVO_TEST_MODE: '1' };
+  const open = () => launch(data, pidFile, environment);
+  let host = open();
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const read = async () => {
+    const response = await host.request('computer-autonomy', {
+      action: 'read',
+    });
+    assert.equal(response.type, 'computer-autonomy', JSON.stringify(response));
+    return response.result.autonomy;
+  };
+  const cli = async (args, extra = {}) => {
+    try {
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ['apps/host/dist/cli.js', 'autonomy', ...args, '--json'],
+        {
+          env: {
+            ...process.env,
+            NESVO_DATA_DIR: data,
+            NESVO_CONFIG_TOKEN: '',
+            NESVO_SESSION_ID: '',
+            ...extra,
+          },
+          windowsHide: true,
+        },
+      );
+      return JSON.parse(stdout);
+    } catch (error) {
+      return JSON.parse(error.stdout);
+    }
+  };
+
+  const started = await read();
+  assert.equal(started.level, 'auto');
+  assert.equal(started.source, 'profile');
+  assert.deepEqual(
+    started.overrides.map(item => [item.scope, item.category, item.level]),
+    [[{ kind: 'workflow', name: 'ship' }, 'workflow-gate', 'ask']],
+  );
+  assert.equal(started.notes.length, 1);
+  assert.match(started.notes[0].message, /machine-local profile layer/);
+  assert.match(started.notes[0].source, /shared\.yaml$/);
+
+  assert.equal((await cli(['get'])).autonomy.level, 'auto');
+  const raised = await cli(['set', 'full']);
+  assert.equal(raised.autonomy.level, 'full');
+  assert.equal(raised.autonomy.source, 'cli');
+  assert.equal((await read()).level, 'full');
+  assert.ok(
+    host.timeline.some(
+      message =>
+        message.type === 'computer-autonomy-changed' &&
+        message.autonomy.level === 'full',
+    ),
+  );
+  const inside = await cli(['set', 'ask'], { NESVO_SESSION_ID: randomUUID() });
+  assert.equal(inside.autonomy.level, 'ask');
+  const refused = await cli(['set', 'full'], {
+    NESVO_SESSION_ID: randomUUID(),
+  });
+  assert.equal(refused.error.code, 'unauthorized');
+  assert.equal((await read()).level, 'ask');
+
+  const enrollment = await host.request('enroll-config-device', {
+    name: 'Autonomy fixture device',
+    grants: [{ area: 'settings', verbs: ['read'], global: true, projects: [] }],
+  });
+  assert.equal(
+    enrollment.type,
+    'config-enrollment',
+    JSON.stringify(enrollment),
+  );
+  const device = {
+    NESVO_DATA_DIR: join(directory, 'elsewhere'),
+    NESVO_CONFIG_TOKEN: enrollment.enrollment.token,
+  };
+  assert.equal((await cli(['get'], device)).autonomy.level, 'ask');
+  const deviceRaise = await cli(['set', 'auto'], device);
+  assert.equal(deviceRaise.error.code, 'unauthorized');
+  assert.match(deviceRaise.error.message, /Raising it needs the owner/);
+  assert.equal((await read()).level, 'ask');
+  const computer = enrollment.enrollment.token.slice(0, 36);
+  assert.equal(
+    (
+      await cli(['get'], {
+        ...device,
+        NESVO_CONFIG_TOKEN: computer + '.' + 'x'.repeat(43),
+      })
+    ).error.code,
+    'unauthorized',
+  );
+
+  const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+    env: {
+      ...process.env,
+      NESVO_DATA_DIR: data,
+      NESVO_CONFIG_TOKEN: '',
+      NESVO_SESSION_ID: '',
+    },
+    stdio: ['pipe', 'pipe', 'inherit'],
+    windowsHide: true,
+  });
+  t.after(() => mcp.kill());
+  const replies = createInterface({ input: mcp.stdout });
+  const answers = new Map();
+  replies.on('line', line => {
+    const message = JSON.parse(line);
+    answers.get(message.id)?.(message);
+  });
+  const rpc = (id, method, params) =>
+    bounded(
+      new Promise(resolve => {
+        answers.set(id, resolve);
+        mcp.stdin.write(
+          JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n',
+        );
+      }),
+      'The MCP call timed out: ' + method,
+    );
+  await rpc(1, 'initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'fixture', version: '1' },
+  });
+  mcp.stdin.write(
+    JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) +
+      '\n',
+  );
+  const listed = await rpc(2, 'tools/list');
+  for (const name of [
+    'autonomy_get',
+    'autonomy_set',
+    'autonomy_override',
+    'autonomy_override_remove',
+    'autonomy_history',
+    'autonomy_resolve_waiting',
+    'autonomy_apply_to_sessions',
+    'autonomy_categories',
+  ])
+    assert.ok(
+      listed.result.tools.some(tool => tool.name === name),
+      name,
+    );
+  const set = await rpc(3, 'tools/call', {
+    name: 'autonomy_set',
+    arguments: { level: 'full' },
+  });
+  assert.equal(set.result.isError, false, JSON.stringify(set));
+  assert.equal(set.result.structuredContent.autonomy.level, 'full');
+  assert.equal(set.result.structuredContent.autonomy.source, 'mcp');
+  const scoped = await rpc(4, 'tools/call', {
+    name: 'autonomy_override',
+    arguments: { level: 'ask', category: 'result-acceptance' },
+  });
+  assert.equal(scoped.result.structuredContent.autonomy.overrides.length, 2);
+  assert.equal((await read()).level, 'full');
+
+  await host.stop();
+  host = open();
+  const reopened = await read();
+  assert.equal(reopened.level, 'full');
+  assert.equal(reopened.source, 'mcp');
+  assert.equal(reopened.overrides.length, 2);
+
+  await writeFile(
+    join(root, 'machine.yaml'),
+    'version: 1\nautonomy:\n  level: ask\n',
+  );
+  await host.stop();
+  host = open();
+  const lowered = await read();
+  assert.equal(lowered.level, 'ask');
+  assert.equal(lowered.source, 'profile');
+  await host.stop();
+  const offline = await cli(['set', 'auto']);
+  assert.equal(offline.autonomy.level, 'auto');
+  host = open();
+  assert.equal((await read()).level, 'auto');
+});
