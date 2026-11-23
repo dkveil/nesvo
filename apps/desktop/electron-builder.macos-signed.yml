@@ -11,4 +11,3 @@ mac:
   notarize: true
 dmg:
   sign: true
-  writeUpdateInfo: false

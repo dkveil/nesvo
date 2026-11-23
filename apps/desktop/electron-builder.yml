@@ -20,7 +20,12 @@ npmRebuild: false
 protocols:
   - name: Nesvo
     schemes: [nesvo]
-publish: null
+publish:
+  provider: github
+  owner: dkveil
+  repo: nesvo
+  private: false
+electronUpdaterCompatibility: '>=6.8.11'
 extraResources:
   - from: dist/inbox-cli
     to: inbox-cli
@@ -45,6 +50,7 @@ nsis:
   createStartMenuShortcut: true
 mac:
   target: [zip, dmg]
+  artifactName: Nesvo-macOS-${arch}.${ext}
   icon: build/icon.icns
   identity: null
   hardenedRuntime: false
@@ -52,6 +58,7 @@ mac:
 dmg:
   artifactName: Nesvo-macOS-${arch}.${ext}
   sign: false
+  writeUpdateInfo: false
 linux:
   target: tar.gz
   executableName: nesvo
