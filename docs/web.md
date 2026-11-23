@@ -46,7 +46,7 @@ The recommended macOS install is `curl -fsSL https://nesvo.dev/install.sh | sh`.
 4. mounts the image read-only, copies `Nesvo.app` to `/Applications` (replacing an older copy) and unmounts it;
 5. removes the quarantine attribute from the verified copy in `/Applications/Nesvo.app` and tells you to open it from Applications.
 
-Published macOS disk images are signed and notarized starting with `v0.0.1-alpha.2`, including `v0.0.1-alpha.3`. Verify the disk image checksum, drag Nesvo to Applications and open it. The Windows installer is unsigned.
+Published macOS disk images are signed and notarized starting with `v0.0.1-alpha.2`. Verify the disk image checksum, drag Nesvo to Applications and open it. The Windows installer is unsigned.
 
 For a manual install from an unsigned macOS disk image such as `v0.0.1-alpha.1`, verify the checksum and move Nesvo to Applications. On macOS 15 or later, open it once and click **Done**, then go to **System Settings → Privacy & Security** and choose **Open Anyway** next to Nesvo. Confirm with your password. [Apple first-launch guidance](https://support.apple.com/en-us/102445)
 

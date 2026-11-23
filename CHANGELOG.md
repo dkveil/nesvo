@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.1-alpha.4
+
+- Choose models and reasoning effort from the provider catalog in composers, workflows and session group defaults. Default badges show the provider's current choices, and Nesvo validates selections before a workflow starts.
+- Get automatic desktop updates from GitHub Releases. Follow downloads and restart to install from the Update item in the rail or Settings › About. Reinstall once when upgrading from alpha.3 or earlier.
+- On macOS, the sidebar toggle stays clear of the window controls, and full screen uses the same layout as Windows.
+- Installed builds use the Nesvo name and icon in notifications, process lists and the installer. Windows lists Nesvo in Apps & features and moves the default installation to `%LOCALAPPDATA%\Programs\Nesvo`.
+- Interface size: Ctrl/Cmd +, - and 0 to zoom in, zoom out and reset. Nesvo remembers your choice and also offers it in Settings › Appearance.
+
 ## 0.0.1-alpha.3
 
 - Cycle permission modes with Shift+Tab while writing the first message in a new session.
