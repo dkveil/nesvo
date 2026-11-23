@@ -496,26 +496,6 @@ export function ConfigurationDevicesSettings({
                     setConfirmed(false);
                   }}
                 />
-                {needsConfirmation && (
-                  <div className="space-y-1.5 px-1 py-1">
-                    {statement.length > 0 && (
-                      <ul className="list-disc space-y-1 pl-5 text-ui text-warning-foreground">
-                        {statement.map(line => (
-                          <li key={line}>{line}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <label className="flex items-center gap-2 text-ui">
-                      <Checkbox
-                        checked={confirmed}
-                        onCheckedChange={checked =>
-                          setConfirmed(checked === true)
-                        }
-                      />
-                      I allow this device to act with these grants.
-                    </label>
-                  </div>
-                )}
                 {activeReview && revoked && (
                   <label className="flex items-center gap-2 text-ui">
                     <Checkbox
@@ -529,6 +509,24 @@ export function ConfigurationDevicesSettings({
                 )}
                 {error && <StatusMessage tone="error">{error}</StatusMessage>}
               </form>
+            )}
+            {!token && needsConfirmation && (
+              <div className="space-y-1.5 px-1 py-1">
+                {statement.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-5 text-ui text-warning-foreground">
+                    {statement.map(line => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+                <label className="flex items-center gap-2 text-ui">
+                  <Checkbox
+                    checked={confirmed}
+                    onCheckedChange={checked => setConfirmed(checked === true)}
+                  />
+                  I allow this device to act with these grants.
+                </label>
+              </div>
             )}
             <DialogFooter>
               {token ? (
