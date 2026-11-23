@@ -377,7 +377,12 @@ if (
   app.setAsDefaultProtocolClient(SHARE_PROTOCOL);
 void app.whenReady().then(async () => {
   if (!ownsInstance) return;
-  if (process.platform === 'win32' && app.isPackaged && !smokeTest)
+  if (
+    process.platform === 'win32' &&
+    app.isPackaged &&
+    !smokeTest &&
+    process.env.NESVO_TEST_MODE !== '1'
+  )
     await retireLegacyNotificationShortcut(windowsAppId).catch(() =>
       log.warn('The legacy notification shortcut could not be retired.'),
     );
