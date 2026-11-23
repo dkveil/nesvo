@@ -31,7 +31,8 @@ export type AutonomyDecision = {
 };
 
 export type AutonomyActor =
-  { kind: 'operator'; source: AutonomySource } | { kind: 'device' };
+  | { kind: 'operator'; source: AutonomySource }
+  | { kind: 'device'; mayLower: boolean };
 
 export class AutonomyRefusal extends Error {
   constructor(
@@ -241,9 +242,15 @@ export class AutonomyService {
   }
 
   private authorize(actor: AutonomyActor, raises: boolean) {
-    if (raises && actor.kind === 'device')
+    if (actor.kind !== 'device') return;
+    if (raises)
       throw new AutonomyRefusal(
-        'This configuration device may read and lower the autonomy level. Raising it needs the owner on this computer.',
+        'A configuration device cannot raise the autonomy level. Raising it needs the owner on this computer.',
+        'unauthorized',
+      );
+    if (!actor.mayLower)
+      throw new AutonomyRefusal(
+        'This configuration device may only read the autonomy level. Lowering it needs an authority grant.',
         'unauthorized',
       );
   }

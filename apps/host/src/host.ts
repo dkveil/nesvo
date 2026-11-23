@@ -954,14 +954,6 @@ export const serveHost = ({
       };
       applyProfileAutonomy();
       yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          const timer = setInterval(applyProfileAutonomy, 60_000);
-          timer.unref();
-          return timer;
-        }),
-        timer => Effect.sync(() => clearInterval(timer)),
-      );
-      yield* Effect.acquireRelease(
         Effect.promise(() =>
           listenForAutonomy(database, directory, computerId, (input, actor) =>
             autonomy.current!.execute(input, actor),

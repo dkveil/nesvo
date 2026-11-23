@@ -2,8 +2,10 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 import {
   autonomyClientRequestSchema,
+  configurationGrantSchema,
   type AutonomyClientReply,
   type ComputerAutonomyInput,
   type ComputerAutonomyResult,
@@ -40,8 +42,17 @@ export async function listenForAutonomy(
   const file = join(directory, operatorKeyFile);
   writeFileSync(file, JSON.stringify({ computerId, key }), { mode: 0o600 });
   const device = database.prepare(
-    'SELECT id FROM configuration_devices WHERE token_hash = ?',
+    'SELECT grants FROM configuration_devices WHERE token_hash = ?',
   );
+  const grantsOf = (token: string) => {
+    const row = token.startsWith(`${computerId}.`)
+      ? device.get(digest(token).toString('hex'))
+      : undefined;
+    const grants = z
+      .array(configurationGrantSchema)
+      .safeParse(row ? JSON.parse(String(row.grants)) : null);
+    return grants.success ? grants.data.filter(grant => grant.global) : null;
+  };
   const reply = async (raw: unknown): Promise<AutonomyClientReply> => {
     const parsed = autonomyClientRequestSchema.safeParse(raw);
     if (!parsed.success)
@@ -54,11 +65,14 @@ export async function listenForAutonomy(
     const operator =
       credential.kind === 'operator' &&
       timingSafeEqual(digest(credential.key), digest(key));
-    const enrolled =
-      credential.kind === 'device' &&
-      credential.token.startsWith(`${computerId}.`) &&
-      !!device.get(digest(credential.token).toString('hex'));
-    if (!operator && !enrolled)
+    const grants =
+      credential.kind === 'device' ? grantsOf(credential.token) : null;
+    const reads = !!grants?.some(
+      grant =>
+        (grant.area === 'settings' || grant.area === 'authority') &&
+        grant.verbs.includes('read'),
+    );
+    if (!operator && !reads)
       return {
         ok: false,
         code: 'unauthorized',
@@ -70,7 +84,15 @@ export async function listenForAutonomy(
         ok: true,
         result: await execute(
           'via' in command ? { ...command, via } : command,
-          operator ? { kind: 'operator', source: via } : { kind: 'device' },
+          operator
+            ? { kind: 'operator', source: via }
+            : {
+                kind: 'device',
+                mayLower: !!grants?.some(
+                  grant =>
+                    grant.area === 'authority' && grant.verbs.includes('apply'),
+                ),
+              },
         ),
       };
     } catch (error) {

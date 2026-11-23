@@ -40956,6 +40956,27 @@ test('D100 autonomy starts from the machine profile layer and is set through the
   assert.equal(deviceRaise.error.code, 'unauthorized');
   assert.match(deviceRaise.error.message, /Raising it needs the owner/);
   assert.equal((await read()).level, 'ask');
+  const scoped = await host.request('enroll-config-device', {
+    name: 'Autonomy fixture device without a matching grant',
+    grants: [
+      { area: 'inbox-rules', verbs: ['read'], global: true, projects: [] },
+    ],
+  });
+  assert.equal(
+    (
+      await cli(['get'], {
+        ...device,
+        NESVO_CONFIG_TOKEN: scoped.enrollment.token,
+      })
+    ).error.code,
+    'unauthorized',
+  );
+  await cli(['set', 'auto']);
+  const deviceLower = await cli(['set', 'ask'], device);
+  assert.equal(deviceLower.error.code, 'unauthorized');
+  assert.match(deviceLower.error.message, /authority grant/);
+  assert.equal((await read()).level, 'auto');
+  await cli(['set', 'ask']);
   const computer = enrollment.enrollment.token.slice(0, 36);
   assert.equal(
     (
@@ -41025,11 +41046,11 @@ test('D100 autonomy starts from the machine profile layer and is set through the
   assert.equal(set.result.isError, false, JSON.stringify(set));
   assert.equal(set.result.structuredContent.autonomy.level, 'full');
   assert.equal(set.result.structuredContent.autonomy.source, 'mcp');
-  const scoped = await rpc(4, 'tools/call', {
+  const narrowed = await rpc(4, 'tools/call', {
     name: 'autonomy_override',
     arguments: { level: 'ask', category: 'result-acceptance' },
   });
-  assert.equal(scoped.result.structuredContent.autonomy.overrides.length, 2);
+  assert.equal(narrowed.result.structuredContent.autonomy.overrides.length, 2);
   assert.equal((await read()).level, 'full');
 
   await host.stop();
