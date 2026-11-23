@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -246,6 +253,36 @@ test(
         'Renamed by agent',
       );
 
+      const trust = { area: 'operations', key: 'repository-trust' };
+      const trusted = await apply(owner, trust, {
+        kind: 'operation',
+        value: {
+          key: 'repository-trust',
+          input: {
+            action: 'add-pattern',
+            actionId: randomUUID(),
+            pattern: 'github.com/example-org/*',
+          },
+        },
+      });
+      assert.equal(trusted.receipt.status, 'applied', JSON.stringify(trusted));
+      assert.equal(trusted.change.classification, 'authority');
+      assert.ok(
+        JSON.stringify((await read(owner, trust)).value).includes(
+          'github.com/example-org/*',
+        ),
+      );
+      const trustUndo = await owner({
+        operation: 'undo',
+        input: {
+          id: trusted.receipt.id,
+          revision: trusted.receipt.revision,
+          actionId: randomUUID(),
+        },
+      });
+      assert.equal(trustUndo.code, 'unsupported', JSON.stringify(trustUndo));
+      assert.match(trustUndo.message, /revoke/);
+
       const selfGrant = await apply(
         owner,
         { area: 'authority', subject: 'devices', id: health.instanceId },
@@ -253,14 +290,23 @@ test(
       );
       assert.equal(selfGrant.code, 'review-required', JSON.stringify(selfGrant));
       assert.match(selfGrant.message, /Settings › Devices/);
-      const tokenFile = JSON.parse(
-        await readFile(join(directory, 'configuration-operator.token'), 'utf8'),
+      const elsewhere = join(root, 'elsewhere');
+      await mkdir(elsewhere);
+      await writeFile(
+        join(elsewhere, 'configuration-operator.json'),
+        await readFile(join(directory, 'configuration-operator.json')),
       );
-      const forwardedOperator = await host.request('configuration', {
-        token: `${health.instanceId}.${tokenFile.token}`,
-        command: { operation: 'capabilities' },
-      });
-      assert.equal(forwardedOperator.result.code, 'unauthorized');
+      const withoutWriteProof = await operator([
+        'grant',
+        everything.enrollment.device.id,
+        '--grant',
+        'all=read,propose,apply+direct',
+        '--yes',
+        '--data-dir',
+        elsewhere,
+      ]);
+      assert.equal(withoutWriteProof.code, 'unauthorized');
+      assert.match(withoutWriteProof.message, /write to it/);
 
       const inboxDevice = (
         await host.request('enroll-external-inbox-device', {

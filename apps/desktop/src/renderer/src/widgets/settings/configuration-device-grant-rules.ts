@@ -12,6 +12,7 @@ export const configurationAreaLabels: Record<ConfigurationArea, string> = {
   settings: 'Settings',
   computer: 'Computer settings',
   'session-settings': 'Session settings',
+  operations: 'Integrations and trust',
   defaults: 'Defaults',
   appearance: 'Appearance',
   'inbox-rules': 'Inbox rules',

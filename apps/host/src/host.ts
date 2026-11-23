@@ -3,6 +3,7 @@ import { sweepClaudeRunConfigs } from './mcp/claude-config-file';
 import {
   HOST_CONTRACT_REVISION,
   computerSettingKeys,
+  configurationOperationKeys,
   sessionSettingKeys,
   hostHealthSchema,
   hostCapabilitySchema,
@@ -125,6 +126,7 @@ import {
   computerSettingsConfiguration,
   sessionSettingsConfiguration,
 } from './configuration-settings-writers';
+import { operationsConfiguration } from './configuration-operations-writer';
 import {
   allowPatternBody,
   configurationPendingDecisions,
@@ -215,7 +217,7 @@ import { ownerActor } from './sessions/stages';
 import { resumeSession } from './sessions/resume';
 import { MergedWorktreeCleanups } from './sessions/merged-cleanup';
 import { LessonError, LessonService } from './lessons/service';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { GateRuleService } from './workflows/gate-rule-service';
 import { GateRuleStore } from './workflows/gate-rule-store';
 import { ruleEntryMetricKey } from './workflows/rule-entry-files';
@@ -1662,6 +1664,113 @@ export const serveHost = ({
           wake: sessionControl.wake,
         }),
       );
+      configuration.register(
+        'operations',
+        operationsConfiguration(
+          {
+            'repository-trust': {
+              label: 'Repository trust',
+              reads: ['read'],
+              undo: 'Undo is a new action here: revoke the added pattern, or add the revoked pattern again.',
+              read: () =>
+                mcpPolicy.repositoryTrust.settings({ action: 'read' }),
+              run: input => mcpPolicy.repositoryTrust.settings(input),
+              risk: input =>
+                input.action === 'add-pattern' ? 'authority' : 'review',
+            },
+            'usage-holds': {
+              label: 'Provider usage holds',
+              reads: ['read'],
+              undo: 'Undo is a new action here: save the previous policy or remove the new one.',
+              read: signal => usageGates.settings({ action: 'read' }, signal),
+              run: (input, signal) => usageGates.settings(input, signal),
+              risk: () => 'review',
+            },
+            'integration-grants': {
+              label: 'Read-only integration grants',
+              reads: ['read', 'inspect-mcp', 'inspect-hook'],
+              undo: 'Undo is a new action here: revoke or disable the grant.',
+              read: signal =>
+                readonlyGrants.settings({ action: 'read' }, signal),
+              run: (input, signal) => readonlyGrants.settings(input, signal),
+              risk: input =>
+                input.action.startsWith('approve') ||
+                ('enabled' in input && input.enabled === true)
+                  ? 'authority'
+                  : 'review',
+            },
+            'worktree-providers': {
+              label: 'Custom worktree providers',
+              reads: ['read', 'attachments', 'inspect', 'effective'],
+              undo: 'Undo is a new action here: revoke the approved provider.',
+              read: signal =>
+                customWorktrees.settings({ action: 'read' }, signal),
+              run: (input, signal) => customWorktrees.settings(input, signal),
+              risk: input =>
+                input.action === 'approve' ? 'authority' : 'review',
+            },
+            'external-session-routes': {
+              label: 'External session messages',
+              reads: ['read', 'history'],
+              undo: 'Undo is a new action here: revoke the saved route.',
+              read: () => externalMessages.settings({ action: 'read' }),
+              run: input => externalMessages.settings(input),
+              risk: input =>
+                input.action === 'save-route' || input.action === 'continue'
+                  ? 'authority'
+                  : 'review',
+            },
+            'worktree-recipes': {
+              label: 'Worktree recipes',
+              undo: 'Undo is a new action here: save the previous recipe or delete the new one.',
+              read: () => worktreeRecipes.list(),
+              run: (input, signal) =>
+                input.action === 'save'
+                  ? worktreeRecipes.save(input.recipe, signal)
+                  : worktreeRecipes.delete(input.recipe.id),
+              risk: input => (input.action === 'save' ? 'authority' : 'review'),
+            },
+            'tracked-repositories': {
+              label: 'Tracked repositories',
+              undo: 'Undo is a new action here: add, remove or reorder the repositories again.',
+              read: () => trackedRepositories.list(),
+              run: input =>
+                input.action === 'add'
+                  ? trackedRepositories.add(input.repository)
+                  : input.action === 'remove'
+                    ? trackedRepositories.remove(input.repository.id)
+                    : trackedRepositories.reorder(input.order.ids),
+              risk: () => 'review',
+            },
+            'code-review': {
+              label: 'Code review profiles and conventions',
+              undo: 'Undo is a new action here: save the previous entry or delete the new one.',
+              read: () => codeReviews.settings(),
+              run: input =>
+                input.action === 'save-profile'
+                  ? codeReviews.saveProfile(input.profile)
+                  : input.action === 'delete-profile'
+                    ? codeReviews.deleteProfile(input.profile)
+                    : input.action === 'save-convention'
+                      ? codeReviews.saveConvention(input.convention)
+                      : codeReviews.deleteConvention(input.convention),
+              risk: () => 'review',
+            },
+            'claude-allow-rules': {
+              label: 'Claude allow rules',
+              undo: 'Undo is a new action here: save the rule again from a pending operation.',
+              read: () => claudeAutonomy.get().rules,
+              run: (input, signal) =>
+                sessions.claudeAutonomy(
+                  { action: 'remove-rule', id: input.id },
+                  signal,
+                ),
+              risk: () => 'review',
+            },
+          },
+          probes.controller.signal,
+        ),
+      );
       configuration.registerEffect('full-access', async effect => {
         if (effect.kind !== 'full-access') return null;
         const session = sessions.snapshot(effect.sessionId);
@@ -1763,6 +1872,7 @@ export const serveHost = ({
                 'settings',
                 'computer',
                 'session-settings',
+                'operations',
                 'inbox-rules',
                 'defaults',
                 'appearance',
@@ -1774,6 +1884,7 @@ export const serveHost = ({
                 'settings',
                 'computer',
                 'session-settings',
+                'operations',
                 'inbox-rules',
                 'defaults',
                 ...definitionAreas,
@@ -1815,6 +1926,8 @@ export const serveHost = ({
             }
             if (area === 'computer')
               return computerSettingKeys.map(key => ({ area, key }));
+            if (area === 'operations')
+              return configurationOperationKeys.map(key => ({ area, key }));
             if (area === 'session-settings')
               return sessions
                 .list()
@@ -1929,7 +2042,7 @@ export const serveHost = ({
                 'full-access-switch',
               ],
           configurationPendingDecisions(sessions, inboxRules, externalMessages),
-          join(directory, 'configuration-operator.token'),
+          directory,
         );
       yield* Effect.promise(() => configuration.recover());
       if (!workLaptopMode)

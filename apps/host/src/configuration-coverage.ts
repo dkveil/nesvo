@@ -44,6 +44,10 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   ),
   entry('appearance', 'Color scheme'),
   entry(
+    'operations',
+    'Repository trust, usage holds, read-only integration grants, custom worktree providers, external session routes, worktree recipes, tracked repositories, code review profiles and conventions, saved Claude allow rules',
+  ),
+  entry(
     'authority',
     'Session permission mode, Full access per session, Allow Full access switch, Claude allow rules, devices, Phone access, computers',
   ),

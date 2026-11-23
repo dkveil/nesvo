@@ -21,6 +21,10 @@ import {
   sessionSettingValueSchema,
 } from './configuration-settings';
 import {
+  configurationOperationKeySchema,
+  configurationOperationSchema,
+} from './configuration-operations';
+import {
   configurationDecisionAnswerSchema,
   configurationDecisionReceiptSchema,
   configurationPendingDecisionSchema,
@@ -46,6 +50,7 @@ export const configurationAreaSchema = z.enum([
   'settings',
   'computer',
   'session-settings',
+  'operations',
   'defaults',
   'appearance',
   'authority',
@@ -140,6 +145,10 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
     key: computerSettingKeySchema,
   }),
   z.strictObject({
+    area: z.literal('operations'),
+    key: configurationOperationKeySchema,
+  }),
+  z.strictObject({
     area: z.literal('session-settings'),
     id: z.uuid(),
     key: sessionSettingKeySchema,
@@ -210,6 +219,17 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('session-settings'),
     value: sessionSettingValueSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('operation'),
+    value: configurationOperationSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('operation-state'),
+    value: z.strictObject({
+      key: configurationOperationKeySchema,
+      state: z.unknown(),
+    }),
   }),
   z.strictObject({
     kind: z.literal('session-groups'),
@@ -296,36 +316,39 @@ export const configurationMutationSchema = z
     const kind =
       target.area === 'computer'
         ? target.area
-        : 'id' in target
-          ? target.area
-          : 'scope' in target
-            ? target.area === 'lessons' || target.area === 'gate-rules'
-              ? 'entry'
-              : 'markdown'
-            : target.area === 'setup-profile-file'
-              ? target.key === 'recipe'
-                ? 'setup-recipe'
-                : target.key === 'fragment'
-                  ? 'markdown'
-                  : 'route'
-              : target.area === 'setup-profile'
-                ? target.area
-                : target.area === 'launch-policy'
-                  ? target.key === 'workflows'
-                    ? 'launch-policy'
-                    : 'launch-limits'
-                  : target.area === 'appearance'
-                    ? 'color-scheme'
-                    : target.area === 'defaults'
-                      ? target.key
-                      : target.key === 'inbox-routing'
-                        ? 'route'
-                        : 'enabled';
+        : target.area === 'operations'
+          ? 'operation'
+          : 'id' in target
+            ? target.area
+            : 'scope' in target
+              ? target.area === 'lessons' || target.area === 'gate-rules'
+                ? 'entry'
+                : 'markdown'
+              : target.area === 'setup-profile-file'
+                ? target.key === 'recipe'
+                  ? 'setup-recipe'
+                  : target.key === 'fragment'
+                    ? 'markdown'
+                    : 'route'
+                : target.area === 'setup-profile'
+                  ? target.area
+                  : target.area === 'launch-policy'
+                    ? target.key === 'workflows'
+                      ? 'launch-policy'
+                      : 'launch-limits'
+                    : target.area === 'appearance'
+                      ? 'color-scheme'
+                      : target.area === 'defaults'
+                        ? target.key
+                        : target.key === 'inbox-routing'
+                          ? 'route'
+                          : 'enabled';
     if (input.draft && input.draft.kind !== kind)
       issue('draft', 'The value does not match the target.');
     if (
       (input.draft?.kind === 'computer' ||
-        input.draft?.kind === 'session-settings') &&
+        input.draft?.kind === 'session-settings' ||
+        input.draft?.kind === 'operation') &&
       'key' in target &&
       input.draft.value.key !== target.key
     )
@@ -349,7 +372,8 @@ export const configurationMutationSchema = z
         ('scope' in target ||
         target.area === 'setup-profile-file' ||
         target.area === 'computer' ||
-        target.area === 'session-settings'
+        target.area === 'session-settings' ||
+        target.area === 'operations'
           ? 'hash'
           : 'revision')
     )

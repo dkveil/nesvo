@@ -353,6 +353,12 @@ export class ConfigurationChangeStore {
       .map(row => JSON.parse(String(row.document)) as ConfigurationIntent);
   }
 
+  discardIntent(id: string): void {
+    this.database
+      .prepare('DELETE FROM configuration_intents WHERE change_id = ?')
+      .run(id);
+  }
+
   hasIntent(id: string): boolean {
     return !!this.database
       .prepare('SELECT 1 FROM configuration_intents WHERE change_id = ?')

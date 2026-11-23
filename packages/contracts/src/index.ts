@@ -49,6 +49,7 @@ export * from './onboarding';
 export * from './configuration';
 export * from './configuration-settings';
 export * from './configuration-decisions';
+export * from './configuration-operations';
 export * from './configuration-inbox';
 import type {
   DesktopConfigurationOwnerInput,
