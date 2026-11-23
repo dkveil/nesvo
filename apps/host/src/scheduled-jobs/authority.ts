@@ -162,22 +162,41 @@ const branchOf = (ref: string): string | null =>
         ? null
         : ref;
 
-export type ProtectedBranches = Record<string, string>;
+export type ProtectedBranches = Map<string, { head: string; urls: string }>;
+
+const remoteUrls = (directory: string, remote: string): string =>
+  ['url', 'pushurl']
+    .map(
+      key =>
+        gitRead(directory, ['config', '--get-all', `remote.${remote}.${key}`]) ??
+        '',
+    )
+    .join('\n');
 
 export const protectedBranches = (directory: string): ProtectedBranches => {
   const remotes = gitRead(directory, ['remote'])?.split(/\r?\n/) ?? [];
-  return Object.fromEntries(
-    remotes.flatMap(remote => {
-      const head = gitRead(directory, [
-        'symbolic-ref',
-        '--short',
-        '-q',
-        `refs/remotes/${remote}/HEAD`,
-      ]);
-      return head?.startsWith(remote + '/')
-        ? [[remote, head.slice(remote.length + 1).toLowerCase()]]
-        : [];
-    }),
+  return new Map(
+    remotes
+      .filter(remote => remoteName.test(remote))
+      .flatMap(remote => {
+        const head = gitRead(directory, [
+          'symbolic-ref',
+          '--short',
+          '-q',
+          `refs/remotes/${remote}/HEAD`,
+        ]);
+        return head?.startsWith(remote + '/')
+          ? [
+              [
+                remote,
+                {
+                  head: head.slice(remote.length + 1).toLowerCase(),
+                  urls: remoteUrls(directory, remote),
+                },
+              ] as const,
+            ]
+          : [];
+      }),
   );
 };
 
@@ -237,9 +256,14 @@ export const pushesProtectedBranch = (
   known: ProtectedBranches,
 ): boolean => {
   const remote = pushRemote(directory, push);
-  const reported = remote ? known[remote] : undefined;
-  if (!reported) return true;
-  const names = [reported, ...ALWAYS_PROTECTED];
+  const recorded =
+    remote && remoteName.test(remote) ? known.get(remote) : undefined;
+  if (!recorded || remoteUrls(directory, remote!) !== recorded.urls)
+    return true;
+  const names = [
+    ...[...known.values()].map(item => item.head),
+    ...ALWAYS_PROTECTED,
+  ];
   return pushDestinations(directory, push).some(
     destination => !destination || names.includes(destination.toLowerCase()),
   );

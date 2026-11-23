@@ -9,6 +9,7 @@ import {
   type CreateCostBudgetInput,
 } from '@nesvo/contracts';
 import { realpathSync } from 'node:fs';
+import type { z } from 'zod';
 import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { CostStore } from './cost-store';
@@ -450,6 +451,18 @@ const definitionOf = (job: object) =>
     ),
   );
 
+const accessOf = ({
+  mode,
+  workspace,
+  rules,
+  permissions,
+}: z.infer<typeof automationAuthorityValueSchema>) => ({
+  mode,
+  workspace,
+  rules,
+  permissions,
+});
+
 export function automationAuthorityConfiguration(
   service: ScheduledJobService,
   store: ScheduledJobStore,
@@ -499,7 +512,7 @@ export function automationAuthorityConfiguration(
               'busy',
               'Wait for the current automation run to finish.',
             );
-          const { approved: _approved, ...access } = parsed;
+          const access = accessOf(parsed);
           const checked = saveScheduledJobSchema.safeParse({
             ...definitionOf(current),
             ...access,
@@ -520,7 +533,7 @@ export function automationAuthorityConfiguration(
         write: ({ to }) => {
           if (to.value?.kind !== 'automation-authority')
             return invalid('Choose the access settings of the automation.');
-          const { approved: _approved, ...access } = to.value.value;
+          const access = accessOf(to.value.value);
           const unchanged =
             isDeepStrictEqual(access.rules, current.rules) &&
             isDeepStrictEqual(access.permissions, current.permissions) &&
