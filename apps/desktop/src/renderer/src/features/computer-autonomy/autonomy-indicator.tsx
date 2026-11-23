@@ -25,11 +25,9 @@ export function AutonomyIndicator({
       tone="sidebar"
       tooltipSide="right"
       data-autonomy-level={autonomy.level}
-      label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ' (last known, offline)'} · ${resolved} resolved today`}
+      label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ', last known'} · ${resolved} resolved today`}
       className={cn(
-        full
-          ? 'text-warning-foreground enabled:hover:text-warning-foreground'
-          : 'text-info-foreground enabled:hover:text-info-foreground',
+        full && 'text-warning-foreground enabled:hover:text-warning-foreground',
         !live && 'opacity-60',
       )}
       onClick={onOpen}

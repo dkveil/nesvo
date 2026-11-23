@@ -1,30 +1,37 @@
 import { useEffect, useState } from 'react';
 import {
-  autonomyCategories,
-  autonomyScopeLabels,
   computerAutonomyLevelLabels,
   type AutonomyResolution,
 } from '@nesvo/contracts';
 import { reviewDate } from '@/entities/review';
-import { DecisionRow } from '@/entities/review/decision-row';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Disclosure } from '@/shared/ui/disclosure';
+import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
+import { Hint } from '@/shared/ui/tooltip';
 import type { ComputerAutonomyController } from './use-computer-autonomy';
 
 type AutonomyInboxProps = {
   controller: ComputerAutonomyController;
   computers: { id: string; name: string }[];
+  sessions: { id: string; hostId: string; title: string }[];
   history: boolean;
   onHistory: () => void;
   onSession: (hostId: string, sessionId: string) => void;
 };
 
 type Row = AutonomyResolution & { hostId: string };
+type Group = {
+  key: string;
+  hostId: string;
+  sessionId: string | null;
+  rows: Row[];
+};
 
 export function AutonomyInbox({
   controller,
   computers,
+  sessions,
   history,
   onHistory,
   onSession,
@@ -38,7 +45,7 @@ export function AutonomyInbox({
     let current = true;
     void Promise.all(
       (liveKey ? liveKey.split('|') : []).map(hostId =>
-        execute(hostId, { action: 'history', limit: 50 }).then(
+        execute(hostId, { action: 'history', limit: 100 }).then(
           result => (result.history ?? []).map(item => ({ ...item, hostId })),
           (): Row[] => [],
         ),
@@ -77,6 +84,19 @@ export function AutonomyInbox({
       </div>
     ) : null;
   if (!rows.length) return null;
+  const groups: Group[] = [];
+  for (const row of rows) {
+    const key = `${row.hostId}/${row.sessionId ?? ''}`;
+    const group = groups.find(item => item.key === key);
+    if (group) group.rows.push(row);
+    else
+      groups.push({
+        key,
+        hostId: row.hostId,
+        sessionId: row.sessionId,
+        rows: [row],
+      });
+  }
   return (
     <section
       aria-label="Resolved automatically"
@@ -84,63 +104,66 @@ export function AutonomyInbox({
       className="mb-2"
     >
       <SectionLabel count={rows.length}>Resolved automatically</SectionLabel>
-      {rows.map(row => {
-        const category = autonomyCategories.find(
-          item => item.id === row.category,
+      {groups.map(group => {
+        const session = sessions.find(
+          item => item.id === group.sessionId && item.hostId === group.hostId,
         );
-        const computer = computers.find(item => item.id === row.hostId);
+        const computer = computers.find(item => item.id === group.hostId);
+        const where = group.sessionId
+          ? (session?.title ?? 'Removed session')
+          : 'This computer';
         return (
-          <DecisionRow
-            key={`${row.hostId}/${row.id}`}
-            heading={
-              <>
-                <span className="shrink-0 text-muted-foreground">
-                  {category?.label ?? row.category}
-                </span>
-                <span className="min-w-0 truncate font-medium">
-                  {row.summary}
-                </span>
-                <Badge
-                  appearance="outline"
-                  tone={
-                    row.status === 'failed'
-                      ? 'error'
-                      : row.level === 'full'
-                        ? 'warning'
-                        : 'info'
-                  }
-                >
-                  {row.status === 'failed'
-                    ? 'Not delivered'
-                    : computerAutonomyLevelLabels[row.level]}
-                </Badge>
-              </>
+          <Disclosure
+            key={group.key}
+            title={
+              computers.length > 1 && computer
+                ? `${where} · ${computer.name}`
+                : where
             }
-            details={
-              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {row.answer} · Level from{' '}
-                {autonomyScopeLabels[row.scope.kind].toLowerCase()}
-                {computers.length > 1 && computer
-                  ? ` · ${computer.name}`
-                  : ''}{' '}
-                · {reviewDate(row.createdAt)}
-                {row.undo ? ` · Undo in ${row.undo}` : ''}
-                {row.detail ? ` · ${row.detail}` : ''}
-              </p>
-            }
+            meta={group.rows.length}
+            contentClassName="pl-5"
           >
-            {row.sessionId && (
-              <div data-inbox-actions>
+            {group.rows.map(row => (
+              <ListRow
+                key={row.id}
+                className="font-normal"
+                title={
+                  <Hint label={row.detail ?? row.summary}>
+                    <span>{row.summary}</span>
+                  </Hint>
+                }
+                trailing={
+                  <>
+                    <span
+                      className={
+                        row.status === 'failed'
+                          ? 'text-error-foreground'
+                          : row.level === 'full'
+                            ? 'text-warning-foreground'
+                            : undefined
+                      }
+                    >
+                      {row.status === 'failed'
+                        ? 'Not delivered'
+                        : computerAutonomyLevelLabels[row.level]}
+                    </span>
+                    <span>{reviewDate(row.createdAt)}</span>
+                  </>
+                }
+              />
+            ))}
+            {session && (
+              <div className="px-2 pt-1">
                 <Button
                   variant="ghost"
                   size="xs"
-                  onClick={() => onSession(row.hostId, row.sessionId!)}
+                  onClick={() => onSession(group.hostId, session.id)}
                 >
                   Open session
                 </Button>
               </div>
             )}
-          </DecisionRow>
+          </Disclosure>
         );
       })}
     </section>

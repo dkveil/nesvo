@@ -5490,6 +5490,7 @@ ${text}`
                 <AutonomyInbox
                   controller={computerAutonomy}
                   computers={store.computers}
+                  sessions={store.sessions}
                   history={history}
                   onHistory={showHistory}
                   onSession={(hostId, sessionId) =>
@@ -6856,6 +6857,7 @@ ${text}`
                 <AutonomySettings
                   key={settingsHostId}
                   view={computerAutonomy.view(settingsHostId)}
+                  loading={computerAutonomy.supported(settingsHostId)}
                   computerName={settingsComputer?.name ?? 'Local'}
                   sessions={store.sessions
                     .filter(
