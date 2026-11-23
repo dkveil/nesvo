@@ -164,7 +164,7 @@ export function installAutonomy(ports: Ports) {
           service.decide({
             category: 'full-access',
             key: `full-access/${session.id}/${ports.modeRevision(session.id)}`,
-            summary: `Full access for ${session.title}`,
+            summary: 'Full access for this session',
             subject: subjectOf(session),
           });
         } else ports.changeMode(session, mode);
@@ -254,7 +254,7 @@ export function installAutonomy(ports: Ports) {
         service.decide({
           category: 'full-access',
           key: `full-access/${session.id}`,
-          summary: `Full access for ${session.title}`,
+          summary: 'Full access for this session',
           subject,
         }) === 'allow'
       );
