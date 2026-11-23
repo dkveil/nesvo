@@ -6514,9 +6514,17 @@ test(
     assert.equal(status.type, 'claude-status');
     assert.equal(status.status.status, 'ready');
     assert.equal(status.status.version, '2.1.0');
+    assert.equal(status.status.defaultModel, 'opus');
     assert.deepEqual(
       status.status.models.map(model => model.id),
-      ['default', 'opus', 'sonnet', 'haiku', 'claude-fixture-haiku'],
+      [
+        'default',
+        'claude-fixture-opus',
+        'opus',
+        'sonnet',
+        'haiku',
+        'claude-fixture-haiku',
+      ],
     );
     assert.deepEqual(status.status.effort, { status: 'per-model' });
     assert.deepEqual(status.status.modes, [
