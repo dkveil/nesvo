@@ -100,7 +100,7 @@
   --shell-topbar-height: 2.5rem;
   --rail-width: 2.75rem;
   --brand-wordmark-width: calc(0.75rem * 372 / 64);
-  --shell-brand-start: calc(0.75rem + var(--titlebar-inset-left));
+  --shell-brand-start: 0.75rem;
   --shell-brand-end: calc(
     var(--shell-brand-start) + var(--brand-wordmark-width) + 0.875rem
   );
@@ -337,20 +337,12 @@
   color: var(--code-string);
 }
 
-:root[data-platform='mac'] {
+[data-mac-windowed] {
+  --titlebar-inset-left: 5rem;
   --mac-titlebar-padding: max(
     var(--sidebar-inset),
     calc(var(--titlebar-inset-left) - var(--rail-width))
   );
-}
-
-:root[data-platform='mac']:not([data-full-screen]) {
-  --titlebar-inset-left: 5rem;
-}
-
-:root[data-platform='mac'][data-full-screen] .collapsed-sidebar-toggle {
-  position: absolute;
-  left: 0.375rem;
 }
 
 @property --sidebar-extent {

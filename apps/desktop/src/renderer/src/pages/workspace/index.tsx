@@ -885,6 +885,12 @@ export function Workspace({
     moving: false,
   }));
   const sidebarOpen = sidebar.open;
+  const isMac = document.documentElement.dataset.platform === 'mac';
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => {
+    if (isMac) return window.nesvo.onFullScreenChanged(setFullScreen);
+  }, [isMac]);
+  const macWindowed = isMac && !fullScreen;
   const sidebarShown = sidebar.open || sidebar.moving;
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -4281,22 +4287,19 @@ ${text}`
       selectedProviderState.status?.status !== 'ready')
       ? selectedProviderState
       : null;
-  const isMac = document.documentElement.dataset.platform === 'mac';
   const sidebarToggleButton = (
     <IconButton
       ref={sidebarToggle}
-      size={isMac && sidebarOpen ? 28 : 32}
+      size={macWindowed && sidebarOpen ? 28 : 32}
       className={cn(
         'no-drag-region',
-        isMac &&
-          !sidebarOpen &&
-          'collapsed-sidebar-toggle hidden md:inline-flex',
+        macWindowed && !sidebarOpen && 'hidden md:inline-flex',
       )}
       label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
       shortcut={shortcutKeys('toggleSidebar')}
       aria-pressed={sidebarOpen}
       tone="sidebar"
-      tooltipSide={isMac && sidebarOpen ? 'bottom' : 'right'}
+      tooltipSide={macWindowed && sidebarOpen ? 'bottom' : 'right'}
       onClick={() => toggleSidebar(!sidebarOpen)}
     >
       <PanelLeft />
@@ -4304,6 +4307,7 @@ ${text}`
   );
   const workspace = (
     <div
+      data-mac-windowed={macWindowed || undefined}
       className={cn(
         'relative flex h-dvh min-h-0 overflow-hidden bg-background',
         sidebar.moving &&
@@ -4521,8 +4525,8 @@ ${text}`
       <div className="hidden h-full shrink-0 md:flex">
         <NavigationRail
           sidebarOpen={sidebarOpen}
-          sidebarToggle={isMac ? undefined : sidebarToggleButton}
-          dragTopBar={!isMac || sidebarOpen}
+          sidebarToggle={macWindowed ? undefined : sidebarToggleButton}
+          dragTopBar={!macWindowed || sidebarOpen}
           pendingActions={sidebarProps.pendingActions}
           inbox={sidebarProps.inbox}
           workflows={sidebarProps.workflows}
@@ -4567,7 +4571,7 @@ ${text}`
                 <SessionSidebar
                   {...sidebarProps}
                   header={
-                    isMac &&
+                    macWindowed &&
                     sidebarOpen && (
                       <>
                         <BrandWordmark className="select-none" />
@@ -4595,7 +4599,7 @@ ${text}`
           </>
         )}
       </aside>
-      {!isMac && (
+      {!macWindowed && (
         <div className="pointer-events-none absolute top-0 left-(--rail-width) hidden h-(--shell-topbar-height) items-center pl-(--shell-brand-start) select-none md:flex">
           <BrandWordmark />
         </div>
@@ -4605,7 +4609,7 @@ ${text}`
           ref={headerRef}
           className={cn(
             'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))] pl-[calc(0.5rem+var(--titlebar-inset-left))]',
-            isMac
+            macWindowed
               ? sidebarOpen
                 ? 'md:pl-(--sidebar-inset)'
                 : 'md:pl-(--mac-titlebar-padding)'
@@ -4616,7 +4620,7 @@ ${text}`
                   'min-[1200px]:gap-0.5 min-[1200px]:pr-(--shell-gutter)',
           )}
         >
-          {isMac && !sidebarOpen && (
+          {macWindowed && !sidebarOpen && (
             <>
               {sidebarToggleButton}
               <BrandWordmark className="mr-2 hidden select-none md:block" />

@@ -112,7 +112,7 @@ Status text uses `text-success-foreground`, `text-info-foreground`, `text-warnin
 
 The sidebar collapses and expands over `duration-slow` with `ease-out` by transitioning one registered length, `--sidebar-extent`, on the shell. The panel width and conversation column follow it while the sidebar contents keep their full width and are clipped, so text never rewraps. Resizing by drag, keyboard or window size stays instant. The rail's New session button grows in its place with the same timing.
 
-On Windows and Linux, the shell keeps the wordmark fixed at `--shell-brand-start` from the rail. `--shell-brand-end` is the space the header keeps free for it (`--brand-wordmark-width` follows the 12 px wordmark). On macOS, the expanded sidebar header places the wordmark after the traffic lights and aligns the toggle with the search row actions. When the sidebar is collapsed, the toggle opens it from beside the traffic lights. In native full screen the traffic-light inset drops to zero, aligning the wordmark with the search field in the expanded sidebar and moving the collapsed toggle to the rail.
+Windows, Linux and macOS full screen share the same header. The sidebar toggle sits at the top of the rail, and the shell keeps the wordmark fixed at `--shell-brand-start` from the rail. `--shell-brand-end` is the space the header keeps free for it (`--brand-wordmark-width` follows the 12 px wordmark). In a window on macOS, the expanded sidebar header places the wordmark after the traffic lights and aligns the toggle with the search row actions. When the sidebar is collapsed in a window on macOS, the toggle opens it from beside the traffic lights.
 
 ## Interaction rules
 
