@@ -16,6 +16,8 @@ import {
   saveNewSessionDefaults,
   type NewSessionDefaults,
 } from '@/features/new-thread/new-session-defaults';
+import { providerModels } from '@/features/new-thread/provider-options';
+import { Badge } from '@/shared/ui/badge';
 import {
   Select,
   SelectContent,
@@ -38,7 +40,7 @@ type Props = {
   onSaveDefaultFolder: (directory: string | null) => Promise<string | null>;
 };
 
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; resolvedId?: string };
 
 const LAST_USED = 'last-used';
 
@@ -57,6 +59,9 @@ function DefaultSelect({
   disabled?: boolean;
   onChange: (value: string | null) => void;
 }) {
+  const resolved = options.find(
+    option => option.resolvedId && option.resolvedId === value,
+  );
   return (
     <Select
       value={value ?? LAST_USED}
@@ -64,13 +69,14 @@ function DefaultSelect({
       onValueChange={next => onChange(next === LAST_USED ? null : next)}
     >
       <SelectTrigger id={id} aria-label={label} size="md" className="w-52">
-        <SelectValue />
+        <SelectValue>{resolved?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="end" className="max-h-72">
         <SelectItem value={LAST_USED}>Last used</SelectItem>
         {options.map(option => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
+            {option.resolvedId && <Badge size="xs">Default</Badge>}
           </SelectItem>
         ))}
       </SelectContent>
@@ -79,7 +85,12 @@ function DefaultSelect({
 }
 
 function withStored(options: Option[], stored: string | null) {
-  if (!stored || options.some(option => option.value === stored))
+  if (
+    !stored ||
+    options.some(
+      option => option.value === stored || option.resolvedId === stored,
+    )
+  )
     return options;
   return [...options, { value: stored, label: `${stored} (not reported)` }];
 }
@@ -119,10 +130,7 @@ export function DefaultsSettings({
       : providerStates[provider].status
     : null;
   const models = withStored(
-    (status?.models ?? []).map(model => ({
-      value: model.id,
-      label: model.label,
-    })),
+    providerModels(status).map(({ id, ...model }) => ({ value: id, ...model })),
     defaults.model,
   );
   const modes = provider

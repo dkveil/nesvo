@@ -470,8 +470,6 @@ export function Conversation({
   const labelFor = (id: string) =>
     providerState.status?.models.find(option => option.id === id)?.label ??
     modelLabel(id);
-  const shownModel =
-    pendingSelection?.model ?? session.actualModel ?? session.model;
   const selectionChanges = new Map<string, string>();
   let recorded: Session['messages'][number] | undefined;
   let recordedMode: SessionMode | null = null;
@@ -1041,11 +1039,6 @@ export function Conversation({
                       lockedProvider
                       claudeEffort
                       triggerLabel="Change model"
-                      displayLabel={
-                        shownModel === 'default'
-                          ? 'Default'
-                          : labelFor(shownModel)
-                      }
                       compact
                       pending={!!pendingSelection}
                       triggerClassName="min-w-0 max-w-36 shrink px-1.5"

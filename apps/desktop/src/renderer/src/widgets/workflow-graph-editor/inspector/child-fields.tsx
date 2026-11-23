@@ -11,6 +11,14 @@ import {
 } from '@nesvo/contracts';
 import { effortLabel, type ProviderStates } from '@/entities/session';
 import type { StepDraft } from '@/entities/workflow-graph';
+import {
+  defaultModelEffort,
+  providerModels,
+  providerOptions,
+  selectedOption,
+  type ProviderOption,
+} from '@/features/new-thread/provider-options';
+import { Badge } from '@/shared/ui/badge';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import {
@@ -83,7 +91,6 @@ export function ChildFields({
     model: string,
     template: boolean,
   ) => {
-    if (provider === 'Codex' && model === 'default' && !template) return [];
     const catalog = readyCatalog(provider);
     if (!catalog) return null;
     if (!template) return providerModelEffortOptions(catalog, model);
@@ -220,10 +227,9 @@ export function ChildFields({
         label="Model"
         hint={modelHint}
         value={session.model}
-        defaultValue="default"
         template={modelIsTemplate}
         templateExample="{{ item.model }}"
-        options={catalog?.models ?? []}
+        options={providerModels(catalog)}
         onChoose={(model, template) => {
           setModelTemplate(template);
           changeSelection(session.provider, model, template);
@@ -234,15 +240,18 @@ export function ChildFields({
         id={fieldId('child-effort')}
         label="Effort"
         value={session.effort ?? ''}
-        defaultValue=""
         template={effortIsTemplate}
         templateExample="{{ item.effort }}"
-        options={
-          options?.map(option => ({
+        options={providerOptions(
+          (options ?? []).map(option => ({
             id: option.id,
             label: effortLabel(option.id),
-          })) ?? []
-        }
+          })),
+          '',
+          modelIsTemplate
+            ? undefined
+            : defaultModelEffort(catalog, session.model),
+        )}
         onChoose={(effort, template) => {
           setEffortTemplate(template);
           setReset('');
@@ -438,7 +447,6 @@ function ChildChoice({
   label,
   hint,
   value,
-  defaultValue,
   template,
   templateExample,
   options,
@@ -449,17 +457,14 @@ function ChildChoice({
   label: string;
   hint?: string;
   value: string;
-  defaultValue: string;
   template: boolean;
   templateExample: string;
-  options: { id: string; label: string }[];
+  options: ProviderOption[];
   onChoose: (value: string, template: boolean) => void;
   onEdit: (value: string) => void;
 }) {
-  const saved =
-    !template &&
-    value !== defaultValue &&
-    !options.some(option => option.id === value);
+  const selected = selectedOption(options, value);
+  const saved = !template && !selected;
   const description =
     hint ??
     (saved ? 'The saved value is unavailable for this selection.' : undefined);
@@ -483,19 +488,19 @@ function ChildChoice({
             className="max-w-full"
             aria-describedby={description ? id + '-hint' : undefined}
           >
-            <SelectValue />
+            <SelectValue>
+              {!template && selected?.resolvedId === value
+                ? selected.label
+                : undefined}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent position="popper">
-            <SelectItem value={'value:' + defaultValue}>
-              Provider default
-            </SelectItem>
-            {options
-              .filter(option => option.id !== defaultValue)
-              .map(option => (
-                <SelectItem key={option.id} value={'value:' + option.id}>
-                  {option.label}
-                </SelectItem>
-              ))}
+            {options.map(option => (
+              <SelectItem key={option.id} value={'value:' + option.id}>
+                {option.label}
+                {option.resolvedId && <Badge size="xs">Default</Badge>}
+              </SelectItem>
+            ))}
             {saved && (
               <SelectItem value={'value:' + value} disabled>
                 {value} (saved)

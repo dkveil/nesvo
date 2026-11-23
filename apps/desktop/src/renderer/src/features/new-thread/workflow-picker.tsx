@@ -4,13 +4,13 @@ import { cn } from '@/shared/lib/cn';
 import type { DefinitionCatalog, WorkflowsApi } from '@nesvo/contracts';
 import {
   errorDetail,
-  modelLabel,
   ProviderGlyph,
   providers,
   type Provider,
   type ProviderStates,
 } from '@/entities/session';
 import { Disclosure } from '@/shared/ui/disclosure';
+import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
@@ -30,7 +30,6 @@ import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComposerChip } from './composer-chip';
 import {
-  gateModels,
   workflowIssues,
   resolveGate,
   type WorkflowChoice,
@@ -343,7 +342,7 @@ export function WorkflowPicker({
                   onChange={provider =>
                     choose({
                       gateProvider: provider,
-                      gateModel: gateModels(statuses, provider)[0]!.id,
+                      gateModel: 'default',
                       gateEdited: true,
                     })
                   }
@@ -367,12 +366,18 @@ export function WorkflowPicker({
                     aria-label="Gate model"
                     className="min-w-0 flex-1"
                   >
-                    <SelectValue />
+                    <SelectValue>
+                      {
+                        models.find(model => model.resolvedId === gate.model)
+                          ?.label
+                      }
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {models.map(model => (
                       <SelectItem key={model.id} value={model.id}>
-                        {model.label || modelLabel(model.id)}
+                        {model.label}
+                        {model.resolvedId && <Badge size="xs">Default</Badge>}
                       </SelectItem>
                     ))}
                   </SelectContent>

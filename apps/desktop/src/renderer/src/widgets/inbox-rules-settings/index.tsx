@@ -579,7 +579,6 @@ export function InboxRulesSettings({
               effort=""
               statuses={statuses}
               showEffort={false}
-              includeDefault
               triggerLabel="Choose proposal model"
               onRefreshProvider={onRefreshProvider}
               onChange={(nextProvider, nextModel) => {

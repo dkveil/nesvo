@@ -150,7 +150,6 @@ export function LessonsSettings({
             effort=""
             statuses={statuses}
             showEffort={false}
-            includeDefault
             disabled={busy}
             triggerLabel="Choose proposal model"
             onRefreshProvider={onRefreshProvider}

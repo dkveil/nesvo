@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   providerSessionModes,
   sessionGroupDefaultsSchema,
+  type ClaudeStatus,
+  type CodexStatus,
   type ProviderProfile,
   type SessionGroup,
   type SessionGroupDefaults,
@@ -13,6 +15,11 @@ import {
   defaultProfileKey,
   readNewSessionDefaults,
 } from '@/features/new-thread/new-session-defaults';
+import {
+  providerModels,
+  selectedOption,
+} from '@/features/new-thread/provider-options';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -103,7 +110,7 @@ export function GroupDefaultsDialog({
   const catalogKey = JSON.stringify([hostId, groupId, provider, profileId]);
   const [catalog, setCatalog] = useState<{
     key: string;
-    models: { id: string; label: string }[] | null;
+    status: ClaudeStatus | CodexStatus | null;
   }>();
   const [modelReset, setModelReset] = useState(false);
   useEffect(() => {
@@ -118,14 +125,14 @@ export function GroupDefaultsDialog({
         if (current)
           setCatalog({
             key: catalogKey,
-            models:
+            status:
               status.status === 'ready' && status.modelsCheckedAt
-                ? status.models
+                ? status
                 : null,
           });
       },
       () => {
-        if (current) setCatalog({ key: catalogKey, models: null });
+        if (current) setCatalog({ key: catalogKey, status: null });
       },
     );
     return () => {
@@ -133,17 +140,15 @@ export function GroupDefaultsDialog({
     };
   }, [catalogKey, groupId, hostId, profileId, provider]);
   const selectedCatalog = catalog?.key === catalogKey ? catalog : undefined;
-  const models = selectedCatalog?.models;
-  const savedModel =
-    draft.model &&
-    draft.model !== 'default' &&
-    !models?.some(model => model.id === draft.model);
+  const models = providerModels(selectedCatalog?.status);
+  const selected = selectedOption(models, draft.model);
+  const savedModel = draft.model && !selected;
   const catalogHint =
     provider === ANY
       ? undefined
       : !selectedCatalog
         ? 'Checking models on this computer…'
-        : !models
+        : !selectedCatalog.status
           ? 'Model catalog is unavailable on this computer.'
           : savedModel
             ? 'The saved model is unavailable for this provider account.'
@@ -271,20 +276,22 @@ export function GroupDefaultsDialog({
                   modelHint ? 'group-default-model-hint' : undefined
                 }
               >
-                <SelectValue />
+                <SelectValue>
+                  {selected?.resolvedId === draft.model
+                    ? selected.label
+                    : undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent position="popper">
                 <SelectItem value={INHERIT_MODEL}>
                   Use desktop default
                 </SelectItem>
-                <SelectItem value="model:default">Provider default</SelectItem>
-                {models
-                  ?.filter(model => model.id !== 'default')
-                  .map(model => (
-                    <SelectItem key={model.id} value={'model:' + model.id}>
-                      {model.label}
-                    </SelectItem>
-                  ))}
+                {models.map(model => (
+                  <SelectItem key={model.id} value={'model:' + model.id}>
+                    {model.label}
+                    {model.resolvedId && <Badge size="xs">Default</Badge>}
+                  </SelectItem>
+                ))}
                 {savedModel && (
                   <SelectItem value={'model:' + draft.model} disabled>
                     {draft.model} (saved)

@@ -2356,7 +2356,10 @@ async function smokeDesktop() {
         });
         await search.fill(model);
         await modelPicker
-          .getByRole('option', { name: model, exact: true })
+          .getByRole('option', {
+            name: model === 'Codex fixture' ? 'Codex fixture Default' : model,
+            exact: true,
+          })
           .waitFor();
         await search.press('Enter');
       } else await page.keyboard.press('Escape');
@@ -3170,7 +3173,7 @@ async function smokeDesktop() {
     .waitFor();
   assert.equal(
     await modelPicker
-      .getByRole('option', { name: 'Claude Code default', exact: true })
+      .getByRole('option', { name: 'Opus Default', exact: true })
       .getAttribute('aria-selected'),
     'true',
   );
@@ -3191,9 +3194,7 @@ async function smokeDesktop() {
     name: 'Reasoning',
     exact: true,
   });
-  await claudeReasoning
-    .getByRole('button', { name: 'Default', exact: true })
-    .waitFor();
+  await claudeReasoning.locator('[data-effort="medium"]').waitFor();
   assert.equal(
     await claudeReasoning.getAttribute('data-effort-support'),
     'per-model',
@@ -3202,11 +3203,11 @@ async function smokeDesktop() {
     await claudeReasoning
       .locator('[data-effort]')
       .evaluateAll(rows => rows.map(row => row.getAttribute('data-effort'))),
-    ['default', 'low', 'medium', 'high', 'xhigh', 'max'],
+    ['low', 'medium', 'high', 'xhigh', 'max'],
   );
   assert.equal(
     await claudeReasoning
-      .getByRole('button', { name: 'Default', exact: true })
+      .locator('[data-effort="medium"]')
       .getAttribute('aria-pressed'),
     'true',
   );

@@ -11,6 +11,11 @@ import { errorDetail, type ProviderStates } from '@/entities/session';
 import { ConfigurationChangeRow } from '@/features/configuration/change-row';
 import { useConfigurationChanges } from '@/features/configuration/use-configuration-changes';
 import {
+  providerModels,
+  selectedOption,
+} from '@/features/new-thread/provider-options';
+import { Badge } from '@/shared/ui/badge';
+import {
   Composer,
   ComposerInput,
   ComposerSend,
@@ -64,7 +69,8 @@ export function SetupAssistant({
   const changes = useConfigurationChanges([computer]);
   const running = sessionId === session?.id && session?.status === 'running';
   const display = sessionId === session?.id ? session : undefined;
-  const models = provider ? (statuses?.[provider].status?.models ?? []) : [];
+  const models = providerModels(provider ? statuses?.[provider].status : null);
+  const selectedModel = selectedOption(models, model);
 
   useEffect(() => {
     if (!provider || !model || !ready || !instanceId) return;
@@ -239,15 +245,17 @@ export function SetupAssistant({
               }}
             >
               <SelectTrigger id={id + '-model'}>
-                <SelectValue placeholder="Choose model" />
+                <SelectValue placeholder="Choose model">
+                  {selectedModel?.resolvedId === model
+                    ? selectedModel.label
+                    : undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {!models.some(item => item.id === 'default') && (
-                  <SelectItem value="default">Provider default</SelectItem>
-                )}
                 {models.map(item => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.label}
+                    {item.resolvedId && <Badge size="xs">Default</Badge>}
                   </SelectItem>
                 ))}
               </SelectContent>

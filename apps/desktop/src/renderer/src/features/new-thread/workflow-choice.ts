@@ -1,5 +1,6 @@
 import type { DefinitionCatalog } from '@nesvo/contracts';
 import type { Provider, ProviderStates } from '@/entities/session';
+import { providerModels, selectedOption } from './provider-options';
 
 export type WorkflowChoice = {
   workflowName: string;
@@ -14,13 +15,6 @@ export type WorkflowChoice = {
 export const otherProvider = (provider: Provider): Provider =>
   provider === 'Codex' ? 'Claude Code' : 'Codex';
 
-export const gateModels = (statuses: ProviderStates, provider: Provider) => {
-  const models = statuses[provider].status?.models ?? [];
-  return models.length > 0
-    ? models.map(model => ({ id: model.id, label: model.label }))
-    : [{ id: 'default', label: 'Default' }];
-};
-
 export function resolveGate(
   choice: WorkflowChoice | null,
   authorProvider: Provider,
@@ -29,11 +23,11 @@ export function resolveGate(
   const provider = choice?.gateEdited
     ? choice.gateProvider
     : otherProvider(authorProvider);
-  const models = gateModels(statuses, provider);
+  const models = providerModels(statuses[provider].status);
   const model =
-    choice?.gateEdited && models.some(item => item.id === choice.gateModel)
+    choice?.gateEdited && selectedOption(models, choice.gateModel)
       ? choice.gateModel
-      : models[0]!.id;
+      : 'default';
   return { provider, model, models };
 }
 

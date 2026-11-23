@@ -140,7 +140,6 @@ export function ProfileForm({
             effort=""
             statuses={statuses}
             showEffort={false}
-            includeDefault
             disabled={pending}
             triggerLabel="Choose reviewer model"
             onRefreshProvider={onRefreshProvider}

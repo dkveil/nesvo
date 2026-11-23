@@ -25,9 +25,7 @@ export function claudeEfforts(
 
 export function resolveEffort(efforts: ModelEfforts | null, chosen: string) {
   if (!efforts) return '';
-  return efforts.options.some(option => option.id === chosen)
-    ? chosen
-    : efforts.defaultEffort;
+  return efforts.options.some(option => option.id === chosen) ? chosen : '';
 }
 
 export function resolveProviderEffort(

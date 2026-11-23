@@ -11,6 +11,7 @@ import {
   type ProviderStates,
 } from '@/entities/session';
 import { IconButton } from '@/shared/ui/icon-button';
+import { Badge } from '@/shared/ui/badge';
 import { Listbox } from '@/shared/ui/listbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
@@ -19,6 +20,8 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComposerChip } from './composer-chip';
 import { ReasoningColumn } from './reasoning-column';
+import { providerModels, selectedOption } from './provider-options';
+import { resolveProviderEffort } from './reasoning-effort';
 
 type Props = {
   provider: Provider;
@@ -29,10 +32,8 @@ type Props = {
   lockedProvider?: boolean;
   claudeEffort?: boolean;
   showEffort?: boolean;
-  includeDefault?: boolean;
   surface?: 'solid' | 'panel';
   triggerLabel?: string;
-  displayLabel?: string;
   pending?: boolean;
   compact?: boolean;
   triggerClassName?: string;
@@ -51,10 +52,8 @@ export function ModelPicker({
   lockedProvider = false,
   claudeEffort = false,
   showEffort = true,
-  includeDefault = false,
   surface = 'solid',
   triggerLabel = 'Choose model',
-  displayLabel,
   pending = false,
   compact = false,
   triggerClassName,
@@ -68,22 +67,23 @@ export function ModelPicker({
   const setOpen = onOpenChange ?? setLocalOpen;
   const [activeId, setActiveId] = useState<string | null>(null);
   const state = statuses[provider];
-  const modelsFor = (item: Provider) => {
-    const reported = statuses[item].status?.models ?? [];
-    return includeDefault && !reported.some(option => option.id === 'default')
-      ? [{ id: 'default', label: 'Default' }, ...reported]
-      : reported;
-  };
-  const models = modelsFor(provider);
+  const models = providerModels(state.status);
+  const selected = selectedOption(models, model);
   const labelOf = (id: string) =>
-    models.find(option => option.id === id)?.label ?? modelLabel(id);
-  const shownLabel = displayLabel ?? (model ? labelOf(model) : 'No model');
+    selectedOption(models, id)?.label ?? modelLabel(id);
+  const shownLabel = model ? labelOf(model) : 'No model';
   const chipLabel = effort
     ? `${shownLabel} · ${effortLabel(effort)}`
     : shownLabel;
-  const previewModel = activeId ?? model;
+  const previewModel = activeId === selected?.id ? model : (activeId ?? model);
   const choose = (id: string) => {
-    onChange(provider, id, effort);
+    onChange(
+      provider,
+      id,
+      id === selected?.id
+        ? resolveProviderEffort(provider, state, id, effort)
+        : '',
+    );
     setOpen(false);
   };
   const chooseEffort = (next: string) => {
@@ -91,8 +91,7 @@ export function ModelPicker({
     setOpen(false);
   };
   const selectProvider = (next: Provider) => {
-    const nextModels = modelsFor(next);
-    onChange(next, nextModels[0]?.id ?? '', '');
+    onChange(next, 'default', '');
     setActiveId(null);
   };
   return (
@@ -177,18 +176,17 @@ export function ModelPicker({
             searchable
             autoFocus
             searchPlaceholder="Search models…"
-            emptyText={
-              models.length === 0
-                ? 'No models reported yet.'
-                : 'No matching models.'
-            }
+            emptyText="No matching models."
             options={models.map(option => ({
               value: option.id,
               label: option.label,
-              keywords: option.id,
+              keywords: [option.id, option.resolvedId]
+                .filter(Boolean)
+                .join(' '),
               icon: <ProviderGlyph provider={provider} />,
+              trailing: option.resolvedId && <Badge size="xs">Default</Badge>,
             }))}
-            value={model}
+            value={selected?.id ?? null}
             onActiveChange={setActiveId}
             onSelect={choose}
             className="min-h-0 flex-1"

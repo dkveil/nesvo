@@ -64,7 +64,7 @@ const initialPick = (statuses: ProviderStates): Pick => {
   return {
     provider,
     model,
-    effort: resolveEffort(modelEfforts(statuses[provider], model), ''),
+    effort: '',
   };
 };
 
