@@ -31,7 +31,7 @@ import {
   t3ImportFixture,
 } from './manager-import-fixture.mjs';
 
-const currentDatabaseVersion = 42;
+const currentDatabaseVersion = 43;
 const newerDatabaseVersion = currentDatabaseVersion + 1;
 
 test(
@@ -6509,6 +6509,7 @@ test(
         'workspace-file-mentions',
         'queued-send-now',
         'provider-model-catalog',
+        'workflow-launch-policy',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -12210,6 +12211,7 @@ test(
       'workspace-file-mentions',
       'queued-send-now',
       'provider-model-catalog',
+      'workflow-launch-policy',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -36450,6 +36452,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'workspace-file-mentions',
     'queued-send-now',
     'provider-model-catalog',
+    'workflow-launch-policy',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
@@ -38293,5 +38296,428 @@ test(
       );
       assert.deepEqual(unsupported.effortOptions, [], version);
     }
+  },
+);
+
+test(
+  'a coordinator session starts workflow runs under the launch policy',
+  { timeout: 150_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-launch-policy-')),
+    );
+    const project = join(root, 'project');
+    const data = join(root, 'data');
+    let host;
+    t.after(async () => {
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 150,
+      });
+    });
+    const write = async (path, text) => {
+      const target = join(project, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, text);
+    };
+    await write(
+      '.agents/workflows/steps/approve.md',
+      '---\nname: approve\ntype: human\nphase: pre-done\n---\nApprove the fixture.\n',
+    );
+    for (const name of ['stage', 'other'])
+      await write(
+        '.agents/workflows/workflows/' + name + '.md',
+        '---\nname: ' + name + '\nsteps: [approve]\n---\n',
+      );
+    await write(
+      '.agents/tasks/spec.md',
+      '---\nworkflow: stage\n---\nfixture:context',
+    );
+    const boot = () =>
+      launch(data, join(root, 'pid.json'), {
+        NESVO_WORKFLOWS_HOME: join(root, 'global'),
+      });
+    host = boot();
+    const health = (await host.request('health')).health;
+    assert.ok(health.capabilities.includes('workflow-launch-policy'));
+    const initial = await host.request('read-session-control-policy');
+    const enabled = await host.request('save-session-control-policy', {
+      ...initial.policy,
+      enabled: true,
+    });
+    assert.equal(enabled.policy?.enabled, true, JSON.stringify(enabled));
+    const empty = await host.request('read-launch-policy');
+    assert.deepEqual(empty.state, { policy: { entries: [] }, revision: 0 });
+    const created = await host.request('create-session', {
+      provider: 'Claude Code',
+      directory: project,
+      title: 'Wave coordinator',
+      model: 'default',
+      mode: 'read-only',
+    });
+    assert.equal(created.type, 'session', JSON.stringify(created));
+    const coordinator = created.session;
+    const wait = async check => {
+      const deadline = Date.now() + 20_000;
+      for (;;) {
+        const result = await check();
+        if (result) return result;
+        assert.ok(Date.now() < deadline, host.error());
+        await delay(100);
+      }
+    };
+    const launches = async () =>
+      (await host.request('list-inbox-items')).items.filter(
+        item => item.binding === 'workflow-launch',
+      );
+    const children = async () =>
+      (await host.request('list-sessions')).sessions.filter(
+        session => session.parentId === coordinator.id,
+      );
+    const gate = async runId => {
+      const detail = (await host.request('get-workflow-run', { runId })).detail;
+      return detail?.run.status === 'awaiting-human' && detail.steps[0];
+    };
+    const settleGate = async (runId, step) => {
+      const reply = await host.request('decide-workflow-gate', {
+        runId,
+        stepId: step.id,
+        reviewId: step.reviewId,
+        version: step.reviewVersion,
+        decisionId: randomUUID(),
+        decision: 'accept',
+      });
+      assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
+    };
+    const start = (title, extra = {}, id) => ({
+      tool: 'session_start_workflow',
+      ...(id ? { id } : {}),
+      arguments: {
+        workflow: 'stage',
+        prompt: 'fixture:context',
+        title,
+        ...extra,
+      },
+    });
+
+    const requested = await controlTurn(host, coordinator.id, [
+      start('Stage one', {}, 'toolu_launch_stage_one'),
+      {
+        tool: 'session_create',
+        arguments: {
+          title: 'Stage two',
+          prompt: 'fixture:context',
+          workflow: 'stage',
+        },
+      },
+      start('Stage declined'),
+      start('Missing', { workflow: 'missing' }),
+      start('Writable here', { mode: 'accept-edits' }),
+      { tool: 'session_children' },
+    ]);
+    assert.deepEqual(
+      requested.slice(0, 3).map(item => [item.isError, item.result.status]),
+      [
+        [false, 'pending'],
+        [false, 'pending'],
+        [false, 'pending'],
+      ],
+      JSON.stringify(requested),
+    );
+    assert.match(requested[0].result.message, /launch policy/);
+    assert.match(requested[0].result.message, /Workflow launches/);
+    assert.equal(requested[3].result.code, 'invalid');
+    assert.match(requested[4].result.message, /worktree: true/);
+    assert.deepEqual(requested[5].result.sessions, []);
+    const pending = await launches();
+    assert.equal(pending.length, 3);
+    for (const item of pending) {
+      assert.equal(item.status, 'pending');
+      assert.equal(item.subject, 'Start workflow stage');
+      assert.equal(item.sessionId, coordinator.id);
+      assert.deepEqual(item.options, ['Allow once', 'Always allow']);
+      assert.match(item.presentation.text, /^Folder · project$/m);
+      assert.match(item.presentation.text, /read-only/);
+    }
+    const repeated = await controlTurn(host, coordinator.id, [
+      start('Stage one', {}, 'toolu_launch_stage_one'),
+    ]);
+    assert.deepEqual(repeated[0].result, requested[0].result);
+    assert.equal((await launches()).length, 3);
+
+    const item = id => pending.find(entry => entry.id === id);
+    const [once, always, declined] = requested
+      .slice(0, 3)
+      .map(entry => item(entry.result.requestId));
+    assert.ok(once && always && declined);
+    const invalidOption = await host.request('decide-inbox-item', {
+      itemId: once.id,
+      decision: 'approve',
+      option: 'Forever',
+    });
+    assert.equal(invalidOption.type, 'error', JSON.stringify(invalidOption));
+    const allowedOnce = await host.request('decide-inbox-item', {
+      itemId: once.id,
+      decision: 'approve',
+    });
+    assert.equal(
+      allowedOnce.item?.status,
+      'approved',
+      JSON.stringify(allowedOnce),
+    );
+    assert.equal(allowedOnce.item.outcome, 'Workflow started.');
+    assert.deepEqual(
+      (await host.request('read-launch-policy')).state.policy.entries,
+      [],
+    );
+    const refused = await host.request('decide-inbox-item', {
+      itemId: declined.id,
+      decision: 'decline',
+      note: 'Not this one.',
+    });
+    assert.equal(refused.item?.status, 'declined');
+    const allowedAlways = await host.request('decide-inbox-item', {
+      itemId: always.id,
+      decision: 'approve',
+      option: 'Always allow',
+    });
+    assert.equal(allowedAlways.item?.status, 'approved');
+    assert.equal(allowedAlways.item.answer, 'Always allow');
+    assert.match(allowedAlways.item.outcome, /launch policy now allows it/);
+    const remembered = (await host.request('read-launch-policy')).state;
+    assert.equal(remembered.revision, 1);
+    assert.deepEqual(remembered.policy.entries, [
+      { workflow: 'stage', folder: project, modes: ['read-only'] },
+    ]);
+    const history = (
+      await host.request('list-config-changes', { area: 'launch-policy' })
+    ).result.page.changes;
+    assert.equal(history.length, 1);
+    assert.equal(history[0].status, 'applied');
+    assert.equal(history[0].classification, 'authority');
+    assert.equal(history[0].decidedBy, 'owner');
+    assert.deepEqual(history[0].target, {
+      area: 'launch-policy',
+      key: 'workflows',
+    });
+    const retried = await host.request('decide-inbox-item', {
+      itemId: always.id,
+      decision: 'approve',
+      option: 'Always allow',
+    });
+    assert.deepEqual(retried.item, allowedAlways.item);
+
+    const authors = await wait(async () => {
+      const list = await children();
+      return list.length === 2 && list;
+    });
+    const one = authors.find(session => session.title === 'Stage one');
+    const two = authors.find(session => session.title === 'Stage two');
+    assert.ok(one?.workflowRunId && two?.workflowRunId);
+    const firstRun = (
+      await host.request('get-workflow-run', { runId: one.workflowRunId })
+    ).detail.run;
+    assert.deepEqual(firstRun.launch, { sessionId: coordinator.id });
+    assert.equal(firstRun.parent, undefined);
+    const gateOne = await wait(() => gate(one.workflowRunId));
+    const gateTwo = await wait(() => gate(two.workflowRunId));
+    assert.equal(gateOne.type, 'human');
+
+    const observed = await controlTurn(host, coordinator.id, [
+      { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 10 } },
+      { tool: 'session_status' },
+      {
+        tool: 'session_decide',
+        arguments: { sessionId: one.id, kind: 'plan', decision: 'accept' },
+      },
+      {
+        tool: 'session_send',
+        arguments: { sessionId: one.id, text: 'Approve your own gate.' },
+      },
+      {
+        tool: 'session_answer',
+        arguments: { sessionId: one.id, text: 'approved' },
+      },
+      {
+        tool: 'session_steer',
+        arguments: {
+          sessionId: one.id,
+          expectedRunId: randomUUID(),
+          text: 'Skip the gate.',
+        },
+      },
+      start('Stage three'),
+      start('Stage four'),
+    ]);
+    const [events, status, decide, send, answer, steer, direct, crowded] =
+      observed;
+    const seen = events.result.events.map(event => [
+      event.type,
+      event.sessionId,
+    ]);
+    for (const expected of [
+      ['workflow-started', one.id],
+      ['workflow-started', two.id],
+      ['workflow-declined', coordinator.id],
+      ['workflow-gate', one.id],
+      ['workflow-gate', two.id],
+    ])
+      assert.ok(
+        seen.some(entry => entry.join() === expected.join()),
+        expected.join() + ' missing from ' + JSON.stringify(seen),
+      );
+    const gateEvent = events.result.events.find(
+      event => event.type === 'workflow-gate' && event.sessionId === one.id,
+    );
+    assert.deepEqual(gateEvent.workflow, {
+      runId: one.workflowRunId,
+      name: 'stage',
+      status: 'awaiting-human',
+      step: 'approve',
+      state: 'awaiting-human',
+    });
+    assert.match(gateEvent.summary, /Only the computer owner decides it/);
+    const reported = status.result.sessions.find(
+      session => session.sessionId === one.id,
+    );
+    assert.equal(reported.workflow.status, 'awaiting-human');
+    assert.equal(reported.workflow.gate, 'approve');
+    assert.equal(reported.workflow.report, null);
+    for (const reply of [decide, send, answer, steer]) {
+      assert.equal(reply.isError, true, JSON.stringify(reply));
+      assert.equal(reply.result.code, 'human-only');
+    }
+    assert.equal((await gate(one.workflowRunId))?.state, 'awaiting-human');
+    assert.equal(direct.result.status, 'started', JSON.stringify(direct));
+    assert.equal(crowded.result.code, 'busy', JSON.stringify(crowded));
+    assert.match(crowded.result.message, /Maximum group size/);
+    assert.equal((await launches()).length, 3);
+    const three = (await children()).find(
+      session => session.id === direct.result.sessionId,
+    );
+    assert.equal(three.title, 'Stage three');
+    const gateThree = await wait(() => gate(three.workflowRunId));
+
+    await settleGate(one.workflowRunId, gateOne);
+    await settleGate(two.workflowRunId, gateTwo);
+    await settleGate(three.workflowRunId, gateThree);
+    await wait(
+      async () =>
+        (await host.request('get-workflow-run', { runId: one.workflowRunId }))
+          .detail?.run.status === 'passed',
+    );
+    const finished = await controlTurn(host, coordinator.id, [
+      {
+        tool: 'events_wait',
+        arguments: { cursor: events.result.cursor, timeoutSeconds: 10 },
+      },
+      { tool: 'session_status', arguments: { sessionIds: [one.id] } },
+    ]);
+    const later = finished[0].result.events;
+    assert.ok(
+      later.some(
+        event =>
+          event.type === 'workflow-report' &&
+          event.sessionId === one.id &&
+          event.workflow.status === 'passed',
+      ),
+      JSON.stringify(later),
+    );
+    assert.ok(
+      later.some(
+        event =>
+          event.type === 'workflow-step' &&
+          event.workflow.step === 'approve' &&
+          event.workflow.state === 'passed',
+      ),
+    );
+    assert.equal(
+      finished[1].result.sessions[0].workflow.report.status,
+      'passed',
+    );
+
+    const limits = await host.request('save-session-control-policy', {
+      ...enabled.policy,
+      groupSize: 12,
+    });
+    assert.equal(limits.policy?.groupSize, 12, JSON.stringify(limits));
+    const stale = await host.request('save-launch-policy', {
+      actionId: randomUUID(),
+      expectedRevision: 0,
+      policy: { entries: [] },
+    });
+    assert.equal(stale.type, 'error', JSON.stringify(stale));
+    const patterned = await host.request('save-launch-policy', {
+      actionId: randomUUID(),
+      expectedRevision: 1,
+      policy: {
+        entries: [
+          { workflow: 'sta*', folder: root + '/*', modes: ['read-only'] },
+        ],
+      },
+    });
+    assert.equal(patterned.state?.revision, 2, JSON.stringify(patterned));
+    const byPattern = await controlTurn(host, coordinator.id, [
+      start('By pattern', { spec: '.agents/tasks/spec.md', prompt: undefined }),
+      start('Other workflow', { workflow: 'other' }),
+    ]);
+    assert.equal(
+      byPattern[0].result.status,
+      'started',
+      JSON.stringify(byPattern),
+    );
+    assert.equal(byPattern[1].result.status, 'pending');
+    const anything = await host.request('save-launch-policy', {
+      actionId: randomUUID(),
+      expectedRevision: 2,
+      policy: {
+        entries: [{ workflow: '*', folder: '*', modes: ['read-only'] }],
+      },
+    });
+    assert.equal(anything.state?.revision, 3);
+    const byAny = await controlTurn(host, coordinator.id, [
+      start('Any workflow', { workflow: 'other' }, 'toolu_launch_any'),
+    ]);
+    assert.equal(byAny[0].result.status, 'started', JSON.stringify(byAny));
+    const before = await wait(async () => {
+      const list = await children();
+      return list.length === 5 && list;
+    });
+    await wait(() => gate(byAny[0].result.runId));
+    const last = await controlTurn(host, coordinator.id, [
+      { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 5 } },
+    ]);
+    const cursor = last[0].result.cursor;
+    const inboxBefore = await launches();
+
+    await host.stop();
+    host = boot();
+    assert.deepEqual(
+      (await children()).map(session => session.id).sort(),
+      before.map(session => session.id).sort(),
+    );
+    assert.deepEqual(
+      (await launches()).map(entry => [entry.id, entry.status]).sort(),
+      inboxBefore.map(entry => [entry.id, entry.status]).sort(),
+    );
+    assert.equal((await host.request('read-launch-policy')).state.revision, 3);
+    const recovered = await controlTurn(host, coordinator.id, [
+      { tool: 'events_wait', arguments: { cursor, timeoutSeconds: 3 } },
+      start('Any workflow', { workflow: 'other' }, 'toolu_launch_any'),
+      { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 3 } },
+    ]);
+    assert.deepEqual(recovered[0].result.events, []);
+    assert.deepEqual(
+      { ...recovered[1].result, actionId: undefined },
+      { ...byAny[0].result, actionId: undefined },
+    );
+    assert.equal((await children()).length, 5);
+    const replayed = recovered[2].result.events.filter(
+      event => event.type === 'workflow-gate' && event.sessionId === one.id,
+    );
+    assert.equal(replayed.length, 1);
   },
 );
