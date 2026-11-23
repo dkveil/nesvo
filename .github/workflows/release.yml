@@ -98,6 +98,7 @@ jobs:
             local arch="$1" mach_arch="$2" app="$3" binary archived_app
             local dmg="apps/desktop/release/Nesvo-macOS-$arch.dmg"
             lipo "$app/Contents/MacOS/Nesvo" -verify_arch "$mach_arch"
+            bun apps/desktop/scripts/verify-mac-branding.mjs "$app" "$arch"
             if [[ "$signed" == true ]]; then
               codesign --verify --deep --strict -R "$requirement" "$app"
               while IFS= read -r -d '' binary; do

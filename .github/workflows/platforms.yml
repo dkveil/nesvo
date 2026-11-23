@@ -56,6 +56,42 @@ jobs:
           else
             bun run smoke:desktop:package
           fi
+      - name: Check Windows installer migration and updates
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+          bun run --cwd apps/desktop electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun apps/desktop/scripts/verify-update-assets.mjs apps/desktop/release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = Join-Path $PWD 'apps/desktop/release/Nesvo-Windows-Setup.exe'
+          $programs = Join-Path $env:LOCALAPPDATA 'Programs'
+          $legacy = Join-Path $programs '@nesvodesktop'
+          $current = Join-Path $programs 'Nesvo'
+          $handler = 'HKCU:\Software\Classes\nesvo\shell\open\command'
+          if ((Test-Path -LiteralPath $legacy) -or (Test-Path -LiteralPath $current) -or (Test-Path -LiteralPath $handler)) {
+            throw 'The installer test requires a clean runner.'
+          }
+          function Install-Nesvo([string[]] $installerArgs) {
+            $process = Start-Process -FilePath $installer -ArgumentList $installerArgs -WindowStyle Hidden -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Nesvo installer failed with exit code $($process.ExitCode)." }
+          }
+          function Assert-Installation([string] $directory) {
+            $binary = Join-Path $directory 'Nesvo.exe'
+            if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Nesvo executable missing from $directory." }
+            $registered = (Get-Item -LiteralPath $handler).GetValue('')
+            if ($registered -ne ('"{0}" "%1"' -f $binary)) { throw 'Unexpected nesvo: handler.' }
+            Write-Output "Verified installation and nesvo: handler in $directory."
+          }
+          Install-Nesvo @('/S', "/D=$legacy")
+          Assert-Installation $legacy
+          Install-Nesvo @('/S', '--updated')
+          Assert-Installation $current
+          if (Test-Path -LiteralPath (Join-Path $legacy 'Nesvo.exe')) { throw 'Legacy executable still present after migration.' }
+          Install-Nesvo @('/S', '--updated')
+          Assert-Installation $current
       - name: Check unpackaged desktop
         if: runner.os == 'macOS' || github.event_name == 'workflow_dispatch'
         shell: bash
@@ -74,6 +110,8 @@ jobs:
           output="$(mktemp -d "$RUNNER_TEMP/nesvo-update-archives.XXXXXX")"
           bun run --cwd apps/desktop electron-builder --mac zip --arm64 --x64 --publish never --config.directories.output="$output"
           bun apps/desktop/scripts/verify-update-assets.mjs "$output"
+          bun apps/desktop/scripts/verify-mac-branding.mjs "$output/mac-arm64/Nesvo.app" arm64
+          bun apps/desktop/scripts/verify-mac-branding.mjs "$output/mac/Nesvo.app" x64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'workflow_dispatch'
         with:
