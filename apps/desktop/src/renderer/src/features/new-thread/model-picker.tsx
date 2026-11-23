@@ -199,7 +199,12 @@ export function ModelPicker({
               icon={false}
               className="min-w-0 truncate"
             >
-              {state.error || providerStatusLabel(provider, state)}
+              {state.error ||
+                (!state.loading &&
+                state.status?.status === 'ready' &&
+                state.status.modelsCheckedAt === null
+                  ? 'Model catalog unavailable'
+                  : providerStatusLabel(provider, state))}
             </StatusMessage>
             <IconButton
               label={`Refresh ${provider} status`}

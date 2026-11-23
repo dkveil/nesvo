@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   providerSessionModes,
   sessionGroupDefaultsSchema,
@@ -9,6 +9,10 @@ import {
 } from '@nesvo/contracts';
 import { modeLabel, providers, type Provider } from '@/entities/session';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
+import {
+  defaultProfileKey,
+  readNewSessionDefaults,
+} from '@/features/new-thread/new-session-defaults';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -32,12 +36,14 @@ import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   group: SessionGroup | null;
+  hostId: string;
   profiles: ProviderProfile[];
   onOpenChange: (open: boolean) => void;
   onSave: (defaults: SessionGroupDefaults) => Promise<boolean>;
 };
 
 const ANY = 'any';
+const INHERIT_MODEL = 'inherit';
 
 type Draft = {
   directory: string;
@@ -79,6 +85,7 @@ const toDefaults = (draft: Draft) => {
 
 export function GroupDefaultsDialog({
   group,
+  hostId,
   profiles,
   onOpenChange,
   onSave,
@@ -87,6 +94,65 @@ export function GroupDefaultsDialog({
     toDraft(group?.defaults ?? {}),
   );
   const [saving, setSaving] = useState(false);
+  const { provider } = draft;
+  const profileId =
+    draft.profileId === undefined && provider !== ANY
+      ? readNewSessionDefaults().profileIds[defaultProfileKey(hostId, provider)]
+      : draft.profileId;
+  const groupId = group?.id;
+  const catalogKey = JSON.stringify([hostId, groupId, provider, profileId]);
+  const [catalog, setCatalog] = useState<{
+    key: string;
+    models: { id: string; label: string }[] | null;
+  }>();
+  const [modelReset, setModelReset] = useState(false);
+  useEffect(() => {
+    if (!groupId || provider === ANY) return;
+    let current = true;
+    const read =
+      provider === 'Codex'
+        ? window.nesvo.codexStatus
+        : window.nesvo.claudeStatus;
+    void read(hostId, profileId ? { profileId } : undefined).then(
+      status => {
+        if (current)
+          setCatalog({
+            key: catalogKey,
+            models:
+              status.status === 'ready' && status.modelsCheckedAt
+                ? status.models
+                : null,
+          });
+      },
+      () => {
+        if (current) setCatalog({ key: catalogKey, models: null });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [catalogKey, groupId, hostId, profileId, provider]);
+  const selectedCatalog = catalog?.key === catalogKey ? catalog : undefined;
+  const models = selectedCatalog?.models;
+  const savedModel =
+    draft.model &&
+    draft.model !== 'default' &&
+    !models?.some(model => model.id === draft.model);
+  const catalogHint =
+    provider === ANY
+      ? undefined
+      : !selectedCatalog
+        ? 'Checking models on this computer…'
+        : !models
+          ? 'Model catalog is unavailable on this computer.'
+          : savedModel
+            ? 'The saved model is unavailable for this provider account.'
+            : undefined;
+  const modelHint = modelReset
+    ? ['Model reset to the desktop default.', catalogHint]
+        .filter(Boolean)
+        .join(' ')
+    : catalogHint;
   const parsed = toDefaults(draft);
   const change = (patch: Partial<Draft>) =>
     setDraft(previous => ({ ...previous, ...patch }));
@@ -122,14 +188,15 @@ export function GroupDefaultsDialog({
             <Field id="group-default-provider" label="Provider">
               <Select
                 value={draft.provider}
-                onValueChange={value =>
+                onValueChange={value => {
+                  setModelReset(!!draft.model);
                   change({
                     provider: value as Draft['provider'],
                     profileId: undefined,
                     mode: ANY,
                     model: '',
-                  })
-                }
+                  });
+                }}
               >
                 <SelectTrigger
                   size="lg"
@@ -184,18 +251,47 @@ export function GroupDefaultsDialog({
               onChange={profileId => change({ profileId })}
             />
           </Field>
-          <Field id="group-default-model" label="Model">
-            <Input
-              size="lg"
-              id="group-default-model"
-              placeholder={
-                draft.provider === ANY ? 'Choose a provider first' : 'default'
-              }
-              disabled={draft.provider === ANY}
-              value={draft.model}
-              maxLength={200}
-              onChange={event => change({ model: event.target.value })}
-            />
+          <Field id="group-default-model" label="Model" hint={modelHint}>
+            <Select
+              value={draft.model ? 'model:' + draft.model : INHERIT_MODEL}
+              disabled={provider === ANY}
+              onValueChange={value => {
+                setModelReset(false);
+                change({
+                  model:
+                    value === INHERIT_MODEL ? '' : value.slice('model:'.length),
+                });
+              }}
+            >
+              <SelectTrigger
+                id="group-default-model"
+                size="lg"
+                className="w-full"
+                aria-describedby={
+                  modelHint ? 'group-default-model-hint' : undefined
+                }
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={INHERIT_MODEL}>
+                  Use desktop default
+                </SelectItem>
+                <SelectItem value="model:default">Provider default</SelectItem>
+                {models
+                  ?.filter(model => model.id !== 'default')
+                  .map(model => (
+                    <SelectItem key={model.id} value={'model:' + model.id}>
+                      {model.label}
+                    </SelectItem>
+                  ))}
+                {savedModel && (
+                  <SelectItem value={'model:' + draft.model} disabled>
+                    {draft.model} (saved)
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
           </Field>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <Field id="group-default-workflow" label="Workflow">

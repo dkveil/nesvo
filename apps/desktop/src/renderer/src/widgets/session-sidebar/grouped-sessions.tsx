@@ -626,6 +626,7 @@ export function GroupedSessions({
       <GroupDefaultsDialog
         key={defaultsGroup?.id ?? 'defaults-closed'}
         group={defaultsGroup}
+        hostId={hostId}
         profiles={profiles}
         onOpenChange={open => {
           if (!open) setDefaultsGroup(null);
