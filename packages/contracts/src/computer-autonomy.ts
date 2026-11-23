@@ -35,6 +35,7 @@ export const raisesAutonomy = (
 export const autonomyCategories = [
   {
     id: 'operation-approval',
+    connected: true,
     label: 'Operation approvals',
     description: 'Commands, file changes and tool calls a provider asks about.',
     policy: 'level',
@@ -42,6 +43,7 @@ export const autonomyCategories = [
   },
   {
     id: 'worker-proposal',
+    connected: true,
     label: 'Worker proposals',
     description:
       'Workers a coordinator proposes and sessions it asks to adopt.',
@@ -50,6 +52,7 @@ export const autonomyCategories = [
   },
   {
     id: 'plan-approval',
+    connected: true,
     label: 'Plans',
     description: 'Plans of plan-first sessions and workers.',
     policy: 'level',
@@ -57,21 +60,25 @@ export const autonomyCategories = [
   },
   {
     id: 'session-control',
+    connected: true,
     label: 'Session control',
-    description: 'Steering of child sessions and deliveries to a coordinator.',
+    description:
+      'Feedback a coordinator sends to a running child session. Deliveries to an idle coordinator keep their own wake setting.',
     policy: 'level',
     answer: 'Accept',
   },
   {
     id: 'definition-approval',
+    connected: true,
     label: 'Definitions and commands',
     description:
-      'Worktree recipes, repository integrations, hooks, watcher commands and repository trust approved by content.',
+      'Worktree setup recipes approved by content. Repository integrations, hooks, watcher commands and repository trust still ask in this version.',
     policy: 'level',
     answer: 'Approve the reviewed content',
   },
   {
     id: 'profile-authority',
+    connected: false,
     label: 'Setup profile authority',
     description: 'Profile entries that are withheld for review.',
     policy: 'level',
@@ -79,20 +86,25 @@ export const autonomyCategories = [
   },
   {
     id: 'configuration-change',
+    connected: true,
     label: 'Configuration changes',
-    description: 'Changes proposed by the assistant or a configuration device.',
+    description:
+      'Changes proposed by the assistant or a configuration device. Changes of authority still need your confirmation in the desktop.',
     policy: 'level',
     answer: 'Apply the previewed change',
   },
   {
     id: 'full-access',
-    label: 'Permission rules and Full access',
-    description: 'Saved Claude allow rules and Full access confirmations.',
+    connected: true,
+    label: 'Full access',
+    description:
+      'The Full access switch and its confirmation for each session.',
     policy: 'level',
     answer: 'Confirm',
   },
   {
     id: 'result-acceptance',
+    connected: true,
     label: 'Result acceptance',
     description: 'Saved results that wait for your review.',
     policy: 'level',
@@ -100,6 +112,7 @@ export const autonomyCategories = [
   },
   {
     id: 'worker-merge',
+    connected: false,
     label: 'Worker merges',
     description: 'Merging or discarding a worker branch.',
     policy: 'level',
@@ -107,6 +120,7 @@ export const autonomyCategories = [
   },
   {
     id: 'workflow-gate',
+    connected: true,
     label: 'Workflow gates',
     description: 'Human steps in a workflow run.',
     policy: 'level',
@@ -114,13 +128,16 @@ export const autonomyCategories = [
   },
   {
     id: 'gate-proposal',
-    label: 'Rule and lesson proposals',
-    description: 'Gate rules and lessons proposed after a run.',
+    connected: true,
+    label: 'Rule proposals',
+    description:
+      'Gate rules proposed after a run. Lesson proposals still ask in this version.',
     policy: 'level',
     answer: 'Accept the proposal',
   },
   {
     id: 'automation-start',
+    connected: true,
     label: 'Automation starts',
     description: 'Automations that ask before each run.',
     policy: 'level',
@@ -128,6 +145,7 @@ export const autonomyCategories = [
   },
   {
     id: 'limit-hold',
+    connected: false,
     label: 'Budget and usage limits',
     description:
       'Limits you set. They keep holding at every level unless you override this category.',
@@ -136,6 +154,7 @@ export const autonomyCategories = [
   },
   {
     id: 'external-item',
+    connected: true,
     label: 'Rule holds and external items',
     description:
       'Items held by an Inbox rule. They keep waiting at every level unless you override this category. Items posted from outside always wait.',
@@ -144,6 +163,7 @@ export const autonomyCategories = [
   },
   {
     id: 'import-checkout-merge',
+    connected: false,
     label: 'Import, checkout and merge',
     description: 'Confirmations before importing, checking out or merging.',
     policy: 'level',
@@ -155,6 +175,7 @@ export const autonomyCategories = [
   description: string;
   policy: 'level' | 'hold';
   answer: string;
+  connected: boolean;
 }[];
 
 export type AutonomyCategory = (typeof autonomyCategories)[number]['id'];

@@ -266,11 +266,15 @@ export function AutonomySettings({
             <SettingsRow
               key={category.id}
               title={category.label}
-              description={`${category.description} Automatic answer: ${category.answer}.`}
+              description={
+                category.connected
+                  ? `${category.description} Automatic answer: ${category.answer}.`
+                  : `${category.description} Not connected in this version: these still ask at every level.`
+              }
             >
               <Select
                 value={override?.level ?? inherit}
-                disabled={!live || pending}
+                disabled={!live || pending || !category.connected}
                 onValueChange={value => {
                   if (value === inherit) {
                     if (override)
