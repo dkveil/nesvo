@@ -48,6 +48,7 @@ const session = selection.extend({
   provider: providerSchema.nullable(),
   archivedAt: z.iso.datetime().nullable(),
   profile: title.nullable(),
+  parentSession: key.nullable().optional(),
   disposition: z.enum(['ready', 'existing', 'blocked']),
   reason: z.string().max(250).nullable(),
   workspaceFallback: z.literal('project-folder').optional(),
@@ -84,6 +85,17 @@ export const managerImportResultSchema = z.strictObject({
       }),
     )
     .max(managerImportSelectionLimit),
+  relations: z.number().int().nonnegative().default(0),
+  notTransferred: z
+    .array(
+      z.strictObject({
+        key: key.nullable(),
+        title,
+        reason: z.string().max(250),
+      }),
+    )
+    .max(managerImportSelectionLimit + 8)
+    .default([]),
 });
 
 export type ManagerImportSource = z.infer<typeof sourceSchema>;

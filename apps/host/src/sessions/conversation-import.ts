@@ -127,6 +127,10 @@ export class ConversationImport {
     });
   }
 
+  relate(childId: string, parentId: string) {
+    return this.sessions.relateImported(childId, parentId);
+  }
+
   adoptTranscript(
     { conversation, messages }: Transcript,
     directory: string,

@@ -51,10 +51,15 @@ function inspect(db: DatabaseSync): Profile {
       'unsupported',
       'This Agent Deck profile uses an unsupported database schema.',
     );
+  const parentColumn = db
+    .prepare('PRAGMA table_info(instances)')
+    .all()
+    .some(column => column.name === 'parent_session_id');
   const instances = db
     .prepare(
       `
-    SELECT id, substr(title, 1, 100) AS title, tool, status, group_path, sort_order,
+    SELECT id, ${parentColumn ? 'substr(parent_session_id, 1, 513)' : 'NULL'} AS parent_session_id,
+      substr(title, 1, 100) AS title, tool, status, group_path, sort_order,
       archived_at, created_at, last_accessed, substr(project_path, 1, 4097) AS project_path,
       substr(worktree_path, 1, 4097) AS worktree_path, worktree_repo,
       substr(worktree_branch, 1, 513) AS worktree_branch, substr(tool_data, 1, 65537) AS tool_data
@@ -225,10 +230,18 @@ function normalize(profile: Profile, root: string, name: string) {
       blocked = 'The Claude Code conversation ID was unverified.';
     else if (!z.uuid().safeParse(nativeId).success)
       blocked = 'The native provider reference could not be verified.';
+    const parentSession = sourceText(
+      row.parent_session_id ?? row.parentSessionId,
+      512,
+    );
     return [
       {
         kind: 'session',
         key: key('session', id),
+        parentSession:
+          parentSession && parentSession !== id
+            ? key('session', parentSession)
+            : null,
         parent,
         title: sourceTitle(row.title, 'Untitled session', 100),
         profile: label,

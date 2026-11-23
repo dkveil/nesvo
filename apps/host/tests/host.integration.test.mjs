@@ -3504,6 +3504,88 @@ test('a profile route and watcher use local targets and require explicit Start',
   }
 });
 
+test(
+  'manager import keeps the recorded parent of selected sessions and summarizes what was not transferred',
+  { timeout: 60_000 },
+  async () => {
+    const directory = await mkdtemp(
+      join(await realpath(tmpdir()), 'nesvo-import-relations-'),
+    );
+    const fixture = await t3ImportFixture(
+      join(directory, 't3'),
+      join(directory, 'claude-config'),
+    );
+    const deckRoot = join(directory, 'agent-deck');
+    const deck = await agentDeckImportFixture(
+      deckRoot,
+      join(directory, 'codex-config'),
+      fixture,
+      { relations: true },
+    );
+    fixture.db.close();
+    const source = await readFile(deck.sqlitePath);
+    const host = launch(directory, join(directory, 'provider.pid'), {
+      T3CODE_HOME: join(directory, 't3'),
+      NESVO_TEST_AGENT_DECK_ROOT: deckRoot,
+      NESVO_TEST_MODE: '1',
+    });
+    try {
+      const request = { source: 'agent-deck' };
+      const catalog = (await host.request('list-manager-import', request))
+        .catalog;
+      const row = title => catalog.rows.find(item => item.title === title);
+      const coordinator = row('Release coordinator');
+      const stage = row('Release stage');
+      assert.equal(stage.parentSession, coordinator.key);
+      assert.equal(stage.disposition, 'ready', stage.reason);
+      const choose = rows =>
+        rows.map(({ key, revision }) => ({ key, revision }));
+      const first = (
+        await host.request('adopt-manager-import', {
+          ...request,
+          requestId: randomUUID(),
+          selected: choose([stage]),
+        })
+      ).result;
+      assert.equal(first.relations, 0);
+      assert.match(
+        first.notTransferred.find(item => item.key === stage.key).reason,
+        /parent session (".+" )?was not selected/,
+      );
+      assert.ok(
+        first.notTransferred.some(item =>
+          /stay in the history as text/.test(item.reason),
+        ),
+      );
+      const second = (
+        await host.request('adopt-manager-import', {
+          ...request,
+          requestId: randomUUID(),
+          selected: choose(
+            [coordinator, stage].map(
+              item =>
+                catalog.rows.find(value => value.key === item.key) ?? item,
+            ),
+          ),
+        })
+      ).result;
+      assert.equal(second.relations, 1, JSON.stringify(second));
+      const sessions = (await host.request('list-sessions')).sessions;
+      const parent = sessions.find(
+        item => item.title === 'Release coordinator',
+      );
+      const child = sessions.find(item => item.title === 'Release stage');
+      assert.equal(child.parentId, parent.id);
+      assert.equal(child.role, 'worker');
+      assert.equal(child.mode, 'read-only');
+      assert.deepEqual(await readFile(deck.sqlitePath), source);
+    } finally {
+      await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
+
 test('the profile repository section tracks a repository and its checkout after review', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-profile-github-')),

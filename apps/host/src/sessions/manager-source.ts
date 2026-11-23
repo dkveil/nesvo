@@ -26,6 +26,7 @@ export type SourceSession = Omit<SourceGroup, 'kind'> & {
   createdAt: string | null;
   updatedAt: string | null;
   blocked: string | null;
+  parentSession?: string | null;
 };
 
 export type ManagerSource = {

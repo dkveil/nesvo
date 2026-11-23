@@ -74,6 +74,18 @@ type T3Scan = {
 
 type Outcome = ManagerImportResult['outcomes'][number];
 const pageSize = 100;
+const importNotes: Record<AdoptManagerImportInput['source'], string[]> = {
+  't3-code': [
+    'T3 Code records no parent sessions in its store, so sessions are imported without coordinator relationships.',
+    'Commands that the source app ran stay in the history as text. Nesvo never runs them again.',
+    'Running, queued or waiting turns, pending approvals and the source app settings are not imported. Imported sessions start read-only.',
+  ],
+  'agent-deck': [
+    'Commands that the source app ran stay in the history as text. Nesvo never runs them again.',
+    'Running, queued or waiting turns, pending approvals, tool settings and SSH or container targets are not imported. Imported sessions start read-only.',
+    'Agent Deck keeps managing its own worktrees. Nesvo does not remove or adopt them.',
+  ],
+};
 const providers: Provider[] = ['Claude Code', 'Codex'];
 const identity = (
   provider: Provider,
@@ -401,19 +413,18 @@ export class ManagerImport {
       const outcomes = new Map(
         prior?.outcomes.map(result => [result.key, result]),
       );
-      const report = () => ({
+      let relations = 0;
+      let notTransferred: ManagerImportResult['notTransferred'] = [];
+      const report = (): ManagerImportResult => ({
         requestId: input.requestId,
         outcomes: input.selected.flatMap(({ key }) => {
           const outcome = outcomes.get(key);
           return outcome ? [outcome] : [];
         }),
+        relations,
+        notTransferred,
       });
-      const save = (
-        key: string,
-        status: Outcome['status'],
-        reason: string | null = null,
-      ) => {
-        outcomes.set(key, { key, status, reason });
+      const persist = () =>
         this.database
           .prepare(
             `
@@ -422,6 +433,13 @@ export class ManagerImport {
         `,
           )
           .run(input.requestId, fingerprint, JSON.stringify(report()));
+      const save = (
+        key: string,
+        status: Outcome['status'],
+        reason: string | null = null,
+      ) => {
+        outcomes.set(key, { key, status, reason });
+        persist();
       };
       const selected = new Map(input.selected.map(row => [row.key, row]));
       const scan = await this.scan(input, signal, new Set(selected.keys()));
@@ -483,6 +501,10 @@ export class ManagerImport {
             }
           }
         }
+        const relation = this.relate(selected, scan.entries, input.source);
+        relations = relation.relations;
+        notTransferred = relation.notTransferred;
+        persist();
       } finally {
         for (const [id, page] of this.pages)
           if (page.key === sourceKey(input.source, input.root))
@@ -662,6 +684,9 @@ export class ManagerImport {
           archivedAt,
           profile,
           provider,
+          ...(session.parentSession
+            ? { parentSession: session.parentSession }
+            : {}),
           disposition: existing ? 'existing' : reason ? 'blocked' : 'ready',
           reason: existing ? null : reason,
           ...(!existing && target?.workspaceFallback
@@ -684,6 +709,45 @@ export class ManagerImport {
       },
       entries,
     };
+  }
+
+  private relate(
+    selected: ReadonlyMap<string, unknown>,
+    entries: Scan['entries'],
+    source: AdoptManagerImportInput['source'],
+  ) {
+    let relations = 0;
+    const notTransferred: ManagerImportResult['notTransferred'] = [];
+    for (const key of selected.keys()) {
+      const entry = entries.get(key);
+      if (entry?.source.kind !== 'session') continue;
+      const parentKey = entry.source.parentSession;
+      if (!parentKey) continue;
+      const child = this.link(key);
+      const parent = this.link(parentKey);
+      const parentTitle = entries.get(parentKey)?.row.title;
+      if (!child) continue;
+      if (!parent) {
+        notTransferred.push({
+          key,
+          title: entry.row.title,
+          reason: `Its parent session ${parentTitle ? `"${parentTitle}" ` : ''}was not selected or not imported, so it stays a separate session.`,
+        });
+        continue;
+      }
+      const refused = this.conversations.relate(child, parent);
+      if (refused)
+        notTransferred.push({ key, title: entry.row.title, reason: refused });
+      else relations++;
+    }
+    notTransferred.push(
+      ...importNotes[source].map(reason => ({
+        key: null,
+        title: 'Not transferred',
+        reason,
+      })),
+    );
+    return { relations, notTransferred };
   }
 
   private knownConversations() {

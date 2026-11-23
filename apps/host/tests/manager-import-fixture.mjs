@@ -3,7 +3,12 @@ import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export async function agentDeckImportFixture(root, codexRoot, t3) {
+export async function agentDeckImportFixture(
+  root,
+  codexRoot,
+  t3,
+  { relations = false } = {},
+) {
   const sqlite = join(root, 'profiles', 'work');
   const legacy = join(root, 'profiles', 'personal');
   const rollouts = join(codexRoot, 'sessions', '2026', '11', '19');
@@ -49,6 +54,30 @@ export async function agentDeckImportFixture(root, codexRoot, t3) {
     add('guessed', 'Guessed conversation', {
       claude_session_id_unverified: true,
     });
+    if (relations) {
+      db.exec('ALTER TABLE instances ADD COLUMN parent_session_id TEXT');
+      db.prepare(
+        "UPDATE instances SET title = 'Release coordinator' WHERE id = 'release'",
+      ).run();
+      const stage = db.prepare(`
+        INSERT INTO instances VALUES (?, ?, 'claude', 'idle', 'engineering/platform/releases/november',
+          1, NULL, 1794819600, 1794906000, ?, '', NULL, NULL, ?, ?)
+      `);
+      stage.run(
+        'stage',
+        'Release stage',
+        t3.workspace,
+        JSON.stringify({ claude_session_id: t3.duplicateId }),
+        'release',
+      );
+      stage.run(
+        'orphan',
+        'Orphan stage',
+        t3.workspace,
+        JSON.stringify({ claude_session_id: t3.removedId }),
+        'unknown-parent',
+      );
+    }
   } finally {
     db.close();
   }

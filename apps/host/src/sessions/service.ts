@@ -1340,6 +1340,26 @@ export class SessionService {
     return session;
   }
 
+  relateImported(childId: string, parentId: string): string | null {
+    const child = this.store.get(childId);
+    const parent = this.store.get(parentId);
+    if (!child || !parent) return 'The parent or child session is unavailable.';
+    if (child.parentId === parent.id) return null;
+    if (child.parentId)
+      return 'The child session already belongs to another coordinator.';
+    if (parent.parentId)
+      return 'The parent session is itself a child. Nesvo keeps imported relationships to one level.';
+    if (this.isRunning(child.id) || this.isRunning(parent.id))
+      return 'Wait for both sessions to finish before relating them.';
+    child.parentId = parent.id;
+    child.role = 'worker';
+    if (parent.role === 'standalone') parent.role = 'orchestrator';
+    this.store.saveMany([child, parent]);
+    this.emitSession(child);
+    this.emitSession(parent);
+    return null;
+  }
+
   adoptConversation(
     input: CreateSessionInput,
     directory: string,
