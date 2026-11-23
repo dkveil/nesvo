@@ -119,5 +119,25 @@ export function sessionDecisions(
         input: { sessionId, requestId: parent.id, decision: 'accept' },
       },
     });
+  for (const steering of session.steeringRequests ?? []) {
+    if (session.status !== 'running' || steering.runId !== runId) continue;
+    const key = `steering/${sessionId}/${steering.runId}/${steering.id}`;
+    decisions.push({
+      category: 'session-control',
+      key,
+      summary: `Feedback from the coordinator for ${title}: ${brief(steering.text)}`,
+      subject,
+      request: {
+        method: 'decide-child-steering',
+        input: {
+          sessionId,
+          expectedRunId: steering.runId,
+          requestId: steering.id,
+          actionId: decisionId(key),
+          decision: 'accept',
+        },
+      },
+    });
+  }
   return decisions;
 }
