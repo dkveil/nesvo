@@ -5,6 +5,7 @@ import {
   computerAutonomyLevelLabels,
   type AutonomyResolution,
 } from '@nesvo/contracts';
+import { reviewDate } from '@/entities/review';
 import { DecisionRow } from '@/entities/review/decision-row';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -20,13 +21,6 @@ type AutonomyInboxProps = {
 };
 
 type Row = AutonomyResolution & { hostId: string };
-
-const time = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
 export function AutonomyInbox({
   controller,
@@ -100,7 +94,10 @@ export function AutonomyInbox({
             key={`${row.hostId}/${row.id}`}
             heading={
               <>
-                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                <span className="shrink-0 text-muted-foreground">
+                  {category?.label ?? row.category}
+                </span>
+                <span className="min-w-0 truncate font-medium">
                   {row.summary}
                 </span>
                 <Badge
@@ -121,12 +118,12 @@ export function AutonomyInbox({
             }
             details={
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {category?.label ?? row.category} · {row.answer} ·{' '}
-                {autonomyScopeLabels[row.scope.kind]}
+                {row.answer} · Level from{' '}
+                {autonomyScopeLabels[row.scope.kind].toLowerCase()}
                 {computers.length > 1 && computer
                   ? ` · ${computer.name}`
                   : ''}{' '}
-                · {time.format(new Date(row.createdAt))}
+                · {reviewDate(row.createdAt)}
                 {row.detail ? ` · ${row.detail}` : ''}
               </p>
             }

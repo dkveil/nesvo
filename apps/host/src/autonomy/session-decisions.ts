@@ -33,7 +33,7 @@ export function approvalRisk(
     : 'normal';
 }
 
-const brief = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 160);
+const brief = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 120);
 
 export function sessionDecisions(
   session: Session,
@@ -47,7 +47,11 @@ export function sessionDecisions(
       decisions.push({
         category: 'operation-approval',
         key: `approval/${sessionId}/${runId}/${approval.id}`,
-        summary: `${approval.title} in ${title}: ${brief(approval.label ?? approval.detail)}`,
+        summary: `${approval.title} in ${title}: ${brief(
+          (approval.label ?? approval.detail)
+            .split(session.directory)
+            .join('.'),
+        )}`,
         subject,
         risk: approvalRisk(approval, approval.directory ?? session.directory),
         request: {

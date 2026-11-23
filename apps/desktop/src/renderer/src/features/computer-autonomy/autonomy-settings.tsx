@@ -50,7 +50,7 @@ function scopeText(scope: AutonomyScope, sessions: Target[], jobs: Target[]) {
   if (scope.kind === 'computer') return autonomyScopeLabels.computer;
   const name =
     scope.kind === 'project'
-      ? scope.root
+      ? (scope.root.split(/[\/]/).filter(Boolean).at(-1) ?? scope.root)
       : scope.kind === 'workflow'
         ? scope.name
         : scope.kind === 'automation'
@@ -125,10 +125,13 @@ export function AutonomySettings({
     item => item.scope.kind !== 'computer' || !item.category,
   );
   const describeOverride = (item: AutonomyOverride) =>
-    item.category
-      ? autonomyCategories.find(category => category.id === item.category)!
-          .label
-      : 'Every decision';
+    [
+      item.category
+        ? autonomyCategories.find(category => category.id === item.category)!
+            .label
+        : 'Every decision',
+      ...(item.scope.kind === 'project' ? [item.scope.root] : []),
+    ].join(' · ');
   return (
     <>
       {!live && (
@@ -143,7 +146,7 @@ export function AutonomySettings({
         </StatusMessage>
       ))}
       <SettingsSection
-        title="Autonomy"
+        title="Autonomy level"
         description={`How much Nesvo decides for you on ${computerName}. One choice covers every decision; overrides below narrow it.`}
         action={
           <Button variant="ghost" size="xs" onClick={onHistory}>
@@ -151,10 +154,7 @@ export function AutonomySettings({
           </Button>
         }
       >
-        <SettingsRow
-          title="Level"
-          description={computerAutonomyLevelDescriptions[autonomy.level]}
-        >
+        <SettingsRow title="Current level">
           <SegmentedControl
             label="Autonomy level"
             value={autonomy.level}
@@ -169,15 +169,19 @@ export function AutonomySettings({
             }
           />
         </SettingsRow>
-        {levels
-          .filter(level => level !== autonomy.level)
-          .map(level => (
-            <SettingsRow
-              key={level}
-              title={computerAutonomyLevelLabels[level]}
-              description={computerAutonomyLevelDescriptions[level]}
-            />
-          ))}
+        {levels.map(level => (
+          <SettingsRow
+            key={level}
+            title={computerAutonomyLevelLabels[level]}
+            description={computerAutonomyLevelDescriptions[level]}
+          >
+            {level === autonomy.level && (
+              <Badge appearance="outline" tone={levelTone(level)}>
+                Current
+              </Badge>
+            )}
+          </SettingsRow>
+        ))}
         <SettingsRow
           title="Decisions waiting now"
           description="Raising the level does not answer decisions that were already waiting. A gate that needs an answer only you can give stays open."
