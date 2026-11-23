@@ -18,11 +18,7 @@ import { Button } from '@/shared/ui/button';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
-import {
-  Toolbar as ToolbarRow,
-  ToolbarSeparator,
-  ToolbarSpacer,
-} from '@/shared/ui/panel';
+import { Toolbar as ToolbarRow, ToolbarSeparator } from '@/shared/ui/panel';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Hint } from '@/shared/ui/tooltip';
 import { RunPopover, type RunPermissions } from './run-popover';
@@ -81,46 +77,50 @@ export function Toolbar({
         ? 'Fix the errors before sharing.'
         : '';
   return (
-    <ToolbarRow label="Graph editor" className="h-10 gap-1.5 pr-1.5 pl-3">
-      <Workflow
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <Input
-        variant="ghost"
-        aria-label="Workflow name"
-        data-editor-name
-        value={state.document.name}
-        placeholder="Untitled workflow"
-        spellCheck={false}
-        onChange={event =>
-          state.setWorkflowFields({ name: event.target.value })
-        }
-        className="focus-ring w-56 rounded-control px-1.5 font-semibold placeholder:font-normal enabled:hover:bg-accent focus-visible:bg-accent"
-      />
-      <Badge appearance="outline" size="xs">
-        {scopeLabels[state.document.scope]}
-      </Badge>
-      <span
-        role="status"
-        data-editor-save-state={
-          state.saving ? 'saving' : state.dirty ? 'unsaved' : 'saved'
-        }
-        className="flex shrink-0 items-center gap-1.5 pl-1 text-2xs text-muted-foreground"
-      >
-        <StatusDot
-          tone={
-            state.dirty
-              ? 'warning'
-              : state.document.hash
-                ? 'success'
-                : 'neutral'
-          }
+    <ToolbarRow
+      label="Graph editor"
+      className="h-auto min-h-10 flex-wrap gap-1.5 py-1 pr-1.5 pl-3"
+    >
+      <div className="flex min-w-0 flex-1 basis-56 items-center gap-1.5">
+        <Workflow
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
         />
-        {saveState}
-      </span>
-      <ToolbarSpacer />
-      <div className="flex items-center gap-0.5">
+        <Input
+          variant="ghost"
+          aria-label="Workflow name"
+          data-editor-name
+          value={state.document.name}
+          placeholder="Untitled workflow"
+          spellCheck={false}
+          onChange={event =>
+            state.setWorkflowFields({ name: event.target.value })
+          }
+          className="focus-ring w-56 min-w-0 rounded-control px-1.5 font-semibold placeholder:font-normal enabled:hover:bg-accent focus-visible:bg-accent"
+        />
+        <Badge appearance="outline" size="xs">
+          {scopeLabels[state.document.scope]}
+        </Badge>
+        <span
+          role="status"
+          data-editor-save-state={
+            state.saving ? 'saving' : state.dirty ? 'unsaved' : 'saved'
+          }
+          className="flex shrink-0 items-center gap-1.5 pl-1 text-2xs text-muted-foreground"
+        >
+          <StatusDot
+            tone={
+              state.dirty
+                ? 'warning'
+                : state.document.hash
+                  ? 'success'
+                  : 'neutral'
+            }
+          />
+          {saveState}
+        </span>
+      </div>
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5">
         <IconButton
           label="Undo"
           shortcut="Ctrl Z"
