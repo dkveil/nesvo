@@ -33161,6 +33161,44 @@ test(
     assert.equal(mixed.state, 'blocked');
     assert.match(mixed.result.summary, /own workflows folder/);
 
+    const browserChild =
+      'type: session\nsession: { provider: "Claude Code", model: default, mode: read-only, title: "Browser child", browser: true }\n---\nfixture:context';
+    await write(
+      join(process.env.NESVO_WORKFLOWS_HOME, 'steps', 'open-child.md'),
+      stepFile('open-child', browserChild),
+    );
+    await write(
+      join(process.env.NESVO_WORKFLOWS_HOME, 'workflows', 'child-browse.md'),
+      '---\nname: child-browse\nsteps: [open-child]\n---\n',
+    );
+    await write(
+      join(project, '.agents', 'workflows', 'steps', 'repo-child.md'),
+      stepFile('repo-child', browserChild),
+    );
+    await write(
+      join(project, '.agents', 'workflows', 'workflows', 'repo-child.md'),
+      '---\nname: repo-child\nsteps: [repo-child]\n---\n',
+    );
+    for (const name of ['child-browse', 'repo-child'])
+      await write(
+        join(project, '.agents', 'tasks', `${name}.md`),
+        `---\nworkflow: ${name}\ntitle: Run ${name}\n---\n## Goal\nRun ${name}.\n`,
+      );
+    const child = await run('child-browse');
+    assert.equal(child.state, 'passed', child.result?.summary);
+    const childSession = (await host.request('list-sessions')).sessions.find(
+      session => session.id === child.result.items[0].sessionId,
+    );
+    assert.equal(childSession.browser, true);
+    assert.equal(childSession.status, 'completed');
+    const repoChild = await run('repo-child');
+    assert.equal(repoChild.state, 'failed');
+    assert.equal(repoChild.result.items[0].sessionId, null);
+    assert.match(
+      repoChild.result.items[0].report.summary,
+      /Move the step and its workflow to the Global workflows folder to allow it\./,
+    );
+
     const automate = async name => {
       const id = randomUUID();
       const saved = await host.request('save-scheduled-job', {

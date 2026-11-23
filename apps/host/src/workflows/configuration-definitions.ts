@@ -36,6 +36,7 @@ import {
 
 type Area = 'workflows' | 'steps' | 'lessons' | 'gate-rules';
 
+const ISSUE_MESSAGE_LIMIT = 400;
 const kindOf = {
   workflows: 'workflow',
   steps: 'step',
@@ -321,11 +322,7 @@ export function configurationDefinitions(options: {
                     'The workflow writer refused the definition.',
                     result.issues.slice(0, 20).map(item => ({
                       field: item.line ? `line ${item.line}` : 'document',
-                      message:
-                        item.message.includes('external') ||
-                        item.message.includes('used by workflow')
-                          ? 'Review the dependent workflow and its external-action guard.'
-                          : 'Check this part of the definition.',
+                      message: item.message.slice(0, ISSUE_MESSAGE_LIMIT),
                     })),
                   );
                 }

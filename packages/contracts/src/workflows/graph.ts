@@ -483,7 +483,13 @@ const externalWarnings = (
   );
   for (const name of executionOrder) {
     const step = stepsByName.get(name) as GraphStep;
-    if (step.type === 'human' || covered.has(name) || humanBefore(step.phase))
+    if (
+      step.type === 'human' ||
+      step.waive_human_gate ||
+      input.waive_human_gates ||
+      covered.has(name) ||
+      humanBefore(step.phase)
+    )
       continue;
     if (step.effect === 'external')
       report.add(

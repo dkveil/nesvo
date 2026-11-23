@@ -174,6 +174,7 @@ const knownFields: Record<Kind, readonly string[]> = {
     'launches',
     'max_child_sessions',
     'child_limits',
+    'step_sessions',
     'waive_human_gates',
     'mode',
     'lanes',
@@ -1272,6 +1273,9 @@ export async function loadCatalog(
         ? { child_limits: definition.child_limits }
         : {}),
       ...(definition.waive_human_gates ? { waive_human_gates: true } : {}),
+      ...(definition.step_sessions
+        ? { step_sessions: definition.step_sessions }
+        : {}),
       ...(definition.mode ? { mode: definition.mode } : {}),
       ...(definition.lanes ? { lanes: definition.lanes } : {}),
       ...(definition.decision_memory ? { decision_memory: definition.decision_memory } : {}),
