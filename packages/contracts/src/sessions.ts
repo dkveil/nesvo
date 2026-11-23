@@ -9,6 +9,7 @@ import {
   allowRuleSchema,
   allowRuleTextSchema,
   allowScopeSchema,
+  automationApprovalNoteSchema,
 } from './claude-autonomy';
 import { pullRequestReferenceSchema } from './pull-requests';
 import { decisionRouteSchema } from './decision-route';
@@ -139,6 +140,7 @@ export const approvalSchema = z.strictObject({
     .optional(),
   allowPattern: allowPatternSchema.optional(),
   allowRuleReason: z.string().min(1).max(500).optional(),
+  automation: automationApprovalNoteSchema.optional(),
   label: z.string().min(1).max(8192).optional(),
 });
 export const sessionParentRequestSchema = z.strictObject({

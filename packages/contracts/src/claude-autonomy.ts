@@ -1,10 +1,21 @@
 import { z } from 'zod';
 
-export const allowScopeSchema = z.enum(['session', 'project']);
+export const allowScopeSchema = z.enum(['session', 'project', 'automation']);
 export const allowRuleTextSchema = z.string().max(4200);
 export const allowPatternSchema = z.strictObject({
   tool: z.string().min(1).max(200),
   pattern: z.string().min(1).max(4200),
+});
+export const automationPermissionNames = [
+  'pushBranches',
+  'forcePush',
+  'pushDefaultBranch',
+] as const;
+export const automationApprovalNoteSchema = z.strictObject({
+  scheduledJobId: z.uuid(),
+  allowedBy: z.string().min(1).max(400),
+  settings: z.array(z.enum(automationPermissionNames)).max(3),
+  rule: allowPatternSchema.optional(),
 });
 export const allowRuleSchema = allowPatternSchema.extend({
   id: z.uuid(),
@@ -16,7 +27,12 @@ export const allowRuleSchema = allowPatternSchema.extend({
 export const claudeAutonomySchema = z.strictObject({
   fullAccessEnabled: z.boolean(),
   rules: z.array(allowRuleSchema).max(200),
-  validation: z.strictObject({ error: z.string().nullable() }).optional(),
+  validation: z
+    .strictObject({
+      error: z.string().nullable(),
+      pattern: z.string().max(4200).optional(),
+    })
+    .optional(),
 });
 export const claudeAutonomyInputSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('read') }),
@@ -31,6 +47,11 @@ export const claudeAutonomyInputSchema = z.discriminatedUnion('action', [
     expectedModeRevision: z.number().int().positive().optional(),
   }),
   z.strictObject({ action: z.literal('remove-rule'), id: z.uuid() }),
+  z.strictObject({
+    action: z.literal('validate-automation-rule'),
+    tool: z.string().min(1).max(200),
+    pattern: allowRuleTextSchema,
+  }),
   z.strictObject({
     action: z.literal('validate-rule'),
     sessionId: z.uuid(),

@@ -3,6 +3,10 @@ import { promptSkillSchema } from '../skills';
 import { stepNameSchema } from '../workflows/definitions';
 import { claudeModelSchema } from '../sessions';
 import {
+  allowPatternSchema,
+  automationPermissionNames,
+} from '../claude-autonomy';
+import {
   SCHEDULE_TIME_PATTERN,
   SCHEDULED_JOB_MAX_INTERVAL_MINUTES,
   SCHEDULED_JOB_MIN_INTERVAL_MINUTES,
@@ -43,6 +47,9 @@ export const scheduledJobLimits = {
   maxDailyRunCap: 24,
   checkTimeoutMs: 10_000,
   checkOutputBytes: 64 * 1024,
+  rules: 50,
+  ruleUses: 50,
+  refusals: 20,
 } as const;
 
 const timeSchema = z.string().regex(SCHEDULE_TIME_PATTERN);
@@ -70,8 +77,41 @@ export const scheduledJobProviderSchema = z.enum(['claude', 'codex']);
 export const scheduledJobModeSchema = z.enum([
   'read-only',
   'accept-edits',
+  'auto',
   'supervised',
+  'full-access',
 ]);
+export const scheduledJobProviderModes = {
+  claude: ['read-only', 'accept-edits', 'auto', 'full-access'],
+  codex: ['read-only', 'supervised', 'full-access'],
+} as const satisfies Record<
+  z.infer<typeof scheduledJobProviderSchema>,
+  readonly z.infer<typeof scheduledJobModeSchema>[]
+>;
+export const scheduledJobWorkspaceSchema = z.enum([
+  'worktree',
+  'repository',
+  'self-managed',
+]);
+export const scheduledJobConcurrencySchema = z.enum(['skip', 'queue']);
+const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
+export const scheduledJobRuleSchema = allowPatternSchema.extend({
+  binding: sha256Schema.optional(),
+});
+export const scheduledJobPermissionNames = automationPermissionNames;
+export const scheduledJobPermissionLabels = {
+  pushBranches: 'Can push branches',
+  forcePush: 'Can force push',
+  pushDefaultBranch: 'Can push to the default branch',
+} as const satisfies Record<
+  (typeof scheduledJobPermissionNames)[number],
+  string
+>;
+export const scheduledJobPermissionsSchema = z.strictObject({
+  pushBranches: z.boolean().default(false),
+  forcePush: z.boolean().default(false),
+  pushDefaultBranch: z.boolean().default(false),
+});
 export const scheduledJobTimeZoneSchema = z
   .string()
   .trim()
@@ -135,6 +175,34 @@ const scheduledJobCheckSchema = z.strictObject({
   detail: z.string().max(160).optional(),
 });
 
+export const scheduledJobApprovalSchema = z.strictObject({
+  state: z.enum(['approved', 'withheld', 'not-required']),
+  hash: sha256Schema,
+  approvedHash: sha256Schema.nullable(),
+  approvedAt: z.iso.datetime().nullable(),
+  approvedBy: z.enum(['owner', 'profile', 'policy']).nullable(),
+  reason: z.string().max(300).optional(),
+});
+export const scheduledJobNoticeSchema = z.strictObject({
+  id: z.uuid(),
+  at: z.iso.datetime(),
+  message: z.string().min(1).max(300),
+});
+export const scheduledJobRuleUseSchema = z.strictObject({
+  tool: z.string().min(1).max(200),
+  pattern: z.string().min(1).max(4200),
+  count: z.number().int().positive(),
+  example: z.string().max(300).optional(),
+});
+export const scheduledJobRefusalSchema = z.strictObject({
+  at: z.iso.datetime(),
+  tool: z.string().min(1).max(200),
+  summary: z.string().max(300),
+  allowedBy: z.string().min(1).max(400),
+  outcome: z.enum(['refused', 'allowed-once', 'always-allowed']),
+  decidedBy: z.enum(['owner', 'policy']).optional(),
+});
+
 const scheduledJobPendingStartSchema = z.strictObject({
   id: z.uuid(),
   at: z.iso.datetime(),
@@ -176,7 +244,38 @@ const scheduledJobDefinitionShape = {
   pullRequestReview: scheduledJobPullRequestReviewSchema.optional(),
   browser: z.literal(true).optional(),
   redCi: scheduledJobRedCiSchema.optional(),
+  workspace: scheduledJobWorkspaceSchema.default('worktree'),
+  rules: z
+    .array(scheduledJobRuleSchema)
+    .max(scheduledJobLimits.rules)
+    .default([]),
+  permissions: scheduledJobPermissionsSchema.default({
+    pushBranches: false,
+    forcePush: false,
+    pushDefaultBranch: false,
+  }),
+  concurrency: scheduledJobConcurrencySchema.default('skip'),
 };
+
+export const scheduledJobTaskSchema = z.strictObject({
+  prompt: scheduledJobDefinitionShape.prompt,
+  promptSkill: scheduledJobDefinitionShape.promptSkill,
+  provider: scheduledJobDefinitionShape.provider,
+  model: scheduledJobDefinitionShape.model,
+  effort: scheduledJobDefinitionShape.effort,
+  mode: scheduledJobDefinitionShape.mode,
+});
+export type ScheduledJobTask = z.infer<typeof scheduledJobTaskSchema>;
+export const scheduledJobTaskOf = (
+  definition: ScheduledJobTask,
+): ScheduledJobTask => ({
+  prompt: definition.prompt,
+  ...(definition.promptSkill ? { promptSkill: definition.promptSkill } : {}),
+  provider: definition.provider,
+  model: definition.model,
+  effort: definition.effort,
+  mode: definition.mode,
+});
 
 const enforceRitualRules = (
   value: z.infer<z.ZodObject<typeof scheduledJobDefinitionShape>>,
@@ -189,17 +288,40 @@ const enforceRitualRules = (
     (value.pullRequestReview || (value.workflow && !value.browser))
   )
     issue('promptSkill', 'Choose a skill for a prompt that starts a session.');
-  if (value.mode !== 'read-only') {
-    if (
-      value.mode !==
-      (value.provider === 'claude' ? 'accept-edits' : 'supervised')
+  if (
+    !(scheduledJobProviderModes[value.provider] as readonly string[]).includes(
+      value.mode,
     )
-      issue('mode', 'Choose an access mode for the selected provider.');
-    if (value.workflow || value.pullRequestReview)
-      issue('mode', 'Writable automations run a session prompt.');
+  )
+    issue('mode', 'Choose an access mode for the selected provider.');
+  if (value.mode !== 'read-only') {
+    if (value.pullRequestReview || value.browser)
+      issue(
+        'mode',
+        'Pull request reviews and browser workflows run read-only.',
+      );
     if (!value.directory && !value.redCi && value.active)
-      issue('directory', 'Choose a repository checkout for the worktree.');
+      issue(
+        'directory',
+        value.workspace === 'worktree'
+          ? 'Choose a repository checkout for the worktree.'
+          : 'Choose the repository folder for this automation.',
+      );
   }
+  if (value.rules.length && value.mode === 'read-only')
+    issue('rules', 'Rules apply to modes that can edit files or run commands.');
+  if (
+    new Set(value.rules.map(rule => `${rule.tool}\u0000${rule.pattern}`))
+      .size !== value.rules.length
+  )
+    issue('rules', 'Remove the repeated rule.');
+  if (
+    (value.permissions.forcePush || value.permissions.pushDefaultBranch) &&
+    !value.permissions.pushBranches
+  )
+    issue('permissions', 'Turn on Can push branches first.');
+  if (value.redCi && value.workspace !== 'worktree')
+    issue('workspace', 'Red CI runs in a managed worktree.');
   if (
     value.browser &&
     (value.pullRequestReview || (value.active && !value.workflow))
@@ -308,6 +430,8 @@ export const scheduledJobSchema = z
     lastCheck: scheduledJobCheckSchema.optional(),
     pendingStart: scheduledJobPendingStartSchema.optional(),
     profileOwnership: z.enum(['managed', 'withheld']).optional(),
+    approval: scheduledJobApprovalSchema.optional(),
+    notice: scheduledJobNoticeSchema.optional(),
     nextRunAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -337,6 +461,9 @@ export const scheduledJobRunReasonSchema = z.enum([
   'catalog',
   'timeout',
   'restart',
+  'approval',
+  'access',
+  'skill',
 ]);
 
 export const scheduledJobRunSchema = z
@@ -358,6 +485,17 @@ export const scheduledJobRunSchema = z
     detail: z.string().max(400).optional(),
     report: scheduledJobReportSchema.optional(),
     changes: scheduledJobChangesSchema.optional(),
+    mode: scheduledJobModeSchema.optional(),
+    workspace: scheduledJobWorkspaceSchema.optional(),
+    approvedHash: sha256Schema.optional(),
+    ruleUses: z
+      .array(scheduledJobRuleUseSchema)
+      .max(scheduledJobLimits.ruleUses)
+      .optional(),
+    refusals: z
+      .array(scheduledJobRefusalSchema)
+      .max(scheduledJobLimits.refusals)
+      .optional(),
   })
   .superRefine((value, context) => {
     if ((value.trigger === 'manual') !== (value.scheduledFor === null))
@@ -387,6 +525,20 @@ export const setScheduledJobActiveSchema = z.strictObject({
   expectedRevision: revisionSchema,
   active: z.boolean(),
 });
+
+export const resolveScheduledJobSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('approve'),
+    id: idSchema,
+    expectedRevision: revisionSchema,
+    hash: sha256Schema,
+  }),
+  z.strictObject({
+    action: z.literal('acknowledge-notice'),
+    id: idSchema,
+    noticeId: idSchema,
+  }),
+]);
 
 export const deleteScheduledJobSchema = z.strictObject({
   id: idSchema,
@@ -430,6 +582,23 @@ export const scheduledJobSessionOriginSchema = z.strictObject({
   runId: idSchema,
 });
 
+export type ScheduledJobMode = z.infer<typeof scheduledJobModeSchema>;
+export type ScheduledJobWorkspace = z.infer<typeof scheduledJobWorkspaceSchema>;
+export type ScheduledJobConcurrency = z.infer<
+  typeof scheduledJobConcurrencySchema
+>;
+export type ScheduledJobRule = z.infer<typeof scheduledJobRuleSchema>;
+export type ScheduledJobPermissions = z.infer<
+  typeof scheduledJobPermissionsSchema
+>;
+export type ScheduledJobPermissionName =
+  (typeof scheduledJobPermissionNames)[number];
+export type ScheduledJobApproval = z.infer<typeof scheduledJobApprovalSchema>;
+export type ScheduledJobRuleUse = z.infer<typeof scheduledJobRuleUseSchema>;
+export type ScheduledJobRefusal = z.infer<typeof scheduledJobRefusalSchema>;
+export type ResolveScheduledJobInput = z.infer<
+  typeof resolveScheduledJobSchema
+>;
 export type ScheduledJobWorkflow = z.infer<typeof scheduledJobWorkflowSchema>;
 export type ScheduledJobSchedule = z.infer<typeof scheduledJobScheduleSchema>;
 export type ScheduledJobDefinition = z.infer<

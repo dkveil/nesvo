@@ -350,6 +350,7 @@ import {
 } from './session-changes';
 import {
   decideScheduledJobStartSchema,
+  resolveScheduledJobSchema,
   deleteScheduledJobSchema,
   listScheduledJobRunsSchema,
   listScheduledJobsSchema,
@@ -362,6 +363,7 @@ import {
   setScheduledJobActiveSchema,
   type SaveScheduledJobInput,
   type DecideScheduledJobStartInput,
+  type ResolveScheduledJobInput,
 } from './scheduled-jobs';
 import {
   listMcpServersSchema,
@@ -1643,6 +1645,11 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
   }),
   z.strictObject({
     id: z.uuid(),
+    method: z.literal('resolve-scheduled-job'),
+    input: resolveScheduledJobSchema,
+  }),
+  z.strictObject({
+    id: z.uuid(),
     method: z.literal('list-workflow-definitions'),
     input: listWorkflowDefinitionsSchema,
   }),
@@ -2410,6 +2417,10 @@ export type ScheduledJobsApi = {
   decideStart: (
     hostId: HostId,
     input: DecideScheduledJobStartInput,
+  ) => Promise<DesktopScheduledJob>;
+  resolve: (
+    hostId: HostId,
+    input: ResolveScheduledJobInput,
   ) => Promise<DesktopScheduledJob>;
   save: (
     hostId: HostId,
