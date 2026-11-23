@@ -6,6 +6,7 @@ import {
   type Provider,
   providerSchema,
   providerSessionModes,
+  sessionModeSchema,
   type WorkflowChildPolicy,
   type WorkflowChildSession,
   type WorkflowItemSource,
@@ -77,8 +78,16 @@ export function ChildFields({
   const { session, policy, items } = step;
   const [modelTemplate, setModelTemplate] = useState(false);
   const [effortTemplate, setEffortTemplate] = useState(false);
+  const [providerTemplate, setProviderTemplate] = useState(false);
+  const [modeTemplate, setModeTemplate] = useState(false);
   const [reset, setReset] = useState('');
   if (!session) return null;
+  const provider = providerSchema.safeParse(session.provider).data ?? null;
+  const providerIsTemplate = providerTemplate || templated(session.provider);
+  const modeIsTemplate = modeTemplate || templated(session.mode);
+  const modes = provider
+    ? providerSessionModes[provider]
+    : ([...new Set(Object.values(providerSessionModes).flat())] as const);
   const modelIsTemplate = modelTemplate || templated(session.model);
   const effortIsTemplate = effortTemplate || templated(session.effort);
   const readyCatalog = (provider: Provider) => {
@@ -100,12 +109,10 @@ export function ChildFields({
     );
     return [...new Map(options.map(option => [option.id, option])).values()];
   };
-  const catalog = readyCatalog(session.provider);
-  const options = effortOptions(
-    session.provider,
-    session.model,
-    modelIsTemplate,
-  );
+  const catalog = provider ? readyCatalog(provider) : null;
+  const options = provider
+    ? effortOptions(provider, session.model, modelIsTemplate)
+    : null;
   const effortChoices = providerEffortOptions(
     catalog,
     modelIsTemplate ? '' : session.model,
@@ -113,9 +120,11 @@ export function ChildFields({
   );
   const modelHint = catalog
     ? undefined
-    : statuses?.[session.provider].loading
-      ? 'Checking models on this computer…'
-      : 'Model catalog is unavailable on this computer.';
+    : !provider
+      ? 'The provider is resolved at runtime, so the host checks the model when the step starts.'
+      : statuses?.[provider].loading
+        ? 'Checking models on this computer…'
+        : 'Model catalog is unavailable on this computer.';
   const setSession = (patch: Partial<WorkflowChildSession>) =>
     update({ session: { ...session, ...patch } });
   const changeSelection = (
@@ -139,13 +148,15 @@ export function ChildFields({
             ? 'Effort reset to the provider default.'
             : '',
     );
+    const mode = sessionModeSchema.safeParse(session.mode).data;
     setSession({
       provider,
       model,
       effort: effortReset ? undefined : session.effort,
-      mode: isProviderSessionMode(provider, session.mode)
-        ? session.mode
-        : 'read-only',
+      mode:
+        !mode || isProviderSessionMode(provider, mode)
+          ? session.mode
+          : 'read-only',
     });
   };
   const setPolicy = (patch: Partial<WorkflowChildPolicy>) => {
@@ -156,14 +167,17 @@ export function ChildFields({
       <Field
         id={fieldId('child-workflow')}
         label="Child workflow"
+        hint="Leave empty to run the prompt in a child session without a workflow."
         messages={notesOf('session')}
       >
         <Input
           id={fieldId('child-workflow')}
           size="sm"
-          value={session.workflow}
+          value={session.workflow ?? ''}
           placeholder="worker-gates"
-          onChange={event => setSession({ workflow: event.target.value })}
+          onChange={event =>
+            setSession({ workflow: event.target.value || undefined })
+          }
         />
       </Field>
       <Field
@@ -178,58 +192,47 @@ export function ChildFields({
           onChange={event => setSession({ title: event.target.value })}
         />
       </Field>
-      <Field id={fieldId('child-provider')} label="Provider">
-        <Select
-          value={session.provider}
-          onValueChange={value => {
-            const provider = providerSchema.parse(value);
-            const nextCatalog = readyCatalog(provider);
-            const modelReset =
-              !modelIsTemplate &&
-              session.model !== 'default' &&
-              !!nextCatalog &&
-              !nextCatalog.models.some(entry =>
-                providerModelMatches(entry, session.model),
-              );
-            changeSelection(
-              provider,
-              modelReset ? 'default' : session.model,
-              modelIsTemplate,
-              modelReset,
+      <ChildChoice
+        id={fieldId('child-provider')}
+        label="Provider"
+        value={session.provider}
+        template={providerIsTemplate}
+        templateExample="{{ item.provider }}"
+        options={providerSchema.options.map(id => ({ id, label: id }))}
+        onChoose={(value, template) => {
+          setProviderTemplate(template);
+          if (template) return setSession({ provider: value });
+          const next = providerSchema.parse(value);
+          const nextCatalog = readyCatalog(next);
+          const modelReset =
+            !modelIsTemplate &&
+            session.model !== 'default' &&
+            !!nextCatalog &&
+            !nextCatalog.models.some(entry =>
+              providerModelMatches(entry, session.model),
             );
-          }}
-        >
-          <SelectTrigger size="sm" id={fieldId('child-provider')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {providerSchema.options.map(provider => (
-              <SelectItem key={provider} value={provider}>
-                {provider}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field id={fieldId('child-mode')} label="Permission mode">
-        <Select
-          value={session.mode}
-          onValueChange={value =>
-            setSession({ mode: value as WorkflowChildSession['mode'] })
-          }
-        >
-          <SelectTrigger size="sm" id={fieldId('child-mode')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {providerSessionModes[session.provider].map(mode => (
-              <SelectItem key={mode} value={mode}>
-                {modeLabels[mode]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
+          changeSelection(
+            next,
+            modelReset ? 'default' : session.model,
+            modelIsTemplate,
+            modelReset,
+          );
+        }}
+        onEdit={value => setSession({ provider: value })}
+      />
+      <ChildChoice
+        id={fieldId('child-mode')}
+        label="Permission mode"
+        value={session.mode}
+        template={modeIsTemplate}
+        templateExample="{{ item.mode }}"
+        options={modes.map(id => ({ id, label: modeLabels[id] }))}
+        onChoose={(mode, template) => {
+          setModeTemplate(template);
+          setSession({ mode });
+        }}
+        onEdit={mode => setSession({ mode })}
+      />
       <ChildChoice
         id={fieldId('child-model')}
         label="Model"
@@ -240,7 +243,8 @@ export function ChildFields({
         options={providerModels(catalog)}
         onChoose={(model, template) => {
           setModelTemplate(template);
-          changeSelection(session.provider, model, template);
+          if (provider) changeSelection(provider, model, template);
+          else setSession({ model });
         }}
         onEdit={model => setSession({ model })}
       />
@@ -284,6 +288,34 @@ export function ChildFields({
           id={fieldId('child-worktree')}
           checked={session.worktree ?? false}
           onCheckedChange={worktree => setSession({ worktree })}
+        />
+      </Field>
+      <Field
+        id={fieldId('child-browser')}
+        label="Use the browser"
+        hint="Needs a step and workflow from your own workflows folder and browser support on this computer."
+        layout="switch"
+      >
+        <Switch
+          id={fieldId('child-browser')}
+          checked={session.browser ?? false}
+          onCheckedChange={browser =>
+            setSession({ browser: browser || undefined })
+          }
+        />
+      </Field>
+      <Field
+        id={fieldId('child-session-control')}
+        label="Session control"
+        hint="Lets the child start workers, sessions and workflows within this computer's Session control limits."
+        layout="switch"
+      >
+        <Switch
+          id={fieldId('child-session-control')}
+          checked={session.session_control ?? false}
+          onCheckedChange={enabled =>
+            setSession({ session_control: enabled || undefined })
+          }
         />
       </Field>
       <Field

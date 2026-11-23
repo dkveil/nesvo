@@ -46,6 +46,7 @@ type Props = RunPermissions & {
   specs: TaskSpecSummary[];
   statuses: ProviderStates;
   blockedReason: string | null;
+  reviewFlags?: readonly string[];
   onRefreshProvider: (provider: Provider) => void;
   onRun: (input: StartWorkflowTaskInput) => Promise<void>;
 };
@@ -79,6 +80,7 @@ export function RunPopover({
   specs,
   statuses,
   blockedReason,
+  reviewFlags = [],
   onRefreshProvider,
   onRun,
 }: Props) {
@@ -229,9 +231,6 @@ export function RunPopover({
               }}
               onRefreshProvider={onRefreshProvider}
             />
-            <span className="min-w-0 truncate text-2xs text-muted-foreground">
-              Gate: {gate.provider}
-            </span>
           </div>
         </Field>
         <Field id={`${id}-mode`} label="Permission mode">
@@ -265,6 +264,15 @@ export function RunPopover({
             onCheckedChange={setIsolation}
           />
         </Field>
+        {reviewFlags.length > 0 && (
+          <div className="space-y-1" aria-label="Review flags">
+            {reviewFlags.map(flag => (
+              <StatusMessage key={flag} tone="warning">
+                {flag}
+              </StatusMessage>
+            ))}
+          </div>
+        )}
         {(reason || failure) && (
           <StatusMessage tone={failure ? 'error' : 'info'}>
             {failure || reason}

@@ -1,4 +1,5 @@
 import {
+  AGENT_TASK_FIELDS,
   workflowDefinitionLimits,
   stepDefinitionSchema,
   isChildWorkflowStep,
@@ -137,6 +138,11 @@ export const withType = (step: StepDraft, type: StepType): StepDraft => ({
       : undefined,
   max_depth: isChildWorkflowStep(type) ? step.max_depth : undefined,
   itemsText: type === 'fan-out' ? step.itemsText : undefined,
+  ...(type === 'agent'
+    ? {}
+    : Object.fromEntries(AGENT_TASK_FIELDS.map(field => [field, undefined]))),
+  commands: type === 'agent' ? step.commands : undefined,
+  waive_human_gate: declaresEffect(type) ? step.waive_human_gate : undefined,
   on_fail: type === 'human' ? 'stop' : step.on_fail,
   effect: declaresEffect(type) ? step.effect : 'local',
   requires_gates: declaresEffect(type) ? step.requires_gates : undefined,
@@ -180,6 +186,11 @@ export const stepNotes = (step: StepDraft): NotesByField => ({
       max_depth: step.max_depth,
       on_fail: step.on_fail,
       effect: step.effect,
+      waive_human_gate: step.waive_human_gate,
+      commands: step.commands,
+      ...Object.fromEntries(
+        AGENT_TASK_FIELDS.map(field => [field, step[field]]),
+      ),
       needs: step.needs,
       body: step.body,
     }),

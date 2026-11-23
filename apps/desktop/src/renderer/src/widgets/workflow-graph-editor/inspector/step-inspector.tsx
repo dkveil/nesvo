@@ -6,11 +6,13 @@ import {
   checkIntentSchema,
   providerSchema,
   isChildWorkflowStep,
+  stepReviewFlags,
   type StepPhase,
 } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
 import { phaseLabels, phaseOrder } from '@/entities/workflow';
-import type { StepDraft } from '@/entities/workflow-graph';
+import { stepDefinitionOf, type StepDraft } from '@/entities/workflow-graph';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import {
@@ -39,6 +41,7 @@ import { NeedsField } from './needs-field';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
 import { pendingSkillQuery } from '@/features/select-skill/skill-command';
 import type { Provider } from '@/entities/session';
+import { AgentFields } from './agent-fields';
 import { ChildFields } from './child-fields';
 import { PreferredCommands } from './preferred-commands';
 import {
@@ -124,10 +127,11 @@ export function StepInspectorForm({
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
   const creating = mode === 'create';
+  const reviewFlags = stepReviewFlags(stepDefinitionOf(step));
   const [catalogProvider, setCatalogProvider] = useState<Provider | null>(null);
   const prompts = step.type === 'agent' || isChildWorkflowStep(step.type);
   const provider =
-    step.session?.provider ??
+    providerSchema.safeParse(step.session?.provider ?? step.provider).data ??
     catalogProvider ??
     (step.prompt_skill?.delivery === 'instructions' ||
     step.needs.includes('browser')
@@ -461,6 +465,15 @@ export function StepInspectorForm({
             update={update}
           />
         )}
+        {step.type === 'agent' && (
+          <AgentFields
+            key={baseline}
+            step={step}
+            fieldId={fieldId}
+            notesOf={notesOf}
+            update={update}
+          />
+        )}
         {step.type === 'wait-ci' && (
           <>
             <Field
@@ -784,6 +797,33 @@ export function StepInspectorForm({
             }
           />
         </Field>
+        {declaresEffect(step.type) && (
+          <Field
+            id={fieldId('waive_human_gate')}
+            label="Waive the human gate"
+            layout="switch"
+            className={inlineFieldClass}
+            hint="Lets this external step run without a human step upstream on conditional graphs."
+            messages={notesOf('waive_human_gate')}
+          >
+            <Switch
+              id={fieldId('waive_human_gate')}
+              checked={step.waive_human_gate ?? false}
+              onCheckedChange={checked =>
+                update({ waive_human_gate: checked || undefined })
+              }
+            />
+          </Field>
+        )}
+        {reviewFlags.length > 0 && (
+          <div className="space-y-1" aria-label="Review flags">
+            {reviewFlags.map(flag => (
+              <StatusMessage key={flag.message} tone="warning">
+                {flag.message}
+              </StatusMessage>
+            ))}
+          </div>
+        )}
         {formNotes.length > 0 && (
           <div role="alert">
             <FieldMessages id={fieldId('form-notes')} messages={formNotes} />

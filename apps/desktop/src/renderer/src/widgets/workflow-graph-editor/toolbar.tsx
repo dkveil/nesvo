@@ -10,8 +10,9 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import type { StartWorkflowTaskInput } from '@nesvo/contracts';
+import { stepReviewFlags, type StartWorkflowTaskInput } from '@nesvo/contracts';
 import type { Provider, ProviderStates } from '@/entities/session';
+import { stepDefinitionOf } from '@/entities/workflow-graph';
 import { StatusIcon } from '@/entities/status';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -225,6 +226,12 @@ export function Toolbar({
             specs={state.catalog.specs}
             statuses={statuses}
             blockedReason={runBlocked}
+            reviewFlags={state.document.nodes.flatMap(node =>
+              stepReviewFlags(stepDefinitionOf(node.step), {
+                waive_human_gates: state.document.waiveHumanGates,
+                child_limits: state.document.childLimits,
+              }).map(flag => flag.message),
+            )}
             onRefreshProvider={onRefreshProvider}
             onRun={onRun}
           />

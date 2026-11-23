@@ -1,5 +1,6 @@
 import type { WorkflowLanes } from '@nesvo/contracts';
 import {
+  AGENT_TASK_FIELDS,
   formatEdge,
   workflowDefinitionSchema,
   resolveGraph,
@@ -58,6 +59,9 @@ export type EditorDocument = {
   decisionMemory?: 'review' | 'automatic' | undefined;
   launches?: ResolvedWorkflow['launches'];
   maxChildSessions?: ResolvedWorkflow['max_child_sessions'];
+  childLimits?: ResolvedWorkflow['child_limits'];
+  waiveHumanGates?: ResolvedWorkflow['waive_human_gates'];
+  stepSessions?: ResolvedWorkflow['step_sessions'];
   mode?: ResolvedWorkflow['mode'];
   description: string;
   body: string;
@@ -256,6 +260,9 @@ export const stepDefinitionOf = (
   effect: step.effect,
   explicitLocalEffect: step.explicitLocalEffect,
   requires_gates: step.requires_gates,
+  waive_human_gate: step.waive_human_gate,
+  commands: step.commands,
+  ...Object.fromEntries(AGENT_TASK_FIELDS.map(field => [field, step[field]])),
   needs: [...step.needs],
   body: step.body,
 });
@@ -320,6 +327,8 @@ const graphStep = (step: StepDefinition): GraphStep => ({
   effect: step.effect,
   explicitLocalEffect: step.explicitLocalEffect,
   requires_gates: step.requires_gates,
+  waive_human_gate: step.waive_human_gate,
+  runs_in: step.runs_in,
   body: step.body,
 });
 
@@ -506,6 +515,9 @@ export const fromCatalog = (
     decisionMemory: workflow.decision_memory,
     launches: workflow.launches,
     maxChildSessions: workflow.max_child_sessions,
+    childLimits: workflow.child_limits,
+    waiveHumanGates: workflow.waive_human_gates,
+    stepSessions: workflow.step_sessions,
     mode: workflow.mode,
     description: workflow.description,
     body: workflow.body,
@@ -553,6 +565,11 @@ export const toFileText = (document: EditorDocument): string => {
     lines.push('launches: ' + JSON.stringify(document.launches));
   if (document.maxChildSessions)
     lines.push('max_child_sessions: ' + document.maxChildSessions);
+  if (document.childLimits)
+    lines.push('child_limits: ' + JSON.stringify(document.childLimits));
+  if (document.waiveHumanGates) lines.push('waive_human_gates: true');
+  if (document.stepSessions)
+    lines.push('step_sessions: ' + JSON.stringify(document.stepSessions));
   if (document.mode) lines.push('mode: ' + document.mode);
   if (document.lanes) lines.push(`lanes: ${JSON.stringify(document.lanes)}`);
   if (document.decisionMemory)
@@ -595,6 +612,15 @@ export const stepFileText = (step: StepDefinition): string => {
   if (step.decision) lines.push(`decision: ${JSON.stringify(step.decision)}`);
   if (step.requires_gates)
     lines.push('requires_gates: ' + JSON.stringify(step.requires_gates));
+  if (step.waive_human_gate) lines.push('waive_human_gate: true');
+  if (step.commands) lines.push('commands: ' + JSON.stringify(step.commands));
+  for (const field of AGENT_TASK_FIELDS) {
+    const value = step[field];
+    if (value !== undefined)
+      lines.push(
+        `${field}: ${typeof value === 'string' ? yamlText(value) : JSON.stringify(value)}`,
+      );
+  }
   if (step.delegate) lines.push(`delegate: ${yamlName(step.delegate)}`);
   if (step.repeat)
     lines.push(`repeat: [${step.repeat.map(yamlName).join(', ')}]`);
@@ -676,6 +702,9 @@ const workflowFieldIssues = (document: EditorDocument): DocumentIssue[] => {
     lanes: document.lanes,
     launches: document.launches,
     max_child_sessions: document.maxChildSessions,
+    child_limits: document.childLimits,
+    waive_human_gates: document.waiveHumanGates,
+    step_sessions: document.stepSessions,
     mode: document.mode,
     description: document.description,
     body: document.body,
