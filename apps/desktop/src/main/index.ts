@@ -169,6 +169,7 @@ import {
   removeTrackedRepositorySchema,
   setDefaultSessionFolderSchema,
   claudeAutonomyInputSchema,
+  computerAutonomyInputSchema,
   reorderTrackedRepositoriesSchema,
   listTrackedPullRequestsSchema,
   readPullRequestSchema,
@@ -1609,6 +1610,17 @@ void app.whenReady().then(async () => {
       return computers.execute(
         'list-running-apps',
         runningAppQuerySchema.optional().parse(query),
+        route(hostId),
+      );
+    },
+  );
+  handle(
+    'nesvo:computer-autonomy',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      return computers.execute(
+        'computer-autonomy',
+        computerAutonomyInputSchema.parse(input),
         route(hostId),
       );
     },

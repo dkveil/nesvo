@@ -322,6 +322,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to manage external Inbox devices.',
   'claude-autonomy':
     'Update this computer’s Nesvo host and reconnect to manage Claude rules and Full access.',
+  'computer-autonomy':
+    'Update this computer’s Nesvo host and reconnect to choose its autonomy level.',
   'coordinator-workers':
     'Update the Nesvo host on this computer and reconnect to manage coordinator workers.',
   'worker-restart':
@@ -461,6 +463,7 @@ function requiredCapability(
   if (method === 'list-running-apps') return 'running-apps';
   if (method === 'list-claude-commands') return 'claude-commands';
   if (method === 'claude-autonomy') return 'claude-autonomy';
+  if (method === 'computer-autonomy') return 'computer-autonomy';
   if (method === 'repository-trust-settings') return 'repository-trust-rules';
   if (method === 'custom-worktree-providers')
     return 'custom-worktree-providers';
@@ -1505,6 +1508,7 @@ export class ComputerManager {
       'revoke-external-inbox-device': 'external-inbox-devices',
       'external-inbox': 'external-inbox-result',
       'claude-autonomy': 'claude-autonomy',
+      'computer-autonomy': 'computer-autonomy',
       'repository-trust-settings': 'repository-trust-settings',
       'custom-worktree-providers': 'custom-worktree-providers',
       'provider-usage-gates': 'provider-usage-gates',
@@ -1627,6 +1631,8 @@ export class ComputerManager {
         return response.settings;
       case 'claude-autonomy':
         return response.autonomy;
+      case 'computer-autonomy':
+        return response.result;
       case 'repository-trust-settings':
       case 'external-session-messages':
         return response.settings;
@@ -2063,6 +2069,8 @@ export class ComputerManager {
     }
     if (
       event.type === 'inbox-item-changed' ||
+      event.type === 'computer-autonomy-changed' ||
+      event.type === 'autonomy-resolution-recorded' ||
       event.type === 'configuration-changed' ||
       event.type === 'coordinator-wake-changed'
     ) {

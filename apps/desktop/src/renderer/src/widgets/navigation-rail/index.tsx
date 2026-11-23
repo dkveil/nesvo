@@ -37,6 +37,7 @@ type Props = {
   onSettings: () => void;
   onComputers: () => void;
   usage?: ReactNode;
+  autonomy?: ReactNode;
 };
 
 type RailButtonProps = Omit<
@@ -78,6 +79,7 @@ export function NavigationRail({
   onSettings,
   onComputers,
   usage,
+  autonomy,
 }: Props) {
   return (
     <nav
@@ -151,6 +153,7 @@ export function NavigationRail({
       <div className="min-h-0 flex-1" />
       <div className="flex flex-col items-center gap-1">
         <UpdateRailItem />
+        {autonomy}
         {usage}
         <RailButton
           label="Settings"

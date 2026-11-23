@@ -126,6 +126,7 @@ type Props = ReviewDecisionProps & {
   ) => void;
   originLabel?: (review: Review) => string;
   notice?: ReactNode;
+  automatic?: (history: boolean, showHistory: () => void) => ReactNode;
   lessons?: ReactNode;
   gateRules: ReturnType<typeof useInboxGateRules>;
   stages: StageActions;
@@ -432,6 +433,7 @@ export function ReviewInbox({
   onAutomationResolve,
   originLabel,
   notice,
+  automatic,
   lessons,
   gateRules,
   stages,
@@ -625,6 +627,8 @@ export function ReviewInbox({
           />
         </div>
         {notice}
+        {filter !== 'all' &&
+          automatic?.(filter === 'history', () => setFilter('history'))}
         {filter !== 'history' && lessons}
         {filter !== 'history' &&
           gateRules.errors.map(message => (
@@ -1550,7 +1554,7 @@ export function ReviewInbox({
           !error && (
             <EmptyState
               icon={Inbox}
-              className="flex-1 group-has-[[data-lesson-key]]/inbox:hidden"
+              className="flex-1 group-has-[[data-autonomy-history]]/inbox:hidden group-has-[[data-lesson-key]]/inbox:hidden"
               title={
                 filter === 'history'
                   ? 'No past decisions'

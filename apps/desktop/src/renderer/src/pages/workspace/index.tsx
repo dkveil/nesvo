@@ -31,6 +31,7 @@ import type {
   WorkflowRun,
 } from '@nesvo/contracts';
 import {
+  autonomyTargetModes,
   providerModelMatches,
   AGENT_REVIEW_BRANCH_PREFIX,
   isGroupableSession,
@@ -183,6 +184,10 @@ import {
 } from '@/features/inbox-rules';
 import { StageRecord, useStageDecisions } from '@/widgets/session-stages';
 import { PermissionSettings } from '@/widgets/settings/permission-settings';
+import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
+import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
+import { AutonomySettings } from '@/features/computer-autonomy/autonomy-settings';
+import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { RepositoryTrustSettings } from '@/widgets/settings/repository-trust-settings';
 import { ProviderUsageGateSettings } from '@/widgets/settings/provider-usage-gate-settings';
 import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integrations-settings';
@@ -1156,6 +1161,7 @@ export function Workspace({
   };
   const stopping = useRef(new Set<string>());
   const automations = useScheduledJobs(store.computers);
+  const computerAutonomy = useComputerAutonomy(store.computers);
   const inboxRules = useInboxItems(store.computers);
   const inboxGateRules = useInboxGateRules(store.computers);
   const routeOf = (session: Session) =>
@@ -1291,6 +1297,14 @@ export function Workspace({
     selectedHostId,
     supportsAutonomy(selectedHostId),
   );
+  const selectedAutonomyLevel =
+    computerAutonomy.view(selectedHostId)?.autonomy.level;
+  const refreshClaudeAutonomy = autonomy.execute;
+  const claudeAutonomyReady = supportsAutonomy(selectedHostId);
+  useEffect(() => {
+    if (claudeAutonomyReady && selectedAutonomyLevel)
+      void refreshClaudeAutonomy({ action: 'read' }).catch(() => undefined);
+  }, [claudeAutonomyReady, refreshClaudeAutonomy, selectedAutonomyLevel]);
   const workflowEditorHost = workflowsEditor?.hostId ?? selectedHostId;
   const workflowAutonomy = useClaudeAutonomy(
     workflowEditorHost,
@@ -1906,14 +1920,28 @@ export function Workspace({
     setAutomation(target);
     setNavigationOpen(false);
   };
+  const withAutonomyMode = (setup: ThreadSetup): ThreadSetup => {
+    const level = computerAutonomy.view(setup.hostId)?.autonomy.level ?? 'ask';
+    const mode = autonomyTargetModes.auto[setup.provider];
+    return level !== 'ask' &&
+      !readNewSessionDefaults().mode &&
+      providerModes(
+        setup.provider,
+        store.providerStates(setup.hostId)[setup.provider].status,
+      ).includes(mode)
+      ? { ...setup, mode }
+      : setup;
+  };
   const openCreate = () =>
     guardEditor(() => {
       setCreationGroup(null);
       setThreadSetup(previous =>
-        applyNewSessionDefaults(
-          previous,
-          undefined,
-          defaultFolders.folders[previous.hostId] ?? null,
+        withAutonomyMode(
+          applyNewSessionDefaults(
+            previous,
+            undefined,
+            defaultFolders.folders[previous.hostId] ?? null,
+          ),
         ),
       );
       openCreateNow();
@@ -2357,8 +2385,16 @@ export function Workspace({
           fingerprint,
           requestId: crypto.randomUUID(),
         };
+      const autonomyLevel =
+        computerAutonomy.view(hostId)?.autonomy.level ?? 'ask';
       const session = await desktopApi(hostId).createSession({
         ...input,
+        ...(autonomyLevel !== 'ask' &&
+        !group?.defaults.mode &&
+        !readNewSessionDefaults().mode &&
+        input.mode === autonomyTargetModes.auto[input.provider ?? 'Claude Code']
+          ? { modeFromAutonomy: true }
+          : {}),
         ...(group ? { groupId: group.id } : {}),
         requestId: pendingCreation.current.requestId,
       });
@@ -4576,6 +4612,16 @@ ${text}`
           onCosts={window.nesvo ? openCosts : undefined}
           onSettings={sidebarProps.onSettings}
           onComputers={sidebarProps.onComputers}
+          autonomy={
+            <AutonomyIndicator
+              view={computerAutonomy.view(selectedHostId)}
+              computerName={sidebarProps.hostName}
+              onOpen={() => {
+                setAccountSettingsHostId(selectedHostId);
+                setSettingsPage('autonomy');
+              }}
+            />
+          }
           usage={
             <ProviderUsage
               key={`${selectedHostId}/rail`}
@@ -5440,6 +5486,17 @@ ${text}`
               onRuleOpenChanges={openRuleChanges}
               onRuleOpenPullRequest={openRulePullRequest}
               routeOf={routeOf}
+              automatic={(history, showHistory) => (
+                <AutonomyInbox
+                  controller={computerAutonomy}
+                  computers={store.computers}
+                  history={history}
+                  onHistory={showHistory}
+                  onSession={(hostId, sessionId) =>
+                    select(hostKey(sessionId, hostId))
+                  }
+                />
+              )}
               reviews={store.reviews}
               workflowRuns={store.workflowRuns}
               workflowSteps={store.workflowSteps}
@@ -5918,7 +5975,30 @@ ${text}`
                 )}
                 pendingMode={pendingModeOf(selected)}
                 onSelectMode={mode => {
-                  if (mode === 'full-access') setFullAccessTarget(selected);
+                  if (
+                    mode === 'full-access' &&
+                    computerAutonomy.view(selectedHostId)?.autonomy.level ===
+                      'full'
+                  )
+                    void window.nesvo
+                      .claudeAutonomy(
+                        {
+                          action: 'confirm-full-access',
+                          sessionId: selected.id,
+                          directory: selected.directory,
+                        },
+                        selectedHostId,
+                      )
+                      .then(
+                        () =>
+                          setModeSelections(previous => ({
+                            ...previous,
+                            [selectedKey]: mode,
+                          })),
+                        () => setFullAccessTarget(selected),
+                      );
+                  else if (mode === 'full-access')
+                    setFullAccessTarget(selected);
                   else
                     setModeSelections(previous => ({
                       ...previous,
@@ -6768,6 +6848,32 @@ ${text}`
                   onSaveDefaultFolder={directory =>
                     defaultFolders.save(settingsHostId, directory)
                   }
+                />
+              </div>
+            ) : page === 'autonomy' ? (
+              <div className="space-y-4">
+                {settingsComputerSelect}
+                <AutonomySettings
+                  key={settingsHostId}
+                  view={computerAutonomy.view(settingsHostId)}
+                  computerName={settingsComputer?.name ?? 'Local'}
+                  sessions={store.sessions
+                    .filter(
+                      session =>
+                        session.hostId === settingsHostId &&
+                        !session.archivedAt,
+                    )
+                    .map(session => ({ id: session.id, label: session.title }))}
+                  automations={automations.jobs
+                    .filter(job => job.hostId === settingsHostId)
+                    .map(job => ({ id: job.id, label: job.name }))}
+                  onExecute={input =>
+                    computerAutonomy.execute(settingsHostId, input)
+                  }
+                  onHistory={() => {
+                    setSettingsPage(null);
+                    sidebarProps.onInbox();
+                  }}
                 />
               </div>
             ) : page === 'permissions' ? (

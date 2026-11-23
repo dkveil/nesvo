@@ -186,6 +186,8 @@ import {
   setDefaultSessionFolderSchema,
   claudeAutonomyInputSchema,
   claudeAutonomySchema,
+  computerAutonomyInputSchema,
+  computerAutonomyResultSchema,
   saveWorktreeRecipeSchema,
   deleteWorktreeRecipeSchema,
   matchWorktreeRecipeSchema,
@@ -1807,6 +1809,14 @@ const api: DesktopApi = {
   listRunningApps: async (hostId, query) =>
     runningAppListSchema.parse(
       await ipcRenderer.invoke('nesvo:list-running-apps', route(hostId), query),
+    ),
+  computerAutonomy: async (input, hostId) =>
+    computerAutonomyResultSchema.parse(
+      await ipcRenderer.invoke(
+        'nesvo:computer-autonomy',
+        computerAutonomyInputSchema.parse(input),
+        hostIdSchema.optional().parse(hostId),
+      ),
     ),
   claudeAutonomy: async (input, hostId) =>
     claudeAutonomySchema.parse(

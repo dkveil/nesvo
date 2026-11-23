@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   UserRound,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -30,6 +31,7 @@ export type SettingsPage =
   | 'appearance'
   | 'shortcuts'
   | 'defaults'
+  | 'autonomy'
   | 'permissions'
   | 'worktree-recipes'
   | 'notifications'
@@ -90,6 +92,14 @@ export const settingsPages: SettingsPageEntry[] = [
     icon: SlidersHorizontal,
     group: '',
     keywords: 'new session provider model permission mode folder worktree',
+  },
+  {
+    id: 'autonomy',
+    label: 'Autonomy',
+    icon: Zap,
+    group: '',
+    keywords:
+      'autonomy level ask auto full approvals decisions automatic override category inbox',
   },
   {
     id: 'permissions',
