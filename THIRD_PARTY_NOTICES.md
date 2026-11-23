@@ -3,6 +3,26 @@
 Nesvo uses open-source dependencies recorded in bun.lock. Their licenses remain applicable.
 Electron distributions retain their included license files.
 
+## Desktop updates
+
+The desktop bundles electron-updater and builder-util-runtime (Copyright (c) 2015 Loopline Systems), fs-extra (Copyright (c) 2011-2017 JP Richardson), jsonfile (Copyright (c) 2012-2015 JP Richardson), universalify (Copyright (c) 2017 Ryan Zimmerman), js-yaml (Copyright (c) 2011-2015 Vitaly Puzrin), lazy-val by Vladimir Krivosheev, lodash.escaperegexp (Copyright jQuery Foundation and other contributors), lodash.isequal (Copyright JS Foundation and other contributors), tiny-typed-emitter (Copyright (c) 2020 Zurab Benashvili), debug (Copyright (c) 2014-2017 TJ Holowaychuk and Copyright (c) 2018-2021 Josh Junon) and ms (Copyright (c) 2020 Vercel, Inc.). Lodash is based on Underscore.js, copyright Jeremy Ashkenas, DocumentCloud and Investigative Reporters & Editors. These components use the MIT license reproduced below.
+
+The updater bundles graceful-fs (Copyright (c) 2011-2022 Isaac Z. Schlueter, Ben Noordhuis, and Contributors) and node-semver (Copyright (c) Isaac Z. Schlueter and Contributors) under the ISC license:
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The updater bundles sax under the [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0).
+
 The saved-diff viewer uses @pierre/diffs, licensed under Apache-2.0. Its license and the notices for its bundled dependencies are preserved in apps/desktop/THIRD_PARTY_DIFF_LICENSES.txt and included as THIRD_PARTY_DIFF_LICENSES.txt in desktop distributions.
 
 ## Class name utilities

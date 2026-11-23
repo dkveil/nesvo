@@ -1,4 +1,5 @@
 import {
+  desktopUpdateStatusSchema,
   retentionDaysSchema,
   transcriptRetentionSchema,
   workLaptopPolicySchema,
@@ -618,6 +619,31 @@ const workflows: DesktopApi['workflows'] = {
     ),
 };
 const api: DesktopApi = {
+  updates: {
+    status: async () =>
+      desktopUpdateStatusSchema.parse(await invoke('nesvo:update-status')),
+    subscribe: listener => {
+      const receive = (_event: Electron.IpcRendererEvent, payload: unknown) => {
+        const status = desktopUpdateStatusSchema.safeParse(payload);
+        if (status.success) listener(status.data);
+      };
+      ipcRenderer.on('nesvo:update-status-changed', receive);
+      return () =>
+        ipcRenderer.removeListener('nesvo:update-status-changed', receive);
+    },
+    check: async () => {
+      await invoke('nesvo:check-for-updates');
+    },
+    download: async () => {
+      await invoke('nesvo:download-update');
+    },
+    setAutomaticDownload: async enabled => {
+      await invoke('nesvo:set-automatic-update-download', enabled);
+    },
+    restart: async () => {
+      await invoke('nesvo:restart-for-update');
+    },
+  },
   setupAssistant: async (input, hostId) =>
     setupAssistantResultSchema.parse(
       await ipcRenderer.invoke(

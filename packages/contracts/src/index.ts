@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DesktopUpdatesApi } from './desktop-updates';
 import {
   sessionMessageWatcherInputSchema,
   sessionMessageWatcherReplySchema,
@@ -695,6 +696,7 @@ export * from './scheduled-jobs';
 export * from './appearance';
 export * from './attention';
 export * from './diagnostics';
+export * from './desktop-updates';
 export * from './workflows';
 export * from './session-resume';
 export * from './merged-worktree-cleanup';
@@ -2550,6 +2552,7 @@ export type DesktopApi = {
   openExternal: (url: string) => Promise<void>;
   openLogs: () => Promise<void>;
   about: () => Promise<AboutInfo>;
+  updates: DesktopUpdatesApi;
   showDataDirectory: () => Promise<void>;
   showBackup: (path: string) => Promise<void>;
   openLicenses: () => Promise<void>;

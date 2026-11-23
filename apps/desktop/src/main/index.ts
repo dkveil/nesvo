@@ -1,5 +1,6 @@
 import { installTestCommandAudit } from '@nesvo/host';
 import { deleteLocalData } from './delete-local-data';
+import { desktopUpdates } from './desktop-updates';
 import {
   deleteLocalDataPhrase,
   retentionDaysSchema,
@@ -360,7 +361,12 @@ app.on('open-url', (event, url) => {
   event.preventDefault();
   deliverImportLink(url);
 });
-if (ownsInstance && app.isPackaged && !smokeTest)
+if (
+  ownsInstance &&
+  app.isPackaged &&
+  !smokeTest &&
+  process.env.NESVO_TEST_MODE !== '1'
+)
   app.setAsDefaultProtocolClient(SHARE_PROTOCOL);
 void app.whenReady().then(async () => {
   if (!ownsInstance) return;
@@ -392,6 +398,10 @@ void app.whenReady().then(async () => {
     policy.enabled,
   );
   let window: BrowserWindow | null = null;
+  const updates = desktopUpdates(smokeTest, status => {
+    if (window && !window.isDestroyed())
+      window.webContents.send('nesvo:update-status-changed', status);
+  });
   let onboardingOpen = false;
   const applyWindowColors = (target: BrowserWindow) => {
     target.setBackgroundColor(windowColors(onboardingOpen).background);
@@ -400,6 +410,7 @@ void app.whenReady().then(async () => {
   };
   let quitting = false;
   let erasing = false;
+  let restartForUpdate = false;
   let keepRunning = readKeepRunningInBackground(app.getPath('userData'));
   app.once('before-quit', () => {
     quitting = true;
@@ -518,6 +529,7 @@ void app.whenReady().then(async () => {
       next.hide();
     });
     next.on('show', () => indicators.refreshWindow());
+    next.once('ready-to-show', updates.start);
     const applyColors = () => {
       if (next.isDestroyed()) return;
       applyWindowColors(next);
@@ -743,6 +755,7 @@ void app.whenReady().then(async () => {
       throw new Error('Enter the full confirmation to delete local data.');
     if (erasing || closing) throw new Error('Nesvo is already closing.');
     erasing = true;
+    updates.cancelInstallation();
     setImmediate(() => {
       void closeWorkspace()
         .then(async () => {
@@ -963,6 +976,31 @@ void app.whenReady().then(async () => {
   handle('nesvo:about', event => {
     authorize(event);
     return aboutInfo(hostDirectory);
+  });
+  handle('nesvo:update-status', event => {
+    authorize(event);
+    return updates.status();
+  });
+  handle('nesvo:check-for-updates', event => {
+    authorize(event);
+    void updates.check();
+  });
+  handle('nesvo:download-update', event => {
+    authorize(event);
+    void updates.download();
+  });
+  handle('nesvo:set-automatic-update-download', (event, enabled) => {
+    authorize(event);
+    if (typeof enabled !== 'boolean')
+      throw new Error('Invalid update preference.');
+    updates.setAutomaticDownload(enabled);
+  });
+  handle('nesvo:restart-for-update', event => {
+    authorize(event);
+    if (quitting || restartForUpdate || !updates.requestRestart())
+      throw new Error('Nesvo cannot restart for an update right now.');
+    restartForUpdate = true;
+    setImmediate(() => app.quit());
   });
   handle('nesvo:show-data-directory', event => {
     authorize(event);
@@ -2292,6 +2330,7 @@ void app.whenReady().then(async () => {
   let closed = false;
   const closeWorkspace = async () => {
     quitting = true;
+    updates.stop();
     await mobile.close().catch(() => undefined);
     await computers.close();
     indicators.destroy();
@@ -2301,9 +2340,16 @@ void app.whenReady().then(async () => {
     event.preventDefault();
     if (closing || erasing) return;
     closing = true;
-    void closeWorkspace().finally(() => {
-      closed = true;
-      app.quit();
-    });
+    void closeWorkspace()
+      .catch(() => {
+        log.error('Nesvo could not complete workspace shutdown.');
+        restartForUpdate = false;
+        updates.cancelInstallation();
+      })
+      .then(() => {
+        closed = true;
+        if (restartForUpdate) updates.install();
+        else app.quit();
+      });
   });
 });

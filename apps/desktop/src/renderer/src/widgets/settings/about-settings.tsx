@@ -13,11 +13,12 @@ import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { UpdateSettings } from './update-settings';
 
 type Props = {
   api: Pick<
     DesktopApi,
-    'about' | 'showDataDirectory' | 'openLogs' | 'openLicenses'
+    'about' | 'updates' | 'showDataDirectory' | 'openLogs' | 'openLicenses'
   >;
   computers: Computer[];
   onOpenGettingStarted?: () => void;
@@ -145,6 +146,7 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
           </Button>
         </SettingsRow>
       </SettingsSection>
+      <UpdateSettings api={api.updates} />
       {onOpenGettingStarted && (
         <SettingsSection title="Help">
           <SettingsRow

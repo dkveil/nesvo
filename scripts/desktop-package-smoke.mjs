@@ -106,6 +106,12 @@ try {
   const health = await page.evaluate(() => window.nesvo.health());
   assert.equal(health.status, 'ready');
   assert.equal(health.protocolVersion, 1);
+  assert.equal(
+    await page.evaluate(
+      async () => (await window.nesvo.updates.status()).phase,
+    ),
+    'disabled',
+  );
   await page.close();
   const code = await Promise.race([
     exited,

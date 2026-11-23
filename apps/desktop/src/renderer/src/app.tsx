@@ -9,6 +9,7 @@ import {
 } from '@/features/new-thread/new-session-defaults';
 import type { Provider } from '@/entities/session';
 import { Workspace } from '@/pages/workspace';
+import { UpdateReadyToast } from '@/features/desktop-updates/update-ready-toast';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 import { Onboarding } from '@/widgets/onboarding';
 import {
@@ -86,6 +87,7 @@ export function App() {
           initialSessionProvider={initialSessionProvider}
         />
       )}
+      <UpdateReadyToast />
     </TooltipProvider>
   );
 }
