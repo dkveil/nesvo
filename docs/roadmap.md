@@ -169,3 +169,7 @@ Every owner decision of this package passes through `resolveLaunchDecision`, whi
 ## D92: Desktop composer parity
 
 D92 approves composer interruption, command and history search shortcuts, first-message attachments and workspace file references, provider-specific follow-up delivery, and the shared /clear, /model and /compact commands. Desktop evidence uses isolated profiles, screenshots and separate native provider results.
+
+## D99: Every setting reachable by an agent
+
+Every owner-facing setting is covered by the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. The owner can grant a configuration device direct apply per area, for pending decisions or for all areas, in Settings › Devices or with `nesvo config device` on that computer. Without a grant a device change stays a preview and the response names the grant. One host function decides whether a change needs the owner, so the computer autonomy level can answer it later. See [Configuration coverage](configuration-coverage.md) and [Configuring Nesvo with an agent](agent-configuration.md).
