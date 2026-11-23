@@ -21,6 +21,7 @@ import {
   type AllowCandidate,
 } from '../providers/claude-allow-pattern';
 import {
+  commandParts,
   gitPushes,
   wrappedShellScript,
   type BashLifts,
@@ -165,13 +166,7 @@ const branchOf = (ref: string): string | null =>
 export type ProtectedBranches = Map<string, { head: string; urls: string }>;
 
 const remoteUrls = (directory: string, remote: string): string =>
-  ['url', 'pushurl']
-    .map(
-      key =>
-        gitRead(directory, ['config', '--get-all', `remote.${remote}.${key}`]) ??
-        '',
-    )
-    .join('\n');
+  gitRead(directory, ['remote', 'get-url', '--push', '--all', remote]) ?? '';
 
 export const protectedBranches = (directory: string): ProtectedBranches => {
   const remotes = gitRead(directory, ['remote'])?.split(/\r?\n/) ?? [];
@@ -258,7 +253,11 @@ export const pushesProtectedBranch = (
   const remote = pushRemote(directory, push);
   const recorded =
     remote && remoteName.test(remote) ? known.get(remote) : undefined;
-  if (!recorded || remoteUrls(directory, remote!) !== recorded.urls)
+  if (
+    !recorded ||
+    !recorded.urls ||
+    remoteUrls(directory, remote!) !== recorded.urls
+  )
     return true;
   const names = [
     ...[...known.values()].map(item => item.head),
@@ -348,7 +347,7 @@ export class AutomationAccess {
     return [...needed].filter(name => !permissions[name]);
   }
 
-  private matching(
+  private rule(
     access: RunAccess,
     candidate: AllowCandidate,
   ): ScheduledJobRule | undefined {
@@ -362,6 +361,35 @@ export class AutomationAccess {
     );
   }
 
+  private parts(candidate: AllowCandidate): AllowCandidate[] {
+    if (candidate.kind !== 'shell') return [candidate];
+    const parts = commandParts(candidate.value);
+    return parts.length > 1
+      ? parts.map(part => ({
+          ...candidate,
+          value: part.text,
+          pattern: `Bash(${part.prefix} *)`,
+        }))
+      : [candidate];
+  }
+
+  private uncovered(
+    access: RunAccess,
+    candidate: AllowCandidate,
+  ): AllowCandidate | undefined {
+    return this.parts(candidate).find(part => !this.rule(access, part));
+  }
+
+  private matching(
+    access: RunAccess,
+    candidate: AllowCandidate,
+  ): ScheduledJobRule[] | undefined {
+    const rules = this.parts(candidate).map(part => this.rule(access, part));
+    return rules.every(rule => !!rule)
+      ? (rules as ScheduledJobRule[])
+      : undefined;
+  }
+
   allows(session: Pick<Session, 'id'>, candidate: AllowCandidate): boolean {
     const access = this.current(session);
     if (!access) return false;
@@ -371,18 +399,20 @@ export class AutomationAccess {
         this.missing(access, candidate.value).length)
     )
       return false;
-    const rule = this.matching(access, candidate);
-    if (!rule) return false;
-    const key = rule.tool + '\u0000' + rule.pattern;
-    const use = access.uses.get(key);
-    if (use) use.count++;
-    else if (access.uses.size < scheduledJobLimits.ruleUses)
-      access.uses.set(key, {
-        tool: rule.tool,
-        pattern: rule.pattern,
-        count: 1,
-        example: candidate.value.slice(0, 300),
-      });
+    const rules = this.matching(access, candidate);
+    if (!rules) return false;
+    for (const rule of rules) {
+      const key = rule.tool + '\u0000' + rule.pattern;
+      const use = access.uses.get(key);
+      if (use) use.count++;
+      else if (access.uses.size < scheduledJobLimits.ruleUses)
+        access.uses.set(key, {
+          tool: rule.tool,
+          pattern: rule.pattern,
+          count: 1,
+          example: candidate.value.slice(0, 300),
+        });
+    }
     this.jobs?.note(access.runId, { ruleUses: [...access.uses.values()] });
     return true;
   }
@@ -425,11 +455,8 @@ export class AutomationAccess {
     const settings = command ? this.missing(access, command) : [];
     const candidate =
       eligibility && 'kind' in eligibility ? eligibility : undefined;
-    const covered = candidate ? !!this.matching(access, candidate) : false;
-    const rule =
-      candidate && !covered
-        ? { tool: candidate.tool, pattern: candidate.pattern }
-        : undefined;
+    const open = candidate ? this.uncovered(access, candidate) : undefined;
+    const rule = open ? { tool: open.tool, pattern: open.pattern } : undefined;
     const steps = [
       ...(settings.length ? [`turn on ${quoted(settings)}`] : []),
       ...(rule ? [`add the rule ${rule.pattern}`] : []),
@@ -537,10 +564,11 @@ export class AutomationAccess {
         eligibility?.reason ?? 'This request cannot be saved as a rule.',
       );
     }
-    if (this.matching(access, eligibility)) return null;
+    const open = this.uncovered(access, eligibility);
+    if (!open) return null;
     const prepared = prepareAllowPattern(
-      eligibility,
-      pattern ?? eligibility.pattern,
+      open,
+      pattern ?? open.pattern,
       access.directory,
     );
     if ('reason' in prepared) throw new Error(prepared.reason);
@@ -566,6 +594,10 @@ export class AutomationAccess {
       return {
         reason: eligibility?.reason ?? 'This request cannot be saved as a rule.',
       };
-    return prepareAllowPattern(eligibility, pattern, access.directory);
+    return prepareAllowPattern(
+      this.uncovered(access, eligibility) ?? eligibility,
+      pattern,
+      access.directory,
+    );
   }
 }

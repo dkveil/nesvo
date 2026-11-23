@@ -176,6 +176,18 @@ function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
   return { ...push, remote, refspecs };
 }
 
+export function commandParts(
+  command: string,
+): { text: string; prefix: string }[] {
+  return (parse(command.trim()) ?? []).map(part => ({
+    text: part.words.map(word => word.raw).join(' '),
+    prefix: part.words
+      .slice(0, 2)
+      .map(word => word.raw)
+      .join(' '),
+  }));
+}
+
 export function gitPushes(command: string): GitPush[] {
   const pushes: GitPush[] = [];
   for (const part of parse(command.trim()) ?? []) {

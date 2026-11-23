@@ -40145,6 +40145,25 @@ test(
     assert.equal(finished.refusals, undefined);
     assert.equal(finished.ruleUses[0].count, 2);
 
+    const chained = await save({
+      name: 'Chained commands',
+      mode: 'accept-edits',
+      workspace: 'repository',
+      rules: [{ tool: 'Bash', pattern: 'git *' }],
+      prompt: calls('git status && git log', 'git status && npm install'),
+    });
+    run = await runNow(chained.id);
+    pending = await asked(chained.id);
+    assert.equal(pending.approval.detail, 'git status && npm install');
+    assert.deepEqual(pending.approval.automation.rule, {
+      tool: 'Bash',
+      pattern: 'Bash(npm install *)',
+    });
+    await respond(pending, 'decline');
+    finished = await settled(run);
+    assert.equal(finished.report, '[true,false]');
+    assert.equal(finished.ruleUses[0].count, 2);
+
     const isolated = await save({
       name: 'Managed worktree',
       mode: 'accept-edits',
