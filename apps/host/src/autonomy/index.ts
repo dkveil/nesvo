@@ -20,6 +20,7 @@ import {
   type AutonomyActor,
 } from './service';
 import {
+  gateDecision,
   reviewDecision,
   sessionDecisions,
   type PendingDecision,
@@ -99,6 +100,20 @@ export function installAutonomy(ports: Ports) {
                 ports.gatePending(review.id, review.version),
               )
             : [];
+        }),
+      gates: () =>
+        ids(
+          "SELECT id FROM workflow_steps WHERE state = 'awaiting-human'",
+        ).flatMap(id => {
+          const step = ports.workflowStep(id);
+          const run = step && ports.workflowRun(step.runId);
+          if (!step || !run) return [];
+          const session = run.sessionId ? ports.session(run.sessionId) : null;
+          return gateDecision(step, run.workflow.name, {
+            ...(session ? subjectOf(session) : {}),
+            project: run.projectRoot,
+            workflow: run.workflow.name,
+          });
         }),
       ...ports.scans,
     },

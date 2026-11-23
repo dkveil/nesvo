@@ -4,6 +4,7 @@ import type {
   AutonomySubject,
   Review,
   Session,
+  WorkflowStepRecord,
 } from '@nesvo/contracts';
 import {
   analyzeClaudeBash,
@@ -164,6 +165,48 @@ export function reviewDecision(
           decisionId: decisionId(key),
           decision: 'accept',
           feedback: '',
+        },
+      },
+    },
+  ];
+}
+
+export function gateDecision(
+  step: WorkflowStepRecord,
+  workflow: string,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  if (step.type !== 'human' || step.state !== 'awaiting-human') return [];
+  const key = `gate/${step.runId}/${step.id}/${step.attempt}/${step.reviewVersion ?? 0}`;
+  const form = step.decisionForm?.form;
+  const typed = !!form && form.kind !== 'binary';
+  const recommendation = step.recommendation;
+  return [
+    {
+      category: 'workflow-gate',
+      key,
+      summary: `Gate "${step.name}" of ${workflow}${recommendation ? `: ${brief(recommendation.reason)}` : ''}`,
+      subject,
+      risk:
+        recommendation?.outcome === 'needs-approval' ? 'escalated' : 'normal',
+      answer: recommendation
+        ? 'Approve, following the recorded recommendation'
+        : 'Approve',
+      ...(typed
+        ? { open: 'This gate needs an answer only you can give.' }
+        : {}),
+      request: {
+        method: 'decide-workflow-gate',
+        input: {
+          runId: step.runId,
+          stepId: step.id,
+          reviewId: step.reviewId,
+          version: step.reviewVersion,
+          decisionId: decisionId(key),
+          decision: 'accept',
+          comment: recommendation
+            ? 'Resolved automatically, following the recorded recommendation.'
+            : 'Resolved automatically.',
         },
       },
     },
