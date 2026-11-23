@@ -1,5 +1,9 @@
 import {
   checkGraphList,
+  childLimitMessage,
+  childLimitViolation,
+  REVIEW_FLAG_PREFIX,
+  stepReviewFlags,
   GATE_RULES_PER_STEP,
   definitionCatalogSchema,
   graphListRules,
@@ -152,6 +156,8 @@ const knownFields: Record<Kind, readonly string[]> = {
     'on_fail',
     'effect',
     'requires_gates',
+    'waive_human_gate',
+    'commands',
     'needs',
     'session',
     'items',
@@ -165,6 +171,8 @@ const knownFields: Record<Kind, readonly string[]> = {
     'decisions',
     'launches',
     'max_child_sessions',
+    'child_limits',
+    'waive_human_gates',
     'mode',
     'lanes',
     'steps',
@@ -1176,6 +1184,10 @@ export async function loadCatalog(
     issues,
   );
   const resolvedWorkflows: ResolvedWorkflow[] = [];
+  const reviewFlags = new Map<string, Set<string>>();
+  const flagStep = (path: string, message: string) =>
+    reviewFlags.set(path, (reviewFlags.get(path) ?? new Set()).add(message));
+  const reviewedSteps = new Set<string>();
   for (const [, entry] of [...workflows].sort(([left], [right]) =>
     left.localeCompare(right, 'en'),
   )) {
@@ -1219,13 +1231,45 @@ export async function loadCatalog(
       guarded,
     );
     issues.push(...checked.issues);
-    if (checked.issues.some(item => item.severity === 'error')) continue;
+    const outsideLimits = members.flatMap(step => {
+      const violation =
+        step.session &&
+        childLimitViolation(step.session, definition.child_limits);
+      return violation
+        ? [
+            issue(
+              step.source.path,
+              childLimitMessage(
+                violation.field,
+                violation.value,
+                definition.name,
+              ),
+              null,
+            ),
+          ]
+        : [];
+    });
+    issues.push(...outsideLimits);
+    if (
+      outsideLimits.length ||
+      checked.issues.some(item => item.severity === 'error')
+    )
+      continue;
+    for (const step of members) {
+      reviewedSteps.add(step.name);
+      for (const flag of stepReviewFlags(step, definition))
+        flagStep(step.source.path, flag.message);
+    }
     resolvedWorkflows.push({
       name: definition.name,
       ...(definition.launches ? { launches: definition.launches } : {}),
       ...(definition.max_child_sessions
         ? { max_child_sessions: definition.max_child_sessions }
         : {}),
+      ...(definition.child_limits
+        ? { child_limits: definition.child_limits }
+        : {}),
+      ...(definition.waive_human_gates ? { waive_human_gates: true } : {}),
       ...(definition.mode ? { mode: definition.mode } : {}),
       ...(definition.lanes ? { lanes: definition.lanes } : {}),
       ...(definition.decision_memory ? { decision_memory: definition.decision_memory } : {}),
@@ -1240,6 +1284,13 @@ export async function loadCatalog(
     });
   }
   issues.push(...stepWarnings(resolvedSteps));
+  for (const step of resolvedSteps.values())
+    if (!reviewedSteps.has(step.name))
+      for (const flag of stepReviewFlags(step))
+        flagStep(step.source.path, flag.message);
+  for (const [path, messages] of reviewFlags)
+    for (const message of messages)
+      issues.push(issue(path, REVIEW_FLAG_PREFIX + message, null, 'warning'));
   if (read.signal.aborted) throw interruption(read);
   const stepModelIssues = await Promise.all(
     [...resolvedSteps.values()].flatMap(step =>

@@ -1540,19 +1540,40 @@ export class WorkflowRunner {
     const protectedEffect =
       namedGates || (conditionalGraph(run) && hasExternalEffect(definition));
     const currentSteps = latestAttempts(steps);
+    const waived =
+      !namedGates &&
+      (run.workflow.waive_human_gates || definition.waive_human_gate);
+    const upstream = new Set(ancestors(run.workflow.graph, definition.name));
+    const gates = run.workflow.steps
+      .map((gate, index) => ({ gate, record: currentSteps.get(index) }))
+      .filter(
+        ({ gate }) =>
+          gate.name !== definition.name &&
+          (namedGates
+            ? namedGates.includes(gate.name) &&
+              PHASE_RANK[gate.phase] <= PHASE_RANK[definition.phase]
+            : requiredStep(gate) &&
+              (PHASE_RANK[gate.phase] < PHASE_RANK[definition.phase] ||
+                upstream.has(gate.name))),
+      );
     const hasUnmetGate =
       protectedEffect &&
-      run.workflow.steps.some(
-        (gate, index) =>
-          index !== step.index &&
-          (namedGates ? namedGates.includes(gate.name) : requiredStep(gate)) &&
-          PHASE_RANK[gate.phase] <= PHASE_RANK[definition.phase] &&
-          !externalGatePassed(currentSteps.get(index)),
-      );
+      !waived &&
+      (namedGates
+        ? gates.some(({ record }) => !externalGatePassed(record))
+        : gates.some(
+            ({ gate, record }) =>
+              !externalGatePassed(record) &&
+              (gate.required || record?.state !== 'unreached'),
+          ) ||
+          !gates.some(
+            ({ gate, record }) =>
+              gate.type === 'human' && externalGatePassed(record),
+          ));
     const blocked = hasUnmetGate
       ? namedGates
         ? 'This action requires its named gates to pass and human decisions to be approved by the operator.'
-        : 'An external step requires all current required checks and gate decisions.'
+        : 'An external step requires an operator-approved human gate upstream and every upstream required check. Add a human step before it, name its gates in requires_gates, or set waive_human_gate: true on the step or waive_human_gates: true on the workflow.'
       : this.unmetNeed(definition, run.workflow.source.scope);
     if (blocked) {
       const now = this.timestamp();
@@ -2082,12 +2103,7 @@ function mayRetry(run: WorkflowRun, step: ResolvedStep): boolean {
   if (step.type === 'human') return false;
   if (step.idempotent || step.type === 'wait-ci' || step.type === 'probe')
     return true;
-  if (
-    step.type !== 'command' ||
-    step.effect === 'external' ||
-    looksExternal(step.body)
-  )
-    return false;
+  if (step.type !== 'command' || hasExternalEffect(step)) return false;
   const before = new Set(ancestors(run.workflow.graph, step.name));
   return !run.workflow.steps.some(
     other =>

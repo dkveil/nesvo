@@ -15,3 +15,5 @@ export * from './graph';
 export * from './expressions';
 export * from './sharing';
 export * from './children';
+export * from './command-effects';
+export * from './review-flags';

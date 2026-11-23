@@ -1,5 +1,6 @@
 import type { WorkflowLanes } from './lanes';
 import type { StepEffect, StepPhase, StepType } from './definitions';
+import { hasRemoteCommand } from './command-effects';
 import {
   parseUntilCondition,
   parseWorkflowCondition,
@@ -36,12 +37,14 @@ export type GraphStep = {
   join?: 'all' | 'reached' | undefined;
   required?: boolean | undefined;
   requires_gates?: readonly string[] | undefined;
+  waive_human_gate?: true | undefined;
   decision?: { kind: string } | undefined;
 };
 export type GraphLayout = Readonly<Record<string, readonly [number, number]>>;
 export type GraphInput = {
   name: string;
   lanes?: WorkflowLanes | undefined;
+  waive_human_gates?: true | undefined;
   steps: readonly string[];
   edges?: readonly string[] | null | undefined;
   layout?: GraphLayout | null | undefined;
@@ -89,22 +92,7 @@ const phaseRank: Record<StepPhase, number> = {
 const phases = (Object.keys(phaseRank) as StepPhase[]).sort(
   (left, right) => phaseRank[left] - phaseRank[right],
 );
-const externalEffectPattern = /\bgit\s+push\b|\bcurl\b|\bwget\b/;
-const githubCommand = /\bgh[ \t]+(pr|api)\b([^;&|\r\n]*)/g;
-const readOnlyPullRequest = /^\s*(?:view|list|status|checks|diff)(?:\s|$)/;
-const getMethod = String.raw`(?:-X[ \t]*GET|--method(?:=|[ \t]+)GET)`;
-const getEndpoint = String.raw`(?!\/?graphql(?:\s|$))\/?[\w.{][\w.{}-]*(?:\/[\w.{}-]+)*\/?`;
-const readOnlyGitHubApi = new RegExp(
-  `^(?:${getMethod}[ \\t]+)?${getEndpoint}(?:[ \\t]+(?:${getMethod}|--paginate|--include|--silent))*$`,
-);
-
-export const looksExternal = (body: string) =>
-  externalEffectPattern.test(body) ||
-  [...body.matchAll(githubCommand)].some(([, command, args = '']) =>
-    command === 'pr'
-      ? !readOnlyPullRequest.test(args)
-      : !readOnlyGitHubApi.test(args.trim()),
-  );
+export const looksExternal = (body: string) => hasRemoteCommand(body);
 
 export const hasExternalEffect = (
   step: Pick<GraphStep, 'type' | 'effect' | 'explicitLocalEffect' | 'body'>,
@@ -113,7 +101,8 @@ export const hasExternalEffect = (
   (step.effect === 'external' ||
     (!step.explicitLocalEffect && looksExternal(step.body)));
 
-const externalHeuristic = 'git push, gh pr, gh api, curl or wget';
+const externalHeuristic =
+  'git push, a gh command that changes GitHub, curl or wget';
 
 const quoted = (value: string) => `"${value}"`;
 const printable = (value: string, length: number) =>
@@ -152,6 +141,8 @@ export const graphMessages = {
     `Step "${step}" in workflow "${workflow}" is declared external without a human step before it`,
   chainExternalLooking: (step: string, workflow: string) =>
     `Step "${step}" in workflow "${workflow}" looks like an external action (${externalHeuristic}) without a human step before it`,
+  ungatedExternal: (step: string) =>
+    `Step "${step}" has an external effect and can start without a human gate upstream. Add a human step before it on every route, name its gates in requires_gates, set waive_human_gate: true on the step or waive_human_gates: true on the workflow, or declare effect: local`,
   parallelAgents: (first: string, second: string) =>
     `Steps "${first}" and "${second}" are agent steps that could start together; they run one at a time on this computer`,
 } as const;
@@ -423,6 +414,29 @@ const contradictoryJoins = (
     if (edges.some(edge => edge.to === name && blocked(edge.from))) continue;
     report.add('E8', graphMessages.contradictoryJoin(name, source), [name]);
   }
+};
+
+const gatedSteps = (
+  order: readonly string[],
+  edges: readonly GraphEdge[],
+  stepsByName: ReadonlyMap<string, GraphStep>,
+): ReadonlySet<string> => {
+  const gated = new Set<string>();
+  for (const name of order) {
+    const into = edges.filter(edge => edge.to === name);
+    const covers = (edge: GraphEdge) =>
+      (stepsByName.get(edge.from)?.type === 'human' &&
+        edge.when === 'success') ||
+      gated.has(edge.from);
+    if (
+      into.length &&
+      (stepsByName.get(name)?.join === 'reached'
+        ? into.every(covers)
+        : into.some(covers))
+    )
+      gated.add(name);
+  }
+  return gated;
 };
 
 const externalWarnings = (
@@ -742,6 +756,11 @@ export const resolveGraph = (
     const gates = known.filter(
       step => step.type === 'human' || step.type === 'wait-ci',
     );
+    const gated = gatedSteps(
+      orderNames(input.steps, edges),
+      edges,
+      stepsByName,
+    );
     for (const step of known) {
       const definition = stepsByName.get(step.name);
       if (
@@ -771,23 +790,18 @@ export const resolveGraph = (
           );
         continue;
       }
+      if (input.waive_human_gates || definition.waive_human_gate) continue;
       if (
+        !gated.has(step.name) &&
         !gates.some(
           gate =>
             gate.type === 'human' &&
-            (phaseRank[gate.phase] < phaseRank[step.phase] ||
-              upstream.has(gate.name)),
-        ) ||
-        gates.some(
-          gate => gate.phase === step.phase && !upstream.has(gate.name),
+            phaseRank[gate.phase] < phaseRank[step.phase],
         )
-      ) {
-        report.add(
-          'E13',
-          'An external step needs an upstream human gate and every same-phase hard gate.',
-          [step.name],
-        );
-      }
+      )
+        report.add('E13', graphMessages.ungatedExternal(step.name), [
+          step.name,
+        ]);
     }
   }
   if (known.length && known.every(step => step.type === 'action'))

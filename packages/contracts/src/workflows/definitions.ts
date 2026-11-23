@@ -13,10 +13,12 @@ import {
 import { parsePullRequestUrl } from '../pull-requests';
 import { parseUntilCondition, STEP_OUTPUT_REFERENCE } from './expressions';
 import {
+  workflowChildLimitsSchema,
   workflowChildPolicySchema,
   workflowChildSessionSchema,
   workflowItemSourceSchema,
 } from './children';
+import { COMMAND_PREFIX_PATTERN } from './command-effects';
 import {
   implicitEdges,
   WORKFLOW_EDGE_CONDITIONS,
@@ -32,6 +34,7 @@ export const workflowDefinitionLimits = {
   description: 400,
   workflowSteps: 32,
   needs: 16,
+  commands: 16,
   retries: 5,
   iterations: 20,
   path: 4096,
@@ -138,6 +141,14 @@ const workflowGateNamesSchema = z
   .max(workflowDefinitionLimits.workflowSteps)
   .refine(values => !hasDuplicates(values), 'List each name once.');
 
+export const stepCommandPrefixSchema = z
+  .string()
+  .max(200)
+  .regex(
+    COMMAND_PREFIX_PATTERN,
+    'Write a command prefix as one to eight plain words, such as "gh pr view".',
+  );
+
 const stepDefinitionShape = {
   delegate: stepNameSchema.optional(),
   decision: humanDecisionFormSchema.optional(),
@@ -194,6 +205,13 @@ const stepDefinitionShape = {
   on_fail: stepOnFailSchema.default('stop'),
   effect: stepEffectSchema.default('local'),
   requires_gates: workflowGateNamesSchema.optional(),
+  waive_human_gate: z.literal(true).optional(),
+  commands: z
+    .array(stepCommandPrefixSchema)
+    .min(1)
+    .max(workflowDefinitionLimits.commands)
+    .refine(values => !hasDuplicates(values), 'List each prefix once.')
+    .optional(),
   explicitLocalEffect: z.literal(true).optional(),
   needs: z
     .array(stepNeedSchema)
@@ -226,6 +244,8 @@ type StepRuleSubject = {
   idempotent?: boolean;
   effect: z.infer<typeof stepEffectSchema>;
   requires_gates?: string[];
+  waive_human_gate?: true;
+  commands?: string[];
   body: string;
 };
 
@@ -239,6 +259,22 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
       code: 'custom',
       path: ['requires_gates'],
       message: 'Only command and action steps can require named gates.',
+    });
+  if (
+    value.waive_human_gate &&
+    value.type !== 'command' &&
+    value.type !== 'action'
+  )
+    context.addIssue({
+      code: 'custom',
+      path: ['waive_human_gate'],
+      message: 'Only command and action steps can waive the human gate.',
+    });
+  if (value.commands && value.type !== 'agent')
+    context.addIssue({
+      code: 'custom',
+      path: ['commands'],
+      message: 'Only agent steps declare command prefixes.',
     });
   if (value.type !== 'human' && value.delegate)
     context.addIssue({
@@ -387,6 +423,8 @@ const workflowStepNamesSchema = z
 const workflowDefinitionShape = {
   launches: workflowGateNamesSchema.optional(),
   max_child_sessions: z.number().int().min(1).max(32).optional(),
+  child_limits: workflowChildLimitsSchema.optional(),
+  waive_human_gates: z.literal(true).optional(),
   mode: sessionModeSchema.exclude(['full-access']).optional(),
   decision_memory: z.enum(['review', 'automatic']).optional(),
   lanes: workflowLanesSchema.optional(),

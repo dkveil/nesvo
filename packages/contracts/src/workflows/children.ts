@@ -71,11 +71,14 @@ const template = /\{\{\s*(?:item\.[^{}\s]+|item|index|steps\.[^{}\s]+)\s*\}\}/;
 
 export const isWorkflowChildTemplate = (value: string) => template.test(value);
 
+const templated = (limit: number) => childField.max(limit).regex(template);
+
 const childSessionShape = {
   workflow: z
     .string()
     .max(64)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .optional(),
   provider: providerSchema,
   model: z.string().trim().min(1).max(200),
   effort: reasoningEffortSchema.optional(),
@@ -84,6 +87,7 @@ const childSessionShape = {
   repository: childField.max(200).optional(),
   worktree: z.boolean().optional(),
   title: z.string().min(1).max(1000),
+  browser: z.boolean().optional(),
 };
 
 export const resolvedWorkflowChildSessionSchema = z
@@ -106,14 +110,25 @@ export const resolvedWorkflowChildSessionSchema = z
 export const workflowChildSessionSchema = z
   .strictObject({
     ...childSessionShape,
-    effort: z
-      .union([reasoningEffortSchema, childField.max(200).regex(template)])
-      .optional(),
+    provider: z.union([providerSchema, templated(200)]),
+    mode: z.union([sessionModeSchema, templated(200)]),
+    effort: z.union([reasoningEffortSchema, templated(200)]).optional(),
   })
-  .refine(value => isProviderSessionMode(value.provider, value.mode), {
-    path: ['mode'],
-    message: 'Choose a permission mode supported by the provider.',
-  })
+  .refine(
+    value => {
+      const provider = providerSchema.safeParse(value.provider);
+      const mode = sessionModeSchema.safeParse(value.mode);
+      return (
+        !provider.success ||
+        !mode.success ||
+        isProviderSessionMode(provider.data, mode.data)
+      );
+    },
+    {
+      path: ['mode'],
+      message: 'Choose a permission mode supported by the provider.',
+    },
+  )
   .refine(
     value =>
       value.provider !== 'Claude Code' ||
@@ -135,6 +150,67 @@ export const workflowChildSessionSchema = z
 export type ResolvedWorkflowChildSession = z.infer<
   typeof resolvedWorkflowChildSessionSchema
 >;
+
+const limitList = <T extends z.ZodType>(entry: T) =>
+  z
+    .array(entry)
+    .min(1)
+    .max(32)
+    .refine(
+      values => new Set(values).size === values.length,
+      'List each value once.',
+    )
+    .optional();
+
+export const workflowChildLimitsSchema = z
+  .strictObject({
+    folders: limitList(childField),
+    repositories: limitList(childField.max(200).regex(repositoryName)),
+    providers: limitList(providerSchema),
+    models: limitList(z.string().trim().min(1).max(200)),
+    modes: limitList(sessionModeSchema),
+  })
+  .refine(value => Object.values(value).some(Boolean), 'Declare a limit.');
+
+export type WorkflowChildLimits = z.infer<typeof workflowChildLimitsSchema>;
+
+export const CHILD_LIMIT_FIELDS = {
+  provider: 'providers',
+  model: 'models',
+  mode: 'modes',
+  repository: 'repositories',
+} as const satisfies Record<string, keyof WorkflowChildLimits>;
+
+export type ChildLimitField = keyof typeof CHILD_LIMIT_FIELDS;
+
+export const childLimitViolation = (
+  session: Partial<Record<ChildLimitField, string>>,
+  limits: WorkflowChildLimits | undefined,
+): { field: ChildLimitField; value: string } | null => {
+  if (!limits) return null;
+  for (const field of Object.keys(CHILD_LIMIT_FIELDS) as ChildLimitField[]) {
+    const allowed: readonly string[] | undefined =
+      limits[CHILD_LIMIT_FIELDS[field]];
+    const value = session[field];
+    if (
+      allowed &&
+      value &&
+      !isWorkflowChildTemplate(value) &&
+      !allowed.includes(value)
+    )
+      return { field, value };
+  }
+  return null;
+};
+
+export const childLimitMessage = (
+  field: ChildLimitField | 'directory',
+  value: string,
+  workflow: string,
+) => {
+  const limit = field === 'directory' ? 'folders' : CHILD_LIMIT_FIELDS[field];
+  return `The child session ${field} "${value}" is outside child_limits.${limit} of workflow "${workflow}". Add it to child_limits.${limit} in that workflow to allow it.`;
+};
 
 export const workflowChildReportSchema = z.strictObject({
   status: z.enum([
