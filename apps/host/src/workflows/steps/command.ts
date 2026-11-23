@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { filterResultText } from '../evidence';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
+import { NO_OUTPUTS, parseStepOutputs } from './outputs';
 import {
   OwnedProcessError,
   TailBuffer,
@@ -235,13 +236,21 @@ export const commandExecutor: StepExecutor = async (
 ): Promise<StepOutcome> => {
   const run = await runShellStep(execution);
   if (!run) return { kind: 'interrupted' };
+  const parsed = run.process
+    ? parseStepOutputs(run.process.stdout, run.secrets)
+    : NO_OUTPUTS;
   return {
     kind: 'result',
     result: shellResult(
       execution,
       run,
       succeeded(run) ? 'pass' : 'fail',
-      outcomeSummary(run, execution.definition.timeout),
+      outcomeSummary(
+        run,
+        execution.definition.timeout,
+        parsed.note ? [parsed.note] : [],
+      ),
+      parsed.outputs,
     ),
   };
 };
