@@ -590,6 +590,21 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           fingerprint TEXT NOT NULL,
           result TEXT NOT NULL CHECK (json_valid(result))
         );
+        CREATE TABLE IF NOT EXISTS autonomy_resolutions (
+          id TEXT PRIMARY KEY,
+          decision_key TEXT NOT NULL UNIQUE,
+          category TEXT NOT NULL,
+          level TEXT NOT NULL CHECK (level IN ('auto', 'full')),
+          scope TEXT NOT NULL CHECK (json_valid(scope)),
+          answer TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          session_id TEXT,
+          status TEXT NOT NULL CHECK (status IN ('resolving', 'resolved', 'failed')),
+          detail TEXT,
+          undo TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS autonomy_resolutions_created ON autonomy_resolutions (created_at);
         PRAGMA user_version = ${DATABASE_VERSION};
         COMMIT;
       `);

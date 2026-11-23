@@ -5879,6 +5879,8 @@ function launch(directory, pidFile, extraEnvironment = {}) {
         draftEvents.push(message.draft);
       } else if (
         message.type === 'inbox-item-changed' ||
+        message.type === 'computer-autonomy-changed' ||
+        message.type === 'autonomy-resolution-recorded' ||
         message.type === 'configuration-changed' ||
         message.type === 'coordinator-wake-changed'
       ) {

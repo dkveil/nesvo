@@ -45,6 +45,7 @@
 !/apps/host/src/lessons/
 !/apps/host/src/inbox-rules/
 !/apps/host/src/repositories/
+!/apps/host/src/autonomy/
 !/apps/host/tests/
 /apps/host/tests/*
 !/apps/host/tests/host.integration.test.mjs
