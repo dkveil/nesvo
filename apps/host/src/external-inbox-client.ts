@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, open } from 'node:fs/promises';
+import { lstat, mkdir, open, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
@@ -35,10 +35,7 @@ import {
 import { spawnSshBridge } from './ssh-transport';
 
 type Command = ExternalInboxRequest['command'];
-const operatorFileSchema = z.strictObject({
-  instanceId: z.uuid(),
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-});
+const operatorFileSchema = z.strictObject({ instanceId: z.uuid() });
 type Channel = {
   envPrefix: 'NESVO_INBOX' | 'NESVO_CONFIG';
   frameLimit: number;
@@ -172,35 +169,50 @@ export async function createOperatorClient(dataDirectory: string) {
     identity = operatorFileSchema.parse(
       JSON.parse(
         await readSmallInboxFile(
-          join(dataDirectory, 'configuration-operator.token'),
+          join(dataDirectory, 'configuration-operator.json'),
           1024,
-          true,
         ),
       ),
     );
   } catch {
     throw new InboxClientError(
-      'Start Nesvo on this computer first. The local operator command reads the running host from its data directory.',
+      'Start Nesvo on this computer first. The local operator command finds the running host in its data directory.',
       'unauthorized',
     );
   }
   return async (
     command: ConfigurationOperatorCommand,
   ): Promise<ConfigurationResult> => {
-    const request = configurationOperatorRequestSchema.parse({
-      operator: identity.token,
-      command,
-    });
-    const reply = configurationResultSchema.safeParse(
-      await sendLocal(
-        configurationChannel,
-        identity.instanceId,
-        request,
-        AbortSignal.timeout(10_000),
-      ),
-    );
-    if (!reply.success) throw unavailable();
-    return reply.data;
+    const proof = randomBytes(32).toString('base64url');
+    const folder = join(dataDirectory, 'configuration-operator-proofs');
+    const file = join(folder, createHash('sha256').update(proof).digest('hex'));
+    try {
+      await mkdir(folder, { recursive: true, mode: 0o700 });
+      await writeFile(file, '', { mode: 0o600, flag: 'wx' });
+    } catch {
+      throw new InboxClientError(
+        'The local operator must be able to write to the Nesvo data directory.',
+        'unauthorized',
+      );
+    }
+    try {
+      const request = configurationOperatorRequestSchema.parse({
+        operator: proof,
+        command,
+      });
+      const reply = configurationResultSchema.safeParse(
+        await sendLocal(
+          configurationChannel,
+          identity.instanceId,
+          request,
+          AbortSignal.timeout(10_000),
+        ),
+      );
+      if (!reply.success) throw unavailable();
+      return reply.data;
+    } finally {
+      await rm(file, { force: true });
+    }
   };
 }
 

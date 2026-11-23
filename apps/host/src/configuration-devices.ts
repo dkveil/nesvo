@@ -23,8 +23,9 @@ import {
   type ConfigurationResult,
   type ConfigurationTarget,
 } from '@nesvo/contracts';
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { chmodSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { lstatSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { configurationEndpoint } from './external-inbox-endpoint';
@@ -43,6 +44,9 @@ import {
   resolveConfigurationDecision,
 } from './configuration-decision';
 
+export const operatorEndpointFile = 'configuration-operator.json';
+export const operatorProofFolder = 'configuration-operator-proofs';
+const operatorProofLifetimeMs = 60_000;
 const maxDeviceRequests = 60;
 const maxDeviceMutations = 12;
 const maxHostRequests = 300;
@@ -123,7 +127,6 @@ export function configurationFailure(error: unknown): ConfigurationError {
 export class ConfigurationDevices {
   private readonly activity = new Map<string, Activity>();
   private hostActivity: Activity = { expires: 0, reads: 0, mutations: 0 };
-  private operatorToken: Buffer | null = null;
 
   constructor(
     private readonly database: DatabaseSync,
@@ -138,7 +141,7 @@ export class ConfigurationDevices {
     ) => Promise<string>,
     private readonly authoritySubjects: readonly ConfigurationAuthoritySubject[],
     private readonly decisions?: ConfigurationPendingDecisions,
-    private readonly operatorTokenPath?: string,
+    private readonly dataDirectory?: string,
   ) {}
 
   list() {
@@ -561,17 +564,28 @@ export class ConfigurationDevices {
         'invalid-request',
         'The operator request is invalid.',
       );
-    const presented = Buffer.from(parsed.data.operator);
-    if (
-      !this.operatorToken ||
-      presented.length !== this.operatorToken.length ||
-      !timingSafeEqual(presented, this.operatorToken)
-    )
+    if (!this.dataDirectory || !this.consumeProof(parsed.data.operator))
       throw new ConfigurationRefusal(
         'unauthorized',
-        'Run this command on the computer that owns the Nesvo data directory.',
+        'Run this command on the computer that owns the Nesvo data directory, as a user who can write to it.',
       );
     return this.operate(parsed.data.command, signal);
+  }
+
+  private consumeProof(proof: string) {
+    const file = join(
+      this.dataDirectory!,
+      operatorProofFolder,
+      createHash('sha256').update(proof).digest('hex'),
+    );
+    try {
+      const info = lstatSync(file);
+      const fresh = Date.now() - info.mtimeMs < operatorProofLifetimeMs;
+      rmSync(file, { force: true });
+      return info.isFile() && fresh;
+    } catch {
+      return false;
+    }
   }
 
   async operate(
@@ -603,25 +617,21 @@ export class ConfigurationDevices {
   }
 
   async listen() {
-    if (this.operatorTokenPath) {
-      const token = randomBytes(32).toString('base64url');
+    if (this.dataDirectory)
       writeFileSync(
-        this.operatorTokenPath,
-        JSON.stringify({ instanceId: this.instanceId, token }) + '\n',
-        { mode: 0o600 },
+        join(this.dataDirectory, operatorEndpointFile),
+        JSON.stringify({ instanceId: this.instanceId }) + '\n',
       );
-      chmodSync(this.operatorTokenPath, 0o600);
-      this.operatorToken = Buffer.from(token);
-    }
     const close = await listenForDeviceRequests(
       configurationEndpoint(this.instanceId),
       configurationFrameLimit,
       (value, signal) => this.execute(value, signal, true),
     );
     return async () => {
-      this.operatorToken = null;
-      if (this.operatorTokenPath)
-        rmSync(this.operatorTokenPath, { force: true });
+      if (this.dataDirectory)
+        rmSync(join(this.dataDirectory, operatorEndpointFile), {
+          force: true,
+        });
       await close?.();
     };
   }

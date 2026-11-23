@@ -52,6 +52,8 @@ export type ConfigurationSlot<Effect> = {
   ) => Promise<void>;
   write: (intent: ConfigurationIntent, authorize: () => void) => Effect;
   settle?: (intent: ConfigurationIntent) => void;
+  refusesBeforeEffect?: true;
+  undoRefusal?: string;
 };
 
 export type ConfigurationWriter =
@@ -818,6 +820,8 @@ export class ConfigurationChanges {
         );
       const target = record.change.target;
       const restore = (slot: ConfigurationSlot<unknown>) => {
+        if (slot.undoRefusal)
+          throw new ConfigurationRefusal('unsupported', slot.undoRefusal);
         const before = slot.read();
         if (
           before.identity !== record.after.identity ||
@@ -845,6 +849,11 @@ export class ConfigurationChanges {
           before,
           record.before,
         );
+        if (after.ownerEffect)
+          throw new ConfigurationRefusal(
+            'review-required',
+            ownerEffectRefusal[after.ownerEffect.kind],
+          );
         if (principal) {
           principal.authorize('apply', target);
           if (principal.resolve?.(target, classification) !== 'allow')
@@ -1135,7 +1144,14 @@ export class ConfigurationChanges {
             this.store.intent(intent);
             try {
               await slot.write(intent, authorize);
-            } catch {
+            } catch (error) {
+              if (
+                slot.refusesBeforeEffect &&
+                error instanceof ConfigurationRefusal
+              ) {
+                this.store.discardIntent(intent.record.change.id);
+                throw error;
+              }
               return { intent, receipt: null };
             }
             try {
