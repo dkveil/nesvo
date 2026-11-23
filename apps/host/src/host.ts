@@ -225,6 +225,11 @@ import {
   installAutonomy,
   type Autonomy,
 } from './autonomy';
+import { listenForAutonomy } from './autonomy/endpoint';
+import {
+  defaultSetupProfilePath,
+  readProfileAutonomy,
+} from './setup-profile-file';
 import { DefaultSessionFolder } from './workspace/default-folder';
 import { SessionControl } from './session-control/router';
 import { SessionControlStore } from './session-control/store';
@@ -938,6 +943,34 @@ export const serveHost = ({
         database
           .prepare('SELECT value FROM metadata WHERE key = ?')
           .get('instance_id')?.value,
+      );
+      const applyProfileAutonomy = () => {
+        const profile = readProfileAutonomy(defaultSetupProfilePath(directory));
+        if (profile)
+          autonomy.current?.service.applyProfile(
+            profile.machine,
+            profile.notes,
+          );
+      };
+      applyProfileAutonomy();
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const timer = setInterval(applyProfileAutonomy, 60_000);
+          timer.unref();
+          return timer;
+        }),
+        timer => Effect.sync(() => clearInterval(timer)),
+      );
+      yield* Effect.acquireRelease(
+        Effect.promise(() =>
+          listenForAutonomy(database, directory, computerId, (input, actor) =>
+            autonomy.current!.execute(input, actor),
+          ).catch(() => null),
+        ),
+        close =>
+          Effect.promise(async () => {
+            await close?.();
+          }),
       );
       const externalInbox = new ExternalInbox(database, inboxRules, computerId);
       const externalMessages = new ExternalSessionIngress(
