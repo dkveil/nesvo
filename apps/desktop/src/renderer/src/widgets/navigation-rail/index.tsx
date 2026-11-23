@@ -10,6 +10,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { CountBadge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -149,6 +150,7 @@ export function NavigationRail({
       </div>
       <div className="min-h-0 flex-1" />
       <div className="flex flex-col items-center gap-1">
+        <UpdateRailItem />
         {usage}
         <RailButton
           label="Settings"

@@ -102,6 +102,7 @@ import {
 } from '@/features/edit-automation';
 import { ManageComputers } from '@/features/manage-computers';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
+import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { HistorySearchDialog } from '@/features/search-history';
 import { ImportConversation } from '@/features/import-conversation';
 import { ManagerImportPicker } from '@/features/import-manager';
@@ -4650,7 +4651,10 @@ ${text}`
                 <SheetTitle>Navigation</SheetTitle>
                 <SheetDescription>Sessions and inbox.</SheetDescription>
               </SheetHeader>
-              <SessionSidebar {...sidebarProps} />
+              <SessionSidebar
+                {...sidebarProps}
+                footerStart={<UpdateRailItem />}
+              />
             </LeftSheetContent>
           </Sheet>
           {parentSession && !browsing && !creating && (
