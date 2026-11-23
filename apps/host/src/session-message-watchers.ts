@@ -1,7 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { isDeepStrictEqual } from 'node:util';
 import {
   sessionMessageWatcherDefinitionSchema,
   sessionMessageWatcherLimits as limits,
@@ -102,10 +101,6 @@ const actorOf = (source: ConfigurationSource): Actor =>
     : source.kind === 'system'
       ? 'system'
       : 'owner';
-const commandPart = (definition: SessionMessageWatcherDefinition) => ({
-  directory: definition.directory,
-  command: definition.command,
-});
 const restartDelay = (failures: number) =>
   Math.min(
     limits.maximumRestartDelayMs,
@@ -350,17 +345,7 @@ export class SessionMessageWatchers {
             'invalid-request',
             'Remove a saved watcher before adding another.',
           );
-        const previous =
-          before.value?.kind === 'watchers' ? before.value.value : null;
-        const authority =
-          !!definition &&
-          (!previous ||
-            !isDeepStrictEqual(
-              commandPart(previous),
-              commandPart(definition),
-            ) ||
-            (definition.startWithApp === true &&
-              previous.startWithApp !== true));
+        const authority = !!definition;
         return {
           classification: authority ? 'authority' : 'review',
           after: {

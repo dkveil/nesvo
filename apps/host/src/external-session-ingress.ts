@@ -137,6 +137,8 @@ export class ExternalSessionIngress {
         : [];
       if (item.device && candidates.length !== 1)
         return 'Bind this source to one enrolled Inbox device on this computer.';
+      if (item.device && !item.targets.length)
+        return 'Name the target sessions for a device route. Title groups apply to watchers only.';
       const deviceId = candidates[0]?.id ?? null;
       if (item.titleGroup && !this.groupExists(item.titleGroup))
         return 'Choose one existing session group for title routing on this computer.';
