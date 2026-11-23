@@ -67,6 +67,9 @@ function Result({
       <StatusMessage tone={skipped.length ? 'warning' : 'success'}>
         {created} imported · {existing} already in Nesvo · {skipped.length}{' '}
         skipped
+        {result.relations
+          ? ` · ${result.relations} parent ${result.relations === 1 ? 'relationship' : 'relationships'} kept`
+          : ''}
       </StatusMessage>
       {skipped.map(outcome => (
         <ListRow
@@ -79,6 +82,18 @@ function Result({
           description={outcome.reason ?? 'This item could not be imported.'}
         />
       ))}
+      {result.notTransferred.length > 0 && (
+        <div aria-label="Not transferred">
+          {result.notTransferred.map((item, index) => (
+            <ListRow
+              key={(item.key ?? 'note') + ':' + index}
+              density="two-line"
+              title={item.title}
+              description={item.reason}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
