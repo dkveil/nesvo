@@ -1456,7 +1456,7 @@ export class SessionControl {
       if (input.browser && !policy.browser)
         return refusal(
           'forbidden-by-policy',
-          'The coordinator policy does not allow children with browser access.',
+          'The coordinator policy does not allow children with browser access. Turn on browser for children in Settings › Session control to allow it.',
         );
       if (input.worktree && !policy.worktrees)
         return refusal(

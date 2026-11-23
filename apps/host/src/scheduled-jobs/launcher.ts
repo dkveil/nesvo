@@ -135,6 +135,7 @@ const sessionInput = (
     mode: job.mode === 'full-access' ? 'read-only' : job.mode,
     directory,
     ...(job.effort ? { effort: job.effort } : {}),
+    ...(job.browser && !job.workflow ? { browser: true } : {}),
   });
   if (!parsed.success)
     throw new ScheduledJobLaunchError(
@@ -267,11 +268,6 @@ export class SessionLauncher implements ScheduledJobLauncher {
         operatorStarted,
         previousReport,
         workflowIdentity,
-      );
-    if (scheduledJob.browser)
-      throw new ScheduledJobLaunchError(
-        'catalog',
-        'Browser access requires a workflow from your global workflows folder.',
       );
     const input = sessionInput(scheduledJob, directory, this.runTime(run));
     if (input.effort) await this.confirmEffort(input, signal);

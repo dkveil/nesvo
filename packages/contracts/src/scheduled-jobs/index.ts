@@ -325,13 +325,10 @@ const enforceRitualRules = (
     issue('permissions', 'Turn on Can push branches first.');
   if (value.redCi && value.workspace !== 'worktree')
     issue('workspace', 'Red CI runs in a managed worktree.');
-  if (
-    value.browser &&
-    (value.pullRequestReview || (value.active && !value.workflow))
-  )
+  if (value.browser && value.pullRequestReview)
     issue(
       'browser',
-      'Browser access requires a workflow from your global workflows folder.',
+      'Browser access applies to a session prompt or a workflow, not to pull request reviews.',
     );
   if (
     value.redCi &&
