@@ -66,8 +66,8 @@ Every decision about whether a change needs the owner passes through one host fu
 | Read history                 | `nesvo config history --area computer`                                                       | `config_history`      | `read` for the listed areas            |
 | Undo an applied change       | `nesvo config undo <change id> --revision <n>`                                               | `config_undo`         | `apply` with direct for the area       |
 | List pending decisions       | `nesvo config decisions`                                                                     | `config_decisions`    | `read` for `decisions`                 |
-| Answer an Inbox item         | `nesvo config decide inbox <item id> --decision answer --option approve`                     | `config_decide`       | `apply` for `decisions`                |
-| Answer an operation approval | `nesvo config decide approval <session>/<run>/<request> --decision accept --fingerprint <h>` | `config_decide`       | `apply` for `decisions`                |
+| Answer an Inbox item         | `nesvo config decide inbox <item id> --decision answer --option approve`                     | `config_decide`       | `apply` for `decisions`, or `all` with direct apply |
+| Answer an operation approval | `nesvo config decide approval <session>/<run>/<request> --decision accept --fingerprint <h>` | `config_decide`       | `apply` for `decisions`, or `all` with direct apply |
 | Manage devices               | `nesvo config device list\|enroll\|grant\|revoke`                                            | None                  | Local operator                         |
 
 All commands accept `--json` and `--computer <id>`. Mutations accept `--action-id <uuid>`; pass your own ID so a retry is safe. Drafts are JSON on stdin or in `--input-file`.
