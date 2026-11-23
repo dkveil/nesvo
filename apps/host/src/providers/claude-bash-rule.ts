@@ -181,9 +181,7 @@ const prefixOf = (words: Word[]): string =>
     .slice(
       0,
       managers.has(binary(words[0]!.text)) &&
-        ['run', 'run-script', 'exec', 'dlx', 'x'].includes(
-          words[1]?.text ?? '',
-        )
+        ['run', 'run-script', 'exec', 'dlx', 'x'].includes(words[1]?.text ?? '')
         ? 3
         : 2,
     )
