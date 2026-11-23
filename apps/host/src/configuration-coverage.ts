@@ -1,0 +1,79 @@
+import type { ConfigurationArea } from '@nesvo/contracts';
+
+export type ConfigurationCoverage = {
+  area: ConfigurationArea;
+  settings: string;
+  cli: { read: string[]; write: string[] };
+  mcp: { read: string[]; write: string[] };
+};
+
+const read = {
+  cli: ['config list', 'config get'],
+  mcp: ['config_list', 'config_get'],
+};
+const write = {
+  cli: ['config propose', 'config apply', 'config undo'],
+  mcp: ['config_propose', 'config_apply', 'config_undo'],
+};
+const entry = (
+  area: ConfigurationArea,
+  settings: string,
+): ConfigurationCoverage => ({
+  area,
+  settings,
+  cli: { read: read.cli, write: write.cli },
+  mcp: { read: read.mcp, write: write.mcp },
+});
+
+export const configurationCoverage: readonly ConfigurationCoverage[] = [
+  entry(
+    'settings',
+    'Inbox routing, workflow learning, notifications, keep running',
+  ),
+  entry(
+    'computer',
+    'Transcript retention, lesson proposals, coordinator wake on the computer',
+  ),
+  entry(
+    'session-settings',
+    'Session title, pin, archive, model and effort, workflow assignment, coordinator wake',
+  ),
+  entry(
+    'defaults',
+    'Default folder, new-session provider, model, mode, worktree',
+  ),
+  entry('appearance', 'Color scheme'),
+  entry(
+    'authority',
+    'Session permission mode, Full access per session, Allow Full access switch, Claude allow rules, devices, Phone access, computers',
+  ),
+  entry('inbox-rules', 'Inbox rule files'),
+  entry('workflows', 'Workflow definitions'),
+  entry('steps', 'Workflow step definitions'),
+  entry('lessons', 'Lessons'),
+  entry('gate-rules', 'Gate rules'),
+  entry('session-groups', 'Session groups and their new-session defaults'),
+  entry('budgets', 'Cost budgets'),
+  entry('automations', 'Scheduled automations'),
+  entry('setup-profile', 'Setup profile selection and held repository denials'),
+  entry('setup-profile-file', 'Setup profile routing, recipes and fragments'),
+  entry('setup-review', 'Setup profile reviews'),
+];
+
+export const configurationCoverageCommands = {
+  cli: [
+    'config capabilities',
+    'config status',
+    'config history',
+    'config decisions',
+    'config decide',
+    'config device',
+  ],
+  mcp: [
+    'config_capabilities',
+    'config_status',
+    'config_history',
+    'config_decisions',
+    'config_decide',
+  ],
+} as const;

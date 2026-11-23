@@ -4,9 +4,12 @@ import { lstat, open } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
+import { join } from 'node:path';
 import {
   configurationFrameLimit,
+  configurationOperatorRequestSchema,
   configurationRequestSchema,
+  type ConfigurationOperatorCommand,
   configurationResultSchema,
   type ConfigurationCommand,
   type ConfigurationResult,
@@ -32,6 +35,10 @@ import {
 import { spawnSshBridge } from './ssh-transport';
 
 type Command = ExternalInboxRequest['command'];
+const operatorFileSchema = z.strictObject({
+  instanceId: z.uuid(),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
 type Channel = {
   envPrefix: 'NESVO_INBOX' | 'NESVO_CONFIG';
   frameLimit: number;
@@ -153,6 +160,44 @@ export async function createConfigurationClient(
   ): Promise<ConfigurationResult> => {
     const reply = configurationResultSchema.safeParse(
       await send(command, signal),
+    );
+    if (!reply.success) throw unavailable();
+    return reply.data;
+  };
+}
+
+export async function createOperatorClient(dataDirectory: string) {
+  let identity: z.infer<typeof operatorFileSchema>;
+  try {
+    identity = operatorFileSchema.parse(
+      JSON.parse(
+        await readSmallInboxFile(
+          join(dataDirectory, 'configuration-operator.token'),
+          1024,
+          true,
+        ),
+      ),
+    );
+  } catch {
+    throw new InboxClientError(
+      'Start Nesvo on this computer first. The local operator command reads the running host from its data directory.',
+      'unauthorized',
+    );
+  }
+  return async (
+    command: ConfigurationOperatorCommand,
+  ): Promise<ConfigurationResult> => {
+    const request = configurationOperatorRequestSchema.parse({
+      operator: identity.token,
+      command,
+    });
+    const reply = configurationResultSchema.safeParse(
+      await sendLocal(
+        configurationChannel,
+        identity.instanceId,
+        request,
+        AbortSignal.timeout(10_000),
+      ),
     );
     if (!reply.success) throw unavailable();
     return reply.data;
