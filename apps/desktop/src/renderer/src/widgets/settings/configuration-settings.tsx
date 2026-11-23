@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   configurationAreaSchema,
   configurationStatusSchema,
@@ -27,7 +28,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Field } from '@/shared/ui/field';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { ListRow } from '@/shared/ui/list-row';
 import {
@@ -284,7 +292,7 @@ export function ConfigurationDevicesSettings({
   computer?: Computer;
   review?: Extract<SettingsAuthorityReview, { kind: 'devices' }>;
 }) {
-  const [devices, setDevices] = useState<ConfigurationDevice[]>([]);
+  const [devices, setDevices] = useState<ConfigurationDevice[] | null>(null);
   const [adding, setAdding] = useState(Boolean(review));
   const [editing, setEditing] = useState<ConfigurationDevice | null>(null);
   const [activeReview, setActiveReview] = useState(review);
@@ -306,7 +314,6 @@ export function ConfigurationDevicesSettings({
       area !== 'setup-review' &&
       (area !== 'appearance' || computer?.kind === 'local'),
   );
-  const statement = grantStatement(grants);
   const needsConfirmation = grantNeedsConfirmation(grants);
   useEffect(() => {
     if (!hostId || !online) return;
@@ -324,7 +331,7 @@ export function ConfigurationDevicesSettings({
     };
   }, [hostId, online]);
 
-  const enroll = async () => {
+  const save = async () => {
     if (!hostId) return;
     setWorking(true);
     setError('');
@@ -358,7 +365,7 @@ export function ConfigurationDevicesSettings({
         if (result.kind !== 'devices')
           throw new Error('The device enrollment result is missing.');
         setToken(result.value.token);
-        setDevices(previous => [...previous, result.value.device]);
+        setDevices(previous => [...(previous ?? []), result.value.device]);
         setActiveReview(undefined);
         if (!recorded)
           setError(
@@ -372,7 +379,7 @@ export function ConfigurationDevicesSettings({
       );
       if ('token' in result) {
         setToken(result.token);
-        setDevices(previous => [...previous, result.device]);
+        setDevices(previous => [...(previous ?? []), result.device]);
       } else if (!result.ok) setError(result.message);
     } catch (issue) {
       if (isChangedDeviceGrant(issue)) setRevoked(true);
@@ -398,6 +405,7 @@ export function ConfigurationDevicesSettings({
     setConfirmed(false);
     setError('');
   };
+  const open = adding || !!editing;
   return (
     <SettingsSection
       title="Configuration devices"
@@ -408,14 +416,24 @@ export function ConfigurationDevicesSettings({
       }
     >
       {!online && (
-        <StatusMessage>Connect to manage configuration devices.</StatusMessage>
+        <StatusMessage>
+          Connect to this computer to manage devices.
+        </StatusMessage>
       )}
-      {devices.map(device => (
+      {online && !devices && !error && (
+        <StatusMessage tone="loading">Loading devices.</StatusMessage>
+      )}
+      {online && devices?.length === 0 && (
+        <StatusMessage>
+          No devices yet. Enroll one to let an agent configure this computer.
+        </StatusMessage>
+      )}
+      {devices?.map(device => (
         <ListRow
           key={device.id}
           density="two-line"
           title={device.name}
-          description={device.grants.map(grantSummary).join(' · ')}
+          description={grantSummary(device.grants)}
           trailing={
             <div className="flex items-center gap-1">
               <Button
@@ -426,29 +444,34 @@ export function ConfigurationDevicesSettings({
               >
                 Edit grants
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!online}
-                onClick={() => setRevoke(device)}
-              >
-                Revoke
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label="More actions" disabled={!online}>
+                    <MoreHorizontal />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setRevoke(device)}
+                  >
+                    Revoke device
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           }
         />
       ))}
-      {!adding && !editing && error && (
-        <StatusMessage tone="error">{error}</StatusMessage>
-      )}
-      {(adding || editing) && (
+      {!open && error && <StatusMessage tone="error">{error}</StatusMessage>}
+      {open && (
         <Dialog
           open
-          onOpenChange={open => {
-            if (!open && !working) close();
+          onOpenChange={next => {
+            if (!next && !working) close();
           }}
         >
-          <DialogContent>
+          <DialogContent className="sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>
                 {token
@@ -459,7 +482,7 @@ export function ConfigurationDevicesSettings({
               </DialogTitle>
               <DialogDescription>
                 {token
-                  ? 'Copy this token to your protected device credentials. It is shown once.'
+                  ? 'Copy this token to the device credentials now. It is shown once.'
                   : `Choose what this device may do on ${computer?.name ?? 'this computer'}.`}
               </DialogDescription>
             </DialogHeader>
@@ -473,9 +496,9 @@ export function ConfigurationDevicesSettings({
                 id="config-device-form"
                 onSubmit={event => {
                   event.preventDefault();
-                  void enroll();
+                  void save();
                 }}
-                className="max-h-[55vh] space-y-2 overflow-y-auto"
+                className="space-y-3"
               >
                 {!editing && (
                   <Field id="config-device-name" label="Device name">
@@ -496,6 +519,20 @@ export function ConfigurationDevicesSettings({
                     setConfirmed(false);
                   }}
                 />
+                <p className="text-ui text-muted-foreground">
+                  {grantStatement(grants)}
+                </p>
+                {needsConfirmation && (
+                  <label className="flex items-center gap-2 text-ui">
+                    <Checkbox
+                      checked={confirmed}
+                      onCheckedChange={checked =>
+                        setConfirmed(checked === true)
+                      }
+                    />
+                    I allow this
+                  </label>
+                )}
                 {activeReview && revoked && (
                   <label className="flex items-center gap-2 text-ui">
                     <Checkbox
@@ -509,24 +546,6 @@ export function ConfigurationDevicesSettings({
                 )}
                 {error && <StatusMessage tone="error">{error}</StatusMessage>}
               </form>
-            )}
-            {!token && needsConfirmation && (
-              <div className="space-y-1.5 px-1 py-1">
-                {statement.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-5 text-ui text-warning-foreground">
-                    {statement.map(line => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                )}
-                <label className="flex items-center gap-2 text-ui">
-                  <Checkbox
-                    checked={confirmed}
-                    onCheckedChange={checked => setConfirmed(checked === true)}
-                  />
-                  I allow this device to act with these grants.
-                </label>
-              </div>
             )}
             <DialogFooter>
               {token ? (
@@ -561,11 +580,11 @@ export function ConfigurationDevicesSettings({
       {revoke && (
         <ConfirmDialog
           open
-          onOpenChange={open => {
-            if (!open) setRevoke(null);
+          onOpenChange={next => {
+            if (!next) setRevoke(null);
           }}
           title={`Revoke ${revoke.name}?`}
-          description="The token stops working immediately. Pending proposals will require another review."
+          description="Its token stops working at once. Its pending proposals need another review."
           confirmLabel="Revoke device"
           onConfirm={async () => {
             if (!hostId) return;

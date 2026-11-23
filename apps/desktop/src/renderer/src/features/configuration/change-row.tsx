@@ -375,9 +375,13 @@ export function ConfigurationChangeRow({
               computer,
               scope,
               origin,
-              change.operation,
-              new Date(change.updatedAt).toLocaleString(),
-              change.decidedBy ? `Decided by ${change.decidedBy}` : '',
+              new Date(change.updatedAt).toLocaleString('en', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
+              source.kind !== 'owner' && change.decidedBy === 'owner'
+                ? 'Confirmed by you'
+                : '',
               change.outcome?.description,
             ]
               .filter(Boolean)

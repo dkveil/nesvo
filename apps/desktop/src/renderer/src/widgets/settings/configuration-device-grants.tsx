@@ -1,17 +1,61 @@
+import type { ConfigurationGrantArea } from '@nesvo/contracts';
+import { SectionLabel } from '@/shared/ui/section-label';
 import {
-  configurationFileAreaSchema,
-  type ConfigurationArea,
-  type ConfigurationGrantArea,
-} from '@nesvo/contracts';
-import { Checkbox } from '@/shared/ui/checkbox';
-import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
-import { StatusMessage } from '@/shared/ui/status-message';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
 import {
+  accessLabels,
+  decisionLabels,
   grantAreaLabels,
-  verbLabels,
+  grantGroups,
+  levelOf,
+  withLevel,
+  type AccessLevel,
   type EditableGrant,
 } from './configuration-device-grant-rules';
+
+function AccessPicker({
+  area,
+  grants,
+  onChange,
+}: {
+  area: ConfigurationGrantArea;
+  grants: EditableGrant[];
+  onChange: (grants: EditableGrant[]) => void;
+}) {
+  const labels = area === 'decisions' ? decisionLabels : accessLabels;
+  const level = levelOf(grants.find(grant => grant.area === area));
+  return (
+    <div className="flex h-8 items-center justify-between gap-3">
+      <span className="truncate text-ui">{grantAreaLabels[area]}</span>
+      <Select
+        value={level}
+        onValueChange={value =>
+          onChange(withLevel(grants, area, value as AccessLevel))
+        }
+      >
+        <SelectTrigger
+          variant="ghost"
+          aria-label={`Access to ${grantAreaLabels[area]}`}
+          className="shrink-0"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          {Object.entries(labels).map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 export function DeviceGrantsEditor({
   areas,
@@ -19,132 +63,50 @@ export function DeviceGrantsEditor({
   onChange,
   decisionsAvailable,
 }: {
-  areas: readonly ConfigurationArea[];
+  areas: readonly ConfigurationGrantArea[];
   grants: EditableGrant[];
   onChange: (grants: EditableGrant[]) => void;
   decisionsAvailable: boolean;
 }) {
-  const offered: ConfigurationGrantArea[] = [
-    'all',
-    ...(decisionsAvailable ? (['decisions'] as const) : []),
+  const all = grants.some(grant => grant.area === 'all');
+  const offered = new Set<ConfigurationGrantArea>([
     ...areas,
-  ];
-  const update = (
-    area: ConfigurationGrantArea,
-    fn: (grant: EditableGrant) => EditableGrant,
-  ) => onChange(grants.map(grant => (grant.area === area ? fn(grant) : grant)));
+    ...(decisionsAvailable ? (['decisions'] as const) : []),
+  ]);
   return (
-    <>
-      {offered.map(area => {
-        const grant = grants.find(item => item.area === area);
-        const fileArea = configurationFileAreaSchema.safeParse(area).success;
-        const verbs =
-          area === 'decisions'
-            ? (['read', 'apply'] as const)
-            : (['read', 'propose', 'apply'] as const);
-        return (
-          <div key={area} className="space-y-1.5 rounded-control px-1 py-1">
-            <label className="flex items-center gap-2 text-ui">
-              <Checkbox
-                checked={!!grant}
-                onCheckedChange={checked =>
-                  onChange(
-                    checked
-                      ? [
-                          ...grants,
-                          {
-                            area,
-                            global: true,
-                            projects: [],
-                            verbs: ['read'],
-                            direct: false,
-                          },
-                        ]
-                      : grants.filter(item => item.area !== area),
-                  )
-                }
-              />
-              {grantAreaLabels[area]}
-            </label>
-            {grant && (
-              <div className="flex flex-wrap items-center gap-3 pl-5 text-xs">
-                {verbs.map(verb => (
-                  <label key={verb} className="flex items-center gap-1.5">
-                    <Checkbox
-                      checked={grant.verbs.includes(verb)}
-                      onCheckedChange={checked =>
-                        update(area, current => ({
-                          ...current,
-                          verbs: checked
-                            ? [...current.verbs, verb]
-                            : current.verbs.filter(item => item !== verb),
-                          direct:
-                            verb === 'apply' && !checked
-                              ? false
-                              : current.direct,
-                        }))
-                      }
-                    />
-                    {verbLabels[verb]}
-                  </label>
+    <div className="space-y-3">
+      <AccessPicker
+        area="all"
+        grants={grants}
+        onChange={next =>
+          onChange(
+            next.some(grant => grant.area === 'all')
+              ? next.filter(grant => grant.area === 'all')
+              : next,
+          )
+        }
+      />
+      {!all &&
+        grantGroups.map(group => {
+          const shown = group.areas.filter(area => offered.has(area));
+          if (!shown.length) return null;
+          return (
+            <section key={group.title} className="space-y-1">
+              <SectionLabel className="px-0">{group.title}</SectionLabel>
+              <p className="text-2xs text-subtle-foreground">{group.hint}</p>
+              <div className="grid grid-cols-2 gap-x-6">
+                {shown.map(area => (
+                  <AccessPicker
+                    key={area}
+                    area={area}
+                    grants={grants}
+                    onChange={onChange}
+                  />
                 ))}
-                {area !== 'decisions' && grant.verbs.includes('apply') && (
-                  <label className="flex items-center gap-1.5">
-                    <Checkbox
-                      checked={!!grant.direct}
-                      onCheckedChange={checked =>
-                        update(area, current => ({
-                          ...current,
-                          direct: checked === true,
-                        }))
-                      }
-                    />
-                    Direct apply
-                  </label>
-                )}
-                {fileArea && (
-                  <label className="flex items-center gap-1.5">
-                    <Checkbox
-                      checked={grant.global}
-                      onCheckedChange={checked =>
-                        update(area, current => ({
-                          ...current,
-                          global: checked === true,
-                        }))
-                      }
-                    />
-                    Global
-                  </label>
-                )}
               </div>
-            )}
-            {grant && fileArea && (
-              <Field
-                id={'config-project-root-' + area}
-                label="Project root"
-                hint="Optional absolute path on this computer."
-              >
-                <Input
-                  id={'config-project-root-' + area}
-                  value={grant.projects[0] ?? ''}
-                  onChange={event => {
-                    const path = event.target.value;
-                    update(area, current => ({
-                      ...current,
-                      projects: path ? [path] : [],
-                    }));
-                  }}
-                />
-              </Field>
-            )}
-          </div>
-        );
-      })}
-      <StatusMessage>
-        Without direct apply, changes from this device wait for your
-        confirmation in Change history. Direct apply records a receipt and
-        offers Undo.
-      </StatusMessage>
-    </>
+            </section>
+          );
+        })}
+    </div>
   );
 }
