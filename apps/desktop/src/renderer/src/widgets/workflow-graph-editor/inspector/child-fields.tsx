@@ -10,12 +10,11 @@ import {
   type WorkflowChildSession,
   type WorkflowItemSource,
 } from '@nesvo/contracts';
-import { effortLabel, type ProviderStates } from '@/entities/session';
+import { type ProviderStates } from '@/entities/session';
 import type { StepDraft } from '@/entities/workflow-graph';
 import {
-  defaultModelEffort,
+  providerEffortOptions,
   providerModels,
-  providerOptions,
   selectedOption,
   type ProviderOption,
 } from '@/features/new-thread/provider-options';
@@ -32,6 +31,7 @@ import {
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { Hint } from '@/shared/ui/tooltip';
 import type { FieldNote } from './field-notes';
 import { readInlineItems } from './step-form';
 
@@ -105,6 +105,11 @@ export function ChildFields({
     session.provider,
     session.model,
     modelIsTemplate,
+  );
+  const effortChoices = providerEffortOptions(
+    catalog,
+    modelIsTemplate ? '' : session.model,
+    options ?? [],
   );
   const modelHint = catalog
     ? undefined
@@ -245,16 +250,9 @@ export function ChildFields({
         value={session.effort ?? ''}
         template={effortIsTemplate}
         templateExample="{{ item.effort }}"
-        options={providerOptions(
-          (options ?? []).map(option => ({
-            id: option.id,
-            label: effortLabel(option.id),
-          })),
-          '',
-          modelIsTemplate
-            ? undefined
-            : defaultModelEffort(catalog, session.model),
-        )}
+        options={effortChoices}
+        emptyLabel={modelIsTemplate ? 'Resolved at runtime' : 'Unavailable'}
+        canClear={!effortChoices.some(option => option.id === '')}
         onChoose={(effort, template) => {
           setEffortTemplate(template);
           setReset('');
@@ -453,6 +451,8 @@ function ChildChoice({
   template,
   templateExample,
   options,
+  emptyLabel,
+  canClear = false,
   onChoose,
   onEdit,
 }: {
@@ -463,12 +463,14 @@ function ChildChoice({
   template: boolean;
   templateExample: string;
   options: ProviderOption[];
+  emptyLabel?: string;
+  canClear?: boolean;
   onChoose: (value: string, template: boolean) => void;
   onEdit: (value: string) => void;
 }) {
   const selected = selectedOption(options, value);
   const selection = selected?.resolvedId ? value : (selected?.id ?? value);
-  const saved = !template && !selected;
+  const saved = !!value && !template && !selected;
   const description =
     hint ??
     (saved ? 'The saved value is unavailable for this selection.' : undefined);
@@ -476,13 +478,21 @@ function ChildChoice({
     <>
       <Field id={id} label={label} hint={description}>
         <Select
-          value={template ? 'template' : 'value:' + selection}
-          onValueChange={selection =>
+          value={
+            template
+              ? 'template'
+              : selected || value
+                ? 'value:' + selection
+                : ''
+          }
+          onValueChange={choice =>
             onChoose(
-              selection === 'template'
+              choice === 'template'
                 ? templateExample
-                : selection.slice('value:'.length),
-              selection === 'template',
+                : choice === 'clear'
+                  ? ''
+                  : choice.slice('value:'.length),
+              choice === 'template',
             )
           }
         >
@@ -492,7 +502,7 @@ function ChildChoice({
             className="max-w-full"
             aria-describedby={description ? id + '-hint' : undefined}
           >
-            <SelectValue>
+            <SelectValue placeholder={emptyLabel}>
               {!template && selected?.resolvedId && selected.id !== value
                 ? selected.label
                 : undefined}
@@ -502,13 +512,31 @@ function ChildChoice({
             {options.map(option => (
               <SelectItem key={option.id} value={'value:' + option.id}>
                 {option.label}
-                {option.resolvedId && <Badge size="xs">Default</Badge>}
+                {option.resolvedId && (
+                  <Hint
+                    label={
+                      option.assumed ? (
+                        <span>
+                          Default effort{' '}
+                          <span className="text-muted-foreground">
+                            (assumed)
+                          </span>
+                        </span>
+                      ) : undefined
+                    }
+                  >
+                    <Badge size="xs">Default</Badge>
+                  </Hint>
+                )}
               </SelectItem>
             ))}
             {saved && (
               <SelectItem value={'value:' + value} disabled>
                 {value} (saved)
               </SelectItem>
+            )}
+            {canClear && (template || value) && (
+              <SelectItem value="clear">Clear effort</SelectItem>
             )}
             <SelectItem value="template">Template</SelectItem>
           </SelectContent>

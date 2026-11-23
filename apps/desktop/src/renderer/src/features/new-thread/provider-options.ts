@@ -2,7 +2,9 @@ import {
   providerModelMatches,
   type ClaudeStatus,
   type CodexStatus,
+  type ReasoningEffortOption,
 } from '@nesvo/contracts';
+import { effortLabel } from '@/entities/session';
 
 type Catalog = ClaudeStatus | CodexStatus;
 
@@ -11,6 +13,7 @@ export type ProviderOption = {
   label: string;
   resolvedId?: string;
   aliases?: string[] | undefined;
+  assumed?: boolean;
 };
 
 export function providerOptions(
@@ -43,14 +46,24 @@ export function selectedOption(options: ProviderOption[], value: string) {
   );
 }
 
-export function defaultModelEffort(
+export function providerEffortOptions(
   catalog: Catalog | null | undefined,
   model: string,
-) {
+  levels: readonly ReasoningEffortOption[],
+): ProviderOption[] {
   const entry = catalog?.models.find(option =>
     providerModelMatches(option, model),
   );
-  if (!entry) return undefined;
-  if ('efforts' in entry) return entry.efforts?.defaultEffort;
-  return entry.defaultEffort;
+  const defaultEffort =
+    entry &&
+    ('efforts' in entry ? entry.efforts?.defaultEffort : entry.defaultEffort);
+  const assumed =
+    !!entry &&
+    'defaultEffortSource' in entry &&
+    entry.defaultEffortSource === 'assumed';
+  return levels.map(({ id }) =>
+    id === defaultEffort
+      ? { id: '', label: effortLabel(id), resolvedId: id, assumed }
+      : { id, label: effortLabel(id) },
+  );
 }

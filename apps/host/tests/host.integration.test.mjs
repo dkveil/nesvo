@@ -38162,6 +38162,11 @@ test(
       claude.status.models.find(model => model.id === 'default').defaultEffort,
       'medium',
     );
+    assert.equal(
+      claude.status.models.find(model => model.id === 'default')
+        .defaultEffortSource,
+      'reported',
+    );
     assert.equal(codex.status.defaultModel, 'fixture-codex');
     assert.deepEqual(
       claude.status.models.map(model => model.id),
@@ -38266,5 +38271,27 @@ test(
           issue.message.includes('model catalog is unavailable'),
       ),
     );
+    for (const { version, help, effort, source } of [
+      { version: '2.1.328', effort: 'medium', source: 'documented' },
+      { version: '2.1.329', effort: 'medium', source: 'assumed' },
+      { version: '2.1.328', help: 'high', effort: 'high', source: 'reported' },
+      { version: '2.1.327' },
+    ]) {
+      await host.stop();
+      host = open({
+        NESVO_FIXTURE_VERSION: version,
+        NESVO_FIXTURE_CATALOG_OPUS: 'claude-opus-5-5',
+        ...(help ? { NESVO_FIXTURE_HELP_EFFORT: help } : {}),
+      });
+      const reply = await host.request('claude-status');
+      assert.equal(reply.status.version, version);
+      const model = reply.status.models.find(entry => entry.id === 'default');
+      assert.equal(model.defaultEffort, effort, version);
+      assert.equal(model.defaultEffortSource, source, version);
+      const unsupported = reply.status.models.find(
+        entry => entry.id === 'claude-haiku-4-5-20251001',
+      );
+      assert.deepEqual(unsupported.effortOptions, [], version);
+    }
   },
 );

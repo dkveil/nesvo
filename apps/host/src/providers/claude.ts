@@ -1,5 +1,9 @@
 import type { ProviderToolSubject, TurnGate } from '../inbox-rules/turn-gate';
 import {
+  claudeEffortDocumentedUnsupported,
+  fallbackClaudeEffort,
+} from './claude-effort-defaults';
+import {
   claudeAllowCandidate,
   type AllowCandidate,
 } from './claude-allow-pattern';
@@ -286,12 +290,15 @@ function permissionChoices(help: string, flag = '--permission-mode'): string[] {
   return [...choices.matchAll(/"([^"]+)"/g)].map(match => match[1]!);
 }
 
-function effortChoices(help: string): ClaudeStatus['efforts'] {
+function effortHelp(help: string): string {
   const start = help.search(/(?:^|\s)--effort\s/);
-  if (start < 0) return [];
+  if (start < 0) return '';
   const rest = help.slice(start).replace(/^\s/, '');
   const end = rest.slice(1).search(/\n\s*-/);
-  const segment = end < 0 ? rest : rest.slice(0, end + 1);
+  return end < 0 ? rest : rest.slice(0, end + 1);
+}
+
+function effortChoices(segment: string): ClaudeStatus['efforts'] {
   const listed = /\(([a-z][a-z0-9_-]*(?:\s*,\s*[a-z][a-z0-9_-]*)*)\)/.exec(
     segment,
   )?.[1];
@@ -653,6 +660,7 @@ async function inspect(
   let permissionModes: string[] = [];
   let imageInput = false;
   let efforts: ClaudeStatus['efforts'] = [];
+  let helpDefault: string | undefined;
   let browserFlag = false;
   let browserExtension = false;
   const browser = (state: ClaudeStatus['status']): ClaudeStatus['browser'] =>
@@ -682,7 +690,20 @@ async function inspect(
     version,
     detail,
     models:
-      state === 'ready' ? [{ id: 'default', label: 'Provider default' }] : [],
+      state === 'ready'
+        ? [
+            {
+              id: 'default',
+              label: 'Provider default',
+              ...(helpDefault
+                ? {
+                    defaultEffort: helpDefault,
+                    defaultEffortSource: 'reported',
+                  }
+                : {}),
+            },
+          ]
+        : [],
     effort:
       state === 'ready' && efforts.length
         ? { status: 'per-model' }
@@ -745,7 +766,13 @@ async function inspect(
       null;
     permissionModes = permissionChoices(help.stdout);
     imageInput = acceptsStreamInput(help.stdout);
-    efforts = effortChoices(help.stdout);
+    const effortFlag = effortHelp(help.stdout);
+    efforts = effortChoices(effortFlag);
+    const defaultText =
+      /\bdefault(?:\s+(?:effort|level))?\s*(?::|=|\bis\b)\s*["']?([a-z][a-z0-9_-]*)/i
+        .exec(effortFlag)?.[1]
+        ?.toLowerCase();
+    helpDefault = efforts.find(option => option.id === defaultText)?.id;
     browserFlag = /(?:^|\s)--chrome(?:\s|$)/.test(help.stdout);
     const missing = requiredFlags.filter(flag => !help.stdout.includes(flag));
     if (help.code !== 0 || missing.length > 0 || !version) {
@@ -1221,8 +1248,16 @@ async function inspectClaudeMetadata(options: {
   request?: 'get_settings';
   signal?: AbortSignal;
   environment?: Readonly<Record<string, string>>;
-}): Promise<{ data: RecordValue | null; detail: string | null }> {
-  type Report = { data: RecordValue | null; detail: string | null };
+}): Promise<{
+  data: RecordValue | null;
+  detail: string | null;
+  sessionInit?: RecordValue;
+}> {
+  type Report = {
+    data: RecordValue | null;
+    detail: string | null;
+    sessionInit?: RecordValue;
+  };
   const unavailable = (detail: string): Report => ({
     data: null,
     detail,
@@ -1259,6 +1294,7 @@ async function inspectClaudeMetadata(options: {
   let detach: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: (() => void) | undefined;
+  let sessionInit: RecordValue | undefined;
   try {
     const answer = new Promise<Report>(resolve => {
       const finish = (report: Report) => {
@@ -1270,6 +1306,11 @@ async function inspectClaudeMetadata(options: {
         4 * maxLineBytes,
         value => {
           const frame = object(value);
+          if (frame?.type === 'system' && frame.subtype === 'init')
+            sessionInit = {
+              model: frame.model,
+              effort: frame.effort ?? frame.effortLevel,
+            };
           if (frame?.type === 'control_request')
             return finish(
               unavailable(
@@ -1289,6 +1330,7 @@ async function inspectClaudeMetadata(options: {
                     ? object(object(response.response)?.applied)
                     : object(response.response),
                   detail: null,
+                  ...(sessionInit ? { sessionInit } : {}),
                 }
               : unavailable(
                   'This Claude Code version did not report its metadata. Update the CLI.',
@@ -1353,7 +1395,7 @@ export async function inspectClaudeModels(
     signal,
     environment,
   };
-  const [{ data }, { data: applied }] = await Promise.all([
+  const [{ data, sessionInit }, { data: applied }] = await Promise.all([
     inspectClaudeMetadata(probe),
     inspectClaudeMetadata({ ...probe, request: 'get_settings' }),
   ]);
@@ -1374,8 +1416,14 @@ export async function inspectClaudeModels(
       )
         ? entry.supportedEffortLevels
         : undefined;
+      const id = alias ?? fullId;
+      if (!id) continue;
+      const modelId = fullId ?? id;
       const effortOptions =
-        entry.supportsEffort === false
+        entry.supportsEffort === false ||
+        (entry.supportsEffort !== true &&
+          !levelIds &&
+          claudeEffortDocumentedUnsupported(modelId))
           ? []
           : status.efforts.filter(
               option => !levelIds || levelIds.includes(option.id),
@@ -1383,15 +1431,18 @@ export async function inspectClaudeModels(
       const label = entry.displayName.trim().slice(0, 200);
       const defaultEffort = effortOptions.find(
         option =>
-          option.id === (entry.defaultEffort ?? entry.defaultReasoningEffort),
+          option.id ===
+          (entry.defaultEffort ??
+            entry.defaultReasoningEffort ??
+            entry.currentEffort),
       )?.id;
-      const id = alias ?? fullId;
-      if (!id) continue;
-      const model = {
+      const model: Model = {
         id,
         label,
         effortOptions,
-        ...(defaultEffort ? { defaultEffort } : {}),
+        ...(defaultEffort
+          ? { defaultEffort, defaultEffortSource: 'reported' }
+          : {}),
       };
       if (id === 'default') {
         defaultEntry = model;
@@ -1411,7 +1462,11 @@ export async function inspectClaudeModels(
   const choices = [...models.values()];
   const appliedModel = claudeModelSchema.safeParse(applied?.model).data;
   const defaultId = claudeModelSchema.safeParse(
-    appliedModel ?? reportedDefault ?? data.defaultModel ?? data.currentModel,
+    appliedModel ??
+      sessionInit?.model ??
+      data.currentModel ??
+      reportedDefault ??
+      data.defaultModel,
   ).data;
   if (
     !choices.length &&
@@ -1428,17 +1483,39 @@ export async function inspectClaudeModels(
     defaultModel = { id: defaultId, label: defaultId };
     choices.push(defaultModel);
   }
-  const readEffort = (model: Model, value: RecordValue | null) => {
+  const setReportedEffort = (model: Model, value: unknown) => {
+    const effort = model.effortOptions?.find(option => option.id === value)?.id;
+    if (effort) {
+      model.defaultEffort = effort;
+      model.defaultEffortSource = 'reported';
+    }
+  };
+  const readEffort = (model: Model, value: RecordValue | null | undefined) => {
     if (
       typeof value?.model !== 'string' ||
       !providerModelMatches(model, value.model)
     )
       return;
-    const effort = model.effortOptions?.find(
-      option => option.id === value.effort,
-    )?.id;
-    if (effort) model.defaultEffort = effort;
+    setReportedEffort(model, value.effort);
   };
+  const matchingDefault =
+    !reportedDefault ||
+    (defaultModel && providerModelMatches(defaultModel, reportedDefault));
+  if (defaultModel) {
+    if (matchingDefault && !defaultModel.effortOptions)
+      defaultModel.effortOptions = defaultEntry?.effortOptions;
+    if (matchingDefault && !defaultModel.defaultEffort)
+      setReportedEffort(defaultModel, defaultEntry?.defaultEffort);
+    readEffort(defaultModel, {
+      model: data.currentModel ?? data.model ?? reportedDefault,
+      effort:
+        data.currentEffort ??
+        data.effort ??
+        data.effortLevel ??
+        data.defaultEffort,
+    });
+    readEffort(defaultModel, sessionInit);
+  }
   if (appliedModel && defaultModel) {
     readEffort(defaultModel, applied);
     const others = choices.filter(
@@ -1456,9 +1533,20 @@ export async function inspectClaudeModels(
         }),
       );
   }
-  const matchingDefault =
-    !reportedDefault ||
-    (defaultModel && providerModelMatches(defaultModel, reportedDefault));
+  const helpDefault = status.models.find(
+    model => model.id === 'default',
+  )?.defaultEffort;
+  for (const model of choices) {
+    if (model.defaultEffort) continue;
+    setReportedEffort(model, helpDefault);
+    if (model.defaultEffort) continue;
+    const fullId =
+      model.aliases?.find(alias => alias.startsWith('claude-')) ?? model.id;
+    Object.assign(
+      model,
+      fallbackClaudeEffort(status.version, fullId, model.effortOptions ?? []),
+    );
+  }
   const effortOptions =
     defaultModel?.effortOptions ??
     (matchingDefault ? defaultEntry?.effortOptions : undefined) ??
@@ -1473,7 +1561,12 @@ export async function inspectClaudeModels(
     id: 'default',
     label: defaultModel?.label ?? 'Provider default',
     effortOptions,
-    ...(defaultEffort ? { defaultEffort } : {}),
+    ...(defaultEffort
+      ? {
+          defaultEffort,
+          defaultEffortSource: defaultModel?.defaultEffortSource ?? 'reported',
+        }
+      : {}),
   };
   return {
     ...status,

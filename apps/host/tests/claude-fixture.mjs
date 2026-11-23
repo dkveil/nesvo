@@ -79,6 +79,11 @@ const PROMPTS_HELP = [
 const EFFORT_HELP = [
   '  --effort <level>                      Effort level for the current session',
   `                                        (${EFFORTS.join(', ')})`,
+  ...(process.env.NESVO_FIXTURE_HELP_EFFORT
+    ? [
+        `                                        (default: ${process.env.NESVO_FIXTURE_HELP_EFFORT})`,
+      ]
+    : []),
 ].join('\n');
 const INPUT_HELP = [
   '--input-format <format>  Input format (only works with --print)',
@@ -190,9 +195,7 @@ const runEnvironment = () => ({
 
 if (args.length === 1 && args[0] === '--version') {
   console.log(
-    process.env.NESVO_FIXTURE_PLAN_GRANTS
-      ? '2.1.328 (Claude Code fixture)'
-      : '2.1.0 (Claude Code fixture)',
+    `${process.env.NESVO_FIXTURE_VERSION ?? (process.env.NESVO_FIXTURE_PLAN_GRANTS ? '2.1.328' : '2.1.0')} (Claude Code fixture)`,
   );
 } else if (args.length === 1 && args[0] === '--help') {
   console.log(
@@ -296,6 +299,8 @@ if (args.length === 1 && args[0] === '--version') {
   for (const flag of args.filter(arg => arg.startsWith('--')))
     assert.ok(flags.includes(flag), `Unexpected command argument: ${flag}`);
   const projectCommands = [];
+  const opusId =
+    process.env.NESVO_FIXTURE_CATALOG_OPUS ?? 'claude-fixture-opus';
   if (settingSources.includes('project')) {
     const { readdirSync } = await import('node:fs');
     const folder = join(process.cwd(), '.claude', 'commands');
@@ -322,14 +327,16 @@ if (args.length === 1 && args[0] === '--version') {
         ? args[args.indexOf('--model') + 1]
         : 'opus';
       const applied = {
-        opus: { model: 'claude-fixture-opus', effort: 'medium' },
+        opus: { model: opusId, effort: 'medium' },
         sonnet: { model: 'sonnet', effort: 'high' },
         haiku: { model: 'claude-fixture-haiku', effort: 'low' },
       }[model];
       emit({
         type: 'control_response',
         response:
-          process.env.NESVO_FIXTURE_NO_MODEL_REPORT || !applied
+          process.env.NESVO_FIXTURE_NO_MODEL_REPORT ||
+          process.env.NESVO_FIXTURE_CATALOG_OPUS ||
+          !applied
             ? {
                 subtype: 'error',
                 request_id: frame.request_id,
@@ -355,14 +362,16 @@ if (args.length === 1 && args[0] === '--version') {
             models: [
               {
                 value: 'default',
-                resolvedModel: 'claude-fixture-opus',
+                resolvedModel: opusId,
                 displayName: 'Default (recommended)',
               },
               {
                 value: 'opus',
-                resolvedModel: 'claude-fixture-opus',
+                resolvedModel: opusId,
                 displayName: 'Opus',
-                defaultEffort: 'low',
+                ...(!process.env.NESVO_FIXTURE_CATALOG_OPUS && {
+                  defaultEffort: 'low',
+                }),
               },
               { value: 'sonnet', displayName: 'Sonnet' },
               { value: 'claude-fixture-haiku', displayName: 'Haiku 5.5' },
@@ -373,6 +382,14 @@ if (args.length === 1 && args[0] === '--version') {
                 supportsEffort: true,
                 supportedEffortLevels: ['low'],
               },
+              ...(process.env.NESVO_FIXTURE_CATALOG_OPUS
+                ? [
+                    {
+                      value: 'claude-haiku-4-5-20251001',
+                      displayName: 'Haiku 4.5',
+                    },
+                  ]
+                : []),
             ],
           }),
         },

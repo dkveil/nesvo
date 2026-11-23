@@ -746,6 +746,9 @@ export const claudeStatusSchema = z.strictObject({
       aliases: z.array(claudeModelSchema).max(200).optional(),
       effortOptions: z.array(reasoningEffortOptionSchema).max(16).optional(),
       defaultEffort: reasoningEffortSchema.optional(),
+      defaultEffortSource: z
+        .enum(['reported', 'documented', 'assumed'])
+        .optional(),
     }),
   ),
   effort: effortSupportSchema.default({

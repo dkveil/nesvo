@@ -1,16 +1,11 @@
 import { Check } from 'lucide-react';
 import type { Provider, ProviderState } from '@/entities/session';
-import { effortLabel } from '@/entities/session';
 import { Badge } from '@/shared/ui/badge';
 import { ListRow } from '@/shared/ui/list-row';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { claudeEfforts, modelEfforts } from './reasoning-effort';
-import {
-  defaultModelEffort,
-  providerOptions,
-  selectedOption,
-} from './provider-options';
+import { providerEffortOptions, selectedOption } from './provider-options';
 
 type Props = {
   provider: Provider;
@@ -42,16 +37,7 @@ export function ReasoningColumn({
         ? claudeEfforts(state, model)
         : (modelEfforts(state, model)?.options ?? [])
       : [];
-  const efforts = levels.length
-    ? providerOptions(
-        levels.map(option => ({
-          id: option.id,
-          label: effortLabel(option.id),
-        })),
-        '',
-        defaultModelEffort(state.status, model),
-      )
-    : [];
+  const efforts = providerEffortOptions(state.status, model, levels);
   const selection = selectedOption(efforts, selected);
   const notice = sessionOnly
     ? claudeSessionOnly
@@ -86,12 +72,21 @@ export function ReasoningColumn({
           {efforts.map(option => {
             const id = option.resolvedId ?? option.id;
             const isSelected = option === selection;
+            const label =
+              levels.find(level => level.id === id)?.description ||
+              option.label;
             return (
               <Hint
                 key={option.id || 'default'}
                 label={
-                  levels.find(level => level.id === id)?.description ||
-                  (option.id ? option.label : 'Use the provider default effort')
+                  option.assumed ? (
+                    <span>
+                      {label}{' '}
+                      <span className="text-muted-foreground">(assumed)</span>
+                    </span>
+                  ) : (
+                    label
+                  )
                 }
                 side="right"
               >
