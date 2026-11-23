@@ -10,11 +10,12 @@ export const reasoningEffortOptionSchema = z.strictObject({
 export const modelEffortsSchema = z
   .strictObject({
     options: z.array(reasoningEffortOptionSchema).min(1).max(16),
-    defaultEffort: reasoningEffortSchema,
+    defaultEffort: reasoningEffortSchema.optional(),
   })
   .refine(
     value =>
-      value.options.some(option => option.id === value.defaultEffort) &&
+      (value.defaultEffort === undefined ||
+        value.options.some(option => option.id === value.defaultEffort)) &&
       new Set(value.options.map(option => option.id)).size ===
         value.options.length,
     'The default reasoning effort must be one of the unique options',

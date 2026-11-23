@@ -396,12 +396,6 @@ export const createSessionSchema = z
         code: 'custom',
         message: `Unsupported ${value.provider} model or mode`,
       });
-    if (value.effort && value.provider === 'Codex' && value.model === 'default')
-      context.addIssue({
-        code: 'custom',
-        path: ['effort'],
-        message: 'Choose a specific Codex model to set a reasoning effort',
-      });
   });
 export const sendMessageSchema = z.strictObject({
   sessionId: z.uuid(),
@@ -744,11 +738,13 @@ export const claudeStatusSchema = z.strictObject({
   version: z.string().nullable(),
   detail: z.string().nullable(),
   modelsCheckedAt: z.iso.datetime().nullable().optional(),
+  defaultModel: modelSchema.optional(),
   models: z.array(
     z.strictObject({
       id: claudeModelSchema,
       label: z.string(),
       effortOptions: z.array(reasoningEffortOptionSchema).max(16).optional(),
+      defaultEffort: reasoningEffortSchema.optional(),
     }),
   ),
   effort: effortSupportSchema.default({
@@ -831,7 +827,6 @@ export function providerModelEffortOptions(
     const entry = status.models.find(item => item.id === model);
     return entry ? (entry.effortOptions ?? status.efforts) : null;
   }
-  if (model === 'default') return [];
   const entry = status.models.find(item => item.id === model);
   return entry ? (entry.efforts?.options ?? []) : null;
 }

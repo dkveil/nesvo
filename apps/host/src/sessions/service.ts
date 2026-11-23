@@ -330,11 +330,6 @@ function resolveTurnSelection(
       'invalid-request',
       `This Claude Code version does not offer the ${input.effort} effort. Update the CLI or choose another effort.`,
     );
-  if (effort && session.provider === 'Codex' && model === 'default')
-    throw new SessionError(
-      'invalid-request',
-      'Choose a specific Codex model to set a reasoning effort.',
-    );
   return { model, effort, mode };
 }
 

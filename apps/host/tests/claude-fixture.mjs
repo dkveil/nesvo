@@ -327,8 +327,17 @@ if (args.length === 1 && args[0] === '--version') {
           commands: [...FIXTURE_COMMANDS, ...projectCommands],
           ...(!process.env.NESVO_FIXTURE_NO_MODEL_REPORT && {
             models: [
-              { value: 'default', displayName: 'Claude Code default' },
-              { value: 'opus', displayName: 'Opus' },
+              {
+                value: 'default',
+                resolvedModel: 'claude-fixture-opus',
+                displayName: 'Default (recommended)',
+              },
+              {
+                value: 'opus',
+                resolvedModel: 'claude-fixture-opus',
+                displayName: 'Opus',
+                defaultEffort: 'medium',
+              },
               { value: 'sonnet', displayName: 'Sonnet' },
               {
                 value: 'haiku',

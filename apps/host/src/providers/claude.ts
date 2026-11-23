@@ -681,9 +681,7 @@ async function inspect(
     version,
     detail,
     models:
-      state === 'ready'
-        ? [{ id: 'default', label: 'Claude Code default' }]
-        : [],
+      state === 'ready' ? [{ id: 'default', label: 'Provider default' }] : [],
     effort:
       state === 'ready' && efforts.length
         ? { status: 'per-model' }
@@ -1348,6 +1346,8 @@ export async function inspectClaudeModels(
     environment,
   });
   const models = new Map<string, ClaudeStatus['models'][number]>();
+  const aliases = new Map<string, string>();
+  let reportedDefault: string | undefined;
   if (Array.isArray(data?.models) && data.models.length <= 200) {
     for (const value of data.models) {
       const entry = object(value);
@@ -1367,25 +1367,58 @@ export async function inspectClaudeModels(
               option => !levelIds || levelIds.includes(option.id),
             );
       const label = entry.displayName.trim().slice(0, 200);
-      if (alias.success)
-        models.set(alias.data, { id: alias.data, label, effortOptions });
+      const defaultEffort = effortOptions.find(
+        option =>
+          option.id === (entry.defaultEffort ?? entry.defaultReasoningEffort),
+      )?.id;
+      const efforts = {
+        effortOptions,
+        ...(defaultEffort ? { defaultEffort } : {}),
+      };
+      if (alias.success) {
+        models.set(alias.data, { id: alias.data, label, ...efforts });
+        if (fullId.success && alias.data === 'default')
+          reportedDefault = fullId.data;
+        else if (fullId.success && alias.data !== fullId.data)
+          aliases.set(fullId.data, alias.data);
+      }
       if (fullId.success && !models.has(fullId.data))
         models.set(fullId.data, {
           id: fullId.data,
           label: fullId.data,
-          effortOptions,
+          ...efforts,
         });
     }
   }
-  if (!models.size) return { ...status, modelsCheckedAt: null };
-  if (!models.has('default'))
-    models.set('default', {
-      id: 'default',
-      label: 'Claude Code default',
-      effortOptions: [],
-    });
+  const nativeDefault = claudeModelSchema.safeParse(
+    reportedDefault ?? data?.defaultModel ?? data?.currentModel,
+  );
+  const defaultId =
+    nativeDefault.success && nativeDefault.data !== 'default'
+      ? (aliases.get(nativeDefault.data) ?? nativeDefault.data)
+      : undefined;
+  if (!models.size && !defaultId) return { ...status, modelsCheckedAt: null };
+  const defaultModel: ClaudeStatus['models'][number] | undefined = defaultId
+    ? (models.get(defaultId) ?? { id: defaultId, label: defaultId })
+    : undefined;
+  if (defaultModel) models.set(defaultModel.id, defaultModel);
+  const defaultEntry = models.get('default');
+  const effortOptions =
+    defaultEntry?.effortOptions ?? defaultModel?.effortOptions ?? [];
+  const defaultEffort = effortOptions.find(
+    option =>
+      option.id ===
+      (defaultEntry?.defaultEffort ?? defaultModel?.defaultEffort),
+  )?.id;
+  models.set('default', {
+    id: 'default',
+    label: defaultModel?.label ?? 'Provider default',
+    effortOptions,
+    ...(defaultEffort ? { defaultEffort } : {}),
+  });
   return {
     ...status,
+    ...(defaultModel ? { defaultModel: defaultModel.id } : {}),
     models: [...models.values()].sort(
       (a, b) => Number(b.id === 'default') - Number(a.id === 'default'),
     ),

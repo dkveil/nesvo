@@ -7722,7 +7722,11 @@ test(
     assert.deepEqual(codexStatus.status.effort, { status: 'per-model' });
     const codexModel = id =>
       codexStatus.status.models.find(model => model.id === id);
-    assert.equal(codexModel('default').efforts, null);
+    assert.equal(codexStatus.status.defaultModel, 'fixture-codex');
+    assert.deepEqual(
+      codexModel('default').efforts,
+      codexModel('fixture-codex').efforts,
+    );
     assert.deepEqual(codexModel('fixture-codex').efforts, {
       options: [
         { id: 'low', description: 'Fixture low effort' },
@@ -7732,7 +7736,6 @@ test(
       defaultEffort: 'medium',
     });
     for (const input of [
-      { ...create(''), provider: 'Codex', model: 'default', effort: 'high' },
       { ...create(''), provider: 'Codex', model: 'fixture-codex', effort: '' },
       {
         ...create(''),
@@ -7782,18 +7785,19 @@ test(
     const effortSession = await finalHost.request('create-session', {
       ...create(''),
       provider: 'Codex',
-      model: 'fixture-codex',
+      model: 'default',
       mode: 'read-only',
       effort: 'high',
     });
     assert.equal(effortSession.session.effort, 'high');
+    assert.equal(effortSession.session.model, 'default');
     const sessionsBeforeUnsupportedEffort = (
       await finalHost.request('list-sessions')
     ).sessions.length;
     const unsupportedEffort = await finalHost.request('create-session', {
       ...create(''),
       provider: 'Codex',
-      model: 'fixture-codex',
+      model: 'default',
       effort: 'max',
     });
     assert.equal(unsupportedEffort.code, 'invalid-request');
@@ -38152,6 +38156,12 @@ test(
     assert.equal(codex.type, 'codex-status');
     assert.ok(claude.status.modelsCheckedAt);
     assert.ok(codex.status.modelsCheckedAt);
+    assert.equal(claude.status.defaultModel, 'opus');
+    assert.equal(
+      claude.status.models.find(model => model.id === 'default').defaultEffort,
+      'medium',
+    );
+    assert.equal(codex.status.defaultModel, 'fixture-codex');
     assert.deepEqual(
       claude.status.models
         .find(model => model.id === 'claude-fixture-haiku')
@@ -38167,6 +38177,27 @@ test(
       (await host.request('codex-status')).status.modelsCheckedAt,
       codex.status.modelsCheckedAt,
     );
+    const defaultModelSession = await host.request('create-session', {
+      provider: 'Codex',
+      model: 'default',
+      mode: 'read-only',
+      directory: project,
+      title: 'Provider defaults',
+    });
+    assert.equal(defaultModelSession.type, 'session');
+    assert.equal(defaultModelSession.session.model, 'default');
+    assert.equal(defaultModelSession.session.effort, null);
+    const defaultModelWithEffort = await host.request('create-session', {
+      provider: 'Codex',
+      model: 'default',
+      effort: 'high',
+      mode: 'read-only',
+      directory: project,
+      title: 'Explicit effort',
+    });
+    assert.equal(defaultModelWithEffort.type, 'session');
+    assert.equal(defaultModelWithEffort.session.model, 'default');
+    assert.equal(defaultModelWithEffort.session.effort, 'high');
     const refusedModel = await save({ provider: 'Codex', model: 'withdrawn' });
     assert.equal(refusedModel.type, 'workflow-definition-refused');
     assert.match(

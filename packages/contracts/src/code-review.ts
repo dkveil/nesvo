@@ -94,17 +94,11 @@ const enforceProfileProvider = (
       path: ['model'],
       message: 'Unsupported Claude Code model',
     });
-  if (
-    value.effort &&
-    (value.provider === 'Claude Code' || value.model === 'default')
-  )
+  if (value.effort && value.provider === 'Claude Code')
     context.addIssue({
       code: 'custom',
       path: ['effort'],
-      message:
-        value.provider === 'Claude Code'
-          ? 'Claude Code reviews do not accept a reasoning effort'
-          : 'Choose a specific Codex model to set a reasoning effort',
+      message: 'Claude Code reviews do not accept a reasoning effort',
     });
 };
 

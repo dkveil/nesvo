@@ -71,12 +71,6 @@ export const startWorkflowTaskSchema = z
         path: ['model'],
         message: `Unsupported ${value.provider} model or mode`,
       });
-    if (value.effort && value.provider === 'Codex' && value.model === 'default')
-      context.addIssue({
-        code: 'custom',
-        path: ['effort'],
-        message: 'Choose a specific Codex model to set a reasoning effort',
-      });
     if (
       value.gateProvider === 'Claude Code' &&
       !claudeModelSchema.safeParse(value.gateModel).success

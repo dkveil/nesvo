@@ -614,7 +614,7 @@ function modelEfforts(model: RecordValue): ModelEfforts | null {
             : '',
       };
     }),
-    defaultEffort: model.defaultReasoningEffort,
+    defaultEffort: model.defaultReasoningEffort ?? undefined,
   });
   if (!parsed.success)
     throw new Error('Codex returned invalid reasoning effort metadata.');
@@ -623,7 +623,9 @@ function modelEfforts(model: RecordValue): ModelEfforts | null {
 
 async function readAccountAndModels(
   peer: RpcPeer,
-): Promise<Pick<CodexStatus, 'status' | 'detail' | 'models' | 'effort'>> {
+): Promise<
+  Pick<CodexStatus, 'status' | 'detail' | 'models' | 'effort' | 'defaultModel'>
+> {
   const auth = await peer.request('account/read', { refreshToken: false });
   const account = object(auth.account);
   if (auth.account === null)
@@ -641,11 +643,16 @@ async function readAccountAndModels(
   const models = new Map<string, CodexStatus['models'][number]>([
     [
       'default',
-      { id: 'default', label: 'Codex default', efforts: null, images: false },
+      {
+        id: 'default',
+        label: 'Provider default',
+        efforts: null,
+        images: false,
+      },
     ],
   ]);
   let cursor: string | null = null;
-  let defaultImages: boolean | null = null;
+  const defaults = new Set<string>();
   const cursors = new Set<string>();
   for (let page = 0; page < 20; page++) {
     const result = await peer.request('model/list', {
@@ -665,8 +672,8 @@ async function readAccountAndModels(
         typeof model.displayName !== 'string'
       )
         throw new Error('Codex returned an invalid model entry.');
-      if (model.isDefault === true) defaultImages = acceptsImages(model);
-      if (model.hidden !== true)
+      if (model.isDefault === true) defaults.add(model.model);
+      if (model.hidden !== true || model.isDefault === true)
         models.set(model.model, {
           id: model.model,
           label: model.displayName.slice(0, 200),
@@ -675,15 +682,16 @@ async function readAccountAndModels(
         });
     }
     if (result.nextCursor === null) {
-      models.set('default', {
-        ...models.get('default')!,
-        images: defaultImages ?? false,
-      });
+      const defaultId = defaults.size === 1 ? [...defaults][0] : undefined;
+      const defaultModel = defaultId ? models.get(defaultId) : undefined;
+      if (defaultModel)
+        models.set('default', { ...defaultModel, id: 'default' });
       return {
         status: 'ready',
         detail: null,
         models: [...models.values()],
         effort: codexEffortSupport,
+        ...(defaultModel ? { defaultModel: defaultModel.id } : {}),
       };
     }
     if (
@@ -2493,9 +2501,17 @@ export function startCodex(options: CodexRunOptions): {
       const status = await readAccountAndModels(peer);
       if (status.status !== 'ready')
         throw new Error(status.detail ?? 'Codex is unavailable.');
-      if (!status.models.some(model => model.id === options.model))
+      const entry = status.models.find(model => model.id === options.model);
+      if (!entry)
         throw new Error(
           'Unsupported Codex model. Refresh the available model list.',
+        );
+      if (
+        options.effort &&
+        !entry.efforts?.options.some(option => option.id === options.effort)
+      )
+        throw new Error(
+          'Codex no longer reports the selected reasoning effort. Refresh the available model list.',
         );
       const configured = await codexServerDefinitions(peer, options.directory);
       const readOnly = options.mode === 'read-only';
