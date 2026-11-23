@@ -1766,11 +1766,9 @@ export const serveHost = ({
               read: () => gateRuleService.execute({ action: 'read' }),
               run: input => gateRuleService.execute(input),
               risk: input =>
-                input.action === 'autonomy-set' ||
-                input.action === 'autonomy-override' ||
-                input.action === 'trust-save'
-                  ? 'authority'
-                  : 'review',
+                input.action === 'trust-ask' || input.action === 'retry'
+                  ? 'review'
+                  : 'authority',
             },
             'provider-profiles': {
               label: 'Provider accounts',
