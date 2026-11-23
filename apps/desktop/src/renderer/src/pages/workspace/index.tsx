@@ -6993,6 +6993,10 @@ ${text}`
                     session =>
                       session.hostId === settingsHostId && !session.archivedAt,
                   )}
+                  sessions={store.sessions.filter(
+                    session =>
+                      session.hostId === settingsHostId && !session.archivedAt,
+                  )}
                 />
               </div>
             ) : page === 'workflows' ? (

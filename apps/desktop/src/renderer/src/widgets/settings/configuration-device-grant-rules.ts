@@ -25,6 +25,8 @@ export const configurationAreaLabels: Record<ConfigurationArea, string> = {
   'session-groups': 'Session groups',
   budgets: 'Budgets',
   automations: 'Automations',
+  watchers: 'Session message watchers',
+  'external-wake': 'Autonomous wake',
   authority: 'Permissions',
   'launch-policy': 'Workflow launches',
   'setup-profile': 'Setup profile',
@@ -80,8 +82,14 @@ export const grantGroups: {
   },
   {
     title: 'Authority and decisions',
-    hint: 'Permission modes, Full access, workflow launches and answers to pending decisions.',
-    areas: ['authority', 'launch-policy', 'decisions'],
+    hint: 'Permission modes, Full access, workflow launches, watchers, autonomous wake and answers to pending decisions.',
+    areas: [
+      'authority',
+      'launch-policy',
+      'watchers',
+      'external-wake',
+      'decisions',
+    ],
   },
 ];
 

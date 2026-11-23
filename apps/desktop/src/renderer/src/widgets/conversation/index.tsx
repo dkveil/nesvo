@@ -1315,7 +1315,8 @@ export function Conversation({
                         message={message}
                         provider={session.provider}
                         actor={
-                          message.origin === 'coordinator-wake'
+                          message.origin === 'coordinator-wake' ||
+                          message.origin === 'external-wake'
                             ? 'Nesvo'
                             : message.steering
                               ? message.steering.senderSessionId
@@ -1323,7 +1324,11 @@ export function Conversation({
                                 : 'You'
                               : undefined
                         }
-                        displayBody={wakeSnippet}
+                        displayBody={
+                          message.origin === 'external-wake'
+                            ? 'Woke for external events. Their text was passed to the provider as data.'
+                            : wakeSnippet
+                        }
                         live={live}
                         deferred={
                           !live &&
