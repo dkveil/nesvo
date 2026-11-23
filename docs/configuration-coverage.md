@@ -1,0 +1,83 @@
+# Configuration coverage
+
+D99 requires every owner-facing setting and configuration object to be reachable from the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. This page is the reference. A new setting is complete only when it is listed here with its area and covered by both clients.
+
+`nesvo config coverage --json` prints the areas the change service registers and the commands that serve them. The host test `apps/host/tests/configuration-grants.test.mjs` fails when a registered area has no entry in that list, when an MCP tool named there is missing from `tools/list`, or when a CLI command named there is missing from `nesvo --help`.
+
+How to read the table:
+
+- **Owner** is where the value lives. Local profile values belong to the Local desktop. Host values belong to the selected computer.
+- **CLI** means `nesvo config list|get` for reading and `nesvo config propose|apply|undo` for changing. **MCP** means `config_list`, `config_get`, `config_propose`, `config_apply` and `config_undo`.
+- **Area** is the grant area and the target. Targets are written as `area/key`, `area/<id>` or `area/<subject>/<id>`.
+- Every change records a receipt and a history entry with its source device. Changes in the `operations` area name the inverse action instead of offering Undo.
+
+## Settings that exist today
+
+| Setting                                                   | Owner         | Desktop                 | CLI read | CLI write                | MCP read | MCP write                | Area                                                  |
+| --------------------------------------------------------- | ------------- | ----------------------- | -------- | ------------------------ | -------- | ------------------------ | ----------------------------------------------------- |
+| Color scheme                                              | Local profile | Appearance              | Yes      | Yes                      | Yes      | Yes                      | `appearance/color-scheme` (direct)                    |
+| Interface size                                            | Local profile | Appearance              | Yes      | Yes                      | Yes      | Yes                      | `appearance/interface-size` (direct)                  |
+| Notifications                                             | Local profile | Notifications           | Yes      | Yes                      | Yes      | Yes                      | `settings/notifications` (direct)                     |
+| Keep running in the background                            | Local profile | General                 | Yes      | Yes                      | Yes      | Yes                      | `settings/keep-running`                               |
+| Automatic update downloads                                | Local profile | About                   | Yes      | Yes                      | Yes      | Yes                      | `settings/automatic-updates`                          |
+| New-session defaults                                      | Local profile | Defaults                | Yes      | Yes                      | Yes      | Yes                      | `defaults/new-session`                                |
+| Default session folder                                    | Host          | Defaults                | Yes      | Yes                      | Yes      | Yes                      | `defaults/folder`                                     |
+| Inbox routing                                             | Host          | Inbox rules             | Yes      | Yes                      | Yes      | Yes                      | `settings/inbox-routing`                              |
+| Inbox rules                                               | Host files    | Inbox rules             | Yes      | Yes                      | Yes      | Yes                      | `inbox-rules/<name>`                                  |
+| Workflow learning                                         | Host          | Workflows               | Yes      | Yes                      | Yes      | Yes                      | `settings/workflow-learning`                          |
+| Workflow definitions                                      | Host files    | Workflows               | Yes      | Yes                      | Yes      | Yes                      | `workflows/<name>`                                    |
+| Workflow steps                                            | Host files    | Workflows               | Yes      | Yes                      | Yes      | Yes                      | `steps/<name>`                                        |
+| Gate rules                                                | Host files    | Workflows               | Yes      | Yes                      | Yes      | Yes                      | `gate-rules/<id>`                                     |
+| Gate autonomy levels, trust records, decision memory      | Host          | Workflows drawer        | Yes      | Yes                      | Yes      | Yes                      | `operations/gate-autonomy`                            |
+| Lessons                                                   | Host files    | Lessons                 | Yes      | Yes                      | Yes      | Yes                      | `lessons/<id>`                                        |
+| Lesson proposal settings                                  | Host          | Lessons                 | Yes      | Yes                      | Yes      | Yes                      | `computer/lesson-settings`                            |
+| Transcript retention                                      | Host          | Data                    | Yes      | Yes                      | Yes      | Yes                      | `computer/transcript-retention`                       |
+| Coordinator wake on the computer                          | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `computer/coordinator-wake`                           |
+| Allow Full access mode switch                             | Host          | Permissions             | Yes      | Yes                      | Yes      | Yes                      | `authority/full-access-switch/<computer>`             |
+| Session permission mode, including Full access            | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `authority/session-mode/<session>`                    |
+| Claude allow rule from a pending operation                | Host          | Approval row            | Yes      | Yes                      | Yes      | Yes                      | `authority/claude-allow-rule/<request>`               |
+| Saved Claude allow rules                                  | Host          | Permissions             | Yes      | Remove                   | Yes      | Remove                   | `operations/claude-allow-rules`                       |
+| Session title, pin and archive                            | Host          | Sidebar                 | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/title\|pinned\|archived`  |
+| Session model and effort                                  | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/selection`                |
+| Session workflow assignment                               | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/workflow`                 |
+| Session coordinator wake                                  | Host          | Session header          | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/wake`                     |
+| Session groups and their new-session defaults             | Host          | Sidebar                 | Yes      | Yes                      | Yes      | Yes                      | `session-groups/<id>`                                 |
+| Cost budgets                                              | Host          | Costs                   | Yes      | Yes                      | Yes      | Yes                      | `budgets/<id>`                                        |
+| Automations                                               | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automations/<id>`                                    |
+| Repository trust                                          | Host          | Repositories            | Yes      | Yes                      | Yes      | Yes                      | `operations/repository-trust`                         |
+| Tracked repositories                                      | Host          | Repositories            | Yes      | Yes                      | Yes      | Yes                      | `operations/tracked-repositories`                     |
+| Worktree recipes                                          | Host          | Worktrees               | Yes      | Yes                      | Yes      | Yes                      | `operations/worktree-recipes`                         |
+| Custom worktree providers                                 | Host          | Worktrees               | Yes      | Yes                      | Yes      | Yes                      | `operations/worktree-providers`                       |
+| Read-only integration grants and hooks                    | Host          | Integrations            | Yes      | Yes                      | Yes      | Yes                      | `operations/integration-grants`                       |
+| Provider usage holds                                      | Host          | Integrations            | Yes      | Yes                      | Yes      | Yes                      | `operations/usage-holds`                              |
+| External session message routes                           | Host          | Integrations            | Yes      | Yes                      | Yes      | Yes                      | `operations/external-session-routes`                  |
+| Code review profiles and conventions                      | Host          | Code review             | Yes      | Yes                      | Yes      | Yes                      | `operations/code-review`                              |
+| Provider accounts                                         | Host          | Account                 | Yes      | Yes                      | Yes      | Yes                      | `operations/provider-profiles`                        |
+| Setup profile selection and held denials                  | Host          | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-profile/<key>`                                 |
+| Setup profile routing, recipes and fragments              | Host files    | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-profile-file/<key>`                            |
+| Setup profile reviews                                     | Host          | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-review/<id>`                                   |
+| Configuration devices and their grants                    | Host          | Devices                 | Operator | Operator                 | No       | No                       | `nesvo config device` on that computer                |
+| Adding an SSH computer                                    | Desktop       | Computers               | Yes      | Propose                  | Yes      | Propose                  | `authority/computers/<computer>`                      |
+| Phone access and pairing                                  | Desktop       | Phone                   | Yes      | Propose                  | Yes      | Propose                  | `authority/phone-access/<computer>`                   |
+| Pending Inbox items and operation approvals               | Host          | Inbox                   | Yes      | Answer                   | Yes      | Answer                   | `decisions` grant, `nesvo config decisions\|decide`   |
+
+Configuration devices are managed only by the owner: in Settings › Devices or with the local operator commands. A device never manages devices, so a remote device cannot grant itself or another device anything. Adding an SSH computer and Phone access stay with the desktop because the desktop owns the computer list and the phone gateway, and pairing shows a one-time secret. A device can propose both, and the owner completes them in the desktop flow linked from Change history.
+
+## Settings owned by other alpha.5 packages
+
+| Setting                                                                              | Package |
+| ------------------------------------------------------------------------------------ | ------- |
+| Automation permission modes, workspaces, allow rules and Full access                 | A       |
+| Coordinator launch policy for workflows, group size and nesting limits               | B       |
+| Workflow step fields                                                                 | C       |
+| Message watchers, import, the setup profile repository section and `nesvo profile`   | D       |
+| Computer autonomy level Ask, Auto or Full and its `autonomy` commands and tools      | F       |
+
+## Not settings
+
+These pages hold actions or provider state rather than configuration: keyboard shortcuts (fixed), MCP authorization and provider sign-in (owned by the provider CLI), backup, purge and erase in Data, share links in Sharing, update check and install in About, and the components catalog in development builds. Per-session MCP server and hook selection is managed in the provider configuration on master; the host refuses that request, so there is no Nesvo value to cover.
+
+## Open items
+
+- The running apps switch in Settings › General is a renderer preference in browser storage. It is not yet mirrored into the Local profile, so the CLI and MCP cannot change it.
+- Pending decisions cover Inbox items and operation approvals. Workflow gates, worker and delegation approvals and session plans are answered in the desktop.

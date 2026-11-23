@@ -92,6 +92,8 @@
 !/docs/brand.md
 !/docs/design-system.md
 !/docs/web.md
+!/docs/configuration-coverage.md
+!/docs/agent-configuration.md
 !/.github/
 /.github/*
 !/.github/dependabot.yml
