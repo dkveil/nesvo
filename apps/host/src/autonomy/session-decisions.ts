@@ -2,6 +2,7 @@ import type {
   Approval,
   AutonomyRisk,
   AutonomySubject,
+  Review,
   Session,
 } from '@nesvo/contracts';
 import {
@@ -140,4 +141,31 @@ export function sessionDecisions(
     });
   }
   return decisions;
+}
+
+export function reviewDecision(
+  review: Review,
+  subject: AutonomySubject,
+  gated: boolean,
+): PendingDecision[] {
+  if (review.status !== 'pending' || gated) return [];
+  const key = `review/${review.id}/${review.version}`;
+  return [
+    {
+      category: 'result-acceptance',
+      key,
+      summary: `Result version ${review.version} of ${review.title}`,
+      subject,
+      request: {
+        method: 'decide-review',
+        input: {
+          reviewId: review.id,
+          version: review.version,
+          decisionId: decisionId(key),
+          decision: 'accept',
+          feedback: '',
+        },
+      },
+    },
+  ];
 }

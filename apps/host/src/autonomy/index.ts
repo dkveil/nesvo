@@ -20,6 +20,7 @@ import {
   type AutonomyActor,
 } from './service';
 import {
+  reviewDecision,
   sessionDecisions,
   type PendingDecision,
 } from './session-decisions';
@@ -85,6 +86,20 @@ export function installAutonomy(ports: Ports) {
       sessionDecisions(session, subjectOf(session), ports.held(session.id)),
     sessions: ports.sessions,
     scans: {
+      reviews: () =>
+        ids(
+          "SELECT id FROM reviews WHERE json_extract(document, '$.status') = 'pending'",
+        ).flatMap(id => {
+          const review = ports.review(id);
+          const session = review && ports.session(review.sessionId);
+          return review && session
+            ? reviewDecision(
+                review,
+                subjectOf(session),
+                ports.gatePending(review.id, review.version),
+              )
+            : [];
+        }),
       ...ports.scans,
     },
   });
