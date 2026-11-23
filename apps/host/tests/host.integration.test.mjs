@@ -41180,3 +41180,186 @@ test('D100 destructive commands keep asking at Auto and resolve at Full', async 
   assert.equal(approvals().length, 3);
   await autonomy({ action: 'set-level', level: 'ask' });
 });
+
+test('D100 resolution rule orders level, category, scope and risk', async () => {
+  const { autonomyCategories, raisesAutonomy, resolveAutonomy } =
+    await import('../../../packages/contracts/src/computer-autonomy.ts');
+  const sessionId = randomUUID();
+  const automationId = randomUUID();
+  const subject = {
+    project: 'C:\\Work\\Shop',
+    workflow: 'release',
+    automationId,
+    sessionId,
+  };
+  const outcome = (policy, decision) =>
+    resolveAutonomy(policy, { subject, ...decision }).outcome;
+  const followsLevel = autonomyCategories
+    .filter(category => category.policy === 'level')
+    .map(category => category.id);
+  const holds = autonomyCategories
+    .filter(category => category.policy === 'hold')
+    .map(category => category.id);
+  assert.deepEqual(holds, ['limit-hold', 'external-item']);
+  for (const category of followsLevel) {
+    assert.equal(outcome({ level: 'ask', overrides: [] }, { category }), 'ask');
+    assert.equal(
+      outcome({ level: 'auto', overrides: [] }, { category }),
+      'allow',
+    );
+    assert.equal(
+      outcome({ level: 'full', overrides: [] }, { category }),
+      'allow',
+    );
+    for (const risk of ['destructive', 'escalated']) {
+      assert.equal(
+        outcome({ level: 'auto', overrides: [] }, { category, risk }),
+        'ask',
+      );
+      assert.equal(
+        outcome({ level: 'full', overrides: [] }, { category, risk }),
+        'allow',
+      );
+    }
+  }
+  for (const category of holds) {
+    for (const level of ['ask', 'auto', 'full'])
+      assert.equal(outcome({ level, overrides: [] }, { category }), 'ask');
+    assert.equal(
+      outcome(
+        {
+          level: 'full',
+          overrides: [
+            {
+              scope: { kind: 'session', sessionId },
+              category: null,
+              level: 'full',
+            },
+          ],
+        },
+        { category },
+      ),
+      'ask',
+    );
+    assert.equal(
+      outcome(
+        {
+          level: 'ask',
+          overrides: [{ scope: { kind: 'computer' }, category, level: 'auto' }],
+        },
+        { category },
+      ),
+      'allow',
+    );
+  }
+
+  const category = 'operation-approval';
+  const scopes = [
+    { kind: 'computer' },
+    { kind: 'project', root: 'c:/work/shop/' },
+    { kind: 'workflow', name: 'release' },
+    { kind: 'automation', automationId },
+    { kind: 'session', sessionId },
+  ];
+  for (let index = 1; index < scopes.length; index++) {
+    const overrides = [
+      { scope: scopes[index - 1], category, level: 'full' },
+      { scope: scopes[index], category: null, level: 'ask' },
+    ];
+    const verdict = resolveAutonomy(
+      { level: 'auto', overrides },
+      { category, subject },
+    );
+    assert.equal(verdict.outcome, 'ask', scopes[index].kind);
+    assert.deepEqual(verdict.scope, scopes[index]);
+    assert.equal(
+      resolveAutonomy(
+        { level: 'auto', overrides: overrides.toReversed() },
+        { category, subject },
+      ).outcome,
+      'ask',
+    );
+  }
+  const sameScope = resolveAutonomy(
+    {
+      level: 'ask',
+      overrides: [
+        {
+          scope: { kind: 'project', root: subject.project },
+          category: null,
+          level: 'full',
+        },
+        {
+          scope: { kind: 'project', root: subject.project },
+          category,
+          level: 'ask',
+        },
+      ],
+    },
+    { category, subject },
+  );
+  assert.equal(sameScope.outcome, 'ask');
+  assert.equal(sameScope.category, category);
+  assert.equal(
+    outcome(
+      {
+        level: 'ask',
+        overrides: [
+          {
+            scope: { kind: 'project', root: subject.project },
+            category: null,
+            level: 'full',
+          },
+          {
+            scope: { kind: 'project', root: subject.project },
+            category,
+            level: 'ask',
+          },
+        ],
+      },
+      { category: 'result-acceptance', risk: 'destructive' },
+    ),
+    'allow',
+  );
+  assert.equal(
+    resolveAutonomy(
+      {
+        level: 'full',
+        overrides: [
+          {
+            scope: { kind: 'project', root: 'C:\\Work\\Other' },
+            category: null,
+            level: 'ask',
+          },
+          {
+            scope: { kind: 'session', sessionId: randomUUID() },
+            category: null,
+            level: 'ask',
+          },
+        ],
+      },
+      { category, subject },
+    ).outcome,
+    'allow',
+  );
+  assert.equal(
+    resolveAutonomy(
+      {
+        level: 'auto',
+        overrides: [
+          {
+            scope: { kind: 'session', sessionId },
+            category: null,
+            level: 'ask',
+          },
+        ],
+      },
+      { category },
+    ).outcome,
+    'allow',
+  );
+  assert.equal(raisesAutonomy('ask', 'auto'), true);
+  assert.equal(raisesAutonomy('auto', 'full'), true);
+  assert.equal(raisesAutonomy('full', 'auto'), false);
+  assert.equal(raisesAutonomy('auto', 'auto'), false);
+});
