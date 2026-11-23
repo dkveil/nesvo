@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   configurationAreaSchema,
-  configurationFileAreaSchema,
   configurationStatusSchema,
   type Computer,
   type ConfigurationArea,
   type ConfigurationChange,
   type ConfigurationDevice,
-  type ConfigurationGrant,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { ConfigurationChangeRow } from '@/features/configuration/change-row';
@@ -41,25 +39,17 @@ import {
 } from '@/shared/ui/select';
 import { SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import {
+  configurationAreaLabels,
+  grantNeedsConfirmation,
+  grantStatement,
+  grantSummary,
+  invalidGrants,
+  type EditableGrant,
+} from './configuration-device-grant-rules';
+import { DeviceGrantsEditor } from './configuration-device-grants';
 
-const areas: Record<ConfigurationArea, string> = {
-  settings: 'Settings',
-  defaults: 'Defaults',
-  appearance: 'Appearance',
-  'inbox-rules': 'Inbox rules',
-  workflows: 'Workflows',
-  steps: 'Workflow steps',
-  lessons: 'Lessons',
-  'gate-rules': 'Gate rules',
-  'session-groups': 'Session groups',
-  budgets: 'Budgets',
-  automations: 'Automations',
-  authority: 'Permissions',
-  'launch-policy': 'Workflow launches',
-  'setup-profile': 'Setup profile',
-  'setup-profile-file': 'Profile file',
-  'setup-review': 'Setup reviews',
-};
+const areas = configurationAreaLabels;
 const isOnline = (computer?: Computer) =>
   computer?.status === 'connected' &&
   computer.capabilities.includes('configuration');
@@ -296,12 +286,14 @@ export function ConfigurationDevicesSettings({
 }) {
   const [devices, setDevices] = useState<ConfigurationDevice[]>([]);
   const [adding, setAdding] = useState(Boolean(review));
+  const [editing, setEditing] = useState<ConfigurationDevice | null>(null);
   const [activeReview, setActiveReview] = useState(review);
   const [revoked, setRevoked] = useState(false);
   const [reviewedAgain, setReviewedAgain] = useState(false);
   const [revoke, setRevoke] = useState<ConfigurationDevice | null>(null);
   const [name, setName] = useState(review?.name ?? '');
-  const [grants, setGrants] = useState<ConfigurationGrant[]>([]);
+  const [grants, setGrants] = useState<EditableGrant[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
   const [token, setToken] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
@@ -314,6 +306,8 @@ export function ConfigurationDevicesSettings({
       area !== 'setup-review' &&
       (area !== 'appearance' || computer?.kind === 'local'),
   );
+  const statement = grantStatement(grants);
+  const needsConfirmation = grantNeedsConfirmation(grants);
   useEffect(() => {
     if (!hostId || !online) return;
     let current = true;
@@ -330,18 +324,22 @@ export function ConfigurationDevicesSettings({
     };
   }, [hostId, online]);
 
-  const update = (
-    area: ConfigurationArea,
-    fn: (grant: ConfigurationGrant) => ConfigurationGrant,
-  ) =>
-    setGrants(previous =>
-      previous.map(grant => (grant.area === area ? fn(grant) : grant)),
-    );
   const enroll = async () => {
     if (!hostId) return;
     setWorking(true);
     setError('');
     try {
+      if (editing) {
+        const result = await window.nesvo.configuration.setGrants(
+          { deviceId: editing.id, grants, confirmed },
+          hostId,
+        );
+        if (Array.isArray(result)) {
+          setDevices(result);
+          close();
+        } else if (!result.ok) setError(result.message);
+        return;
+      }
       if (activeReview) {
         const { result, recorded } =
           await window.nesvo.configuration.completeReview(
@@ -350,7 +348,10 @@ export function ConfigurationDevicesSettings({
                 ...activeReview.review,
                 reviewRevocation: reviewedAgain,
               },
-              operation: { kind: 'devices', input: { name, grants } },
+              operation: {
+                kind: 'devices',
+                input: { name, grants, confirmed },
+              },
             },
             hostId,
           );
@@ -366,7 +367,7 @@ export function ConfigurationDevicesSettings({
         return;
       }
       const result = await window.nesvo.configuration.enroll(
-        { name, grants },
+        { name, grants, confirmed },
         hostId,
       );
       if ('token' in result) {
@@ -382,10 +383,19 @@ export function ConfigurationDevicesSettings({
   };
   const close = () => {
     setAdding(false);
+    setEditing(null);
     setActiveReview(undefined);
     setToken('');
     setName('');
     setGrants([]);
+    setConfirmed(false);
+    setError('');
+  };
+  const edit = (device: ConfigurationDevice) => {
+    setEditing(device);
+    setName(device.name);
+    setGrants(device.grants);
+    setConfirmed(false);
     setError('');
   };
   return (
@@ -405,23 +415,33 @@ export function ConfigurationDevicesSettings({
           key={device.id}
           density="two-line"
           title={device.name}
-          description={device.grants
-            .map(grant => `${areas[grant.area]} · ${grant.verbs.join(', ')}`)
-            .join(' · ')}
+          description={device.grants.map(grantSummary).join(' · ')}
           trailing={
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!online}
-              onClick={() => setRevoke(device)}
-            >
-              Revoke
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!online}
+                onClick={() => edit(device)}
+              >
+                Edit grants
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!online}
+                onClick={() => setRevoke(device)}
+              >
+                Revoke
+              </Button>
+            </div>
           }
         />
       ))}
-      {!adding && error && <StatusMessage tone="error">{error}</StatusMessage>}
-      {adding && (
+      {!adding && !editing && error && (
+        <StatusMessage tone="error">{error}</StatusMessage>
+      )}
+      {(adding || editing) && (
         <Dialog
           open
           onOpenChange={open => {
@@ -431,12 +451,16 @@ export function ConfigurationDevicesSettings({
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {token ? 'Device token' : 'Enroll configuration device'}
+                {token
+                  ? 'Device token'
+                  : editing
+                    ? `Grants for ${editing.name}`
+                    : 'Enroll configuration device'}
               </DialogTitle>
               <DialogDescription>
                 {token
                   ? 'Copy this token to your protected device credentials. It is shown once.'
-                  : `Choose access for this device on ${computer?.name ?? 'this computer'}.`}
+                  : `Choose what this device may do on ${computer?.name ?? 'this computer'}.`}
               </DialogDescription>
             </DialogHeader>
             {token ? (
@@ -453,109 +477,45 @@ export function ConfigurationDevicesSettings({
                 }}
                 className="max-h-[55vh] space-y-2 overflow-y-auto"
               >
-                <Field id="config-device-name" label="Device name">
-                  <Input
-                    id="config-device-name"
-                    value={name}
-                    maxLength={64}
-                    onChange={event => setName(event.target.value)}
-                  />
-                </Field>
-                {available.map(area => {
-                  const grant = grants.find(item => item.area === area);
-                  return (
-                    <div
-                      key={area}
-                      className="space-y-1.5 rounded-control px-1 py-1"
-                    >
-                      <label className="flex items-center gap-2 text-ui">
-                        <Checkbox
-                          checked={!!grant}
-                          onCheckedChange={checked => {
-                            setGrants(previous =>
-                              checked
-                                ? [
-                                    ...previous,
-                                    {
-                                      area,
-                                      global: true,
-                                      projects: [],
-                                      verbs: ['read'],
-                                    },
-                                  ]
-                                : previous.filter(item => item.area !== area),
-                            );
-                          }}
-                        />
-                        {areas[area]}
-                      </label>
-                      {grant && (
-                        <div className="flex flex-wrap items-center gap-3 pl-5 text-xs">
-                          {(['read', 'propose', 'apply'] as const).map(verb => (
-                            <label
-                              key={verb}
-                              className="flex items-center gap-1.5"
-                            >
-                              <Checkbox
-                                checked={grant.verbs.includes(verb)}
-                                onCheckedChange={checked =>
-                                  update(area, current => ({
-                                    ...current,
-                                    verbs: checked
-                                      ? [...current.verbs, verb]
-                                      : current.verbs.filter(
-                                          item => item !== verb,
-                                        ),
-                                  }))
-                                }
-                              />
-                              {title(verb)}
-                            </label>
-                          ))}
-                          {configurationFileAreaSchema.safeParse(area)
-                            .success && (
-                            <label className="flex items-center gap-1.5">
-                              <Checkbox
-                                checked={grant.global}
-                                onCheckedChange={checked =>
-                                  update(area, current => ({
-                                    ...current,
-                                    global: checked === true,
-                                  }))
-                                }
-                              />
-                              Global
-                            </label>
-                          )}
-                        </div>
-                      )}
-                      {grant &&
-                        configurationFileAreaSchema.safeParse(area).success && (
-                          <Field
-                            id={'config-project-root-' + area}
-                            label="Project root"
-                            hint="Optional absolute path on this computer."
-                          >
-                            <Input
-                              id="config-project-root"
-                              value={grant.projects[0] ?? ''}
-                              onChange={event => {
-                                const path = event.target.value;
-                                update(area, current => ({
-                                  ...current,
-                                  projects: path ? [path] : [],
-                                }));
-                              }}
-                            />
-                          </Field>
-                        )}
-                    </div>
-                  );
-                })}
-                <StatusMessage>
-                  Direct apply covers name-only group changes, appearance and
-                  designated presentation settings.
-                </StatusMessage>
+                {!editing && (
+                  <Field id="config-device-name" label="Device name">
+                    <Input
+                      id="config-device-name"
+                      value={name}
+                      maxLength={64}
+                      onChange={event => setName(event.target.value)}
+                    />
+                  </Field>
+                )}
+                <DeviceGrantsEditor
+                  areas={available}
+                  grants={grants}
+                  decisionsAvailable={!!online}
+                  onChange={next => {
+                    setGrants(next);
+                    setConfirmed(false);
+                  }}
+                />
+                {needsConfirmation && (
+                  <div className="space-y-1.5 px-1 py-1">
+                    {statement.length > 0 && (
+                      <ul className="list-disc space-y-1 pl-5 text-ui text-warning-foreground">
+                        {statement.map(line => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <label className="flex items-center gap-2 text-ui">
+                      <Checkbox
+                        checked={confirmed}
+                        onCheckedChange={checked =>
+                          setConfirmed(checked === true)
+                        }
+                      />
+                      I allow this device to act with these grants.
+                    </label>
+                  </div>
+                )}
                 {activeReview && revoked && (
                   <label className="flex items-center gap-2 text-ui">
                     <Checkbox
@@ -586,17 +546,13 @@ export function ConfigurationDevicesSettings({
                     type="submit"
                     disabled={
                       !name.trim() ||
-                      !grants.length ||
+                      invalidGrants(grants) ||
+                      (needsConfirmation && !confirmed) ||
                       Boolean(activeReview && revoked && !reviewedAgain) ||
-                      working ||
-                      grants.some(
-                        grant =>
-                          !grant.verbs.length ||
-                          (!grant.global && !grant.projects.length),
-                      )
+                      working
                     }
                   >
-                    Enroll device
+                    {editing ? 'Save grants' : 'Enroll device'}
                   </Button>
                 </>
               )}
@@ -611,7 +567,7 @@ export function ConfigurationDevicesSettings({
             if (!open) setRevoke(null);
           }}
           title={`Revoke ${revoke.name}?`}
-          description="The token will stop working. Pending proposals will require another review."
+          description="The token stops working immediately. Pending proposals will require another review."
           confirmLabel="Revoke device"
           onConfirm={async () => {
             if (!hostId) return;
