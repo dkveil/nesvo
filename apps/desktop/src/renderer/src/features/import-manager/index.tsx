@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { managerImportSummary, managerLabels } from './summary';
 
@@ -62,6 +63,15 @@ function Result({
     row => row.status === 'existing',
   ).length;
   const skipped = result.outcomes.filter(row => row.status === 'skipped');
+  const reasons = [
+    ...result.notTransferred
+      .reduce((groups, item) => {
+        const titles = groups.get(item.reason) ?? [];
+        if (item.key) titles.push(item.title);
+        return groups.set(item.reason, titles);
+      }, new Map<string, string[]>())
+      .entries(),
+  ];
   return (
     <div className="space-y-2">
       <StatusMessage tone={skipped.length ? 'warning' : 'success'}>
@@ -82,27 +92,27 @@ function Result({
           description={outcome.reason ?? 'This item could not be imported.'}
         />
       ))}
-      {result.notTransferred
-        .filter(item => item.key)
-        .map(item => (
-          <ListRow
-            key={item.key}
-            density="two-line"
-            title={item.title}
-            description={item.reason}
-          />
-        ))}
-      {result.notTransferred.some(item => !item.key) && (
-        <StatusMessage>
-          <span className="block font-medium">Not transferred</span>
-          {result.notTransferred
-            .filter(item => !item.key)
-            .map(item => (
-              <span key={item.reason} className="block">
-                {item.reason}
-              </span>
-            ))}
-        </StatusMessage>
+      {reasons.length > 0 && (
+        <Disclosure
+          title="Not transferred"
+          meta={reasons.length}
+          triggerLabel="Show what was not transferred"
+        >
+          {reasons.map(([reason, titles]) => (
+            <ListRow
+              key={reason}
+              density="two-line"
+              title={
+                titles.length
+                  ? titles.length === 1
+                    ? titles[0]
+                    : `${titles[0]} and ${titles.length - 1} more`
+                  : 'All imported sessions'
+              }
+              description={reason}
+            />
+          ))}
+        </Disclosure>
       )}
     </div>
   );

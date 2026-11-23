@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   sessionMessageWatcherDefinitionSchema,
+  type SessionMessageWatcherDefinition,
   type SessionMessageWatcherInput,
   type SessionMessageWatcherReply,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { CodeBlock } from '@/shared/ui/code-block';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import {
   Dialog,
@@ -17,62 +18,110 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/shared/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Field } from '@/shared/ui/field';
+import { IconButton } from '@/shared/ui/icon-button';
+import { Input } from '@/shared/ui/input';
+import { KeyValueList } from '@/shared/ui/key-value-list';
+import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PanelBody } from '@/shared/ui/panel';
+import { PathInput } from '@/shared/ui/path-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
-import { SettingsDrawer } from './settings-drawer';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
+import { SettingsDrawer } from './settings-drawer';
 
 type Listing = Extract<SessionMessageWatcherReply, { action: 'read' }>;
 type Review = Extract<SessionMessageWatcherReply, { action: 'inspect' }>;
 type Watcher = Listing['watchers'][number];
-type WakeTarget = { id: string; title: string; mode: string };
-type WakeChange = {
-  session: WakeTarget;
-  enabled: boolean;
-  writeCapable: boolean;
+type SessionOption = {
+  id: string;
+  title: string;
+  mode: string;
+  groupId: string | null;
+};
+type GroupOption = { id: string; name: string };
+type Draft = {
+  name: string;
+  source: string;
+  executable: string;
+  argv: string;
+  directory: string;
+  target: string;
+  kinds: 'notify' | 'both';
 };
 
-const stateLabels = { idle: 'Ready', running: 'Running', held: 'Held' };
-const summary = (watcher: Watcher) =>
+const emptyDraft = (directory = ''): Draft => ({
+  name: '',
+  source: '',
+  executable: '',
+  argv: '',
+  directory,
+  target: '',
+  kinds: 'notify',
+});
+
+const baseName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+
+const commandText = (definition: SessionMessageWatcherDefinition) =>
   [
-    watcher.state === 'running' && watcher.runner === 'host'
-      ? 'Running on the host'
-      : stateLabels[watcher.state],
-    `${watcher.delivered} accepted`,
-    `${watcher.invalidLines} rejected`,
-    watcher.restarts ? `${watcher.restarts} restarts` : null,
-    watcher.issue,
-    watcher.detail,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    baseName(definition.command.executable),
+    ...definition.command.argv.map(baseName),
+  ].join(' ');
+
+const actionLabels: Record<Listing['history'][number]['action'], string> = {
+  approve: 'Approved',
+  start: 'Started',
+  stop: 'Stopped',
+  revoke: 'Revoked',
+  held: 'Stopped',
+  restart: 'Restarted',
+};
 
 export function SessionWatcherSettings({
   hostId,
   ready,
   defaultSession,
   sessions = [],
+  groups = [],
 }: {
   hostId: string;
   ready: boolean;
   defaultSession?: { id: string; directory: string };
-  sessions?: WakeTarget[];
+  sessions?: SessionOption[];
+  groups?: GroupOption[];
 }) {
+  const formId = useId();
   const [data, setData] = useState<Listing>();
   const [open, setOpen] = useState(false);
-  const [history, setHistory] = useState(false);
-  const [source, setSource] = useState('');
-  const [review, setReview] = useState<Review>();
+  const [draft, setDraft] = useState<Draft>(emptyDraft());
+  const [review, setReview] = useState<{
+    reply: Review;
+    definition: SessionMessageWatcherDefinition;
+  }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [details, setDetails] = useState<string>();
   const [remove, setRemove] = useState<Watcher>();
   const [withApp, setWithApp] = useState<Watcher>();
-  const [wake, setWake] = useState<WakeChange>();
+  const [writeWake, setWriteWake] = useState<SessionOption>();
+
   useEffect(() => {
     if (!ready) return;
     let current = true;
@@ -99,32 +148,17 @@ export function SessionWatcherSettings({
       clearInterval(timer);
     };
   }, [hostId, ready]);
-  const reachable = new Set(
-    data?.watchers.flatMap(watcher => [
-      ...watcher.definition.allowedSessionIds,
-      ...(watcher.defaultSessionId ? [watcher.defaultSessionId] : []),
-    ]) ?? [],
-  );
-  for (const item of data?.wake ?? []) reachable.add(item.sessionId);
-  const titleGroups = (data?.watchers ?? []).some(
-    watcher => watcher.definition.titleGroup,
-  );
-  const wakeTargets = sessions.filter(
-    session => titleGroups || reachable.has(session.id),
-  );
+
   const execute = async (input: SessionMessageWatcherInput) => {
     setBusy(true);
     setError('');
     try {
-      const reply = await window.nesvo.sessionMessageWatchers(input, hostId);
-      if (reply.action === 'inspect') setReview(reply);
-      else {
-        const current = await window.nesvo.sessionMessageWatchers(
-          { action: 'read' },
-          hostId,
-        );
-        if (current.action === 'read') setData(current);
-      }
+      await window.nesvo.sessionMessageWatchers(input, hostId);
+      const current = await window.nesvo.sessionMessageWatchers(
+        { action: 'read' },
+        hostId,
+      );
+      if (current.action === 'read') setData(current);
       return true;
     } catch (reason) {
       setError(errorDetail(reason));
@@ -133,310 +167,574 @@ export function SessionWatcherSettings({
       setBusy(false);
     }
   };
+
+  const groupName = (definition: SessionMessageWatcherDefinition) => {
+    const group = definition.titleGroup;
+    if (!group) return undefined;
+    return group.kind === 'name'
+      ? group.name
+      : (groups.find(item => item.id === group.id)?.name ?? 'a group');
+  };
+  const targetLabel = (definition: SessionMessageWatcherDefinition) => {
+    const group = groupName(definition);
+    if (group) return `sessions in ${group}`;
+    const first = sessions.find(
+      session => session.id === definition.allowedSessionIds[0],
+    );
+    const more = definition.allowedSessionIds.length - 1;
+    return (
+      (first?.title ?? 'one session') + (more > 0 ? ` and ${more} more` : '')
+    );
+  };
+  const stateLabel = (watcher: Watcher) => {
+    if (watcher.state === 'running') return 'Running';
+    if (watcher.state === 'held') return 'Stopped';
+    return watcher.definition.startWithApp ? 'Starts with the app' : 'Ready';
+  };
+  const summary = (watcher: Watcher) =>
+    [
+      `${watcher.source} to ${targetLabel(watcher.definition)}`,
+      stateLabel(watcher),
+      watcher.issue ? 'needs attention' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  const definitionFrom = (value: Draft) => {
+    const [kind, id] = value.target.split(':');
+    const group = kind === 'group' ? id : undefined;
+    const session = kind === 'session' ? id : undefined;
+    return sessionMessageWatcherDefinitionSchema.parse({
+      version: 1,
+      name: value.name,
+      source: value.source,
+      directory: value.directory,
+      command: {
+        executable: value.executable,
+        argv: value.argv
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean),
+        timeoutMs: 300_000,
+      },
+      destination: 'session',
+      ...(session ? { defaultSessionId: session } : {}),
+      allowedSessionIds: session ? [session] : [],
+      ...(group ? { titleGroup: { kind: 'id', id: group } } : {}),
+      kinds: value.kinds === 'both' ? ['notify', 'send'] : ['notify'],
+    });
+  };
+
   const submit = async () => {
+    setError('');
+    if (review) {
+      setBusy(true);
+      const ok = await execute({
+        action: 'approve',
+        actionId: crypto.randomUUID(),
+        definition: review.definition,
+        revision: review.reply.revision,
+      });
+      setBusy(false);
+      if (ok) setOpen(false);
+      return;
+    }
     try {
-      const parsed = sessionMessageWatcherDefinitionSchema.parse(
-        JSON.parse(source),
+      const definition = definitionFrom(draft);
+      setBusy(true);
+      const reply = await window.nesvo.sessionMessageWatchers(
+        { action: 'inspect', definition },
+        hostId,
       );
-      const ok = await execute(
-        review
-          ? {
-              action: 'approve',
-              actionId: crypto.randomUUID(),
-              definition: parsed,
-              revision: review.revision,
-            }
-          : { action: 'inspect', definition: parsed },
-      );
-      if (review && ok) setOpen(false);
-      if (!ok) setReview(undefined);
+      if (reply.action === 'inspect') setReview({ reply, definition });
     } catch (reason) {
-      setError(errorDetail(reason));
+      setError(
+        reason instanceof Error && reason.name === 'ZodError'
+          ? 'Fill in the name, source, command, folder and destination.'
+          : errorDetail(reason),
+      );
+    } finally {
+      setBusy(false);
     }
   };
+
+  const setStartWithApp = async (watcher: Watcher) => {
+    const definition = {
+      ...watcher.definition,
+      startWithApp: !watcher.definition.startWithApp,
+    };
+    try {
+      const inspected = await window.nesvo.sessionMessageWatchers(
+        { action: 'inspect', definition },
+        hostId,
+      );
+      if (inspected.action !== 'inspect') return false;
+      return execute({
+        action: 'approve',
+        actionId: crypto.randomUUID(),
+        definition,
+        revision: inspected.revision,
+        watcherId: watcher.id,
+      });
+    } catch (reason) {
+      setError(errorDetail(reason));
+      return false;
+    }
+  };
+
+  const wake = (
+    session: SessionOption,
+    enabled: boolean,
+    writeCapable: boolean,
+  ) =>
+    execute({
+      action: 'wake',
+      actionId: crypto.randomUUID(),
+      sessionId: session.id,
+      enabled,
+      writeCapable,
+    });
+
+  const selected = data?.watchers.find(watcher => watcher.id === details);
+  const reachable = selected
+    ? sessions.filter(session => {
+        const definition = selected.definition;
+        const group = definition.titleGroup;
+        if (definition.allowedSessionIds.includes(session.id)) return true;
+        if (!group) return false;
+        const groupId =
+          group.kind === 'id'
+            ? group.id
+            : groups.find(item => item.name === group.name)?.id;
+        return !!groupId && session.groupId === groupId;
+      })
+    : [];
+
+  const field = (name: keyof Draft) => `${formId}-${name}`;
+
   return (
     <div className="relative">
       <SettingsSection
         title="Session message watchers"
+        description="Approved commands that turn events from other systems into session messages."
         action={
           ready &&
           data && (
-            <div className="flex gap-1">
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => setHistory(true)}
-              >
-                History
-              </Button>
-              <Dialog
-                open={open}
-                onOpenChange={next => {
-                  if (busy) return;
-                  setOpen(next);
-                  setError('');
-                  setReview(undefined);
-                  setSource(
-                    JSON.stringify(
-                      {
-                        version: 1,
-                        name: '',
-                        source: '',
-                        directory: defaultSession?.directory ?? '',
-                        command: {
-                          executable: '',
-                          argv: [],
-                          timeoutMs: 300000,
-                        },
-                        destination: 'session',
-                        defaultSessionId: defaultSession?.id ?? '',
-                        allowedSessionIds: defaultSession
-                          ? [defaultSession.id]
-                          : [],
-                        kinds: ['notify'],
-                        eventsPerMinute: 10,
-                        startWithApp: false,
-                      },
-                      null,
-                      2,
-                    ),
-                  );
-                }}
-              >
-                <DialogTrigger asChild>
-                  <Button variant="secondary" size="xs">
-                    Add watcher
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-xl">
-                  <DialogHeader>
-                    <DialogTitle>
-                      {review
-                        ? 'Review watcher command'
-                        : 'Add session message watcher'}
-                    </DialogTitle>
-                    <DialogDescription>
-                      {review
-                        ? review.cwd
-                        : 'The approved command emits one JSON event per line. Each event names a session ID or, with a title group, an exact session title. Unresolved events go to the Inbox.'}
-                    </DialogDescription>
-                  </DialogHeader>
-                  {review ? (
-                    <CodeBlock
-                      code={JSON.stringify(
-                        {
-                          executable: review.executable,
-                          argv: review.argv,
-                          revision: review.revision,
-                        },
-                        null,
-                        2,
-                      )}
-                      wrap
-                    />
-                  ) : (
-                    <Field
-                      id="watcher-definition"
-                      label="Watcher definition"
-                      hint="Use an absolute executable and fixed arguments. Add titleGroup to route events by session title within one group."
-                    >
-                      <Textarea
-                        id="watcher-definition"
-                        rows={13}
-                        value={source}
-                        onChange={event => setSource(event.target.value)}
-                        className="resize-none font-mono"
-                      />
-                    </Field>
-                  )}
-                  {error && <StatusMessage tone="error">{error}</StatusMessage>}
-                  <DialogFooter>
-                    <DialogClose asChild>
-                      <DialogCancel disabled={busy} />
-                    </DialogClose>
-                    {review && (
-                      <Button
-                        size="lg"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => setReview(undefined)}
-                      >
-                        Back
-                      </Button>
-                    )}
-                    <Button
-                      size="lg"
-                      disabled={busy}
-                      onClick={() => void submit()}
-                    >
-                      {review ? 'Approve watcher' : 'Review command'}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </div>
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() => {
+                setDraft(emptyDraft(defaultSession?.directory));
+                setReview(undefined);
+                setError('');
+                setOpen(true);
+              }}
+            >
+              Add watcher
+            </Button>
           )
         }
       >
         {!ready ? (
           <SettingsRow
-            title="Watcher lease unavailable"
-            description="Connect a computer that supports leased session watchers."
+            title="Watchers are unavailable"
+            description="Update this computer’s Nesvo host to use watchers."
           />
         ) : !data ? (
           <StatusMessage tone={error ? 'error' : 'loading'}>
             {error || 'Loading watchers…'}
           </StatusMessage>
+        ) : !data.watchers.length ? (
+          <SettingsRow title="No watchers yet" />
         ) : (
-          <>
-            {!data.watchers.length && <SettingsRow title="No watchers" />}
-            {data.watchers.map(watcher => (
-              <SettingsRow
-                key={watcher.id}
-                title={`${watcher.name} · ${watcher.source}`}
-                description={summary(watcher)}
-              >
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  Start with app
-                  <Switch
-                    aria-label={`Start ${watcher.name} with the app`}
-                    checked={watcher.definition.startWithApp === true}
-                    disabled={busy}
-                    onCheckedChange={() => setWithApp(watcher)}
-                  />
-                </label>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void execute({
-                      action: watcher.state === 'running' ? 'stop' : 'start',
-                      actionId: crypto.randomUUID(),
-                      watcherId: watcher.id,
-                    })
-                  }
-                >
-                  {watcher.state === 'running' ? 'Stop' : 'Start'}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setRemove(watcher)}
-                >
-                  Revoke
-                </Button>
-              </SettingsRow>
-            ))}
-            {error && !open && (
-              <StatusMessage tone="error">{error}</StatusMessage>
-            )}
-          </>
-        )}
-      </SettingsSection>
-      {ready && data && wakeTargets.length > 0 && (
-        <SettingsSection title="Autonomous wake" className="mt-4">
-          {wakeTargets.map(session => {
-            const setting = data.wake.find(
-              item => item.sessionId === session.id,
-            );
-            return (
-              <SettingsRow
-                key={session.id}
-                title={session.title}
-                description={
-                  setting
-                    ? setting.writeCapable
-                      ? 'Watcher messages start a turn, also while the session can write.'
-                      : session.mode === 'read-only'
-                        ? 'Watcher messages start a turn in this read-only session.'
-                        : 'Waits for your next message while the session can write.'
-                    : 'Watcher messages wait for your next message.'
+          data.watchers.map(watcher => (
+            <SettingsRow
+              key={watcher.id}
+              title={watcher.name}
+              description={summary(watcher)}
+            >
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void execute({
+                    action: watcher.state === 'running' ? 'stop' : 'start',
+                    actionId: crypto.randomUUID(),
+                    watcherId: watcher.id,
+                  })
                 }
               >
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  Wake
-                  <Switch
-                    aria-label={`Wake ${session.title} for watcher messages`}
-                    checked={!!setting}
-                    disabled={busy}
-                    onCheckedChange={enabled =>
-                      void execute({
-                        action: 'wake',
-                        actionId: crypto.randomUUID(),
-                        sessionId: session.id,
-                        enabled,
-                        writeCapable: false,
-                      })
+                {watcher.state === 'running' ? 'Stop' : 'Start'}
+              </Button>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={`More actions for ${watcher.name}`}>
+                    <MoreHorizontal />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-48">
+                  <DropdownMenuItem onSelect={() => setDetails(watcher.id)}>
+                    Details
+                  </DropdownMenuItem>
+                  <DropdownMenuCheckboxItem
+                    checked={watcher.definition.startWithApp === true}
+                    onSelect={() => setWithApp(watcher)}
+                  >
+                    Start with the app
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setRemove(watcher)}
+                  >
+                    Revoke…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SettingsRow>
+          ))
+        )}
+        {error && !open && !details && (
+          <StatusMessage tone="error">{error}</StatusMessage>
+        )}
+      </SettingsSection>
+
+      <Dialog
+        open={open}
+        onOpenChange={next => {
+          if (!busy) setOpen(next);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {review ? 'Approve watcher' : 'Add watcher'}
+            </DialogTitle>
+            <DialogDescription>
+              {review
+                ? 'Nesvo runs this command and treats each line it prints as data.'
+                : 'The command prints one JSON event per line. Events without a matching session go to the Inbox.'}
+            </DialogDescription>
+          </DialogHeader>
+          {review ? (
+            <KeyValueList
+              density="comfortable"
+              entries={[
+                {
+                  key: 'command',
+                  label: 'Command',
+                  value: (
+                    <MiddleTruncatedText
+                      value={commandText(review.definition)}
+                      title={[
+                        review.reply.executable,
+                        ...review.reply.argv,
+                      ].join(' ')}
+                    />
+                  ),
+                },
+                {
+                  key: 'folder',
+                  label: 'Folder',
+                  value: (
+                    <MiddleTruncatedText
+                      value={review.reply.cwd}
+                      path
+                      title={review.reply.cwd}
+                    />
+                  ),
+                },
+                {
+                  key: 'target',
+                  label: 'Delivers to',
+                  value: targetLabel(review.definition),
+                },
+                {
+                  key: 'start',
+                  label: 'Starts',
+                  value: 'When you start it',
+                },
+              ]}
+            />
+          ) : (
+            <div className="grid gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field id={field('name')} label="Name">
+                  <Input
+                    id={field('name')}
+                    size="sm"
+                    value={draft.name}
+                    placeholder="Task events"
+                    onChange={event =>
+                      setDraft({ ...draft, name: event.target.value })
                     }
                   />
-                </label>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  Write-capable
-                  <Switch
-                    aria-label={`Wake ${session.title} while it can write`}
-                    checked={setting?.writeCapable === true}
-                    disabled={busy || !setting}
-                    onCheckedChange={writeCapable =>
-                      writeCapable
-                        ? setWake({ session, enabled: true, writeCapable })
-                        : void execute({
-                            action: 'wake',
-                            actionId: crypto.randomUUID(),
-                            sessionId: session.id,
-                            enabled: true,
-                            writeCapable: false,
-                          })
+                </Field>
+                <Field id={field('source')} label="Source label">
+                  <Input
+                    id={field('source')}
+                    size="sm"
+                    value={draft.source}
+                    placeholder="Task system"
+                    onChange={event =>
+                      setDraft({ ...draft, source: event.target.value })
                     }
                   />
-                </label>
-              </SettingsRow>
-            );
-          })}
-        </SettingsSection>
-      )}
-      {history && (
-        <SettingsDrawer
-          title="Watcher history"
-          closeLabel="Close watcher history"
-          resizeLabel="Resize watcher history"
-          onClose={() => setHistory(false)}
-        >
-          <PanelBody>
-            {data?.history.length ? (
-              data.history.map(entry => (
-                <SettingsRow
-                  key={entry.id}
-                  title={
-                    {
-                      approve: 'Approved',
-                      start: 'Started',
-                      stop: 'Stopped',
-                      revoke: 'Revoked',
-                      held: 'Held',
-                      restart: 'Restarted',
-                    }[entry.action] +
-                    (entry.actor && entry.actor !== 'owner'
-                      ? ` by ${entry.actor === 'system' ? 'Nesvo' : entry.actor}`
-                      : '')
-                  }
-                  description={
-                    entry.detail ?? new Date(entry.at).toLocaleString()
+                </Field>
+              </div>
+              <Field id={field('executable')} label="Executable">
+                <PathInput
+                  id={field('executable')}
+                  value={draft.executable}
+                  placeholder="Absolute path"
+                  onChange={event =>
+                    setDraft({ ...draft, executable: event.target.value })
                   }
                 />
-              ))
+              </Field>
+              <Field
+                id={field('argv')}
+                label="Arguments"
+                hint="One argument per line."
+              >
+                <Textarea
+                  id={field('argv')}
+                  rows={2}
+                  value={draft.argv}
+                  className="resize-none"
+                  onChange={event =>
+                    setDraft({ ...draft, argv: event.target.value })
+                  }
+                />
+              </Field>
+              <Field id={field('directory')} label="Working folder">
+                <PathInput
+                  id={field('directory')}
+                  value={draft.directory}
+                  placeholder="Absolute path"
+                  onChange={event =>
+                    setDraft({ ...draft, directory: event.target.value })
+                  }
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field id={field('target')} label="Deliver to">
+                  <Select
+                    value={draft.target}
+                    onValueChange={target => setDraft({ ...draft, target })}
+                  >
+                    <SelectTrigger id={field('target')}>
+                      <SelectValue placeholder="Choose" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {groups.map(group => (
+                        <SelectItem key={group.id} value={`group:${group.id}`}>
+                          Sessions in {group.name}
+                        </SelectItem>
+                      ))}
+                      {sessions.map(session => (
+                        <SelectItem
+                          key={session.id}
+                          value={`session:${session.id}`}
+                        >
+                          {session.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field id={field('kinds')} label="Events may">
+                  <Select
+                    value={draft.kinds}
+                    onValueChange={kinds =>
+                      setDraft({ ...draft, kinds: kinds as Draft['kinds'] })
+                    }
+                  >
+                    <SelectTrigger id={field('kinds')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="notify">Add to history</SelectItem>
+                      <SelectItem value="both">
+                        Also feed the next turn
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+            </div>
+          )}
+          {error && <StatusMessage tone="error">{error}</StatusMessage>}
+          <DialogFooter>
+            {review ? (
+              <Button
+                size="lg"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setReview(undefined)}
+              >
+                Back
+              </Button>
             ) : (
-              <SettingsRow title="No decisions yet" />
+              <DialogClose asChild>
+                <DialogCancel disabled={busy} />
+              </DialogClose>
             )}
+            <Button size="lg" disabled={busy} onClick={() => void submit()}>
+              {review ? 'Approve' : 'Review'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {selected && (
+        <SettingsDrawer
+          title={selected.name}
+          closeLabel="Close watcher details"
+          resizeLabel="Resize watcher details"
+          onClose={() => setDetails(undefined)}
+        >
+          <PanelBody className="space-y-5 p-3">
+            <KeyValueList
+              density="comfortable"
+              entries={[
+                { key: 'source', label: 'Source', value: selected.source },
+                {
+                  key: 'target',
+                  label: 'Delivers to',
+                  value: targetLabel(selected.definition),
+                },
+                {
+                  key: 'state',
+                  label: 'State',
+                  value:
+                    stateLabel(selected) +
+                    (selected.runner === 'host' ? ', run by the host' : ''),
+                },
+                {
+                  key: 'events',
+                  label: 'Events',
+                  value: `${selected.delivered} accepted, ${selected.invalidLines} rejected`,
+                },
+                ...(selected.issue
+                  ? [
+                      {
+                        key: 'issue',
+                        label: 'Last issue',
+                        value: selected.issue,
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'command',
+                  label: 'Command',
+                  value: (
+                    <MiddleTruncatedText
+                      value={commandText(selected.definition)}
+                      title={[
+                        selected.definition.command.executable,
+                        ...selected.definition.command.argv,
+                      ].join(' ')}
+                    />
+                  ),
+                },
+                {
+                  key: 'folder',
+                  label: 'Folder',
+                  value: (
+                    <MiddleTruncatedText
+                      value={selected.definition.directory}
+                      path
+                      title={selected.definition.directory}
+                    />
+                  ),
+                },
+              ]}
+            />
+            {reachable.length > 0 && (
+              <SettingsSection
+                title="Autonomous wake"
+                description="A woken session starts a turn for new events without your message."
+              >
+                {reachable.map(session => {
+                  const setting = data?.wake.find(
+                    item => item.sessionId === session.id,
+                  );
+                  return (
+                    <SettingsRow
+                      key={session.id}
+                      title={session.title}
+                      description={
+                        !setting
+                          ? 'Waits for your next message'
+                          : setting.writeCapable || session.mode === 'read-only'
+                            ? 'Wakes for new events'
+                            : 'Waits while it can write'
+                      }
+                    >
+                      <Switch
+                        aria-label={`Wake ${session.title}`}
+                        checked={!!setting}
+                        disabled={busy}
+                        onCheckedChange={enabled =>
+                          void wake(session, enabled, false)
+                        }
+                      />
+                      {setting && session.mode !== 'read-only' && (
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild>
+                            <IconButton
+                              label={`Wake options for ${session.title}`}
+                            >
+                              <MoreHorizontal />
+                            </IconButton>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="min-w-56">
+                            <DropdownMenuCheckboxItem
+                              checked={setting.writeCapable}
+                              onSelect={() =>
+                                setting.writeCapable
+                                  ? void wake(session, true, false)
+                                  : setWriteWake(session)
+                              }
+                            >
+                              Wake while it can write
+                            </DropdownMenuCheckboxItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </SettingsRow>
+                  );
+                })}
+              </SettingsSection>
+            )}
+            <SettingsSection title="History">
+              {data?.history
+                .filter(entry => entry.watcherId === selected.id)
+                .slice(0, 8)
+                .map(entry => (
+                  <SettingsRow
+                    key={entry.id}
+                    title={
+                      actionLabels[entry.action] +
+                      (entry.actor === 'system' ? ' by Nesvo' : '')
+                    }
+                    description={new Date(entry.at).toLocaleString()}
+                  />
+                ))}
+            </SettingsSection>
+            {error && <StatusMessage tone="error">{error}</StatusMessage>}
           </PanelBody>
         </SettingsDrawer>
       )}
+
       <ConfirmDialog
         open={!!withApp}
         onOpenChange={next => {
           if (!next) setWithApp(undefined);
         }}
+        tone="default"
         title={
           withApp?.definition.startWithApp
             ? 'Stop starting with the app?'
@@ -444,66 +742,30 @@ export function SessionWatcherSettings({
         }
         description={
           withApp?.definition.startWithApp
-            ? 'The watcher then needs Start each time the app opens.'
-            : 'The host starts this approved command whenever Nesvo starts, without a Start click. A changed command still needs a new approval.'
+            ? 'The watcher then waits for Start each time Nesvo opens.'
+            : 'Nesvo starts this approved command whenever it opens. A changed command needs a new approval.'
         }
         confirmLabel={withApp?.definition.startWithApp ? 'Turn off' : 'Turn on'}
-        onConfirm={async () => {
-          if (!withApp) return true;
-          const definition = {
-            ...withApp.definition,
-            startWithApp: !withApp.definition.startWithApp,
-          };
-          try {
-            const inspected = await window.nesvo.sessionMessageWatchers(
-              { action: 'inspect', definition },
-              hostId,
-            );
-            if (inspected.action !== 'inspect') return false;
-            return execute({
-              action: 'approve',
-              actionId: crypto.randomUUID(),
-              definition,
-              revision: inspected.revision,
-              watcherId: withApp.id,
-            });
-          } catch (reason) {
-            setError(errorDetail(reason));
-            return false;
-          }
-        }}
-      >
-        {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      </ConfirmDialog>
+        onConfirm={() => (withApp ? setStartWithApp(withApp) : true)}
+      />
       <ConfirmDialog
-        open={!!wake}
+        open={!!writeWake}
         onOpenChange={next => {
-          if (!next) setWake(undefined);
+          if (!next) setWriteWake(undefined);
         }}
-        title="Wake while the session can write?"
-        description={`Watcher messages for ${wake?.session.title ?? 'this session'} will start a turn under its current permission mode without your message. Event text stays data.`}
+        tone="default"
+        title="Wake while it can write?"
+        description={`${writeWake?.title ?? 'This session'} will start turns for new events under its current permissions. Event text stays data.`}
         confirmLabel="Allow"
-        onConfirm={() =>
-          wake
-            ? execute({
-                action: 'wake',
-                actionId: crypto.randomUUID(),
-                sessionId: wake.session.id,
-                enabled: true,
-                writeCapable: true,
-              })
-            : true
-        }
-      >
-        {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      </ConfirmDialog>
+        onConfirm={() => (writeWake ? wake(writeWake, true, true) : true)}
+      />
       <ConfirmDialog
         open={!!remove}
         onOpenChange={next => {
           if (!next) setRemove(undefined);
         }}
         title="Revoke watcher?"
-        description="The host stops the command and withdraws its delivery grant."
+        description="Nesvo stops the command and removes its approval."
         confirmLabel="Revoke"
         onConfirm={() =>
           remove
@@ -514,9 +776,7 @@ export function SessionWatcherSettings({
               })
             : true
         }
-      >
-        {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      </ConfirmDialog>
+      />
     </div>
   );
 }

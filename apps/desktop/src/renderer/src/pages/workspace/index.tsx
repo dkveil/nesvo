@@ -6997,6 +6997,7 @@ ${text}`
                     session =>
                       session.hostId === settingsHostId && !session.archivedAt,
                   )}
+                  groups={store.groups(settingsHostId)}
                 />
               </div>
             ) : page === 'workflows' ? (
