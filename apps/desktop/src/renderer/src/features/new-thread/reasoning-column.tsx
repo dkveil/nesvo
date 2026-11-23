@@ -91,7 +91,7 @@ export function ReasoningColumn({
                 key={option.id || 'default'}
                 label={
                   levels.find(level => level.id === id)?.description ||
-                  'Use the provider default effort'
+                  (option.id ? option.label : 'Use the provider default effort')
                 }
                 side="right"
               >

@@ -77,13 +77,7 @@ export function ModelPicker({
     : shownLabel;
   const previewModel = activeId === selected?.id ? model : (activeId ?? model);
   const choose = (id: string) => {
-    onChange(
-      provider,
-      id,
-      id === selected?.id
-        ? resolveProviderEffort(provider, state, id, effort)
-        : '',
-    );
+    onChange(provider, id, resolveProviderEffort(provider, state, id, effort));
     setOpen(false);
   };
   const chooseEffort = (next: string) => {
