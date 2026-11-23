@@ -8,6 +8,8 @@ import { scheduledJobDefinitionSchema } from './scheduled-jobs';
 import { moveSessionGroupSchema, sessionGroupSchema } from './session-groups';
 import { allowScopeSchema } from './claude-autonomy';
 import { setupProfileRecipeSchema } from './setup-profile';
+import { coordinatorPolicySchema } from './session-control';
+import { workflowLaunchPolicySchema } from './workflow-launch-policy';
 import {
   externalInboxDeviceSchema,
   externalInboxTokenSchema,
@@ -34,6 +36,7 @@ export const configurationAreaSchema = z.enum([
   'defaults',
   'appearance',
   'authority',
+  'launch-policy',
   'setup-profile',
   'setup-profile-file',
   'setup-review',
@@ -81,6 +84,10 @@ const authorityValue = z.union([
     name: z.string().trim().min(1).max(80),
   }),
 ]);
+export const configurationLaunchLimitsSchema = coordinatorPolicySchema.pick({
+  groupSize: true,
+  nested: true,
+});
 const fileScope = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('global') }),
   z.strictObject({ kind: z.literal('project'), root: path }),
@@ -101,6 +108,10 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'notifications',
       'keep-running',
     ]),
+  }),
+  z.strictObject({
+    area: z.literal('launch-policy'),
+    key: z.enum(['workflows', 'limits']),
   }),
   z.strictObject({
     area: z.literal('setup-profile'),
@@ -212,6 +223,14 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
       label: z.string().min(1).max(120),
     }),
   }),
+  z.strictObject({
+    kind: z.literal('launch-policy'),
+    value: workflowLaunchPolicySchema,
+  }),
+  z.strictObject({
+    kind: z.literal('launch-limits'),
+    value: configurationLaunchLimitsSchema,
+  }),
   z.strictObject({ kind: z.literal('enabled'), value: z.boolean() }),
   z.strictObject({ kind: z.literal('folder'), value: path.nullable() }),
   z.strictObject({
@@ -254,13 +273,17 @@ export const configurationMutationSchema = z
                 : 'route'
             : target.area === 'setup-profile'
               ? target.area
-              : target.area === 'appearance'
-                ? 'color-scheme'
-                : target.area === 'defaults'
-                  ? target.key
-                  : target.key === 'inbox-routing'
-                    ? 'route'
-                    : 'enabled';
+              : target.area === 'launch-policy'
+                ? target.key === 'workflows'
+                  ? 'launch-policy'
+                  : 'launch-limits'
+                : target.area === 'appearance'
+                  ? 'color-scheme'
+                  : target.area === 'defaults'
+                    ? target.key
+                    : target.key === 'inbox-routing'
+                      ? 'route'
+                      : 'enabled';
     if (input.draft && input.draft.kind !== kind)
       issue('draft', 'The value does not match the target.');
     if (

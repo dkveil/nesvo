@@ -4,6 +4,7 @@ import {
   parsePullRequestUrl,
   type ResolvedWorkflowChildSession,
   type DesktopEvent,
+  type Session,
   type WorkflowChildReport,
   type WorkflowRun,
 } from '@nesvo/contracts';
@@ -23,6 +24,12 @@ type ChildSessions = Pick<
   SessionService,
   'createWithEffort' | 'folderBusyMessage' | 'setDecisionRoute'
 >;
+
+export type LaunchOptions = {
+  launch?: NonNullable<WorkflowRun['launch']>;
+  spec?: { path: string; hash: string };
+  fullAccess?: boolean;
+};
 
 const scrub = (text: string, length: number) =>
   filterResultText(text).slice(0, length);
@@ -226,6 +233,9 @@ export class ChildRuns {
     maxDepth: requestedDepth,
     promptSkill,
     launchFingerprints,
+    launch,
+    spec,
+    fullAccess,
     now: timestamp,
   }: {
     run: WorkflowRun;
@@ -240,7 +250,7 @@ export class ChildRuns {
     promptSkill?: WorkflowRun['promptSkill'];
     launchFingerprints?: WorkflowRun['launchFingerprints'];
     now: () => Date;
-  }): Promise<WorkflowRun> {
+  } & LaunchOptions): Promise<WorkflowRun> {
     const existing = this.ports.workflows.getRun(runId);
     if (existing) return existing;
     const depth = (run.parent?.depth ?? 0) + 1;
@@ -252,16 +262,127 @@ export class ChildRuns {
       throw new Error(`Nested workflow depth limit reached (${maxDepth}).`);
     const parent = run.sessionId && this.ports.store.get(run.sessionId);
     if (!parent) throw new Error('The parent session is unavailable.');
+    return this.createRun({
+      runId,
+      parent,
+      signal,
+      definition,
+      title: item.title,
+      prompt: item.prompt,
+      directory,
+      workflow,
+      launchFingerprints,
+      promptSkill,
+      launch,
+      spec,
+      fullAccess,
+      now: timestamp,
+      sessionControl: stepId === null,
+      specPath: run.specPath,
+      gate: { provider: run.gateProvider, model: run.gateModel },
+      decisions: run.workflow.decisions,
+      link: { runId: run.id, stepId, index: item.index, depth, maxDepth },
+      isStopped: () => this.ports.workflows.getRun(run.id)?.status === 'stopped',
+    });
+  }
+
+  startLaunched({
+    launcher,
+    signal,
+    definition,
+    title,
+    prompt,
+    directory,
+    workflow,
+    runId,
+    launchFingerprints,
+    spec,
+    fullAccess,
+    now,
+  }: {
+    launcher: Session;
+    signal: AbortSignal;
+    definition: ResolvedWorkflowChildSession;
+    title: string;
+    prompt: string;
+    directory: string;
+    workflow: WorkflowRun['workflow'];
+    runId: string;
+    launchFingerprints?: WorkflowRun['launchFingerprints'];
+    now: () => Date;
+  } & Omit<LaunchOptions, 'launch'>): Promise<WorkflowRun> {
+    const existing = this.ports.workflows.getRun(runId);
+    if (existing) return Promise.resolve(existing);
+    return this.createRun({
+      runId,
+      parent: launcher,
+      signal,
+      definition,
+      title,
+      prompt,
+      directory,
+      workflow,
+      launchFingerprints,
+      launch: { sessionId: launcher.id },
+      spec,
+      fullAccess,
+      now,
+      sessionControl: true,
+      specPath: directory,
+      gate: { provider: definition.provider, model: definition.model },
+    });
+  }
+
+  private async createRun({
+    runId,
+    parent,
+    signal,
+    definition,
+    title,
+    prompt,
+    directory,
+    workflow,
+    launchFingerprints,
+    promptSkill,
+    launch,
+    spec,
+    fullAccess,
+    now: timestamp,
+    sessionControl,
+    specPath,
+    gate,
+    decisions,
+    link,
+    isStopped,
+  }: {
+    runId: string;
+    parent: Session;
+    signal: AbortSignal;
+    definition: ResolvedWorkflowChildSession;
+    title: string;
+    prompt: string;
+    directory: string;
+    workflow: WorkflowRun['workflow'];
+    launchFingerprints?: WorkflowRun['launchFingerprints'];
+    promptSkill?: WorkflowRun['promptSkill'];
+    now: () => Date;
+    sessionControl: boolean;
+    specPath: string;
+    gate: { provider: WorkflowRun['gateProvider']; model: string };
+    decisions?: WorkflowRun['workflow']['decisions'];
+    link?: NonNullable<WorkflowRun['parent']>;
+    isStopped?: () => boolean;
+  } & LaunchOptions): Promise<WorkflowRun> {
     const { projectRoot } = await resolveWriteRoots(directory, signal);
     signal.throwIfAborted();
     const session = await this.ports.sessions.createWithEffort(
       createSessionSchema.parse({
         requestId: runId,
-        title: item.title,
+        title,
         provider: definition.provider,
         model: definition.model,
         effort: definition.effort,
-        mode: definition.mode,
+        mode: fullAccess ? 'read-only' : definition.mode,
         directory,
         ...(definition.worktree ? { isolation: { kind: 'worktree' } } : {}),
         ...(parent.groupId ? { groupId: parent.groupId } : {}),
@@ -269,30 +390,23 @@ export class ChildRuns {
       signal,
       parent.id,
     );
-    if (run.workflow.decisions)
-      this.ports.sessions.setDecisionRoute(session.id, run.workflow.decisions);
+    if (decisions) this.ports.sessions.setDecisionRoute(session.id, decisions);
     const now = timestamp().toISOString();
-    const stopped =
-      signal.aborted ||
-      this.ports.workflows.getRun(run.id)?.status === 'stopped';
+    const stopped = signal.aborted || isStopped?.() === true;
     const child: WorkflowRun = {
       id: runId,
       revision: 1,
       workflow,
       ...(launchFingerprints ? { launchFingerprints } : {}),
-      ...(stepId === null ? { sessionControl: true as const } : {}),
-      specPath: run.specPath,
-      specHash: createHash('sha256').update(item.prompt).digest('hex'),
-      specTitle: item.title,
+      ...(sessionControl ? { sessionControl: true as const } : {}),
+      ...(launch ? { launch } : {}),
+      specPath: spec?.path ?? specPath,
+      specHash:
+        spec?.hash ?? createHash('sha256').update(prompt).digest('hex'),
+      specTitle: title,
       ...(promptSkill ? { promptSkill } : {}),
       sessionId: session.id,
-      parent: {
-        runId: run.id,
-        stepId,
-        index: item.index,
-        depth,
-        maxDepth,
-      },
+      ...(link ? { parent: link } : {}),
       directory: session.directory,
       projectRoot,
       isolation: session.worktree
@@ -302,9 +416,10 @@ export class ChildRuns {
             base: session.worktree.base,
           }
         : null,
-      gateProvider: run.gateProvider,
-      gateModel: run.gateModel,
+      gateProvider: gate.provider,
+      gateModel: gate.model,
       status: stopped ? 'stopped' : 'pending',
+      ...(fullAccess && !stopped ? { awaitingFullAccess: true as const } : {}),
       phase: null,
       currentStepIndex: null,
       attention: null,
@@ -312,7 +427,7 @@ export class ChildRuns {
       updatedAt: now,
       finishedAt: stopped ? now : null,
     };
-    this.ports.snapshots.write(runId, item.prompt);
+    this.ports.snapshots.write(runId, prompt);
     this.ports.workflows.transact(() => {
       if (
         !this.ports.workflows.insertRun(child) ||
@@ -322,7 +437,8 @@ export class ChildRuns {
     });
     this.ports.emit({ type: 'workflow-run-changed', run: child });
     if (stopped) this.ports.stopSetup(session.id);
-    else void this.ports.advance(runId).catch(() => undefined);
+    else if (!child.awaitingFullAccess)
+      void this.ports.advance(runId).catch(() => undefined);
     return child;
   }
 

@@ -370,6 +370,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update the host on this computer to send queued messages during an active turn.',
   'provider-model-catalog':
     'Update the host on this computer to verify provider models.',
+  'workflow-launch-policy':
+    'Update this computer’s Nesvo host and reconnect to let coordinating sessions start workflows.',
 };
 
 const hasFileAttachments = (input: unknown) =>
@@ -484,6 +486,8 @@ function requiredCapability(
     method === 'decide-session-parent'
   )
     return 'session-control';
+  if (method === 'read-launch-policy' || method === 'save-launch-policy')
+    return 'workflow-launch-policy';
   if (
     method === 'read-coordinator-wake' ||
     method === 'set-coordinator-wake' ||
@@ -1434,6 +1438,8 @@ export class ComputerManager {
       'read-child-work': 'child-work',
       'read-session-control-policy': 'session-control-policy',
       'save-session-control-policy': 'session-control-policy',
+      'read-launch-policy': 'launch-policy',
+      'save-launch-policy': 'launch-policy',
       'decide-review': 'review',
       'discover-skills': 'skills',
       'review-working-rules': 'working-rules-review',
@@ -1651,6 +1657,8 @@ export class ComputerManager {
         return response.page;
       case 'session-control-policy':
         return response.policy;
+      case 'launch-policy':
+        return response.state;
       case 'lessons':
       case 'gate-rules':
         return response.overview;

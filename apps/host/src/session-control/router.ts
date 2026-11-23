@@ -30,6 +30,9 @@ import {
   type SessionStageRecord,
   type StageToolInput,
   type StageToolName,
+  type WorkflowChildReport,
+  type WorkflowRun,
+  type WorkflowStepRecord,
 } from '@nesvo/contracts';
 import {
   isCoordinatorCandidate,
@@ -52,11 +55,12 @@ import type { ReviewStore } from '../review/store';
 import { ChildSteering, SteeringRefusal } from './steering';
 import { CoordinatorWake } from './wake';
 import { WorkspaceIsolationError } from '../workspace/isolation';
-import type {
-  SessionControlBridge,
-  SessionControlCall,
-  SessionControlCaller,
-  SessionControlReply,
+import {
+  ControlRefusal as ChildRefusal,
+  type SessionControlBridge,
+  type SessionControlCall,
+  type SessionControlCaller,
+  type SessionControlReply,
 } from './types';
 
 type SessionControlParams = {
@@ -74,7 +78,31 @@ type SessionControlParams = {
     actionId: string,
     signal: AbortSignal,
   ) => Promise<Record<string, unknown>>;
+  workflowRun: (runId: string) => WorkflowRun | undefined;
+  workflowGate: (runId: string) => string | null;
+  workflowReport: (run: WorkflowRun) => WorkflowChildReport | null;
+  stopWorkflow: (runId: string) => void;
 };
+
+const ACTIVE_WORKFLOW_STATUSES: ReadonlySet<WorkflowRun['status']> = new Set([
+  'pending',
+  'planning',
+  'implementing',
+  'checking',
+  'awaiting-human',
+  'fixing',
+]);
+const SETTLED_STEP_STATES: ReadonlySet<WorkflowStepRecord['state']> = new Set([
+  'passed',
+  'failed',
+  'blocked',
+  'done',
+  'error',
+  'skipped',
+  'uncertain',
+]);
+const WORKFLOW_CHILD_MESSAGE =
+  'This session runs a workflow. Its steps drive it and the computer owner decides its human gates in the Inbox. Read it with session_status, session_read and events_wait, or stop it with session_stop.';
 
 type Handler<T extends SessionControlToolName> = (context: {
   coordinator: Session;
@@ -98,15 +126,6 @@ const refusal = (
   ok: false,
   text: JSON.stringify({ ok: false, code, message }),
 });
-
-class ChildRefusal extends SessionError {
-  constructor(
-    readonly refusal: SessionControlRefusalCode,
-    message: string,
-  ) {
-    super('invalid-request', message);
-  }
-}
 
 const refusalFor = (error: unknown): SessionControlReply => {
   if (error instanceof ChildReadRefusal)
@@ -246,8 +265,11 @@ export class SessionControl {
   }
 
   private allowedTool(session: Session, tool: SessionControlToolName): boolean {
-    if (tool === 'session_start_workflow') return this.workflowAuthor(session);
-    return !this.workflowAuthor(session) || !sessionControlTools[tool].mutation;
+    return (
+      tool === 'session_start_workflow' ||
+      !this.workflowAuthor(session) ||
+      !sessionControlTools[tool].mutation
+    );
   }
 
   private toolsEnabled(session: Session, policy: CoordinatorPolicy): boolean {
@@ -827,6 +849,113 @@ export class SessionControl {
     });
   }
 
+  workflowEvent(
+    parentId: string,
+    event: Omit<
+      Parameters<SessionControlStore['appendEvent']>[0],
+      'parentId' | 'runId' | 'status'
+    > & { key: string },
+    wake: boolean,
+  ): void {
+    const { key, ...rest } = event;
+    const parent = this.params.sessions.snapshot(parentId);
+    if (!parent) return;
+    try {
+      this.params.store.appendEvent(
+        { parentId, runId: null, status: null, ...rest },
+        {
+          key,
+          enabled: wake && this.wake.enabled(parent),
+          now: Date.now(),
+        },
+      );
+    } catch {
+      return;
+    }
+    for (const notify of this.waiters.get(parentId) ?? []) notify();
+    if (wake) this.wake.signal();
+  }
+
+  private launchTargets(
+    run: WorkflowRun,
+  ): { author: Session; ids: string[] } | null {
+    if (!run.launch || !run.sessionId) return null;
+    const author = this.params.sessions.snapshot(run.sessionId);
+    if (!author?.parentId) return null;
+    const launcher = this.params.sessions.snapshot(author.parentId);
+    const outer =
+      launcher?.parentId &&
+      !launcher.workflowRunId &&
+      this.params.sessions.snapshot(launcher.parentId);
+    return {
+      author,
+      ids: [
+        author.parentId,
+        ...(outer && isCoordinatorCandidate(outer) ? [outer.id] : []),
+      ],
+    };
+  }
+
+  workflowRunChanged(run: WorkflowRun): void {
+    if (ACTIVE_WORKFLOW_STATUSES.has(run.status)) return;
+    const target = this.launchTargets(run);
+    if (!target) return;
+    const report = this.params.workflowReport(run);
+    for (const parentId of target.ids)
+      this.workflowEvent(
+        parentId,
+        {
+          sessionId: target.author.id,
+          type: 'workflow-report',
+          summary: `Workflow ${run.workflow.name} (${target.author.title}) ended with ${run.status}. Read its report with session_status.`,
+          detail: report?.summary ?? run.attention,
+          workflow: {
+            runId: run.id,
+            name: run.workflow.name,
+            status: run.status,
+            step: null,
+            state: null,
+          },
+          key: `workflow:${run.id}:report:${run.status}:${run.finishedAt ?? run.updatedAt}:${parentId}`,
+        },
+        true,
+      );
+  }
+
+  workflowStepChanged(
+    run: WorkflowRun | undefined,
+    step: WorkflowStepRecord,
+  ): void {
+    if (!run) return;
+    const gate = step.state === 'awaiting-human';
+    if (!gate && !SETTLED_STEP_STATES.has(step.state)) return;
+    const target = this.launchTargets(run);
+    if (!target) return;
+    for (const parentId of target.ids)
+      this.workflowEvent(
+        parentId,
+        {
+          sessionId: target.author.id,
+          type: gate ? 'workflow-gate' : 'workflow-step',
+          summary: gate
+            ? `Workflow ${run.workflow.name} (${target.author.title}) waits at the human gate ${step.name}. Only the computer owner decides it, in the Inbox.`
+            : `Step ${step.name} of workflow ${run.workflow.name} (${target.author.title}) settled as ${step.state}.`,
+          detail: gate
+            ? null
+            : (step.result?.summary ?? step.skip?.reason ?? null),
+          workflow: {
+            runId: run.id,
+            name: run.workflow.name,
+            status: run.status,
+            step: step.name,
+            state: step.state,
+          },
+          key: `workflow:${run.id}:step:${step.id}:${step.state}:${step.attempt}:${step.iteration ?? 0}:${parentId}`,
+        },
+        false,
+      );
+  }
+
   observe(session: Session): void {
     if (!session.pendingApprovals.length || !session.parentId) return;
     const fresh = session.pendingApprovals.filter(
@@ -937,7 +1066,8 @@ export class SessionControl {
         (item.status === 'running' ||
           item.status === 'stopping' ||
           item.queue.some(message => !message.held) ||
-          item.plan?.status === 'plan-ready'),
+          item.plan?.status === 'plan-ready' ||
+          this.activeWorkflow(item)),
     );
     const proposals = [...parents].flatMap(
       id => this.params.sessions.snapshot(id)?.delegations ?? [],
@@ -951,6 +1081,70 @@ export class SessionControl {
             !active.some(child => child.id === item.childSessionId)),
       ).length
     );
+  }
+
+  private activeWorkflow(session: Pick<Session, 'workflowRunId'>): boolean {
+    const run =
+      session.workflowRunId && this.params.workflowRun(session.workflowRunId);
+    return !!run && ACTIVE_WORKFLOW_STATUSES.has(run.status);
+  }
+
+  private refuseFullGroup(
+    coordinator: Session,
+    policy: CoordinatorPolicy,
+  ): SessionControlReply | null {
+    const root = this.groupRoot(coordinator);
+    return this.activeWorkerSlots(root) +
+      (this.creating.get(root.id) ?? 0) +
+      1 >=
+      policy.groupSize
+      ? refusal(
+          'busy',
+          `The coordinator group is limited to ${policy.groupSize} sessions. Wait for a session or workflow to finish, or the owner raises Maximum group size in Settings › Session control (nesvo config get launch-policy limits).`,
+        )
+      : null;
+  }
+
+  private async launch(
+    coordinator: Session,
+    policy: CoordinatorPolicy,
+    input: SessionControlToolInput<'session_start_workflow'>,
+    actionId: string,
+    signal: AbortSignal,
+  ): Promise<SessionControlReply> {
+    if (this.workflowAuthor(coordinator))
+      return success(
+        await this.params.launchWorkflow(coordinator, input, actionId, signal),
+      );
+    const full = this.refuseFullGroup(coordinator, policy);
+    if (full) return full;
+    const root = this.groupRoot(coordinator);
+    this.creating.set(root.id, (this.creating.get(root.id) ?? 0) + 1);
+    try {
+      const result = await this.params.launchWorkflow(
+        coordinator,
+        input,
+        actionId,
+        signal,
+      );
+      if (
+        typeof result.sessionId === 'string' &&
+        !this.params.store.child(result.sessionId)
+      )
+        this.params.store.saveChild({
+          sessionId: result.sessionId,
+          parentId: coordinator.id,
+          planStatus: null,
+          planRound: 0,
+          targetMode: null,
+          plan: null,
+        });
+      return success(result);
+    } finally {
+      const remaining = (this.creating.get(root.id) ?? 1) - 1;
+      if (remaining) this.creating.set(root.id, remaining);
+      else this.creating.delete(root.id);
+    }
   }
 
   private child(coordinator: Session, sessionId: string): Session {
@@ -973,6 +1167,8 @@ export class SessionControl {
 
   private steerableChild(coordinator: Session, sessionId: string): Session {
     const child = this.child(coordinator, sessionId);
+    if (child.workflowRunId)
+      throw new ChildRefusal('human-only', WORKFLOW_CHILD_MESSAGE);
     if (child.role === 'worker')
       throw new ChildRefusal(
         'human-only',
@@ -1028,6 +1224,29 @@ export class SessionControl {
           ? report.report
           : null,
       question: open?.question ?? null,
+      ...this.workflowSummary(child),
+    };
+  }
+
+  private workflowSummary(
+    child: Session,
+  ): Pick<SessionControlChild, 'workflow'> {
+    const run = child.workflowRunId
+      ? this.params.workflowRun(child.workflowRunId)
+      : undefined;
+    if (!run?.launch) return {};
+    return {
+      workflow: {
+        runId: run.id,
+        name: run.workflow.name,
+        status: run.status,
+        step:
+          run.currentStepIndex === null
+            ? null
+            : (run.workflow.steps[run.currentStepIndex]?.name ?? null),
+        gate: this.params.workflowGate(run.id),
+        report: this.params.workflowReport(run),
+      },
     };
   }
 
@@ -1195,10 +1414,13 @@ export class SessionControl {
         signal,
       );
     },
-    session_start_workflow: async ({ coordinator, input, actionId, signal }) =>
-      success(
-        await this.params.launchWorkflow(coordinator, input, actionId, signal),
-      ),
+    session_start_workflow: ({
+      coordinator,
+      input,
+      actionId,
+      policy,
+      signal,
+    }) => this.launch(coordinator, policy, input, actionId, signal),
     session_create: async ({
       coordinator,
       input,
@@ -1206,6 +1428,24 @@ export class SessionControl {
       policy,
       signal,
     }) => {
+      if (input.workflow)
+        return this.launch(
+          coordinator,
+          policy,
+          {
+            workflow: input.workflow,
+            prompt: input.prompt,
+            title: input.title,
+            mode: input.mode,
+            ...(input.provider ? { provider: input.provider } : {}),
+            ...(input.model ? { model: input.model } : {}),
+            ...(input.effort ? { effort: input.effort } : {}),
+            ...(input.directory ? { directory: input.directory } : {}),
+            ...(input.worktree ? { worktree: true } : {}),
+          },
+          actionId,
+          signal,
+        );
       const provider = input.provider ?? coordinator.provider;
       if (!policy.providers.includes(provider))
         return refusal(
@@ -1417,6 +1657,8 @@ export class SessionControl {
     },
     session_steer: async ({ coordinator, input, actionId, policy, signal }) => {
       const child = this.child(coordinator, input.sessionId);
+      if (child.workflowRunId)
+        return refusal('human-only', WORKFLOW_CHILD_MESSAGE);
       if (
         !policy.providers.includes(child.provider) ||
         !policy.childModes.includes(child.mode) ||
@@ -1485,6 +1727,8 @@ export class SessionControl {
     },
     session_decide: ({ coordinator, input, actionId, policy }) => {
       const child = this.child(coordinator, input.sessionId);
+      if (child.workflowRunId)
+        return refusal('human-only', WORKFLOW_CHILD_MESSAGE);
       if (input.kind !== 'plan')
         return refusal(
           'human-only',
@@ -1656,6 +1900,16 @@ export class SessionControl {
     },
     session_stop: ({ coordinator, input }) => {
       const child = this.child(coordinator, input.sessionId);
+      if (child.workflowRunId && this.activeWorkflow(child)) {
+        this.params.stopWorkflow(child.workflowRunId);
+        return success({
+          sessionId: child.id,
+          stopped: true,
+          status:
+            this.params.sessions.snapshot(child.id)?.status ?? child.status,
+          workflow: this.params.workflowRun(child.workflowRunId)?.status,
+        });
+      }
       if (
         !child.runId ||
         (child.status !== 'running' && child.status !== 'stopping')

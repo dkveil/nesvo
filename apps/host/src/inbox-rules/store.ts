@@ -1,6 +1,8 @@
 import {
   inboxItemSchema,
+  reasoningEffortSchema,
   sessionControlTools,
+  sessionModeSchema,
   type InboxItem,
 } from '@nesvo/contracts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -30,11 +32,14 @@ export const inboxBindingSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('workflow-launch'),
-    parentRunId: z.uuid(),
+    parentRunId: z.uuid().nullable(),
     directory: z.string().min(1).max(4096),
     fingerprint: z.string().length(64),
     provider: z.enum(['Claude Code', 'Codex']),
     model: z.string().min(1).max(200),
+    mode: sessionModeSchema.optional(),
+    effort: reasoningEffortSchema.optional(),
+    specHash: z.string().length(64).optional(),
     input: sessionControlTools.session_start_workflow.input,
   }),
   z.strictObject({

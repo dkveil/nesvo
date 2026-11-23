@@ -3,6 +3,7 @@ import {
   pendingStageQuestion,
   pendingTurnQuestion,
   routesToParent,
+  workflowSessionControlEventTypes,
   type ContinueCoordinatorDeliveryInput,
   type CoordinatorDeliveryReceipt,
   type CoordinatorWakeState,
@@ -214,6 +215,10 @@ export class CoordinatorWake {
     event: WakeEvent,
   ): 'ready' | 'waiting' | 'skip' {
     const child = this.ports.sessions.snapshot(event.sessionId);
+    if (workflowSessionControlEventTypes.has(event.type))
+      return child && (child.id === parent.id || child.parentId)
+        ? 'ready'
+        : 'skip';
     if (!child || child.parentId !== parent.id || !event.runId) return 'skip';
     if (child.runId === event.runId && this.ports.sessions.isRunning(child.id))
       return 'waiting';
@@ -432,6 +437,7 @@ export class CoordinatorWake {
       runId: event.runId,
       decisionId: event.decisionRecordId,
       status: event.type,
+      workflow: event.workflow,
       result: event.runId
         ? this.ports.resultRef(event.sessionId, event.runId)
         : null,
@@ -447,9 +453,10 @@ export class CoordinatorWake {
         ? 'Continue after an interrupted child update. The previous turn may have received these updates.\n'
         : 'Child updates from Nesvo\n') +
       updates
-        .map(
-          update =>
-            `- ${update.status}: child ${update.childId}, run ${update.runId}${update.decisionId ? ', decision ' + update.decisionId : ''}${update.result ? ', saved result ' + update.result.id + ' version ' + update.result.version : ''}`,
+        .map(update =>
+          update.workflow
+            ? `- ${update.status}: child ${update.childId}, workflow ${update.workflow.name}${update.workflow.runId ? ', workflow run ' + update.workflow.runId : ''}${update.workflow.status ? ', status ' + update.workflow.status : ''}`
+            : `- ${update.status}: child ${update.childId}, run ${update.runId}${update.decisionId ? ', decision ' + update.decisionId : ''}${update.result ? ', saved result ' + update.result.id + ' version ' + update.result.version : ''}`,
         )
         .join('\n') +
       (omission

@@ -84,6 +84,8 @@ import {
   validateInboxRuleSchema,
   answerSessionQuestionSchema,
   coordinatorPolicySchema,
+  saveWorkflowLaunchPolicySchema,
+  workflowLaunchPolicyStateSchema,
   coordinatorWakeTargetSchema,
   coordinatorWakeStateSchema,
   setCoordinatorWakeSchema,
@@ -1635,6 +1637,18 @@ const api: DesktopApi = {
       await ipcRenderer.invoke(
         'nesvo:save-session-control-policy',
         coordinatorPolicySchema.parse(policy),
+        route(hostId),
+      ),
+    ),
+  readWorkflowLaunchPolicy: async hostId =>
+    workflowLaunchPolicyStateSchema.parse(
+      await ipcRenderer.invoke('nesvo:read-launch-policy', route(hostId)),
+    ),
+  saveWorkflowLaunchPolicy: async (input, hostId) =>
+    workflowLaunchPolicyStateSchema.parse(
+      await ipcRenderer.invoke(
+        'nesvo:save-launch-policy',
+        saveWorkflowLaunchPolicySchema.parse(input),
         route(hostId),
       ),
     ),

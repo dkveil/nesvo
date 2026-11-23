@@ -5375,12 +5375,11 @@ export class SessionService {
           ? [
               ...sessionControlToolDefinitions().filter(
                 tool =>
-                  (session.workflowRunId &&
-                  !session.workflowStepId &&
-                  !session.scheduledJobId
-                    ? tool.name === 'session_start_workflow' ||
-                      !sessionControlTools[tool.name].mutation
-                    : tool.name !== 'session_start_workflow') &&
+                  (!session.workflowRunId ||
+                    session.workflowStepId ||
+                    session.scheduledJobId ||
+                    tool.name === 'session_start_workflow' ||
+                    !sessionControlTools[tool.name].mutation) &&
                   (session.provider !== 'Codex' ||
                     session.orchestrationTools ||
                     !d87SessionControlTools.has(tool.name)),

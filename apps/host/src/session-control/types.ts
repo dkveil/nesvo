@@ -1,9 +1,20 @@
 import type {
   Session,
+  SessionControlRefusalCode,
   SessionStageRecord,
   sessionControlToolDefinitions,
   stageToolDefinitions,
 } from '@nesvo/contracts';
+import { SessionError } from '../sessions/session-error';
+
+export class ControlRefusal extends SessionError {
+  constructor(
+    readonly refusal: SessionControlRefusalCode,
+    message: string,
+  ) {
+    super('invalid-request', message);
+  }
+}
 
 export type LiveSteerOutcome =
   | { status: 'steered'; deliveredAt: string }

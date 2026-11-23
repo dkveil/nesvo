@@ -1,4 +1,5 @@
 import {
+  ALLOW_WORKFLOW_LAUNCH_ALWAYS,
   actOnPullRequestSchema,
   decideInboxItemSchema,
   externalInboxLimits,
@@ -131,7 +132,8 @@ export type InboxRulesPorts = {
   launchWorkflow: (
     item: RuleInboxItem,
     binding: Extract<InboxBinding, { kind: 'workflow-launch' }>,
-  ) => Promise<void>;
+    decision: { approved: boolean; always: boolean; note: string | null },
+  ) => Promise<string>;
   actOnPullRequest: (
     input: z.output<typeof actOnPullRequestSchema>,
   ) => Promise<PullRequestActionResult>;
@@ -1644,10 +1646,25 @@ export class InboxRules {
     return next;
   }
 
-  async decide(
-    raw: z.input<typeof decideInboxItemSchema>,
-  ): Promise<InboxItem> {
+  async admit(itemId: string, note: string): Promise<RuleInboxItem> {
+    const item = await this.resolve(
+      decideInboxItemSchema.parse({ itemId, decision: 'approve', note }),
+      null,
+    );
+    if (item.binding === 'external')
+      throw new InboxRuleError('invalid-request', 'This item has no launch.');
+    return item;
+  }
+
+  decide(raw: z.input<typeof decideInboxItemSchema>): Promise<InboxItem> {
     const input = decideInboxItemSchema.parse(raw);
+    return this.resolve(input, input.via);
+  }
+
+  private async resolve(
+    input: z.output<typeof decideInboxItemSchema>,
+    via: InboxItem['decidedVia'],
+  ): Promise<InboxItem> {
     const stored = this.ports.store.get(input.itemId);
     if (!stored)
       throw new InboxRuleError('not-found', 'This Inbox item no longer exists.');
@@ -1664,7 +1681,7 @@ export class InboxRules {
         status: 'answered',
         answer,
         note: input.note ?? null,
-        decidedVia: input.via,
+        decidedVia: via,
         decidedAt: new Date().toISOString(),
       }) ?? item;
     }
@@ -1679,9 +1696,13 @@ export class InboxRules {
         'invalid-request',
         `This ${item.action} item accepts ${allowed.join(' or ')}.`,
       );
+    const chosen = item.options.find(
+      option => option.toLowerCase() === input.option?.toLowerCase(),
+    );
     if (
-      input.decision === 'answer' &&
-      !item.options.some(option => option.toLowerCase() === input.option?.toLowerCase())
+      (input.decision === 'answer' ||
+        (input.decision === 'approve' && !!input.option)) &&
+      !chosen
     )
       throw new InboxRuleError('invalid-request', 'Choose one of the offered options.');
     const at = new Date().toISOString();
@@ -1694,15 +1715,15 @@ export class InboxRules {
             ? 'answered'
             : 'dismissed';
     const answer =
-      input.decision === 'answer'
-        ? (item.options.find(option => option.toLowerCase() === input.option!.toLowerCase()) ?? null)
+      input.decision === 'answer' || input.decision === 'approve'
+        ? (chosen ?? null)
         : null;
     const claimed = this.settle(item, 'pending', {
       status,
       note: input.note ?? null,
       answer,
       decidedAt: at,
-      decidedVia: input.via,
+      decidedVia: via,
     });
     if (!claimed) {
       const current = this.ports.store.get(item.id)?.item;
@@ -1770,17 +1791,20 @@ export class InboxRules {
       }
     }
     if (binding.kind === 'workflow-launch') {
-      if (item.status !== 'approved')
-        return { outcome: 'Child workflow declined.' };
       try {
-        await this.ports.launchWorkflow(item, binding);
-        return { outcome: 'Child workflow started.' };
+        return {
+          outcome: await this.ports.launchWorkflow(item, binding, {
+            approved: item.status === 'approved',
+            always: item.answer === ALLOW_WORKFLOW_LAUNCH_ALWAYS,
+            note,
+          }),
+        };
       } catch (error) {
         return {
           status: 'interrupted',
           outcome: (error instanceof Error
             ? error.message
-            : 'The child workflow could not start.'
+            : 'The workflow could not start.'
           ).slice(0, 1000),
         };
       }

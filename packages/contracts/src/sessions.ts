@@ -100,6 +100,7 @@ export const workerProposalSchema = z
       });
   });
 export const coordinatorGroupCap = 8;
+export const coordinatorGroupLimit = 32;
 export const delegationPlanSchema = z.strictObject({
   workers: z
     .array(workerProposalSchema)

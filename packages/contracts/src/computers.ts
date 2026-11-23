@@ -105,6 +105,7 @@ export const hostCapabilitySchema = z.enum([
   'workspace-file-mentions',
   'queued-send-now',
   'provider-model-catalog',
+  'workflow-launch-policy',
 ]);
 export type HostCapability = z.infer<typeof hostCapabilitySchema>;
 

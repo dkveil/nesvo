@@ -622,6 +622,12 @@ import {
   type DecideSessionPlanInput,
 } from './session-control';
 import {
+  saveWorkflowLaunchPolicySchema,
+  workflowLaunchPolicyStateSchema,
+  type SaveWorkflowLaunchPolicyInput,
+  type WorkflowLaunchPolicyState,
+} from './workflow-launch-policy';
+import {
   decideLessonSchema,
   lessonOverviewSchema,
   lessonSettingsSchema,
@@ -667,6 +673,7 @@ export * from './default-session-folder';
 export * from './worktree-recipes';
 export * from './workflow-share';
 export * from './session-control';
+export * from './workflow-launch-policy';
 export * from './stage-report';
 export * from './reasoning-effort';
 export * from './activities';
@@ -1545,6 +1552,15 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
   }),
   z.strictObject({
     id: z.uuid(),
+    method: z.literal('read-launch-policy'),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('save-launch-policy'),
+    input: saveWorkflowLaunchPolicySchema,
+  }),
+  z.strictObject({
+    id: z.uuid(),
     method: z.literal('decide-session-parent'),
     input: decideSessionParentSchema,
   }),
@@ -2120,6 +2136,11 @@ export const hostResponseSchema = z.discriminatedUnion('type', [
     type: z.literal('session-control-policy'),
     id: z.uuid(),
     policy: coordinatorPolicySchema,
+  }),
+  z.strictObject({
+    type: z.literal('launch-policy'),
+    id: z.uuid(),
+    state: workflowLaunchPolicyStateSchema,
   }),
   z.strictObject({
     type: z.literal('gate-rules'),
@@ -3111,6 +3132,13 @@ export type DesktopApi = {
     policy: CoordinatorPolicy,
     hostId?: HostId,
   ) => Promise<CoordinatorPolicy>;
+  readWorkflowLaunchPolicy: (
+    hostId?: HostId,
+  ) => Promise<WorkflowLaunchPolicyState>;
+  saveWorkflowLaunchPolicy: (
+    input: SaveWorkflowLaunchPolicyInput,
+    hostId?: HostId,
+  ) => Promise<WorkflowLaunchPolicyState>;
   gateRules: (
     input: GateRulesInput,
     hostId?: HostId,

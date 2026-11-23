@@ -18,7 +18,7 @@ import { installLessonTables } from './lessons/store';
 import { installConfigurationTables } from './workflows/assistant-change-store';
 import { installSetupProfile } from './setup-profile-service';
 
-const DATABASE_VERSION = 42;
+const DATABASE_VERSION = 43;
 class NewerDatabaseError extends Error {}
 class DatabaseIntegrityError extends Error {}
 const BACKUP_LIMIT = 3;

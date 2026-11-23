@@ -3,7 +3,9 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   coordinatorPolicySchema,
   defaultCoordinatorPolicy,
+  defaultWorkflowLaunchPolicy,
   sessionControlEventSchema,
+  workflowLaunchPolicySchema,
   sessionControlLimits,
   sessionSteerInputSchema,
   sessionSteerResultSchema,
@@ -16,6 +18,8 @@ import {
   type SessionControlEventType,
   type SessionMode,
   type SessionState,
+  type WorkflowLaunchPolicy,
+  type WorkflowLaunchPolicyState,
 } from '@nesvo/contracts';
 import { managedSessionLimits } from '../setup-profile-service';
 import { SessionError } from '../sessions/session-error';
@@ -74,6 +78,22 @@ export const installSessionControlTables = (database: DatabaseSync) => {
     database.exec(
       'ALTER TABLE session_control_events ADD COLUMN decision_id TEXT',
     );
+  if (!columns.includes('workflow'))
+    database.exec(
+      'ALTER TABLE session_control_events ADD COLUMN workflow TEXT',
+    );
+  if (
+    !database
+      .prepare('PRAGMA table_info(session_control_policy)')
+      .all()
+      .some(column => column.name === 'revision')
+  )
+    database.exec(
+      'ALTER TABLE session_control_policy ADD COLUMN revision INTEGER NOT NULL DEFAULT 1',
+    );
+  database.exec(
+    'CREATE TABLE IF NOT EXISTS workflow_launch_policy (id INTEGER PRIMARY KEY CHECK (id = 1), document TEXT NOT NULL CHECK (json_valid(document)), revision INTEGER NOT NULL)',
+  );
   const actions = database
     .prepare('PRAGMA table_info(session_control_actions)')
     .all();
@@ -252,10 +272,48 @@ export class SessionControlStore {
     if (limits.workers === 'read-only') valid.childModes = manual.childModes;
     this.database
       .prepare(
-        'INSERT INTO session_control_policy (id, document) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET document = excluded.document',
+        'INSERT INTO session_control_policy (id, document, revision) VALUES (1, ?, 1) ON CONFLICT(id) DO UPDATE SET document = excluded.document, revision = revision + 1',
       )
       .run(JSON.stringify(valid));
     return this.policy();
+  }
+
+  policyRevision(): number {
+    return Number(
+      this.database
+        .prepare('SELECT revision FROM session_control_policy WHERE id = 1')
+        .get()?.revision ?? 0,
+    );
+  }
+
+  launchPolicy(): WorkflowLaunchPolicyState {
+    const row = this.database
+      .prepare(
+        'SELECT document, revision FROM workflow_launch_policy WHERE id = 1',
+      )
+      .get();
+    if (!row) return { policy: defaultWorkflowLaunchPolicy, revision: 0 };
+    let document: unknown = null;
+    try {
+      document = JSON.parse(String(row.document));
+    } catch {
+      document = null;
+    }
+    return {
+      policy:
+        workflowLaunchPolicySchema.safeParse(document).data ??
+        defaultWorkflowLaunchPolicy,
+      revision: Number(row.revision),
+    };
+  }
+
+  saveLaunchPolicy(policy: WorkflowLaunchPolicy): WorkflowLaunchPolicyState {
+    this.database
+      .prepare(
+        'INSERT INTO workflow_launch_policy (id, document, revision) VALUES (1, ?, 1) ON CONFLICT(id) DO UPDATE SET document = excluded.document, revision = revision + 1',
+      )
+      .run(JSON.stringify(workflowLaunchPolicySchema.parse(policy)));
+    return this.launchPolicy();
   }
 
   action(actionId: string): StoredAction | undefined {
@@ -335,6 +393,7 @@ export class SessionControlStore {
       summary: string;
       detail?: string | null;
       decisionRecordId?: string;
+      workflow?: SessionControlEvent['workflow'];
     },
     wake?: { key: string; enabled: boolean; now: number },
   ): number | null {
@@ -348,7 +407,7 @@ export class SessionControlStore {
     const at = new Date(wake?.now ?? Date.now()).toISOString();
     const result = this.database
       .prepare(
-        'INSERT INTO session_control_events (parent_id, session_id, run_id, type, status, summary, detail, at, decision_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO session_control_events (parent_id, session_id, run_id, type, status, summary, detail, at, decision_id, workflow) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         event.parentId,
@@ -360,6 +419,7 @@ export class SessionControlStore {
         event.detail?.slice(0, 2000) ?? null,
         at,
         event.decisionRecordId ?? null,
+        event.workflow ? JSON.stringify(event.workflow) : null,
       );
     const seq = Number(result.lastInsertRowid);
     if (wake) this.captureWake(seq, event, wake, at);
@@ -391,6 +451,7 @@ export class SessionControlStore {
             summary: event.summary.slice(0, 2000),
             detail: null,
             decisionRecordId: event.decisionRecordId,
+            workflow: event.workflow,
           })
         : null;
     this.database
@@ -687,7 +748,7 @@ export class SessionControlStore {
   ): { events: SessionControlEvent[]; more: boolean } {
     const rows = this.database
       .prepare(
-        'SELECT seq, session_id, run_id, type, status, summary, detail, at, decision_id FROM session_control_events WHERE parent_id = ? AND seq > ? ORDER BY seq LIMIT ?',
+        'SELECT seq, session_id, run_id, type, status, summary, detail, at, decision_id, workflow FROM session_control_events WHERE parent_id = ? AND seq > ? ORDER BY seq LIMIT ?',
       )
       .all(parentId, cursor, sessionControlLimits.events + 1);
     const events = rows.slice(0, sessionControlLimits.events).map(row =>
@@ -701,6 +762,9 @@ export class SessionControlStore {
         summary: row.summary,
         detail: row.detail ?? null,
         ...(row.decision_id ? { decisionRecordId: row.decision_id } : {}),
+        ...(typeof row.workflow === 'string'
+          ? { workflow: JSON.parse(row.workflow) }
+          : {}),
       }),
     );
     return { events, more: rows.length > sessionControlLimits.events };

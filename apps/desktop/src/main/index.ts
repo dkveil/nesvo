@@ -100,6 +100,7 @@ import {
   validateInboxRuleSchema,
   answerSessionQuestionSchema,
   coordinatorPolicySchema,
+  saveWorkflowLaunchPolicySchema,
   coordinatorWakeTargetSchema,
   setCoordinatorWakeSchema,
   continueCoordinatorDeliverySchema,
@@ -1438,6 +1439,21 @@ void app.whenReady().then(async () => {
       return computers.execute(
         'save-session-control-policy',
         coordinatorPolicySchema.parse(input),
+        route(hostId),
+      );
+    },
+  );
+  handle('nesvo:read-launch-policy', (event, hostId: unknown) => {
+    authorize(event);
+    return computers.execute('read-launch-policy', undefined, route(hostId));
+  });
+  handle(
+    'nesvo:save-launch-policy',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      return computers.execute(
+        'save-launch-policy',
+        saveWorkflowLaunchPolicySchema.parse(input),
         route(hostId),
       );
     },

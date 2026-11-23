@@ -110,6 +110,7 @@ export const workflowRunSchema = z.strictObject({
   manual: z.literal(true).optional(),
   promptSkill: promptSkillSchema.optional(),
   sessionControl: z.literal(true).optional(),
+  launch: z.strictObject({ sessionId: idSchema }).optional(),
   awaitingFullAccess: z.literal(true).optional(),
   launchFingerprints: z
     .record(z.string().max(64), definitionHashSchema)

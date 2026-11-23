@@ -135,6 +135,12 @@ import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
+import { resolveLaunchDecision } from './workflows/launch-decisions';
+import {
+  launchPolicyConfiguration,
+  launchPolicyTargets,
+  WorkflowLaunchSettings,
+} from './workflows/launch-settings';
 import { createWaitCiExecutor } from './workflows/steps/wait-ci';
 import {
   WorkflowRunError,
@@ -267,6 +273,7 @@ const OPERATOR_ACTIVITY_METHODS = new Set<HostRequest['method']>([
   'decide-session-plan',
   'answer-session-question',
   'save-session-control-policy',
+  'save-launch-policy',
   'save-lesson-settings',
   'propose-lessons',
   'decide-lesson',
@@ -464,12 +471,15 @@ export const serveHost = ({
       const gateRules: { current?: GateRuleService } = {};
       const emit = (message: DesktopEvent) => {
         outgoing = outgoing.then(() => send(message)).catch(() => undefined);
-        if (message.type === 'workflow-run-changed')
+        if (message.type === 'workflow-run-changed') {
           gateRules.current?.settled(message.run);
+          control.current?.workflowRunChanged(message.run);
+        }
         if (message.type === 'workflow-step-changed') {
           const run = workflowRunStore.getRun(message.step.runId);
           lessons.current?.workflowStepChanged(run, message.step);
           gateRules.current?.remember(run, message.step);
+          control.current?.workflowStepChanged(run, message.step);
         }
       };
       let observeAssistant: (session: Session) => void = () => {};
@@ -692,6 +702,12 @@ export const serveHost = ({
       );
       recipes.current = worktreeRecipes;
       let orchestrator: WorkflowOrchestrator;
+      const childRuns: { current?: ChildRuns } = {};
+      const stopRun: { current?: (id: string) => void } = {};
+      const launchSettings: { current?: WorkflowLaunchSettings } = {};
+      const confirmRunFullAccess: {
+        current?: (run: WorkflowRun) => Promise<void>;
+      } = {};
       const sessionControl = new SessionControl({
         store: controlStore,
         reviews: reviewStore,
@@ -708,6 +724,15 @@ export const serveHost = ({
             true,
         launchWorkflow: (session, input, actionId, signal) =>
           orchestrator.request(session, input, actionId, signal),
+        workflowRun: id => workflowRunStore.getRun(id),
+        workflowGate: id =>
+          workflowRunStore
+            .stepsForRun(id)
+            .find(step => step.state === 'awaiting-human')?.name ?? null,
+        workflowReport: run => childRuns.current?.report(run) ?? null,
+        stopWorkflow: id => {
+          stopRun.current?.(id);
+        },
       });
       control.current = sessionControl;
       yield* Effect.acquireRelease(
@@ -790,8 +815,8 @@ export const serveHost = ({
               sessionChanges.read({ sessionId }, signal),
             group: groupId => groupStore.get(groupId),
             workflowRun: runId => workflowRunStore.getRun(runId),
-            launchWorkflow: (item, binding) =>
-              orchestrator.approve(item, binding),
+            launchWorkflow: (item, binding, decision) =>
+              orchestrator.settle(item, binding, decision),
             actOnPullRequest: input => pullRequests.act(input),
             ciStatus: async (session, signal) => {
               const reference = session.pullRequest;
@@ -987,11 +1012,35 @@ export const serveHost = ({
                   .catch(() => undefined);
             },
           });
+          childRuns.current = children;
           orchestrator = new WorkflowOrchestrator({
             children,
             runs: workflowRunStore,
             inbox: inboxStore,
             policy: () => sessionControl.policy(),
+            launchPolicy: () => controlStore.launchPolicy().policy,
+            decide: resolveLaunchDecision,
+            admit: itemId =>
+              inboxRules.admit(
+                itemId,
+                'Admitted by the launch decision setting of this computer.',
+              ),
+            remember: (request, key) =>
+              launchSettings.current!.remember(request, key),
+            repository: name => trackedRepositories.workflowCheckout(name),
+            fullAccess: async (provider, signal) => {
+              if (!claudeAutonomy.epoch())
+                return 'Full access is turned off on this computer. The owner turns on Allow Full access mode in Settings › Permissions.';
+              const status = await (provider === 'Claude Code'
+                ? inspectClaude(signal)
+                : inspectCodex(signal));
+              return status.modes.includes('full-access')
+                ? null
+                : 'The installed provider does not offer Full access.';
+            },
+            confirmFullAccess: run => confirmRunFullAccess.current!(run),
+            event: (parentId, { key, ...event }) =>
+              sessionControl.workflowEvent(parentId, { ...event, key }, true),
             session: id => sessions.snapshot(id),
             emit,
             signal: probes.controller.signal,
@@ -1181,6 +1230,9 @@ export const serveHost = ({
           });
           const events = bindRunEvents(sessions, runner);
           children.recoverStopped();
+          stopRun.current = id => {
+            runner.stop(id);
+          };
           void runner.recover();
           return { runner, events };
         }),
@@ -1190,6 +1242,44 @@ export const serveHost = ({
             await runner.close();
           }),
       ).pipe(Effect.map(({ runner }) => runner));
+      const startAfterFullAccess = (runId: string) => {
+        const current = workflowRunStore.getRun(runId);
+        if (!current?.awaitingFullAccess || current.status !== 'pending')
+          throw new SessionError(
+            'invalid-request',
+            'The workflow is no longer waiting for Full access.',
+          );
+        const next = {
+          ...current,
+          revision: current.revision + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        delete next.awaitingFullAccess;
+        if (!workflowRunStore.replaceRun(next, current.revision))
+          throw new SessionError('busy', 'The workflow changed. Try again.');
+        emit({ type: 'workflow-run-changed', run: next });
+        void workflows.advanceRun(next.id).catch(() => undefined);
+      };
+      const awaitsFullAccess = (runId: string) => {
+        const current = workflowRunStore.getRun(runId);
+        return (
+          current?.status === 'pending' && current.awaitingFullAccess === true
+        );
+      };
+      confirmRunFullAccess.current = async run => {
+        if (!run.sessionId) return;
+        await sessions.claudeAutonomy(
+          {
+            action: 'confirm-full-access',
+            sessionId: run.sessionId,
+            directory: run.directory,
+            expectedModeRevision: store.modeRevision(run.sessionId),
+          },
+          probes.controller.signal,
+          () => awaitsFullAccess(run.id),
+        );
+        startAfterFullAccess(run.id);
+      };
       const gates = new WorkflowGates({
         store: workflowRunStore,
         runner: workflows,
@@ -1473,7 +1563,18 @@ export const serveHost = ({
         automationConfiguration(scheduledJobs, scheduledJobStore),
       );
       const recordAreas = ['session-groups', 'budgets', 'automations'] as const;
-      const authorityAreas = workLaptopMode ? [] : (['authority'] as const);
+      const authorityAreas = workLaptopMode
+        ? []
+        : (['authority', 'launch-policy'] as const);
+      configuration.register(
+        'launch-policy',
+        launchPolicyConfiguration({
+          store: controlStore,
+          policy: () => sessionControl.policy(),
+          savePolicy: policy => sessionControl.savePolicy(policy),
+          decide: resolveLaunchDecision,
+        }),
+      );
       configuration.register(
         'authority',
         authorityConfiguration(
@@ -1562,6 +1663,7 @@ export const serveHost = ({
               ]
             : [],
           async (area, project, signal) => {
+            if (area === 'launch-policy') return launchPolicyTargets;
             if (area === 'authority') {
               const targets: ConfigurationTarget[] = [
                 { area, subject: 'devices', id: computerId },
@@ -1710,6 +1812,12 @@ export const serveHost = ({
         source: { kind: 'owner' },
         authorize: () => undefined,
       };
+      const workflowLaunches = new WorkflowLaunchSettings(
+        controlStore,
+        configuration,
+        configurationOwner,
+      );
+      launchSettings.current = workflowLaunches;
       const inboxAssistant = new ConfigurationInboxAssistant(
         database,
         directory,
@@ -3103,6 +3211,32 @@ export const serveHost = ({
           void fork.finally(() => probes.pending.delete(fork));
           continue;
         }
+        if (request.method === 'save-launch-policy') {
+          const saving = workflowLaunches
+            .save(request.input)
+            .then(state =>
+              send({ type: 'launch-policy', id: request.id, state }),
+            )
+            .catch(error =>
+              send({
+                type: 'error',
+                id: request.id,
+                code:
+                  error instanceof ConfigurationRefusal &&
+                  error.code === 'conflict'
+                    ? 'busy'
+                    : 'invalid-request',
+                message:
+                  error instanceof ConfigurationRefusal
+                    ? error.message
+                    : 'The launch policy could not be saved. Read it again and retry.',
+              }),
+            )
+            .catch(() => undefined);
+          probes.pending.add(saving);
+          void saving.finally(() => probes.pending.delete(saving));
+          continue;
+        }
         if (request.method === 'assign-session-workflow') {
           const assignment = sessions
             .assignWorkflow(request.input, probes.controller.signal)
@@ -4325,41 +4459,10 @@ export const serveHost = ({
                   }
                 : input,
               probes.controller.signal,
-              prepare
-                ? () => {
-                    const current = workflowRunStore.getRun(run.id);
-                    return (
-                      current?.status === 'pending' &&
-                      current.awaitingFullAccess === true
-                    );
-                  }
-                : undefined,
+              prepare ? () => awaitsFullAccess(run.id) : undefined,
             )
             .then(autonomy => {
-              if (prepare) {
-                const current = workflowRunStore.getRun(run.id);
-                if (
-                  !current?.awaitingFullAccess ||
-                  current.status !== 'pending'
-                )
-                  throw new SessionError(
-                    'invalid-request',
-                    'The workflow is no longer waiting for Full access.',
-                  );
-                const next = {
-                  ...current,
-                  revision: current.revision + 1,
-                  updatedAt: new Date().toISOString(),
-                };
-                delete next.awaitingFullAccess;
-                if (!workflowRunStore.replaceRun(next, current.revision))
-                  throw new SessionError(
-                    'busy',
-                    'The workflow changed. Try again.',
-                  );
-                emit({ type: 'workflow-run-changed', run: next });
-                void workflows.advanceRun(next.id).catch(() => undefined);
-              }
+              if (prepare) startAfterFullAccess(run.id);
               send({ type: 'claude-autonomy', id: request.id, autonomy });
             })
             .catch(error =>
@@ -4935,6 +5038,12 @@ export const serveHost = ({
                 type: 'coordinator-delivery',
                 id: request.id,
                 receipt: sessionControl.wake.continue(request.input),
+              };
+            if (request.method === 'read-launch-policy')
+              return {
+                type: 'launch-policy',
+                id: request.id,
+                state: workflowLaunches.read(),
               };
             if (request.method === 'read-session-control-policy')
               return {
