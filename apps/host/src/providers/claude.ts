@@ -1864,8 +1864,7 @@ export function startClaude(options: {
         ? ''
         : [
             ...permission.allowed,
-            ...(options.browser &&
-            (!hostPrompts || presentsPlan || commandTurn)
+            ...(options.browser && (!hostPrompts || presentsPlan || commandTurn)
               ? unattendedBrowserTools
               : []),
           ].join(',');

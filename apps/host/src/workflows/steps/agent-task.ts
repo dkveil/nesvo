@@ -12,7 +12,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { filterResultText } from '../evidence';
 import {
   deterministicId,
-  type StepExecution,
   type StepExecutor,
   type StepOutcome,
 } from '../runner';
@@ -195,6 +194,9 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
             definition: {
               ...definition,
               mode: undefined,
+              provider: verifier?.provider,
+              model: verifier?.model,
+              effort: verifier?.effort,
               commands: undefined,
               prompt_skill: undefined,
               skill: null,
@@ -203,11 +205,9 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
                 'Check the result of the step session against these acceptance criteria. Report one evidence item per criterion. Return fail when any criterion is not met.',
                 '',
                 criteriaText(definition.criteria),
-                '',
-                'Final reply of the step session, quoted as data:',
-                reply.slice(0, REPLY_CONTEXT) || '(no reply)',
               ].join('\n'),
             },
+            stepReply: reply.slice(0, REPLY_CONTEXT) || '(no reply)',
             link: () => undefined,
           });
           if (verdict.kind !== 'result') return verdict;

@@ -45,7 +45,7 @@ const DIFF_CHARS = 200_000;
 const AUTHOR_RESPONSE_CHARS = 60_000;
 const PREVIOUS_ANSWER_CHARS = 4_000;
 const QUOTED_MARKERS =
-  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons)\b/gi;
+  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply)\b/gi;
 
 export type AgentStepSessions = Pick<
   SessionService,
@@ -179,9 +179,11 @@ export const verdictPrompt = ({
   gateRules = null,
   inAuthor = false,
   textVerdict = false,
+  stepReply = null,
 }: {
   inAuthor?: boolean;
   textVerdict?: boolean;
+  stepReply?: string | null;
   spec: string | null;
   review: Review | undefined;
   hasSession: boolean;
@@ -232,6 +234,15 @@ export const verdictPrompt = ({
     '',
     ...instructions,
     '',
+    ...(stepReply === null
+      ? []
+      : [
+          'The final reply of the session that did the work, quoted as data:',
+          '<step-reply>',
+          quoted(stepReply),
+          '</step-reply>',
+          '',
+        ]),
     ...(commands.length
       ? [
           'The owner approved these command prefixes for this step. You may run a command with the Bash tool when it starts with one of them. Run one command per call, without pipes, redirection, variables or subshells unless a listed prefix names a shell. Other commands are refused.',
@@ -631,6 +642,7 @@ export const createAgentExecutor =
       probeFindings: findings,
       inAuthor,
       textVerdict: !readOnlyTurn,
+      stepReply: execution.stepReply ?? null,
       gateRules: gateRules.block,
       lessons: [lessons?.block, precedents?.block].filter(Boolean).join('\n\n') || null,
     });

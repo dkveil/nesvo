@@ -3,7 +3,6 @@ import {
   ancestors,
   parseDurationMs,
   hasExternalEffect,
-  looksExternal,
   incoming,
   parseWorkflowCondition,
   isChildWorkflowStep,
@@ -98,6 +97,7 @@ export type StepExecution = {
   definition: ResolvedStep;
   outputs: ReadonlyMap<string, Readonly<Record<string, string>>>;
   probeFindings?: readonly Evidence[];
+  stepReply?: string;
   signal: AbortSignal;
   evidence: StepEvidence;
   environment: NodeJS.ProcessEnv;

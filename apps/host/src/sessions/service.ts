@@ -5841,7 +5841,8 @@ export class SessionService {
           ? session.agentStep
           : undefined;
         if (
-          (stepIntegrations || (interactiveMcpSession(session) && !unattended)) &&
+          (stepIntegrations ||
+            (interactiveMcpSession(session) && !unattended)) &&
           !readOnly &&
           !outputSchema &&
           !ephemeral &&

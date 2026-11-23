@@ -18448,9 +18448,7 @@ test(
       assert.equal(refused.sessionId, null);
     assert.equal(prompted.result.outputs.summary, 'Fixture context reply.');
     const promptRun = await detail(
-      (
-        await host.request('list-sessions')
-      ).sessions.find(
+      (await host.request('list-sessions')).sessions.find(
         session => session.id === prompted.result.items[0].sessionId,
       ).workflowRunId,
     );
@@ -22040,7 +22038,11 @@ test(
             effect,
             line,
           );
-          assert.equal(contracts.looksExternal(line), effect === 'remote', line);
+          assert.equal(
+            contracts.looksExternal(line),
+            effect === 'remote',
+            line,
+          );
         }
         const prefixes = {
           'gh pr view': 'read',
