@@ -86,7 +86,7 @@ bun run dev
 bun run check
 ```
 
-If the Electron executable is missing, run `node node_modules/electron/install.js` from the repository root before retrying `bun run dev`. See [Development](docs/development.md#toolchain).
+`bun install` downloads the Electron executable through the root `postinstall` script. If the download failed, run `node scripts/install-electron.mjs` from the repository root before retrying `bun run dev`. Building the standalone host and its `workflows` and `profile` commands is a separate step: `bun run --cwd apps/host build`. See [Development](docs/development.md#toolchain).
 
 [Documentation](docs/)
 

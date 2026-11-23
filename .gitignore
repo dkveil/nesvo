@@ -75,6 +75,7 @@
 !/scripts/desktop-package-smoke.mjs
 !/scripts/remote-smoke.mjs
 !/scripts/mobile-smoke.mjs
+!/scripts/install-electron.mjs
 !/scripts/generate-brand-assets.mjs
 !/scripts/remote-smoke/
 !/docs/

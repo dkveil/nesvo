@@ -15,8 +15,8 @@ try {
 } catch {
   console.error(
     'Electron executable is unavailable. From the repository root, run ' +
-      '`bun install --frozen-lockfile` if dependencies are missing, then ' +
-      '`node node_modules/electron/install.js` before retrying `bun run dev`. ' +
+      '`bun install --frozen-lockfile`, which downloads it, or ' +
+      '`node scripts/install-electron.mjs` before retrying `bun run dev`. ' +
       'If ELECTRON_EXEC_PATH is set, check that it points to the Electron executable.',
   );
   process.exitCode = 1;
