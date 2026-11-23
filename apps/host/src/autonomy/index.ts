@@ -237,7 +237,10 @@ export function installAutonomy(ports: Ports) {
       const scan = eventScans[event.type];
       if (scan) resolver.observe(scan);
     },
-    observeSession: (session: Session) => resolver.observeSession(session),
+    observeSession: (session: Session) => {
+      resolver.observeSession(session);
+      if (session.worktree) resolver.observe('recipes');
+    },
     levelFor: (directory: string | undefined) =>
       service.check({
         category: 'full-access',

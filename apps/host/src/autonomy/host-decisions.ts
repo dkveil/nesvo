@@ -3,6 +3,7 @@ import type {
   ConfigurationChange,
   GateRuleProposal,
   InboxItem,
+  WorktreeRecipeRun,
 } from '@nesvo/contracts';
 import { decisionId } from './service';
 import type { PendingDecision } from './session-decisions';
@@ -89,6 +90,31 @@ export function inboxItemDecision(
       request: {
         method: 'decide-inbox-item',
         input: { itemId: item.id, decision: 'approve', via: 'desktop' },
+      },
+    },
+  ];
+}
+
+export function recipeDecision(
+  run: WorktreeRecipeRun,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  if (run.status !== 'needs-approval' || !run.sessionId || run.released)
+    return [];
+  return [
+    {
+      category: 'definition-approval',
+      key: `recipe/${run.sessionId}/${run.recipe.sha256}`,
+      summary: `Worktree setup "${run.recipe.name}"`,
+      subject,
+      answer: 'Approve this exact recipe',
+      request: {
+        method: 'decide-session-worktree-recipe',
+        input: {
+          sessionId: run.sessionId,
+          decision: 'approve',
+          sha256: run.recipe.sha256,
+        },
       },
     },
   ];

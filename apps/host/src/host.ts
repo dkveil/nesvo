@@ -232,6 +232,7 @@ import {
   configurationDecision,
   gateRuleDecision,
   inboxItemDecision,
+  recipeDecision,
 } from './autonomy/host-decisions';
 import {
   defaultSetupProfilePath,
@@ -925,6 +926,7 @@ export const serveHost = ({
         service => Effect.sync(() => service.close()),
       );
       inbox.current = inboxRules;
+      const recipeRuns = new WorktreeRecipeStore(database);
       autonomy.current = installAutonomy({
         database,
         emit,
@@ -952,6 +954,14 @@ export const serveHost = ({
               const session = store.get(proposal.sessionId);
               return gateRuleDecision(
                 proposal,
+                session ? autonomy.current!.subjectOf(session) : {},
+              );
+            }),
+          recipes: () =>
+            recipeRuns.unreleasedRuns().flatMap(run => {
+              const session = run.sessionId ? store.get(run.sessionId) : null;
+              return recipeDecision(
+                run,
                 session ? autonomy.current!.subjectOf(session) : {},
               );
             }),
