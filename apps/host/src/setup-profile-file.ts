@@ -2,6 +2,7 @@ import {
   setupProfileCollectionKeys,
   setupProfileDocumentSchema,
   type SetupProfileDeclaration,
+  type SetupProfileAutonomy,
   type SetupProfileDocument,
   type SetupProfileReview,
   type SetupProfileRecipe,
@@ -249,6 +250,8 @@ export type LoadedSetupProfile = {
   routeSource: string | null;
   routeWritePath: string;
   sessionControl?: SetupProfileDocument['sessionControl'];
+  autonomy?: { source: string; value: SetupProfileAutonomy };
+  autonomyNotes?: { source: string; message: string }[];
   inboxRules?: SetupInboxRule[];
   usageLimits?: SetupProfileDocument['limits'];
   portable?: SetupProfileDocument;
@@ -445,6 +448,8 @@ function mergeProfile(
   let route: Route | null = null;
   let routeSource: string | null = null;
   let sessionControl: SetupProfileDocument['sessionControl'];
+  let autonomy: LoadedSetupProfile['autonomy'];
+  const autonomyNotes: NonNullable<LoadedSetupProfile['autonomyNotes']> = [];
   const inboxRules = new Map<string, SetupInboxRule>();
   const usageLimits = new Map<
     string,
@@ -487,6 +492,14 @@ function mergeProfile(
         preview: route,
       });
     }
+    if (value.autonomy && layer.layer === 'machine')
+      autonomy = { source: layer.path, value: value.autonomy };
+    else if (value.autonomy)
+      autonomyNotes.push({
+        source: layer.path,
+        message:
+          'Only the machine-local profile layer can set the autonomy level. This entry was ignored.',
+      });
     if (value.sessionControl)
       sessionControl = { ...sessionControl, ...value.sessionControl };
     for (const [key, content] of Object.entries(value.sessionControl ?? {})) {
@@ -610,6 +623,8 @@ function mergeProfile(
     files,
     declarations: [...overrides.values()],
     sessionControl,
+    autonomy,
+    autonomyNotes,
     inboxRules: [...inboxRules.values()],
     usageLimits: [...usageLimits.values()],
     portable: settings,
@@ -638,4 +653,13 @@ export function setupInboxRuleScope(
   return 'disabled' in entry.value
     ? (entry.maskedScope ?? { kind: 'global' })
     : entry.value.scope;
+}
+
+export function readProfileAutonomy(file: string) {
+  try {
+    const { autonomy, autonomyNotes } = readSetupProfile(file);
+    return { machine: autonomy ?? null, notes: autonomyNotes ?? [] };
+  } catch {
+    return null;
+  }
 }

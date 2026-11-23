@@ -19,6 +19,7 @@ import {
   providerSchema,
   SESSION_BRANCH_PATTERN,
 } from './sessions';
+import { setupProfileAutonomySchema } from './computer-autonomy';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const label = z
@@ -309,6 +310,7 @@ export const setupProfileDocumentSchema = z.strictObject({
   integrations: withIds(integration).optional(),
   externalMessages: withIds(source).optional(),
   sessionControl: setupProfileSessionControlSchema.optional(),
+  autonomy: setupProfileAutonomySchema.optional(),
   inbox: z
     .strictObject({
       defaultRoute: inboxSettingsSchema.shape.defaultRoute.optional(),
