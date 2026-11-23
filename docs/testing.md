@@ -14,6 +14,8 @@ Automation ritual fixtures exercise a writable turn in a real temporary Git work
 
 ## Required checks
 
+D93 adds a desktop version-channel test and checks that packaged smoke runs disable updates. The Windows end-to-end check uses two NSIS builds with a distinct fixture identity, an isolated `NESVO_DATA_DIR` and a generic feed bound to a random loopback port. It checks startup detection, download preference, background completion, the restart prompt and the installed version after restart. A `--publish never` release build validates the Windows manifest, and CI validates the two macOS ZIPs and the combined manifest. macOS signing and native update behavior require separate evidence from signed CI artifacts.
+
 D92 exercises the built desktop with an isolated data directory. The keyboard scenario checks that Escape dismisses overlays before interrupting a turn, that the command palette searches sessions, and that history search has its own entry and shortcut. The composer scenario checks fuzzy file selection, pasted images and draft restoration before the first send, then local slash commands. Run the interrupt, active-turn delivery and compaction paths with each installed provider and record successful native events separately from fixture results.
 
 The D92 Send now scenario selects the middle of three queued messages. It checks the exact turn for steering and verifies that an interrupting Send now runs the selected message first, then starts the other two automatically in order. It also checks the approval guard, holds after manual Stop and duplicate action IDs after host restart. Exercise both delivery paths in the built desktop with successful low-cost provider turns.

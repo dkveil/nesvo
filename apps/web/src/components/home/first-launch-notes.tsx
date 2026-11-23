@@ -6,7 +6,10 @@ export const FirstLaunchNotes = ({
   macNotarized: boolean;
 }) => (
   <ul className="panel-list">
-    <li>Updates are manual. Get new versions here.</li>
+    <li>
+      Nesvo updates itself starting with 0.0.1-alpha.4. If you have an earlier
+      version, download and reinstall Nesvo once.
+    </li>
     <li>
       <strong>Windows</strong> — The installer is unsigned. If SmartScreen
       appears, choose <em>More info</em>, then <em>Run anyway</em> if offered.

@@ -34,6 +34,8 @@ The site reads `/repos/<repo>/releases?per_page=10` from the GitHub API and skip
 
 The download buttons use `/download/windows`, `/download/mac` and `/download/mac-intel`. Each redirect resolves the primary release through the same D1 cache and uses its tag with the stable file name (`Nesvo-Windows-Setup.exe`, `Nesvo-macOS-arm64.dmg`, `Nesvo-macOS-x64.dmg`). Adding `?channel=preview` selects the eligible pre-release, including when it is the primary release. If the selected release or the requested asset is unknown, the redirect leads to the GitHub releases page.
 
+Starting with `0.0.1-alpha.4`, the desktop app updates itself directly from GitHub Releases. Earlier versions require a one-time reinstall. The **First launch** panel explains this alongside the platform-specific installation steps.
+
 ### macOS install script
 
 The recommended macOS install is `curl -fsSL https://nesvo.dev/install.sh | sh`. The page offers it as a copyable line on Mac and under Other platforms on Windows. The script does the following.
