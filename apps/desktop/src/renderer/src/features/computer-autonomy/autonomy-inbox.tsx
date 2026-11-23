@@ -124,6 +124,7 @@ export function AutonomyInbox({
                   ? ` · ${computer.name}`
                   : ''}{' '}
                 · {reviewDate(row.createdAt)}
+                {row.undo ? ` · Undo in ${row.undo}` : ''}
                 {row.detail ? ` · ${row.detail}` : ''}
               </p>
             }

@@ -50,7 +50,7 @@ function scopeText(scope: AutonomyScope, sessions: Target[], jobs: Target[]) {
   if (scope.kind === 'computer') return autonomyScopeLabels.computer;
   const name =
     scope.kind === 'project'
-      ? (scope.root.split(/[\/]/).filter(Boolean).at(-1) ?? scope.root)
+      ? (scope.root.split(/[\\/]/).filter(Boolean).at(-1) ?? scope.root)
       : scope.kind === 'workflow'
         ? scope.name
         : scope.kind === 'automation'
