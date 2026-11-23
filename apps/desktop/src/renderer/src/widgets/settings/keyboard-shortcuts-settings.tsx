@@ -47,8 +47,8 @@ export function KeyboardShortcutsSettings() {
         </SettingsSection>
       ))}
       <p className="px-3 text-xs text-muted-foreground">
-        Ctrl shortcuts also accept ⌘ on macOS. Shortcuts only navigate and open
-        views; sending, approving and deciding always need an explicit action.
+        Use ⌘ on macOS. The interface size shortcuts also support + and − on the
+        numeric keypad.
       </p>
     </div>
   );

@@ -29,6 +29,26 @@ export const shortcuts = {
   },
   newSession: { keys: 'Ctrl N', label: 'New session', group: 'General' },
   settings: { keys: 'Ctrl ,', label: 'Open settings', group: 'General' },
+  zoomIn: {
+    keys: 'Ctrl =',
+    label: 'Increase interface size',
+    group: 'General',
+  },
+  zoomInAlternate: {
+    keys: 'Ctrl +',
+    label: 'Increase interface size',
+    group: 'General',
+  },
+  zoomOut: {
+    keys: 'Ctrl -',
+    label: 'Decrease interface size',
+    group: 'General',
+  },
+  zoomReset: {
+    keys: 'Ctrl 0',
+    label: 'Reset interface size',
+    group: 'General',
+  },
   nextSession: {
     keys: 'Alt ↓',
     label: 'Next session in the sidebar',

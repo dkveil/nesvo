@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import type { ColorScheme, DesktopApi } from '@nesvo/contracts';
+import {
+  defaultInterfaceZoom,
+  interfaceZoomSchema,
+  interfaceZoomSteps,
+  type ColorScheme,
+  type DesktopApi,
+  type InterfaceZoom,
+} from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import {
   SegmentedControl,
@@ -8,9 +15,23 @@ import {
 } from '@/shared/ui/segmented-control';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Button } from '@/shared/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
 
 type Props = {
-  api: Pick<DesktopApi, 'colorScheme' | 'setColorScheme'>;
+  api: Pick<
+    DesktopApi,
+    | 'colorScheme'
+    | 'setColorScheme'
+    | 'onInterfaceZoomChanged'
+    | 'setInterfaceZoom'
+  >;
 };
 
 const schemeDescriptions: Record<ColorScheme, string> = {
@@ -24,6 +45,58 @@ const schemeOptions: SegmentedOption<ColorScheme>[] = [
   { value: 'light', label: 'Light', icon: <Sun /> },
   { value: 'dark', label: 'Dark', icon: <Moon /> },
 ];
+
+function InterfaceSizeRow({ api }: Props) {
+  const [zoom, setZoom] = useState<InterfaceZoom>();
+  const [error, setError] = useState('');
+  useEffect(() => api.onInterfaceZoomChanged(setZoom), [api]);
+  const choose = async (next: InterfaceZoom) => {
+    setError('');
+    try {
+      await api.setInterfaceZoom(next);
+    } catch (failure) {
+      setError(`Could not change the interface size. ${errorDetail(failure)}`);
+    }
+  };
+  return (
+    <SettingsRow
+      title="Interface size"
+      description={error && <StatusMessage tone="error">{error}</StatusMessage>}
+    >
+      <Select
+        value={zoom === undefined ? '' : String(zoom)}
+        disabled={zoom === undefined}
+        onValueChange={value =>
+          void choose(interfaceZoomSchema.parse(Number(value)))
+        }
+      >
+        <SelectTrigger
+          aria-label="Interface size"
+          size="md"
+          className="tabular-nums"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" align="end">
+          {interfaceZoomSteps.map(step => (
+            <SelectItem key={step} value={String(step)}>
+              {step}%
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        variant="ghost"
+        size="md"
+        aria-label="Reset interface size"
+        disabled={zoom === undefined || zoom === defaultInterfaceZoom}
+        onClick={() => void choose(defaultInterfaceZoom)}
+      >
+        Reset
+      </Button>
+    </SettingsRow>
+  );
+}
 
 export function AppearanceSettings({ api }: Props) {
   const [scheme, setScheme] = useState<ColorScheme | null>(null);
@@ -86,7 +159,7 @@ export function AppearanceSettings({ api }: Props) {
     }
   };
   return (
-    <SettingsSection title="Color scheme">
+    <SettingsSection title="Display">
       <SettingsRow
         title="Theme"
         description={
@@ -105,6 +178,7 @@ export function AppearanceSettings({ api }: Props) {
           onChange={next => void choose(next)}
         />
       </SettingsRow>
+      <InterfaceSizeRow api={api} />
     </SettingsSection>
   );
 }
