@@ -38765,6 +38765,7 @@ test(
     const boot = (extra = {}) =>
       launch(data, join(root, 'pid.json'), {
         NESVO_TEST_MODE: '1',
+        NESVO_TEST_FULL_ACCESS: '1',
         NESVO_WORKFLOWS_HOME: join(root, 'global'),
         ...extra,
       });
@@ -38951,6 +38952,99 @@ test(
       ...policy,
       enabled: true,
     });
+    const powerful = await host.request('create-session', {
+      provider: 'Claude Code',
+      directory: project,
+      title: 'Full access coordinator',
+      model: 'default',
+      mode: 'read-only',
+    });
+    assert.equal(powerful.type, 'session', JSON.stringify(powerful));
+    const elsewhere = join(root, 'elsewhere');
+    for (const file of ['steps/approve.md', 'workflows/stage.md']) {
+      const target = join(elsewhere, '.agents/workflows', file);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(
+        target,
+        await readFile(join(project, '.agents/workflows', file)),
+      );
+    }
+    const fullAccess = (title, directory = elsewhere) => ({
+      tool: 'session_start_workflow',
+      arguments: {
+        workflow: 'stage',
+        prompt: 'fixture:context',
+        title,
+        mode: 'full-access',
+        directory,
+      },
+    });
+    const [unisolated] = await controlTurn(host, powerful.session.id, [
+      fullAccess('Own folder', project),
+    ]);
+    assert.equal(unisolated.result.code, 'invalid');
+    assert.match(unisolated.result.message, /worktree: true/);
+    const [switchedOff] = await controlTurn(host, powerful.session.id, [
+      fullAccess('Switch off'),
+    ]);
+    assert.equal(switchedOff.result.code, 'forbidden-by-policy');
+    assert.match(switchedOff.result.message, /Allow Full access mode/);
+    const autonomy = await host.request('claude-autonomy', {
+      action: 'set-full-access',
+      enabled: true,
+    });
+    assert.equal(autonomy.type, 'claude-autonomy', JSON.stringify(autonomy));
+    const [asked] = await controlTurn(host, powerful.session.id, [
+      fullAccess('Asked first'),
+    ]);
+    assert.equal(asked.result.status, 'pending', JSON.stringify(asked));
+    const fullRequest = (await host.request('list-inbox-items')).items.find(
+      item => item.id === asked.result.requestId,
+    );
+    assert.match(fullRequest.presentation.text, /full-access/);
+    assert.ok(fullRequest.presentation.text.includes('Folder · ' + elsewhere));
+    const fullDecision = await host.request('decide-inbox-item', {
+      itemId: fullRequest.id,
+      decision: 'approve',
+      option: 'Always allow',
+    });
+    assert.equal(fullDecision.item?.status, 'approved');
+    assert.match(fullDecision.item.outcome, /launch policy now allows it/);
+    const fullAuthor = async title => {
+      const author = (await host.request('list-sessions')).sessions.find(
+        session =>
+          session.parentId === powerful.session.id && session.title === title,
+      );
+      const run =
+        author &&
+        (
+          await host.request('get-workflow-run', {
+            runId: author.workflowRunId,
+          })
+        ).detail.run;
+      return run && !run.awaitingFullAccess && author.mode === 'full-access'
+        ? run
+        : null;
+    };
+    const until = async check => {
+      const deadline = Date.now() + 20_000;
+      for (;;) {
+        const result = await check();
+        if (result) return result;
+        assert.ok(Date.now() < deadline, host.error());
+        await delay(100);
+      }
+    };
+    await until(() => fullAuthor('Asked first'));
+    assert.deepEqual(
+      (await host.request('read-launch-policy')).state.policy.entries,
+      [{ workflow: 'stage', folder: elsewhere, modes: ['full-access'] }],
+    );
+    const [byEntry] = await controlTurn(host, powerful.session.id, [
+      fullAccess('By entry'),
+    ]);
+    assert.equal(byEntry.result.status, 'started', JSON.stringify(byEntry));
+    await until(() => fullAuthor('By entry'));
 
     await host.stop();
     host = boot({
@@ -38989,7 +39083,9 @@ test(
     const [admitted] = await controlTurn(host, created.session.id, [call]);
     assert.equal(admitted.result.status, 'started', JSON.stringify(admitted));
     const items = (await host.request('list-inbox-items')).items.filter(
-      item => item.binding === 'workflow-launch',
+      item =>
+        item.binding === 'workflow-launch' &&
+        item.sessionId === created.session.id,
     );
     assert.equal(items.length, 1);
     assert.equal(items[0].status, 'approved');
@@ -39001,9 +39097,9 @@ test(
     ).detail.run;
     assert.deepEqual(run.launch, { sessionId: created.session.id });
     assert.equal(run.sessionId, admitted.result.sessionId);
-    assert.deepEqual(
-      (await host.request('read-launch-policy')).state.policy.entries,
-      [],
+    assert.equal(
+      (await host.request('read-launch-policy')).state.policy.entries.length,
+      1,
     );
     const [again] = await controlTurn(host, created.session.id, [call]);
     assert.deepEqual(again.result, admitted.result);
