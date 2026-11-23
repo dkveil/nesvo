@@ -2,7 +2,7 @@
 
 This page lists every point where the host waits for the owner, the D100 category it belongs to, and the answer the host gives at the Auto and Full levels. Ask keeps every row as it was. See [Autonomy](autonomy.md) for the levels and overrides.
 
-**Connected** means the decision point goes through the autonomy seam on this version. A row that is not connected still asks at every level; its category is shown as not connected in Settings › Autonomy.
+**Connected** means the decision point goes through the autonomy seam on this version. A row that is not connected still asks at every level; Settings › Autonomy lists its category under **What each level answers** as still asking.
 
 Paths are relative to `apps/host/src`. Lines point at the manual path that the automatic answer reuses.
 

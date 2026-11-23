@@ -42,7 +42,7 @@ Examples:
 
 The four ways are equal. Each one is a single action by you.
 
-**Desktop.** Settings › Autonomy. Choose the level. Full asks for one confirmation. The same page holds the overrides, the per-category choices, **Resolve waiting items now** and **Apply to existing sessions**.
+**Desktop.** Settings › Autonomy. Choose the level. Full asks for one confirmation. **Overrides** opens the list of overrides, and **What each level answers** lists the decision categories. The menu beside the heading holds **Resolve waiting items now**, **Apply to existing sessions** and the link to the automatic history.
 
 **Command line.** On the computer that owns the work:
 
@@ -99,6 +99,10 @@ Existing sessions keep their recorded mode. **Apply to existing sessions** switc
 
 ## Seeing what happened
 
-The navigation rail shows the level whenever it is Auto or Full, with the warning tone for Full. The Inbox shows a quiet line with the number of decisions resolved today; it opens the History view, where **Resolved automatically** lists each one with its category, the answer, the level and the scope that set it.
+The navigation rail shows one icon whenever the level is Auto or Full, with the warning tone for Full. The Inbox shows a quiet line with the number of decisions resolved today; it opens the History view, where **Resolved automatically** groups them by session with a count. Opening a group shows one line for each decision with its level and time.
 
 `nesvo autonomy history` and `autonomy_history` return the same record. A decision that kept its own Undo keeps it: an applied configuration change or an accepted gate rule is undone from Settings › Change history as before.
+
+## What a provider's own automatic mode decides
+
+Nesvo can only answer a decision a provider raises. Claude Code in its Auto mode decides most commands itself and does not ask; in real runs it ran a hard reset, a clean and a forced push to a local remote without raising an approval. The destructive exception of the Auto level therefore applies to calls that reach Nesvo: Codex command approvals, Claude Code prompts and Inbox rule holds. Use an Inbox rule to hold a command pattern when a provider's automatic mode must not decide it alone.
