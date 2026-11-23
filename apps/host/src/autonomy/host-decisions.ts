@@ -6,7 +6,7 @@ import type {
   WorktreeRecipeRun,
 } from '@nesvo/contracts';
 import { decisionId } from './service';
-import type { PendingDecision } from './session-decisions';
+import { approvalRisk, type PendingDecision } from './session-decisions';
 
 export function configurationDecision(
   change: ConfigurationChange,
@@ -52,8 +52,14 @@ export function gateRuleDecision(
     {
       category: 'gate-proposal',
       key,
-      summary: `Proposed rule for ${proposal.workflow}`,
+      summary: `Proposed ${proposal.mapping ? 'check command' : 'rule'} for ${proposal.workflow}`,
       subject: { ...subject, workflow: proposal.workflow },
+      risk: proposal.mapping
+        ? approvalRisk(
+            { kind: 'command', detail: proposal.mapping.command },
+            subject.project ?? '.',
+          )
+        : 'normal',
       undo: 'Settings › Change history',
       request: {
         method: 'gate-rules',
