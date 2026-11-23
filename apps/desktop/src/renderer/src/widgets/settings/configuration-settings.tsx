@@ -55,6 +55,7 @@ const areas: Record<ConfigurationArea, string> = {
   budgets: 'Budgets',
   automations: 'Automations',
   authority: 'Permissions',
+  'launch-policy': 'Workflow launches',
   'setup-profile': 'Setup profile',
   'setup-profile-file': 'Profile file',
   'setup-review': 'Setup reviews',

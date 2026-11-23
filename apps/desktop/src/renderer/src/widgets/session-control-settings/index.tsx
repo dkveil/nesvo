@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import type {
-  Computer,
-  CoordinatorPolicy,
-  DesktopApi,
-  Provider,
-  SessionMode,
+import {
+  sessionControlLimits,
+  type Computer,
+  type CoordinatorPolicy,
+  type DesktopApi,
+  type Provider,
+  type SessionMode,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { Field } from '@/shared/ui/field';
@@ -16,6 +17,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { CoordinatorWakeSetting } from '@/widgets/delegations/coordinator-wake';
 import { useCoordinatorWake } from '@/widgets/delegations/use-coordinator-wake';
 import { Switch } from '@/shared/ui/switch';
+import { WorkflowLaunchSettings } from './workflow-launches';
 
 type SessionControlSettingsProps = {
   computer: Computer | undefined;
@@ -23,6 +25,8 @@ type SessionControlSettingsProps = {
     DesktopApi,
     | 'readSessionControlPolicy'
     | 'saveSessionControlPolicy'
+    | 'readWorkflowLaunchPolicy'
+    | 'saveWorkflowLaunchPolicy'
     | 'readCoordinatorWake'
     | 'setCoordinatorWake'
     | 'continueCoordinatorDelivery'
@@ -157,21 +161,25 @@ export function SessionControlSettings({
                   Maximum group size
                 </label>
               }
-              description="Includes the coordinator and its active workers."
+              description="Includes the coordinator, its active workers and the workflows it started."
             >
               <Input
                 key={policy.groupSize}
                 id="coordinator-group-size"
                 type="number"
                 min={2}
-                max={8}
+                max={sessionControlLimits.groupSize}
                 step={1}
                 className="w-20"
                 defaultValue={policy.groupSize}
                 disabled={pending}
                 onBlur={event => {
                   const size = event.target.valueAsNumber;
-                  if (!Number.isInteger(size) || size < 2 || size > 8) {
+                  if (
+                    !Number.isInteger(size) ||
+                    size < 2 ||
+                    size > sessionControlLimits.groupSize
+                  ) {
                     event.target.value = String(policy.groupSize);
                   } else if (size !== policy.groupSize) {
                     void save({ ...policy, groupSize: size });
@@ -307,6 +315,9 @@ export function SessionControlSettings({
           />
         </SettingsRow>
       </SettingsSection>
+      {computer?.capabilities.includes('workflow-launch-policy') && (
+        <WorkflowLaunchSettings hostId={hostId} api={api} />
+      )}
     </div>
   );
 }

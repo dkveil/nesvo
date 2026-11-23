@@ -1005,7 +1005,7 @@ export function ReviewInbox({
                       item.binding === 'external'
                         ? `External Inbox item: ${item.subject}`
                         : item.binding === 'workflow-launch'
-                          ? `Child workflow request from ${item.sessionTitle}`
+                          ? `Workflow launch request from ${item.sessionTitle}`
                           : `Inbox rule ${item.rule.name}: ${item.sessionTitle}`
                     }
                     id={`inbox-${item.hostId}-${item.id}`}
@@ -1017,7 +1017,7 @@ export function ReviewInbox({
                         : item.binding === 'external'
                           ? 'External request'
                           : item.binding === 'workflow-launch'
-                            ? 'Child workflow request'
+                            ? 'Workflow launch request'
                             : item.trigger === 'workflow-step'
                               ? 'Workflow step hold'
                               : item.action === 'hold'

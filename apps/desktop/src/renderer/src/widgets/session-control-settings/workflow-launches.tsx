@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react';
+import {
+  WORKFLOW_LAUNCH_ANY,
+  workflowLaunchEntrySchema,
+  workflowLaunchLimits,
+  type DesktopApi,
+  type SessionMode,
+  type WorkflowLaunchEntry,
+  type WorkflowLaunchPolicyState,
+} from '@nesvo/contracts';
+import { errorDetail } from '@/entities/session';
+import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
+import {
+  Dialog,
+  DialogCancel,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/shared/ui/dialog';
+import { Field } from '@/shared/ui/field';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
+import { StatusMessage } from '@/shared/ui/status-message';
+
+type WorkflowLaunchSettingsProps = {
+  hostId: string;
+  api: Pick<
+    DesktopApi,
+    'readWorkflowLaunchPolicy' | 'saveWorkflowLaunchPolicy'
+  >;
+};
+
+const MODES: { mode: SessionMode; label: string }[] = [
+  { mode: 'read-only', label: 'Plan / Read-only' },
+  { mode: 'accept-edits', label: 'Accept edits' },
+  { mode: 'supervised', label: 'Workspace edits' },
+  { mode: 'auto', label: 'Auto' },
+  { mode: 'full-access', label: 'Full access' },
+];
+
+const modeLabels = (modes: SessionMode[]) =>
+  MODES.filter(({ mode }) => modes.includes(mode))
+    .map(({ label }) => label)
+    .join(', ');
+
+const entryKey = (entry: WorkflowLaunchEntry) =>
+  [entry.workflow, entry.folder, ...entry.modes].join('\n');
+
+export function WorkflowLaunchSettings({
+  hostId,
+  api,
+}: WorkflowLaunchSettingsProps) {
+  const [state, setState] = useState<WorkflowLaunchPolicyState | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [workflow, setWorkflow] = useState('');
+  const [folder, setFolder] = useState('');
+  const [modes, setModes] = useState<SessionMode[]>(['read-only']);
+  useEffect(() => {
+    let current = true;
+    api.readWorkflowLaunchPolicy(hostId).then(
+      loaded => {
+        if (current) setState(loaded);
+      },
+      failure => {
+        if (current) setError(errorDetail(failure));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, hostId]);
+  const draft = workflowLaunchEntrySchema.safeParse({
+    workflow,
+    folder,
+    modes,
+  });
+  const save = async (entries: WorkflowLaunchEntry[]) => {
+    if (!state) return false;
+    setBusy(true);
+    setError('');
+    try {
+      setState(
+        await api.saveWorkflowLaunchPolicy(
+          {
+            actionId: crypto.randomUUID(),
+            expectedRevision: state.revision,
+            policy: { entries },
+          },
+          hostId,
+        ),
+      );
+      return true;
+    } catch (failure) {
+      setError(errorDetail(failure));
+      api.readWorkflowLaunchPolicy(hostId).then(setState, () => undefined);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const entries = state?.policy.entries ?? [];
+  const full = entries.length >= workflowLaunchLimits.entries;
+  return (
+    <SettingsSection
+      title="Workflow launches"
+      description="A coordinating session starts these workflows without asking. Any other launch waits for you in the Inbox, where Always allow adds it here."
+      action={
+        state && (
+          <Dialog
+            open={adding}
+            onOpenChange={open => {
+              if (busy) return;
+              setAdding(open);
+              setWorkflow('');
+              setFolder('');
+              setModes(['read-only']);
+              setError('');
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button variant="secondary" size="xs" disabled={full}>
+                Add launch
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Allow a workflow launch</DialogTitle>
+                <DialogDescription>
+                  Name a workflow and a folder, or use {WORKFLOW_LAUNCH_ANY} as
+                  a wildcard. The run keeps every gate of its workflow.
+                </DialogDescription>
+              </DialogHeader>
+              <Field id="launch-workflow" label="Workflow">
+                <Input
+                  id="launch-workflow"
+                  value={workflow}
+                  placeholder="ship-change or *"
+                  maxLength={workflowLaunchLimits.workflow}
+                  onChange={event => setWorkflow(event.target.value)}
+                />
+              </Field>
+              <Field
+                id="launch-folder"
+                label="Folder"
+                hint="An absolute path. A trailing /* covers the folders below it."
+              >
+                <Input
+                  id="launch-folder"
+                  value={folder}
+                  placeholder="/work/project or *"
+                  maxLength={workflowLaunchLimits.folder}
+                  onChange={event => setFolder(event.target.value)}
+                />
+              </Field>
+              <Field id="launch-modes" label="Permission modes" as="span">
+                <div
+                  role="group"
+                  aria-labelledby="launch-modes-label"
+                  className="grid grid-cols-2 gap-x-4 gap-y-1.5"
+                >
+                  {MODES.map(({ mode, label }) => (
+                    <Label
+                      key={mode}
+                      className="flex items-center gap-2 text-ui font-normal"
+                    >
+                      <Checkbox
+                        checked={modes.includes(mode)}
+                        onCheckedChange={checked =>
+                          setModes(
+                            checked === true
+                              ? [...modes, mode]
+                              : modes.filter(item => item !== mode),
+                          )
+                        }
+                      />
+                      {label}
+                    </Label>
+                  ))}
+                </div>
+              </Field>
+              {modes.includes('full-access') && (
+                <StatusMessage tone="warning">
+                  Full access also needs Allow Full access mode in Permissions.
+                </StatusMessage>
+              )}
+              {error && <StatusMessage tone="error">{error}</StatusMessage>}
+              <DialogFooter>
+                <DialogClose asChild>
+                  <DialogCancel disabled={busy} />
+                </DialogClose>
+                <Button
+                  size="lg"
+                  disabled={busy || !draft.success}
+                  onClick={() => {
+                    if (draft.success)
+                      void save([...entries, draft.data]).then(saved => {
+                        if (saved) setAdding(false);
+                      });
+                  }}
+                >
+                  Allow launch
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )
+      }
+    >
+      {!state ? (
+        <StatusMessage tone={error ? 'error' : 'loading'}>
+          {error || 'Loading workflow launches…'}
+        </StatusMessage>
+      ) : entries.length === 0 ? (
+        <SettingsRow
+          title="Every launch asks first"
+          description="No workflow starts without your decision in the Inbox."
+        />
+      ) : (
+        entries.map((entry, index) => (
+          <SettingsRow
+            key={entryKey(entry)}
+            title={
+              entry.workflow === WORKFLOW_LAUNCH_ANY
+                ? 'Any workflow'
+                : entry.workflow
+            }
+            description={`${entry.folder === WORKFLOW_LAUNCH_ANY ? 'Any folder' : entry.folder} · ${modeLabels(entry.modes)}`}
+          >
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              aria-label={`Remove launch ${entry.workflow} in ${entry.folder}`}
+              onClick={() =>
+                void save(entries.filter((_, position) => position !== index))
+              }
+            >
+              Remove
+            </Button>
+          </SettingsRow>
+        ))
+      )}
+      {state && !adding && error && (
+        <StatusMessage tone="error">{error}</StatusMessage>
+      )}
+    </SettingsSection>
+  );
+}

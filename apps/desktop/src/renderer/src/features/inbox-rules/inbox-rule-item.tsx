@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { inboxRuleLimits, type PullRequestReference } from '@nesvo/contracts';
+import {
+  ALLOW_WORKFLOW_LAUNCH_ALWAYS,
+  inboxRuleLimits,
+  type PullRequestReference,
+} from '@nesvo/contracts';
 import ReactMarkdown from 'react-markdown';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -167,6 +171,9 @@ export function InboxRuleDecisions({
   const [note, setNote] = useState('');
   if (item.status !== 'pending') return null;
   const external = item.binding === 'external';
+  const launch =
+    item.binding === 'workflow-launch' &&
+    item.options.includes(ALLOW_WORKFLOW_LAUNCH_ALWAYS);
   const disabled = !enabled || deciding;
   const withNote = note.trim() ? { note: note.trim() } : {};
   const commentField = external && (
@@ -195,7 +202,7 @@ export function InboxRuleDecisions({
         data-inbox-actions={compact ? '' : undefined}
         className={cn(
           'flex items-center justify-end gap-2',
-          (item.action !== 'hold' || !compact) && 'flex-wrap',
+          (item.action !== 'hold' || !compact || launch) && 'flex-wrap',
         )}
       >
         {item.action === 'hold' && (
@@ -219,8 +226,24 @@ export function InboxRuleDecisions({
                 onDecide({ decision: 'approve', via, ...withNote })
               }
             >
-              Approve
+              {launch ? 'Allow once' : 'Approve'}
             </Button>
+            {launch && (
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() =>
+                  onDecide({
+                    decision: 'approve',
+                    option: ALLOW_WORKFLOW_LAUNCH_ALWAYS,
+                    via,
+                    ...withNote,
+                  })
+                }
+              >
+                Always allow
+              </Button>
+            )}
             <Button
               variant="ghost"
               disabled={disabled}

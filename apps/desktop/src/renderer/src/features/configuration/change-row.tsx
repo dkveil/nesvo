@@ -44,6 +44,8 @@ const settingNames: Record<string, string> = {
   'inbox-routing': 'Default Inbox route',
   'color-scheme': 'Color scheme',
   'workflow-learning': 'Workflow learning',
+  workflows: 'Workflow launch policy',
+  limits: 'Coordinator group limits',
   folder: 'Default session folder',
   notifications: 'Notifications',
 };
