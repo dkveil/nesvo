@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Workflow agent steps now run as a turn in the session that runs the workflow, read-only unless the step names a mode. A workflow that relied on a separate verifier keeps it by adding `runs_in: new` to the step, and a `provider` when it should differ from the author's. Nesvo no longer picks the other provider for checks.
+- Give an agent step its own session with a mode, folder or repository, worktree, browser, Session control, optional acceptance criteria with attempts, and typed outputs that a later fan-out can read.
+- Child mappings can take provider and mode from the stage table, stay within optional `child_limits`, use the browser and run a prompt without a child workflow.
+- Read-only agent turns can run command prefixes you list in the step, such as `gh pr view`.
+- `gh` reads such as `gh pr view` no longer count as external actions. On conditional graphs an external step needs a human step on each route before it, and `waive_human_gate` or `waive_human_gates` lifts that requirement.
+- `command` steps publish JSON outputs like `action` steps.
+- Validation, the step inspector and the Run menu list review flags for every lowered guard.
+
 ## 0.0.1-alpha.4
 
 - Choose models and reasoning effort from the provider catalog in composers, workflows and session group defaults. Default badges show the provider's current choices, and Nesvo validates selections before a workflow starts.
