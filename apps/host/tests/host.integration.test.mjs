@@ -38436,7 +38436,7 @@ test(
     assert.equal(pending.length, 3);
     for (const item of pending) {
       assert.equal(item.status, 'pending');
-      assert.equal(item.subject, 'Start workflow stage');
+      assert.match(item.subject, /^Start workflow stage: Stage /);
       assert.equal(item.sessionId, coordinator.id);
       assert.deepEqual(item.options, ['Allow once', 'Always allow']);
       assert.match(item.presentation.text, /^Folder · project$/m);
@@ -38684,8 +38684,14 @@ test(
     assert.equal(byAny[0].result.status, 'started', JSON.stringify(byAny));
     const before = await wait(async () => {
       const list = await children();
-      return list.length === 5 && list;
+      return list.length === 6 && list;
     });
+    const released = (await launches()).find(
+      entry => entry.subject === 'Start workflow other: Other workflow',
+    );
+    assert.equal(released.status, 'approved');
+    assert.equal(released.decidedVia, null);
+    assert.equal(released.note, 'Admitted by the launch policy.');
     await wait(() => gate(byAny[0].result.runId));
     const last = await controlTurn(host, coordinator.id, [
       { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 5 } },
@@ -38714,10 +38720,298 @@ test(
       { ...recovered[1].result, actionId: undefined },
       { ...byAny[0].result, actionId: undefined },
     );
-    assert.equal((await children()).length, 5);
+    assert.equal((await children()).length, 6);
     const replayed = recovered[2].result.events.filter(
       event => event.type === 'workflow-gate' && event.sessionId === one.id,
     );
     assert.equal(replayed.length, 1);
+  },
+);
+
+test(
+  'the launch policy is configurable by a device and the launch decision seam admits without the desktop',
+  { timeout: 120_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-launch-config-')),
+    );
+    const project = join(root, 'project');
+    const data = join(root, 'data');
+    let host;
+    let mcp;
+    t.after(async () => {
+      mcp?.kill();
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 150,
+      });
+    });
+    const write = async (path, text) => {
+      const target = join(project, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, text);
+    };
+    await write(
+      '.agents/workflows/steps/approve.md',
+      '---\nname: approve\ntype: human\nphase: pre-done\n---\nApprove the fixture.\n',
+    );
+    await write(
+      '.agents/workflows/workflows/stage.md',
+      '---\nname: stage\nsteps: [approve]\n---\n',
+    );
+    const boot = (extra = {}) =>
+      launch(data, join(root, 'pid.json'), {
+        NESVO_TEST_MODE: '1',
+        NESVO_WORKFLOWS_HOME: join(root, 'global'),
+        ...extra,
+      });
+    host = boot();
+    const configuration = async (method, input) => {
+      const reply = await host.request(method, input);
+      assert.equal(reply.type, 'configuration-result', JSON.stringify(reply));
+      return reply.result;
+    };
+    const computer = (await host.request('health')).health.instanceId;
+    const device = await host.request('enroll-config-device', {
+      name: 'Fixture launch device',
+      grants: [
+        {
+          area: 'launch-policy',
+          verbs: ['read', 'propose', 'apply'],
+          global: true,
+          projects: [],
+        },
+      ],
+    });
+    assert.equal(device.type, 'config-enrollment', JSON.stringify(device));
+    const environment = {
+      ...process.env,
+      NESVO_CONFIG_TOKEN: device.enrollment.token,
+      NESVO_CONFIG_CONFIG: '',
+      NESVO_CONFIG_SSH: '',
+      NESVO_CONFIG_COMPUTER: computer,
+    };
+    const cli = async args => {
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ['apps/host/dist/cli.js', 'config', ...args, '--json'],
+        { env: environment },
+      ).catch(error => ({ stdout: error.stdout }));
+      return JSON.parse(stdout);
+    };
+    const change = async (verb, key, base, draft) => {
+      const file = join(root, randomUUID() + '.json');
+      await writeFile(file, JSON.stringify(draft));
+      return cli([
+        verb,
+        'launch-policy',
+        key,
+        '--op',
+        'update',
+        '--action-id',
+        randomUUID(),
+        '--base',
+        String(base),
+        '--input-file',
+        file,
+      ]);
+    };
+    const workflows = { area: 'launch-policy', key: 'workflows' };
+    const limitsTarget = { area: 'launch-policy', key: 'limits' };
+    const listed = await cli(['list', 'launch-policy']);
+    assert.deepEqual(
+      listed.page.targets.map(entry => entry.target),
+      [limitsTarget, workflows],
+      JSON.stringify(listed),
+    );
+    const read = await cli(['get', 'launch-policy', 'workflows']);
+    assert.deepEqual(read.target.value, {
+      kind: 'launch-policy',
+      value: { entries: [] },
+    });
+    assert.deepEqual(read.target.version, { type: 'revision', revision: 0 });
+    mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+      env: environment,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    const lines = createInterface({ input: mcp.stdout })[
+      Symbol.asyncIterator
+    ]();
+    const callMcp = async (method, params, id) => {
+      mcp.stdin.write(
+        JSON.stringify({ jsonrpc: '2.0', method, params, id }) + '\n',
+      );
+      return id
+        ? JSON.parse((await bounded(lines.next(), 'Launch policy MCP')).value)
+            .result
+        : null;
+    };
+    assert.ok(
+      await callMcp('initialize', { protocolVersion: '2025-11-25' }, 1),
+    );
+    await callMcp('notifications/initialized');
+    const viaMcp = await callMcp(
+      'tools/call',
+      { name: 'config_get', arguments: { target: workflows } },
+      2,
+    );
+    assert.deepEqual(viaMcp.structuredContent, read);
+    const entry = { workflow: 'stage', folder: project, modes: ['read-only'] };
+    const draft = { kind: 'launch-policy', value: { entries: [entry] } };
+    const direct = await change('apply', 'workflows', 0, draft);
+    assert.equal(direct.code, 'review-required', JSON.stringify(direct));
+    const proposedByMcp = await callMcp(
+      'tools/call',
+      {
+        name: 'config_propose',
+        arguments: {
+          actionId: randomUUID(),
+          target: workflows,
+          operation: 'update',
+          baseVersion: { type: 'revision', revision: 0 },
+          draft,
+        },
+      },
+      3,
+    );
+    const proposal = proposedByMcp.structuredContent;
+    assert.equal(proposal.receipt.status, 'pending', JSON.stringify(proposal));
+    assert.equal(proposal.change.classification, 'authority');
+    assert.equal(proposal.change.source.kind, 'device');
+    assert.deepEqual(
+      (await host.request('read-launch-policy')).state.policy.entries,
+      [],
+    );
+    const unconfirmed = await configuration('decide-config-proposal', {
+      id: proposal.receipt.id,
+      revision: proposal.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+    });
+    assert.equal(unconfirmed.code, 'review-required');
+    const accepted = await configuration('decide-config-proposal', {
+      id: proposal.receipt.id,
+      revision: proposal.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+      confirmAuthority: true,
+    });
+    assert.equal(accepted.receipt.status, 'applied', JSON.stringify(accepted));
+    assert.deepEqual(
+      (await cli(['get', 'launch-policy', 'workflows'])).target.value.value
+        .entries,
+      [entry],
+    );
+    const undone = await configuration('undo-config-change', {
+      id: accepted.receipt.id,
+      revision: accepted.receipt.revision,
+      actionId: randomUUID(),
+    });
+    assert.equal(undone.receipt.status, 'undone', JSON.stringify(undone));
+    assert.deepEqual((await host.request('read-launch-policy')).state, {
+      policy: { entries: [] },
+      revision: 2,
+    });
+    const limits = await cli(['get', 'launch-policy', 'limits']);
+    assert.deepEqual(limits.target.value, {
+      kind: 'launch-limits',
+      value: { groupSize: 4, nested: false },
+    });
+    const raised = await change(
+      'propose',
+      'limits',
+      limits.target.version.revision,
+      {
+        kind: 'launch-limits',
+        value: { groupSize: 6, nested: false },
+      },
+    );
+    assert.equal(raised.change.classification, 'authority');
+    await configuration('decide-config-proposal', {
+      id: raised.receipt.id,
+      revision: raised.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+      confirmAuthority: true,
+    });
+    const policy = (await host.request('read-session-control-policy')).policy;
+    assert.equal(policy.groupSize, 6);
+    const lowered = await change(
+      'propose',
+      'limits',
+      (await cli(['get', 'launch-policy', 'limits'])).target.version.revision,
+      { kind: 'launch-limits', value: { groupSize: 5, nested: false } },
+    );
+    assert.equal(lowered.change.classification, 'review');
+    await host.request('save-session-control-policy', {
+      ...policy,
+      enabled: true,
+    });
+
+    await host.stop();
+    host = boot({
+      NESVO_ISOLATED_PROFILE: '1',
+      NESVO_TEST_LAUNCH_DECISION: 'allow',
+    });
+    await host.request('health');
+    const current = await cli(['get', 'launch-policy', 'limits']);
+    assert.ok(current.target, JSON.stringify(current));
+    const applied = await change(
+      'apply',
+      'limits',
+      current.target.version.revision,
+      { kind: 'launch-limits', value: { groupSize: 9, nested: true } },
+    );
+    assert.equal(applied.receipt?.status, 'applied', JSON.stringify(applied));
+    assert.equal(applied.change.classification, 'direct');
+    assert.equal(applied.change.decidedBy, 'device');
+    assert.equal(
+      (await host.request('read-session-control-policy')).policy.groupSize,
+      9,
+    );
+    const created = await host.request('create-session', {
+      provider: 'Claude Code',
+      directory: project,
+      title: 'Seam coordinator',
+      model: 'default',
+      mode: 'read-only',
+    });
+    assert.equal(created.type, 'session', JSON.stringify(created));
+    const call = {
+      tool: 'session_start_workflow',
+      id: 'toolu_launch_admitted',
+      arguments: { workflow: 'stage', prompt: 'fixture:context' },
+    };
+    const [admitted] = await controlTurn(host, created.session.id, [call]);
+    assert.equal(admitted.result.status, 'started', JSON.stringify(admitted));
+    const items = (await host.request('list-inbox-items')).items.filter(
+      item => item.binding === 'workflow-launch',
+    );
+    assert.equal(items.length, 1);
+    assert.equal(items[0].status, 'approved');
+    assert.equal(items[0].decidedVia, null);
+    assert.equal(items[0].outcome, 'Workflow started.');
+    assert.match(items[0].note, /launch decision setting/);
+    const run = (
+      await host.request('get-workflow-run', { runId: admitted.result.runId })
+    ).detail.run;
+    assert.deepEqual(run.launch, { sessionId: created.session.id });
+    assert.equal(run.sessionId, admitted.result.sessionId);
+    assert.deepEqual(
+      (await host.request('read-launch-policy')).state.policy.entries,
+      [],
+    );
+    const [again] = await controlTurn(host, created.session.id, [call]);
+    assert.deepEqual(again.result, admitted.result);
+    assert.equal(
+      (await host.request('list-sessions')).sessions.filter(
+        session => session.parentId === created.session.id,
+      ).length,
+      1,
+    );
   },
 );
