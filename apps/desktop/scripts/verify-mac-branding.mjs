@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { access, readdir } from 'node:fs/promises';
+import { access, readdir, readlink, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -40,6 +40,19 @@ assert.deepEqual(bundle, {
   CFBundleIconFile: 'icon.icns',
 });
 await access(join(app, 'Contents', 'Resources', bundle.CFBundleIconFile));
+const contents = join(app, 'Contents');
+const notices = 'THIRD_PARTY_NOTICES.md';
+for (const name of [
+  'LICENSE.nesvo',
+  notices,
+  'THIRD_PARTY_DIFF_LICENSES.txt',
+]) {
+  assert.ok((await stat(join(contents, 'Resources', name))).isFile());
+}
+assert.equal(
+  await readlink(join(contents, notices)),
+  join('Resources', notices),
+);
 
 const frameworks = join(app, 'Contents', 'Frameworks');
 const loginItems = join(app, 'Contents', 'Library', 'LoginItems');

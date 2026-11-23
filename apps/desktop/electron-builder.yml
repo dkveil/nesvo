@@ -2,7 +2,7 @@ appId: app.nesvo.desktop
 productName: Nesvo
 extraMetadata:
   name: Nesvo
-afterPack: scripts/brand-mac-helpers.mjs
+afterPack: scripts/package-mac-app.mjs
 directories:
   output: release
   buildResources: build
