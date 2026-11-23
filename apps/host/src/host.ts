@@ -1517,6 +1517,11 @@ export const serveHost = ({
             watchers,
             probes.controller.signal,
           )(profile, declaration, instanceId)) ??
+          (await trackedRepositories.inspectProfile(probes.controller.signal)(
+            profile,
+            declaration,
+            instanceId,
+          )) ??
           readonlyGrants.inspectProfile(probes.controller.signal)(
             profile,
             declaration,

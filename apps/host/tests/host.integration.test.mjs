@@ -2884,8 +2884,8 @@ test('setup profiles validate and apply offline, own routing, and reconcile incl
     const repository = validation.document.declarations.find(
       entry => entry.key === 'github/repo',
     );
-    assert.equal(repository.state, 'unsupported');
-    assert.match(repository.preview, /not applied/);
+    assert.equal(repository.state, 'pending');
+    assert.equal(repository.preview, 'Track org/project');
     const preview = (await cli('diff')).document;
     assert.deepEqual(
       preview.declarations.find(entry => entry.key === 'github/repo'),
@@ -3498,6 +3498,96 @@ test('a profile route and watcher use local targets and require explicit Start',
     );
     assert.equal((await watchers(start)).reply.leaseId, null);
     assert.equal(existsSync(marker), false);
+  } finally {
+    await host.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the profile repository section tracks a repository and its checkout after review', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-profile-github-')),
+  );
+  const file = join(root, 'profile.json');
+  const checkout = join(root, 'project');
+  const other = join(root, 'other');
+  for (const [folder, remote] of [
+    [checkout, 'https://github.com/org/project.git'],
+    [other, 'https://github.com/org/elsewhere.git'],
+  ]) {
+    await mkdir(folder);
+    spawnSync('git', ['init', '-q'], { cwd: folder });
+    spawnSync('git', ['remote', 'add', 'origin', remote], { cwd: folder });
+  }
+  const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+    NESVO_TEST_MODE: '1',
+    NESVO_PROFILE_PATH: file,
+    NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
+  });
+  try {
+    await writeFile(
+      file,
+      JSON.stringify({
+        version: 1,
+        github: [
+          { id: 'project', repository: 'org/project', checkout },
+          { id: 'mismatch', repository: 'org/project-two', checkout: other },
+        ],
+      }),
+    );
+    const { review } = (
+      await host.request('setup-profile', { action: 'inspect' })
+    ).result;
+    const declaration = review.declarations.find(
+      entry => entry.key === 'github/project',
+    );
+    assert.equal(declaration.state, 'pending');
+    assert.match(
+      declaration.preview,
+      /Track org\/project with the local checkout/,
+    );
+    const applied = (
+      await host.request('setup-profile', {
+        action: 'apply',
+        file,
+        instanceId: review.instanceId,
+        revision: review.revision,
+        effectiveRevision: review.effectiveRevision,
+        actionId: randomUUID(),
+      })
+    ).result;
+    assert.equal(applied.receipt?.status, 'applied', JSON.stringify(applied));
+    assert.deepEqual(
+      (await host.request('list-tracked-repositories')).repositories,
+      [],
+    );
+    let changes = [];
+    for (let attempt = 0; attempt < 100; attempt++) {
+      changes = (
+        await host.request('list-config-changes', { area: 'setup-review' })
+      ).result.page.changes;
+      if (changes.length >= 2) break;
+      await delay(50);
+    }
+    const proposal = changes.find(item => item.target.id === 'github/project');
+    assert.ok(proposal?.setupVerified, JSON.stringify(changes));
+    assert.match(proposal.diff.text, /Local checkout: .*project/);
+    const mismatch = changes.find(item => item.target.id === 'github/mismatch');
+    assert.equal(mismatch.setupVerified, undefined);
+    const accepted = (
+      await host.request('decide-config-proposal', {
+        id: proposal.id,
+        revision: proposal.revision,
+        actionId: randomUUID(),
+        decision: 'accept',
+        confirmAuthority: true,
+      })
+    ).result;
+    assert.equal(accepted.receipt?.status, 'applied', JSON.stringify(accepted));
+    const [tracked] = (await host.request('list-tracked-repositories'))
+      .repositories;
+    assert.equal(tracked.repository, 'org/project');
+    assert.equal(tracked.directory, await realpath(checkout));
   } finally {
     await host.stop();
     await rm(root, { recursive: true, force: true });

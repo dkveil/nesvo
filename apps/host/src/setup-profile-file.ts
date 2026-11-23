@@ -528,7 +528,12 @@ function mergeProfile(
     const value = entry.value;
     const trackedRepository = key.startsWith('github/') && !value.disabled;
     const preview = trackedRepository
-      ? 'This profile entry is not applied. Track the repository in Pull requests.'
+      ? 'repository' in value && typeof value.repository === 'string'
+        ? `Track ${value.repository}` +
+          ('checkout' in value && typeof value.checkout === 'string'
+            ? ` with the local checkout ${value.checkout}`
+            : '')
+        : undefined
       : 'template' in value && typeof value.template === 'string'
         ? value.template
         : 'threshold' in value && 'effect' in value
@@ -554,15 +559,13 @@ function mergeProfile(
       revision: sha(JSON.stringify(entry.value)),
       state: value.disabled
         ? 'masked'
-        : trackedRepository
-          ? 'unsupported'
-          : ordinary ||
-              key.startsWith('rituals/') ||
-              (key.startsWith('repositoryTrust/') &&
-                'effect' in value &&
-                value.effect === 'deny')
-            ? 'ordinary'
-            : 'pending',
+        : ordinary ||
+            key.startsWith('rituals/') ||
+            (key.startsWith('repositoryTrust/') &&
+              'effect' in value &&
+              value.effect === 'deny')
+          ? 'ordinary'
+          : 'pending',
       preview: configurationText(preview ?? '').slice(0, 300) || undefined,
     });
   }

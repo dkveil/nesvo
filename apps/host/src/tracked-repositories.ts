@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { isAbsolute } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   parseGitHubRepository,
@@ -14,6 +14,7 @@ import {
 } from '@nesvo/contracts';
 import type { z } from 'zod';
 import { PullRequestError } from './process/github-cli';
+import type { SetupReviewInspection } from './setup-profile-review-queue';
 import type { PullRequests } from './pull-requests';
 import { resolveFolder } from './workspace/folder';
 import { readGitHubFetchRemotes } from './workspace/isolation';
@@ -113,6 +114,67 @@ export class TrackedRepositories {
     const directory = input.directory
       ? await this.checkout(input.directory, repository)
       : null;
+    this.record(repository, directory);
+    return this.list();
+  }
+
+  inspectProfile(signal: AbortSignal): SetupReviewInspection {
+    return async (profile, entry) => {
+      if (!entry.key.startsWith('github/')) return undefined;
+      const item = profile.desired?.github?.find(
+        value => entry.key === 'github/' + value.id,
+      );
+      if (!item || 'disabled' in item) return undefined;
+      const parsed = parseGitHubRepository(item.repository);
+      if (!parsed) return 'Use owner/name or a GitHub repository link.';
+      const repository = await this.pullRequests
+        .canonicalRepository(parsed)
+        .catch(() => parsed);
+      let directory: string | null = null;
+      if (item.checkout) {
+        const requested = isAbsolute(item.checkout)
+          ? item.checkout
+          : resolve(dirname(profile.path), item.checkout);
+        try {
+          directory = await this.checkout(requested, repository);
+        } catch (error) {
+          return error instanceof PullRequestError
+            ? error.message.slice(0, 300)
+            : 'The local checkout could not be verified.';
+        }
+      }
+      signal.throwIfAborted();
+      const tracked = this.list().find(value =>
+        sameRepository(value.repository, repository),
+      );
+      if (!tracked && this.list().length >= limits.repositories)
+        return `Track up to ${limits.repositories} repositories on one computer.`;
+      return {
+        fingerprint: createHash('sha256')
+          .update(JSON.stringify([entry.key, repository, directory]))
+          .digest('hex'),
+        description: [
+          'Track repository: ' + repository,
+          directory
+            ? 'Local checkout: ' +
+              directory +
+              ' (its Git remote points to ' +
+              repository +
+              '). Pull request checkouts and workflow checkouts use this folder.'
+            : 'No local checkout. Pull requests are listed only.',
+        ].join('\n'),
+        accept: () => this.record(repository, directory),
+        applied: () =>
+          this.list().some(
+            value =>
+              sameRepository(value.repository, repository) &&
+              (!directory || value.directory === directory),
+          ),
+      };
+    };
+  }
+
+  private record(repository: string, directory: string | null) {
     const existing = this.list();
     const tracked = existing.find(item =>
       sameRepository(item.repository, repository),
@@ -123,7 +185,7 @@ export class TrackedRepositories {
           'UPDATE tracked_repositories SET repository = ?, directory = COALESCE(?, directory) WHERE id = ?',
         )
         .run(repository, directory, tracked.id);
-      return this.list();
+      return;
     }
     if (existing.length >= limits.repositories)
       throw new PullRequestError(
@@ -135,7 +197,6 @@ export class TrackedRepositories {
         'INSERT INTO tracked_repositories (id, repository, directory, position, added_at) VALUES (?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM tracked_repositories), ?) ON CONFLICT(repository) DO UPDATE SET directory = COALESCE(excluded.directory, directory)',
       )
       .run(randomUUID(), repository, directory, new Date().toISOString());
-    return this.list();
   }
 
   remove(id: string): TrackedRepository[] {
