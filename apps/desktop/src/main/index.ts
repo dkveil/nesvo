@@ -22,6 +22,7 @@ import {
 import appIcon from '../../build/icons/256x256.png?asset';
 import trayIcon from '../../build/icons/32x32.png?asset';
 import { AttentionIndicators } from './attention-indicators';
+import { retireLegacyNotificationShortcut } from './windows-branding';
 import {
   readKeepRunningInBackground,
   saveKeepRunningInBackground,
@@ -376,6 +377,10 @@ if (
   app.setAsDefaultProtocolClient(SHARE_PROTOCOL);
 void app.whenReady().then(async () => {
   if (!ownsInstance) return;
+  if (process.platform === 'win32' && app.isPackaged && !smokeTest)
+    await retireLegacyNotificationShortcut(windowsAppId).catch(() =>
+      log.warn('The legacy notification shortcut could not be retired.'),
+    );
   if (process.platform === 'darwin') {
     if (!app.isPackaged) app.dock?.setIcon(appIcon);
     app.setAboutPanelOptions({

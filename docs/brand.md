@@ -33,7 +33,7 @@ The output is deterministic: running the script twice produces identical files. 
 
 ## Desktop packages
 
-The packaged name is `Nesvo` and the application ID is `app.nesvo.desktop`. Windows uses that ID for the main process, window taskbar entry, toast sender and NSIS shortcuts. The notification test and session alerts include the Nesvo mark. The stock Windows development executable has its own product identity and desktop notifications require a packaged build.
+The packaged name is `Nesvo` and the application ID is `app.nesvo.desktop`. Windows uses that ID for the main process, window taskbar entry, toast sender and NSIS shortcuts. The notification test and session alerts include the Nesvo mark. On launch from an NSIS installation, Nesvo retires the old development shortcut from the current user's default Start Menu folder if it points to `electron.exe` and claims the Nesvo ID. The stock Windows development executable has its own product identity and desktop notifications require a packaged build.
 
 The Windows installer defaults to `%LOCALAPPDATA%\Programs\Nesvo`. When its registered per-user installation is at the previous default `%LOCALAPPDATA%\Programs\@nesvodesktop`, the installer targets the new default and lets NSIS run the previous uninstaller in update mode. NSIS recreates the shortcuts, and the installer registers the `nesvo:` handler with the new executable and icon. Custom install paths and the Nesvo user profile retain their existing locations.
 
