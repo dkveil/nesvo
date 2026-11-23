@@ -495,7 +495,10 @@ export const serveHost = ({
       const store = new SessionStore(database);
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
-      const claudeAutonomy = new ClaudeAutonomyStore(database);
+      const claudeAutonomy = new ClaudeAutonomyStore(
+        database,
+        session => autonomy.current?.fullAccess(session) ?? false,
+      );
       const automationAccess = new AutomationAccess();
       const costs = yield* Effect.acquireRelease(
         Effect.sync(

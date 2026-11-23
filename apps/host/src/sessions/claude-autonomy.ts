@@ -54,8 +54,13 @@ const eligibleSession = (
   !session.externalAttachment &&
   !session.archivedAt;
 
+const autonomyEpoch = '00000000-0000-4000-8000-000000000100';
+
 export class ClaudeAutonomyStore {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly full: (session: Session | null) => boolean = () => false,
+  ) {}
 
   private read(key: string): unknown {
     const row = this.database
@@ -77,9 +82,9 @@ export class ClaudeAutonomyStore {
   }
 
   get(): ClaudeAutonomy {
-    const { epoch, entries } = this.settings();
+    const { entries } = this.settings();
     return {
-      fullAccessEnabled: epoch !== null,
+      fullAccessEnabled: this.epoch() !== null,
       rules: entries.map(entry => entry.rule),
     };
   }
@@ -111,7 +116,7 @@ export class ClaudeAutonomyStore {
   }
 
   epoch() {
-    return this.settings().epoch;
+    return this.settings().epoch ?? (this.full(null) ? autonomyEpoch : null);
   }
 
   settingsRevision() {
@@ -149,7 +154,14 @@ export class ClaudeAutonomyStore {
   }
 
   requireFullAccess(session: Session) {
-    const { epoch } = this.settings();
+    const epoch = this.epoch();
+    if (
+      !session.archivedAt &&
+      !session.externalAttachment &&
+      !relative(realpathSync(session.directory), session.directory) &&
+      this.full(session)
+    )
+      return;
     if (
       !epoch ||
       !eligibleSession(session, true, true) ||
