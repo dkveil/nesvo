@@ -172,6 +172,11 @@ export class WorkflowLaunchSettings {
   }
 
   async remember(request: WorkflowLaunchRequest, key: string): Promise<void> {
+    if (/[*?]/.test(request.folder))
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        'The folder name contains a wildcard character. Add this launch by hand in Settings › Session control › Workflow launches.',
+      );
     const { policy, revision } = this.read();
     const next = withWorkflowLaunchEntry(
       policy,

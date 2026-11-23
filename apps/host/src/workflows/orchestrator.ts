@@ -112,7 +112,7 @@ export class WorkflowOrchestrator {
       policy: () => CoordinatorPolicy;
       launchPolicy: () => WorkflowLaunchPolicy;
       decide: LaunchDecisionResolver;
-      admit: (itemId: string) => Promise<RuleInboxItem>;
+      admit: (itemId: string, note: string) => Promise<RuleInboxItem>;
       remember: (request: WorkflowLaunchRequest, key: string) => Promise<void>;
       repository: (name: string) => Promise<string>;
       fullAccess: (
@@ -164,7 +164,7 @@ export class WorkflowOrchestrator {
       );
       return { status: 'started', runId, sessionId: run.sessionId };
     }
-    const item = this.item(requestId, session, binding, task.prompt);
+    const item = this.item(requestId, session, binding, task);
     this.ports.inbox.insert({ item, binding }, 'workflow-launch:' + actionId);
     this.ports.emit({ type: 'inbox-item-changed', item });
     if (
@@ -174,7 +174,12 @@ export class WorkflowOrchestrator {
         risk: launchRisk(launch.mode),
       }) === 'allow'
     )
-      return this.receipt(await this.ports.admit(requestId));
+      return this.receipt(
+        await this.ports.admit(
+          requestId,
+          'Admitted by the launch decision setting of this computer.',
+        ),
+      );
     return {
       status: 'pending',
       requestId,
@@ -266,6 +271,25 @@ export class WorkflowOrchestrator {
     return ('Workflow started.' + remembered).slice(0, 1000);
   }
 
+  async releaseAllowed(): Promise<void> {
+    for (const { item, binding } of this.ports.inbox.pending()) {
+      if (
+        binding.kind !== 'workflow-launch' ||
+        !binding.mode ||
+        this.ports.signal.aborted ||
+        !matchingWorkflowLaunchEntry(
+          this.ports.launchPolicy(),
+          this.launchRequest(binding),
+          CASE_SENSITIVE_FOLDERS,
+        )
+      )
+        continue;
+      await this.ports
+        .admit(item.id, 'Admitted by the launch policy.')
+        .catch(() => undefined);
+    }
+  }
+
   private receipt(item: RuleInboxItem) {
     const run =
       item.status === 'approved'
@@ -323,10 +347,12 @@ export class WorkflowOrchestrator {
     id: string,
     session: Session,
     binding: Launch,
-    prompt: string,
+    { prompt, title }: { prompt: string; title: string },
   ): RuleInboxItem {
     const { directory, provider, model, input } = binding;
     const mode = binding.mode ?? 'read-only';
+    const own =
+      pathKey(realpathSync(session.directory)) === pathKey(directory);
     return {
       id,
       binding: 'workflow-launch',
@@ -334,7 +360,8 @@ export class WorkflowOrchestrator {
       trigger: 'workflow-step',
       subject:
         (binding.parentRunId ? 'Start child workflow ' : 'Start workflow ') +
-        input.workflow,
+        input.workflow +
+        (title === input.workflow ? '' : ': ' + title),
       sessionId: session.id,
       sessionTitle: session.title,
       parentId: session.parentId,
@@ -348,7 +375,7 @@ export class WorkflowOrchestrator {
         pullRequest: null,
         plan: null,
         report: null,
-        text: `${provider} · ${model} · ${mode}${input.worktree ? ' · Git worktree' : ''}\nFolder · ${basename(directory) || directory}\n${prompt.slice(0, 360)}`.slice(
+        text: `${provider} · ${model} · ${mode}${input.worktree ? ' · Git worktree' : ''}\nFolder · ${(own && basename(directory)) || directory}\n${prompt.slice(0, 360)}`.slice(
           0,
           1000,
         ),

@@ -215,10 +215,18 @@ export class CoordinatorWake {
     event: WakeEvent,
   ): 'ready' | 'waiting' | 'skip' {
     const child = this.ports.sessions.snapshot(event.sessionId);
-    if (workflowSessionControlEventTypes.has(event.type))
-      return child && (child.id === parent.id || child.parentId)
+    if (workflowSessionControlEventTypes.has(event.type)) {
+      const launcher =
+        child?.parentId && child.parentId !== parent.id
+          ? this.ports.sessions.snapshot(child.parentId)
+          : undefined;
+      return child &&
+        (child.id === parent.id ||
+          child.parentId === parent.id ||
+          launcher?.parentId === parent.id)
         ? 'ready'
         : 'skip';
+    }
     if (!child || child.parentId !== parent.id || !event.runId) return 'skip';
     if (child.runId === event.runId && this.ports.sessions.isRunning(child.id))
       return 'waiting';

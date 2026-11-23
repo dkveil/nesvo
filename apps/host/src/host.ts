@@ -135,7 +135,10 @@ import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
-import { resolveLaunchDecision } from './workflows/launch-decisions';
+import {
+  resolveLaunchDecision,
+  type LaunchDecisionResolver,
+} from './workflows/launch-decisions';
 import {
   launchPolicyConfiguration,
   launchPolicyTargets,
@@ -335,6 +338,13 @@ const olderSetupHostFixture =
   process.env.NESVO_TEST_MODE === '1' &&
   process.env.NESVO_ISOLATED_PROFILE === '1' &&
   process.env.NESVO_TEST_OLDER_SETUP_HOST === '1';
+const launchDecisionFixture: LaunchDecisionResolver | null =
+  process.env.NESVO_TEST_MODE === '1' &&
+  process.env.NESVO_ISOLATED_PROFILE === '1' &&
+  process.env.NESVO_TEST_LAUNCH_DECISION === 'allow'
+    ? () => 'allow'
+    : null;
+const launchDecision = launchDecisionFixture ?? resolveLaunchDecision;
 const ADVERTISED_CAPABILITIES = olderSetupHostFixture
   ? hostCapabilitySchema.options.filter(
       capability => !capability.startsWith('setup-'),
@@ -1019,12 +1029,8 @@ export const serveHost = ({
             inbox: inboxStore,
             policy: () => sessionControl.policy(),
             launchPolicy: () => controlStore.launchPolicy().policy,
-            decide: resolveLaunchDecision,
-            admit: itemId =>
-              inboxRules.admit(
-                itemId,
-                'Admitted by the launch decision setting of this computer.',
-              ),
+            decide: launchDecision,
+            admit: (itemId, note) => inboxRules.admit(itemId, note),
             remember: (request, key) =>
               launchSettings.current!.remember(request, key),
             repository: name => trackedRepositories.workflowCheckout(name),
@@ -1422,6 +1428,12 @@ export const serveHost = ({
           emit({ type: 'configuration-changed', change });
           if (
             change.status === 'applied' &&
+            change.target.area === 'launch-policy' &&
+            change.target.key === 'workflows'
+          )
+            void orchestrator.releaseAllowed().catch(() => undefined);
+          if (
+            change.status === 'applied' &&
             change.target.area === 'setup-profile-file' &&
             change.target.key === 'recipe'
           )
@@ -1572,7 +1584,7 @@ export const serveHost = ({
           store: controlStore,
           policy: () => sessionControl.policy(),
           savePolicy: policy => sessionControl.savePolicy(policy),
-          decide: resolveLaunchDecision,
+          decide: launchDecision,
         }),
       );
       configuration.register(
