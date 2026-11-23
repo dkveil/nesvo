@@ -228,6 +228,7 @@ import {
   type Autonomy,
 } from './autonomy';
 import { listenForAutonomy } from './autonomy/endpoint';
+import { configurationDecision } from './autonomy/host-decisions';
 import {
   defaultSetupProfilePath,
   readProfileAutonomy,
@@ -937,6 +938,12 @@ export const serveHost = ({
           sessions.changeSelection(session.id, { mode }, ownerActor('desktop'));
         },
         modeRevision: id => store.modeRevision(id),
+        scans: {
+          configuration: () =>
+            configuration
+              .list({ status: 'pending' })
+              .changes.flatMap(configurationDecision),
+        },
       });
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => autonomy.current?.close()),
@@ -2531,6 +2538,7 @@ export const serveHost = ({
         }
       };
       yield* Effect.addFinalizer(() => Effect.promise(closeUsageAndConsumers));
+      autonomy.current.start();
       const iterator = yield* Effect.acquireRelease(
         Effect.sync(() => incoming[Symbol.asyncIterator]()),
         iterator =>
