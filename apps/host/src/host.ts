@@ -1772,6 +1772,19 @@ export const serveHost = ({
                   ? 'authority'
                   : 'review',
             },
+            'provider-profiles': {
+              label: 'Provider accounts',
+              undo: 'Undo is a new action here: add, rename or remove the account again.',
+              read: () => profiles.list(),
+              run: (input, signal) =>
+                input.action === 'create'
+                  ? profiles.create(input.profile, signal)
+                  : input.action === 'rename'
+                    ? profiles.rename(input.profile)
+                    : profiles.remove(input.profile.profileId),
+              risk: input =>
+                input.action === 'create' ? 'authority' : 'review',
+            },
             'claude-allow-rules': {
               label: 'Claude allow rules',
               undo: 'Undo is a new action here: save the rule again from a pending operation.',

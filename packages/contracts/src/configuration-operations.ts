@@ -17,6 +17,11 @@ import { providerUsageGateInputSchema } from './usage-gates';
 import { worktreeProviderInputSchema } from './worktree-providers';
 import { gateRulesInputSchema } from './workflows/gate-rules';
 import {
+  createProviderProfileSchema,
+  removeProviderProfileSchema,
+  renameProviderProfileSchema,
+} from './provider-profiles';
+import {
   deleteWorktreeRecipeSchema,
   saveWorktreeRecipeSchema,
 } from './worktree-recipes';
@@ -32,6 +37,7 @@ export const configurationOperationKeys = [
   'code-review',
   'claude-allow-rules',
   'gate-autonomy',
+  'provider-profiles',
 ] as const;
 export const configurationOperationKeySchema = z.enum(
   configurationOperationKeys,
@@ -115,6 +121,23 @@ export const configurationOperationSchema = z.discriminatedUnion('key', [
   z.strictObject({
     key: z.literal('gate-autonomy'),
     input: gateRulesInputSchema,
+  }),
+  z.strictObject({
+    key: z.literal('provider-profiles'),
+    input: z.discriminatedUnion('action', [
+      z.strictObject({
+        action: z.literal('create'),
+        profile: createProviderProfileSchema,
+      }),
+      z.strictObject({
+        action: z.literal('rename'),
+        profile: renameProviderProfileSchema,
+      }),
+      z.strictObject({
+        action: z.literal('remove'),
+        profile: removeProviderProfileSchema,
+      }),
+    ]),
   }),
   z.strictObject({
     key: z.literal('claude-allow-rules'),

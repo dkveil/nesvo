@@ -45,7 +45,7 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   entry('appearance', 'Color scheme, interface size'),
   entry(
     'operations',
-    'Repository trust, usage holds, read-only integration grants, custom worktree providers, external session routes, worktree recipes, tracked repositories, code review profiles and conventions, saved Claude allow rules, gate autonomy levels, gate trust records, decision memory and gate rule proposals',
+    'Repository trust, usage holds, read-only integration grants, custom worktree providers, external session routes, worktree recipes, tracked repositories, code review profiles and conventions, saved Claude allow rules, gate autonomy levels, gate trust records, decision memory and gate rule proposals, provider accounts',
   ),
   entry(
     'authority',
