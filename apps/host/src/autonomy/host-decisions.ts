@@ -101,12 +101,15 @@ export function recipeDecision(
 ): PendingDecision[] {
   if (run.status !== 'needs-approval' || !run.sessionId || run.released)
     return [];
+  const script = run.repositoryScript;
+  const unreviewed = !!script && !script.approved;
   return [
     {
       category: 'definition-approval',
-      key: `recipe/${run.sessionId}/${run.recipe.sha256}`,
-      summary: `Worktree setup "${run.recipe.name}"`,
+      key: `recipe/${run.sessionId}/${run.recipe.sha256}/${script?.sha256 ?? 'none'}`,
+      summary: `Worktree setup "${run.recipe.name}"${unreviewed ? ' with a repository script you have not approved' : ''}`,
       subject,
+      risk: unreviewed ? 'escalated' : 'normal',
       answer: 'Approve this exact recipe',
       request: {
         method: 'decide-session-worktree-recipe',
