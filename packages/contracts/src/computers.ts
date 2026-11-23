@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  autonomyResolutionSchema,
+  computerAutonomySchema,
+} from './computer-autonomy';
+import {
   gateRuleGenerationSchema,
   gateRuleProposalSchema,
 } from './workflows/gate-rules';
@@ -107,6 +111,7 @@ export const hostCapabilitySchema = z.enum([
   'queued-send-now',
   'provider-model-catalog',
   'workflow-launch-policy',
+  'computer-autonomy',
 ]);
 export type HostCapability = z.infer<typeof hostCapabilitySchema>;
 
@@ -351,6 +356,16 @@ export const workspaceEventSchema = z.discriminatedUnion('type', [
     type: z.literal('gate-rule-generation-changed'),
     hostId: hostIdSchema,
     generation: gateRuleGenerationSchema,
+  }),
+  z.strictObject({
+    type: z.literal('computer-autonomy-changed'),
+    hostId: hostIdSchema,
+    autonomy: computerAutonomySchema,
+  }),
+  z.strictObject({
+    type: z.literal('autonomy-resolution-recorded'),
+    hostId: hostIdSchema,
+    resolution: autonomyResolutionSchema,
   }),
   z.strictObject({
     type: z.literal('computers-changed'),

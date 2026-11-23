@@ -111,6 +111,14 @@ import {
   type ClaudeAutonomyInput,
 } from './claude-autonomy';
 import {
+  autonomyResolutionSchema,
+  computerAutonomyInputSchema,
+  computerAutonomyResultSchema,
+  computerAutonomySchema,
+  type ComputerAutonomyInput,
+  type ComputerAutonomyResult,
+} from './computer-autonomy';
+import {
   retentionDaysSchema,
   transcriptRetentionSchema,
   type TranscriptRetention,
@@ -694,6 +702,7 @@ export * from './transcript-search';
 export * from './skills';
 export * from './claude-commands';
 export * from './claude-autonomy';
+export * from './computer-autonomy';
 export * from './mcp';
 export * from './mcp-selection';
 export * from './computers';
@@ -787,6 +796,14 @@ export const desktopEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('inbox-item-changed'),
     item: inboxItemSchema,
+  }),
+  z.strictObject({
+    type: z.literal('computer-autonomy-changed'),
+    autonomy: computerAutonomySchema,
+  }),
+  z.strictObject({
+    type: z.literal('autonomy-resolution-recorded'),
+    resolution: autonomyResolutionSchema,
   }),
 ]);
 export type DesktopEvent = z.infer<typeof desktopEventSchema>;
@@ -1319,6 +1336,11 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
     id: z.uuid(),
     method: z.literal('claude-autonomy'),
     input: claudeAutonomyInputSchema,
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('computer-autonomy'),
+    input: computerAutonomyInputSchema,
   }),
   z.strictObject({
     id: z.uuid(),
@@ -2223,6 +2245,11 @@ export const hostResponseSchema = z.discriminatedUnion('type', [
     autonomy: claudeAutonomySchema,
   }),
   z.strictObject({
+    type: z.literal('computer-autonomy'),
+    id: z.string().min(1).max(200),
+    result: computerAutonomyResultSchema,
+  }),
+  z.strictObject({
     type: z.literal('repository-trust-settings'),
     id: z.uuid(),
     settings: repositoryTrustSettingsSchema,
@@ -2983,6 +3010,10 @@ export type DesktopApi = {
     input: ClaudeAutonomyInput,
     hostId?: HostId,
   ) => Promise<ClaudeAutonomy>;
+  computerAutonomy: (
+    input: ComputerAutonomyInput,
+    hostId?: HostId,
+  ) => Promise<ComputerAutonomyResult>;
   readDefaultSessionFolder: (hostId?: HostId) => Promise<DefaultSessionFolder>;
   setDefaultSessionFolder: (
     directory: string | null,
