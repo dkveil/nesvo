@@ -40,7 +40,19 @@ type Authorization = {
   revision: string;
   destination: Destination;
   sessions: string[];
+  titleGroup?: GroupKey | null;
+  perMinute?: number;
 };
+type GroupKey = Extract<
+  ExternalSessionMessage['target'],
+  { kind: 'title' }
+>['group'];
+export type WatcherRouting = Authorization;
+export type WatcherEvent = Omit<ExternalSessionMessage, 'target'> & {
+  target: ExternalSessionMessage['target'] | null;
+  reason: string;
+};
+const unroutedSession = '00000000-0000-4000-8000-000000000000';
 const maximumPending = 12;
 const maximumHostPending = 200;
 
@@ -120,12 +132,14 @@ export class ExternalSessionIngress {
         item => entry.key === 'externalMessages/' + item.id,
       );
       if (!item || 'disabled' in item) return undefined;
-      const candidates = this.devices
-        .list()
-        .filter(device => device.name === item.device);
-      if (candidates.length !== 1)
+      const candidates = item.device
+        ? this.devices.list().filter(device => device.name === item.device)
+        : [];
+      if (item.device && candidates.length !== 1)
         return 'Bind this source to one enrolled Inbox device on this computer.';
-      const deviceId = candidates[0]!.id;
+      const deviceId = candidates[0]?.id ?? null;
+      if (item.titleGroup && !this.groupExists(item.titleGroup))
+        return 'Choose one existing session group for title routing on this computer.';
       const sessions = item.targets.map(target =>
         this.resolve(
           typeof target === 'string'
@@ -138,7 +152,7 @@ export class ExternalSessionIngress {
         return 'Resolve each target to one active session by ID or by exact title within a group.';
       const targets = [...new Set(sessions.map(session => session!.id))];
       const input = externalSessionRuleInputSchema.safeParse({
-        deviceId,
+        deviceId: deviceId ?? unroutedSession,
         source: item.id,
         kinds: item.kinds ?? ['notify'],
         destination: item.destination,
@@ -147,7 +161,9 @@ export class ExternalSessionIngress {
       if (!input.success)
         return 'Check the source, destinations and allowed message kinds.';
       const rule = input.data;
-      const previous = this.rule(deviceId, item.id, false);
+      const previous = deviceId
+        ? this.rule(deviceId, item.id, false)
+        : undefined;
       const generation = previous
         ? (this.profile.get(previous.id)?.generation ?? 0)
         : 0;
@@ -169,8 +185,13 @@ export class ExternalSessionIngress {
             },
             destination: item.destination,
             kinds: rule.kinds,
-            defaultSessionId: targets[0],
+            ...(targets[0] ? { defaultSessionId: targets[0] } : {}),
             allowedSessionIds: targets,
+            ...(item.titleGroup ? { titleGroup: item.titleGroup } : {}),
+            ...(item.startWithApp ? { startWithApp: true } : {}),
+            ...(item.eventsPerMinute
+              ? { eventsPerMinute: item.eventsPerMinute }
+              : {}),
           });
           watcher = await watchers.inspectFromProfile(
             profile,
@@ -183,16 +204,29 @@ export class ExternalSessionIngress {
         return {
           fingerprint,
           description: [
-            'Approved device: ' + candidates[0]!.name,
+            ...(candidates[0]
+              ? ['Approved device: ' + candidates[0].name]
+              : []),
             'Source: ' + rule.source,
             'Kinds: ' + rule.kinds.join(', '),
             'Destination: ' + rule.destination,
-            'Targets: ' + sessions.map(session => session!.title).join(', '),
+            'Targets: ' +
+              ([
+                ...sessions.map(session => session!.title),
+                ...(item.titleGroup
+                  ? [
+                      'sessions titled by the event in group ' +
+                        (item.titleGroup.kind === 'name'
+                          ? item.titleGroup.name
+                          : item.titleGroup.id),
+                    ]
+                  : []),
+              ].join(', ') || 'none'),
             ...(watcher ? [watcher.description] : []),
           ].join('\n'),
           accept: () => {
             if (
-              !this.devices.hasDevice(deviceId) ||
+              (deviceId && !this.devices.hasDevice(deviceId)) ||
               targets.some(
                 id => !this.session(id) || this.session(id)?.archivedAt,
               )
@@ -201,6 +235,10 @@ export class ExternalSessionIngress {
                 'not-found',
                 'An approved device or target is unavailable.',
               );
+            if (!deviceId) {
+              watcher?.accept();
+              return;
+            }
             const saved = this.settings(
               { action: 'save-route', actionId: randomUUID(), rule },
               true,
@@ -217,6 +255,7 @@ export class ExternalSessionIngress {
             watcher?.accept();
           },
           applied: () => {
+            if (!deviceId) return watcher?.applied?.() === true;
             const current = this.rule(deviceId, item.id);
             return (
               !!current &&
@@ -225,7 +264,9 @@ export class ExternalSessionIngress {
             );
           },
           revoke: () => {
-            const current = this.rule(deviceId, item.id, false);
+            const current = deviceId
+              ? this.rule(deviceId, item.id, false)
+              : undefined;
             if (current) this.profile.revoke(current.id);
             watcher?.revoke?.();
           },
@@ -352,11 +393,57 @@ export class ExternalSessionIngress {
 
   watcher(
     issuer: Issuer,
-    message: ExternalSessionMessage,
-    rule: Authorization,
+    event: WatcherEvent,
+    rule: WatcherRouting,
     active: () => boolean,
   ) {
-    return this.ingest(issuer, message, rule, active);
+    const { target, reason, ...rest } = event;
+    const resolved = target ? this.resolveWatcherTarget(target, rule) : null;
+    return this.ingest(
+      issuer,
+      { ...rest, target: target ?? { kind: 'id', sessionId: unroutedSession } },
+      rule,
+      active,
+      resolved
+        ? null
+        : target
+          ? target.kind === 'title'
+            ? `No single active session titled "${target.title}" was found in the watcher group.`
+            : 'The named session is not active or not allowed for this watcher.'
+          : reason,
+    );
+  }
+
+  watcherTargetAllowed(rule: WatcherRouting, sessionId: string) {
+    if (rule.sessions.includes(sessionId)) return true;
+    const session = this.session(sessionId);
+    const group = rule.titleGroup ? this.groupId(rule.titleGroup) : undefined;
+    return (
+      !!session && !session.archivedAt && !!group && session.groupId === group
+    );
+  }
+
+  private groupId(group: GroupKey) {
+    const matches =
+      group.kind === 'id'
+        ? this.groups().filter(value => value.id === group.id)
+        : this.groups().filter(value => value.name === group.name);
+    return matches.length === 1 ? matches[0]!.id : undefined;
+  }
+
+  groupExists(group: GroupKey) {
+    return !!this.groupId(group);
+  }
+
+  private resolveWatcherTarget(
+    target: ExternalSessionMessage['target'],
+    rule: WatcherRouting,
+  ) {
+    if (target.kind === 'id')
+      return rule.sessions.includes(target.sessionId)
+        ? this.resolve(target, rule.sessions)
+        : undefined;
+    return rule.titleGroup ? this.resolve(target, []) : undefined;
   }
 
   private async ingest(
@@ -364,6 +451,7 @@ export class ExternalSessionIngress {
     message: ExternalSessionMessage,
     rule: Authorization,
     active: () => boolean,
+    unrouted: string | null = null,
   ): Promise<ExternalSessionReply> {
     if (!active()) return failure('unauthorized');
     const dedupe = this.sign(message.idempotencyKey);
@@ -381,10 +469,18 @@ export class ExternalSessionIngress {
         : failure('conflict');
     }
     const target =
-      rule.destination === 'reject'
+      rule.destination === 'reject' || unrouted
         ? undefined
-        : this.resolve(message.target, rule.sessions);
-    if (rule.destination !== 'reject' && !target) return failure('not-found');
+        : issuer.kind === 'watcher'
+          ? this.resolveWatcherTarget(message.target, rule)
+          : this.resolve(message.target, rule.sessions);
+    if (rule.destination !== 'reject' && !target && issuer.kind !== 'watcher')
+      return failure('not-found');
+    const fallback =
+      rule.destination !== 'reject' && !target
+        ? (unrouted ?? 'The event target could not be resolved.')
+        : null;
+    const perMinute = rule.perMinute ?? 10;
     const minute = new Date(Date.now() - 60_000).toISOString();
     const bursts = this.database
       .prepare(
@@ -392,9 +488,9 @@ export class ExternalSessionIngress {
       )
       .get(issuer.id, message.source, minute)!;
     if (
-      Number(bursts.host) >= 60 ||
-      Number(bursts.issuer) >= 10 ||
-      Number(bursts.source) >= 12
+      Number(bursts.host) >= Math.max(60, perMinute) ||
+      Number(bursts.issuer) >= perMinute ||
+      Number(bursts.source) >= Math.max(12, perMinute)
     )
       return failure('rate-limit');
     if (
@@ -404,7 +500,7 @@ export class ExternalSessionIngress {
     )
       return failure('pending-limit');
     const status =
-      rule.destination === 'inbox'
+      rule.destination === 'inbox' || fallback
         ? 'routing'
         : rule.destination === 'reject'
           ? 'rejected'
@@ -414,9 +510,8 @@ export class ExternalSessionIngress {
     const reasons = {
       rejected: 'The source route rejects this message.',
       queued:
-        'Waiting for the next operator message. Coordinator wake is unavailable on this host.',
-      notification:
-        'Saved to session history. Coordinator events are unavailable on this host.',
+        'Waiting for the next operator message, or for autonomous wake when the owner enabled it for this session.',
+      notification: 'Saved to session history as external data.',
       routing: null,
     };
     const receipt: SessionIngressReceipt = {
@@ -424,14 +519,14 @@ export class ExternalSessionIngress {
       computerId: this.devices.computerId,
       source: message.source,
       provenance: issuer,
-      destination: rule.destination,
+      destination: fallback ? 'inbox' : rule.destination,
       kind: message.kind,
       sessionId: target?.id ?? null,
       groupId: target?.groupId ?? null,
       status,
       at: new Date().toISOString(),
       inboxId: null,
-      reason: reasons[status],
+      reason: fallback ?? reasons[status],
     };
     const entry: ExternalSessionMessageEntry = {
       receipt,
@@ -461,11 +556,17 @@ export class ExternalSessionIngress {
         issuer.id,
         issuer.label,
         {
-          title: `Message from ${message.source}`,
-          body: message.text,
+          title: fallback
+            ? `Unrouted event from ${message.source}`
+            : `Message from ${message.source}`,
+          body: fallback
+            ? `${fallback}
+
+${message.text}`.slice(0, 4000)
+            : message.text,
           source: message.source,
-          sessionId: target!.id,
-          actions: ['Deliver', 'Dismiss'],
+          ...(target ? { sessionId: target.id } : {}),
+          actions: target ? ['Deliver', 'Dismiss'] : ['Dismiss'],
           idempotencyKey: receipt.id,
         },
         active,
@@ -480,7 +581,7 @@ export class ExternalSessionIngress {
           entry,
           'inbox',
           'host',
-          'Waiting for an operator decision.',
+          fallback ?? 'Waiting for an operator decision.',
           null,
           posted.id,
         ),
@@ -562,6 +663,15 @@ export class ExternalSessionIngress {
       entry.receipt.kind === 'send' ? 'queued' : 'notification',
       'operator',
     );
+  }
+
+  queued(sessionId: string): string[] {
+    return this.database
+      .prepare(
+        "SELECT id FROM external_session_messages WHERE session_id = ? AND status = 'queued' ORDER BY recorded_at, id LIMIT 4",
+      )
+      .all(sessionId)
+      .map(row => String(row.id));
   }
 
   claim(sessionId: string, messageId: string) {

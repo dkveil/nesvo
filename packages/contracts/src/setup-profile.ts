@@ -3,6 +3,7 @@ import { inboxRuleFieldsSchema, inboxSettingsSchema } from './inbox-rules';
 import { repositoryPatternSchema } from './repository-identity';
 import { scheduledJobTimeZoneSchema } from './scheduled-jobs';
 import {
+  externalSessionGroupSchema,
   externalSessionKindSchema,
   externalSessionTargetSchema,
 } from './external-session-messages';
@@ -178,19 +179,30 @@ const integration = z.strictObject({
     .max(32)
     .optional(),
 });
-const source = z.strictObject({
-  id,
-  name: label,
-  device: id,
-  targets: z
-    .array(z.union([id, z.uuid(), externalSessionTargetSchema]))
-    .min(1)
-    .max(32),
-  destination: z.enum(['session', 'inbox']),
-  kinds: z.array(externalSessionKindSchema).min(1).max(2).optional(),
-  watcherDirectory: setupProfilePathSchema.optional(),
-  watcher: command.optional(),
-});
+const source = z
+  .strictObject({
+    id,
+    name: label,
+    device: id.optional(),
+    targets: z
+      .array(z.union([id, z.uuid(), externalSessionTargetSchema]))
+      .max(32),
+    destination: z.enum(['session', 'inbox']),
+    kinds: z.array(externalSessionKindSchema).min(1).max(2).optional(),
+    watcherDirectory: setupProfilePathSchema.optional(),
+    watcher: command.optional(),
+    titleGroup: externalSessionGroupSchema.optional(),
+    startWithApp: z.boolean().optional(),
+    eventsPerMinute: z.number().int().min(1).max(120).optional(),
+  })
+  .refine(entry => !!entry.device || !!entry.watcher, {
+    path: ['device'],
+    message: 'Bind the source to an Inbox device or declare a watcher.',
+  })
+  .refine(entry => entry.targets.length > 0 || !!entry.titleGroup, {
+    path: ['targets'],
+    message: 'Name at least one target or a group for title routing.',
+  });
 const inboxRuleScope = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('global') }),
   z.strictObject({

@@ -583,7 +583,13 @@ export const sessionMessageSchema = z.strictObject({
     })
     .optional(),
   origin: z
-    .enum(['workflow', 'imported', 'coordinator-wake', 'steering'])
+    .enum([
+      'workflow',
+      'imported',
+      'coordinator-wake',
+      'steering',
+      'external-wake',
+    ])
     .nullable()
     .default(null),
   model: z.string().nullable().default(null),

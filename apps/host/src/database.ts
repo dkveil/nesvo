@@ -1,3 +1,4 @@
+import { installExternalWakeTable } from './external-session-wake';
 import { installInboxTables } from './inbox-rules/store';
 import { hostDiagnostic } from './log-redaction';
 import { randomUUID } from 'node:crypto';
@@ -547,7 +548,11 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           invalid_lines INTEGER NOT NULL DEFAULT 0,
           delivered INTEGER NOT NULL DEFAULT 0,
           detail TEXT,
-          exit_code INTEGER
+          exit_code INTEGER,
+          config_revision INTEGER NOT NULL DEFAULT 1,
+          issue TEXT,
+          restarts INTEGER NOT NULL DEFAULT 0,
+          runner TEXT
         );
         CREATE TABLE IF NOT EXISTS session_message_watcher_actions (
           id TEXT PRIMARY KEY,
@@ -555,6 +560,23 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           document TEXT NOT NULL CHECK (json_valid(document))
         );
       `);
+      const watcherColumns = new Set(
+        database
+          .prepare('PRAGMA table_info(session_message_watchers)')
+          .all()
+          .map(column => String(column.name)),
+      );
+      for (const [column, definition] of [
+        ['config_revision', 'INTEGER NOT NULL DEFAULT 1'],
+        ['issue', 'TEXT'],
+        ['restarts', 'INTEGER NOT NULL DEFAULT 0'],
+        ['runner', 'TEXT'],
+      ] as const)
+        if (!watcherColumns.has(column))
+          database.exec(
+            `ALTER TABLE session_message_watchers ADD COLUMN ${column} ${definition}`,
+          );
+      installExternalWakeTable(database);
       database.exec(`
         CREATE TABLE IF NOT EXISTS manager_import_provenance (
           source_key TEXT PRIMARY KEY,

@@ -1,14 +1,24 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { isDeepStrictEqual } from 'node:util';
 import {
   sessionMessageWatcherDefinitionSchema,
+  sessionMessageWatcherLimits as limits,
   sessionMessageWatcherLineSchema,
+  type ConfigurationSource,
+  type ConfigurationTarget,
+  type ConfigurationValue,
+  type ExternalSessionMessage,
   type SessionMessageWatcherDefinition,
   type SessionMessageWatcherInput,
   type SessionMessageWatcherReply,
+  type SetupProfileDeclaration,
 } from '@nesvo/contracts';
-import type { ExternalSessionIngress } from './external-session-ingress';
+import type {
+  ExternalSessionIngress,
+  WatcherRouting,
+} from './external-session-ingress';
 import { redactLogMessage } from './log-redaction';
 import {
   DirectCommandReviewError,
@@ -17,14 +27,24 @@ import {
 } from './process/direct-command';
 import { SessionError } from './sessions/session-error';
 import { afterConfigurationCommit } from './workflows/assistant-change-store';
+import {
+  absentConfigurationVersion,
+  ConfigurationRefusal,
+  type ConfigurationSlot,
+  type ConfigurationWriter,
+} from './workflows/configuration-changes';
 import { SetupNativeBindings } from './setup-native-bindings';
 import type { LoadedSetupProfile } from './setup-profile-file';
-import type { SetupProfileDeclaration } from '@nesvo/contracts';
 import type { SetupNativeReview } from './setup-profile-review-queue';
+import {
+  resolveSurroundingsDecision,
+  type SurroundingsDecisionResolver,
+} from './surroundings-decisions';
 
 type Watchers = Extract<SessionMessageWatcherReply, { action: 'read' }>;
 type Entry = Watchers['history'][number];
 type Watcher = Watchers['watchers'][number];
+type Actor = NonNullable<Entry['actor']>;
 type Stored = {
   id: string;
   definition: string;
@@ -34,35 +54,78 @@ type Stored = {
   delivered: number;
   detail: string | null;
   exit_code: number | null;
+  config_revision: number;
+  issue: string | null;
+  restarts: number;
+  runner: Watcher['runner'];
 };
 type Live = {
-  leaseId: string;
+  leaseId: string | null;
   controller: AbortController;
   ends: number;
   expiry?: NodeJS.Timeout;
+  retry?: NodeJS.Timeout;
   finished?: Promise<void>;
   stopped?: string;
   pending: Set<Promise<void>>;
+  failures: number;
+  waiting?: boolean;
 };
+type Verified = Awaited<ReturnType<SessionMessageWatchers['inspect']>>;
+
+export type SessionMessageWatcherPorts = {
+  activeSession: (id: string) => boolean;
+  groupExists?: (
+    group: NonNullable<SessionMessageWatcherDefinition['titleGroup']>,
+  ) => boolean;
+  decide?: SurroundingsDecisionResolver;
+  delivered?: (sessionId: string) => void;
+  wake?: {
+    list: () => Watchers['wake'];
+    set: (
+      input: Extract<SessionMessageWatcherInput, { action: 'wake' }>,
+    ) => Promise<void>;
+  };
+};
+
 const leaseDuration = 40_000;
-const lineLimit = 16 * 1024;
+const maximumWatchers = 20;
+const maximumRunning = 4;
 const viewDefinition = (row: Stored) =>
   sessionMessageWatcherDefinitionSchema.parse(JSON.parse(row.definition));
 const refuse = (message: string): never => {
   throw new SessionError('invalid-request', message);
 };
+const actorOf = (source: ConfigurationSource): Actor =>
+  source.kind === 'device'
+    ? 'device'
+    : source.kind === 'system'
+      ? 'system'
+      : 'owner';
+const commandPart = (definition: SessionMessageWatcherDefinition) => ({
+  directory: definition.directory,
+  command: definition.command,
+});
+const restartDelay = (failures: number) =>
+  Math.min(
+    limits.maximumRestartDelayMs,
+    limits.restartDelayMs * 2 ** Math.max(0, failures - 1),
+  );
 
 export class SessionMessageWatchers {
   private readonly live = new Map<string, Live>();
   private readonly key: string;
   private closing = false;
   private readonly profile: SetupNativeBindings;
+  private readonly verified = new Map<string, Verified>();
+  private readonly decide: SurroundingsDecisionResolver;
 
   constructor(
     private readonly database: DatabaseSync,
     private readonly ingress: ExternalSessionIngress,
-    private readonly activeSession: (id: string) => boolean,
+    private readonly ports: SessionMessageWatcherPorts,
   ) {
+    this.decide = ports.decide ?? resolveSurroundingsDecision;
     this.profile = new SetupNativeBindings(
       database,
       'session-message-watchers',
@@ -81,23 +144,56 @@ export class SessionMessageWatchers {
       const detail = 'The host restarted. Start again to run this watcher.';
       database
         .prepare(
-          "UPDATE session_message_watchers SET state = 'held', detail = ? WHERE id = ?",
+          "UPDATE session_message_watchers SET state = 'held', runner = NULL, detail = ? WHERE id = ?",
         )
         .run(detail, row.id);
-      this.log(randomUUID(), row.id, row.revision, 'held', detail, [
+      this.log(randomUUID(), row.id, row.revision, 'held', detail, 'system', [
         row.id,
         'restart',
       ]);
     }
     ingress.watcherAuthorization = (id, sessionId, revision) => {
       const row = this.row(id);
-      return (
-        !!row &&
-        this.profile.passes(id) &&
-        id + ':' + row.revision === revision &&
-        viewDefinition(row).allowedSessionIds.includes(sessionId)
-      );
+      if (
+        !row ||
+        !this.profile.passes(id) ||
+        id + ':' + row.revision !== revision
+      )
+        return false;
+      return this.ingress.watcherTargetAllowed(this.routing(row), sessionId);
     };
+  }
+
+  startWithApp(signal: AbortSignal) {
+    const rows = this.rows().filter(row => {
+      const definition = viewDefinition(row);
+      return definition.startWithApp === true && this.profile.passes(row.id);
+    });
+    return Promise.allSettled(
+      rows.map(row =>
+        this.startByHost(row.id, signal, 'The watcher starts with the app.'),
+      ),
+    );
+  }
+
+  async startByHost(id: string, signal: AbortSignal, reason?: string) {
+    const row = this.row(id);
+    if (!row)
+      throw new SessionError('not-found', 'The watcher no longer exists.');
+    if (this.live.has(id)) return;
+    const definition = viewDefinition(row);
+    if (
+      !definition.startWithApp &&
+      this.decide({
+        category: 'watcher-start',
+        scope: id,
+        risk: 'routine',
+      }) !== 'allow'
+    )
+      return refuse(
+        'Start this watcher in Settings › Session message watchers, or set Start with the app on its approved definition.',
+      );
+    await this.start(randomUUID(), row, signal, 'host', 'system', reason);
   }
 
   async inspectFromProfile(
@@ -127,7 +223,9 @@ export class SessionMessageWatchers {
         'Working directory: ' + inspected.cwd,
         'Command: ' +
           JSON.stringify([inspected.executable, ...definition.command.argv]),
-        'A separate Start action is required.',
+        definition.startWithApp
+          ? 'Starts with the app after approval.'
+          : 'A separate Start action is required.',
       ]
         .map(line => redactLogMessage(line))
         .join('\n'),
@@ -137,23 +235,16 @@ export class SessionMessageWatchers {
           return refuse(
             'Stop the existing watcher before approving a changed definition.',
           );
-        if (!current && this.rows().length >= 20)
+        if (!current && this.rows().length >= maximumWatchers)
           return refuse(
             'Remove a saved watcher before saving a profile watcher.',
           );
-        if (definition.allowedSessionIds.some(id => !this.activeSession(id)))
+        if (
+          definition.allowedSessionIds.some(id => !this.ports.activeSession(id))
+        )
           return refuse('A watcher target is no longer active.');
         const id = current?.id ?? randomUUID();
-        this.database
-          .prepare(
-            `
-          INSERT INTO session_message_watchers (id, definition, revision, state)
-          VALUES (?, ?, ?, 'idle')
-          ON CONFLICT(id) DO UPDATE SET definition = excluded.definition,
-            revision = excluded.revision, state = 'idle', detail = NULL, exit_code = NULL
-        `,
-          )
-          .run(id, JSON.stringify(definition), inspected.revision);
+        this.save(id, definition, inspected.revision);
         this.profile.bind(
           id,
           profile,
@@ -161,10 +252,21 @@ export class SessionMessageWatchers {
           declaration.revision,
           fingerprint,
         );
-        this.log(randomUUID(), id, inspected.revision, 'approve', null, [
-          profile.path,
-          declaration.key,
-        ]);
+        this.log(
+          randomUUID(),
+          id,
+          inspected.revision,
+          'approve',
+          null,
+          'profile',
+          [profile.path, declaration.key],
+        );
+        if (definition.startWithApp)
+          afterConfigurationCommit(this.database, () => {
+            void this.startByHost(id, AbortSignal.timeout(60_000)).catch(
+              () => undefined,
+            );
+          });
       },
       applied: () => {
         const row = find();
@@ -183,8 +285,220 @@ export class SessionMessageWatchers {
     };
   }
 
+  ids() {
+    return this.rows().map(row => row.id);
+  }
+
   reconcileProfile(profile: LoadedSetupProfile | null) {
     this.stopProfileWatchers(this.profile.reconcile(profile));
+  }
+
+  configuration(signal: AbortSignal): ConfigurationWriter {
+    let tail: Promise<unknown> = Promise.resolve();
+    return {
+      kind: 'file',
+      locked: (target, work) => {
+        const result = tail.then(() => work(this.slot(target, signal)));
+        tail = result.catch(() => undefined);
+        return result;
+      },
+    };
+  }
+
+  private slot(
+    target: ConfigurationTarget,
+    signal: AbortSignal,
+  ): ConfigurationSlot<Promise<void>> {
+    if (target.area !== 'watchers' || !('id' in target))
+      throw new ConfigurationRefusal('invalid-request', 'Choose a watcher.');
+    const id = target.id;
+    const read = () => {
+      const row = this.row(id);
+      const value: ConfigurationValue | null = row
+        ? { kind: 'watchers', value: viewDefinition(row) }
+        : null;
+      return {
+        value,
+        version: row
+          ? { type: 'revision' as const, revision: row.config_revision }
+          : absentConfigurationVersion,
+        identity: id,
+        dependencies: row?.revision ?? '',
+        document: this.document(row ? viewDefinition(row) : null),
+      };
+    };
+    return {
+      read,
+      prepare: ({ draft }, before) => {
+        if (draft && draft.kind !== 'watchers')
+          throw new ConfigurationRefusal(
+            'invalid-request',
+            'Choose a watcher definition.',
+          );
+        const definition = draft?.value ?? null;
+        if (this.profile.get(id))
+          throw new ConfigurationRefusal(
+            'invalid-request',
+            'This watcher is managed by the setup profile. Edit it in the profile.',
+          );
+        if (
+          definition &&
+          before.value === null &&
+          this.rows().length >= maximumWatchers
+        )
+          throw new ConfigurationRefusal(
+            'invalid-request',
+            'Remove a saved watcher before adding another.',
+          );
+        const previous =
+          before.value?.kind === 'watchers' ? before.value.value : null;
+        const authority =
+          !!definition &&
+          (!previous ||
+            !isDeepStrictEqual(
+              commandPart(previous),
+              commandPart(definition),
+            ) ||
+            (definition.startWithApp === true &&
+              previous.startWithApp !== true));
+        return {
+          classification: authority ? 'authority' : 'review',
+          after: {
+            ...before,
+            value: definition ? { kind: 'watchers', value: definition } : null,
+            version: definition
+              ? {
+                  type: 'revision',
+                  revision:
+                    before.version.type === 'revision'
+                      ? before.version.revision + 1
+                      : 1,
+                }
+              : absentConfigurationVersion,
+            document: this.document(definition),
+          },
+        };
+      },
+      verify: async (_from, to) => {
+        if (to.value?.kind !== 'watchers') return;
+        const definition = to.value.value;
+        try {
+          this.verified.set(
+            this.sign(definition),
+            await this.inspect(definition, signal),
+          );
+        } catch (error) {
+          throw new ConfigurationRefusal(
+            'invalid-request',
+            error instanceof Error
+              ? error.message.slice(0, 400)
+              : 'The watcher command could not be verified.',
+          );
+        }
+      },
+      write: async intent => {
+        const actor = actorOf(intent.record.change.source);
+        const live = this.live.get(id);
+        if (live) {
+          live.stopped = 'The watcher definition changed.';
+          clearTimeout(live.retry);
+          live.controller.abort();
+          await live.finished;
+        }
+        if (intent.to.value?.kind !== 'watchers') {
+          const row = this.row(id);
+          this.transaction(() => {
+            this.database
+              .prepare('DELETE FROM session_message_watchers WHERE id = ?')
+              .run(id);
+            this.log(
+              randomUUID(),
+              id,
+              row?.revision ?? this.sign(id),
+              'revoke',
+              null,
+              actor,
+              [id, intent.record.change.id],
+            );
+          });
+          return;
+        }
+        const definition = intent.to.value.value;
+        const verified =
+          this.verified.get(this.sign(definition)) ??
+          (await this.inspect(definition, signal));
+        this.transaction(() => {
+          this.save(
+            id,
+            definition,
+            verified.revision,
+            intent.to.version.type === 'revision'
+              ? intent.to.version.revision
+              : 1,
+          );
+          this.log(
+            randomUUID(),
+            id,
+            verified.revision,
+            'approve',
+            null,
+            actor,
+            [id, intent.record.change.id],
+          );
+        });
+        if (definition.startWithApp)
+          void this.startByHost(id, signal).catch(() => undefined);
+      },
+    };
+  }
+
+  private document(definition: SessionMessageWatcherDefinition | null) {
+    if (!definition) return '';
+    return JSON.stringify(
+      {
+        name: definition.name,
+        source: definition.source,
+        workingDirectory: definition.directory,
+        command: [definition.command.executable, ...definition.command.argv],
+        files: definition.command.files,
+        destination: definition.destination,
+        kinds: definition.kinds,
+        defaultSessionId: definition.defaultSessionId ?? null,
+        allowedSessionIds: definition.allowedSessionIds,
+        titleGroup: definition.titleGroup ?? null,
+        eventsPerMinute:
+          definition.eventsPerMinute ?? limits.defaultEventsPerMinute,
+        startWithApp: definition.startWithApp === true,
+      },
+      null,
+      2,
+    );
+  }
+
+  private save(
+    id: string,
+    definition: SessionMessageWatcherDefinition,
+    revision: string,
+    configurationRevision?: number,
+  ) {
+    this.database
+      .prepare(
+        `
+      INSERT INTO session_message_watchers (id, definition, revision, state, config_revision)
+      VALUES (?, ?, ?, 'idle', ?)
+      ON CONFLICT(id) DO UPDATE SET definition = excluded.definition,
+        revision = excluded.revision, state = 'idle', detail = NULL, exit_code = NULL,
+        issue = NULL, restarts = 0, runner = NULL,
+        config_revision = COALESCE(?, session_message_watchers.config_revision + 1)
+    `,
+      )
+      .run(
+        id,
+        JSON.stringify(definition),
+        revision,
+        configurationRevision ?? 1,
+        configurationRevision ?? null,
+      );
   }
 
   private stopProfileWatchers(ids: string[]) {
@@ -194,6 +508,7 @@ export class SessionMessageWatchers {
         if (!watcher) continue;
         watcher.stopped =
           'The profile watcher changed or its local approval was revoked.';
+        clearTimeout(watcher.retry);
         watcher.controller.abort();
       }
     });
@@ -208,7 +523,7 @@ export class SessionMessageWatchers {
   private rows() {
     return this.database
       .prepare(
-        'SELECT * FROM session_message_watchers ORDER BY rowid DESC LIMIT 20',
+        `SELECT * FROM session_message_watchers ORDER BY rowid DESC LIMIT ${maximumWatchers}`,
       )
       .all() as unknown as Stored[];
   }
@@ -225,6 +540,7 @@ export class SessionMessageWatchers {
     revision: string,
     action: Entry['action'],
     detail: string | null,
+    actor: Actor,
     payload: unknown,
   ) {
     this.database
@@ -237,6 +553,7 @@ export class SessionMessageWatchers {
           watcherId,
           revision,
           action,
+          actor,
           detail,
           at: new Date().toISOString(),
         }),
@@ -255,6 +572,7 @@ export class SessionMessageWatchers {
   }
 
   private transaction(execute: () => void) {
+    if (this.database.isTransaction) return execute();
     this.database.exec('BEGIN IMMEDIATE');
     try {
       execute();
@@ -276,8 +594,16 @@ export class SessionMessageWatchers {
       return refuse(
         'Use absolute paths for the watcher directory and artifacts.',
       );
-    if (definition.allowedSessionIds.some(id => !this.activeSession(id)))
+    if (definition.allowedSessionIds.some(id => !this.ports.activeSession(id)))
       return refuse('Select active sessions on this computer.');
+    if (
+      definition.titleGroup &&
+      this.ports.groupExists &&
+      !this.ports.groupExists(definition.titleGroup)
+    )
+      return refuse(
+        'Choose one existing session group for title routing on this computer.',
+      );
     if (
       definition.command.argv.some(argument =>
         /(?:--?(?:token|password|api[-_]?key|secret|authorization)\b|:\/\/[^/\s]+@|<[a-zA-Z][a-zA-Z0-9]*>)/i.test(
@@ -308,15 +634,21 @@ export class SessionMessageWatchers {
   private read(): Watchers {
     return {
       action: 'read',
+      wake: this.ports.wake?.list() ?? [],
       watchers: this.rows().map(row => {
-        const { name, source, defaultSessionId } = viewDefinition(row);
+        const definition = viewDefinition(row);
         return {
           id: row.id,
           revision: row.revision,
           state: row.state,
-          name,
-          source,
-          defaultSessionId,
+          name: definition.name,
+          source: definition.source,
+          defaultSessionId: definition.defaultSessionId ?? null,
+          definition,
+          configurationRevision: row.config_revision,
+          runner: this.live.has(row.id) ? row.runner : null,
+          restarts: row.restarts,
+          issue: row.issue,
           invalidLines: row.invalid_lines,
           delivered: row.delivered,
           detail: row.detail,
@@ -332,13 +664,16 @@ export class SessionMessageWatchers {
     };
   }
 
-  private renew(live: Live) {
+  private renew(id: string, live: Live) {
     clearTimeout(live.expiry);
     live.ends = Date.now() + leaseDuration;
     live.expiry = setTimeout(() => {
-      live.stopped =
+      const current = this.live.get(id);
+      if (!current) return;
+      current.stopped =
         'The desktop lease expired. Start again to run this watcher.';
-      live.controller.abort();
+      clearTimeout(current.retry);
+      current.controller.abort();
     }, leaseDuration);
     live.expiry.unref();
     return new Date(live.ends).toISOString();
@@ -357,9 +692,18 @@ export class SessionMessageWatchers {
         live.leaseId === input.leaseId &&
         live.ends > Date.now() &&
         !live.controller.signal.aborted;
-      return { action: 'renew', expiresAt: valid ? this.renew(live) : null };
+      return {
+        action: 'renew',
+        expiresAt: valid ? this.renew(input.watcherId, live) : null,
+      };
     }
     if (this.closing) return refuse('The host is closing.');
+    if (input.action === 'wake') {
+      if (!this.ports.wake)
+        return refuse('Autonomous wake is unavailable on this computer.');
+      await this.ports.wake.set(input);
+      return { action: 'wake' };
+    }
     if (input.action === 'inspect') {
       const data = await this.inspect(input.definition, signal);
       return {
@@ -387,21 +731,32 @@ export class SessionMessageWatchers {
       if (input.revision !== verified.revision)
         return refuse('The watcher changed. Review the definition again.');
       if (this.previous(input.actionId, input)) return { action: 'approve' };
-      if (this.rows().length >= 20)
+      const replaced = input.watcherId ? this.row(input.watcherId) : undefined;
+      if (input.watcherId && !replaced)
+        throw new SessionError('not-found', 'The watcher no longer exists.');
+      if (replaced && this.profile.get(replaced.id))
+        return refuse(
+          'This watcher is managed by the setup profile. Edit it in the profile.',
+        );
+      if (!replaced && this.rows().length >= maximumWatchers)
         return refuse('Remove a saved watcher first.');
-      const watcherId = randomUUID();
+      const live = replaced ? this.live.get(replaced.id) : undefined;
+      if (live) {
+        live.stopped = 'The watcher definition changed.';
+        clearTimeout(live.retry);
+        live.controller.abort();
+        await live.finished;
+      }
+      const watcherId = replaced?.id ?? randomUUID();
       this.transaction(() => {
-        this.database
-          .prepare(
-            "INSERT INTO session_message_watchers (id, definition, revision, state) VALUES (?, ?, ?, 'idle')",
-          )
-          .run(watcherId, JSON.stringify(input.definition), input.revision);
+        this.save(watcherId, input.definition, input.revision);
         this.log(
           input.actionId,
           watcherId,
           input.revision,
           'approve',
           null,
+          'owner',
           input,
         );
       });
@@ -410,18 +765,44 @@ export class SessionMessageWatchers {
     const row = this.row(input.watcherId);
     if (!row)
       throw new SessionError('not-found', 'The watcher no longer exists.');
-    if (input.action === 'start') return this.start(input, row, signal);
+    if (input.action === 'start') {
+      if (!this.profile.passes(row.id))
+        return refuse('Review the current profile watcher before starting it.');
+      return this.start(
+        input.actionId,
+        row,
+        signal,
+        'desktop',
+        'owner',
+        null,
+        input,
+      );
+    }
     const action = input.action;
     if (action === 'revoke' && this.profile.get(row.id))
       return refuse(
         'This watcher is managed by the profile. Edit it in Your setup.',
       );
     this.transaction(() => {
-      this.log(input.actionId, row.id, row.revision, action, null, input);
+      this.log(
+        input.actionId,
+        row.id,
+        row.revision,
+        action,
+        null,
+        'owner',
+        input,
+      );
       if (action === 'revoke')
         this.database
           .prepare('DELETE FROM session_message_watchers WHERE id = ?')
           .run(row.id);
+      else
+        this.database
+          .prepare(
+            "UPDATE session_message_watchers SET state = 'held', runner = NULL, detail = ? WHERE id = ? AND state <> 'running'",
+          )
+          .run('Stopped by the operator.', row.id);
     });
     const live = this.live.get(row.id);
     if (live) {
@@ -429,22 +810,37 @@ export class SessionMessageWatchers {
         input.action === 'revoke'
           ? 'Watcher revoked.'
           : 'Stopped by the operator.';
+      clearTimeout(live.retry);
       live.controller.abort();
       await live.finished;
     }
     return { action };
   }
 
+  private routing(row: Stored): WatcherRouting {
+    const definition = viewDefinition(row);
+    return {
+      id: row.id,
+      revision: row.revision,
+      destination: definition.destination,
+      sessions: definition.allowedSessionIds,
+      titleGroup: definition.titleGroup ?? null,
+      perMinute: definition.eventsPerMinute ?? limits.defaultEventsPerMinute,
+    };
+  }
+
   private async start(
-    input: Extract<SessionMessageWatcherInput, { action: 'start' }>,
+    actionId: string,
     row: Stored,
     signal: AbortSignal,
+    runner: 'desktop' | 'host',
+    actor: Actor,
+    reason: string | null = null,
+    input: unknown = [row.id, runner, actionId],
   ) {
     const definition = viewDefinition(row);
-    if (!this.profile.passes(row.id))
-      return refuse('Review the current profile watcher before starting it.');
     const verified = await this.inspect(definition, signal);
-    if (this.previous(input.actionId, input))
+    if (this.previous(actionId, input))
       return {
         action: 'start' as const,
         watcherId: row.id,
@@ -457,65 +853,103 @@ export class SessionMessageWatchers {
       this.row(row.id)?.revision !== row.revision
     )
       return refuse(
-        'The watcher changed or was revoked. Review it before starting.',
+        'The watcher command or its files changed since approval. Review and approve it again before starting.',
       );
-    if (this.closing || this.live.has(row.id) || this.live.size >= 4)
+    if (
+      this.closing ||
+      this.live.has(row.id) ||
+      this.live.size >= maximumRunning
+    )
       return refuse(
         'The watcher is running or this host has no free watcher slot.',
       );
     signal.throwIfAborted();
     const live: Live = {
-      leaseId: randomUUID(),
+      leaseId: runner === 'desktop' ? randomUUID() : null,
       controller: new AbortController(),
-      ends: 0,
+      ends: Infinity,
       pending: new Set(),
+      failures: 0,
     };
     this.transaction(() => {
       this.database
         .prepare(
-          "UPDATE session_message_watchers SET state = 'running', invalid_lines = 0, delivered = 0, detail = NULL, exit_code = NULL WHERE id = ?",
+          "UPDATE session_message_watchers SET state = 'running', runner = ?, invalid_lines = 0, delivered = 0, restarts = 0, issue = NULL, detail = NULL, exit_code = NULL WHERE id = ?",
         )
-        .run(row.id);
-      this.log(input.actionId, row.id, row.revision, 'start', null, input);
+        .run(runner, row.id);
+      this.log(actionId, row.id, row.revision, 'start', reason, actor, input);
     });
     this.live.set(row.id, live);
-    const expiresAt = this.renew(live);
+    const expiresAt = live.leaseId ? this.renew(row.id, live) : null;
+    this.run(row, definition, verified, live);
+    return {
+      action: 'start' as const,
+      watcherId: row.id,
+      leaseId: live.leaseId,
+      expiresAt,
+    };
+  }
+
+  private run(
+    row: Stored,
+    definition: SessionMessageWatcherDefinition,
+    verified: Verified,
+    live: Live,
+  ) {
     let partial = '';
     let skipping = false;
-    const count = (column: 'invalid_lines' | 'delivered') => {
+    let bytes = 0;
+    const started = Date.now();
+    const count = (column: 'invalid_lines' | 'delivered', issue?: string) => {
       this.database
         .prepare(
-          `UPDATE session_message_watchers SET ${column} = ${column} + 1 WHERE id = ?`,
+          `UPDATE session_message_watchers SET ${column} = ${column} + 1${issue ? ', issue = ?' : ''} WHERE id = ?`,
         )
-        .run(row.id);
+        .run(...(issue ? [issue.slice(0, 400), row.id] : [row.id]));
     };
     const active = () =>
       this.live.get(row.id) === live &&
       this.profile.passes(row.id) &&
       !live.controller.signal.aborted &&
       live.ends > Date.now();
-    const authorized = {
-      id: row.id,
-      revision: row.revision,
-      destination: definition.destination,
-      sessions: definition.allowedSessionIds,
-    };
+    const routing = this.routing(row);
     const post = (line: string) => {
       if (!line.trim() || !active()) return;
-      if (live.pending.size >= 32 || Buffer.byteLength(line) > lineLimit)
-        return count('invalid_lines');
+      if (Buffer.byteLength(line) > limits.eventBytes)
+        return count(
+          'invalid_lines',
+          `An event exceeded ${limits.eventBytes / 1024} KB and was ignored.`,
+        );
+      if (live.pending.size >= 32)
+        return count(
+          'invalid_lines',
+          'Too many events were waiting for delivery. An event was ignored.',
+        );
       let raw: unknown;
       try {
         raw = JSON.parse(line);
       } catch {
-        return count('invalid_lines');
+        return count(
+          'invalid_lines',
+          'A line was not a JSON object. Emit one JSON object per line.',
+        );
       }
       const value = sessionMessageWatcherLineSchema.safeParse(raw);
-      if (!value.success || !definition.kinds.includes(value.data.kind))
-        return count('invalid_lines');
-      const sessionId = value.data.sessionId ?? definition.defaultSessionId;
-      if (!definition.allowedSessionIds.includes(sessionId))
-        return count('invalid_lines');
+      if (!value.success)
+        return count(
+          'invalid_lines',
+          'An event did not match the event format: ' +
+            (value.error.issues[0]?.path.join('.') || 'event') +
+            ' ' +
+            (value.error.issues[0]?.message ?? 'is invalid') +
+            '.',
+        );
+      if (!definition.kinds.includes(value.data.kind))
+        return count(
+          'invalid_lines',
+          `This watcher does not allow ${value.data.kind} events.`,
+        );
+      const { target, reason } = this.target(definition, value.data);
       const delivery = this.ingress
         .watcher(
           { kind: 'watcher', id: row.id, label: definition.name },
@@ -524,14 +958,21 @@ export class SessionMessageWatchers {
             kind: value.data.kind,
             source: definition.source,
             text: value.data.text,
-            target: { kind: 'id', sessionId },
+            target,
+            reason,
           },
-          authorized,
+          routing,
           active,
         )
         .then(
-          reply => count(reply.ok ? 'delivered' : 'invalid_lines'),
-          () => count('invalid_lines'),
+          reply => {
+            if (reply.ok) {
+              count('delivered');
+              if (reply.receipt.status === 'queued' && reply.receipt.sessionId)
+                this.ports.delivered?.(reply.receipt.sessionId);
+            } else count('invalid_lines', reply.message);
+          },
+          () => count('invalid_lines', 'An event could not be delivered.'),
         )
         .catch(() => undefined)
         .finally(() => {
@@ -540,21 +981,32 @@ export class SessionMessageWatchers {
       live.pending.add(delivery);
     };
     const onStdout = (chunk: string) => {
+      bytes += Buffer.byteLength(chunk);
       for (const [index, fragment] of chunk.split('\n').entries()) {
         if (index > 0) {
-          if (!skipping) post(partial);
+          if (!skipping) post(partial.replace(/\r$/, ''));
           partial = '';
           skipping = false;
         }
         if (skipping) continue;
         partial += fragment;
-        if (Buffer.byteLength(partial) > lineLimit) {
+        if (Buffer.byteLength(partial) > limits.eventBytes) {
           partial = '';
           skipping = true;
-          count('invalid_lines');
+          count(
+            'invalid_lines',
+            `An event exceeded ${limits.eventBytes / 1024} KB and was ignored.`,
+          );
         }
       }
+      if (bytes >= definition.command.maxOutputBytes) {
+        live.failures = 0;
+        live.controller.abort(new Error('output-limit'));
+      }
     };
+    const outputLimit = () =>
+      live.controller.signal.reason instanceof Error &&
+      live.controller.signal.reason.message === 'output-limit';
     live.finished = Promise.resolve()
       .then(() =>
         runDirectCommand(
@@ -566,53 +1018,165 @@ export class SessionMessageWatchers {
         ),
       )
       .then(
-        async result => {
-          await Promise.allSettled(live.pending);
-          const reason =
-            live.stopped ??
-            (result.timedOut
-              ? 'The watcher reached its runtime limit.'
-              : 'The watcher exited. Start again to continue.');
-          this.finish(
-            row,
-            live,
-            result.code,
-            [reason, redactLogMessage(result.stderr).trim().slice(0, 650)]
-              .filter(Boolean)
-              .join(' '),
-          );
-        },
-        async () => {
-          await Promise.allSettled(live.pending);
-          this.finish(
-            row,
-            live,
-            null,
-            live.stopped ?? 'The watcher process could not be confirmed.',
-          );
-        },
-      );
-    return {
-      action: 'start' as const,
-      watcherId: row.id,
-      leaseId: live.leaseId,
-      expiresAt,
+        result => ({
+          code: result.code,
+          timedOut: result.timedOut,
+          stderr: result.stderr,
+        }),
+        () => ({ code: null, timedOut: false, stderr: '' }),
+      )
+      .then(async result => {
+        await Promise.allSettled(live.pending);
+        if (
+          !live.stopped &&
+          !this.closing &&
+          (outputLimit() || !live.controller.signal.aborted)
+        ) {
+          const stable =
+            outputLimit() ||
+            result.timedOut ||
+            result.code === 0 ||
+            Date.now() - started >= limits.stableRunMs;
+          live.failures = stable ? 0 : live.failures + 1;
+          if (
+            live.failures < limits.restartAttempts &&
+            this.row(row.id)?.revision === row.revision
+          ) {
+            this.restart(row, definition, live, result.code);
+            return;
+          }
+        }
+        const reason =
+          live.stopped ??
+          (live.failures >= limits.restartAttempts
+            ? `The watcher failed ${limits.restartAttempts} times in a row. Start it again after checking the command.`
+            : 'The watcher process could not be confirmed.');
+        this.finish(
+          row,
+          live,
+          result.code,
+          [reason, redactLogMessage(result.stderr).trim().slice(0, 650)]
+            .filter(Boolean)
+            .join(' '),
+        );
+      });
+  }
+
+  private restart(
+    row: Stored,
+    definition: SessionMessageWatcherDefinition,
+    live: Live,
+    code: number | null,
+  ) {
+    const delay = restartDelay(Math.max(1, live.failures));
+    const detail = `The command exited${code === null ? '' : ` with code ${code}`}. Restarting in ${Math.round(delay / 1000)} s.`;
+    this.database
+      .prepare(
+        'UPDATE session_message_watchers SET restarts = restarts + 1, detail = ?, exit_code = ? WHERE id = ?',
+      )
+      .run(detail, code, row.id);
+    this.log(randomUUID(), row.id, row.revision, 'restart', detail, 'system', [
+      row.id,
+      randomUUID(),
+    ]);
+    const next: Live = {
+      ...live,
+      controller: new AbortController(),
+      pending: new Set(),
+      waiting: true,
     };
+    this.live.set(row.id, next);
+    if (live.expiry) next.expiry = live.expiry;
+    next.retry = setTimeout(() => {
+      void (async () => {
+        if (this.live.get(row.id) !== next || next.stopped || this.closing)
+          return;
+        next.waiting = false;
+        try {
+          const verified = await this.inspect(
+            definition,
+            next.controller.signal,
+          );
+          if (verified.revision !== row.revision) throw new Error('changed');
+          this.run(row, definition, verified, next);
+        } catch {
+          this.finish(
+            row,
+            next,
+            null,
+            'The watcher command or its files changed since approval. Review and approve it again before starting.',
+          );
+        }
+      })();
+    }, delay);
+    next.retry.unref();
+    next.finished = new Promise<void>(resolve => {
+      const done = () => resolve();
+      next.controller.signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(next.retry);
+          if (next.waiting && this.live.get(row.id) === next) {
+            next.waiting = false;
+            this.finish(row, next, null, next.stopped ?? 'Stopped.');
+          }
+          done();
+        },
+        { once: true },
+      );
+    });
+  }
+
+  private target(
+    definition: SessionMessageWatcherDefinition,
+    line: { sessionId?: string; title?: string },
+  ): { target: ExternalSessionMessage['target'] | null; reason: string } {
+    if (line.title) {
+      if (!definition.titleGroup)
+        return {
+          target: null,
+          reason: `The event names the session "${line.title}", but this watcher has no group for title routing.`,
+        };
+      return {
+        target: {
+          kind: 'title',
+          title: line.title,
+          group: definition.titleGroup,
+        },
+        reason: '',
+      };
+    }
+    const sessionId = line.sessionId ?? definition.defaultSessionId;
+    if (!sessionId)
+      return {
+        target: null,
+        reason:
+          'The event names no session and this watcher has no default session.',
+      };
+    if (!definition.allowedSessionIds.includes(sessionId))
+      return {
+        target: null,
+        reason:
+          'The event names a session this watcher is not allowed to reach.',
+      };
+    return { target: { kind: 'id', sessionId }, reason: '' };
   }
 
   private finish(row: Stored, live: Live, code: number | null, detail: string) {
     clearTimeout(live.expiry);
-    this.live.delete(row.id);
+    clearTimeout(live.retry);
+    if (this.live.get(row.id) === live) this.live.delete(row.id);
     if (!this.row(row.id)) return;
     const reason = detail.slice(0, 1024);
     this.database
       .prepare(
-        "UPDATE session_message_watchers SET state = 'held', detail = ?, exit_code = ? WHERE id = ?",
+        "UPDATE session_message_watchers SET state = 'held', runner = NULL, detail = ?, exit_code = ? WHERE id = ?",
       )
       .run(reason, code, row.id);
-    this.log(randomUUID(), row.id, row.revision, 'held', reason, [
+    this.log(randomUUID(), row.id, row.revision, 'held', reason, 'system', [
       row.id,
       code,
+      randomUUID(),
     ]);
   }
 
@@ -621,6 +1185,7 @@ export class SessionMessageWatchers {
     const live = [...this.live.values()];
     for (const active of live) {
       active.stopped = 'The host closed. Start again to run this watcher.';
+      clearTimeout(active.retry);
       active.controller.abort();
     }
     await Promise.allSettled(live.map(active => active.finished));

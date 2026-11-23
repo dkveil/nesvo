@@ -162,7 +162,7 @@ test(
     await writeFile(script, 'console.log("changed command");');
     assert.match(
       (await call({ ...start, actionId: randomUUID() })).message,
-      /changed or was revoked/,
+      /changed since approval/,
     );
     await writeFile(script, original);
     await rm(pidFile);
@@ -176,6 +176,330 @@ test(
     assert.equal((await call(revoke)).reply.action, 'revoke');
     assert.throws(() => process.kill(restartedPid, 0), /ESRCH/);
     assert.deepEqual((await call({ action: 'read' })).reply.watchers, []);
+  },
+);
+
+test(
+  'D97 watchers route events by title, send unresolved events to the Inbox, restart without replay and start with the app',
+  { timeout: 90_000 },
+  async t => {
+    const directory = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-d97-watcher-')),
+    );
+    const script = join(directory, 'event-source.cjs');
+    const runs = join(directory, 'runs.log');
+    let host;
+    t.after(async () => {
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    });
+    await writeFile(
+      script,
+      `
+    const fs = require('node:fs');
+    fs.appendFileSync(${JSON.stringify(runs)}, 'run\\n');
+    const emit = value => console.log(JSON.stringify(value));
+    emit({eventId:'alpha-1',kind:'notify',title:'Alpha',text:'Build 42 finished'});
+    emit({eventId:'twin-1',kind:'notify',title:'Twin',text:'Ambiguous event'});
+    emit({eventId:'missing-1',kind:'notify',title:'Nobody',text:'Missing target'});
+    process.stdout.write('{not json\\n');
+    emit({eventId:'big',kind:'notify',title:'Alpha',text:'x'.repeat(17000)});
+    setTimeout(() => process.exit(0), 200);
+  `,
+    );
+    const open = () => launch(directory, join(directory, 'host-fixture.pid'));
+    host = open();
+    const call = input => host.request('session-message-watchers', input);
+    const groupId = randomUUID();
+    await host.request('create-session-group', { groupId, name: 'Ops' });
+    const session = async title =>
+      (
+        await host.request('create-session', {
+          title,
+          model: 'sonnet',
+          directory,
+          groupId,
+        })
+      ).session.id;
+    const alpha = await session('Alpha');
+    await session('Twin');
+    await session('Twin');
+    const definition = {
+      version: 1,
+      name: 'Task events',
+      source: 'Task system',
+      directory,
+      command: {
+        executable: process.execPath,
+        argv: [script],
+        files: [script],
+        timeoutMs: 30_000,
+      },
+      destination: 'session',
+      allowedSessionIds: [],
+      titleGroup: { kind: 'name', name: 'Ops' },
+      kinds: ['notify'],
+    };
+    const inspection = await call({ action: 'inspect', definition });
+    assert.equal(
+      inspection.type,
+      'session-message-watchers',
+      JSON.stringify(inspection),
+    );
+    await call({
+      action: 'approve',
+      actionId: randomUUID(),
+      definition,
+      revision: inspection.reply.revision,
+    });
+    const [saved] = (await call({ action: 'read' })).reply.watchers;
+    assert.equal(saved.definition.titleGroup.name, 'Ops');
+    const started = await call({
+      action: 'start',
+      watcherId: saved.id,
+      actionId: randomUUID(),
+    });
+    assert.ok(started.reply.leaseId, JSON.stringify(started));
+    let watcher;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      watcher = (await call({ action: 'read' })).reply.watchers[0];
+      if (watcher.restarts >= 1 && watcher.delivered >= 6) break;
+      await delay(50);
+    }
+    assert.ok(watcher.restarts >= 1, JSON.stringify(watcher));
+    assert.ok(watcher.invalidLines >= 2, JSON.stringify(watcher));
+    assert.match(watcher.issue ?? '', /KB|JSON|format/);
+    assert.ok((await readFile(runs, 'utf8')).split('\n').length > 2);
+    const history = (
+      await host.request('external-session-messages', {
+        action: 'history',
+        sessionId: alpha,
+      })
+    ).settings.messages;
+    assert.deepEqual(
+      history.map(item => [
+        item.text,
+        item.receipt.source,
+        item.receipt.provenance.kind,
+      ]),
+      [['Build 42 finished', 'Task system', 'watcher']],
+    );
+    const all = (
+      await host.request('external-session-messages', { action: 'read' })
+    ).settings.messages;
+    const unrouted = all.filter(item => item.receipt.sessionId === null);
+    assert.equal(
+      unrouted.length,
+      2,
+      JSON.stringify(all.map(item => item.receipt)),
+    );
+    assert.ok(unrouted.every(item => item.receipt.status === 'inbox'));
+    assert.ok(
+      unrouted.some(item =>
+        /No single active session titled "Twin"/.test(item.receipt.reason),
+      ),
+    );
+    const inbox = (await host.request('list-inbox-items')).items.filter(
+      item => item.source === 'Task system',
+    );
+    assert.equal(inbox.length, 2);
+    assert.ok(
+      inbox.every(item =>
+        item.subject.startsWith('Unrouted event from Task system'),
+      ),
+    );
+    await call({ action: 'stop', watcherId: saved.id, actionId: randomUUID() });
+
+    const withApp = { ...definition, startWithApp: true };
+    const review = await call({ action: 'inspect', definition: withApp });
+    await call({
+      action: 'approve',
+      actionId: randomUUID(),
+      definition: withApp,
+      revision: review.reply.revision,
+      watcherId: saved.id,
+    });
+    await host.stop();
+    await writeFile(runs, '');
+    host = open();
+    for (let attempt = 0; attempt < 200; attempt++) {
+      watcher = (await call({ action: 'read' })).reply.watchers[0];
+      if (watcher.state === 'running' && watcher.runner === 'host') break;
+      await delay(50);
+    }
+    assert.equal(watcher.runner, 'host', JSON.stringify(watcher));
+    for (
+      let attempt = 0;
+      attempt < 100 && !(await readFile(runs, 'utf8'));
+      attempt++
+    )
+      await delay(50);
+    await delay(500);
+    const replayed = (
+      await host.request('external-session-messages', {
+        action: 'history',
+        sessionId: alpha,
+      })
+    ).settings.messages;
+    assert.equal(replayed.length, 1);
+    assert.equal(
+      (await host.request('list-inbox-items')).items.filter(
+        item => item.source === 'Task system',
+      ).length,
+      2,
+    );
+    const actions = (await call({ action: 'read' })).reply.history;
+    assert.ok(
+      actions.some(
+        entry => entry.action === 'start' && entry.actor === 'system',
+      ),
+    );
+    await host.stop();
+    await writeFile(script, 'console.log("changed");');
+    host = open();
+    await delay(1500);
+    watcher = (await call({ action: 'read' })).reply.watchers[0];
+    assert.notEqual(watcher.state, 'running');
+  },
+);
+
+test(
+  'D97 watcher definitions and autonomous wake are configurable through the change service',
+  { timeout: 60_000 },
+  async t => {
+    const directory = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-d97-config-')),
+    );
+    const script = join(directory, 'source.cjs');
+    let host;
+    t.after(async () => {
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(directory, { recursive: true, force: true });
+    });
+    await writeFile(script, 'setInterval(() => {}, 1000);');
+    host = launch(directory, join(directory, 'host-fixture.pid'));
+    const sessionId = (
+      await host.request('create-session', {
+        title: 'Target',
+        model: 'sonnet',
+        directory,
+      })
+    ).session.id;
+    const { enrollment } = await host.request('enroll-config-device', {
+      name: 'Watcher agent',
+      grants: [
+        {
+          area: 'watchers',
+          verbs: ['read', 'propose', 'apply'],
+          global: true,
+          projects: [],
+        },
+        {
+          area: 'external-wake',
+          verbs: ['read', 'propose'],
+          global: true,
+          projects: [],
+        },
+      ],
+    });
+    const command = async value =>
+      (
+        await host.request('configuration', {
+          token: enrollment.token,
+          command: value,
+        })
+      ).result;
+    const id = randomUUID();
+    const target = { area: 'watchers', id };
+    const draft = {
+      kind: 'watchers',
+      value: {
+        version: 1,
+        name: 'Agent watcher',
+        source: 'Agent source',
+        directory,
+        command: {
+          executable: process.execPath,
+          argv: [script],
+          files: [script],
+        },
+        destination: 'session',
+        defaultSessionId: sessionId,
+        allowedSessionIds: [sessionId],
+        kinds: ['notify'],
+        startWithApp: true,
+      },
+    };
+    const mutation = {
+      target,
+      actionId: randomUUID(),
+      operation: 'create',
+      baseVersion: { type: 'absent' },
+      draft,
+    };
+    assert.equal(
+      (await command({ operation: 'apply', mutation })).code,
+      'review-required',
+    );
+    const proposed = await command({
+      operation: 'propose',
+      mutation: { ...mutation, actionId: randomUUID() },
+    });
+    assert.equal(proposed.receipt?.status, 'pending', JSON.stringify(proposed));
+    assert.equal(proposed.change.classification, 'authority');
+    assert.match(proposed.change.diff.text, /startWithApp/);
+    const listed = await command({
+      operation: 'list',
+      input: { area: 'watchers' },
+    });
+    assert.deepEqual(listed.page.targets, []);
+    const accepted = (
+      await host.request('decide-config-proposal', {
+        id: proposed.change.id,
+        revision: proposed.change.revision,
+        actionId: randomUUID(),
+        decision: 'accept',
+        confirmAuthority: true,
+      })
+    ).result;
+    assert.equal(accepted.receipt?.status, 'applied', JSON.stringify(accepted));
+    const read = await command({ operation: 'get', target });
+    assert.equal(read.target.value.value.name, 'Agent watcher');
+    let watcher;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      watcher = (
+        await host.request('session-message-watchers', { action: 'read' })
+      ).reply.watchers[0];
+      if (watcher?.state === 'running') break;
+      await delay(50);
+    }
+    assert.equal(watcher.state, 'running');
+    assert.equal(watcher.runner, 'host');
+    const wake = await command({
+      operation: 'propose',
+      mutation: {
+        target: { area: 'external-wake', id: sessionId },
+        actionId: randomUUID(),
+        operation: 'create',
+        baseVersion: { type: 'absent' },
+        draft: { kind: 'external-wake', value: { writeCapable: true } },
+      },
+    });
+    assert.equal(wake.change.classification, 'authority');
+    assert.equal(wake.receipt.status, 'pending');
+    const owner = await host.request('session-message-watchers', {
+      action: 'wake',
+      actionId: randomUUID(),
+      sessionId,
+      enabled: true,
+      writeCapable: false,
+    });
+    assert.equal(owner.reply?.action, 'wake', JSON.stringify(owner));
+    assert.deepEqual(
+      (await host.request('session-message-watchers', { action: 'read' })).reply
+        .wake,
+      [{ sessionId, writeCapable: false }],
+    );
   },
 );
 

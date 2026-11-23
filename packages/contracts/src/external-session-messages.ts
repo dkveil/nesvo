@@ -16,7 +16,7 @@ export const externalSessionDestinationSchema = z.enum([
   'inbox',
   'reject',
 ]);
-const groupKey = z.discriminatedUnion('kind', [
+export const externalSessionGroupSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('id'), id: z.uuid() }),
   z.strictObject({ kind: z.literal('name'), name: label(120) }),
 ]);
@@ -25,7 +25,7 @@ export const externalSessionTargetSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('title'),
     title: label(100),
-    group: groupKey,
+    group: externalSessionGroupSchema,
   }),
 ]);
 export const externalSessionTextSchema = z

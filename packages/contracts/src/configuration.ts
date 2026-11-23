@@ -10,6 +10,7 @@ import { allowScopeSchema } from './claude-autonomy';
 import { setupProfileRecipeSchema } from './setup-profile';
 import { coordinatorPolicySchema } from './session-control';
 import { workflowLaunchPolicySchema } from './workflow-launch-policy';
+import { sessionMessageWatcherDefinitionSchema } from './session-message-watchers';
 import {
   externalInboxDeviceSchema,
   externalInboxTokenSchema,
@@ -44,6 +45,8 @@ export const configurationRecordAreas = [
   'session-groups',
   'budgets',
   'automations',
+  'watchers',
+  'external-wake',
 ] as const;
 export const configurationRecordAreaSchema = z.enum(configurationRecordAreas);
 export const configurationAreaSchema = z.enum([
@@ -244,6 +247,14 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('automations'),
     value: scheduledJobDefinitionSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('watchers'),
+    value: sessionMessageWatcherDefinitionSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('external-wake'),
+    value: z.strictObject({ writeCapable: z.boolean() }),
   }),
   z.strictObject({
     kind: z.literal('entry'),

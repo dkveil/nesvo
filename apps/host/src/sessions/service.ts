@@ -2988,11 +2988,15 @@ export class SessionService {
     );
   }
 
-  async sendWithUsage(input: SendMessageInput, signal: AbortSignal) {
+  async sendWithUsage(
+    input: SendMessageInput,
+    signal: AbortSignal,
+    origin?: 'external-wake',
+  ) {
     const session = this.current(input.sessionId);
     if (!session.messages.some(message => message.id === input.messageId))
       await this.requireSendUsage(session, input, signal);
-    return this.send(input, { operatorInitiated: true });
+    return this.send(input, { operatorInitiated: true, origin });
   }
 
   private requireSendUsage(
@@ -3025,6 +3029,7 @@ export class SessionService {
       withoutResult?: boolean;
       coordinatorContext?: string;
       operatorInitiated?: boolean;
+      origin?: 'external-wake';
       wake?: { context: string; save: (session: Session) => void };
     } = {},
   ): Session {
@@ -3129,7 +3134,7 @@ export class SessionService {
       input.text,
       input.skillId,
       input.skillHash,
-      turn.wake ? 'coordinator-wake' : null,
+      turn.wake ? 'coordinator-wake' : (turn.origin ?? null),
       input.attachments,
       input.codeComments,
     );
@@ -5201,7 +5206,7 @@ export class SessionService {
     text: string,
     skillId?: string,
     skillHash?: string,
-    origin: 'workflow' | 'coordinator-wake' | null = null,
+    origin: 'workflow' | 'coordinator-wake' | 'external-wake' | null = null,
     attachments?: readonly MessageAttachment[],
     codeComments?: readonly CodeComment[],
   ): void {

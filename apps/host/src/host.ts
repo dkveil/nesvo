@@ -5,6 +5,8 @@ import {
   computerSettingKeys,
   configurationOperationKeys,
   sessionSettingKeys,
+  sendMessageSchema,
+  type SessionMessageWatcherInput,
   hostHealthSchema,
   hostCapabilitySchema,
   hostRequestSchema,
@@ -229,6 +231,10 @@ import { InboxItemStore } from './inbox-rules/store';
 import { ExternalInbox, listenForExternalInbox } from './external-inbox';
 import { ExternalSessionIngress } from './external-session-ingress';
 import { SessionMessageWatchers } from './session-message-watchers';
+import { ExternalSessionWake } from './external-session-wake';
+import { autoDecideSurroundings } from './surroundings-auto-decisions';
+import { resolveSurroundingsDecision } from './surroundings-decisions';
+import { derivedUuid } from './sessions/stages';
 import type { PreparedTurnRules } from './inbox-rules/turn-gate';
 import type { StepExecutor } from './workflows/runner';
 
@@ -899,12 +905,32 @@ export const serveHost = ({
         () => groupStore.list().groups,
       );
       ingress.current = externalMessages;
+      const externalWake = new ExternalSessionWake(database, {
+        session: id => store.get(id),
+        isRunning: id => sessions.isRunning(id),
+        queued: id => externalMessages.queued(id),
+        send: async (sessionId, messageId, text) => {
+          await sessions.sendWithUsage(
+            sendMessageSchema.parse({ sessionId, messageId, text }),
+            probes.controller.signal,
+            'external-wake',
+          );
+        },
+      });
       const watchers = yield* Effect.acquireRelease(
         Effect.sync(
           () =>
-            new SessionMessageWatchers(database, externalMessages, id => {
-              const session = store.get(id);
-              return !!session && !session.archivedAt;
+            new SessionMessageWatchers(database, externalMessages, {
+              activeSession: id => {
+                const session = store.get(id);
+                return !!session && !session.archivedAt;
+              },
+              groupExists: group => externalMessages.groupExists(group),
+              delivered: sessionId => externalWake.signal(sessionId),
+              wake: {
+                list: () => externalWake.list(),
+                set: input => setExternalWake(input),
+              },
             }),
         ),
         value => Effect.promise(() => value.close()),
@@ -933,6 +959,7 @@ export const serveHost = ({
                 message.id,
                 run.status === 'completed' ? 'delivered' : 'uncertain',
               );
+            setImmediate(() => externalWake.signal(run.sessionId));
           }),
         ),
         release => Effect.sync(() => release()),
@@ -1438,6 +1465,11 @@ export const serveHost = ({
         new ConfigurationChangeStore(database),
         change => {
           emit({ type: 'configuration-changed', change });
+          void autoDecideSurroundings(
+            change,
+            configuration,
+            resolveSurroundingsDecision,
+          ).catch(() => undefined);
           if (
             change.status === 'applied' &&
             change.target.area === 'launch-policy' &&
@@ -1588,7 +1620,18 @@ export const serveHost = ({
         'automations',
         automationConfiguration(scheduledJobs, scheduledJobStore),
       );
-      const recordAreas = ['session-groups', 'budgets', 'automations'] as const;
+      configuration.register(
+        'watchers',
+        watchers.configuration(probes.controller.signal),
+      );
+      configuration.register('external-wake', externalWake.configuration());
+      const recordAreas = [
+        'session-groups',
+        'budgets',
+        'automations',
+        'watchers',
+        'external-wake',
+      ] as const;
       const authorityAreas = workLaptopMode
         ? []
         : (['authority', 'launch-policy'] as const);
@@ -1973,6 +2016,13 @@ export const serveHost = ({
               return costs.budgets().map(({ id }) => ({ area, id }));
             if (area === 'automations')
               return scheduledJobs.list().map(({ id }) => ({ area, id }));
+            if (area === 'watchers')
+              return watchers.ids().map(id => ({ area, id }));
+            if (area === 'external-wake')
+              return sessions
+                .list()
+                .filter(session => !session.archivedAt)
+                .map(({ id }) => ({ area, id }));
             const desktop = profile?.read();
             if (area === 'settings')
               return [
@@ -2113,6 +2163,42 @@ export const serveHost = ({
         configurationOwner,
       );
       launchSettings.current = workflowLaunches;
+      const setExternalWake = async (
+        input: Extract<SessionMessageWatcherInput, { action: 'wake' }>,
+      ) => {
+        const target = { area: 'external-wake', id: input.sessionId } as const;
+        const current = await configuration.get(configurationOwner, target);
+        const draft = input.enabled
+          ? ({
+              kind: 'external-wake',
+              value: { writeCapable: input.writeCapable },
+            } as const)
+          : null;
+        if (!draft && !current.value) return;
+        const { change } = await configuration.submit(
+          configurationOwner,
+          'propose',
+          {
+            actionId: input.actionId,
+            target,
+            operation: !draft ? 'delete' : current.value ? 'update' : 'create',
+            baseVersion: current.version,
+            draft,
+          },
+        );
+        if (change?.status === 'pending')
+          await configuration.decide({
+            id: change.id,
+            revision: change.revision,
+            actionId: derivedUuid(input.actionId, 'external-wake-owner'),
+            decision: 'accept',
+            confirmAuthority: true,
+            reviewRevocation: false,
+          });
+      };
+      void watchers
+        .startWithApp(probes.controller.signal)
+        .catch(() => undefined);
       const inboxAssistant = new ConfigurationInboxAssistant(
         database,
         directory,

@@ -674,7 +674,7 @@ export class ConfigurationChanges {
     return { receipt, change: applied.change };
   }
 
-  decide(input: ConfigurationDecision) {
+  decide(input: ConfigurationDecision, actor: 'owner' | 'system' = 'owner') {
     return this.serial(async () => {
       const action = this.action({ kind: 'owner' }, input.actionId, {
         decide: input,
@@ -777,7 +777,7 @@ export class ConfigurationChanges {
           classification !== record.change.classification
         )
           conflict('The reviewed effect changed. Prepare a fresh proposal.');
-        return this.transition(record, 'applied', 'owner');
+        return this.transition(record, 'applied', actor);
       };
       try {
         return (
@@ -1097,7 +1097,7 @@ export class ConfigurationChanges {
   private transition(
     record: StoredConfigurationChange,
     status: ConfigurationChange['status'],
-    decidedBy: 'owner' | 'device' | null,
+    decidedBy: 'owner' | 'device' | 'system' | null,
   ): StoredConfigurationChange {
     return {
       ...record,
