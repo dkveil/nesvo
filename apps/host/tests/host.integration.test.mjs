@@ -2100,11 +2100,22 @@ test('configuration reviews bind to live versions and recover completed files', 
       draft: { kind: 'route', value: 'parent' },
     };
     const propose = input => request('propose-config-change', input);
-    const refused = await externalCommand({
+    const previewed = await externalCommand({
       operation: 'apply',
-      mutation: routeChange,
+      mutation: { ...routeChange, actionId: randomUUID() },
     });
-    assert.equal(refused.code, 'review-required');
+    assert.equal(
+      previewed.receipt.status,
+      'pending',
+      JSON.stringify(previewed),
+    );
+    assert.equal(previewed.preview.grant.direct, true);
+    await request('decide-config-proposal', {
+      id: previewed.receipt.id,
+      revision: previewed.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'dismiss',
+    });
     const external = await externalCommand({
       operation: 'propose',
       mutation: routeChange,
@@ -3965,6 +3976,7 @@ test('configuration permission proposals require exact owner confirmation and ho
     const { health } = await host.request('health');
     const { enrollment } = await host.request('enroll-config-device', {
       name: 'Authority test device',
+      confirmed: true,
       grants: [
         {
           area: 'authority',
@@ -4020,11 +4032,23 @@ test('configuration permission proposals require exact owner confirmation and ho
         'session-mode',
         'claude-allow-rule',
         'devices',
+        'full-access-switch',
       ]);
-      assert.equal(
-        (await tool('config_apply', mutation)).structuredContent.code,
-        'review-required',
-      );
+      const preview = (
+        await tool('config_apply', { ...mutation, actionId: randomUUID() })
+      ).structuredContent;
+      assert.equal(preview.receipt.status, 'pending');
+      assert.deepEqual(preview.preview.grant, {
+        area: 'authority',
+        verb: 'apply',
+        direct: true,
+      });
+      await request('decide-config-proposal', {
+        id: preview.receipt.id,
+        revision: preview.receipt.revision,
+        actionId: randomUUID(),
+        decision: 'dismiss',
+      });
       assert.equal(
         (
           await tool('config_propose', {
@@ -4515,6 +4539,10 @@ test(
         'config_propose',
         'config_apply',
         'config_status',
+        'config_history',
+        'config_undo',
+        'config_decisions',
+        'config_decide',
         'session_send',
         'session_notify',
       ],
