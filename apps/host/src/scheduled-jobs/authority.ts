@@ -64,7 +64,7 @@ type RunAccess = {
   job: ScheduledJob;
   runId: string;
   directory: string;
-  protectedBranches: string[];
+  protectedBranches: ProtectedBranches;
   uses: Map<string, ScheduledJobRuleUse>;
   refusals: ScheduledJobRefusal[];
   pending: Map<string, number>;
@@ -150,28 +150,45 @@ const gitRead = (directory: string, args: string[]): string | null => {
 };
 
 const BRANCH_PREFIX = 'refs/heads/';
-const branchOf = (ref: string) =>
-  ref.startsWith(BRANCH_PREFIX) ? ref.slice(BRANCH_PREFIX.length) : ref;
+const ALWAYS_PROTECTED = ['main', 'master'];
+const remoteName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-export const protectedBranches = (directory: string): string[] => {
+const branchOf = (ref: string): string | null =>
+  ref.startsWith(BRANCH_PREFIX)
+    ? ref.slice(BRANCH_PREFIX.length)
+    : ref.startsWith('heads/')
+      ? ref.slice('heads/'.length)
+      : /^(?:refs|remotes|tags)\//.test(ref)
+        ? null
+        : ref;
+
+export type ProtectedBranches = Record<string, string>;
+
+export const protectedBranches = (directory: string): ProtectedBranches => {
   const remotes = gitRead(directory, ['remote'])?.split(/\r?\n/) ?? [];
-  const heads = remotes.flatMap(remote => {
-    const head = gitRead(directory, [
-      'symbolic-ref',
-      '--short',
-      '-q',
-      `refs/remotes/${remote}/HEAD`,
-    ]);
-    return head?.startsWith(remote + '/')
-      ? [head.slice(remote.length + 1)]
-      : [];
-  });
-  return [...new Set([...heads, 'main', 'master'].map(name => name.toLowerCase()))];
+  return Object.fromEntries(
+    remotes.flatMap(remote => {
+      const head = gitRead(directory, [
+        'symbolic-ref',
+        '--short',
+        '-q',
+        `refs/remotes/${remote}/HEAD`,
+      ]);
+      return head?.startsWith(remote + '/')
+        ? [[remote, head.slice(remote.length + 1).toLowerCase()]]
+        : [];
+    }),
+  );
 };
+
+type PushShape = Pick<
+  GitPush,
+  'remote' | 'refspecs' | 'relocated' | 'all' | 'unverifiable'
+>;
 
 export const pushDestinations = (
   directory: string,
-  push: Pick<GitPush, 'refspecs' | 'relocated' | 'all' | 'unverifiable'>,
+  push: PushShape,
 ): (string | null)[] => {
   if (push.relocated || push.all || push.unverifiable) return [null];
   if (gitRead(directory, ['config', '--get-regexp', '^remote\\..*\\.push$']))
@@ -183,13 +200,12 @@ export const pushDestinations = (
       const [source, destination] = refspec.replace(/^\+/, '').split(':');
       const name = destination ?? source!;
       if (name === 'HEAD') return destination ? null : current();
-      return name.startsWith('refs/') && !name.startsWith(BRANCH_PREFIX)
-        ? name
-        : branchOf(name);
+      return branchOf(name);
     });
   const branch = current();
   if (!branch) return [null];
-  const mode = gitRead(directory, ['config', '--get', 'push.default']) || 'simple';
+  const mode =
+    gitRead(directory, ['config', '--get', 'push.default']) || 'simple';
   if (mode === 'simple' || mode === 'current') return [branch];
   if (mode === 'upstream' || mode === 'tracking') {
     const merge = gitRead(directory, [
@@ -202,15 +218,32 @@ export const pushDestinations = (
   return [null];
 };
 
+const pushRemote = (directory: string, push: PushShape): string | null => {
+  if (push.remote) return remoteName.test(push.remote) ? push.remote : null;
+  const branch = gitRead(directory, ['symbolic-ref', '--short', '-q', 'HEAD']);
+  return (
+    (branch &&
+      gitRead(directory, ['config', '--get', `branch.${branch}.pushRemote`])) ||
+    gitRead(directory, ['config', '--get', 'remote.pushDefault']) ||
+    (branch &&
+      gitRead(directory, ['config', '--get', `branch.${branch}.remote`])) ||
+    'origin'
+  );
+};
+
 export const pushesProtectedBranch = (
   directory: string,
-  push: Pick<GitPush, 'refspecs' | 'relocated' | 'all' | 'unverifiable'>,
-  protectedNames: readonly string[],
-): boolean =>
-  pushDestinations(directory, push).some(
-    destination =>
-      !destination || protectedNames.includes(destination.toLowerCase()),
+  push: PushShape,
+  known: ProtectedBranches,
+): boolean => {
+  const remote = pushRemote(directory, push);
+  const reported = remote ? known[remote] : undefined;
+  if (!reported) return true;
+  const names = [reported, ...ALWAYS_PROTECTED];
+  return pushDestinations(directory, push).some(
+    destination => !destination || names.includes(destination.toLowerCase()),
   );
+};
 
 export const unwrappedCommand = (command: string): string =>
   wrappedShellScript(command) ?? command;

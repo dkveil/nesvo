@@ -193,6 +193,14 @@ export function gitPushes(command: string): GitPush[] {
   return pushes;
 }
 
+const wrapperShells = new Set(
+  ['bash', 'sh', 'zsh', 'dash'].flatMap(name => [
+    name,
+    '/bin/' + name,
+    '/usr/bin/' + name,
+  ]),
+);
+
 export function wrappedShellScript(command: string): string | null {
   const parts = parse(command.trim());
   if (parts?.length !== 1 || parts[0]!.writes.length) return null;
@@ -200,7 +208,7 @@ export function wrappedShellScript(command: string): string | null {
   return shell &&
     script &&
     !rest.length &&
-    ['bash', 'sh', 'zsh', 'dash'].includes(binary(shell.text)) &&
+    wrapperShells.has(shell.text) &&
     ['-c', '-lc'].includes(flag?.text ?? '')
     ? script.text
     : null;
