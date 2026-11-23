@@ -166,6 +166,10 @@ A launched run executes its pinned definition with every gate. Human gates wait 
 
 Every owner decision of this package passes through `resolveLaunchDecision`, which answers ask. A later package can answer from a computer-wide autonomy setting without changing the launch path.
 
+## D97: External events, import relations, profile repositories and release signing
+
+D97 lets a watcher run a long-wait command approved by hash and route its framed events to a session by exact title within a group, or to the Inbox with the reason, marked with the source. Watchers restart with bounded backoff, can start with the app and are configurable through the change service from the desktop, CLI and MCP. Autonomous wake per session is opt-in, with write-capable sessions behind a separate choice. Imports keep a parent session relationship when the source records one and report what was not transferred. The setup profile's `github` entries track a repository and verify its local checkout through review. Tagged or dispatched releases fail unless the macOS artifacts are signed, notarized and stapled. `bun install` now downloads the Electron executable.
+
 ## D92: Desktop composer parity
 
 D92 approves composer interruption, command and history search shortcuts, first-message attachments and workspace file references, provider-specific follow-up delivery, and the shared /clear, /model and /compact commands. Desktop evidence uses isolated profiles, screenshots and separate native provider results.
