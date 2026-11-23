@@ -408,6 +408,8 @@ export class ProfileAutomations {
       'createdAt',
       'updatedAt',
       'profileOwnership',
+      'approval',
+      'notice',
     ]);
     const definition = scheduledJobDefinitionSchema.parse(
       Object.fromEntries(

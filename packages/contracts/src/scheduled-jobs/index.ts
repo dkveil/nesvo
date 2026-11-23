@@ -176,7 +176,7 @@ const scheduledJobCheckSchema = z.strictObject({
 });
 
 export const scheduledJobApprovalSchema = z.strictObject({
-  state: z.enum(['approved', 'withheld', 'not-required']),
+  state: z.enum(['approved', 'withheld']),
   hash: sha256Schema,
   approvedHash: sha256Schema.nullable(),
   approvedAt: z.iso.datetime().nullable(),

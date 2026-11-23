@@ -179,6 +179,10 @@ const automationDefinition = (job: ScheduledJob) => ({
   timeoutMinutes: job.timeoutMinutes,
   workflow: job.workflow,
   changeTrigger: job.changeTrigger,
+  workspace: job.workspace,
+  rules: job.rules,
+  permissions: job.permissions,
+  concurrency: job.concurrency,
 });
 
 type DefinitionTarget = Extract<AssistantChangeTarget, { type: 'definition' }>;
@@ -668,7 +672,18 @@ export class AssistantChanges {
     };
     const parsed = saveScheduledJobSchema.safeParse({
       ...fields,
-      mode: 'read-only',
+      mode:
+        current && fields.provider === current.provider
+          ? current.mode
+          : 'read-only',
+      ...(current && fields.provider === current.provider
+        ? {
+            workspace: current.workspace,
+            rules: current.rules,
+            permissions: current.permissions,
+          }
+        : {}),
+      ...(current ? { concurrency: current.concurrency } : {}),
       active: false,
     });
     if (!parsed.success)

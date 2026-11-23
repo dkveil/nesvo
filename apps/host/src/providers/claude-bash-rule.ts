@@ -12,8 +12,8 @@ export type GitPush = {
   remote: string | null;
   refspecs: string[];
   all: boolean;
+  unverifiable: boolean;
   relocated: boolean;
-  args: string[];
 };
 
 const lexeme =
@@ -100,19 +100,34 @@ const binary = (value: string) =>
     .toLowerCase()
     .replace(/\.(?:exe|cmd|bat|ps1)$/i, '');
 
-const forcePushFlag = /^--force|^-[a-z]*f[a-z]*$|^\+/;
-const deletePushFlag = /^--(?:delete|prune|mirror)$|^-[a-z]*d[a-z]*$|^\+?:/;
+const pushFlags = new Set([
+  '-u',
+  '--set-upstream',
+  '--tags',
+  '--follow-tags',
+  '--no-verify',
+  '--verify',
+  '--atomic',
+  '--porcelain',
+  '--quiet',
+  '-q',
+  '--verbose',
+  '-v',
+  '--progress',
+  '--dry-run',
+  '-n',
+  '--thin',
+  '--no-thin',
+  '--no-recurse-submodules',
+]);
+const everyBranchFlags = new Set(['--all', '--branches']);
+const deletePushFlags = new Set(['--delete', '--prune', '--mirror']);
+const forcePushFlag =
+  /^(?:--force|--force-if-includes|--force-with-lease(?:=[A-Za-z0-9._/:-]+)?)$/;
 const branchRefspec =
   /^\+?[A-Za-z0-9][A-Za-z0-9._/-]*(?::[A-Za-z0-9][A-Za-z0-9._/-]*)?$/;
-const executingGitOption =
-  /^--(?:receive-pack|upload-pack|exec|upload-archive)(?:=|$)|^[a-z0-9+.-]+::/i;
-
-export const executesGitHelper = (args: readonly string[]): boolean =>
-  args.some(
-    (flag, index) =>
-      executingGitOption.test(flag) ||
-      (index > 0 && ['--receive-pack', '--exec'].includes(args[index - 1]!)),
-  );
+const deleteRefspec = /^\+?:/;
+const executingGitOption = /^--(?:rece|upl|exe)[a-z-]*(?:=|$)|^[a-z0-9+.-]+::/i;
 
 function gitCommand(args: string[]) {
   let index = 0;
@@ -128,28 +143,37 @@ function gitCommand(args: string[]) {
   };
 }
 
-function pushOf(flags: string[]): Omit<GitPush, 'relocated' | 'args'> {
+function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
+  const push = {
+    force: false,
+    deletes: false,
+    all: false,
+    unverifiable: false,
+    remote: null as string | null,
+    refspecs: [] as string[],
+  };
   const positional: string[] = [];
-  for (let index = 0; index < flags.length; index++) {
-    const flag = flags[index]!;
-    if (
-      ['--repo', '-o', '--push-option', '--receive-pack', '--exec'].includes(
-        flag,
-      )
-    )
-      index++;
-    else if (!flag.startsWith('-')) positional.push(flag);
+  for (const flag of flags) {
+    if (!flag.startsWith('-')) positional.push(flag);
+    else if (pushFlags.has(flag)) continue;
+    else if (everyBranchFlags.has(flag)) push.all = true;
+    else if (deletePushFlags.has(flag)) push.deletes = true;
+    else if (forcePushFlag.test(flag)) push.force = true;
+    else if (/^-[a-z]+$/.test(flag))
+      for (const letter of flag.slice(1)) {
+        if (letter === 'f') push.force = true;
+        else if (letter === 'd') push.deletes = true;
+        else if (!'uqvn'.includes(letter)) push.unverifiable = true;
+      }
+    else push.unverifiable = true;
   }
   const [remote = null, ...refspecs] = positional;
-  return {
-    force: flags.some(flag => forcePushFlag.test(flag)),
-    deletes: flags.some(flag => deletePushFlag.test(flag)),
-    remote,
-    all: flags.some(flag =>
-      /^--(?:all|mirror|branches|tags|follow-tags)$/.test(flag),
-    ),
-    refspecs,
-  };
+  for (const refspec of refspecs) {
+    if (deleteRefspec.test(refspec)) push.deletes = true;
+    else if (!branchRefspec.test(refspec)) push.unverifiable = true;
+    else if (refspec.startsWith('+')) push.force = true;
+  }
+  return { ...push, remote, refspecs };
 }
 
 export function gitPushes(command: string): GitPush[] {
@@ -161,23 +185,39 @@ export function gitPushes(command: string): GitPush[] {
     if (git?.command !== 'push') continue;
     pushes.push({
       ...pushOf(git.flags),
-      args: git.flags,
       relocated: rest.some(word =>
-        ['-C', '--git-dir', '--work-tree'].includes(word.text),
+        ['-C', '--git-dir', '--work-tree', '--namespace'].includes(word.text),
       ),
     });
   }
   return pushes;
 }
 
+export function wrappedShellScript(command: string): string | null {
+  const parts = parse(command.trim());
+  if (parts?.length !== 1 || parts[0]!.writes.length) return null;
+  const [shell, flag, script, ...rest] = parts[0]!.words;
+  return shell &&
+    script &&
+    !rest.length &&
+    ['bash', 'sh', 'zsh', 'dash'].includes(binary(shell.text)) &&
+    ['-c', '-lc'].includes(flag?.text ?? '')
+    ? script.text
+    : null;
+}
+
 function gitRisk(args: string[], lifts: BashLifts): string | null {
   const git = gitCommand(args);
   if (!git) return opaque;
   const { command, flags } = git;
-  if (executesGitHelper(args)) return opaque;
-  if (command === 'push' && flags.some(flag => deletePushFlag.test(flag)))
-    return destructive;
-  if (command === 'push' && lifts.forcePush) return null;
+  if (args.some(flag => executingGitOption.test(flag))) return opaque;
+  if (command === 'push') {
+    const push = pushOf(flags);
+    if (push.unverifiable) return opaque;
+    return push.deletes || (push.force && !lifts.forcePush)
+      ? destructive
+      : null;
+  }
   if (
     [
       'reset',
@@ -189,10 +229,6 @@ function gitRisk(args: string[], lifts: BashLifts): string | null {
     ].includes(command ?? '') ||
     (command === 'clean' &&
       !flags.some(flag => /^(?:--dry-run|-[dfnxX]*n[dfnxX]*)$/.test(flag))) ||
-    (command === 'push' &&
-      flags.some(flag =>
-        /^--force|^--delete$|^-[a-z]*[fd][a-z]*$|^\+|^:/.test(flag),
-      )) ||
     (command === 'commit' && flags.includes('--amend')) ||
     (['branch', 'tag', 'checkout', 'switch', 'restore'].includes(
       command ?? '',

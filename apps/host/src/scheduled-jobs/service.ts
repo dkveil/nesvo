@@ -54,6 +54,20 @@ const MINUTE_MS = 60_000;
 export const FULL_ACCESS_SETTING =
   'Settings › Permissions › Allow Full access mode';
 
+const AUTHORITY_DEFAULTS = {
+  workspace: 'worktree',
+  rules: [],
+  permissions: {
+    pushBranches: false,
+    forcePush: false,
+    pushDefaultBranch: false,
+  },
+  concurrency: 'skip',
+} satisfies Pick<
+  ScheduledJobDefinition,
+  'workspace' | 'rules' | 'permissions' | 'concurrency'
+>;
+
 export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
 
 export type AutomationAuthorityPort = {
@@ -186,7 +200,8 @@ export class ScheduledJobService {
     },
   };
 
-  approvalOf(job: ScheduledJob): ScheduledJobApproval {
+  approvalOf(job: ScheduledJob): ScheduledJobApproval | undefined {
+    if (!requiresAutomationApproval(job)) return undefined;
     const hash = automationAuthorityHash(job);
     const stored = this.store.approval(job.id);
     const base = {
@@ -195,8 +210,6 @@ export class ScheduledJobService {
       approvedAt: stored?.at ?? null,
       approvedBy: stored?.by ?? null,
     };
-    if (!requiresAutomationApproval(job))
-      return { ...base, state: 'not-required' };
     const epoch = this.authority?.epoch() ?? null;
     if (stored?.hash !== hash)
       return {
@@ -290,7 +303,7 @@ export class ScheduledJobService {
     const current = this.store.get(id);
     if (!current)
       throw new ScheduledJobError('not-found', 'Automation not found.');
-    if (this.approvalOf(current).state === 'withheld')
+    if (this.approvalOf(current)?.state === 'withheld')
       throw new ScheduledJobError(
         'invalid-request',
         'Approve this automation before adding to its rules.',
@@ -363,7 +376,8 @@ export class ScheduledJobService {
     input: SaveScheduledJobRequest,
     source: AutomationSaveSource = 'owner',
   ): ScheduledJob {
-    const { id, expectedRevision, ...definition } = input;
+    const { id, expectedRevision, ...given } = input;
+    const definition = { ...AUTHORITY_DEFAULTS, ...given };
     if (source !== 'profile') this.assertManual(id);
     const normalized = normalizeAutomationRules(definition.rules);
     if ('reason' in normalized)
@@ -955,6 +969,7 @@ export class ScheduledJobService {
     const refusal = this.authority?.modeRefusal(job);
     if (refusal) throw new ScheduledJobLaunchError('access', refusal);
     let approval = this.approvalOf(job);
+    if (!approval) return run;
     if (
       approval.state === 'withheld' &&
       this.decision({
@@ -976,21 +991,18 @@ export class ScheduledJobService {
       );
       approval = this.approvalOf(current);
     }
-    if (approval.state === 'withheld')
+    if (!approval || approval.state === 'withheld')
       throw new ScheduledJobLaunchError(
         'approval',
-        `This automation needs your approval before it runs. ${approval.reason ?? ''}`.trim(),
+        `This automation needs your approval before it runs. ${approval?.reason ?? ''}`.trim(),
       );
     const stamped: StoredRun = {
       ...run,
       mode: job.mode,
       workspace: job.workspace,
-      ...(approval.state === 'approved'
-        ? { approvedHash: approval.hash }
-        : {}),
+      approvedHash: approval.hash,
     };
     this.store.updateRun(stamped);
-    this.emitRun(stamped);
     return stamped;
   }
 
@@ -1176,7 +1188,8 @@ export class ScheduledJobService {
 
   private visible(job: ScheduledJob): ScheduledJob {
     const binding = this.profile?.binding(job.id);
-    const shown = { ...job, approval: this.approvalOf(job) };
+    const approval = this.approvalOf(job);
+    const shown = approval ? { ...job, approval } : job;
     return binding
       ? {
           ...shown,

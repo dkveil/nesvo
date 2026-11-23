@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
   scheduledJobLimits,
   scheduledJobPermissionLabels,
+  scheduledJobTaskOf,
   type Approval,
   type ScheduledJob,
   type ScheduledJobDefinition,
@@ -20,8 +21,8 @@ import {
   type AllowCandidate,
 } from '../providers/claude-allow-pattern';
 import {
-  executesGitHelper,
   gitPushes,
+  wrappedShellScript,
   type BashLifts,
   type GitPush,
 } from '../providers/claude-bash-rule';
@@ -43,6 +44,11 @@ type AuthorityFields = Pick<
   | 'rules'
   | 'permissions'
   | 'workflow'
+  | 'concurrency'
+  | 'changeTrigger'
+  | 'pullRequestReview'
+  | 'browser'
+  | 'redCi'
 >;
 
 export type AutomationGrant = {
@@ -58,6 +64,7 @@ type RunAccess = {
   job: ScheduledJob;
   runId: string;
   directory: string;
+  protectedBranches: string[];
   uses: Map<string, ScheduledJobRuleUse>;
   refusals: ScheduledJobRefusal[];
   pending: Map<string, number>;
@@ -93,26 +100,17 @@ export const automationAuthorityHash = (definition: AuthorityFields): string =>
     .update(
       JSON.stringify(
         canonical({
-          prompt: definition.prompt,
-          promptSkill: definition.promptSkill
-            ? {
-                id: definition.promptSkill.id,
-                contentHash: definition.promptSkill.contentHash,
-              }
-            : null,
-          provider: definition.provider,
-          model: definition.model,
-          effort: definition.effort,
-          mode: definition.mode,
+          task: scheduledJobTaskOf(definition),
           workspace: definition.workspace,
           directory: definition.directory,
-          rules: definition.rules.map(({ tool, pattern, binding }) => ({
-            tool,
-            pattern,
-            binding: binding ?? null,
-          })),
+          rules: definition.rules,
           permissions: definition.permissions,
+          concurrency: definition.concurrency,
           workflow: definition.workflow,
+          changeTrigger: definition.changeTrigger ?? null,
+          pullRequestReview: definition.pullRequestReview ?? null,
+          browser: definition.browser ?? false,
+          redCi: definition.redCi ?? null,
         }),
       ),
     )
@@ -140,81 +138,82 @@ export const normalizeAutomationRules = (
   return { rules: normalized };
 };
 
-const gitOutput = (directory: string, args: string[]): string | null => {
+const gitRead = (directory: string, args: string[]): string | null => {
   const result = spawnSync('git', args, {
     cwd: directory,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: 5_000,
     windowsHide: true,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' },
   });
-  return result.status === 0 ? result.stdout : null;
+  return result.status === 0 ? result.stdout.trim() : null;
 };
 
 const BRANCH_PREFIX = 'refs/heads/';
+const branchOf = (ref: string) =>
+  ref.startsWith(BRANCH_PREFIX) ? ref.slice(BRANCH_PREFIX.length) : ref;
 
-export type PushPlan = { remote: string; destinations: string[] };
-
-export const plannedPush = (
-  directory: string,
-  push: Pick<GitPush, 'args' | 'relocated'>,
-): PushPlan | null => {
-  if (push.relocated || executesGitHelper(push.args)) return null;
-  const output = gitOutput(directory, [
-    'push',
-    '--dry-run',
-    '--porcelain',
-    '--no-verify',
-    ...push.args.filter(flag => flag !== '--porcelain' && flag !== '--quiet'),
-  ]);
-  if (output === null) return null;
-  const lines = output.split(/\r?\n/);
-  const remote = lines.find(line => line.startsWith('To '))?.slice(3).trim();
-  const destinations = lines.flatMap(line => {
-    const [, refs] = line.split('\t');
-    const destination = refs?.slice(refs.lastIndexOf(':') + 1);
-    return destination ? [destination] : [];
+export const protectedBranches = (directory: string): string[] => {
+  const remotes = gitRead(directory, ['remote'])?.split(/\r?\n/) ?? [];
+  const heads = remotes.flatMap(remote => {
+    const head = gitRead(directory, [
+      'symbolic-ref',
+      '--short',
+      '-q',
+      `refs/remotes/${remote}/HEAD`,
+    ]);
+    return head?.startsWith(remote + '/')
+      ? [head.slice(remote.length + 1)]
+      : [];
   });
-  return remote ? { remote, destinations } : null;
+  return [...new Set([...heads, 'main', 'master'].map(name => name.toLowerCase()))];
 };
 
-export const remoteDefaultBranch = (
+export const pushDestinations = (
   directory: string,
-  remote: string,
-): string | null => {
-  const head = gitOutput(directory, ['ls-remote', '--symref', remote, 'HEAD'])
-    ?.split(/\r?\n/)
-    .find(line => line.startsWith('ref: ' + BRANCH_PREFIX));
-  return head
-    ? head.slice('ref: '.length + BRANCH_PREFIX.length).split('\t')[0]!
-    : null;
+  push: Pick<GitPush, 'refspecs' | 'relocated' | 'all' | 'unverifiable'>,
+): (string | null)[] => {
+  if (push.relocated || push.all || push.unverifiable) return [null];
+  if (gitRead(directory, ['config', '--get-regexp', '^remote\\..*\\.push$']))
+    return [null];
+  const current = () =>
+    gitRead(directory, ['symbolic-ref', '--short', '-q', 'HEAD']) || null;
+  if (push.refspecs.length)
+    return push.refspecs.map(refspec => {
+      const [source, destination] = refspec.replace(/^\+/, '').split(':');
+      const name = destination ?? source!;
+      if (name === 'HEAD') return destination ? null : current();
+      return name.startsWith('refs/') && !name.startsWith(BRANCH_PREFIX)
+        ? name
+        : branchOf(name);
+    });
+  const branch = current();
+  if (!branch) return [null];
+  const mode = gitRead(directory, ['config', '--get', 'push.default']) || 'simple';
+  if (mode === 'simple' || mode === 'current') return [branch];
+  if (mode === 'upstream' || mode === 'tracking') {
+    const merge = gitRead(directory, [
+      'config',
+      '--get',
+      `branch.${branch}.merge`,
+    ]);
+    return [merge ? branchOf(merge) : null];
+  }
+  return [null];
 };
 
-export const pushesDefaultBranch = (
+export const pushesProtectedBranch = (
   directory: string,
-  push: Pick<GitPush, 'args' | 'relocated' | 'all'>,
-): boolean => {
-  if (push.all) return true;
-  const plan = plannedPush(directory, push);
-  if (!plan) return true;
-  const reported = remoteDefaultBranch(directory, plan.remote);
-  const defaults = (reported ? [reported] : ['main', 'master']).map(name =>
-    (BRANCH_PREFIX + name).toLowerCase(),
+  push: Pick<GitPush, 'refspecs' | 'relocated' | 'all' | 'unverifiable'>,
+  protectedNames: readonly string[],
+): boolean =>
+  pushDestinations(directory, push).some(
+    destination =>
+      !destination || protectedNames.includes(destination.toLowerCase()),
   );
-  return plan.destinations.some(destination =>
-    defaults.includes(destination.toLowerCase()),
-  );
-};
 
-const shellScript = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z|da)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/;
-
-export const unwrappedCommand = (command: string): string => {
-  const wrapped = shellScript.exec(command.trim());
-  if (!wrapped) return command;
-  return wrapped[1] === "'"
-    ? wrapped[2]!.replaceAll("'\\''", "'")
-    : wrapped[2]!.replace(/\\(["\\$\x60])/g, '$1');
-};
+export const unwrappedCommand = (command: string): string =>
+  wrappedShellScript(command) ?? command;
 
 const quoted = (names: readonly ScheduledJobPermissionName[]) =>
   names.map(name => `"${scheduledJobPermissionLabels[name]}"`).join(' and ');
@@ -241,6 +240,7 @@ export class AutomationAccess {
       job,
       runId,
       directory,
+      protectedBranches: protectedBranches(directory),
       uses: new Map(),
       refusals: [],
       pending: new Map(),
@@ -284,7 +284,7 @@ export class AutomationAccess {
       if (push.force) needed.add('forcePush');
       if (
         !permissions.pushDefaultBranch &&
-        pushesDefaultBranch(access.directory, push)
+        pushesProtectedBranch(access.directory, push, access.protectedBranches)
       )
         needed.add('pushDefaultBranch');
     }
@@ -334,7 +334,13 @@ export class AutomationAccess {
     session: Pick<Session, 'id' | 'directory'>,
     tool: string,
     input: Record<string, unknown>,
+    directory: string | null = session.directory,
   ): Eligibility {
+    if (directory !== session.directory)
+      return {
+        reason:
+          'This command runs outside the automation folder, so Nesvo cannot match it to a rule.',
+      };
     return claudeAllowCandidate(
       session.directory,
       tool,

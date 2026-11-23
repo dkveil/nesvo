@@ -6811,7 +6811,13 @@ export class SessionService {
         'recheckRule' in event && event.recheckRule
           ? event.recheckRule
           : automation && subject
-            ? () => automation.eligibility(session, subject.tool, subject.input)
+            ? () =>
+                automation.eligibility(
+                  session,
+                  subject.tool,
+                  subject.input,
+                  asked.directory,
+                )
             : undefined;
       const eligibility = automation ? recheck?.() : undefined;
       if (
