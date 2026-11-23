@@ -3,7 +3,7 @@ import { lstatSync, realpathSync } from 'node:fs';
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AllowPattern } from '@nesvo/contracts';
-import { analyzeClaudeBash } from './claude-bash-rule';
+import { analyzeClaudeBash, type BashLifts } from './claude-bash-rule';
 
 export type AllowCandidate = AllowPattern & {
   target: string;
@@ -131,6 +131,7 @@ export function claudeAllowCandidate(
   input: Record<string, unknown>,
   servers: Record<string, unknown>,
   blockedPath: unknown,
+  lifts: BashLifts = {},
 ): AllowCandidate | { reason: string } {
   if (
     typeof blockedPath === 'string' &&
@@ -153,8 +154,12 @@ export function claudeAllowCandidate(
         reason:
           'The working directory or lifetime of this command cannot be verified.',
       };
-    const result = analyzeClaudeBash(input.command, directory, (root, value) =>
-      scopedPath(root, value, true),
+    const result = analyzeClaudeBash(
+      input.command,
+      directory,
+      (root, value) => scopedPath(root, value, true),
+      0,
+      lifts,
     );
     if ('reason' in result) return result;
     const proposed =
@@ -363,4 +368,56 @@ export function prepareAllowPattern(
   if (result.length > 4200)
     return { reason: 'This pattern is too long to save.' };
   return { pattern: result };
+}
+
+const declaredTools = ['Bash', 'Edit', 'Write', 'WebFetch'];
+
+export function declaredAllowPattern(
+  tool: string,
+  source: string,
+): { tool: string; pattern: string } | { reason: string } {
+  const mcp = tool.startsWith('mcp__');
+  if (!mcp && !declaredTools.includes(tool))
+    return {
+      reason:
+        'Rules are available for Bash, Edit, Write, WebFetch and configured MCP tools.',
+    };
+  const prefix = tool + '(';
+  let body = (
+    source.startsWith(prefix) && source.endsWith(')')
+      ? source.slice(prefix.length, -1)
+      : source
+  ).trim();
+  if (
+    !body ||
+    body.length > 4100 ||
+    /[\u0000-\u001f\u007f]/.test(body) ||
+    body.split('*').length > 17
+  )
+    return { reason: 'Enter a single pattern with at most 16 wildcards.' };
+  if (mcp)
+    return /^[\w-]+:(?:[\w-]+|\*)$/.test(body) &&
+      tool.startsWith('mcp__' + body.split(':')[0] + '__')
+      ? { tool, pattern: body }
+      : { reason: 'Use server:tool or server:* for the selected MCP server.' };
+  if (tool === 'Bash' && /^\*|[;&|<>`$]/.test(body))
+    return {
+      reason:
+        'Start with a command such as gh or git status, without shell operators.',
+    };
+  if (tool === 'Edit' || tool === 'Write') {
+    if (!body.startsWith('./')) body = './' + body;
+    if (!validFilePattern(body))
+      return {
+        reason:
+          'Use a relative glob such as ./src/**/*.ts. It must stay inside the automation folder.',
+      };
+  }
+  if (tool === 'WebFetch') {
+    const domain = normalRuleDomain(body.replace(/^domain:/, ''));
+    if (!domain)
+      return { reason: 'Enter one exact domain without a URL or wildcard.' };
+    body = 'domain:' + domain;
+  }
+  return { tool, pattern: tool + '(' + body + ')' };
 }

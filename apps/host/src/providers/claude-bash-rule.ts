@@ -5,6 +5,15 @@ type Word = { raw: string; text: string };
 type Part = { words: Word[]; separator: string; writes: Word[] };
 type Analysis =
   { command: string; prefix: string; script?: string } | { reason: string };
+export type BashLifts = { forcePush?: boolean };
+export type GitPush = {
+  force: boolean;
+  deletes: boolean;
+  remote: string | null;
+  targets: string[];
+  all: boolean;
+  relocated: boolean;
+};
 
 const lexeme =
   /[ \t]+|\r?\n|&&|\|\||>>|[;|<>]|(?:[^ \t\r\n;&|<>(){}'"\\\x60]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\[ \t'"\\])+/gy;
@@ -90,16 +99,78 @@ const binary = (value: string) =>
     .toLowerCase()
     .replace(/\.(?:exe|cmd|bat|ps1)$/i, '');
 
-function gitRisk(args: string[]): string | null {
+const forcePushFlag = /^--force|^-[a-z]*f[a-z]*$|^\+/;
+const deletePushFlag = /^--delete$|^-[a-z]*d[a-z]*$|^:/;
+
+function gitCommand(args: string[]) {
   let index = 0;
   while (args[index]?.startsWith('-')) {
     const flag = args[index++]!;
-    if (/^(?:-c|--config-env|--exec-path)/.test(flag)) return opaque;
+    if (/^(?:-c|--config-env|--exec-path)/.test(flag)) return null;
     if (['-C', '--git-dir', '--work-tree', '--namespace'].includes(flag))
       index++;
   }
-  const command = args[index]?.toLowerCase();
-  const flags = args.slice(index + 1);
+  return {
+    command: args[index]?.toLowerCase(),
+    flags: args.slice(index + 1),
+  };
+}
+
+function pushOf(flags: string[]): Omit<GitPush, 'relocated'> {
+  const positional: string[] = [];
+  for (let index = 0; index < flags.length; index++) {
+    const flag = flags[index]!;
+    if (
+      ['--repo', '-o', '--push-option', '--receive-pack', '--exec'].includes(
+        flag,
+      )
+    )
+      index++;
+    else if (!flag.startsWith('-')) positional.push(flag);
+  }
+  const [remote = null, ...refspecs] = positional;
+  return {
+    force: flags.some(flag => forcePushFlag.test(flag)),
+    deletes: flags.some(flag => deletePushFlag.test(flag)),
+    remote,
+    all: flags.some(flag => /^--(?:all|mirror|branches|tags)$/.test(flag)),
+    targets: refspecs.map(refspec =>
+      refspec
+        .replace(/^\+/, '')
+        .split(':')
+        .at(-1)!
+        .replace(/^refs\/heads\//, ''),
+    ),
+  };
+}
+
+export function gitPushes(command: string): GitPush[] {
+  const pushes: GitPush[] = [];
+  for (const part of parse(command.trim()) ?? []) {
+    const [first, ...rest] = part.words;
+    if (binary(first!.text) !== 'git') continue;
+    const git = gitCommand(rest.map(word => word.text));
+    if (git?.command !== 'push') continue;
+    pushes.push({
+      ...pushOf(git.flags),
+      relocated: rest.some(word =>
+        ['-C', '--git-dir', '--work-tree'].includes(word.text),
+      ),
+    });
+  }
+  return pushes;
+}
+
+function gitRisk(args: string[], lifts: BashLifts): string | null {
+  const git = gitCommand(args);
+  if (!git) return opaque;
+  const { command, flags } = git;
+  if (
+    command === 'push' &&
+    lifts.forcePush &&
+    !flags.some(flag => deletePushFlag.test(flag))
+  )
+    return null;
   if (
     [
       'reset',
@@ -133,6 +204,7 @@ function commandRisk(
   name: string,
   args: string[],
   piped: boolean,
+  lifts: BashLifts,
   depth = 0,
 ): string | null {
   if (depth > 4) return opaque;
@@ -151,7 +223,13 @@ function commandRisk(
     const command = args[1] === '--' ? args.slice(2) : args.slice(1);
     const executable = command[0];
     return executable && !executable.startsWith('-')
-      ? commandRisk(binary(executable), command.slice(1), piped, depth + 1)
+      ? commandRisk(
+          binary(executable),
+          command.slice(1),
+          piped,
+          lifts,
+          depth + 1,
+        )
       : opaque;
   }
   if (
@@ -239,7 +317,7 @@ function commandRisk(
     /^[_A-Za-z][_A-Za-z0-9]*=/.test(name)
   )
     return opaque;
-  return name === 'git' ? gitRisk(args) : null;
+  return name === 'git' ? gitRisk(args, lifts) : null;
 }
 
 const location = (argument: string) =>
@@ -280,6 +358,7 @@ export function analyzeClaudeBash(
   directory: string,
   file: (directory: string, path: string) => string | null,
   depth = 0,
+  lifts: BashLifts = {},
 ): Analysis {
   const parts = parse(command.trim());
   if (!parts || depth > 4)
@@ -293,15 +372,24 @@ export function analyzeClaudeBash(
     const [first, ...rest] = part.words;
     const name = binary(first!.text);
     const args = rest.map(word => word.text);
-    const risk = commandRisk(name, args, parts[index - 1]?.separator === '|');
+    const risk = commandRisk(
+      name,
+      args,
+      parts[index - 1]?.separator === '|',
+      lifts,
+    );
     if (risk) return { reason: risk };
     if (/[\\/]/.test(first!.text) && !file(directory, first!.text))
       return { reason: external };
     for (const { text } of part.writes) {
       if (!file(directory, text)) return { reason: external };
     }
+    const refspecs =
+      name === 'git' && gitCommand(args)?.command === 'push' && lifts.forcePush;
     for (const argument of args) {
-      const path = location(argument);
+      const path = refspecs
+        ? location(argument)?.replace(/^\+/, '')
+        : location(argument);
       if (
         path &&
         (pathLike(path) || /^[\w.-]+$/.test(path)) &&
@@ -339,6 +427,7 @@ export function analyzeClaudeBash(
       definition.directory,
       file,
       depth + 1,
+      lifts,
     );
     if ('reason' in check) return check;
     if (parts.length === 1) script = definition.value;

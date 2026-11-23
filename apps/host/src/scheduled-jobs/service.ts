@@ -11,8 +11,10 @@ import {
   type DesktopEvent,
   type HostRequest,
   type ListScheduledJobRunsInput,
+  type ResolveScheduledJobInput,
   type RunScheduledJobNowInput,
   type ScheduledJob,
+  type ScheduledJobApproval,
   type ScheduledJobDefinition,
   type ScheduledJobRun,
   type ScheduledJobRunPage,
@@ -23,7 +25,23 @@ import { checkForChange } from './check';
 import { runProfileAutomationCommand, type ProfileAutomations } from './profile';
 import type { RedCiHead, RedCiPoll } from './red-ci';
 import { automationReport } from './reports';
-import { publicRun, type ScheduledJobStore, type StoredRun } from './store';
+import {
+  publicRun,
+  type ScheduledJobStore,
+  type StoredApproval,
+  type StoredRun,
+} from './store';
+import {
+  automationAuthorityHash,
+  normalizeAutomationRules,
+  requiresAutomationApproval,
+  type AutomationGrant,
+  type AutomationJobs,
+} from './authority';
+import {
+  resolveAutomationDecision,
+  type AutomationDecisionResolver,
+} from './decisions';
 
 export const MAX_SCHEDULED_JOBS_PER_HOST = 20;
 export const OPERATOR_IDLE_MS = 10 * 60_000;
@@ -31,6 +49,20 @@ export const MISSED_GRACE_MS = 2 * 60_000;
 export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 const RETRY_DELAY_MS = 60_000;
 const DEFAULT_RUN_PAGE = 20;
+const QUEUE_POLL_MS = 1_000;
+const MINUTE_MS = 60_000;
+export const FULL_ACCESS_SETTING =
+  'Settings › Permissions › Allow Full access mode';
+
+export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
+
+export type AutomationAuthorityPort = {
+  modeRefusal: (
+    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode'>,
+  ) => string | null;
+  epoch: () => string | null;
+  decide?: AutomationDecisionResolver;
+};
 
 type SaveScheduledJobRequest = Extract<
   HostRequest,
@@ -89,7 +121,10 @@ export const systemClock: SchedulerClock = {
 
 export class ScheduledJobLaunchError extends Error {
   constructor(
-    readonly reason: Extract<ScheduledJobRun['reason'], 'folder' | 'catalog'>,
+    readonly reason: Extract<
+      ScheduledJobRun['reason'],
+      'folder' | 'catalog' | 'approval' | 'access' | 'skill'
+    >,
     message: string,
   ) {
     super(message);
@@ -132,7 +167,170 @@ export class ScheduledJobService {
     private readonly clock: SchedulerClock = systemClock,
     private readonly redCi: Pick<RedCiPoll, 'next'> | null = null,
     readonly profile?: ProfileAutomations,
+    private readonly authority: AutomationAuthorityPort | null = null,
   ) {}
+
+  private get decision(): AutomationDecisionResolver {
+    return this.authority?.decide ?? resolveAutomationDecision;
+  }
+
+  readonly access: AutomationJobs = {
+    job: id => this.store.get(id),
+    allow: (id, grant, by) => this.allow(id, grant, by),
+    note: (runId, patch) => {
+      const run = this.store.run(runId);
+      if (!run) return;
+      const noted: StoredRun = { ...run, ...patch };
+      this.store.updateRun(noted);
+      this.emitRun(noted);
+    },
+  };
+
+  approvalOf(job: ScheduledJob): ScheduledJobApproval {
+    const hash = automationAuthorityHash(job);
+    const stored = this.store.approval(job.id);
+    const base = {
+      hash,
+      approvedHash: stored?.hash ?? null,
+      approvedAt: stored?.at ?? null,
+      approvedBy: stored?.by ?? null,
+    };
+    if (!requiresAutomationApproval(job))
+      return { ...base, state: 'not-required' };
+    const epoch = this.authority?.epoch() ?? null;
+    if (stored?.hash !== hash)
+      return {
+        ...base,
+        state: 'withheld',
+        reason: stored
+          ? 'The definition changed outside the desktop editor after it was approved.'
+          : 'This definition was saved outside the desktop editor and is not approved yet.',
+      };
+    if (job.mode === 'full-access' && (!epoch || stored.epoch !== epoch))
+      return {
+        ...base,
+        state: 'withheld',
+        reason: epoch
+          ? 'Full access was turned off on this computer after this approval. Approve the automation again.'
+          : `Full access is off on this computer. Turn on ${FULL_ACCESS_SETTING}.`,
+      };
+    return { ...base, state: 'approved' };
+  }
+
+  private approvalRecord(
+    job: ScheduledJobDefinition,
+    by: 'owner' | 'profile' | 'policy',
+    at: string,
+  ): StoredApproval {
+    return {
+      hash: automationAuthorityHash(job),
+      at,
+      by,
+      epoch:
+        job.mode === 'full-access' ? (this.authority?.epoch() ?? null) : null,
+    };
+  }
+
+  private requireMode(
+    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode'>,
+  ): void {
+    const refusal = this.authority?.modeRefusal(definition);
+    if (refusal) throw new ScheduledJobError('invalid-request', refusal);
+  }
+
+  approve(
+    input: Extract<ResolveScheduledJobInput, { action: 'approve' }>,
+    by: 'owner' | 'policy' = 'owner',
+  ): ScheduledJob {
+    const current = this.current(
+      this.store.get(input.id),
+      input.expectedRevision,
+    );
+    if (automationAuthorityHash(current) !== input.hash)
+      throw new ScheduledJobError(
+        'invalid-request',
+        'This automation changed. Review the current definition before approving it.',
+      );
+    this.requireMode(current);
+    const at = this.clock.now().toISOString();
+    const job = this.reviseJob(current, at, {});
+    this.store.transact(() => {
+      if (!this.store.replace(job, current.revision)) throw staleRevision();
+      this.store.saveApproval(job.id, this.approvalRecord(job, by, at));
+    });
+    this.emitJob(job);
+    return this.visible(job);
+  }
+
+  acknowledgeNotice(
+    input: Extract<ResolveScheduledJobInput, { action: 'acknowledge-notice' }>,
+  ): ScheduledJob {
+    const current = this.store.get(input.id);
+    if (!current)
+      throw new ScheduledJobError('not-found', 'Automation not found.');
+    if (current.notice?.id !== input.noticeId) return this.visible(current);
+    const job = this.reviseJob(current, this.clock.now().toISOString(), {});
+    delete job.notice;
+    if (!this.store.replace(job, current.revision)) throw staleRevision();
+    this.emitJob(job);
+    return this.visible(job);
+  }
+
+  resolve(input: ResolveScheduledJobInput): ScheduledJob {
+    return input.action === 'approve'
+      ? this.approve(input)
+      : this.acknowledgeNotice(input);
+  }
+
+  allow(
+    id: string,
+    grant: AutomationGrant,
+    by: 'owner' | 'policy',
+  ): ScheduledJob {
+    const current = this.store.get(id);
+    if (!current)
+      throw new ScheduledJobError('not-found', 'Automation not found.');
+    if (this.approvalOf(current).state === 'withheld')
+      throw new ScheduledJobError(
+        'invalid-request',
+        'Approve this automation before adding to its rules.',
+      );
+    const settings = new Set(grant.settings);
+    if (settings.has('forcePush') || settings.has('pushDefaultBranch'))
+      settings.add('pushBranches');
+    const rule = grant.rule;
+    const known =
+      !rule ||
+      current.rules.some(
+        item =>
+          item.tool === rule.tool &&
+          item.pattern === rule.pattern &&
+          item.binding === rule.binding,
+      );
+    const at = this.clock.now().toISOString();
+    const parsed = scheduledJobSchema.safeParse({
+      ...current,
+      rules: known || !rule ? current.rules : [...current.rules, rule],
+      permissions: {
+        ...current.permissions,
+        ...Object.fromEntries([...settings].map(name => [name, true])),
+      },
+      revision: current.revision + 1,
+      updatedAt: at,
+    });
+    if (!parsed.success)
+      throw new ScheduledJobError(
+        'invalid-request',
+        parsed.error.issues[0]!.message,
+      );
+    const job = parsed.data;
+    this.store.transact(() => {
+      if (!this.store.replace(job, current.revision)) throw staleRevision();
+      this.store.saveApproval(job.id, this.approvalRecord(job, by, at));
+    });
+    this.emitJob(job);
+    return this.visible(job);
+  }
 
   start(): void {
     this.profile?.reconcile();
@@ -161,9 +359,20 @@ export class ScheduledJobService {
     return this.store.list().map(job => this.visible(job));
   }
 
-  save(input: SaveScheduledJobRequest, source?: 'profile'): ScheduledJob {
+  save(
+    input: SaveScheduledJobRequest,
+    source: AutomationSaveSource = 'owner',
+  ): ScheduledJob {
     const { id, expectedRevision, ...definition } = input;
     if (source !== 'profile') this.assertManual(id);
+    const normalized = normalizeAutomationRules(definition.rules);
+    if ('reason' in normalized)
+      throw new ScheduledJobError(
+        'invalid-request',
+        `Rule ${normalized.index + 1}: ${normalized.reason}`,
+      );
+    definition.rules = normalized.rules;
+    this.requireMode(definition);
     const current = this.store.get(id);
     if (expectedRevision === null) {
       if (current)
@@ -207,7 +416,15 @@ export class ScheduledJobService {
     };
     if (!job.changeTrigger) delete job.changeTrigger;
     if (!job.pullRequestReview) delete job.pullRequestReview;
-    this.write(job, expectedRevision, resetCheck);
+    if (current?.notice) job.notice = current.notice;
+    this.write(
+      job,
+      expectedRevision,
+      resetCheck,
+      source === 'assistant'
+        ? undefined
+        : this.approvalRecord(job, source, now.toISOString()),
+    );
     return this.visible(job);
   }
 
@@ -249,8 +466,11 @@ export class ScheduledJobService {
         'busy',
         'Wait for the current run of this automation to finish.',
       );
-    if (!this.store.delete(current.id, input.expectedRevision))
-      throw staleRevision();
+    this.store.transact(() => {
+      if (!this.store.delete(current.id, input.expectedRevision))
+        throw staleRevision();
+      this.store.saveApproval(current.id, null);
+    });
     this.store.committed(() => {
       this.checks.get(current.id)?.abort();
       this.emit({
@@ -296,10 +516,10 @@ export class ScheduledJobService {
         'invalid-request',
         'This automation starts when a tracked pull request has failing checks.',
       );
-    if (this.closed || this.store.hasActiveRun(job.id))
+    if (this.closed || (this.store.hasActiveRun(job.id) && !this.queues(job)))
       throw new ScheduledJobError(
         'busy',
-        'This automation is already running. Try again when it has finished.',
+        'This automation is already running. Try again when it has finished, or choose Wait for the previous run in the automation.',
       );
     const at = this.clock.now().toISOString();
     this.requireAvailableStart(job, at);
@@ -415,6 +635,13 @@ export class ScheduledJobService {
       at,
       this.outcome(job, now, missed.scheduledFor, missed.skipped),
     );
+    if (run.reason === 'overlap')
+      advanced.notice = {
+        id: randomUUID(),
+        at,
+        message:
+          'A scheduled run was skipped because the previous run was still working. Choose Wait for the previous run in the automation to queue runs instead.',
+      };
     if (run.status === 'starting' && this.profile?.askFirst(job.id)) {
       advanced.pendingStart ??= { id: randomUUID(), at, scheduledFor, missedCount: missed.skipped };
       if (this.store.replace(advanced, job.revision)) this.emitJob(advanced);
@@ -689,11 +916,82 @@ export class ScheduledJobService {
     now: Date,
     skipped: number,
   ): ScheduledRunOutcome {
-    if (this.store.hasActiveRun(job.id))
+    if (this.store.hasActiveRun(job.id) && !this.queues(job))
       return { status: 'skipped', reason: 'overlap', missedCount: skipped };
     if (!this.sessions.isIdleFor(OPERATOR_IDLE_MS, now))
       return { status: 'skipped', reason: 'busy', missedCount: skipped };
     return { status: 'starting', reason: null, missedCount: skipped };
+  }
+
+  private queues(job: ScheduledJob): boolean {
+    if (this.store.activeRuns(job.id) > 1) return false;
+    return (
+      job.concurrency === 'queue' ||
+      this.decision({
+        category: 'concurrent-run',
+        scope: { scheduledJobId: job.id, directory: job.directory },
+        risk: 'routine',
+      }) === 'allow'
+    );
+  }
+
+  private async turn(job: ScheduledJob, run: StoredRun): Promise<void> {
+    const deadline =
+      this.clock.now().getTime() + job.timeoutMinutes * MINUTE_MS;
+    while (this.store.earlierActiveRun(job.id, run.id, run.recordedAt)) {
+      this.controller.signal.throwIfAborted();
+      if (this.clock.now().getTime() >= deadline)
+        throw new SessionError(
+          'busy',
+          'The previous run did not finish before this run timed out.',
+        );
+      await new Promise<void>(resolve => {
+        this.clock.setTimer(resolve, QUEUE_POLL_MS);
+      });
+    }
+  }
+
+  private authorize(job: ScheduledJob, run: StoredRun): StoredRun {
+    const refusal = this.authority?.modeRefusal(job);
+    if (refusal) throw new ScheduledJobLaunchError('access', refusal);
+    let approval = this.approvalOf(job);
+    if (
+      approval.state === 'withheld' &&
+      this.decision({
+        category:
+          job.mode === 'full-access' ? 'full-access' : 'definition-approval',
+        scope: { scheduledJobId: job.id, directory: job.directory },
+        risk: job.mode === 'full-access' ? 'destructive' : 'routine',
+      }) === 'allow'
+    ) {
+      const current = this.store.get(job.id) ?? job;
+      this.approve(
+        {
+          action: 'approve',
+          id: job.id,
+          expectedRevision: current.revision,
+          hash: approval.hash,
+        },
+        'policy',
+      );
+      approval = this.approvalOf(current);
+    }
+    if (approval.state === 'withheld')
+      throw new ScheduledJobLaunchError(
+        'approval',
+        `This automation needs your approval before it runs. ${approval.reason ?? ''}`.trim(),
+      );
+    const stamped: StoredRun = {
+      ...run,
+      mode: job.mode,
+      workspace: job.workspace,
+      ...(approval.state === 'approved'
+        ? { approvedHash: approval.hash }
+        : {}),
+    };
+    this.store.updateRun(stamped);
+    this.emitRun(stamped);
+    return stamped;
   }
 
   private suspend(job: ScheduledJob, now: Date): void {
@@ -714,6 +1012,8 @@ export class ScheduledJobService {
   ): void {
     const launching = Promise.resolve()
       .then(async () => {
+        await this.turn(scheduledJob, run);
+        run = this.authorize(scheduledJob, run);
         const reviewed = await this.profile?.verify(scheduledJob, this.controller.signal).catch(error => {
           throw new ScheduledJobLaunchError('catalog', error instanceof Error ? error.message : 'Review the current automation definition.');
         });
@@ -850,11 +1150,13 @@ export class ScheduledJobService {
     job: ScheduledJob,
     expectedRevision: number | null,
     resetCheck = false,
+    approval?: StoredApproval,
   ): void {
     this.store.transact(() => {
       if (expectedRevision === null) this.store.insert(job);
       else if (!this.store.replace(job, expectedRevision))
         throw staleRevision();
+      if (approval) this.store.saveApproval(job.id, approval);
       if (resetCheck && expectedRevision !== null)
         this.store.saveCheckHash(job.id, null);
     });
@@ -874,9 +1176,13 @@ export class ScheduledJobService {
 
   private visible(job: ScheduledJob): ScheduledJob {
     const binding = this.profile?.binding(job.id);
+    const shown = { ...job, approval: this.approvalOf(job) };
     return binding
-      ? { ...job, profileOwnership: binding.retired ? 'withheld' : 'managed' }
-      : job;
+      ? {
+          ...shown,
+          profileOwnership: binding.retired ? 'withheld' : 'managed',
+        }
+      : shown;
   }
 
   private assertManual(id: string) {

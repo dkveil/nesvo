@@ -28,6 +28,7 @@ import { type ProviderUsageService } from '../providers/usage-service';
 import { ProviderLimitGate } from './limit-gate';
 import { prepareCiHead, type RedCiHead } from './red-ci';
 import { automationContext } from './reports';
+import type { AutomationAccess } from './authority';
 import {
   OPERATOR_IDLE_MS,
   ScheduledJobLaunchError,
@@ -61,6 +62,8 @@ type LauncherSessions = Pick<
   | 'whenFolderFree'
   | 'isIdleFor'
   | 'linkPullRequest'
+  | 'grantAutomationFullAccess'
+  | 'slashSkill'
 >;
 
 export type ScheduledReviews = {
@@ -77,6 +80,8 @@ export type ScheduledWorkflows = {
       prompt?: string;
       promptSkill?: ScheduledJob['promptSkill'];
       profileWorkflowIdentity?: string;
+      fullAccess?: (sessionId: string) => Promise<void>;
+      started?: (sessionId: string, directory: string) => void;
     },
   ) => Promise<WorkflowRun>;
   getRun: (runId: string) => WorkflowRun | undefined;
@@ -131,7 +136,7 @@ const sessionInput = (
     title: scheduledSessionTitle(job, at),
     provider: SESSION_PROVIDERS[job.provider],
     model: job.model,
-    mode: job.mode,
+    mode: job.mode === 'full-access' ? 'read-only' : job.mode,
     directory,
     ...(job.effort ? { effort: job.effort } : {}),
   });
@@ -230,6 +235,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     private readonly workflows: ScheduledWorkflows | null = null,
     private readonly repositories: typeof isRepositoryRoot = isRepositoryRoot,
     private readonly reviews: ScheduledReviews | null = null,
+    private readonly access: AutomationAccess | null = null,
   ) {
     this.limits = new ProviderLimitGate(usage, () => this.clock.now());
   }
@@ -375,7 +381,10 @@ export class SessionLauncher implements ScheduledJobLauncher {
         'Workflows are not available on this host.',
       );
     const isolation =
-      !workflowIdentity && directory && (await this.repositories(directory, signal))
+      !workflowIdentity &&
+      scheduledJob.workspace === 'worktree' &&
+      directory &&
+      (await this.repositories(directory, signal))
         ? 'worktree'
         : 'none';
     signal.throwIfAborted();
@@ -404,12 +413,31 @@ export class SessionLauncher implements ScheduledJobLauncher {
           prompt: scheduledJob.browser ? scheduledJob.prompt : undefined,
           promptSkill: scheduledJob.promptSkill,
           profileWorkflowIdentity: workflowIdentity,
+          ...(scheduledJob.mode === 'full-access'
+            ? {
+                fullAccess: (sessionId: string) =>
+                  this.sessions.grantAutomationFullAccess(sessionId, signal),
+              }
+            : {}),
+          started: (sessionId, folder) => {
+            if (
+              isWritableSessionMode(scheduledJob.mode) &&
+              scheduledJob.mode !== 'full-access'
+            )
+              this.access?.begin(sessionId, scheduledJob, run.id, folder);
+          },
         },
       );
     } catch (error) {
       throw workflowStartFailure(error, directory);
     }
-    this.watchWorkflow(scheduledJob, started.id, workflows, progress);
+    this.watchWorkflow(
+      scheduledJob,
+      started.id,
+      workflows,
+      progress,
+      started.sessionId,
+    );
     try {
       progress.started({
         sessionId: started.sessionId,
@@ -498,15 +526,24 @@ export class SessionLauncher implements ScheduledJobLauncher {
         runId: run.id,
       };
       const writable = isWritableSessionMode(scheduledJob.mode);
-      const session = writable
-        ? await this.sessions.createAutomationSession(
-            input,
-            origin,
-            this.controller.signal,
-            ciHead?.sha,
-          )
-        : this.sessions.create(input, { origin });
+      const session =
+        writable && scheduledJob.workspace === 'worktree'
+          ? await this.sessions.createAutomationSession(
+              input,
+              origin,
+              this.controller.signal,
+              ciHead?.sha,
+              true,
+            )
+          : this.sessions.create(input, { origin });
       sessionId = session.id;
+      if (scheduledJob.mode === 'full-access')
+        await this.sessions.grantAutomationFullAccess(
+          sessionId,
+          this.controller.signal,
+        );
+      else if (writable)
+        this.access?.begin(sessionId, scheduledJob, run.id, session.directory);
       if (ciHead)
         this.sessions.linkPullRequest({
           sessionId,
@@ -519,11 +556,23 @@ export class SessionLauncher implements ScheduledJobLauncher {
       const task = ciHead
         ? `${scheduledJob.prompt}\n\nInvestigate the failing checks, apply a fix in this worktree and report the checks you ran. Pull request and log data:\n${ciHead.context}`
         : scheduledJob.prompt;
+      const slash = scheduledJob.promptSkill
+        ? null
+        : await this.sessions.slashSkill(
+            sessionId,
+            task,
+            this.controller.signal,
+          );
+      if (slash && 'refusal' in slash)
+        throw new ScheduledJobLaunchError('skill', slash.refusal);
       const skill = scheduledJob.promptSkill
         ? savedSkillInput(scheduledJob.promptSkill, session.worktree && writable
             ? { projectDirectory: session.worktree.projectDirectory, directory: session.directory }
             : undefined)
-        : undefined;
+        : slash
+          ? { skillId: slash.skillId, skillHash: slash.skillHash, savedSkill: undefined }
+          : undefined;
+      const text = slash ? slash.text : task;
       for (;;) {
         this.controller.signal.throwIfAborted();
         try {
@@ -531,7 +580,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
             sessionId,
             messageId: firstMessageId(run.id),
             ...(writable ? { mode: scheduledJob.mode } : {}),
-            text: automationContext(task, previousReport),
+            text: automationContext(text, previousReport),
             ...(skill ? { skillId: skill.skillId, skillHash: skill.skillHash } : {}),
           }, { savedSkill: skill?.savedSkill });
           return { sessionId, runId: started.runId! };
@@ -541,6 +590,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
         }
       }
     } catch (error) {
+      if (sessionId) this.access?.end(sessionId);
       if (error instanceof BudgetRefusal && sessionId)
         return { sessionId, runId: null };
       if (error instanceof WorkspaceIsolationError)
@@ -556,6 +606,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     workflowRunId: string,
     workflows: ScheduledWorkflows,
     progress: ScheduledJobRunProgress,
+    sessionId: string | null,
   ): void {
     let timedOut = false;
     let poll: unknown;
@@ -575,6 +626,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
       const { status } = workflow;
       this.clock.clearTimer(deadline);
       this.deadlines.delete(deadline);
+      if (sessionId) this.access?.end(sessionId);
       try {
         progress.finished({
           ...toWorkflowOutcome(status, timedOut),
@@ -645,6 +697,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
       .then(outcome => {
         this.clock.clearTimer(deadline);
         this.deadlines.delete(deadline);
+        this.access?.end(sessionId);
         progress.finished(outcome);
       })
       .catch(() => undefined);

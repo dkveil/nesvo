@@ -1,0 +1,484 @@
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import {
+  scheduledJobLimits,
+  scheduledJobPermissionLabels,
+  type Approval,
+  type ScheduledJob,
+  type ScheduledJobDefinition,
+  type ScheduledJobPermissionName,
+  type ScheduledJobRefusal,
+  type ScheduledJobRule,
+  type ScheduledJobRuleUse,
+  type Session,
+} from '@nesvo/contracts';
+import {
+  allowPatternMatches,
+  claudeAllowCandidate,
+  declaredAllowPattern,
+  prepareAllowPattern,
+  type AllowCandidate,
+} from '../providers/claude-allow-pattern';
+import { gitPushes, type BashLifts } from '../providers/claude-bash-rule';
+import {
+  resolveAutomationDecision,
+  type AutomationDecisionResolver,
+} from './decisions';
+
+type AuthorityFields = Pick<
+  ScheduledJobDefinition,
+  | 'prompt'
+  | 'promptSkill'
+  | 'provider'
+  | 'model'
+  | 'effort'
+  | 'mode'
+  | 'workspace'
+  | 'directory'
+  | 'rules'
+  | 'permissions'
+  | 'workflow'
+>;
+
+export type AutomationGrant = {
+  rule?: ScheduledJobRule;
+  settings: ScheduledJobPermissionName[];
+};
+
+export type AutomationApprovalNote = NonNullable<Approval['automation']>;
+
+type Eligibility = AllowCandidate | { reason: string };
+
+type RunAccess = {
+  job: ScheduledJob;
+  runId: string;
+  directory: string;
+  defaultBranch: string | null;
+  uses: Map<string, ScheduledJobRuleUse>;
+  refusals: ScheduledJobRefusal[];
+  pending: Map<string, number>;
+};
+
+export type AutomationJobs = {
+  job: (id: string) => ScheduledJob | undefined;
+  allow: (
+    id: string,
+    grant: AutomationGrant,
+    by: 'owner' | 'policy',
+  ) => ScheduledJob;
+  note: (
+    runId: string,
+    patch: { ruleUses?: ScheduledJobRuleUse[]; refusals?: ScheduledJobRefusal[] },
+  ) => void;
+};
+
+const canonical = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(canonical)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([, entry]) => entry !== undefined)
+            .sort(([left], [right]) => (left < right ? -1 : 1))
+            .map(([key, entry]) => [key, canonical(entry)]),
+        )
+      : value;
+
+export const automationAuthorityHash = (definition: AuthorityFields): string =>
+  createHash('sha256')
+    .update(
+      JSON.stringify(
+        canonical({
+          prompt: definition.prompt,
+          promptSkill: definition.promptSkill
+            ? {
+                id: definition.promptSkill.id,
+                contentHash: definition.promptSkill.contentHash,
+              }
+            : null,
+          provider: definition.provider,
+          model: definition.model,
+          effort: definition.effort,
+          mode: definition.mode,
+          workspace: definition.workspace,
+          directory: definition.directory,
+          rules: definition.rules.map(({ tool, pattern, binding }) => ({
+            tool,
+            pattern,
+            binding: binding ?? null,
+          })),
+          permissions: definition.permissions,
+          workflow: definition.workflow,
+        }),
+      ),
+    )
+    .digest('hex');
+
+export const requiresAutomationApproval = (
+  definition: Pick<ScheduledJobDefinition, 'mode' | 'rules' | 'permissions'>,
+): boolean =>
+  definition.mode !== 'read-only' ||
+  definition.rules.length > 0 ||
+  Object.values(definition.permissions).some(Boolean);
+
+export const normalizeAutomationRules = (
+  rules: readonly ScheduledJobRule[],
+): { rules: ScheduledJobRule[] } | { reason: string; index: number } => {
+  const normalized: ScheduledJobRule[] = [];
+  for (const [index, rule] of rules.entries()) {
+    const checked = declaredAllowPattern(rule.tool, rule.pattern);
+    if ('reason' in checked) return { reason: checked.reason, index };
+    normalized.push({
+      ...checked,
+      ...(rule.binding ? { binding: rule.binding } : {}),
+    });
+  }
+  return { rules: normalized };
+};
+
+export const repositoryDefaultBranch = (directory: string): string | null => {
+  const read = (args: string[]) => {
+    const result = spawnSync('git', args, {
+      cwd: directory,
+      encoding: 'utf8',
+      timeout: 5_000,
+      windowsHide: true,
+    });
+    return result.status === 0 ? result.stdout.trim() : '';
+  };
+  const remote = read(['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD']);
+  if (remote.startsWith('origin/')) return remote.slice('origin/'.length);
+  const configured = read(['config', '--get', 'init.defaultBranch']);
+  const candidates = [configured, 'main', 'master'].filter(Boolean);
+  return (
+    candidates.find(
+      branch =>
+        read(['rev-parse', '--verify', '-q', 'refs/remotes/origin/' + branch]) ||
+        read(['rev-parse', '--verify', '-q', 'refs/heads/' + branch]),
+    ) ?? null
+  );
+};
+
+const currentBranch = (directory: string): string | null => {
+  const result = spawnSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], {
+    cwd: directory,
+    encoding: 'utf8',
+    timeout: 5_000,
+    windowsHide: true,
+  });
+  return result.status === 0 ? result.stdout.trim() || null : null;
+};
+
+const shellScript = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z|da)?sh\s+-l?c\s+(['"])([\s\S]*)\1$/;
+
+export const unwrappedCommand = (command: string): string => {
+  const wrapped = shellScript.exec(command.trim());
+  if (!wrapped) return command;
+  return wrapped[1] === "'"
+    ? wrapped[2]!.replaceAll("'\\''", "'")
+    : wrapped[2]!.replace(/\\(["\\$\x60])/g, '$1');
+};
+
+const quoted = (names: readonly ScheduledJobPermissionName[]) =>
+  names.map(name => `"${scheduledJobPermissionLabels[name]}"`).join(' and ');
+
+export class AutomationAccess {
+  private readonly runs = new Map<string, RunAccess>();
+  private jobs: AutomationJobs | null = null;
+
+  constructor(
+    private readonly decide: AutomationDecisionResolver = resolveAutomationDecision,
+  ) {}
+
+  bind(jobs: AutomationJobs): void {
+    this.jobs = jobs;
+  }
+
+  begin(
+    sessionId: string,
+    job: ScheduledJob,
+    runId: string,
+    directory: string,
+  ): void {
+    this.runs.set(sessionId, {
+      job,
+      runId,
+      directory,
+      defaultBranch: job.permissions.pushDefaultBranch
+        ? null
+        : repositoryDefaultBranch(directory),
+      uses: new Map(),
+      refusals: [],
+      pending: new Map(),
+    });
+  }
+
+  end(sessionId: string): void {
+    this.runs.delete(sessionId);
+  }
+
+  active(session: Pick<Session, 'id'>): boolean {
+    return this.runs.has(session.id);
+  }
+
+  shell(session: Pick<Session, 'id' | 'mode'>): boolean {
+    return this.runs.has(session.id) && session.mode !== 'read-only';
+  }
+
+  lifts(session: Pick<Session, 'id'>): BashLifts {
+    return {
+      forcePush: !!this.current(session)?.job.permissions.forcePush,
+    };
+  }
+
+  private current(session: Pick<Session, 'id'>): RunAccess | undefined {
+    const access = this.runs.get(session.id);
+    if (!access) return undefined;
+    const job = this.jobs?.job(access.job.id);
+    if (job) access.job = job;
+    return access;
+  }
+
+  private missing(
+    access: RunAccess,
+    command: string,
+  ): ScheduledJobPermissionName[] {
+    const { permissions } = access.job;
+    const needed = new Set<ScheduledJobPermissionName>();
+    for (const push of gitPushes(command)) {
+      needed.add('pushBranches');
+      if (push.force) needed.add('forcePush');
+      if (permissions.pushDefaultBranch) continue;
+      const targets =
+        push.targets.length || push.all
+          ? push.targets
+          : [push.relocated ? null : currentBranch(access.directory)];
+      const defaults = access.defaultBranch
+        ? [access.defaultBranch]
+        : ['main', 'master'];
+      if (
+        push.all ||
+        targets.some(
+          target =>
+            !target || target === 'HEAD' || defaults.includes(target),
+        )
+      )
+        needed.add('pushDefaultBranch');
+    }
+    return [...needed].filter(name => !permissions[name]);
+  }
+
+  private matching(
+    access: RunAccess,
+    candidate: AllowCandidate,
+  ): ScheduledJobRule | undefined {
+    return access.job.rules.find(rule =>
+      candidate.kind === 'mcp'
+        ? rule.tool.startsWith('mcp__') &&
+          rule.binding === candidate.binding &&
+          allowPatternMatches(candidate, rule.pattern, access.directory)
+        : rule.tool === candidate.tool &&
+          allowPatternMatches(candidate, rule.pattern, access.directory),
+    );
+  }
+
+  allows(session: Pick<Session, 'id'>, candidate: AllowCandidate): boolean {
+    const access = this.current(session);
+    if (!access) return false;
+    if (
+      candidate.kind === 'shell' &&
+      this.missing(access, candidate.value).length
+    )
+      return false;
+    const rule = this.matching(access, candidate);
+    if (!rule) return false;
+    const key = rule.tool + '\u0000' + rule.pattern;
+    const use = access.uses.get(key);
+    if (use) use.count++;
+    else if (access.uses.size < scheduledJobLimits.ruleUses)
+      access.uses.set(key, {
+        tool: rule.tool,
+        pattern: rule.pattern,
+        count: 1,
+        example: candidate.value.slice(0, 300),
+      });
+    this.jobs?.note(access.runId, { ruleUses: [...access.uses.values()] });
+    return true;
+  }
+
+  eligibility(
+    session: Pick<Session, 'id' | 'directory'>,
+    tool: string,
+    input: Record<string, unknown>,
+  ): Eligibility {
+    return claudeAllowCandidate(
+      session.directory,
+      tool,
+      tool === 'Bash' && typeof input.command === 'string'
+        ? { command: unwrappedCommand(input.command) }
+        : input,
+      {},
+      undefined,
+      this.lifts(session),
+    );
+  }
+
+  explain(
+    session: Pick<Session, 'id'>,
+    tool: string,
+    input: Record<string, unknown>,
+    eligibility: Eligibility | undefined,
+  ): AutomationApprovalNote | undefined {
+    const access = this.current(session);
+    if (!access) return undefined;
+    const command =
+      tool === 'Bash' && typeof input.command === 'string'
+        ? unwrappedCommand(input.command)
+        : '';
+    const settings = command ? this.missing(access, command) : [];
+    const candidate =
+      eligibility && 'kind' in eligibility ? eligibility : undefined;
+    const covered = candidate ? !!this.matching(access, candidate) : false;
+    const rule =
+      candidate && !covered
+        ? { tool: candidate.tool, pattern: candidate.pattern }
+        : undefined;
+    const steps = [
+      ...(settings.length ? [`turn on ${quoted(settings)}`] : []),
+      ...(rule ? [`add the rule ${rule.pattern}`] : []),
+    ];
+    const allowedBy = steps.length
+      ? `To allow this in "${access.job.name}", ${steps.join(' and ')}.`
+      : `${eligibility && 'reason' in eligibility ? eligibility.reason + ' ' : ''}Allow it once here, or choose Full access for "${access.job.name}".`;
+    return {
+      scheduledJobId: access.job.id,
+      allowedBy: allowedBy.slice(0, 400),
+      settings,
+      ...(rule ? { rule } : {}),
+    };
+  }
+
+  unanswered(
+    session: Pick<Session, 'id' | 'directory'>,
+    tool: string,
+    input: Record<string, unknown>,
+  ): string {
+    const note = this.explain(
+      session,
+      tool,
+      input,
+      this.eligibility(session, tool, input),
+    );
+    return `Nobody answered this permission request in time, so it was denied. ${note?.allowedBy ?? ''}`.trim();
+  }
+
+  requested(
+    session: Pick<Session, 'id'>,
+    approval: Pick<Approval, 'id' | 'title' | 'detail'>,
+    tool: string,
+    note: AutomationApprovalNote,
+  ): 'ask' | 'allow' {
+    const access = this.current(session);
+    if (!access) return 'ask';
+    if (access.refusals.length < scheduledJobLimits.refusals) {
+      access.pending.set(approval.id, access.refusals.length);
+      access.refusals.push({
+        at: new Date().toISOString(),
+        tool,
+        summary: approval.detail.split('\n')[0]!.slice(0, 300),
+        allowedBy: note.allowedBy,
+        outcome: 'refused',
+      });
+      this.jobs?.note(access.runId, { refusals: [...access.refusals] });
+    }
+    return note.settings.length || note.rule
+      ? this.decide({
+          category: 'tool-call',
+          scope: {
+            scheduledJobId: access.job.id,
+            directory: access.directory,
+          },
+          risk: note.settings.includes('forcePush')
+            ? 'destructive'
+            : note.settings.length
+              ? 'network'
+              : 'routine',
+        })
+      : 'ask';
+  }
+
+  settled(
+    session: Pick<Session, 'id'>,
+    requestId: string,
+    outcome: ScheduledJobRefusal['outcome'],
+    by: 'owner' | 'policy',
+  ): void {
+    const access = this.runs.get(session.id);
+    const index = access?.pending.get(requestId);
+    if (!access || index == null) return;
+    access.pending.delete(requestId);
+    access.refusals[index] = {
+      ...access.refusals[index]!,
+      outcome,
+      ...(outcome === 'refused' ? {} : { decidedBy: by }),
+    };
+    this.jobs?.note(access.runId, { refusals: [...access.refusals] });
+  }
+
+  grant(
+    session: Pick<Session, 'id'>,
+    note: AutomationApprovalNote,
+    recheck: (() => Eligibility) | undefined,
+    pattern: string | undefined,
+    by: 'owner' | 'policy',
+  ): ScheduledJobRule | null {
+    const access = this.current(session);
+    if (!access || !this.jobs)
+      throw new Error('This automation run is no longer active.');
+    if (!note.settings.length && !note.rule)
+      throw new Error('This request cannot be saved for the automation.');
+    if (note.settings.length)
+      access.job = this.jobs.allow(
+        access.job.id,
+        { settings: note.settings },
+        by,
+      );
+    const eligibility = recheck?.();
+    if (!eligibility || 'reason' in eligibility) {
+      if (note.settings.length) return null;
+      throw new Error(
+        eligibility?.reason ?? 'This request cannot be saved as a rule.',
+      );
+    }
+    if (this.matching(access, eligibility)) return null;
+    const prepared = prepareAllowPattern(
+      eligibility,
+      pattern ?? eligibility.pattern,
+      access.directory,
+    );
+    if ('reason' in prepared) throw new Error(prepared.reason);
+    const rule: ScheduledJobRule = {
+      tool: eligibility.tool,
+      pattern: prepared.pattern,
+      ...(eligibility.kind === 'mcp' && eligibility.binding
+        ? { binding: eligibility.binding }
+        : {}),
+    };
+    access.job = this.jobs.allow(access.job.id, { rule, settings: [] }, by);
+    return rule;
+  }
+
+  validate(
+    session: Pick<Session, 'id'>,
+    eligibility: Eligibility | undefined,
+    pattern: string,
+  ): { pattern: string } | { reason: string } {
+    const access = this.current(session);
+    if (!access) return { reason: 'This automation run is no longer active.' };
+    if (!eligibility || 'reason' in eligibility)
+      return {
+        reason: eligibility?.reason ?? 'This request cannot be saved as a rule.',
+      };
+    return prepareAllowPattern(eligibility, pattern, access.directory);
+  }
+}

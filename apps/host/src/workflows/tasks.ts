@@ -68,6 +68,8 @@ type WorkflowAutomationContext = {
   prompt?: string;
   promptSkill?: WorkflowRun['promptSkill'];
   profileWorkflowIdentity?: string;
+  fullAccess?: (sessionId: string) => Promise<void>;
+  started?: (sessionId: string, directory: string) => void;
 };
 
 type AuthorSessions = Pick<
@@ -305,7 +307,7 @@ export class WorkflowTasks {
     signal: AbortSignal,
     automation?: WorkflowAutomationContext,
   ): Promise<WorkflowRun> {
-    if (automation && input.mode === 'full-access')
+    if (automation && input.mode === 'full-access' && !automation.fullAccess)
       throw new WorkflowRunError('invalid-request', 'Full access requires an operator-started workflow task.');
     if (this.starting)
       throw new WorkflowRunError(
@@ -398,7 +400,8 @@ export class WorkflowTasks {
       }
     }
     try {
-      return this.record(input, {
+      const granted = input.mode === 'full-access' && !!automation?.fullAccess;
+      const run = this.record(input, {
         runId,
         title,
         projectRoot,
@@ -411,7 +414,23 @@ export class WorkflowTasks {
         sessionControl: !automation,
         isolation,
         promptSkill: automation?.promptSkill,
+        granted,
       });
+      if (!run.sessionId) return run;
+      if (granted)
+        try {
+          await automation!.fullAccess!(run.sessionId);
+        } catch (error) {
+          this.replace(run, {
+            status: 'failed',
+            attention: 'Full access could not be granted to the task session.',
+            finishedAt: new Date().toISOString(),
+          });
+          throw error;
+        }
+      automation?.started?.(run.sessionId, run.directory);
+      if (granted) this.track(this.ports.runner.advanceRun(runId));
+      return run;
     } catch (error) {
       if (isolation && !this.ports.store.getRun(runId))
         await this.worktrees
@@ -443,6 +462,7 @@ export class WorkflowTasks {
       sessionControl,
       isolation,
       promptSkill,
+      granted,
     }: {
       runId: string;
       title: string;
@@ -454,6 +474,7 @@ export class WorkflowTasks {
       sessionControl: boolean;
       isolation: WorkflowIsolation | null;
       promptSkill?: WorkflowRun['promptSkill'];
+      granted?: boolean;
     },
   ): WorkflowRun {
     this.ensureIdle(projectRoot);
@@ -479,7 +500,7 @@ export class WorkflowTasks {
       gateProvider: input.gateProvider,
       gateModel: input.gateModel,
       status: 'pending',
-      ...(input.mode === 'full-access'
+      ...(input.mode === 'full-access' && !granted
         ? { awaitingFullAccess: true as const }
         : {}),
       ...(workflow.lanes && input.forceFullLane ? { forceFullLane: true } : {}),
@@ -519,9 +540,10 @@ export class WorkflowTasks {
     const linked = this.replace(run, { sessionId });
     if (!linked)
       throw new WorkflowRunError('unavailable', 'The run could not be linked to its session.');
+
     this.ports.store.prune(projectRoot);
     this.ports.snapshots.prune(id => Boolean(this.ports.store.getRun(id)));
-    if (!linked.awaitingFullAccess)
+    if (!linked.awaitingFullAccess && !granted)
       this.track(this.ports.runner.advanceRun(runId));
     return linked;
   }

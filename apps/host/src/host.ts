@@ -31,7 +31,12 @@ import {
 import { Effect } from 'effect';
 import { backupDatabaseNow, openDatabase, ownDataDirectory } from './database';
 import { CostStore } from './cost-store';
-import { inspectClaude, inspectClaudeMcp } from './providers/claude';
+import {
+  inspectClaude,
+  inspectClaudeMcp,
+  reportedClaudeModes,
+} from './providers/claude';
+import { AutomationAccess } from './scheduled-jobs/authority';
 import { inspectCodex } from './providers/codex';
 import { readProviderModelCatalog } from './providers/model-catalog';
 import { ProviderProfiles, profileEnvironment } from './providers/profiles';
@@ -201,6 +206,7 @@ import { ScheduledJobStore } from './scheduled-jobs/store';
 import { ProfileAutomations } from './scheduled-jobs/profile';
 import {
   ScheduledJobError,
+  FULL_ACCESS_SETTING,
   ScheduledJobService,
 } from './scheduled-jobs/service';
 import { SessionLauncher } from './scheduled-jobs/launcher';
@@ -480,6 +486,7 @@ export const serveHost = ({
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
       const claudeAutonomy = new ClaudeAutonomyStore(database);
+      const automationAccess = new AutomationAccess();
       const costs = yield* Effect.acquireRelease(
         Effect.sync(
           () => new CostStore(database, directory, () => profiles.list()),
@@ -609,6 +616,7 @@ export const serveHost = ({
               },
               {
                 autonomy: claudeAutonomy,
+                automations: automationAccess,
                 control: {
                   captureTerminal: session =>
                     control.current?.captureTerminal(session),
@@ -1435,6 +1443,7 @@ export const serveHost = ({
                 start: (job, runId) =>
                   codeReviews.startForAutomation(job, runId),
               },
+              automationAccess,
             ),
             emit,
             undefined,
@@ -1442,7 +1451,20 @@ export const serveHost = ({
               trackedRepositories.list(),
             ),
             profileAutomations,
+            {
+              epoch: () => claudeAutonomy.epoch(),
+              modeRefusal: ({ provider, mode }) => {
+                if (mode === 'full-access' && !claudeAutonomy.epoch())
+                  return `Full access is off on this computer. Turn on ${FULL_ACCESS_SETTING}, then save this automation again.`;
+                const reported =
+                  provider === 'claude' ? reportedClaudeModes() : null;
+                return reported && !reported.includes(mode)
+                  ? 'The installed Claude Code does not offer this permission mode. Update the CLI or choose another mode.'
+                  : null;
+              },
+            },
           );
+          automationAccess.bind(service.access);
           profileAutomations.service = service;
           service.start();
           return service;
@@ -2282,7 +2304,7 @@ export const serveHost = ({
         },
         automations: {
           list: () => scheduledJobs.list(),
-          save: input => scheduledJobs.save(input),
+          save: input => scheduledJobs.save(input, 'assistant'),
           delete: input => scheduledJobs.delete(input),
         },
         ruleEntries: {
@@ -5523,6 +5545,12 @@ export const serveHost = ({
                 type: 'scheduled-job',
                 id: request.id,
                 scheduledJob: scheduledJobs.decideStart(request.input),
+              };
+            if (request.method === 'resolve-scheduled-job')
+              return {
+                type: 'scheduled-job',
+                id: request.id,
+                scheduledJob: scheduledJobs.resolve(request.input),
               };
             if (request.method === 'get-workflow-run') {
               const run = workflowRunStore.getRun(request.input.runId);

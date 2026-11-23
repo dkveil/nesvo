@@ -1,7 +1,10 @@
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
-import type { AllowCandidate } from '../providers/claude-allow-pattern';
-import type { ClaudeAutonomyInput } from '@nesvo/contracts';
+import {
+  declaredAllowPattern,
+  type AllowCandidate,
+} from '../providers/claude-allow-pattern';
+import type { Approval, ClaudeAutonomyInput } from '@nesvo/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -152,7 +155,12 @@ import {
   type FolderRequest,
   type FolderWait,
 } from './folder-locks';
-import { resolveSessionSkill, type SavedSkill } from '../skills/service';
+import {
+  discoverSessionSkills,
+  resolveSessionSkill,
+  type SavedSkill,
+} from '../skills/service';
+import type { AutomationAccess } from '../scheduled-jobs/authority';
 import {
   readSkillSnapshot,
   sharedSkillPrompt,
@@ -341,6 +349,8 @@ function asksForApproval(session: Session, kind: string): boolean {
     : session.mode === 'accept-edits' || session.mode === 'auto';
 }
 
+const automationPushPatterns = ['Bash(git push:*)'];
+
 const TERMINAL_ATTACHED_MESSAGE =
   'This session is open in a terminal. Choose Return to Nesvo before sending a message here.';
 
@@ -463,6 +473,7 @@ export const isCoordinatorCandidate = (session: Session): boolean =>
   !session.scheduledJobId;
 
 export type SessionServiceOptions = {
+  automations?: AutomationAccess;
   queueActions?: Pick<SessionControlStore, 'action' | 'saveAction'>;
   customWorktrees?: CustomWorktreeProviders;
   usageGates?: ProviderUsageGates;
@@ -2175,10 +2186,10 @@ export class SessionService {
     origin: Extract<SessionOrigin, { kind: 'scheduled-job' }>,
     signal: AbortSignal,
     baseCommit?: string,
+    isolate = isWritableSessionMode(input.mode),
   ): Promise<Session> {
     await this.requireCreateUsage(input, signal);
-    if (!isWritableSessionMode(input.mode))
-      return this.create(input, { origin });
+    if (!isolate) return this.create(input, { origin });
     if (!input.directory)
       throw new SessionError(
         'invalid-directory',
@@ -2205,6 +2216,113 @@ export class SessionService {
     } finally {
       this.creatingWorktrees--;
     }
+  }
+
+  async grantAutomationFullAccess(
+    sessionId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const autonomy = this.options.autonomy;
+    const epoch = autonomy?.epoch();
+    if (!autonomy || !epoch)
+      throw new SessionError(
+        'invalid-request',
+        'Enable Allow Full access mode in Settings first.',
+      );
+    const session = this.acceptingSession(sessionId);
+    const folder = await this.options.profiles?.directory(
+      session.provider,
+      session.profileId,
+      signal,
+    );
+    const environment = {
+      ...this.options.environment?.(session),
+      ...profileEnvironment(session.provider, folder),
+    };
+    const status =
+      session.provider === 'Claude Code'
+        ? await inspectClaude(signal, environment)
+        : await inspectCodex(signal, environment);
+    if (signal.aborted || !status.modes.includes('full-access'))
+      throw new SessionError(
+        'invalid-request',
+        'The installed provider does not offer Full access.',
+      );
+    const current = this.acceptingSession(sessionId);
+    const workflowStart = !!current.workflowRunId;
+    autonomy.confirm(current, current.directory, epoch, workflowStart, true);
+    this.changeSelection(
+      current.id,
+      { mode: 'full-access' },
+      { kind: 'owner', via: 'desktop', sessionId: null },
+      true,
+      workflowStart,
+    );
+  }
+
+  async slashSkill(
+    sessionId: string,
+    text: string,
+    signal: AbortSignal,
+  ): Promise<
+    | { skillId: string; skillHash: string | undefined; text: string }
+    | { refusal: string }
+    | null
+  > {
+    const typed = /^\/([^\s/]+)(?:\s+([\s\S]+))?$/.exec(text.trim());
+    if (!typed) return null;
+    const name = typed[1]!;
+    const session = this.acceptingSession(sessionId);
+    const fix = 'Open the automation and choose the skill with /.';
+    let skills;
+    try {
+      skills = (
+        await discoverSessionSkills(
+          session,
+          signal,
+          await this.options.profiles?.directory(
+            session.provider,
+            session.profileId,
+            signal,
+          ),
+        )
+      ).skills.filter(skill => skill.name === name);
+    } catch {
+      return {
+        refusal: `The skills on this computer could not be listed, so /${name} was not started. ${fix}`,
+      };
+    }
+    const usable = skills.filter(
+      skill => skill.enabled !== false && skill.invocation !== 'blocked',
+    );
+    if (usable.length === 1)
+      return {
+        skillId: usable[0]!.id,
+        skillHash: usable[0]!.contentHash,
+        text: typed[2]?.trim() || `Use the ${name} skill.`,
+      };
+    if (usable.length > 1)
+      return {
+        refusal: `More than one skill is named /${name}. ${fix}`,
+      };
+    if (skills.length)
+      return {
+        refusal: `The skill /${name} is ${skills[0]!.enabled === false ? 'disabled' : `not available to ${session.provider}`}${skills[0]!.invocationReason ? ` (${skills[0]!.invocationReason})` : ''}. Enable it or choose another skill in the automation.`,
+      };
+    if (session.provider === 'Claude Code') {
+      const native = await this.claudeCommands(sessionId, signal).catch(
+        () => null,
+      );
+      if (
+        native?.commands.some(
+          command => command.name.replace(/^\//, '') === name,
+        )
+      )
+        return null;
+    }
+    return {
+      refusal: `No skill or command named /${name} is available to ${session.provider} in this folder. Install it, or open the automation and choose a skill with /.`,
+    };
   }
 
   private requireCreateUsage(input: CreateSessionInput, signal: AbortSignal) {
@@ -3734,25 +3852,41 @@ export class SessionService {
     workflowStart?: () => boolean,
   ) {
     const autonomy = this.options.autonomy!;
+    if (input.action === 'validate-automation-rule') {
+      const checked = declaredAllowPattern(input.tool, input.pattern);
+      return {
+        ...autonomy.get(),
+        validation:
+          'reason' in checked
+            ? { error: checked.reason }
+            : { error: null, pattern: checked.pattern },
+      };
+    }
     if (input.action === 'validate-rule') {
       const { active, approval } = this.findApproval(input);
       const candidate = this.allowCandidates
         .get(active.session)
         ?.get(approval.id)?.();
       const checked =
-        candidate && 'kind' in candidate
-          ? autonomy.validateRule(
+        input.scope === 'automation'
+          ? (this.options.automations?.validate(
               active.session,
-              input.scope,
               candidate,
               input.pattern,
-            )
-          : {
-              reason:
-                candidate?.reason ??
-                approval.allowRuleReason ??
-                'This operation cannot be saved as a rule.',
-            };
+            ) ?? { reason: 'This request does not belong to an automation.' })
+          : candidate && 'kind' in candidate
+            ? autonomy.validateRule(
+                active.session,
+                input.scope,
+                candidate,
+                input.pattern,
+              )
+            : {
+                reason:
+                  candidate?.reason ??
+                  approval.allowRuleReason ??
+                  'This operation cannot be saved as a rule.',
+              };
       return {
         ...autonomy.get(),
         validation: { error: 'reason' in checked ? checked.reason : null },
@@ -5082,7 +5216,10 @@ export class SessionService {
     };
   }
 
-  respondApproval(input: RespondApprovalInput): Session {
+  respondApproval(
+    input: RespondApprovalInput,
+    by: 'owner' | 'policy' = 'owner',
+  ): Session {
     const { active, approval, respond } = this.findApproval(input);
     if (
       input.message &&
@@ -5099,7 +5236,43 @@ export class SessionService {
         'Choose a scope before saving a rule.',
       );
     let prepared: ReturnType<ClaudeAutonomyStore['prepareRule']> = null;
-    if (input.allowScope) {
+    const automations = this.options.automations;
+    if (input.allowScope === 'automation') {
+      const note = approval.automation;
+      if (input.decision !== 'accept' || !automations || !note)
+        throw new SessionError(
+          'invalid-request',
+          'This request does not belong to an automation run.',
+        );
+      try {
+        const rule = automations.grant(
+          active.session,
+          note,
+          this.allowCandidates.get(active.session)?.get(input.requestId),
+          input.allowPattern,
+          by,
+        );
+        if (rule) {
+          const saved = {
+            id: randomUUID(),
+            sessionId: active.session.id,
+            tool: rule.tool,
+            pattern: rule.pattern,
+            directory: active.session.directory,
+            scope: 'automation' as const,
+            createdAt: new Date().toISOString(),
+          };
+          prepared = { rule: saved, save: () => undefined };
+        }
+      } catch (error) {
+        throw new SessionError(
+          'invalid-request',
+          error instanceof Error
+            ? error.message
+            : 'The automation could not be updated.',
+        );
+      }
+    } else if (input.allowScope) {
       const candidate = this.allowCandidates
         .get(active.session)
         ?.get(input.requestId)?.();
@@ -5148,6 +5321,16 @@ export class SessionService {
       throw error;
     }
     this.allowCandidates.get(active.session)?.delete(input.requestId);
+    automations?.settled(
+      active.session,
+      input.requestId,
+      input.decision !== 'accept'
+        ? 'refused'
+        : input.allowScope === 'automation'
+          ? 'always-allowed'
+          : 'allowed-once',
+      by,
+    );
     try {
       respond(input.requestId, input.decision, input.message);
     } catch {
@@ -5699,6 +5882,9 @@ export class SessionService {
             };
         }
         const assertFullAccess = () => this.requireFullAccess(session);
+        const automation = this.options.automations?.active(session)
+          ? this.options.automations
+          : null;
         if (session.mode === 'full-access' && !readOnly) assertFullAccess();
         const grants = this.options.readonlyGrants;
         const readonlyMcpGrant: ReadonlyMcpApproval | undefined =
@@ -5843,23 +6029,42 @@ export class SessionService {
                 approvals:
                   !readOnly && !ephemeral && session.mode !== 'full-access',
                 assertFullAccess,
-                ...(this.options.autonomy &&
-                !unattended &&
+                ...(automation &&
                 !readOnly &&
                 !ephemeral &&
                 !outputSchema &&
                 !assistantPrompt &&
-                !session.parentId &&
-                !session.workflowRunId &&
-                !session.scheduledJobId &&
                 session.mode !== 'full-access'
                   ? {
                       permissionRules: {
                         allows: (candidate: AllowCandidate) =>
-                          this.options.autonomy!.allows(session, candidate),
+                          automation.allows(session, candidate),
+                        lifts: () => automation.lifts(session),
+                        shell: true,
+                        askPatterns: automationPushPatterns,
+                        unanswered: (
+                          tool: string,
+                          input: Record<string, unknown>,
+                        ) => automation.unanswered(session, tool, input),
                       },
                     }
-                  : {}),
+                  : this.options.autonomy &&
+                      !unattended &&
+                      !readOnly &&
+                      !ephemeral &&
+                      !outputSchema &&
+                      !assistantPrompt &&
+                      !session.parentId &&
+                      !session.workflowRunId &&
+                      !session.scheduledJobId &&
+                      session.mode !== 'full-access'
+                    ? {
+                        permissionRules: {
+                          allows: (candidate: AllowCandidate) =>
+                            this.options.autonomy!.allows(session, candidate),
+                        },
+                      }
+                    : {}),
                 ...(controlCall && controlTools
                   ? { control: { tools: controlTools, call: controlCall } }
                   : {}),
@@ -6597,27 +6802,92 @@ export class SessionService {
       )
         throw new Error('Duplicate provider approval');
       const candidate = 'candidate' in event ? event.candidate : undefined;
-      if (candidate && 'recheckRule' in event && event.recheckRule) {
+      const asked: Approval = event.approval;
+      const automation = this.options.automations?.active(session)
+        ? this.options.automations
+        : null;
+      const subject = event.subject;
+      const recheck =
+        'recheckRule' in event && event.recheckRule
+          ? event.recheckRule
+          : automation && subject
+            ? () => automation.eligibility(session, subject.tool, subject.input)
+            : undefined;
+      const eligibility = automation ? recheck?.() : undefined;
+      if (
+        automation &&
+        session.provider === 'Codex' &&
+        eligibility &&
+        'kind' in eligibility &&
+        automation.allows(session, eligibility)
+      ) {
+        const handle = this.active.get(session.id)?.handle;
+        if (handle && 'respondApproval' in handle) {
+          handle.respondApproval(event.approval.id, 'accept');
+          return;
+        }
+      }
+      const note =
+        automation && subject
+          ? automation.explain(
+              session,
+              subject.tool,
+              subject.input,
+              eligibility ??
+                (asked.allowRuleReason
+                  ? { reason: asked.allowRuleReason }
+                  : undefined),
+            )
+          : undefined;
+      if (recheck && (candidate || automation)) {
         const candidates =
           this.allowCandidates.get(session) ??
           new Map<string, () => AllowCandidate | { reason: string }>();
-        candidates.set(event.approval.id, event.recheckRule);
+        candidates.set(event.approval.id, recheck);
         this.allowCandidates.set(session, candidates);
       }
       const reply = session.messages.at(-1);
       if (reply?.author === 'agent')
         reply.outcome = { kind: 'decision-needed' };
-      session.pendingApprovals.push(
-        candidate
+      const requested: Approval = {
+        ...asked,
+        ...(candidate
           ? {
-              ...event.approval,
               allowPattern: {
                 tool: candidate.tool,
                 pattern: candidate.pattern,
               },
             }
-          : event.approval,
-      );
+          : {}),
+        ...(note ? { automation: note } : {}),
+      };
+      session.pendingApprovals.push(requested);
+      if (
+        automation &&
+        note &&
+        subject &&
+        automation.requested(session, requested, subject.tool, note) === 'allow'
+      ) {
+        const runId = session.runId;
+        queueMicrotask(() => {
+          if (!runId) return;
+          try {
+            this.respondApproval(
+              {
+                sessionId: session.id,
+                runId,
+                requestId: requested.id,
+                decision: 'accept',
+                fingerprint: requested.fingerprint,
+                allowScope: 'automation',
+              },
+              'policy',
+            );
+          } catch {
+            return;
+          }
+        });
+      }
       session.activity =
         this.options.inbox?.approvalRequested(
           structuredClone(session),
@@ -6628,6 +6898,7 @@ export class SessionService {
       return;
     } else if (event.type === 'approval-resolved') {
       this.allowCandidates.get(session)?.delete(event.id);
+      this.options.automations?.settled(session, event.id, 'refused', 'owner');
       session.pendingApprovals = session.pendingApprovals.filter(
         approval => approval.id !== event.id,
       );

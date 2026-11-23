@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   scheduledJobRunSchema,
   scheduledJobSchema,
+  scheduledJobTaskOf,
   type ScheduledJob,
   type ScheduledJobRun,
   type ScheduledJobRunPage,
@@ -20,6 +21,13 @@ const text = (value: SQLOutputValue) => (value === null ? null : String(value));
 const optionalJson = (key: string, value: SQLOutputValue | undefined) =>
   value == null ? {} : { [key]: JSON.parse(String(value)) as unknown };
 
+const storedOptions = (row: Row): Record<string, unknown> => {
+  const { task, ...options } = (
+    row.ritual_options ? JSON.parse(String(row.ritual_options)) : {}
+  ) as { task?: Record<string, unknown> };
+  return { ...options, ...task };
+};
+
 const toJob = (row: Row): ScheduledJob =>
   scheduledJobSchema.parse({
     id: row.id,
@@ -31,9 +39,7 @@ const toJob = (row: Row): ScheduledJob =>
     model: row.model,
     effort: text(row.effort ?? null),
     mode: row.mode,
-    ...(row.ritual_options
-      ? (JSON.parse(String(row.ritual_options)) as object)
-      : {}),
+    ...storedOptions(row),
     schedule: JSON.parse(String(row.schedule)),
     timeZone: row.time_zone,
     active: row.active === 1,
@@ -100,12 +106,25 @@ const jobValues = (job: ScheduledJob) => [
   job.nextRunAt,
   job.updatedAt,
   JSON.stringify({
-    mode: job.mode,
+    task: scheduledJobTaskOf(job),
     browser: job.browser,
     redCi: job.redCi,
-    promptSkill: job.promptSkill,
+    workspace: job.workspace,
+    rules: job.rules,
+    permissions: job.permissions,
+    concurrency: job.concurrency,
+    notice: job.notice,
   }),
 ];
+
+export type StoredApproval = {
+  hash: string;
+  at: string;
+  by: 'owner' | 'profile' | 'policy';
+  epoch: string | null;
+};
+
+const approvalKey = (id: string) => 'automation_approval:' + id;
 
 const CURSOR_PATTERN =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([0-9a-f-]{36})$/;
@@ -192,6 +211,50 @@ export class ScheduledJobStore {
           )
           .run(...jobValues(job), job.id, expectedRevision).changes,
       ) === 1
+    );
+  }
+
+  approval(id: string): StoredApproval | null {
+    const row = this.database
+      .prepare('SELECT value FROM metadata WHERE key = ?')
+      .get(approvalKey(id));
+    return typeof row?.value === 'string'
+      ? (JSON.parse(row.value) as StoredApproval)
+      : null;
+  }
+
+  saveApproval(id: string, approval: StoredApproval | null): void {
+    if (approval)
+      this.database
+        .prepare(
+          'INSERT INTO metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        )
+        .run(approvalKey(id), JSON.stringify(approval));
+    else
+      this.database
+        .prepare('DELETE FROM metadata WHERE key = ?')
+        .run(approvalKey(id));
+  }
+
+  earlierActiveRun(
+    scheduledJobId: string,
+    runId: string,
+    recordedAt: string,
+  ): boolean {
+    return !!this.database
+      .prepare(
+        "SELECT 1 FROM scheduled_job_runs WHERE scheduled_job_id = ? AND id <> ? AND status IN ('starting', 'running') AND (recorded_at < ? OR (recorded_at = ? AND rowid < (SELECT rowid FROM scheduled_job_runs WHERE id = ?))) LIMIT 1",
+      )
+      .get(scheduledJobId, runId, recordedAt, recordedAt, runId);
+  }
+
+  activeRuns(scheduledJobId: string): number {
+    return Number(
+      this.database
+        .prepare(
+          "SELECT count(*) AS total FROM scheduled_job_runs WHERE scheduled_job_id = ? AND status IN ('starting', 'running')",
+        )
+        .get(scheduledJobId)?.total ?? 0,
     );
   }
 
@@ -306,6 +369,11 @@ export class ScheduledJobStore {
           detail: run.detail,
           report: run.report,
           changes: run.changes,
+          mode: run.mode,
+          workspace: run.workspace,
+          approvedHash: run.approvedHash,
+          ruleUses: run.ruleUses,
+          refusals: run.refusals,
         }),
         run.id,
       );

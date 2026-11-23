@@ -7,6 +7,7 @@ import {
   claudeAllowCandidate,
   type AllowCandidate,
 } from './claude-allow-pattern';
+import type { BashLifts } from './claude-bash-rule';
 import type { VerifyMcpTurn } from '../mcp/service';
 import type {
   ClaudePlanHookGroup,
@@ -1623,7 +1624,13 @@ export function startClaude(options: {
   readDirectories?: readonly string[];
   approvals?: boolean;
   assertFullAccess?: () => void;
-  permissionRules?: { allows: (candidate: AllowCandidate) => boolean };
+  permissionRules?: {
+    allows: (candidate: AllowCandidate) => boolean;
+    lifts?: () => BashLifts;
+    shell?: boolean;
+    askPatterns?: string[];
+    unanswered?: (tool: string, input: Record<string, unknown>) => string;
+  };
   mcpTurn?: { verify: VerifyMcpTurn; dataDirectory: string };
   readonlyMcpGrant?: ReadonlyMcpApproval;
   planHooks?: () => Promise<{ groups: ClaudePlanHookGroup[]; held: string[] }>;
@@ -1804,6 +1811,11 @@ export function startClaude(options: {
         ? ''
         : [
             ...permission.tools,
+            ...(options.permissionRules?.shell &&
+            !readOnly &&
+            !(permission.tools as readonly string[]).includes('Bash')
+              ? ['Bash']
+              : []),
             ...(presentsPlan ? [EXIT_PLAN_TOOL] : []),
             ...(canAskQuestion ? [QUESTION_TOOL] : []),
             ...(webFetch ? ['WebFetch'] : []),
@@ -1814,6 +1826,7 @@ export function startClaude(options: {
               ...new Set([
                 ...(gate?.askRules ?? []),
                 ...(webFetch ? ['WebFetch'] : []),
+                ...(options.permissionRules?.askPatterns ?? []),
               ]),
             ]
           : [];
@@ -2252,6 +2265,7 @@ export function startClaude(options: {
                   ask.input,
                   servers,
                   request.blocked_path,
+                  options.permissionRules?.lifts?.(),
                 )
             : undefined;
         const eligibility = recheckRule?.();
@@ -2276,6 +2290,10 @@ export function startClaude(options: {
             answerApproval(ask.requestId, {
               behavior: 'deny',
               message:
+                options.permissionRules?.unanswered?.(
+                  String(request.tool_name),
+                  ask.input,
+                ) ??
                 'Nobody answered this permission request in time, so it was denied.',
             });
           } catch {
@@ -2290,7 +2308,8 @@ export function startClaude(options: {
               ? { ...ask.approval, allowRuleReason: eligibility.reason }
               : ask.approval,
           subject,
-          ...(candidate ? { candidate, recheckRule } : {}),
+          ...(candidate ? { candidate } : {}),
+          ...(recheckRule ? { recheckRule } : {}),
         });
       };
       const publish = () => {
