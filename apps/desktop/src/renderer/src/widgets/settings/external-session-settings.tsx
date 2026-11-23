@@ -289,10 +289,6 @@ export function ExternalSessionSettings({
                 </Button>
               </SettingsRow>
             ))}
-            <SettingsRow
-              title="External coordinator delivery unavailable"
-              description="External messages can wait for an operator turn or request an Inbox decision."
-            />
           </>
         )}
       </SettingsSection>

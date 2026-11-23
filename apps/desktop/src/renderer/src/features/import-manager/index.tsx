@@ -82,17 +82,27 @@ function Result({
           description={outcome.reason ?? 'This item could not be imported.'}
         />
       ))}
-      {result.notTransferred.length > 0 && (
-        <div aria-label="Not transferred">
-          {result.notTransferred.map((item, index) => (
-            <ListRow
-              key={(item.key ?? 'note') + ':' + index}
-              density="two-line"
-              title={item.title}
-              description={item.reason}
-            />
-          ))}
-        </div>
+      {result.notTransferred
+        .filter(item => item.key)
+        .map(item => (
+          <ListRow
+            key={item.key}
+            density="two-line"
+            title={item.title}
+            description={item.reason}
+          />
+        ))}
+      {result.notTransferred.some(item => !item.key) && (
+        <StatusMessage>
+          <span className="block font-medium">Not transferred</span>
+          {result.notTransferred
+            .filter(item => !item.key)
+            .map(item => (
+              <span key={item.reason} className="block">
+                {item.reason}
+              </span>
+            ))}
+        </StatusMessage>
       )}
     </div>
   );
