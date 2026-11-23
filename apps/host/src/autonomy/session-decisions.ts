@@ -9,7 +9,7 @@ import {
   DESTRUCTIVE_CALL_REASON,
 } from '../providers/claude-bash-rule';
 import type { LoopbackRequest } from './loopback';
-import type { AutonomyDecision } from './service';
+import { decisionId, type AutonomyDecision } from './service';
 
 export type PendingDecision = AutonomyDecision & {
   request: LoopbackRequest;
@@ -74,7 +74,38 @@ export function sessionDecisions(
             input: { ...input, decision: 'accept' },
           },
         });
+      if (delegation.status === 'plan-ready')
+        decisions.push({
+          category: 'plan-approval',
+          key: `worker-plan/${sessionId}/${runId}/${delegation.id}/${delegation.planRound}`,
+          summary: `Plan of worker "${delegation.title}" for ${title}`,
+          subject,
+          request: {
+            method: 'decide-worker-plan',
+            input: { ...input, decision: 'accept' },
+          },
+        });
     }
+  }
+  const plan = session.plan;
+  if (plan?.status === 'plan-ready' && session.role !== 'worker') {
+    const key = `plan/${sessionId}/${plan.id}/${plan.round}`;
+    decisions.push({
+      category: 'plan-approval',
+      key,
+      summary: `Plan of ${title}`,
+      subject,
+      request: {
+        method: 'decide-session-plan',
+        input: {
+          sessionId,
+          planId: plan.id,
+          decisionId: decisionId(key),
+          decision: 'accept',
+          via: 'desktop',
+        },
+      },
+    });
   }
   const parent = session.parentRequest;
   if (parent)
