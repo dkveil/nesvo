@@ -60,6 +60,33 @@ export function sessionDecisions(
           },
         },
       });
+    for (const delegation of session.delegations) {
+      if (delegation.runId !== runId) continue;
+      const input = { sessionId, runId, delegationId: delegation.id };
+      if (delegation.status === 'pending')
+        decisions.push({
+          category: 'worker-proposal',
+          key: `delegation/${sessionId}/${runId}/${delegation.id}`,
+          summary: `Worker "${delegation.title}" proposed by ${title} (${delegation.provider}, ${delegation.mode})`,
+          subject,
+          request: {
+            method: 'decide-delegation',
+            input: { ...input, decision: 'accept' },
+          },
+        });
+    }
   }
+  const parent = session.parentRequest;
+  if (parent)
+    decisions.push({
+      category: 'worker-proposal',
+      key: `parent/${sessionId}/${parent.id}`,
+      summary: `${parent.parentTitle} asks to coordinate ${title}`,
+      subject,
+      request: {
+        method: 'decide-session-parent',
+        input: { sessionId, requestId: parent.id, decision: 'accept' },
+      },
+    });
   return decisions;
 }
