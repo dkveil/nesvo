@@ -86,6 +86,8 @@
 !docs/mobile.md
 !docs/brand.md
 !docs/web.md
+!docs/autonomy.md
+!docs/autonomy-decisions.md
 !.github/
 !.github/workflows/
 !.github/workflows/ci.yml

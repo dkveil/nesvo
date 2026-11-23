@@ -98,6 +98,8 @@
 !/docs/web.md
 !/docs/configuration-coverage.md
 !/docs/agent-configuration.md
+!/docs/autonomy.md
+!/docs/autonomy-decisions.md
 !/.github/
 /.github/*
 !/.github/dependabot.yml
