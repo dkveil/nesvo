@@ -41,7 +41,8 @@ export function permissionProject(directory: string): string {
 }
 
 const eligibleSession = (session: Session, workflowStart: boolean) =>
-  !session.parentId &&
+  (!session.parentId ||
+    (workflowStart && !!session.workflowRunId && !session.workflowStepId)) &&
   session.role !== 'worker' &&
   (!session.workflowRunId || (workflowStart && !session.workflowStepId)) &&
   !session.scheduledJobId &&
