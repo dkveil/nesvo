@@ -31,6 +31,14 @@ Run `bun run brand:assets` after changing a source SVG. The script rasterizes th
 
 The output is deterministic: running the script twice produces identical files. Commit the regenerated files together with the source change.
 
+## Desktop packages
+
+The packaged name is `Nesvo` and the application ID is `app.nesvo.desktop`. Windows uses that ID for the main process, window taskbar entry, toast sender and NSIS shortcuts. The notification test and session alerts include the Nesvo mark. The stock Windows development executable has its own product identity and desktop notifications require a packaged build.
+
+The Windows installer defaults to `%LOCALAPPDATA%\Programs\Nesvo`. When its registered per-user installation is at the previous default `%LOCALAPPDATA%\Programs\@nesvodesktop`, the installer targets the new default and lets NSIS run the previous uninstaller in update mode. NSIS recreates the shortcuts, and the installer registers the `nesvo:` handler with the new executable and icon. Custom install paths and the Nesvo user profile retain their existing locations.
+
+On macOS, the app bundle uses `CFBundleName`, `CFBundleDisplayName` and `CFBundleExecutable` values of `Nesvo`, with `CFBundleIdentifier` set to `app.nesvo.desktop` and the icon from `build/icon.icns`. The packager names its helper executables and display names after Nesvo. The after-pack hook sets the matching helper `CFBundleName` values before signing. Dock, Activity Monitor and the notification sender need runtime verification on a Mac with a signed build.
+
 ## Mobile splash
 
 The mobile client does not configure a native splash image. Expo SDK 58 configures it through the `expo-splash-screen` config plugin, which is not a dependency yet. Until it is added, Android 12 and later show the adaptive launcher icon on the system splash.
