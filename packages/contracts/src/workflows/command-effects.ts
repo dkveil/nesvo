@@ -137,6 +137,8 @@ const GIT_VALUE_OPTIONS = [
 ];
 const GH_API_METHOD = /^(?:-X|--method)(?:=(.*))?$/;
 const GH_API_BODY = /^(?:-f|-F|--field|--raw-field|--input)(?:=|$)/;
+const EXECUTING_OPTION =
+  /^(?:-O|--open-files-in-pager|--ext-diff|--textconv|--output|--exec|--upload-pack)(?:=|$)/;
 const SEVERITY: readonly CommandEffect[] = ['read', 'local', 'remote'];
 
 export const commandName = (word: string) =>
@@ -191,7 +193,11 @@ export function classifyCommand(argv: readonly string[]): CommandClass {
   if (!table) return 'unclassified';
   const args = subcommandArgs(name, argv);
   if (name === 'gh' && args[0] === 'api') return ghApiEffect(args.slice(1));
-  return longestMatch(table, args)?.effect ?? 'unclassified';
+  const effect = longestMatch(table, args)?.effect ?? 'unclassified';
+  return effect === 'read' &&
+    args.some(argument => EXECUTING_OPTION.test(argument))
+    ? 'local'
+    : effect;
 }
 
 export function classifyCommandPrefix(prefix: readonly string[]): CommandClass {

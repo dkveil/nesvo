@@ -18368,6 +18368,96 @@ test(
     assert.equal(nextStep.state, 'done');
     assert.deepEqual(await sessions(empty), []);
 
+    await step(
+      'emit',
+      'command',
+      '',
+      cmd(`echo '{"stage":"ready"}'`, 'echo {"stage":"ready"}'),
+    );
+    await step(
+      'mixed-stages',
+      'fan-out',
+      [
+        'timeout: 1m',
+        `session: ${JSON.stringify({ workflow: 'worker-gates', provider: '{{ item.provider }}', model: '{{ item.model }}', mode: '{{ item.mode }}', title: '{{ item.id }} {{ steps.emit.outputs.stage }}' })}`,
+        'items: { kind: file, path: mixed-stages.md }',
+        `policy: ${policy(1)}`,
+      ].join('\n'),
+      'fixture:context',
+    );
+    await step(
+      'prompt-only',
+      'session',
+      `session: ${JSON.stringify({ provider: 'Claude Code', model: 'haiku', mode: 'read-only', title: 'Prompt only' })}`,
+      'fixture:context',
+    );
+    await workflow(
+      'mixed',
+      ['emit', 'mixed-stages', 'prompt-only'],
+      'child_limits: { models: [haiku], modes: [read-only, accept-edits] }',
+    );
+    await write(
+      'mixed-stages.md',
+      [
+        '| id | provider | model | mode |',
+        '| --- | --- | --- | --- |',
+        '| plan | Claude Code | haiku | read-only |',
+        '| outside | Claude Code | sonnet | read-only |',
+        '| wrong-mode | Codex | haiku | accept-edits |',
+        '| unknown | Gemini | haiku | read-only |',
+        '',
+      ].join('\n'),
+    );
+    await write('mixed.md', '---\nworkflow: mixed\n---\nRun the workflow.\n');
+    await setResources(8192, 100);
+    const mixedCatalog = await host.request('list-workflow-definitions', {
+      directory: project,
+    });
+    assert.deepEqual(
+      mixedCatalog.catalog.issues
+        .filter(issue => issue.message.startsWith('Review: '))
+        .map(issue => issue.message),
+      [
+        'Review: Step "mixed-stages" takes the child provider from a template; without child_limits.providers any provider valid on this computer is accepted.',
+        'Review: Step "mixed-stages" takes the child mode from a template; child_limits.modes allows read-only, accept-edits.',
+      ],
+    );
+    const mixed = await wait(
+      await start('mixed'),
+      current => current.run.status === 'passed' && current,
+    );
+    const [emitted, staged, prompted] = mixed.steps;
+    assert.deepEqual(emitted.result.outputs, { stage: 'ready' });
+    assert.equal(staged.result.outputs.passed, '1');
+    const [planned, outside, wrongMode, unknown] = staged.result.items;
+    assert.equal(planned.title, 'plan ready');
+    assert.equal(planned.report.status, 'passed');
+    assert.equal(
+      outside.report.summary,
+      'The child session model "sonnet" is outside child_limits.models of workflow "mixed". Add it to child_limits.models in that workflow to allow it.',
+    );
+    assert.match(
+      wrongMode.report.summary,
+      /^Invalid child session mode "accept-edits" after template expansion: Choose a permission mode supported by the provider\. Change session\.mode or the value it expands from\.$/,
+    );
+    assert.match(
+      unknown.report.summary,
+      /^Invalid child session provider "Gemini" after template expansion: /,
+    );
+    for (const refused of [outside, wrongMode, unknown])
+      assert.equal(refused.sessionId, null);
+    assert.equal(prompted.result.outputs.summary, 'Fixture context reply.');
+    const promptRun = await detail(
+      (
+        await host.request('list-sessions')
+      ).sessions.find(
+        session => session.id === prompted.result.items[0].sessionId,
+      ).workflowRunId,
+    );
+    assert.equal(promptRun.run.workflow.name, 'prompt-session');
+    assert.equal(promptRun.run.status, 'passed');
+    await setResources(0, 100);
+
     const batch = await start('batch');
     await wait(batch, current =>
       items(current)[0]?.reason?.includes('free RAM below'),
@@ -21978,6 +22068,24 @@ test(
           ).allowed,
           false,
         );
+        const reading = commandRules(
+          ['gh api -X GET', 'git grep', 'gh pr view'],
+          'inspect',
+        );
+        assert.equal(
+          reading.decide('gh api -X GET repos/owner/repo').allowed,
+          true,
+        );
+        for (const line of [
+          'gh api -X GET repos/owner/repo -X DELETE',
+          'git grep -O needle',
+          'cmd /c "gh pr view 7"',
+          'powershell -Command "gh pr view 7"',
+        ]) {
+          const verdict = reading.decide(line);
+          assert.equal(verdict.allowed, false, line);
+          assert.ok(verdict.reason.includes('commands in'), line);
+        }
       },
     );
 

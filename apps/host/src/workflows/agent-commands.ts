@@ -1,4 +1,11 @@
-import { commandName, commandPrefixWords } from '@nesvo/contracts';
+import {
+  classifyCommand,
+  classifyCommandPrefix,
+  commandClassLabels,
+  commandName,
+  commandPrefixWords,
+  type CommandClass,
+} from '@nesvo/contracts';
 
 export type CommandVerdict =
   | { allowed: true; prefix: string }
@@ -8,16 +15,15 @@ export type CommandRules = { decide: (line: string) => CommandVerdict };
 
 const OPERATORS = new Set([';', '&', '|', '<', '>', '(', ')', '{', '}']);
 const EXPANSIONS = new Set(['$', '`', '*', '?', '[', ']', '!']);
-const SHELL_WRAPPERS = new Set([
-  'bash',
-  'sh',
-  'zsh',
-  'dash',
-  'cmd',
-  'powershell',
-  'pwsh',
-]);
-const SCRIPT_FLAGS = new Set(['-c', '-lc', '-command', '/c']);
+const POSIX_WRAPPERS = new Set(['bash', 'sh', 'zsh', 'dash']);
+const SCRIPT_FLAGS = new Set(['-c', '-lc']);
+const EFFECT_RANK: Record<CommandClass, number> = {
+  read: 0,
+  unclassified: 1,
+  local: 2,
+  remote: 3,
+  shell: 4,
+};
 
 export function parseSimpleCommand(line: string): string[] | null {
   const words: string[] = [];
@@ -77,13 +83,13 @@ const startsWith = (argv: readonly string[], prefix: readonly string[]) =>
 
 const wrappedScript = (argv: readonly string[]) =>
   argv.length === 3 &&
-  SHELL_WRAPPERS.has(
+  POSIX_WRAPPERS.has(
     argv[0]!
       .replace(/^.*[\\/]/, '')
       .toLowerCase()
       .replace(/\.exe$/, ''),
   ) &&
-  SCRIPT_FLAGS.has(argv[1]!.toLowerCase())
+  SCRIPT_FLAGS.has(argv[1]!)
     ? argv[2]!
     : null;
 
@@ -95,8 +101,14 @@ export function commandRules(
     prefix,
     words: commandPrefixWords(prefix),
   }));
-  const match = (argv: readonly string[]) =>
-    approved.find(entry => startsWith(argv, entry.words))?.prefix;
+  const candidates = (argv: readonly string[]) =>
+    approved.filter(entry => startsWith(argv, entry.words));
+  const match = (argv: readonly string[]) => {
+    const effect = EFFECT_RANK[classifyCommand(argv)];
+    return candidates(argv).find(
+      entry => effect <= EFFECT_RANK[classifyCommandPrefix(entry.words)],
+    )?.prefix;
+  };
   const listed = prefixes.map(prefix => `"${prefix}"`).join(', ');
   return {
     decide: line => {
@@ -111,6 +123,12 @@ export function commandRules(
         return {
           allowed: false,
           reason: `Step "${step}" runs single commands that start with an approved prefix. This call uses shell operators, redirection, expansion or a subshell. Add a prefix that names the shell, such as "bash -c", to commands in the step file to allow it. Approved prefixes: ${listed}.`,
+        };
+      const stronger = candidates(inner ?? argv)[0];
+      if (stronger)
+        return {
+          allowed: false,
+          reason: `This call ${commandClassLabels[classifyCommand(inner ?? argv)]}, which is more than the prefix "${stronger.prefix}" in step "${step}" was reviewed for. Add a prefix to commands in the step file that names this form to allow it. Approved prefixes: ${listed}.`,
         };
       return {
         allowed: false,
