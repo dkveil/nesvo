@@ -16,6 +16,7 @@ export class AutonomyResolver {
   private readonly seen = new Set<string>();
   private readonly asked = new Map<string, string>();
   private chain: Promise<void> = Promise.resolve();
+  private started = false;
   private readonly timer: NodeJS.Timeout;
 
   constructor(
@@ -27,11 +28,16 @@ export class AutonomyResolver {
     service.onBeforeChange(() => this.prime());
     this.timer = setInterval(() => this.sweep(), sweepIntervalMs);
     this.timer.unref();
-    if (service.active()) this.prime();
+  }
+
+  start() {
+    if (this.started) return;
+    this.started = true;
+    if (this.service.active()) this.prime();
   }
 
   observeSession(session: Session) {
-    if (!this.service.active()) return;
+    if (!this.started || !this.service.active()) return;
     this.consider(
       `session/${session.id}`,
       this.safely(() => this.sources.session(session)),
@@ -40,7 +46,7 @@ export class AutonomyResolver {
 
   observe(scan: string) {
     const source = this.sources.scans[scan];
-    if (!source || !this.service.active()) return;
+    if (!source || !this.started || !this.service.active()) return;
     this.consider(scan, this.safely(source));
   }
 
@@ -87,6 +93,7 @@ export class AutonomyResolver {
   }
 
   private prime() {
+    if (!this.started) return;
     for (const [group, decisions] of this.everything())
       for (const { key } of decisions) {
         this.seen.add(key);

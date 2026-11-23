@@ -256,6 +256,7 @@ export function installAutonomy(ports: Ports) {
         }) === 'allow'
       );
     },
+    start: () => resolver.start(),
     close: () => resolver.close(),
   };
 }
