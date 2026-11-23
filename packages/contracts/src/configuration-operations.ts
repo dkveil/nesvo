@@ -15,6 +15,7 @@ import {
 } from './tracked-repositories';
 import { providerUsageGateInputSchema } from './usage-gates';
 import { worktreeProviderInputSchema } from './worktree-providers';
+import { gateRulesInputSchema } from './workflows/gate-rules';
 import {
   deleteWorktreeRecipeSchema,
   saveWorktreeRecipeSchema,
@@ -30,6 +31,7 @@ export const configurationOperationKeys = [
   'tracked-repositories',
   'code-review',
   'claude-allow-rules',
+  'gate-autonomy',
 ] as const;
 export const configurationOperationKeySchema = z.enum(
   configurationOperationKeys,
@@ -109,6 +111,10 @@ export const configurationOperationSchema = z.discriminatedUnion('key', [
         convention: deleteReviewConventionSchema,
       }),
     ]),
+  }),
+  z.strictObject({
+    key: z.literal('gate-autonomy'),
+    input: gateRulesInputSchema,
   }),
   z.strictObject({
     key: z.literal('claude-allow-rules'),

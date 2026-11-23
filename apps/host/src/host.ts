@@ -1686,7 +1686,8 @@ export const serveHost = ({
               undo: 'Undo is a new action here: save the previous policy or remove the new one.',
               read: signal => usageGates.settings({ action: 'read' }, signal),
               run: (input, signal) => usageGates.settings(input, signal),
-              risk: () => 'review',
+              risk: input =>
+                input.action === 'check' ? 'review' : 'authority',
             },
             'integration-grants': {
               label: 'Read-only integration grants',
@@ -1757,6 +1758,19 @@ export const serveHost = ({
                       ? codeReviews.saveConvention(input.convention)
                       : codeReviews.deleteConvention(input.convention),
               risk: () => 'review',
+            },
+            'gate-autonomy': {
+              label: 'Gate autonomy, trust and decision memory',
+              reads: ['read', 'autonomy-read', 'trust-read'],
+              undo: 'Undo is a new action here: set the previous level or setting again.',
+              read: () => gateRuleService.execute({ action: 'read' }),
+              run: input => gateRuleService.execute(input),
+              risk: input =>
+                input.action === 'autonomy-set' ||
+                input.action === 'autonomy-override' ||
+                input.action === 'trust-save'
+                  ? 'authority'
+                  : 'review',
             },
             'claude-allow-rules': {
               label: 'Claude allow rules',
