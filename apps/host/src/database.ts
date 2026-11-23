@@ -17,6 +17,7 @@ import { installGateRuleTables } from './workflows/gate-rule-store';
 import { installLessonTables } from './lessons/store';
 import { installConfigurationTables } from './workflows/assistant-change-store';
 import { installSetupProfile } from './setup-profile-service';
+import { installConfigurationDecisionTables } from './configuration-decision-store';
 
 const DATABASE_VERSION = 43;
 class NewerDatabaseError extends Error {}
@@ -433,6 +434,7 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
                   OR json_extract(document, '$.workflowStepId') IS NOT NULL)
             )`);
       installConfigurationTables(database);
+      installConfigurationDecisionTables(database);
       installSetupProfile(database);
       database.exec(
         'CREATE TABLE IF NOT EXISTS mcp_repository_trust (provider TEXT NOT NULL, repository TEXT NOT NULL, fingerprint TEXT NOT NULL, definitions TEXT NOT NULL CHECK (json_valid(definitions)), trusted INTEGER NOT NULL CHECK (trusted IN (0, 1)), PRIMARY KEY (provider, repository))',

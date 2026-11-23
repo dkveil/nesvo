@@ -3,19 +3,28 @@ import {
   configurationFileAreaSchema,
   configurationFrameLimit,
   configurationLimits,
+  configurationOperatorRequestSchema,
   configurationRequestSchema,
   configurationRevision,
   externalInboxLimits,
   type ConfigurationArea,
   type ConfigurationAuthoritySubject,
+  type ConfigurationDecisionAnswer,
+  type ConfigurationDecisionReceipt,
   type ConfigurationDevice,
   type ConfigurationEnroll,
   type ConfigurationError,
+  type ConfigurationGrant,
+  type ConfigurationGrantArea,
+  type ConfigurationHistoryInput,
   type ConfigurationListInput,
+  type ConfigurationOperatorCommand,
+  type ConfigurationPendingDecision,
   type ConfigurationResult,
   type ConfigurationTarget,
 } from '@nesvo/contracts';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { configurationEndpoint } from './external-inbox-endpoint';
@@ -28,6 +37,11 @@ import {
   type ConfigurationPrincipal,
   type ConfigurationVerb,
 } from './workflows/configuration-changes';
+import {
+  grantMessage,
+  requiredGrant,
+  resolveConfigurationDecision,
+} from './configuration-decision';
 
 const maxDeviceRequests = 60;
 const maxDeviceMutations = 12;
@@ -39,6 +53,14 @@ type TargetCatalog = (
   project: string | undefined,
   signal: AbortSignal,
 ) => Promise<ConfigurationTarget[]>;
+
+export type ConfigurationPendingDecisions = {
+  list: () => ConfigurationPendingDecision[];
+  answer: (
+    answer: ConfigurationDecisionAnswer,
+    device: ConfigurationDevice,
+  ) => Promise<{ subject: string; answer: string }>;
+};
 
 function fromRow(row: Record<string, unknown>): ConfigurationDevice {
   return configurationDeviceSchema.parse({
@@ -54,17 +76,32 @@ function scopeFor(target: ConfigurationTarget): string | undefined {
 }
 
 function hasGrant(
-  device: ConfigurationDevice,
+  device: Pick<ConfigurationDevice, 'grants'>,
   verb: ConfigurationVerb,
-  area: ConfigurationArea,
+  area: ConfigurationGrantArea,
   project?: string,
 ) {
   return device.grants.some(
     grant =>
-      grant.area === area &&
       grant.verbs.includes(verb) &&
-      (project === undefined ? grant.global : grant.projects.includes(project)),
+      ((grant.area === 'all' && grant.global) ||
+        (grant.area === area &&
+          (project === undefined
+            ? grant.global
+            : grant.projects.includes(project)))),
   );
+}
+
+function grantRisk(grants: readonly ConfigurationGrant[]) {
+  return grants.some(
+    grant =>
+      grant.direct ||
+      grant.area === 'all' ||
+      grant.area === 'decisions' ||
+      grant.area === 'authority',
+  )
+    ? ('authority' as const)
+    : ('review' as const);
 }
 
 export function configurationFailure(error: unknown): ConfigurationError {
@@ -86,6 +123,7 @@ export function configurationFailure(error: unknown): ConfigurationError {
 export class ConfigurationDevices {
   private readonly activity = new Map<string, Activity>();
   private hostActivity: Activity = { expires: 0, reads: 0, mutations: 0 };
+  private operatorToken: Buffer | null = null;
 
   constructor(
     private readonly database: DatabaseSync,
@@ -99,6 +137,8 @@ export class ConfigurationDevices {
       signal: AbortSignal,
     ) => Promise<string>,
     private readonly authoritySubjects: readonly ConfigurationAuthoritySubject[],
+    private readonly decisions?: ConfigurationPendingDecisions,
+    private readonly operatorTokenPath?: string,
   ) {}
 
   list() {
@@ -113,19 +153,52 @@ export class ConfigurationDevices {
       .map(fromRow);
   }
 
-  async enroll(input: ConfigurationEnroll, signal: AbortSignal) {
-    if (configurationText(input.name) !== input.name)
+  private device(id: string) {
+    const row = this.database
+      .prepare(
+        `
+      SELECT id, name, created_at AS createdAt, grants FROM configuration_devices WHERE id = ?
+    `,
+      )
+      .get(id);
+    return row ? fromRow(row) : null;
+  }
+
+  private async checkedGrants(
+    grants: ConfigurationEnroll['grants'],
+    confirmed: boolean,
+    signal: AbortSignal,
+  ) {
+    const risk = grantRisk(grants);
+    if (
+      risk === 'authority' &&
+      !confirmed &&
+      resolveConfigurationDecision({
+        category: 'device-grant',
+        scope: { area: 'all', grants: null },
+        risk,
+      }) === 'ask'
+    )
       throw new ConfigurationRefusal(
-        'invalid-request',
-        'Choose a device name without credential-like text.',
+        'review-required',
+        'Confirm what this device will be able to do. Grants with direct apply, decisions or all areas need an explicit confirmation.',
       );
-    const grants = [];
-    for (const grant of input.grants) {
+    const checked = [];
+    for (const grant of grants) {
       const projects = [];
-      if (!this.supported.includes(grant.area))
+      if (
+        grant.area !== 'all' &&
+        grant.area !== 'decisions' &&
+        !this.supported.includes(grant.area)
+      )
         throw new ConfigurationRefusal(
           'unsupported',
           'This computer does not support the requested area.',
+        );
+      if (grant.area === 'decisions' && !this.decisions)
+        throw new ConfigurationRefusal(
+          'unsupported',
+          'This computer does not offer pending decisions to devices.',
         );
       for (const project of grant.projects) {
         if (
@@ -138,12 +211,26 @@ export class ConfigurationDevices {
           );
         projects.push(await this.resolveProject(project, signal));
       }
-      grants.push({
+      checked.push({
         ...grant,
         projects: [...new Set(projects)],
         verbs: [...new Set(grant.verbs)],
       });
     }
+    return checked;
+  }
+
+  async enroll(input: ConfigurationEnroll, signal: AbortSignal) {
+    if (configurationText(input.name) !== input.name)
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        'Choose a device name without credential-like text.',
+      );
+    const grants = await this.checkedGrants(
+      input.grants,
+      input.confirmed,
+      signal,
+    );
     if (this.list().length >= externalInboxLimits.devices)
       throw new ConfigurationRefusal(
         'pending-limit',
@@ -172,6 +259,30 @@ export class ConfigurationDevices {
     return { device, token };
   }
 
+  async setGrants(
+    input: {
+      deviceId: string;
+      grants: ConfigurationEnroll['grants'];
+      confirmed: boolean;
+    },
+    signal: AbortSignal,
+  ) {
+    if (!this.device(input.deviceId))
+      throw new ConfigurationRefusal(
+        'unavailable',
+        'The configuration device is unavailable.',
+      );
+    const grants = await this.checkedGrants(
+      input.grants,
+      input.confirmed,
+      signal,
+    );
+    this.database
+      .prepare('UPDATE configuration_devices SET grants = ? WHERE id = ?')
+      .run(JSON.stringify(grants), input.deviceId);
+    return this.list();
+  }
+
   revoke(id: string) {
     this.database
       .prepare('DELETE FROM configuration_devices WHERE id = ?')
@@ -181,23 +292,26 @@ export class ConfigurationDevices {
   }
 
   canPropose(id: string, target: ConfigurationTarget) {
-    const row = this.database
-      .prepare(
-        `
-      SELECT id, name, created_at AS createdAt, grants FROM configuration_devices WHERE id = ?
-    `,
-      )
-      .get(id);
+    const device = this.device(id);
     return (
-      !!row && hasGrant(fromRow(row), 'propose', target.area, scopeFor(target))
+      !!device && hasGrant(device, 'propose', target.area, scopeFor(target))
     );
   }
 
   async execute(
     raw: unknown,
     signal: AbortSignal,
+    local = false,
   ): Promise<ConfigurationResult> {
     try {
+      if (
+        local &&
+        raw &&
+        typeof raw === 'object' &&
+        Object.hasOwn(raw, 'operator') &&
+        !Object.hasOwn(raw, 'token')
+      )
+        return await this.operator(raw, signal);
       const parsed = configurationRequestSchema.safeParse(raw);
       if (!parsed.success)
         throw new ConfigurationRefusal(
@@ -221,10 +335,14 @@ export class ConfigurationDevices {
       const device = lookup();
       const authorize = (
         verb: ConfigurationVerb,
-        area: ConfigurationArea,
+        area: ConfigurationGrantArea,
         project?: string,
       ) => {
-        if (!this.supported.includes(area))
+        if (
+          area !== 'decisions' &&
+          area !== 'all' &&
+          !this.supported.includes(area)
+        )
           throw new ConfigurationRefusal(
             'unsupported',
             'This computer does not support the requested area.',
@@ -232,17 +350,32 @@ export class ConfigurationDevices {
         if (!hasGrant(lookup(), verb, area, project))
           throw new ConfigurationRefusal(
             'unauthorized',
-            'The device does not have this configuration grant.',
+            `The device needs a ${verb} grant for the ${area} area. The owner can grant it in Settings › Devices or with nesvo config device grant on that computer.`,
           );
       };
       const principal: ConfigurationPrincipal = {
         source: { kind: 'device', deviceId: device.id, name: device.name },
         authorize: (verb, target) =>
           authorize(verb, target.area, scopeFor(target)),
+        resolve: (target, risk) =>
+          resolveConfigurationDecision({
+            category: 'configuration-change',
+            scope: {
+              area: target.area,
+              project: scopeFor(target),
+              grants: lookup().grants,
+            },
+            risk,
+          }),
+        hint: (target, risk) =>
+          requiredGrant('configuration-change', target.area, risk),
       };
       this.limit(
         device.id,
-        command.operation === 'propose' || command.operation === 'apply',
+        command.operation === 'propose' ||
+          command.operation === 'apply' ||
+          command.operation === 'undo' ||
+          command.operation === 'decide',
       );
       switch (command.operation) {
         case 'capabilities':
@@ -256,10 +389,22 @@ export class ConfigurationDevices {
               directApply: this.directTargets.filter(target =>
                 hasGrant(device, 'apply', target.area, scopeFor(target)),
               ),
+              directAreas: device.grants.some(
+                grant => grant.area === 'all' && grant.direct && grant.global,
+              )
+                ? ['all']
+                : device.grants
+                    .filter(
+                      grant => grant.direct && grant.verbs.includes('apply'),
+                    )
+                    .map(grant => grant.area),
+              decisions:
+                !!this.decisions && hasGrant(device, 'apply', 'decisions'),
+              areas: [...this.supported],
               nameOnlyGroupRename: hasGrant(device, 'apply', 'session-groups'),
               authoritySubjects:
                 this.supported.includes('authority') &&
-                device.grants.some(grant => grant.area === 'authority')
+                hasGrant(device, 'read', 'authority')
                   ? [...this.authoritySubjects]
                   : [],
             },
@@ -294,18 +439,191 @@ export class ConfigurationDevices {
             kind: 'receipt',
             receipt: this.changes.status(principal, command.id),
           };
+        case 'history':
+          return {
+            ok: true,
+            kind: 'history',
+            page: this.history(device, command.input),
+          };
+        case 'undo':
+          return {
+            ok: true,
+            kind: 'receipt',
+            receipt: await this.changes.undo(
+              { ...command.input, confirmAuthority: false },
+              principal,
+            ),
+          };
+        case 'decisions':
+          authorize('read', 'decisions');
+          return {
+            ok: true,
+            kind: 'decisions',
+            decisions: this.requireDecisions().list().slice(0, 100),
+          };
+        case 'decide':
+          return {
+            ok: true,
+            kind: 'decision',
+            receipt: await this.decide(lookup, command.answer),
+          };
       }
     } catch (error) {
       return configurationFailure(error);
     }
   }
 
-  listen() {
-    return listenForDeviceRequests(
+  private requireDecisions() {
+    if (!this.decisions)
+      throw new ConfigurationRefusal(
+        'unsupported',
+        'This computer does not offer pending decisions to devices.',
+      );
+    return this.decisions;
+  }
+
+  private history(
+    device: ConfigurationDevice,
+    input: ConfigurationHistoryInput,
+  ) {
+    if (input.area && !hasGrant(device, 'read', input.area))
+      throw new ConfigurationRefusal(
+        'unauthorized',
+        `The device needs a read grant for the ${input.area} area.`,
+      );
+    const page = this.changes.list(input);
+    return {
+      ...page,
+      changes: page.changes.filter(change =>
+        hasGrant(device, 'read', change.target.area, scopeFor(change.target)),
+      ),
+    };
+  }
+
+  private async decide(
+    lookup: () => ConfigurationDevice,
+    answer: ConfigurationDecisionAnswer,
+  ): Promise<ConfigurationDecisionReceipt> {
+    const decisions = this.requireDecisions();
+    const device = lookup();
+    const fingerprint = configurationHash(JSON.stringify(answer));
+    const prior = this.database
+      .prepare(
+        'SELECT fingerprint, receipt FROM configuration_device_decisions WHERE device_id = ? AND action_id = ?',
+      )
+      .get(device.id, answer.actionId);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint)
+        throw new ConfigurationRefusal(
+          'conflict',
+          'This action ID belongs to a different decision.',
+        );
+      return JSON.parse(String(prior.receipt)) as ConfigurationDecisionReceipt;
+    }
+    if (
+      resolveConfigurationDecision({
+        category: 'pending-decision',
+        scope: { area: 'decisions', grants: device.grants },
+        risk: 'review',
+      }) !== 'allow'
+    )
+      throw new ConfigurationRefusal(
+        'unauthorized',
+        grantMessage(requiredGrant('pending-decision', 'decisions', 'review'))
+          .replace('Saved as a preview for the owner. ', '')
+          .replace('this change', 'this decision'),
+      );
+    const result = await decisions.answer(answer, lookup());
+    const receipt: ConfigurationDecisionReceipt = {
+      actionId: answer.actionId,
+      kind: answer.kind,
+      subject: result.subject.slice(0, 300),
+      answer: result.answer.slice(0, 400),
+      deviceId: device.id,
+      deviceName: device.name,
+      decidedAt: new Date().toISOString(),
+    };
+    this.database
+      .prepare(
+        'INSERT INTO configuration_device_decisions (device_id, action_id, fingerprint, receipt) VALUES (?, ?, ?, ?)',
+      )
+      .run(device.id, answer.actionId, fingerprint, JSON.stringify(receipt));
+    return receipt;
+  }
+
+  private async operator(
+    raw: unknown,
+    signal: AbortSignal,
+  ): Promise<ConfigurationResult> {
+    const parsed = configurationOperatorRequestSchema.safeParse(raw);
+    if (!parsed.success)
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        'The operator request is invalid.',
+      );
+    const presented = Buffer.from(parsed.data.operator);
+    if (
+      !this.operatorToken ||
+      presented.length !== this.operatorToken.length ||
+      !timingSafeEqual(presented, this.operatorToken)
+    )
+      throw new ConfigurationRefusal(
+        'unauthorized',
+        'Run this command on the computer that owns the Nesvo data directory.',
+      );
+    return this.operate(parsed.data.command, signal);
+  }
+
+  async operate(
+    command: ConfigurationOperatorCommand,
+    signal: AbortSignal,
+  ): Promise<ConfigurationResult> {
+    switch (command.operation) {
+      case 'devices':
+        return { ok: true, kind: 'devices', devices: this.list() };
+      case 'enroll':
+        return {
+          ok: true,
+          kind: 'enrollment',
+          enrollment: await this.enroll(command.input, signal),
+        };
+      case 'grant':
+        return {
+          ok: true,
+          kind: 'devices',
+          devices: await this.setGrants(command.input, signal),
+        };
+      case 'revoke':
+        return {
+          ok: true,
+          kind: 'devices',
+          devices: this.revoke(command.deviceId),
+        };
+    }
+  }
+
+  async listen() {
+    if (this.operatorTokenPath) {
+      const token = randomBytes(32).toString('base64url');
+      writeFileSync(
+        this.operatorTokenPath,
+        JSON.stringify({ instanceId: this.instanceId, token }) + '\n',
+        { mode: 0o600 },
+      );
+      chmodSync(this.operatorTokenPath, 0o600);
+      this.operatorToken = Buffer.from(token);
+    }
+    const close = await listenForDeviceRequests(
       configurationEndpoint(this.instanceId),
       configurationFrameLimit,
-      (value, signal) => this.execute(value, signal),
+      (value, signal) => this.execute(value, signal, true),
     );
+    return async () => {
+      this.operatorToken = null;
+      if (this.operatorTokenPath)
+        rmSync(this.operatorTokenPath, { force: true });
+      await close?.();
+    };
   }
 
   private limit(id: string, mutation: boolean) {
@@ -343,11 +661,13 @@ export class ConfigurationDevices {
     const key = (target: ConfigurationTarget) =>
       target.area === 'authority'
         ? `${target.subject}/${target.id}`
-        : 'scope' in target
-          ? target.name
-          : 'key' in target
-            ? target.key
-            : target.id;
+        : target.area === 'session-settings'
+          ? `${target.id}/${target.key}`
+          : 'scope' in target
+            ? target.name
+            : 'key' in target
+              ? target.key
+              : target.id;
     const ordered = catalog
       .filter(target => key(target) > (input.cursor ?? ''))
       .sort((left, right) =>

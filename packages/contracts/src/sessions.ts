@@ -152,7 +152,13 @@ export const sessionPlanLimits = { text: 12_000, rounds: 5 } as const;
 export const stageRecordLimit = 50;
 export const stageActorSchema = z.strictObject({
   kind: z.enum(['owner', 'coordinator']),
-  via: z.enum(['desktop', 'mobile', 'session-control', 'parent']),
+  via: z.enum([
+    'desktop',
+    'mobile',
+    'session-control',
+    'parent',
+    'configuration-device',
+  ]),
   sessionId: z.uuid().nullable().default(null),
 });
 export type StageActor = z.infer<typeof stageActorSchema>;

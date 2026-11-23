@@ -7,6 +7,7 @@ import { SessionError, type SessionService } from './sessions/service';
 import {
   configurationText,
   ConfigurationRefusal,
+  type ConfigurationSlot,
   type ConfigurationWriter,
 } from './workflows/configuration-changes';
 import type { ConfigurationSnapshot } from './workflows/assistant-change-store';
@@ -46,6 +47,7 @@ export function authorityConfiguration(
   computerId: string,
   desktopProfile: boolean,
   fullAccessEnabled: () => boolean,
+  fullAccessSwitch?: FullAccessSwitch,
 ): ConfigurationWriter {
   const revisions = database.prepare(
     'SELECT revision FROM session_mode_revisions WHERE id = ?',
@@ -55,6 +57,14 @@ export function authorityConfiguration(
     open(target) {
       if (target.area !== 'authority' || workLaptopMode)
         throw new ConfigurationRefusal('unsupported', workLaptopRestriction);
+      if (target.subject === 'full-access-switch') {
+        if (!fullAccessSwitch || target.id !== computerId)
+          throw new ConfigurationRefusal(
+            'unavailable',
+            'This setting belongs to a different computer.',
+          );
+        return fullAccessSwitchSlot(fullAccessSwitch, computerId);
+      }
       if (target.subject !== 'session-mode') {
         const operation = authorityOperation(
           target,
@@ -97,7 +107,9 @@ export function authorityConfiguration(
                   }
                 : value.kind === 'phone-access'
                   ? { kind: value.kind, action: value.action }
-                  : { kind: value.kind };
+                  : value.kind === 'devices'
+                    ? { kind: value.kind }
+                    : { kind: 'computers' as const };
             return {
               classification: 'authority',
               after: {
@@ -199,7 +211,7 @@ export function authorityConfiguration(
             },
           };
         },
-        write({ to }) {
+        write({ to, record }) {
           if (
             to.value?.kind !== 'authority' ||
             typeof to.value.value !== 'string'
@@ -213,7 +225,10 @@ export function authorityConfiguration(
             { mode: to.value.value },
             {
               kind: 'owner',
-              via: 'desktop',
+              via:
+                record.change.source.kind === 'device'
+                  ? 'configuration-device'
+                  : 'desktop',
               sessionId: null,
             },
           );
@@ -224,6 +239,66 @@ export function authorityConfiguration(
 }
 
 type AuthorityTarget = Extract<ConfigurationTarget, { area: 'authority' }>;
+
+export type FullAccessSwitch = {
+  enabled: () => boolean;
+  revision: () => number;
+  set: (enabled: boolean) => void;
+};
+
+function fullAccessSwitchSlot(
+  control: FullAccessSwitch,
+  computerId: string,
+): ConfigurationSlot<void> {
+  const read = (): ConfigurationSnapshot => ({
+    identity: `full-access-switch:${computerId}`,
+    label: 'Allow Full access mode',
+    dependencies: computerId,
+    version: { type: 'revision', revision: control.revision() },
+    value: {
+      kind: 'authority',
+      value: { kind: 'full-access-switch', enabled: control.enabled() },
+    },
+  });
+  const requested = (value: ConfigurationSnapshot['value']) => {
+    if (
+      value?.kind !== 'authority' ||
+      typeof value.value === 'string' ||
+      value.value.kind !== 'full-access-switch'
+    )
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        'Choose whether Full access mode is allowed on this computer.',
+      );
+    return value.value.enabled;
+  };
+  return {
+    read,
+    prepare({ draft }, before) {
+      const enabled = requested(draft);
+      return {
+        classification: 'authority',
+        after: {
+          ...before,
+          value: {
+            kind: 'authority',
+            value: { kind: 'full-access-switch', enabled },
+          },
+          version: {
+            type: 'revision',
+            revision:
+              (before.version.type === 'revision'
+                ? before.version.revision
+                : 0) + 1,
+          },
+        },
+      };
+    },
+    write({ to }) {
+      control.set(requested(to.value));
+    },
+  };
+}
 
 function authorityOperation(
   target: AuthorityTarget,

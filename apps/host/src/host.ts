@@ -2,6 +2,8 @@ import { interactiveMcpSession, McpPolicy } from './mcp/service';
 import { sweepClaudeRunConfigs } from './mcp/claude-config-file';
 import {
   HOST_CONTRACT_REVISION,
+  computerSettingKeys,
+  sessionSettingKeys,
   hostHealthSchema,
   hostCapabilitySchema,
   hostRequestSchema,
@@ -120,6 +122,14 @@ import {
 } from './configuration-records';
 import { configurationDefinitions } from './workflows/configuration-definitions';
 import {
+  computerSettingsConfiguration,
+  sessionSettingsConfiguration,
+} from './configuration-settings-writers';
+import {
+  allowPatternBody,
+  configurationPendingDecisions,
+} from './configuration-pending-decisions';
+import {
   globalWorkflowsRoot,
   highestRuleEntryNumber,
   projectWorkflowsRoot,
@@ -205,7 +215,7 @@ import { ownerActor } from './sessions/stages';
 import { resumeSession } from './sessions/resume';
 import { MergedWorktreeCleanups } from './sessions/merged-cleanup';
 import { LessonError, LessonService } from './lessons/service';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { GateRuleService } from './workflows/gate-rule-service';
 import { GateRuleStore } from './workflows/gate-rule-store';
 import { ruleEntryMetricKey } from './workflows/rule-entry-files';
@@ -1597,8 +1607,106 @@ export const serveHost = ({
           computerId,
           Boolean(profile),
           () => Boolean(claudeAutonomy.epoch()),
+          {
+            enabled: () => Boolean(claudeAutonomy.epoch()),
+            revision: () => claudeAutonomy.settingsRevision(),
+            set: enabled =>
+              void sessions
+                .claudeAutonomy(
+                  { action: 'set-full-access', enabled },
+                  probes.controller.signal,
+                )
+                .catch(() => undefined),
+          },
         ),
       );
+      configuration.register(
+        'computer',
+        computerSettingsConfiguration(
+          {
+            retention: () => deletions.retention().days,
+            setRetention: days => void deletions.setRetention(days),
+            lessonSettings: () => lessonService.overview().settings,
+            saveLessonSettings: settings =>
+              void lessonService.saveSettings(settings),
+            wake: sessionControl.wake,
+          },
+          computerId,
+        ),
+      );
+      configuration.register(
+        'session-settings',
+        sessionSettingsConfiguration({
+          snapshot: id => sessions.snapshot(id),
+          rename: (sessionId, title) =>
+            void housekeeping.renameSession({ sessionId, title }),
+          setPinned: (sessionId, pinned) =>
+            void housekeeping.setPinned({ sessionId, pinned }),
+          setArchived: (sessionId, archived) =>
+            void housekeeping.setArchived({ sessionId, archived }),
+          select: (sessionId, model, effort, fromDevice) =>
+            void sessions.changeSelection(
+              sessionId,
+              { model, effort },
+              {
+                kind: 'owner',
+                via: fromDevice ? 'configuration-device' : 'desktop',
+                sessionId: null,
+              },
+            ),
+          assignWorkflow: async (sessionId, workflow, reviewEveryResult) =>
+            void (await sessions.assignWorkflow(
+              { sessionId, workflow, reviewEveryResult },
+              probes.controller.signal,
+            )),
+          wake: sessionControl.wake,
+        }),
+      );
+      configuration.registerEffect('full-access', async effect => {
+        if (effect.kind !== 'full-access') return null;
+        const session = sessions.snapshot(effect.sessionId);
+        if (!session)
+          throw new ConfigurationRefusal(
+            'unavailable',
+            'Choose an existing session.',
+          );
+        await sessions.claudeAutonomy(
+          {
+            action: 'confirm-full-access',
+            sessionId: session.id,
+            directory: session.directory,
+            expectedModeRevision: store.modeRevision(session.id),
+          },
+          probes.controller.signal,
+        );
+        return {
+          description: `Full access confirmed for ${session.title} in ${session.directory}`,
+          resourceId: session.id,
+        };
+      });
+      configuration.registerEffect('claude-allow-rule', async effect => {
+        if (effect.kind !== 'claude-allow-rule') return null;
+        const approval = sessions
+          .snapshot(effect.sessionId)
+          ?.pendingApprovals.find(item => item.id === effect.requestId);
+        if (!approval?.allowPattern)
+          throw new ConfigurationRefusal(
+            'unavailable',
+            'The pending operation no longer offers an allow rule.',
+          );
+        sessions.respondApproval({
+          sessionId: effect.sessionId,
+          runId: effect.runId,
+          requestId: effect.requestId,
+          decision: 'accept',
+          fingerprint: effect.fingerprint,
+          allowScope: effect.scope,
+          allowPattern: allowPatternBody(approval.allowPattern),
+        });
+        return {
+          description: `Saved ${effect.scope} allow rule ${approval.allowPattern.pattern}`,
+        };
+      });
       const definitionAreas = [
         'workflows',
         'steps',
@@ -1653,6 +1761,8 @@ export const serveHost = ({
           profile
             ? [
                 'settings',
+                'computer',
+                'session-settings',
                 'inbox-rules',
                 'defaults',
                 'appearance',
@@ -1662,6 +1772,8 @@ export const serveHost = ({
               ]
             : [
                 'settings',
+                'computer',
+                'session-settings',
                 'inbox-rules',
                 'defaults',
                 ...definitionAreas,
@@ -1679,6 +1791,7 @@ export const serveHost = ({
             if (area === 'authority') {
               const targets: ConfigurationTarget[] = [
                 { area, subject: 'devices', id: computerId },
+                { area, subject: 'full-access-switch', id: computerId },
               ];
               if (profile)
                 targets.push(
@@ -1700,6 +1813,19 @@ export const serveHost = ({
               }
               return targets;
             }
+            if (area === 'computer')
+              return computerSettingKeys.map(key => ({ area, key }));
+            if (area === 'session-settings')
+              return sessions
+                .list()
+                .filter(session => session.role !== 'worker')
+                .flatMap(session =>
+                  sessionSettingKeys.map(key => ({
+                    area,
+                    id: session.id,
+                    key,
+                  })),
+                );
             if (area === 'session-groups')
               return housekeeping.list().groups.map(({ id }) => ({ area, id }));
             if (area === 'budgets')
@@ -1794,8 +1920,16 @@ export const serveHost = ({
                 'devices',
                 'phone-access',
                 'computers',
+                'full-access-switch',
               ]
-            : ['session-mode', 'claude-allow-rule', 'devices'],
+            : [
+                'session-mode',
+                'claude-allow-rule',
+                'devices',
+                'full-access-switch',
+              ],
+          configurationPendingDecisions(sessions, inboxRules, externalMessages),
+          join(directory, 'configuration-operator.token'),
         );
       yield* Effect.promise(() => configuration.recover());
       if (!workLaptopMode)
@@ -2381,7 +2515,8 @@ export const serveHost = ({
           request.method === 'configuration' ||
           request.method === 'list-config-devices' ||
           request.method === 'enroll-config-device' ||
-          request.method === 'revoke-config-device'
+          request.method === 'revoke-config-device' ||
+          request.method === 'update-config-device-grants'
         ) {
           const { id } = request;
           const signal = probes.controller.signal;
@@ -2416,6 +2551,15 @@ export const serveHost = ({
                   type: 'config-devices',
                   id,
                   devices: configurationDevices.revoke(request.input.deviceId),
+                };
+              case 'update-config-device-grants':
+                return {
+                  type: 'config-devices',
+                  id,
+                  devices: await configurationDevices.setGrants(
+                    request.input,
+                    signal,
+                  ),
                 };
             }
           };

@@ -14,6 +14,17 @@ import {
   externalInboxDeviceSchema,
   externalInboxTokenSchema,
 } from './external-inbox';
+import {
+  computerSettingKeySchema,
+  computerSettingValueSchema,
+  sessionSettingKeySchema,
+  sessionSettingValueSchema,
+} from './configuration-settings';
+import {
+  configurationDecisionAnswerSchema,
+  configurationDecisionReceiptSchema,
+  configurationPendingDecisionSchema,
+} from './configuration-decisions';
 
 export const configurationRevision = 1;
 export const configurationFrameLimit = 416 * 1024;
@@ -33,6 +44,8 @@ export const configurationRecordAreas = [
 export const configurationRecordAreaSchema = z.enum(configurationRecordAreas);
 export const configurationAreaSchema = z.enum([
   'settings',
+  'computer',
+  'session-settings',
   'defaults',
   'appearance',
   'authority',
@@ -61,6 +74,7 @@ export const configurationAuthoritySubjectSchema = z.enum([
   'devices',
   'phone-access',
   'computers',
+  'full-access-switch',
 ]);
 export type ConfigurationAuthoritySubject = z.infer<
   typeof configurationAuthoritySubjectSchema
@@ -82,6 +96,10 @@ const authorityValue = z.union([
   z.strictObject({
     kind: z.literal('computers'),
     name: z.string().trim().min(1).max(80),
+  }),
+  z.strictObject({
+    kind: z.literal('full-access-switch'),
+    enabled: z.boolean(),
   }),
 ]);
 export const configurationLaunchLimitsSchema = coordinatorPolicySchema.pick({
@@ -116,6 +134,15 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
   z.strictObject({
     area: z.literal('setup-profile'),
     key: z.enum(['selection', 'release-repository-denials']),
+  }),
+  z.strictObject({
+    area: z.literal('computer'),
+    key: computerSettingKeySchema,
+  }),
+  z.strictObject({
+    area: z.literal('session-settings'),
+    id: z.uuid(),
+    key: sessionSettingKeySchema,
   }),
   z.strictObject({
     area: z.literal('setup-profile-file'),
@@ -176,6 +203,14 @@ export type ConfigurationProfile = z.infer<typeof configurationProfileSchema>;
 
 export const configurationValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('authority'), value: authorityValue }),
+  z.strictObject({
+    kind: z.literal('computer'),
+    value: computerSettingValueSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('session-settings'),
+    value: sessionSettingValueSchema,
+  }),
   z.strictObject({
     kind: z.literal('session-groups'),
     value: sessionGroupSchema
@@ -259,33 +294,42 @@ export const configurationMutationSchema = z
       issue('draft', 'Supply a draft for creation or update.');
     const target = input.target;
     const kind =
-      'id' in target
+      target.area === 'computer'
         ? target.area
-        : 'scope' in target
-          ? target.area === 'lessons' || target.area === 'gate-rules'
-            ? 'entry'
-            : 'markdown'
-          : target.area === 'setup-profile-file'
-            ? target.key === 'recipe'
-              ? 'setup-recipe'
-              : target.key === 'fragment'
-                ? 'markdown'
-                : 'route'
-            : target.area === 'setup-profile'
-              ? target.area
-              : target.area === 'launch-policy'
-                ? target.key === 'workflows'
-                  ? 'launch-policy'
-                  : 'launch-limits'
-                : target.area === 'appearance'
-                  ? 'color-scheme'
-                  : target.area === 'defaults'
-                    ? target.key
-                    : target.key === 'inbox-routing'
-                      ? 'route'
-                      : 'enabled';
+        : 'id' in target
+          ? target.area
+          : 'scope' in target
+            ? target.area === 'lessons' || target.area === 'gate-rules'
+              ? 'entry'
+              : 'markdown'
+            : target.area === 'setup-profile-file'
+              ? target.key === 'recipe'
+                ? 'setup-recipe'
+                : target.key === 'fragment'
+                  ? 'markdown'
+                  : 'route'
+              : target.area === 'setup-profile'
+                ? target.area
+                : target.area === 'launch-policy'
+                  ? target.key === 'workflows'
+                    ? 'launch-policy'
+                    : 'launch-limits'
+                  : target.area === 'appearance'
+                    ? 'color-scheme'
+                    : target.area === 'defaults'
+                      ? target.key
+                      : target.key === 'inbox-routing'
+                        ? 'route'
+                        : 'enabled';
     if (input.draft && input.draft.kind !== kind)
       issue('draft', 'The value does not match the target.');
+    if (
+      (input.draft?.kind === 'computer' ||
+        input.draft?.kind === 'session-settings') &&
+      'key' in target &&
+      input.draft.value.key !== target.key
+    )
+      issue('draft', 'The value does not match the setting.');
     if (
       target.area === 'authority' &&
       input.draft?.kind === 'authority' &&
@@ -302,7 +346,10 @@ export const configurationMutationSchema = z
     if (
       input.baseVersion.type !== 'absent' &&
       input.baseVersion.type !==
-        ('scope' in target || target.area === 'setup-profile-file'
+        ('scope' in target ||
+        target.area === 'setup-profile-file' ||
+        target.area === 'computer' ||
+        target.area === 'session-settings'
           ? 'hash'
           : 'revision')
     )
@@ -478,24 +525,47 @@ export const configurationListInputSchema = z.strictObject({
   project: path.optional(),
   cursor: z.string().min(1).max(100).optional(),
 });
+export const configurationGrantAreaSchema = z.enum([
+  ...configurationAreaSchema.options,
+  'decisions',
+  'all',
+]);
+export type ConfigurationGrantArea = z.infer<
+  typeof configurationGrantAreaSchema
+>;
 export const configurationGrantSchema = z
   .strictObject({
-    area: configurationAreaSchema,
+    area: configurationGrantAreaSchema,
     verbs: z.array(configurationVerbSchema).min(1).max(3),
     global: z.boolean(),
     projects: z.array(path).max(16),
+    direct: z.boolean().default(false),
   })
   .refine(
     grant => grant.global || grant.projects.length > 0,
     'Select a global or project scope.',
+  )
+  .refine(
+    grant =>
+      grant.global || (grant.area !== 'all' && grant.area !== 'decisions'),
+    'This grant applies to the whole computer.',
   );
+export const configurationGrantHintSchema = z.strictObject({
+  area: configurationGrantAreaSchema,
+  verb: configurationVerbSchema,
+  direct: z.boolean(),
+});
+export type ConfigurationGrantHint = z.infer<
+  typeof configurationGrantHintSchema
+>;
 export const configurationEnrollSchema = z
   .strictObject({
     name: externalInboxDeviceSchema.shape.name,
+    confirmed: z.boolean().default(false),
     grants: z
       .array(configurationGrantSchema)
       .min(1)
-      .max(configurationAreaSchema.options.length),
+      .max(configurationGrantAreaSchema.options.length),
   })
   .refine(
     input =>
@@ -506,6 +576,21 @@ export const configurationEnrollSchema = z
 export const configurationDeviceSchema = externalInboxDeviceSchema.extend({
   grants: configurationEnrollSchema.shape.grants,
 });
+export const configurationDeviceGrantsSchema = z
+  .strictObject({
+    deviceId: z.uuid(),
+    grants: configurationEnrollSchema.shape.grants,
+    confirmed: z.boolean().default(false),
+  })
+  .refine(
+    input =>
+      new Set(input.grants.map(grant => grant.area)).size ===
+      input.grants.length,
+    'Use one grant per area.',
+  );
+export type ConfigurationDeviceGrants = z.infer<
+  typeof configurationDeviceGrantsSchema
+>;
 export const configurationDevicesSchema = z
   .array(configurationDeviceSchema)
   .max(20);
@@ -518,12 +603,15 @@ export const configurationCapabilitiesSchema = z.strictObject({
   revision: z.literal(configurationRevision),
   grants: z
     .array(configurationGrantSchema)
-    .max(configurationAreaSchema.options.length),
+    .max(configurationGrantAreaSchema.options.length),
   directApply: z.array(configurationTargetSchema).max(10),
+  directAreas: z.array(configurationGrantAreaSchema).max(40).default([]),
+  decisions: z.boolean().default(false),
+  areas: z.array(configurationAreaSchema).max(40).default([]),
   nameOnlyGroupRename: z.boolean(),
   authoritySubjects: z
     .array(configurationAuthoritySubjectSchema)
-    .max(5)
+    .max(configurationAuthoritySubjectSchema.options.length)
     .default([]),
 });
 const configurationListSchema = z.strictObject({
@@ -557,10 +645,52 @@ export const configurationCommandSchema = z.discriminatedUnion('operation', [
     mutation: configurationMutationSchema,
   }),
   z.strictObject({ operation: z.literal('status'), id: z.uuid() }),
+  z.strictObject({
+    operation: z.literal('history'),
+    input: configurationHistoryInputSchema,
+  }),
+  z.strictObject({
+    operation: z.literal('undo'),
+    input: z.strictObject({
+      id: z.uuid(),
+      revision: z.number().int().positive(),
+      actionId: z.uuid(),
+    }),
+  }),
+  z.strictObject({ operation: z.literal('decisions') }),
+  z.strictObject({
+    operation: z.literal('decide'),
+    answer: configurationDecisionAnswerSchema,
+  }),
 ]);
 export const configurationRequestSchema = z.strictObject({
   token: externalInboxTokenSchema,
   command: configurationCommandSchema,
+});
+export const configurationOperatorCommandSchema = z.discriminatedUnion(
+  'operation',
+  [
+    z.strictObject({ operation: z.literal('devices') }),
+    z.strictObject({
+      operation: z.literal('enroll'),
+      input: configurationEnrollSchema,
+    }),
+    z.strictObject({
+      operation: z.literal('grant'),
+      input: configurationDeviceGrantsSchema,
+    }),
+    z.strictObject({
+      operation: z.literal('revoke'),
+      deviceId: z.uuid(),
+    }),
+  ],
+);
+export type ConfigurationOperatorCommand = z.infer<
+  typeof configurationOperatorCommandSchema
+>;
+export const configurationOperatorRequestSchema = z.strictObject({
+  operator: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  command: configurationOperatorCommandSchema,
 });
 export const configurationResultSchema = z.union([
   configurationErrorSchema,
@@ -605,6 +735,32 @@ export const configurationResultSchema = z.union([
     kind: z.literal('submission'),
     receipt: configurationReceiptSchema,
     change: configurationChangeSchema.nullable(),
+    preview: z
+      .strictObject({
+        message: z.string().max(400),
+        grant: configurationGrantHintSchema,
+      })
+      .optional(),
+  }),
+  z.strictObject({
+    ok: z.literal(true),
+    kind: z.literal('decisions'),
+    decisions: z.array(configurationPendingDecisionSchema).max(100),
+  }),
+  z.strictObject({
+    ok: z.literal(true),
+    kind: z.literal('decision'),
+    receipt: configurationDecisionReceiptSchema,
+  }),
+  z.strictObject({
+    ok: z.literal(true),
+    kind: z.literal('devices'),
+    devices: z.array(configurationDeviceSchema).max(20),
+  }),
+  z.strictObject({
+    ok: z.literal(true),
+    kind: z.literal('enrollment'),
+    enrollment: configurationEnrollmentSchema,
   }),
   z.strictObject({
     ok: z.literal(true),

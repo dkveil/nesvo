@@ -5,6 +5,8 @@ import {
   type ConfigurationChange,
   type ConfigurationDecision,
   type ConfigurationError,
+  type ConfigurationGrantHint,
+  type ConfigurationOwnerEffect,
   type ConfigurationHistoryInput,
   type ConfigurationMutation,
   type ConfigurationOwnerFlowStart,
@@ -17,6 +19,10 @@ import {
 } from '@nesvo/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import { redactLogMessage } from '../log-redaction';
+import {
+  grantMessage,
+  type ConfigurationDecisionOutcome,
+} from '../configuration-decision';
 import { filterResultText } from './evidence';
 import type {
   ConfigurationAction,
@@ -114,6 +120,44 @@ export function revisionedSlot(
 export type ConfigurationPrincipal = {
   source: ConfigurationSource;
   authorize: (verb: ConfigurationVerb, target: ConfigurationTarget) => void;
+  resolve?: (
+    target: ConfigurationTarget,
+    risk: Classification,
+  ) => ConfigurationDecisionOutcome;
+  hint?: (
+    target: ConfigurationTarget,
+    risk: Classification,
+  ) => ConfigurationGrantHint;
+};
+
+export type ConfigurationSubmission = {
+  receipt: ConfigurationReceipt;
+  change: ConfigurationChange | null;
+  preview?: { message: string; grant: ConfigurationGrantHint };
+};
+
+export type ConfigurationEffectExecutor = (
+  effect: ConfigurationOwnerEffect,
+  change: ConfigurationChange,
+) => Promise<ConfigurationOwnerFlowFinish['outcome']>;
+
+class PreviewInstead extends Error {
+  constructor(readonly hint?: ConfigurationGrantHint) {
+    super('preview');
+  }
+}
+
+class OwnerEffectInstead extends Error {}
+
+const ownerEffectRefusal: Record<ConfigurationOwnerEffect['kind'], string> = {
+  'full-access': 'Confirm Full access for this session in Nesvo.',
+  'claude-allow-rule': 'Save this allow rule from the pending operation in Nesvo.',
+  devices:
+    'Enroll configuration devices in Settings › Devices or with nesvo config device enroll on that computer.',
+  'phone-access':
+    'Phone access shows a one-time pairing secret. Enable or pair it in Settings › Phone.',
+  computers:
+    'Adding a computer verifies its SSH identity. Add it in Settings › Computers.',
 };
 
 export class ConfigurationRefusal extends Error {
@@ -124,6 +168,10 @@ export class ConfigurationRefusal extends Error {
   ) {
     super(message);
   }
+}
+
+function hintText(hint: ConfigurationGrantHint) {
+  return `an apply grant${hint.direct ? ' with direct apply' : ''} for the ${hint.area} area`;
 }
 
 export const absentConfigurationVersion = { type: 'absent' } as const;
@@ -287,6 +335,10 @@ function reviewFields(
 export class ConfigurationChanges {
   private tail: Promise<unknown> = Promise.resolve();
   private writers = new Map<ConfigurationTarget['area'], ConfigurationWriter>();
+  private readonly effects = new Map<
+    ConfigurationOwnerEffect['kind'],
+    ConfigurationEffectExecutor
+  >();
   private readonly ownerFlows = new Map<
     string,
     {
@@ -310,6 +362,17 @@ export class ConfigurationChanges {
     writer: ConfigurationWriter,
   ): void {
     this.writers.set(area, writer);
+  }
+
+  registerEffect(
+    kind: ConfigurationOwnerEffect['kind'],
+    executor: ConfigurationEffectExecutor,
+  ): void {
+    this.effects.set(kind, executor);
+  }
+
+  areas(): ConfigurationTarget['area'][] {
+    return [...this.writers.keys()];
   }
 
   private writer(target: ConfigurationTarget): ConfigurationWriter {
@@ -418,7 +481,7 @@ export class ConfigurationChanges {
     principal: ConfigurationPrincipal,
     verb: 'propose' | 'apply',
     input: ConfigurationMutation,
-  ) {
+  ): Promise<ConfigurationSubmission> {
     const request = readMutation(input);
     return this.serial(async () => {
       const { actionId } = request;
@@ -434,74 +497,178 @@ export class ConfigurationChanges {
           change: this.store.get(duplicate.id)?.change ?? null,
         };
       const writer = this.writer(request.target);
-      if (
-        verb === 'apply' &&
-        writer.kind === 'file' &&
-        (request.target.area !== 'setup-profile-file' ||
-          principal.source.kind !== 'owner')
-      )
-        throw new ConfigurationRefusal(
-          'review-required',
-          'Review this file change in Nesvo.',
-        );
-      const target =
-        writer.kind === 'file' &&
-        verb === 'propose' &&
-        request.operation === 'create'
-          ? (writer.allocate?.(request.target) ?? request.target)
-          : request.target;
-      const authorize = () => principal.authorize(verb, target);
-      const mutation = { ...request, target };
-      const prepare = (slot: ConfigurationSlot<unknown>) => {
-        const before = slot.read();
-        const { after, classification } = this.prepare(slot, mutation, before);
-        if (verb === 'apply' && classification !== 'direct')
+      const outcome = (classification: Classification) => {
+        if (principal.resolve)
+          return principal.resolve(request.target, classification);
+        if (
+          writer.kind === 'file' &&
+          (request.target.area !== 'setup-profile-file' ||
+            principal.source.kind !== 'owner')
+        )
+          throw new ConfigurationRefusal(
+            'review-required',
+            'Review this file change in Nesvo.',
+          );
+        if (classification !== 'direct')
           throw new ConfigurationRefusal(
             'review-required',
             'Review this change in Nesvo.',
           );
-        return this.record(
-          principal.source,
-          mutation,
-          before,
-          after,
-          classification,
-          verb,
-        );
+        return 'allow' as const;
       };
-      if (verb === 'propose') {
-        const propose = (record: StoredConfigurationChange) => {
-          authorize();
-          const counts = this.store.pending(
-            principal.source.kind === 'device'
-              ? principal.source.deviceId
-              : null,
+      const run = async (
+        mode: 'propose' | 'apply',
+      ): Promise<ConfigurationSubmission> => {
+        const target =
+          writer.kind === 'file' &&
+          mode === 'propose' &&
+          request.operation === 'create'
+            ? (writer.allocate?.(request.target) ?? request.target)
+            : request.target;
+        const authorize = () => principal.authorize(mode, target);
+        const mutation = { ...request, target };
+        const prepare = (slot: ConfigurationSlot<unknown>) => {
+          const before = slot.read();
+          const { after, classification } = this.prepare(
+            slot,
+            mutation,
+            before,
           );
-          if (
-            counts.total >= configurationLimits.pendingPerHost ||
-            counts.device >= configurationLimits.pendingPerDevice
-          )
-            throw new ConfigurationRefusal(
-              'pending-limit',
-              'The pending configuration proposal limit was reached.',
+          if (mode === 'apply' && outcome(classification) === 'ask')
+            throw new PreviewInstead(
+              principal.hint?.(request.target, classification),
             );
-          return { record, receipt: this.store.settle(action, record) };
+          if (mode === 'apply' && after.ownerEffect)
+            throw new OwnerEffectInstead();
+          return this.record(
+            principal.source,
+            mutation,
+            before,
+            after,
+            classification,
+            mode,
+          );
         };
-        const result =
-          writer.kind === 'database'
-            ? this.store.transaction(() =>
-                propose(prepare(writer.open(target))),
-              )
-            : await writer.locked(target, async slot => {
-                const record = prepare(slot);
-                await slot.verify?.(record.before, record.after);
-                return this.store.transaction(() => propose(record));
-              });
-        this.publish(result.record.change);
-        return { receipt: result.receipt, change: result.record.change };
+        if (mode === 'propose') {
+          const propose = (record: StoredConfigurationChange) => {
+            authorize();
+            const counts = this.store.pending(
+              principal.source.kind === 'device'
+                ? principal.source.deviceId
+                : null,
+            );
+            if (
+              counts.total >= configurationLimits.pendingPerHost ||
+              counts.device >= configurationLimits.pendingPerDevice
+            )
+              throw new ConfigurationRefusal(
+                'pending-limit',
+                'The pending configuration proposal limit was reached.',
+              );
+            return { record, receipt: this.store.settle(action, record) };
+          };
+          const result =
+            writer.kind === 'database'
+              ? this.store.transaction(() =>
+                  propose(prepare(writer.open(target))),
+                )
+              : await writer.locked(target, async slot => {
+                  const record = prepare(slot);
+                  await slot.verify?.(record.before, record.after);
+                  return this.store.transaction(() => propose(record));
+                });
+          this.publish(result.record.change);
+          return { receipt: result.receipt, change: result.record.change };
+        }
+        return this.commit(writer, target, action, authorize, prepare);
+      };
+      try {
+        return await run(verb);
+      } catch (error) {
+        if (error instanceof OwnerEffectInstead)
+          return this.applyOwnerEffect(principal, writer, request, action);
+        if (!(error instanceof PreviewInstead)) throw error;
+        const preview = error.hint
+          ? { grant: error.hint, message: grantMessage(error.hint) }
+          : undefined;
+        try {
+          principal.authorize('propose', request.target);
+        } catch {
+          throw new ConfigurationRefusal(
+            'unauthorized',
+            preview?.message ??
+              'The device does not have a grant to propose or apply this change.',
+          );
+        }
+        return { ...(await run('propose')), ...(preview ? { preview } : {}) };
       }
-      return this.commit(writer, target, action, authorize, prepare);
     });
+  }
+
+  private async applyOwnerEffect(
+    principal: ConfigurationPrincipal,
+    writer: ConfigurationWriter,
+    request: ConfigurationMutation,
+    action: ConfigurationAction,
+  ): Promise<ConfigurationSubmission> {
+    if (writer.kind !== 'database')
+      throw new ConfigurationRefusal(
+        'unsupported',
+        'This action is unavailable on this computer.',
+      );
+    const pending = this.store.transaction(() => {
+      const slot = writer.open(request.target);
+      const before = slot.read();
+      const { after, classification } = this.prepare(slot, request, before);
+      const effect = after.ownerEffect!;
+      const executor = this.effects.get(effect.kind);
+      if (!executor)
+        throw new ConfigurationRefusal(
+          'review-required',
+          ownerEffectRefusal[effect.kind],
+        );
+      principal.authorize('apply', request.target);
+      const record = this.record(
+        principal.source,
+        request,
+        before,
+        after,
+        classification,
+        'apply',
+      );
+      const claimed = this.transition(record, 'inspection-required', 'device');
+      this.store.settle(action, claimed);
+      return { record: claimed, effect, executor };
+    });
+    this.publish(pending.record.change);
+    let outcome: ConfigurationOwnerFlowFinish['outcome'];
+    try {
+      outcome = await pending.executor(pending.effect, pending.record.change);
+    } catch (error) {
+      const failed = this.transition(pending.record, 'conflicted', 'device');
+      this.store.transaction(() => this.store.settleOwnerFlow(action, failed));
+      this.publish(failed.change);
+      throw error instanceof ConfigurationRefusal
+        ? error
+        : new ConfigurationRefusal(
+            'unavailable',
+            redactLogMessage(
+              error instanceof Error ? error.message : 'The action failed.',
+            ).slice(0, 400),
+          );
+    }
+    const applied = this.transition(pending.record, 'applied', 'device');
+    applied.change.resultingVersion = null;
+    if (outcome)
+      applied.change.outcome = {
+        ...outcome,
+        description: configurationText(outcome.description).slice(0, 200),
+      };
+    const receipt = this.store.transaction(() =>
+      this.store.settleOwnerFlow(action, applied),
+    );
+    this.publish(applied.change);
+    return { receipt, change: applied.change };
   }
 
   decide(input: ConfigurationDecision) {
@@ -635,9 +802,10 @@ export class ConfigurationChanges {
     });
   }
 
-  undo(input: ConfigurationUndo) {
+  undo(input: ConfigurationUndo, principal?: ConfigurationPrincipal) {
     return this.serial(async () => {
-      const action = this.action({ kind: 'owner' }, input.actionId, {
+      const source = principal?.source ?? { kind: 'owner' as const };
+      const action = this.action(source, input.actionId, {
         undo: input,
       });
       const duplicate = this.retry(action);
@@ -677,10 +845,23 @@ export class ConfigurationChanges {
           before,
           record.before,
         );
-        if (target.area === 'authority')
+        if (principal) {
+          principal.authorize('apply', target);
+          if (principal.resolve?.(target, classification) !== 'allow')
+            throw new ConfigurationRefusal(
+              'unauthorized',
+              principal.hint
+                ? `Undo applies directly only with ${hintText(principal.hint(target, classification))}. Undo it in Change history in Nesvo otherwise.`
+                : 'Undo this change in Change history in Nesvo.',
+            );
+        } else if (target.area === 'authority')
           this.confirmMode(target, before, after, input);
         else this.confirmAuthority(classification, input.confirmAuthority);
-        const undone = this.transition(record, 'undone', 'owner');
+        const undone = this.transition(
+          record,
+          'undone',
+          principal ? 'device' : 'owner',
+        );
         return {
           record: {
             ...undone,

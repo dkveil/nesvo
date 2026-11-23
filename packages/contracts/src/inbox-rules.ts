@@ -359,6 +359,7 @@ export const inboxDecisionChannelSchema = z.enum([
   'desktop',
   'mobile',
   'parent',
+  'configuration-device',
 ]);
 
 export const inboxRoutingReceiptSchema = z.strictObject({

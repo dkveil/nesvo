@@ -197,7 +197,14 @@ const render = (template: string, values: Record<string, string>) =>
 
 const ownerActor = (via: InboxItem['decidedVia']): StageActor => ({
   kind: 'owner',
-  via: via === 'parent' ? 'parent' : via === 'mobile' ? 'mobile' : 'desktop',
+  via:
+    via === 'parent'
+      ? 'parent'
+      : via === 'mobile'
+        ? 'mobile'
+        : via === 'configuration-device'
+          ? 'configuration-device'
+          : 'desktop',
   sessionId: null,
 });
 

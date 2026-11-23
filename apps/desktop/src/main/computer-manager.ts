@@ -430,6 +430,7 @@ function requiredCapability(
     method === 'list-config-devices' ||
     method === 'enroll-config-device' ||
     method === 'revoke-config-device' ||
+    method === 'update-config-device-grants' ||
     method === 'propose-config-change' ||
     method === 'decide-config-proposal' ||
     method === 'list-config-changes' ||
@@ -1383,6 +1384,7 @@ export class ComputerManager {
       'list-config-devices': 'config-devices',
       'enroll-config-device': 'config-enrollment',
       'revoke-config-device': 'config-devices',
+      'update-config-device-grants': 'config-devices',
       'read-config-target': 'configuration-result',
       'inspect-config-draft': 'configuration-result',
       'propose-config-change': 'configuration-result',
@@ -1499,7 +1501,8 @@ export class ComputerManager {
       'gate-rules': 'gate-rules',
     }[method];
     if (
-      method === 'enroll-config-device' &&
+      (method === 'enroll-config-device' ||
+        method === 'update-config-device-grants') &&
       response.type === 'configuration-result'
     )
       return response.result;

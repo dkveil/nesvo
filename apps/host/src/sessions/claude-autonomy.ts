@@ -62,7 +62,7 @@ export class ClaudeAutonomyStore {
   private write(key: string, value: unknown) {
     this.database
       .prepare(
-        'INSERT INTO metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        'INSERT INTO metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, revision = metadata.revision + 1',
       )
       .run(key, JSON.stringify(value));
   }
@@ -105,6 +105,14 @@ export class ClaudeAutonomyStore {
 
   epoch() {
     return this.settings().epoch;
+  }
+
+  settingsRevision() {
+    return Number(
+      this.database
+        .prepare('SELECT revision FROM metadata WHERE key = ?')
+        .get(settingsKey)?.revision ?? 0,
+    );
   }
 
   confirm(

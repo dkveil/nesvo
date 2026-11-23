@@ -48,6 +48,7 @@ import { inboxCliInstallation } from './external-inbox-cli';
 import {
   configurationDecisionSchema,
   configurationEnrollSchema,
+  configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   configurationInboxLookupSchema,
@@ -1524,6 +1525,11 @@ void app.whenReady().then(async () => {
       'nesvo:revoke-config-device',
       'revoke-config-device',
       externalInboxDeviceIdSchema,
+    ],
+    [
+      'nesvo:update-config-device-grants',
+      'update-config-device-grants',
+      configurationDeviceGrantsSchema,
     ],
     ['nesvo:list-inbox-rules', 'list-inbox-rules', listInboxRulesSchema],
     [

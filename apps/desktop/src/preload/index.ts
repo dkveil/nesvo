@@ -10,6 +10,7 @@ import {
   configurationDevicesSchema,
   configurationEnrollmentSchema,
   configurationEnrollSchema,
+  configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   configurationInboxLookupResultSchema,
@@ -761,6 +762,17 @@ const api: DesktopApi = {
           hostIdSchema.parse(hostId),
         ),
       ),
+    setGrants: async (input, hostId) => {
+      const value = await ipcRenderer.invoke(
+        'nesvo:update-config-device-grants',
+        configurationDeviceGrantsSchema.parse(input),
+        hostIdSchema.parse(hostId),
+      );
+      const parsed = configurationDevicesSchema.safeParse(value);
+      return parsed.success
+        ? parsed.data
+        : configurationResultSchema.parse(value);
+    },
   },
   scheduledJobs,
   workflows,

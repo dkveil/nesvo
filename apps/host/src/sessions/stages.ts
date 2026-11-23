@@ -106,4 +106,6 @@ export const actorLabel = (actor: StageActor) =>
       ? 'The owner on the phone'
       : actor.via === 'parent'
         ? 'The owner in the parent session'
-        : 'The owner';
+        : actor.via === 'configuration-device'
+          ? 'The owner through a configuration device'
+          : 'The owner';

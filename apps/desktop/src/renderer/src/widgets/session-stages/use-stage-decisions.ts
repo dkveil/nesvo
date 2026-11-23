@@ -45,7 +45,9 @@ export const actorText = (actor: StageActor) =>
       ? 'you on the phone'
       : actor.via === 'parent'
         ? 'you in the parent session'
-        : 'you';
+        : actor.via === 'configuration-device'
+          ? 'your configuration device'
+          : 'you';
 
 export function useStageDecisions({
   api,

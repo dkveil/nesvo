@@ -47,6 +47,8 @@ import {
 } from './onboarding';
 export * from './onboarding';
 export * from './configuration';
+export * from './configuration-settings';
+export * from './configuration-decisions';
 export * from './configuration-inbox';
 import type {
   DesktopConfigurationOwnerInput,
@@ -81,6 +83,7 @@ import {
   configurationDeviceSchema,
   configurationEnrollmentSchema,
   configurationEnrollSchema,
+  configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   configurationMutationSchema,
@@ -97,7 +100,6 @@ import {
   type ConfigurationHistoryInput,
   type ConfigurationResult,
   type ConfigurationDevice,
-  type ConfigurationEnroll,
   type ConfigurationEnrollment,
   type ConfigurationProfile,
 } from './configuration';
@@ -847,6 +849,11 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
     id: z.uuid(),
     method: z.literal('revoke-config-device'),
     input: z.strictObject({ deviceId: z.uuid() }),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('update-config-device-grants'),
+    input: configurationDeviceGrantsSchema,
   }),
   z.strictObject({
     id: z.uuid(),
@@ -2553,10 +2560,14 @@ export type DesktopApi = {
     ) => Promise<ConfigurationResult>;
     devices: (hostId: HostId) => Promise<ConfigurationDevice[]>;
     enroll: (
-      input: ConfigurationEnroll,
+      input: z.input<typeof configurationEnrollSchema>,
       hostId: HostId,
     ) => Promise<ConfigurationEnrollment | ConfigurationResult>;
     revoke: (id: string, hostId: HostId) => Promise<ConfigurationDevice[]>;
+    setGrants: (
+      input: z.input<typeof configurationDeviceGrantsSchema>,
+      hostId: HostId,
+    ) => Promise<ConfigurationDevice[] | ConfigurationResult>;
   };
   scheduledJobs: ScheduledJobsApi;
   workflows: WorkflowsApi;
