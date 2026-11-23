@@ -5123,6 +5123,14 @@ test(
         'config_undo',
         'config_decisions',
         'config_decide',
+        'autonomy_get',
+        'autonomy_set',
+        'autonomy_override',
+        'autonomy_override_remove',
+        'autonomy_history',
+        'autonomy_resolve_waiting',
+        'autonomy_apply_to_sessions',
+        'autonomy_categories',
         'session_send',
         'session_notify',
       ],
@@ -7121,6 +7129,7 @@ test(
         'queued-send-now',
         'provider-model-catalog',
         'workflow-launch-policy',
+        'computer-autonomy',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -12885,6 +12894,7 @@ test(
       'queued-send-now',
       'provider-model-catalog',
       'workflow-launch-policy',
+      'computer-autonomy',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -37126,6 +37136,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'queued-send-now',
     'provider-model-catalog',
     'workflow-launch-policy',
+    'computer-autonomy',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
@@ -40848,6 +40859,20 @@ test('D100 autonomy resolves operation approvals by level, risk and scope and ne
   assert.equal(final.history.length, 3);
   assert.equal(final.history[0].level, 'full');
   assert.equal(new Set(final.history.map(item => item.key)).size, 3);
+
+  const applied = await autonomy({ action: 'apply-to-sessions' });
+  const outcome = applied.sessions.find(item => item.sessionId === sessionId);
+  assert.ok(outcome, JSON.stringify(applied.sessions));
+  const current = (await host.request('get-session', { sessionId })).session;
+  if (outcome.mode) assert.equal(current.mode, outcome.mode);
+  else {
+    assert.ok(outcome.reason);
+    assert.equal(current.mode, 'accept-edits');
+  }
+  assert.equal(
+    applied.sessions.some(item => item.sessionId === quiet),
+    true,
+  );
 });
 
 test('D100 autonomy starts from the machine profile layer and is set through the CLI and MCP', async t => {
