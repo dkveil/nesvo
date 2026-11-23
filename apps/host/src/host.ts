@@ -7,6 +7,7 @@ import {
   sessionSettingKeys,
   sendMessageSchema,
   type SessionMessageWatcherInput,
+  autonomyTargetModes,
   hostHealthSchema,
   hostCapabilitySchema,
   hostRequestSchema,
@@ -14,6 +15,7 @@ import {
   codexStatusSchema,
   isWorkflowMethod,
   toSessionWindow,
+  type CreateSessionInput,
   type DefinitionCatalog,
   type WorkflowRun,
   type WorkflowStepRecord,
@@ -2536,6 +2538,43 @@ export const serveHost = ({
             await iterator.return?.();
           }),
       );
+      const createSessionAtLevel = async (
+        { modeFromAutonomy, ...input }: CreateSessionInput,
+        signal: AbortSignal,
+      ) => {
+        const level = modeFromAutonomy
+          ? autonomy.current!.levelFor(input.directory)
+          : 'ask';
+        if (level === 'ask') return sessions.createWithEffort(input, signal);
+        const target = autonomyTargetModes.auto[input.provider];
+        const { modes } = await (input.provider === 'Claude Code'
+          ? inspectClaude(signal)
+          : inspectCodex(signal));
+        const session = await sessions.createWithEffort(
+          { ...input, mode: modes.includes(target) ? target : input.mode },
+          signal,
+        );
+        const revision = store.modeRevision(session.id);
+        if (
+          level !== 'full' ||
+          session.mode !== target ||
+          !modes.includes('full-access') ||
+          !Number.isInteger(revision)
+        )
+          return session;
+        const reply = await loopback.submit({
+          method: 'claude-autonomy',
+          input: {
+            action: 'confirm-full-access',
+            sessionId: session.id,
+            directory: session.directory,
+            expectedModeRevision: revision,
+          },
+        });
+        return reply.type === 'error'
+          ? session
+          : (store.get(session.id) ?? session);
+      };
       const stopSessionRun = (
         input: Parameters<SessionService['stop']>[0],
         queue: 'hold' | 'continue' = 'hold',
@@ -3394,7 +3433,7 @@ export const serveHost = ({
                 ? await sessions.finishWorktree(request.input, signal, {
                     actionId: request.id,
                   })
-                : await sessions.createWithEffort(request.input, signal);
+                : await createSessionAtLevel(request.input, signal);
             return { type: 'session', id: request.id, session };
           };
           const pending = operation()

@@ -238,6 +238,11 @@ export function installAutonomy(ports: Ports) {
       if (scan) resolver.observe(scan);
     },
     observeSession: (session: Session) => resolver.observeSession(session),
+    levelFor: (directory: string | undefined) =>
+      service.check({
+        category: 'full-access',
+        subject: directory ? { project: safeProject(directory) } : {},
+      }).level,
     fullAccess: (session: Session | null) => {
       if (!session) return service.level() === 'full';
       const subject = subjectOf(session);

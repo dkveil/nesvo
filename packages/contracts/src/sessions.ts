@@ -379,6 +379,7 @@ export const createSessionSchema = z
     profileId: z.uuid().nullable().optional(),
     model: modelSchema,
     mode: sessionModeSchema.default('read-only'),
+    modeFromAutonomy: z.boolean().optional(),
     role: z.enum(['orchestrator', 'standalone']).optional(),
     directory: z.string().trim().max(4096).optional(),
     effort: reasoningEffortSchema.optional(),
