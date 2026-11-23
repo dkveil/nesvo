@@ -80,7 +80,11 @@ const glyph = 'flex size-5 shrink-0 items-center justify-center';
 const stepDetail = (step: EditorNode['step']) => {
   if (step.type === 'human') return 'Waits for your decision';
   if (step.type === 'agent')
-    return step.skill ? `Skill ${step.skill}` : 'Agent review';
+    return step.skill
+      ? `Skill ${step.skill}`
+      : step.runs_in === 'new'
+        ? 'Agent, own session'
+        : 'Agent';
   if (step.type !== 'command' && step.type !== 'action')
     return stepTypeLabels[step.type];
   const line = step.body

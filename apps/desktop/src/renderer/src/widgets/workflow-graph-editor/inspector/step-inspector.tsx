@@ -465,16 +465,6 @@ export function StepInspectorForm({
             update={update}
           />
         )}
-        {step.type === 'agent' && (
-          <AgentFields
-            key={baseline}
-            step={step}
-            statuses={statuses}
-            fieldId={fieldId}
-            notesOf={notesOf}
-            update={update}
-          />
-        )}
         {step.type === 'wait-ci' && (
           <>
             <Field
@@ -579,6 +569,16 @@ export function StepInspectorForm({
             preferred={step.preferred}
             messages={notesOf('preferred')}
             onChange={preferred => update({ preferred })}
+          />
+        )}
+        {step.type === 'agent' && (
+          <AgentFields
+            key={baseline}
+            step={step}
+            statuses={statuses}
+            fieldId={fieldId}
+            notesOf={notesOf}
+            update={update}
           />
         )}
         <div className="space-y-2">

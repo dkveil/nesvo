@@ -32,6 +32,8 @@ export type AgentTaskPorts = {
 const ACTIVE: readonly Session['status'][] = ['running', 'stopping'];
 const REPLY_EXCERPT = 800;
 const REPLY_CONTEXT = 6000;
+const SUMMARY_LINE = 300;
+const LINE_BREAK = String.fromCharCode(10);
 
 const criteriaText = (criteria: string | readonly string[]) =>
   typeof criteria === 'string'
@@ -45,6 +47,9 @@ const note = (label: string, text: string): Evidence => ({
   text: filterResultText(text).slice(0, stepResultLimits.evidenceText),
   url: null,
 });
+
+const firstLine = (text: string) =>
+  (text.trim().split(LINE_BREAK)[0] ?? '').trim().slice(0, SUMMARY_LINE);
 
 const lastReply = (session: Session | undefined) =>
   session?.messages.findLast(
@@ -233,7 +238,12 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
           reportChildren();
           return finish(
             'pass',
-            reply.trim().slice(0, 2000) || 'The step session finished.',
+            [
+              attempts > 1 ? `Accepted on attempt ${attempt} of ${attempts}.` : '',
+              firstLine(reply) || 'The step session finished.',
+            ]
+              .filter(Boolean)
+              .join(' '),
             outputs,
             (started.result as { items?: unknown }).items,
           );
