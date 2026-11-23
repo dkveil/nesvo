@@ -3816,7 +3816,8 @@ async function smokeDesktop() {
   await message('Codex fixture initial reply.').waitFor();
   const codex = await waitState(createdCodex.id, 'completed');
   assert.equal(codex.provider, 'Codex');
-  assert.equal(codex.model, 'fixture-codex');
+  assert.equal(codex.model, 'default');
+  assert.equal(codex.actualModel, 'fixture-codex');
   assert.equal(codex.effort, 'high');
   assert.deepEqual(
     (await readFile(env.NESVO_CODEX_FIXTURE_RUN_LOG, 'utf8'))
