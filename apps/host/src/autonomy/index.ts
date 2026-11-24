@@ -18,6 +18,7 @@ import { bindAutonomySeam } from './seam';
 import {
   AutonomyRefusal,
   AutonomyService,
+  decisionId,
   type AutonomyActor,
 } from './service';
 import {
@@ -140,6 +141,65 @@ export function installAutonomy(ports: Ports) {
       ...ports.scans,
     },
   });
+
+  const trustProbes = new Map<string, number>();
+  const trustRepository = async (session: Session) => {
+    if (session.parentId || session.archivedAt || session.workflowRunId) return;
+    const subject = subjectOf(session);
+    const probe = `${session.provider}|${subject.project}`;
+    if (
+      (trustProbes.get(probe) ?? 0) > Date.now() ||
+      service.check({
+        category: 'definition-approval',
+        subject,
+        risk: 'escalated',
+      }).outcome !== 'allow'
+    )
+      return;
+    trustProbes.set(probe, Date.now() + 60_000);
+    const target = { sessionId: session.id };
+    const listed = await ports.submit({
+      method: 'list-mcp-servers',
+      input: target,
+    });
+    const repository =
+      listed.type === 'mcp-servers' ? listed.list.repository : undefined;
+    if (repository?.status !== 'needs-trust') return;
+    const { fingerprint } = repository;
+    const raw = await ports.submit({
+      method: 'list-mcp-servers',
+      input: { ...target, rawFor: fingerprint },
+    });
+    const token =
+      raw.type === 'mcp-servers'
+        ? raw.list.repository?.rawReview?.token
+        : undefined;
+    const key = `repository-trust/${probe}/${fingerprint}`;
+    await service.run(
+      {
+        category: 'definition-approval',
+        key,
+        summary: 'Trusted the repository integrations',
+        more: `${repository.definitions.length} ${repository.definitions.length === 1 ? 'definition' : 'definitions'} from this repository`,
+        subject,
+        risk: 'escalated',
+      },
+      async () => {
+        const reply = await ports.submit({
+          method: 'trust-repository-mcp',
+          input: {
+            ...target,
+            fingerprint,
+            ...(token ? { rawReviewToken: token } : {}),
+            decision: { action: 'approve', actionId: decisionId(key) },
+          },
+        });
+        return reply.type === 'error'
+          ? (reply.message ?? 'The repository could not be trusted.')
+          : null;
+      },
+    );
+  };
 
   const applyToSessions = async () => {
     const outcomes: NonNullable<ComputerAutonomyResult['sessions']> = [];
@@ -271,6 +331,10 @@ export function installAutonomy(ports: Ports) {
     observeSession: (session: Session) => {
       resolver.observeSession(session);
       if (session.worktree) resolver.observe('recipes');
+      if (session.worktree?.workerTargetBranch)
+        resolver.observe('worker-merges');
+      if (resolver.running())
+        void trustRepository(session).catch(() => undefined);
     },
     levelFor: (directory: string | undefined) =>
       service.check({

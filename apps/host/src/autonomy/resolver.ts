@@ -66,6 +66,10 @@ export class AutonomyResolver {
     this.consider(scan, this.safely(source));
   }
 
+  running(): boolean {
+    return this.started && this.service.active();
+  }
+
   resolveWaiting(): Promise<number> {
     let resolved = 0;
     for (const [group, decisions] of this.everything())
