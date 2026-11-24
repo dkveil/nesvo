@@ -126,7 +126,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
           <Field
             id="automation-browser"
             label="Use browser"
-            hint="Use a read-only browser step in a global workflow."
+            hint="Give the session the browser, or name a workflow that uses it."
             layout="switch"
           >
             <Switch
@@ -141,7 +141,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
         <>
           <Field
             id="automation-browser-workflow"
-            label="Global workflow name"
+            label="Workflow name (optional)"
             messages={errorMessages(visible('browser'))}
           >
             <Input

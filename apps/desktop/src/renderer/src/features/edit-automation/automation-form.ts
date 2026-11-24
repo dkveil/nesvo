@@ -280,7 +280,7 @@ export const validateAutomation = (
     else if (!values.directory.trim())
       errors.review = 'Choose a checkout of the repository to review.';
   } else if (!prompt) {
-    if (!values.workflow) errors.prompt = 'Enter a prompt.';
+    if (!values.workflow?.name) errors.prompt = 'Enter a prompt.';
   } else if (pendingSkillQuery(prompt)) errors.prompt = SKILL_PROMPT_MESSAGE;
   else if (prompt.length > scheduledJobLimits.prompt)
     errors.prompt = `Use at most ${scheduledJobLimits.prompt} characters.`;
@@ -305,12 +305,13 @@ export const validateAutomation = (
   if (
     values.browser &&
     values.active &&
-    (!values.workflow?.name ||
+    (values.workflow?.name || values.workflow?.specPath) &&
+    (!values.workflow.name ||
       !values.workflow.specPath ||
       !values.directory.trim())
   )
     errors.browser =
-      'Choose a folder and supply the global workflow name and the task spec path.';
+      'To run a workflow, choose a folder and supply both the workflow name and the task spec path.';
   if (values.scheduleKind === 'interval') {
     const minutes = wholeNumber(values.minutes);
     if (!Number.isInteger(minutes)) errors.minutes = 'Enter whole minutes.';

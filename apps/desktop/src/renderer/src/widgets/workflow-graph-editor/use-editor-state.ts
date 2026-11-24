@@ -409,6 +409,7 @@ export function useEditorState({
       ...draft,
       type: options.type ?? draft.type,
       intent: options.type === 'check' ? 'tests' : undefined,
+      mode: options.type === 'agent' ? documentRef.current.mode : undefined,
       phase: options.phase ?? draft.phase,
       skill: null,
     });
@@ -417,7 +418,11 @@ export function useEditorState({
     setSelection({ kind: 'draft' });
   };
 
-  const updateDraft = (draft: StepDraft) => {
+  const updateDraft = (changed: StepDraft) => {
+    const draft =
+      changed.type === 'agent' && pendingDraft?.type !== 'agent'
+        ? { ...changed, mode: changed.mode ?? documentRef.current.mode }
+        : changed;
     setPendingDraft(draft);
     if (draftProblems.length) setDraftProblems(draftIssues(draft));
   };
