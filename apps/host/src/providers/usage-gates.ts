@@ -72,6 +72,10 @@ export class ProviderUsageGates {
       provider: ProviderUsageInput['provider'],
       alias?: string,
     ) => string | null | undefined,
+    private readonly continuePast?: (
+      intent: UsageIntent,
+      reason: string,
+    ) => boolean,
   ) {
     this.profile = new SetupNativeBindings(database, 'usage');
   }
@@ -407,6 +411,16 @@ export class ProviderUsageGates {
     check();
     const evidence = await this.observe(targetOf(intent), intent.model, signal);
     const previous = check();
+    if (
+      evidence.state === 'held' &&
+      this.continuePast?.(
+        intent,
+        evidence.reason ?? 'Provider usage held this request.',
+      )
+    ) {
+      this.history(randomUUID(), 'warn', 'host', intent, evidence);
+      return { ...evidence, state: 'warning' as const };
+    }
     if (evidence.state === 'held') {
       const hold: ProviderUsageHold = {
         ...intent,

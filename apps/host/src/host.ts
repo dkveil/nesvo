@@ -617,6 +617,14 @@ export const serveHost = ({
             await profiles.directory(provider, profileId, signal),
           ),
         (provider, alias) => profiles.alias(provider, alias),
+        (intent, reason) =>
+          autonomy.current?.service.decide({
+            category: 'limit-hold',
+            key: `usage/${intent.id}`,
+            summary: 'Continued past a usage limit',
+            more: reason,
+            subject: { sessionId: intent.sessionId },
+          }) === 'allow',
       );
       const inbox: { current?: InboxRules } = {};
       const emitSessionEvent = (
@@ -693,7 +701,25 @@ export const serveHost = ({
                   heldReason: sessionId =>
                     inbox.current?.heldReason(sessionId) ?? null,
                 },
-                checkCostBudgets: (session, now) => costs.check(session, now),
+                checkCostBudgets: (session, now) => {
+                  const budget = costs.check(session, now);
+                  return budget.refusal &&
+                    autonomy.current?.service.decide({
+                      category: 'limit-hold',
+                      key: `budget/${session.id}/${now.toISOString()}`,
+                      summary: 'Continued past a budget',
+                      more: budget.refusal,
+                      subject: {
+                        sessionId: session.id,
+                        project: session.directory,
+                      },
+                    }) === 'allow'
+                    ? {
+                        warning:
+                          'A budget is over its limit. This turn continued because your autonomy override for limits allows it.',
+                      }
+                    : budget;
+                },
                 refreshCostBudgets: () => costs.refreshBudgets(),
                 environment: session => {
                   const run = session.workflowRunId
