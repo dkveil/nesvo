@@ -17,7 +17,13 @@ import {
   type StepExecutor,
   type StepOutcome,
 } from '../runner';
-import { attemptRecord, findingsText, verifierExecution } from './acceptance';
+import {
+  attemptRecord,
+  CORRECTION_NOTE,
+  criteriaText,
+  findingsText,
+  verifierExecution,
+} from './acceptance';
 
 export type AgentTaskPorts = {
   child: StepExecutor;
@@ -248,6 +254,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
               accepted ? 'accepted' : 'refused',
               verdict.result.summary,
               verdict.result.evidence,
+              execution.run.directory,
             ),
           );
           if (!accepted)
@@ -277,8 +284,12 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
           `agent-task-correction:${run.id}:${step.id}:${attempt}`,
         );
         const correction = [
-          `The result was not accepted. Address every finding below, then finish again${definition.outputs ? ' with the outputs block' : ''}.`,
+          `${definition.criteria ? CORRECTION_NOTE : 'The result was not accepted. Address every finding below, then finish again'}${definition.outputs ? ' with the outputs block' : ''}.`,
+          ...(definition.criteria
+            ? ['', 'Acceptance criteria:', criteriaText(definition.criteria)]
+            : []),
           '',
+          'Findings:',
           failure,
         ].join(LINE_BREAK);
         while (ports.correct(sessionId, correction, messageId) === 'busy') {

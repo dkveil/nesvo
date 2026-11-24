@@ -9,11 +9,20 @@ import type { StepExecution } from '../runner';
 const REPLY_CONTEXT = 6000;
 const FINDINGS_PER_ATTEMPT = 8;
 const FINDING_TEXT = 600;
+const SOURCE_LABELS: Record<string, string> = {
+  'step-reply': 'Step reply',
+  'step-instructions': 'Step instructions',
+  'task-spec': 'Task',
+  diff: 'Changes',
+};
 
 export const criteriaText = (criteria: string | readonly string[]) =>
   typeof criteria === 'string'
     ? criteria
     : criteria.map((item, index) => `${index + 1}. ${item}`).join('\n');
+
+export const CORRECTION_NOTE =
+  'The previous result of this step was not accepted. The acceptance criteria below are part of this step: meet them as well, also where the step instructions asked for less. Address every finding, then finish again';
 
 export function verifierExecution(
   execution: StepExecution,
@@ -63,18 +72,44 @@ export function verifierExecution(
   };
 }
 
+const BACKSLASH = String.fromCharCode(92);
+const NEWLINE = String.fromCharCode(10);
+
+const insideFolder = (text: string, directory: string | undefined) => {
+  if (!directory) return text;
+  const forward = directory.split(BACKSLASH).join('/');
+  return [directory + BACKSLASH, directory + '/', forward + '/'].reduce(
+    (value, prefix) => value.split(prefix).join(''),
+    text,
+  );
+};
+
+const findingNote = (item: Evidence) => {
+  const text = item.text ?? '';
+  if (!text.startsWith(item.label)) return text;
+  const line = text.indexOf(NEWLINE);
+  return line < 0 ? '' : text.slice(line + 1);
+};
+
 export const attemptRecord = (
   attempt: number,
   status: StepAttempt['status'],
   summary: string,
   findings: readonly Evidence[] = [],
+  directory?: string,
 ): StepAttempt => ({
   attempt,
   status,
-  summary: filterResultText(summary).slice(0, stepResultLimits.attemptSummary),
+  summary: filterResultText(insideFolder(summary, directory)).slice(
+    0,
+    stepResultLimits.attemptSummary,
+  ),
   findings: findings.slice(0, FINDINGS_PER_ATTEMPT).map(item => ({
     ...item,
-    text: item.text?.slice(0, FINDING_TEXT) ?? null,
+    label: SOURCE_LABELS[item.label] ?? insideFolder(item.label, directory),
+    text:
+      insideFolder(findingNote(item), directory).slice(0, FINDING_TEXT) ||
+      null,
   })),
 });
 

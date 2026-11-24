@@ -41,7 +41,13 @@ import {
   resolveWorkflowStepDecision,
   type StepFullAccess,
 } from '../step-decisions';
-import { attemptRecord, findingsText, verifierExecution } from './acceptance';
+import {
+  attemptRecord,
+  CORRECTION_NOTE,
+  criteriaText,
+  findingsText,
+  verifierExecution,
+} from './acceptance';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -57,7 +63,7 @@ const DIFF_CHARS = 200_000;
 const AUTHOR_RESPONSE_CHARS = 60_000;
 const PREVIOUS_ANSWER_CHARS = 4_000;
 const QUOTED_MARKERS =
-  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply|available-skills|findings)\b/gi;
+  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply|available-skills|findings|acceptance-criteria)\b/gi;
 
 export type AgentStepSessions = Pick<
   SessionService,
@@ -950,6 +956,7 @@ export const createAgentExecutor =
                 'accepted',
                 verified.result.summary,
                 verified.result.evidence,
+                run.directory,
               ),
             );
           else {
@@ -962,7 +969,9 @@ export const createAgentExecutor =
           );
         if (!failure)
           return result('pass', current.summary, current, declared);
-        attemptLog.push(attemptRecord(attempt, 'refused', failure, reported));
+        attemptLog.push(
+          attemptRecord(attempt, 'refused', failure, reported, run.directory),
+        );
         if (attempt >= attemptsAllowed)
           return result(
             'fail',
@@ -974,7 +983,16 @@ export const createAgentExecutor =
           [
             VERDICT_ROLE,
             '',
-            'The previous result of this step was not accepted. Address every finding below, then finish again.',
+            definition.criteria
+              ? `${CORRECTION_NOTE}.`
+              : 'The previous result of this step was not accepted. Address every finding below, then finish again.',
+            ...(definition.criteria
+              ? [
+                  '<acceptance-criteria>',
+                  quoted(criteriaText(definition.criteria)),
+                  '</acceptance-criteria>',
+                ]
+              : []),
             '<findings>',
             quoted(findingsText(failure, reported)),
             '</findings>',
