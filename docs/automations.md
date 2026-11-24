@@ -1,0 +1,91 @@
+# Automations: access, approval and agent configuration
+
+An automation is a scheduled job owned by the computer that stores it. This page covers what an automation may do while it runs, how the owner approves that, and how an agent configures it through the command line tool and the MCP tools. Scheduling, change triggers and reports are described in [the roadmap](roadmap.md#r5-automations-and-workflows); workflow automations in [Workflows](workflows.md).
+
+## What an automation declares
+
+| Setting | Values | Default |
+| --- | --- | --- |
+| Permission mode (`mode`) | Every mode the installed provider reports: `read-only`, `accept-edits`, `auto` and `full-access` for Claude Code; `read-only`, `supervised` and `full-access` for Codex | `read-only` |
+| Workspace (`workspace`) | `worktree` (a managed worktree from the checked-out commit), `repository` (the folder itself), `self-managed` (starts in the folder; the task creates its own worktree and Nesvo does not manage or remove it) | `worktree` |
+| Allow rules (`rules`) | `Bash(prefix *)`, `Edit(./glob)`, `Write(./glob)`, `WebFetch(domain:host)` and, from an Always allow answer, `server:tool` for an MCP server | none |
+| Git choices (`permissions`) | `pushBranches`, `forcePush`, `pushDefaultBranch`, `anyGitCommand` | all off |
+| Overlapping runs (`concurrency`) | `skip` (record a skipped run and leave a note in the Inbox) or `queue` (wait for the previous run) | `skip` |
+
+The same `mode` field is the author mode of a workflow automation. The offered modes come from the host capability report; the desktop never lists a mode the provider did not report.
+
+In `accept-edits` an automation also gets the shell tool, and every command it asks for is decided by the host against the rules. In `auto` Claude Code's own review decides routine calls and `git push` is always sent to the host. In `full-access` nothing is asked and rules are not used.
+
+## How a call is decided
+
+1. A `git push` needs **Can push branches**. A force push also needs **Can force push**, and a push that can reach the default branch also needs **Can push to the default branch**. The destination is read from the refspec and the local configuration, without contacting the remote. The default branch is the one the remote's `HEAD` named when the run started, plus `main` and `master`. A push to a remote without a recorded default branch, with remapping configuration, with unknown options, or to a remote whose address changed during the run counts as a push to the default branch.
+2. Every part of a chained command must match a rule. A Git command whose subcommand is not a known built-in, an alias, a `git config` write and a `git remote` change need **Any Git command**. They can reach a remote or run another program without being a `git push`, so with that choice on Nesvo no longer checks where they push; force push and default-branch push keep their own choices for `git push` itself. Git run through a package manager (`npm exec git …`) or inside a package script is checked the same way as a direct call.
+3. The exclusions for saved rules stay in force: privilege changes, destructive commands, uploads, shell expansion and paths outside the automation folder are not matched.
+4. A call that is not allowed waits as an Inbox item that names the setting or rule that would allow it, with **Allow once**, **Always allow** and **Deny**. Always allow turns on the named choice and saves the rule through the same validation as the editor. An unanswered call is denied after five minutes with the same explanation.
+
+Run history shows the approved definition, the mode and workspace, each rule with its number of uses, the Git choices the run relied on, and every refused or allowed call.
+
+## Approval
+
+Saving an automation in the desktop editor approves that exact definition. The approval is a hash over the task (prompt or skill, provider, model, effort and mode), workspace, folder, rules, push choices, overlap setting, workflow and triggers. Name, schedule, time zone, time limit and the Active switch are not part of it.
+
+A definition that carries access beyond read-only and changes any other way is withheld: it does not run, the run records the reason, and the Inbox offers **Approve**. A change the owner confirms through the change service, and a profile entry the owner accepts in the setup review, are approved by that confirmation. Read-only definitions without rules need no approval.
+
+Full access needs **Settings › Permissions › Allow Full access mode** on that computer. While it is off the editor shows the option disabled with that setting, and the command line and MCP tools return the same message. Turning the switch off withholds every Full access automation until it is approved again.
+
+## Skills in the routine text
+
+A routine whose text starts with `/name` runs the library skill with that exact name through the validated path (native skill input for Codex, a hashed instruction snapshot for Claude Code). This works in every mode, including read-only. A name that matches several skills, a disabled or incompatible skill, and a name that is neither a skill nor a native Claude Code command stop the run with the reason and the action that fixes it. Nothing is sent as plain text instead. A skill chosen with `/` in the editor additionally pins its content hash.
+
+## Configuring automations from the command line and MCP
+
+Every setting above is a typed target of the change service. `nesvo config` and the MCP tools `config_list`, `config_get`, `config_propose`, `config_apply` and `config_status` use the same validation, preview, receipt, history and Undo as the desktop. A device needs a grant for the area it reads or proposes in.
+
+| Area | Target | What it changes |
+| --- | --- | --- |
+| `automations` | automation ID | The whole definition: create, update (including Active), delete |
+| `automation-authority` | automation ID | Only `mode`, `workspace`, `rules` and `permissions`, and the approval of a withheld definition (`approved: true`) |
+| `authority` | `full-access-switch/<computer ID>` | The Full access switch of the computer |
+| `authority` | `claude-allow-rule/<request ID>` | Always allow for a pending call; use the scope `automation` for a call made by an automation run |
+
+A change that adds or widens access is classified as an authority change. By default it is a proposal that the owner confirms in the desktop.
+
+```sh
+nesvo config list automations
+nesvo config get automations <id>
+nesvo config propose automations <id> --op create --action-id <uuid> --base absent --input-file automation.json
+nesvo config get automation-authority <id>
+nesvo config propose automation-authority <id> --op update --action-id <uuid> --base <revision> --input-file access.json
+nesvo config propose authority full-access-switch/<computer id> --op update --action-id <uuid> --base <revision> --input-file switch.json
+nesvo config status <action id>
+```
+
+`automation.json` holds `{ "kind": "automations", "value": { … } }` with the fields of the table above next to `name`, `prompt`, `directory`, `provider`, `model`, `effort`, `schedule`, `timeZone`, `active`, `timeoutMinutes` and `workflow`. `access.json` holds `{ "kind": "automation-authority", "value": { "mode", "workspace", "rules", "permissions", "approved": true } }`. `switch.json` holds `{ "kind": "authority", "value": { "kind": "full-access-switch", "enabled": true } }`.
+
+| Setting | Desktop | Command line | MCP |
+| --- | --- | --- | --- |
+| Create, edit, delete | Automation editor | `config propose automations` | `config_propose` |
+| Enable, pause | Active switch | `config propose automations` with `active` | `config_propose` |
+| Permission mode, author mode | Editor, graph editor schedule form | `automations` or `automation-authority` | `config_propose` |
+| Workspace | Editor | `automations` or `automation-authority` | `config_propose` |
+| Allow rules | Editor | `automations` or `automation-authority` | `config_propose` |
+| Git choices (push, force, default branch, any Git command) | Editor | `automations` or `automation-authority` | `config_propose` |
+| Overlapping runs | Editor | `automations` | `config_propose` |
+| Approve a withheld definition | Inbox, automation details | `automation-authority` with `approved: true` | `config_propose` |
+| Always allow for a pending call | Inbox | `authority claude-allow-rule/<request ID>` | `config_propose` |
+| Full access switch | Settings › Permissions | `authority full-access-switch/<computer ID>` | `config_propose` |
+| Read the current configuration | Automations view | `config list`, `config get` | `config_list`, `config_get` |
+
+Always allow proposed from the command line or MCP is confirmed in the desktop on the pending Inbox item.
+
+## Setup profile
+
+An automation entry of the setup profile may declare `mode`, `workspace`, `rules` and `permissions`. They are part of the verified digest of the entry and appear on its review card, so they stay withheld until the owner accepts the entry on that computer.
+
+## Decision seam
+
+Every owner decision of this feature passes through `resolveAutomationDecision` in `apps/host/src/scheduled-jobs/decisions.ts`. It receives the category (`definition-approval`, `full-access`, `tool-call`, `concurrent-run`), the automation and folder, and a risk level, and returns `ask`. When it returns `allow`, the host approves the definition hash, applies Always allow or queues the run by itself and records the answer as decided by the owner's setting.
+
+## Where the task fields live
+
+The task fields (prompt, skill, provider, model, effort and mode) are stored together as the `task` object of the automation record and are hashed as one object, so a later task specification can replace or extend that object without a data migration.
