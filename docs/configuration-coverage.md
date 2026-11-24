@@ -46,6 +46,8 @@ How to read the table:
 | Session groups and their new-session defaults             | Host          | Sidebar                 | Yes      | Yes                      | Yes      | Yes                      | `session-groups/<id>`                                 |
 | Cost budgets                                              | Host          | Costs                   | Yes      | Yes                      | Yes      | Yes                      | `budgets/<id>`                                        |
 | Automations                                               | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automations/<id>`                                    |
+| Session message watchers                                  | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `watchers/<id>`                                       |
+| Autonomous wake by external messages                      | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `external-wake/<session>`                             |
 | Repository trust                                          | Host          | Repositories            | Yes      | Yes                      | Yes      | Yes                      | `operations/repository-trust`                         |
 | Tracked repositories                                      | Host          | Repositories            | Yes      | Yes                      | Yes      | Yes                      | `operations/tracked-repositories`                     |
 | Worktree recipes                                          | Host          | Worktrees               | Yes      | Yes                      | Yes      | Yes                      | `operations/worktree-recipes`                         |
@@ -57,6 +59,7 @@ How to read the table:
 | Provider accounts                                         | Host          | Account                 | Yes      | Yes                      | Yes      | Yes                      | `operations/provider-profiles`                        |
 | Setup profile selection and held denials                  | Host          | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-profile/<key>`                                 |
 | Setup profile routing, recipes and fragments              | Host files    | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-profile-file/<key>`                            |
+| Setup profile repository entries                          | Host files    | Your setup              | Yes      | `nesvo profile apply`    | Yes      | Review                   | `setup-review/<id>` after `nesvo profile apply`       |
 | Setup profile reviews                                     | Host          | Your setup              | Yes      | Yes                      | Yes      | Yes                      | `setup-review/<id>`                                   |
 | Configuration devices and their grants                    | Host          | Devices                 | Operator | Operator                 | No       | No                       | `nesvo config device` on that computer                |
 | Adding an SSH computer                                    | Desktop       | Computers               | Yes      | Propose                  | Yes      | Propose                  | `authority/computers/<computer>`                      |
@@ -71,7 +74,6 @@ Configuration devices are managed only by the owner: in Settings › Devices or 
 | ------------------------------------------------------------------------------------ | ------- |
 | Automation permission modes, workspaces, allow rules and Full access                 | A       |
 | Workflow step fields                                                                 | C       |
-| Message watchers, import, the setup profile repository section and `nesvo profile`   | D       |
 | Computer autonomy level Ask, Auto or Full and its `autonomy` commands and tools      | F       |
 
 ## Not settings
@@ -80,5 +82,7 @@ These pages hold actions or provider state rather than configuration: keyboard s
 
 ## Open items
 
+- Import from other session managers is an explicit desktop action in Settings › Import. It has no CLI or MCP operation.
+- A setup profile is applied with `nesvo profile apply` on its computer. MCP clients review the resulting setup review but cannot apply a profile file.
 - The running apps switch in Settings › General is a renderer preference in browser storage. It is not yet mirrored into the Local profile, so the CLI and MCP cannot change it.
 - Pending decisions cover Inbox items and operation approvals. Workflow gates, worker and delegation approvals and session plans are answered in the desktop.

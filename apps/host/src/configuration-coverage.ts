@@ -63,6 +63,11 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   entry('session-groups', 'Session groups and their new-session defaults'),
   entry('budgets', 'Cost budgets'),
   entry('automations', 'Scheduled automations'),
+  entry(
+    'watchers',
+    'Session message watchers, their routes, start with the app and restarts',
+  ),
+  entry('external-wake', 'Autonomous wake of a session by external messages'),
   entry('setup-profile', 'Setup profile selection and held repository denials'),
   entry('setup-profile-file', 'Setup profile routing, recipes and fragments'),
   entry('setup-review', 'Setup profile reviews'),
