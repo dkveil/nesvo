@@ -6474,6 +6474,7 @@ async function smokeDesktop() {
     name: 'Create step',
     exact: true,
   });
+  await inspector.getByRole('button', { name: /^Run behaviour/ }).click();
   await timeoutField.fill('0');
   await timeoutField.press('Tab');
   await durationMessage.waitFor();
