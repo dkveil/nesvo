@@ -41158,7 +41158,8 @@ test('D100 destructive commands keep asking at Auto and resolve at Full', async 
   assert.equal((await finished(ordinary)).status, 'completed');
   assert.equal(approvals().length, 1);
   assert.equal(approvals()[0].level, 'auto');
-  assert.match(approvals()[0].summary, /npm test/);
+  assert.equal(approvals()[0].summary, 'Allowed a command');
+  assert.match(approvals()[0].more, /npm test/);
 
   const destructive = await send('fixture:run git push --force origin main');
   const waiting = await host.event(
@@ -41220,8 +41221,37 @@ test('D100 resolution rule orders level, category, scope and risk', async () => 
   const outcome = (policy, decision) =>
     resolveAutonomy(policy, { subject, ...decision }).outcome;
   const followsLevel = autonomyCategories
-    .filter(category => category.policy === 'level')
+    .filter(category => category.policy === 'level' && category.from === 'auto')
     .map(category => category.id);
+  const fullOnly = autonomyCategories
+    .filter(category => category.policy === 'level' && category.from === 'full')
+    .map(category => category.id);
+  assert.ok(fullOnly.includes('recovery-continue'));
+  assert.ok(fullOnly.includes('full-access'));
+  for (const category of fullOnly) {
+    assert.equal(
+      outcome({ level: 'auto', overrides: [] }, { category }),
+      'ask',
+    );
+    assert.equal(
+      outcome({ level: 'full', overrides: [] }, { category }),
+      'allow',
+    );
+    assert.equal(
+      outcome(
+        {
+          level: 'auto',
+          overrides: [{ scope: { kind: 'computer' }, category, level: 'full' }],
+        },
+        { category },
+      ),
+      'allow',
+    );
+  }
+  assert.equal(
+    autonomyCategories.some(category => category.stage === 'integration'),
+    true,
+  );
   const holds = autonomyCategories
     .filter(category => category.policy === 'hold')
     .map(category => category.id);

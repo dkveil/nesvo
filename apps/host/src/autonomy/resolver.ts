@@ -5,7 +5,8 @@ import type { PendingDecision } from './session-decisions';
 
 const seenLimit = 20_000;
 const sweepIntervalMs = 5_000;
-const retryDelayMs = 15_000;
+const busyRetryMs = 4_000;
+const unpreparedRetryMs = 30_000;
 
 type Sources = {
   session: (session: Session) => PendingDecision[];
@@ -162,7 +163,10 @@ export class AutonomyResolver {
         if (!request || (reply?.type === 'error' && reply.code === 'busy')) {
           this.service.release(resolution.id);
           this.seen.delete(decision.key);
-          this.retryAt.set(decision.key, Date.now() + retryDelayMs);
+          this.retryAt.set(
+            decision.key,
+            Date.now() + (request ? busyRetryMs : unpreparedRetryMs),
+          );
           this.asked.set(decision.key, group);
           return;
         }
