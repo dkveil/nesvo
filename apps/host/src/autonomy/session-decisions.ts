@@ -1,11 +1,11 @@
-import type {
-  Approval,
-  AutonomyRisk,
-  AutonomySubject,
-  Review,
-  ScheduledJob,
-  Session,
-  WorkflowStepRecord,
+import {
+  type Approval,
+  type AutonomyRisk,
+  type AutonomySubject,
+  type Review,
+  type ScheduledJob,
+  type Session,
+  type WorkflowStepRecord,
 } from '@nesvo/contracts';
 import {
   analyzeClaudeBash,
@@ -35,8 +35,12 @@ export function approvalRisk(
     : 'normal';
 }
 
-const brief = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 80);
 const modeName = (mode: Session['mode']) => mode.replace('-', ' ');
+const approvalSummary = {
+  command: 'Allowed a command',
+  'file-change': 'Allowed a file change',
+  tool: 'Allowed a tool call',
+} as const;
 
 export function sessionDecisions(
   session: Session,
@@ -50,11 +54,8 @@ export function sessionDecisions(
       decisions.push({
         category: 'operation-approval',
         key: `approval/${sessionId}/${runId}/${approval.id}`,
-        summary: `${approval.title}: ${brief(
-          (approval.label ?? approval.detail)
-            .split(session.directory)
-            .join('.'),
-        )}`,
+        summary: approvalSummary[approval.kind],
+        more: `${approval.title}\n${approval.label ?? approval.detail}`,
         subject,
         risk: approvalRisk(approval, approval.directory ?? session.directory),
         request: {
@@ -77,7 +78,8 @@ export function sessionDecisions(
         decisions.push({
           category: 'worker-proposal',
           key: `delegation/${sessionId}/${runId}/${delegation.id}`,
-          summary: `Worker "${delegation.title}" (${delegation.provider}, ${modeName(delegation.mode)})`,
+          summary: `Started worker "${delegation.title}"`,
+          more: `${delegation.provider}, ${modeName(delegation.mode)}\n${delegation.task}`,
           subject,
           request: {
             method: 'decide-delegation',
@@ -88,7 +90,8 @@ export function sessionDecisions(
         decisions.push({
           category: 'plan-approval',
           key: `worker-plan/${sessionId}/${runId}/${delegation.id}/${delegation.planRound}`,
-          summary: `Plan of worker "${delegation.title}"`,
+          summary: `Approved the plan of worker "${delegation.title}"`,
+          more: delegation.plan,
           subject,
           request: {
             method: 'decide-worker-plan',
@@ -103,7 +106,8 @@ export function sessionDecisions(
     decisions.push({
       category: 'plan-approval',
       key,
-      summary: 'Session plan',
+      summary: 'Approved the plan',
+      more: plan.text,
       subject,
       request: {
         method: 'decide-session-plan',
@@ -122,7 +126,7 @@ export function sessionDecisions(
     decisions.push({
       category: 'worker-proposal',
       key: `parent/${sessionId}/${parent.id}`,
-      summary: `${parent.parentTitle} asks to coordinate this session`,
+      summary: `Accepted ${parent.parentTitle} as coordinator`,
       subject,
       request: {
         method: 'decide-session-parent',
@@ -135,7 +139,8 @@ export function sessionDecisions(
     decisions.push({
       category: 'session-control',
       key,
-      summary: `Coordinator feedback: ${brief(steering.text)}`,
+      summary: 'Delivered coordinator feedback',
+      more: steering.text,
       subject,
       request: {
         method: 'decide-child-steering',
@@ -163,7 +168,10 @@ export function reviewDecision(
     {
       category: 'result-acceptance',
       key,
-      summary: `Result version ${review.version}`,
+      summary: `Accepted result version ${review.version}`,
+      more: review.diff.files.length
+        ? `${review.diff.files.length} changed ${review.diff.files.length === 1 ? 'file' : 'files'}`
+        : null,
       subject,
       request: {
         method: 'decide-review',
@@ -193,7 +201,8 @@ export function gateDecision(
     {
       category: 'workflow-gate',
       key,
-      summary: `Gate "${step.name}" of ${workflow}`,
+      summary: `Approved gate "${step.name}"`,
+      more: `${workflow}${recommendation ? `\n${recommendation.reason}` : ''}`,
       subject,
       risk:
         recommendation?.outcome === 'needs-approval' ? 'escalated' : 'normal',
@@ -228,7 +237,7 @@ export function automationDecision(job: ScheduledJob): PendingDecision[] {
     {
       category: 'automation-start',
       key: `automation-start/${job.id}/${pending.id}`,
-      summary: `Start of automation "${job.name}"`,
+      summary: `Started automation "${job.name}"`,
       subject: { automationId: job.id, project: job.directory },
       request: {
         method: 'decide-scheduled-job-start',

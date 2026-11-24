@@ -5,6 +5,7 @@ import type { PendingDecision } from './session-decisions';
 
 const seenLimit = 20_000;
 const sweepIntervalMs = 5_000;
+const retryDelayMs = 15_000;
 
 type Sources = {
   session: (session: Session) => PendingDecision[];
@@ -17,6 +18,7 @@ export class AutonomyResolver {
   private readonly asked = new Map<string, string>();
   private chain: Promise<void> = Promise.resolve();
   private started = false;
+  private readonly retryAt = new Map<string, number>();
   private readonly timer: NodeJS.Timeout;
 
   constructor(
@@ -136,6 +138,8 @@ export class AutonomyResolver {
     let claimed = 0;
     for (const decision of decisions) {
       if (this.seen.has(decision.key) && !force) continue;
+      if ((this.retryAt.get(decision.key) ?? 0) > Date.now() && !force)
+        continue;
       this.remember(decision.key);
       const resolution = decision.open ? null : this.service.claim(decision);
       if (!resolution) {
@@ -154,6 +158,7 @@ export class AutonomyResolver {
         if (!request || (reply?.type === 'error' && reply.code === 'busy')) {
           this.service.release(resolution.id);
           this.seen.delete(decision.key);
+          this.retryAt.set(decision.key, Date.now() + retryDelayMs);
           this.asked.set(decision.key, group);
           return;
         }

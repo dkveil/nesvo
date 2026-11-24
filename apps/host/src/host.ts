@@ -934,6 +934,7 @@ export const serveHost = ({
         sessions: () => store.list(),
         session: id => store.get(id),
         review: id => reviewStore.get(id),
+        latestReview: sessionId => reviewStore.latest(sessionId),
         workflowRun: id => workflowRunStore.getRun(id),
         workflowStep: id => workflowRunStore.getStep(id),
         gatePending: (reviewId, version) =>
@@ -948,7 +949,7 @@ export const serveHost = ({
           configuration: () =>
             configuration
               .list({ status: 'pending' })
-              .changes.flatMap(configurationDecision),
+              .changes.flatMap(change => configurationDecision(change)),
           'gate-proposals': () =>
             gateRuleStore.proposals().flatMap(proposal => {
               const session = store.get(proposal.sessionId);

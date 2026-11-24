@@ -8,6 +8,15 @@ import type {
 import { decisionId } from './service';
 import { approvalRisk, type PendingDecision } from './session-decisions';
 
+const actor = (source: ConfigurationChange['source']) =>
+  source.kind === 'device'
+    ? `the device ${source.name}`
+    : source.kind === 'assistant'
+      ? 'the assistant'
+      : source.kind === 'system'
+        ? 'the setup profile'
+        : 'you';
+
 export function configurationDecision(
   change: ConfigurationChange,
 ): PendingDecision[] {
@@ -17,15 +26,29 @@ export function configurationDecision(
     'scope' in change.target && change.target.scope.kind === 'project'
       ? change.target.scope.root
       : null;
+  const name = change.label ?? change.target.area;
+  const review = undefined as 'machine' | 'shared' | 'entry' | null | undefined;
+  const authority = change.classification === 'authority';
   return [
     {
-      category: 'configuration-change',
+      category:
+        review === undefined ? 'configuration-change' : 'profile-authority',
       key,
-      summary: `${change.operation === 'delete' ? 'Remove' : 'Change'} ${change.label ?? change.target.area}`,
+      summary:
+        review === undefined
+          ? `${change.operation === 'delete' ? 'Removed' : 'Applied a change to'} ${name}`
+          : `Approved the profile entry ${name}`,
+      more: `Proposed by ${actor(change.source)}${authority ? '. This changes authority.' : ''}\n${change.diff.text}`,
       subject: { project },
+      risk:
+        review === undefined
+          ? 'normal'
+          : review === 'machine'
+            ? 'normal'
+            : 'escalated',
       undo: 'Settings › Change history',
-      ...(change.classification === 'authority'
-        ? { open: 'This change needs your confirmation in the desktop.' }
+      ...(authority || change.ownerEffect
+        ? { open: 'This change needs details only you can supply.' }
         : {}),
       request: {
         method: 'decide-config-proposal',
@@ -52,7 +75,8 @@ export function gateRuleDecision(
     {
       category: 'gate-proposal',
       key,
-      summary: `Proposed ${proposal.mapping ? 'check command' : 'rule'} for ${proposal.workflow}`,
+      summary: `Accepted a proposed ${proposal.mapping ? 'check command' : 'rule'}`,
+      more: `${proposal.workflow}${proposal.mapping ? `\n${proposal.mapping.command}` : ''}`,
       subject: { ...subject, workflow: proposal.workflow },
       risk: proposal.mapping
         ? approvalRisk(
@@ -86,7 +110,11 @@ export function inboxItemDecision(
     {
       category: 'external-item',
       key: `inbox-item/${item.id}`,
-      summary: `${item.binding === 'external' ? 'External item' : 'Rule hold'}: ${item.subject.replace(/\s+/g, ' ').slice(0, 160) || item.sessionTitle}`,
+      summary:
+        item.binding === 'external'
+          ? 'Answered an external item'
+          : 'Released a rule hold',
+      more: item.subject || item.sessionTitle,
       subject,
       ...(item.binding === 'external'
         ? { open: 'Items posted from outside Nesvo always wait for you.' }
@@ -113,7 +141,10 @@ export function recipeDecision(
     {
       category: 'definition-approval',
       key: `recipe/${run.sessionId}/${run.recipe.sha256}/${script?.sha256 ?? 'none'}`,
-      summary: `Worktree setup "${run.recipe.name}"${unreviewed ? ' with a repository script you have not approved' : ''}`,
+      summary: `Approved worktree setup "${run.recipe.name}"`,
+      more: unreviewed
+        ? 'Includes a repository script nobody had approved.'
+        : null,
       subject,
       risk: unreviewed ? 'escalated' : 'normal',
       answer: 'Approve this exact recipe',

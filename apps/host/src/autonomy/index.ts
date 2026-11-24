@@ -42,6 +42,7 @@ type Ports = {
   sessions: () => Session[];
   session: (id: string) => Session | undefined;
   review: (id: string) => Review | undefined;
+  latestReview: (sessionId: string) => Review | undefined;
   workflowRun: (id: string) => WorkflowRun | undefined;
   workflowStep: (id: string) => WorkflowStepRecord | undefined;
   gatePending: (reviewId: string, version: number) => boolean;
