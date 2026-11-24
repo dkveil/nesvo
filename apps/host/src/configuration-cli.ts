@@ -45,10 +45,11 @@ export const configurationUsage = `Configuration (device token in NESVO_CONFIG_T
   nesvo config decide approval <session id>/<run id>/<request id>
     --decision <accept|decline> [--fingerprint <hash>] [--action-id <uuid>]
 
-  Targets: a key for settings, computer, defaults, appearance and setup-profile;
-  an ID for session-groups, budgets and automations; <session id>/<key> for
-  session-settings; <subject>/<id> for authority (a bare ID is session-mode);
-  a name for inbox-rules, workflows, steps, lessons and gate-rules.
+  Targets: a key for settings, computer, defaults, appearance, launch-policy
+  and setup-profile; an ID for session-groups, budgets and automations;
+  <session id>/<key> for session-settings; <subject>/<id> for authority (a
+  bare ID is session-mode); a name for inbox-rules, workflows, steps, lessons
+  and gate-rules.
   Drafts are JSON from stdin or --input-file. apply without a direct apply grant
   saves a preview for the owner and names the grant that would apply it.
 
