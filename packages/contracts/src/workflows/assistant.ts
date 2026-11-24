@@ -12,7 +12,7 @@ import {
 } from './definitions';
 
 export const workflowAssistantLimits = {
-  document: 65_536,
+  document: 524_288,
   text: 8000,
   model: 200,
   selection: 32,

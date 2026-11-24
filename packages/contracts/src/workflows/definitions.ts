@@ -34,14 +34,15 @@ import {
 
 export const workflowDefinitionLimits = {
   name: 64,
-  body: 32_768,
+  body: 262_144,
   specBody: 65_536,
   specTitle: 100,
   description: 400,
-  workflowSteps: 32,
-  needs: 16,
-  commands: 16,
-  retries: 5,
+  workflowSteps: 200,
+  needs: 64,
+  commands: 64,
+  retries: 20,
+  parallelSteps: 32,
   iterations: 20,
   path: 4096,
   catalogSteps: 200,
@@ -448,6 +449,12 @@ const workflowStepNamesSchema = z
 const workflowDefinitionShape = {
   launches: workflowGateNamesSchema.optional(),
   max_child_sessions: z.number().int().min(1).max(32).optional(),
+  max_parallel_steps: z
+    .number()
+    .int()
+    .min(1)
+    .max(workflowDefinitionLimits.parallelSteps)
+    .optional(),
   child_limits: workflowChildLimitsSchema.optional(),
   step_sessions: stepSessionDefaultsSchema.optional(),
   waive_human_gates: z.literal(true).optional(),

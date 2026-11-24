@@ -158,6 +158,7 @@ import { createChildExecutor } from './workflows/steps/children';
 import { createAgentTaskExecutor } from './workflows/steps/agent-task';
 import { prepareAgentSkills } from './workflows/agent-skills';
 import type { StepFullAccess } from './workflows/step-decisions';
+import { WorkflowStepSettings } from './workflows/step-settings';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
 import {
@@ -518,6 +519,7 @@ export const serveHost = ({
         session => autonomy.current?.fullAccess(session) ?? false,
       );
       const automationAccess = new AutomationAccess();
+      const workflowStepSettings = new WorkflowStepSettings(database);
       const costs = yield* Effect.acquireRelease(
         Effect.sync(
           () => new CostStore(database, directory, () => profiles.list()),
@@ -1248,6 +1250,7 @@ export const serveHost = ({
             repository: name => trackedRepositories.workflowCheckout(name),
             sessionControl: () => sessionControl.policy().enabled,
             fullAccess: stepFullAccess,
+            projectBrowser: () => workflowStepSettings.projectBrowser(),
             browser: (provider, directory, signal) =>
               sessions.browserUnavailable(
                 { provider, directory, profileId: null },
@@ -1503,6 +1506,7 @@ export const serveHost = ({
               'fan-out': gated(childExecutor),
             },
             browserSteps: true,
+            projectBrowser: () => workflowStepSettings.projectBrowser(),
             author: createSessionAuthor({
               sessions,
               store: workflowRunStore,
@@ -1815,6 +1819,29 @@ export const serveHost = ({
       configuration.register('settings', {
         kind: 'database',
         open: target => {
+          if (
+            target.area === 'settings' &&
+            target.key === 'workflow-project-browser'
+          )
+            return revisionedSlot(
+              'workflow-project-browser',
+              () => ({
+                value: {
+                  kind: 'enabled',
+                  value: workflowStepSettings.projectBrowser(),
+                },
+                revision: workflowStepSettings.projectBrowserRevision(),
+              }),
+              value => {
+                if (value.kind !== 'enabled')
+                  throw new ConfigurationRefusal(
+                    'invalid-request',
+                    'Choose whether project workflows may use the browser.',
+                  );
+                workflowStepSettings.setProjectBrowser(value.value);
+              },
+              () => 'review',
+            );
           if (target.area === 'settings' && target.key === 'workflow-learning')
             return revisionedSlot(
               'workflow-learning',
@@ -2300,6 +2327,7 @@ export const serveHost = ({
               return [
                 { area, key: 'inbox-routing' },
                 { area, key: 'workflow-learning' },
+                { area, key: 'workflow-project-browser' },
                 ...(desktop?.keepRunning !== undefined
                   ? [{ area, key: 'keep-running' as const }]
                   : []),

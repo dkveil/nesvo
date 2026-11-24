@@ -13446,7 +13446,7 @@ test(
         { ...step, timeout: '999ms' },
         { ...step, timeout: '241m' },
         { ...step, timeout: '15 m' },
-        { ...step, retries: 6 },
+        { ...step, retries: 21 },
         { ...step, needs: ['env:lower'] },
         { ...step, needs: ['browser', 'browser'] },
         { ...step, type: 'agent', effect: 'external' },
@@ -14312,7 +14312,7 @@ test(
     );
     const oversized = await write(
       join(home, 'steps', 'oversized.md'),
-      `---\nname: oversized\ndescription: "${'x'.repeat(33 * 1024)}"\n---\nbody\n`,
+      `---\nname: oversized\ndescription: "${'x'.repeat(129 * 1024)}"\n---\nbody\n`,
     );
     const anchored = await write(
       join(home, 'steps', 'anchored.md'),
@@ -14431,7 +14431,7 @@ test(
         },
       ]);
       assert.deepEqual(messages(oversized), [
-        'Definition frontmatter exceeds the 32 KiB limit.',
+        'Definition frontmatter exceeds the 128 KiB limit.',
       ]);
       assert.deepEqual(messages(anchored), [
         'Definition YAML anchors, aliases and explicit tags are not supported.',
@@ -20660,7 +20660,7 @@ test(
         assert.equal(
           workflowAssistantProposalSchema.safeParse({
             message: 'Done.',
-            changes: [{ ...change, document: 'x'.repeat(65_537) }],
+            changes: [{ ...change, document: 'x'.repeat(524_289) }],
           }).success,
           false,
         );
@@ -21759,8 +21759,8 @@ test(
       ],
       e9: [
         ['lint', 'review'],
-        Array.from({ length: 65 }, () => 'lint -> review'),
-        'A workflow has at most 64 edges',
+        Array.from({ length: 801 }, () => 'lint -> review'),
+        'A workflow has at most 800 edges',
       ],
     };
     const errorFiles = {};
@@ -33387,7 +33387,38 @@ test(
     assert.equal(repoChild.result.items[0].sessionId, null);
     assert.match(
       repoChild.result.items[0].report.summary,
-      /Move the step and its workflow to the Global workflows folder to allow it\./,
+      /turn on the "workflow-project-browser" setting on this computer/,
+    );
+    const browserTarget = { area: 'settings', key: 'workflow-project-browser' };
+    const browserSetting = await host.request(
+      'read-config-target',
+      browserTarget,
+    );
+    assert.equal(browserSetting.result.target.value.value, false);
+    const proposedBrowser = await host.request('propose-config-change', {
+      target: browserTarget,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: browserSetting.result.target.version,
+      draft: { kind: 'enabled', value: true },
+    });
+    assert.equal(
+      (
+        await host.request('decide-config-proposal', {
+          id: proposedBrowser.result.receipt.id,
+          revision: proposedBrowser.result.receipt.revision,
+          actionId: randomUUID(),
+          decision: 'accept',
+          confirmAuthority: true,
+        })
+      ).result.receipt.status,
+      'applied',
+    );
+    const allowedRepoChild = await run('repo-child');
+    assert.equal(
+      allowedRepoChild.state,
+      'passed',
+      allowedRepoChild.result?.summary,
     );
 
     const automate = async name => {

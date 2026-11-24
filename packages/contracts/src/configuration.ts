@@ -81,7 +81,7 @@ export const configurationAreaSchema = z.enum([
 ]);
 export const configurationVerbSchema = z.enum(['read', 'propose', 'apply']);
 export const configurationLimits = {
-  document: 64 * 1024,
+  document: 512 * 1024,
   preview: 48 * 1024,
   page: 25,
   pendingPerDevice: 10,
@@ -146,6 +146,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
     key: z.enum([
       'inbox-routing',
       'workflow-learning',
+      'workflow-project-browser',
       'notifications',
       'keep-running',
       'automatic-updates',

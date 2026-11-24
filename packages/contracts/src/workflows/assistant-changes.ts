@@ -17,7 +17,7 @@ import {
 export const assistantChangeLimits = {
   summary: 400,
   message: 800,
-  document: 65_536,
+  document: 524_288,
   history: 500,
   issues: 50,
   relativePath: 200,

@@ -39,6 +39,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { workflowStepGuards } from '../inbox-rules/files';
 import { document, text } from '../skills/portable';
 import { YamlLimitError } from '../skills/yaml-limits';
+import { definitionFrontmatter } from './definition-limits';
 import { childModelIssues } from './child-models';
 
 import {
@@ -49,7 +50,7 @@ import {
 } from './gate-rule-catalog';
 
 export const definitionReadLimits = {
-  fileBytes: 64 * 1024,
+  fileBytes: 512 * 1024,
   inventoryMilliseconds: 3_000,
   concurrentReads: 8,
   ancestorDepth: 64,
@@ -173,6 +174,7 @@ const knownFields: Record<Kind, readonly string[]> = {
     'decisions',
     'launches',
     'max_child_sessions',
+    'max_parallel_steps',
     'child_limits',
     'step_sessions',
     'waive_human_gates',
@@ -727,7 +729,7 @@ function parseDocument<T>(
 ): Parsed<T> {
   let split: ReturnType<typeof document>;
   try {
-    split = document(file.text, subject);
+    split = document(file.text, subject, definitionFrontmatter);
   } catch (error) {
     const failure = parseError(error);
     issues.push(issue(file.path, failure.message, failure.line));
@@ -1268,6 +1270,9 @@ export async function loadCatalog(
       ...(definition.launches ? { launches: definition.launches } : {}),
       ...(definition.max_child_sessions
         ? { max_child_sessions: definition.max_child_sessions }
+        : {}),
+      ...(definition.max_parallel_steps
+        ? { max_parallel_steps: definition.max_parallel_steps }
         : {}),
       ...(definition.child_limits
         ? { child_limits: definition.child_limits }

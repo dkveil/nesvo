@@ -19,10 +19,10 @@ export const AGENT_OUTPUT_TYPES = [
 export type AgentOutputType = (typeof AGENT_OUTPUT_TYPES)[number];
 
 export const agentTaskLimits = {
-  prompt: 32_768,
+  prompt: 262_144,
   criteria: 8000,
   criteriaItems: 32,
-  attempts: 10,
+  attempts: 50,
   listItems: 32,
   skills: 64,
   outputs: 16,

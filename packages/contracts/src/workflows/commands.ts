@@ -23,7 +23,7 @@ export const workflowCommandLimits = {
   title: workflowDefinitionLimits.specTitle,
   model: 200,
   comment: 8000,
-  document: 65_536,
+  document: 524_288,
   evidencePath: 1024,
   evidencePreviewBytes: 262_144,
 } as const;

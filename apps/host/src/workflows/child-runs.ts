@@ -29,6 +29,7 @@ import {
   resolveWorkflowStepDecision,
   type StepFullAccess,
 } from './step-decisions';
+import { PROJECT_BROWSER_REFUSAL } from './step-settings';
 import type { WorkflowRunStore } from './store';
 import type { SpecSnapshots } from './tasks';
 
@@ -99,9 +100,6 @@ function promptWorkflow(): WorkflowRun['workflow'] {
   });
 }
 
-const BROWSER_SCOPE_REFUSAL =
-  'Browser access for a child session must be declared in a step and workflow from your own workflows folder. Move the step and its workflow to the Global workflows folder to allow it.';
-
 export function childReport(
   status: WorkflowChildReport['status'],
   summary: string,
@@ -132,6 +130,7 @@ export class ChildRuns {
       ) => Promise<string | null>;
       sessionControl?: () => boolean;
       fullAccess?: StepFullAccess;
+      projectBrowser?: () => boolean;
       emit: (event: DesktopEvent) => void;
       advance: (runId: string) => Promise<void>;
       stop: (runId: string) => void;
@@ -268,10 +267,11 @@ export class ChildRuns {
         throw new Error(SESSION_CONTROL_REFUSAL);
       if (definition.browser) {
         if (
-          execution.definition.source.scope !== 'global' ||
-          run.workflow.source.scope !== 'global'
+          !this.ports.projectBrowser?.() &&
+          (execution.definition.source.scope !== 'global' ||
+            run.workflow.source.scope !== 'global')
         )
-          throw new Error(BROWSER_SCOPE_REFUSAL);
+          throw new Error(`${PROJECT_BROWSER_REFUSAL} No child session was started.`);
         const unavailable = this.ports.browser
           ? await this.ports
               .browser(definition.provider, directory, signal)

@@ -46,6 +46,7 @@ const settingNames: Record<string, string> = {
   'workflow-learning': 'Workflow learning',
   workflows: 'Workflow launch policy',
   limits: 'Coordinator group limits',
+  'workflow-project-browser': 'Browser in project workflows',
   folder: 'Default session folder',
   notifications: 'Notifications',
 };

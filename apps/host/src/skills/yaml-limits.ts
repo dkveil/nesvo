@@ -15,8 +15,12 @@ const parserDepthWithDocumentAndLeaf = yamlLimits.depth + 2;
 export class YamlLimitError extends Error {
   readonly kind: YamlLimitKind;
 
-  constructor(kind: YamlLimitKind) {
-    super(limitMessages[kind]);
+  constructor(kind: YamlLimitKind, nodes: number = yamlLimits.nodes) {
+    super(
+      kind === 'nodes'
+        ? `YAML exceeds the supported ${nodes} nodes.`
+        : limitMessages[kind],
+    );
     this.name = 'YamlLimitError';
     this.kind = kind;
   }
@@ -39,7 +43,7 @@ function parseBoundedEvents(source: string): Event[] {
   }
 }
 
-function assertWithinLimits(events: Event[]): void {
+function assertWithinLimits(events: Event[], nodeLimit: number): void {
   let depth = 0;
   let nodes = 0;
   let documents = 0;
@@ -58,16 +62,19 @@ function assertWithinLimits(events: Event[]): void {
       event.tagStart >= 0
     )
       throw new YamlLimitError('references');
-    if (++nodes > yamlLimits.nodes) throw new YamlLimitError('nodes');
+    if (++nodes > nodeLimit) throw new YamlLimitError('nodes', nodeLimit);
     if (event.type === EVENT_ID.SEQUENCE || event.type === EVENT_ID.MAPPING) {
       if (++depth > yamlLimits.depth) throw new YamlLimitError('depth');
     }
   }
 }
 
-export function loadBoundedYaml(source: string): unknown {
+export function loadBoundedYaml(
+  source: string,
+  nodeLimit: number = yamlLimits.nodes,
+): unknown {
   const events = parseBoundedEvents(source);
-  assertWithinLimits(events);
+  assertWithinLimits(events, nodeLimit);
   const [document] = constructFromEvents(events, {
     source,
     schema: CORE_SCHEMA,

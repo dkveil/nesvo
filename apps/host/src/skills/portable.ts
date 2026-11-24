@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
-import { loadBoundedYaml, YamlLimitError } from './yaml-limits';
+import { loadBoundedYaml, YamlLimitError, yamlLimits } from './yaml-limits';
 
 export type SkillSnapshot = {
   path: string;
@@ -107,10 +107,11 @@ export function text(bytes: Buffer, subject = 'The selected skill'): string {
 export function yamlMapping(
   yaml: string,
   subject = 'Skill',
+  nodeLimit: number = yamlLimits.nodes,
 ): Record<string, unknown> {
   let parsed: unknown;
   try {
-    parsed = loadBoundedYaml(yaml);
+    parsed = loadBoundedYaml(yaml, nodeLimit);
   } catch (error) {
     if (error instanceof YamlLimitError) {
       if (error.kind === 'references')
@@ -128,9 +129,17 @@ export function yamlMapping(
   return fields;
 }
 
+export type FrontmatterLimits = { bytes: number; nodes: number };
+
+const defaultFrontmatter: FrontmatterLimits = {
+  bytes: maxFrontmatterBytes,
+  nodes: yamlLimits.nodes,
+};
+
 export function document(
   value: string,
   subject = 'Skill',
+  limits: FrontmatterLimits = defaultFrontmatter,
 ): {
   fields: Record<string, unknown>;
   body: string;
@@ -146,10 +155,12 @@ export function document(
   if (!closing)
     throw new Error(`${subject} frontmatter has no closing delimiter.`);
   const yaml = header.slice(0, closing.index);
-  if (Buffer.byteLength(yaml) > maxFrontmatterBytes)
-    throw new Error(`${subject} frontmatter exceeds the 32 KiB limit.`);
+  if (Buffer.byteLength(yaml) > limits.bytes)
+    throw new Error(
+      `${subject} frontmatter exceeds the ${limits.bytes / 1024} KiB limit.`,
+    );
   return {
-    fields: yamlMapping(yaml, subject),
+    fields: yamlMapping(yaml, subject, limits.nodes),
     body: header.slice(closing.index + closing[0].length),
     yaml,
   };

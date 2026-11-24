@@ -8,7 +8,7 @@ import {
 } from './expressions';
 
 export const workflowGraphLimits = {
-  edges: 64,
+  edges: 800,
   edgeText: 280,
   layoutCoordinate: 100_000,
 } as const;

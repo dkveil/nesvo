@@ -1,4 +1,5 @@
 import { untilExecutor } from './steps/until';
+import { PROJECT_BROWSER_REFUSAL } from './step-settings';
 import {
   ancestors,
   parseDurationMs,
@@ -194,6 +195,7 @@ export type RunnerPorts = {
   createManualSession?: (run: WorkflowRun) => string;
   environment?: NodeJS.ProcessEnv;
   browserSteps?: boolean;
+  projectBrowser?: () => boolean;
   ruleMetrics?: {
     recordDelivery: (keys: readonly string[], at: string) => void;
     recordCitations: (keys: readonly string[], at: string) => void;
@@ -605,10 +607,12 @@ const admits = (
 ): boolean => {
   const ownSession = (row: WorkflowStepRecord) =>
     row.type === 'agent' && run.workflow.steps[row.index]?.runs_in === 'new';
+  const parallelLimit =
+    run.workflow.max_parallel_steps ?? PARALLEL_STEP_LIMIT;
   if (ownSession(step))
     return (
       all.filter(other => other.state === 'running' && !isSerial(other))
-        .length < PARALLEL_STEP_LIMIT
+        .length < parallelLimit
     );
   const rows = all.filter(row => !ownSession(row));
   const excluded: readonly StepType[] = EXCLUSIVE_STEP_TYPES[step.type];
@@ -625,7 +629,7 @@ const admits = (
         other => isSerial(other) && SESSION_STEP_STATES.includes(other.state),
       )
     : rows.filter(other => !isSerial(other) && other.state === 'running')
-        .length < PARALLEL_STEP_LIMIT;
+        .length < parallelLimit;
 };
 
 const checkingMove = (
@@ -852,6 +856,7 @@ export class WorkflowRunner {
   private readonly createManualSession: RunnerPorts['createManualSession'];
   private readonly environment: NodeJS.ProcessEnv;
   private readonly browserSteps: boolean;
+  private readonly projectBrowser: () => boolean;
   private readonly ruleMetrics: RunnerPorts['ruleMetrics'];
   private readonly projectMappingApproved: RunnerPorts['projectMappingApproved'];
   private readonly passes = new Map<string, PassState>();
@@ -877,6 +882,7 @@ export class WorkflowRunner {
     this.createManualSession = ports.createManualSession;
     this.environment = ports.environment ?? process.env;
     this.browserSteps = ports.browserSteps === true;
+    this.projectBrowser = ports.projectBrowser ?? (() => false);
     this.ruleMetrics = ports.ruleMetrics;
     this.projectMappingApproved = ports.projectMappingApproved;
   }
@@ -1928,8 +1934,11 @@ export class WorkflowRunner {
           return 'Browser steps are not available on this host';
         if (definition.type !== 'agent')
           return 'Only agent steps can use the browser';
-        if (definition.source.scope !== 'global' || workflowScope !== 'global')
-          return 'Browser steps and their workflow must be defined in your own workflows folder, not in the repository';
+        if (
+          !this.projectBrowser() &&
+          (definition.source.scope !== 'global' || workflowScope !== 'global')
+        )
+          return PROJECT_BROWSER_REFUSAL;
         continue;
       }
       const name = need.slice('env:'.length);

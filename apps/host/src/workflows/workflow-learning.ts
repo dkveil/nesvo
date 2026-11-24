@@ -9,6 +9,7 @@ import {
 import { createHash } from 'node:crypto';
 import { document } from '../skills/portable';
 import { parseCheckCommand } from './check-inventory';
+import { definitionFrontmatter } from './definition-limits';
 import { deterministicId, latestAttempts } from './runner';
 
 export function passingSubstitution(step: WorkflowStepRecord) {
@@ -61,7 +62,7 @@ export function editableConditionalRoute(
 }
 
 export function routeDocument(text: string, route: string): string {
-  const parsed = document(text, 'Workflow');
+  const parsed = document(text, 'Workflow', definitionFrontmatter);
   const edge = parseEdge(route)!;
   const edges = parsed.fields.edges;
   if (!Array.isArray(edges))
