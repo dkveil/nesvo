@@ -77,7 +77,7 @@ The host reads this block when it starts. A changed block applies at the next st
 
 ## Who may raise the level
 
-Raising the level needs you. The desktop, the command line and MCP on the owning computer act as you, with the same local trust the profile command already uses on that computer. A session that Nesvo started cannot raise the level or change overrides through the command line or MCP. Nesvo's own session tools offer no autonomy operation, and text in sessions, files, Inbox items or imported data never changes the level.
+Raising the level needs you. The desktop, the command line and MCP on the owning computer act as you, with the same local trust the profile command already uses on that computer. That trust is the operating system account: the command line refuses to raise the level from inside a session Nesvo started, but a session with shell access runs as you and can reach the same local key, exactly as it can reach the profile file. Nesvo's own session tools offer no autonomy operation, and text in sessions, files, Inbox items or imported data never changes the level.
 
 A configuration device may read the level when it holds a read grant for Settings or Authority, and may lower it when it holds an apply grant for Authority. It can never raise it in this version.
 
@@ -91,6 +91,8 @@ Raising the level does not answer decisions that were already waiting. Use **Res
 
 After a restart the host does not answer anything that was already waiting, and it never sends an answer twice. A decision that was being delivered when the host stopped is recorded as not delivered.
 
+Work the restart itself interrupted is different. At Full the host sends each interrupted worker, and then its coordinator, the one continuation message that **Continue** sends, on the recorded thread and in the same folder. It is a new message, never a replay, and it is bound to the interrupted run so it cannot be sent twice. Ask and Auto keep **Continue** as your action.
+
 ## Permission modes
 
 The level also sets the mode a new session starts in when you did not choose one and no group default applies. Auto uses the provider's own automatic mode where the provider reports it: Auto for Claude Code, Workspace edits for Codex. Full then switches the new session to Full access where the provider reports it.
@@ -101,8 +103,16 @@ Existing sessions keep their recorded mode. **Apply to existing sessions** switc
 
 The navigation rail shows one icon whenever the level is Auto or Full, with the warning tone for Full. The Inbox shows a quiet line with the number of decisions resolved today; it opens the History view, where **Resolved automatically** groups them by session with a count. Opening a group shows one line for each decision with its level and time.
 
-`nesvo autonomy history` and `autonomy_history` return the same record. A decision that kept its own Undo keeps it: an applied configuration change or an accepted gate rule is undone from Settings › Change history as before.
+Each line says what was done in plain words, such as "Accepted result version 2"; selecting a line shows the full detail. `nesvo autonomy history` and `autonomy_history` return the same record. A decision that kept its own Undo keeps it: an applied configuration change or an accepted gate rule is undone from Settings › Change history as before.
 
 ## What a provider's own automatic mode decides
 
-Nesvo can only answer a decision a provider raises. Claude Code in its Auto mode decides most commands itself and does not ask; in real runs it ran a hard reset, a clean and a forced push to a local remote without raising an approval. The destructive exception of the Auto level therefore applies to calls that reach Nesvo: Codex command approvals, Claude Code prompts and Inbox rule holds. Use an Inbox rule to hold a command pattern when a provider's automatic mode must not decide it alone.
+Nesvo can only answer a decision a provider raises. At Auto, Claude Code's own Auto mode judges risky calls: in real runs it ran a hard reset, a clean and a forced push to a local remote without raising an approval. Nesvo's destructive exception therefore applies only where the provider raises an approval, as Codex does for commands.
+
+Nesvo installs no hold of its own, because it must not block the work. Settings › Inbox rules offers two optional presets that are off until you turn them on, **Before git push --force: ask me** and **Before git reset --hard: ask me**. Each holds commands that start with exactly those words, also in a provider's automatic mode; other spellings are not matched.
+
+## Categories that wait for Full
+
+Some decisions are answered only at Full, or by an override at Full for their category: Full access, continuing after a restart, changes of authority, profile entries from a shared layer, repository integrations nobody reviewed, and a recommendation to escalate. Settings › Autonomy marks them **Full only** under **What each level answers**.
+
+Budgets, usage limits and Inbox rule holds are your limits and keep holding at every level. To let work continue past a limit, add an override for **Budget and usage limits**; to release rule holds, add one for **Inbox rule holds**.
