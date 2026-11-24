@@ -17,6 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const hostPath = fileURLToPath(new URL('../dist/main.js', import.meta.url));
+const claudeFixture = fileURLToPath(
+  new URL('./claude-fixture.mjs', import.meta.url),
+);
+const codexFixture = fileURLToPath(
+  new URL('./codex-fixture.mjs', import.meta.url),
+);
 
 function bounded(promise, description, timeout = 15_000) {
   let timer;
@@ -28,9 +34,20 @@ function bounded(promise, description, timeout = 15_000) {
   ]).finally(() => clearTimeout(timer));
 }
 
-function launch(directory, _pidFile, environment) {
+function launch(directory, pidFile, environment) {
   const child = spawn(process.execPath, [hostPath], {
-    env: { ...process.env, NESVO_DATA_DIR: directory, ...environment },
+    env: {
+      ...process.env,
+      NESVO_DATA_DIR: directory,
+      NESVO_CLAUDE_EXECUTABLE: claudeFixture,
+      NESVO_FIXTURE_PID_FILE: pidFile,
+      NESVO_CODEX_EXECUTABLE: codexFixture,
+      NESVO_CODEX_FIXTURE_PID_FILE: pidFile + '.codex',
+      NESVO_CODEX_FIXTURE_STATE_DIR: pidFile + '.state',
+      CLAUDE_CONFIG_DIR: join(directory, 'claude-config'),
+      CODEX_HOME: join(directory, 'codex-config'),
+      ...environment,
+    },
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
@@ -558,6 +575,7 @@ test(
     await mkdir(workspace);
     const host = launch(directory, join(root, 'pids.json'), {
       NESVO_TEST_MODE: '1',
+      NESVO_TEST_FULL_ACCESS: '1',
       NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
     });
     const cliPath = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
@@ -628,7 +646,7 @@ test(
       });
       const mode = { area: 'authority', subject: 'session-mode', id: session.id };
       const full = await apply(mode, { kind: 'authority', value: 'full-access' });
-      assert.equal(full.receipt.status, 'applied', JSON.stringify(full));
+      assert.equal(full.receipt?.status, 'applied', JSON.stringify(full));
       const narrowed = await apply(mode, {
         kind: 'authority',
         value: 'read-only',
