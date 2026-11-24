@@ -64,6 +64,10 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   entry('budgets', 'Cost budgets'),
   entry('automations', 'Scheduled automations'),
   entry(
+    'automation-authority',
+    'Automation permission and author mode, workspace, allow rules, Git choices and approval of a withheld definition',
+  ),
+  entry(
     'watchers',
     'Session message watchers, their routes, start with the app and restarts',
   ),

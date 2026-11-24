@@ -46,6 +46,11 @@ How to read the table:
 | Session groups and their new-session defaults             | Host          | Sidebar                 | Yes      | Yes                      | Yes      | Yes                      | `session-groups/<id>`                                 |
 | Cost budgets                                              | Host          | Costs                   | Yes      | Yes                      | Yes      | Yes                      | `budgets/<id>`                                        |
 | Automations                                               | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automations/<id>`                                    |
+| Automation overlapping runs                               | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automations/<id>`                                    |
+| Automation permission and author mode                     | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automation-authority/<id>`                           |
+| Automation workspace, allow rules and Git choices         | Host          | Automations             | Yes      | Yes                      | Yes      | Yes                      | `automation-authority/<id>`                           |
+| Approval of a withheld automation definition              | Host          | Inbox                   | Yes      | Yes                      | Yes      | Yes                      | `automation-authority/<id>` with `approved: true`     |
+| Always allow for a call of an automation run              | Host          | Inbox                   | Yes      | Yes                      | Yes      | Yes                      | `authority/claude-allow-rule/<request>`, scope `automation` |
 | Session message watchers                                  | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `watchers/<id>`                                       |
 | Autonomous wake by external messages                      | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `external-wake/<session>`                             |
 | Repository trust                                          | Host          | Repositories            | Yes      | Yes                      | Yes      | Yes                      | `operations/repository-trust`                         |
@@ -72,7 +77,6 @@ Configuration devices are managed only by the owner: in Settings › Devices or 
 
 | Setting                                                                              | Package |
 | ------------------------------------------------------------------------------------ | ------- |
-| Automation permission modes, workspaces, allow rules and Full access                 | A       |
 | Workflow step fields                                                                 | C       |
 | Computer autonomy level Ask, Auto or Full and its `autonomy` commands and tools      | F       |
 
