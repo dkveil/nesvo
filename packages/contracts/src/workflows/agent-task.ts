@@ -24,6 +24,7 @@ export const agentTaskLimits = {
   criteriaItems: 32,
   attempts: 10,
   listItems: 32,
+  skills: 64,
   outputs: 16,
   outputKey: 64,
   outputValue: 4000,
@@ -63,6 +64,14 @@ export const AGENT_STEP_SESSIONS = ['author', 'new'] as const;
 
 export const agentTaskSettingsShape = {
   runs_in: z.enum(AGENT_STEP_SESSIONS).optional(),
+  skills: z
+    .array(z.string().trim().min(1).max(128))
+    .max(agentTaskLimits.skills)
+    .refine(
+      values => new Set(values).size === values.length,
+      'List each skill once.',
+    )
+    .optional(),
   provider: z.union([providerSchema, templatedChildField(200)]).optional(),
   model: modelSchema.optional(),
   effort: z.union([reasoningEffortSchema, templatedChildField(200)]).optional(),

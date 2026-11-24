@@ -466,6 +466,7 @@ export type WorkflowTurn = {
   assistantPrompt?: string;
   isolatedPrompt?: string;
   commandRules?: CommandRules;
+  readDirectories?: readonly string[];
 };
 
 export const isCoordinatorCandidate = (session: Session): boolean =>
@@ -601,6 +602,7 @@ type LaunchTurn = {
   unattended?: boolean;
   privateResponse?: boolean;
   commandRules?: CommandRules;
+  readDirectories?: readonly string[];
 };
 
 export type RunOutcome = {
@@ -1014,6 +1016,7 @@ export class SessionService {
           !!turn.isolatedPrompt && turn.assistant && turn.readOnly,
         privateResponse: turn.readOnly && turn.privateResponse,
         commandRules: turn.readOnly ? turn.commandRules : undefined,
+        readDirectories: turn.readDirectories,
       },
     );
     return 'sent';
@@ -5536,6 +5539,7 @@ export class SessionService {
       privateResponse,
       coordinatorWake,
       commandRules,
+      readDirectories,
     }: LaunchTurn,
   ): void {
     const inherited =
@@ -5836,6 +5840,9 @@ export class SessionService {
         }
         if (controller.signal.aborted)
           return { status: 'stopped', error: null };
+        const skillDirectories = [
+          ...(readDirectories ?? session.agentStep?.skillDirectories ?? []),
+        ];
         let mcpTurn: VerifyMcpTurn | undefined;
         const stepIntegrations = session.workflowRunId
           ? session.agentStep
@@ -6058,8 +6065,13 @@ export class SessionService {
                 prompt: selected?.snapshot
                   ? sharedSkillPrompt(selected.snapshot, images.prompt)
                   : images.prompt,
-                ...(images.readDirectories.length
-                  ? { readDirectories: images.readDirectories }
+                ...(images.readDirectories.length || skillDirectories.length
+                  ? {
+                      readDirectories: [
+                        ...images.readDirectories,
+                        ...skillDirectories,
+                      ],
+                    }
                   : {}),
                 ...(ephemeral ? { ephemeral } : {}),
                 ...(images.inline.length

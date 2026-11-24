@@ -20843,7 +20843,25 @@ test(
       phase: 'pre-done',
       body: 'fixture:verdict-pass\nCheck that the change matches the spec.',
     });
+    steps.push(
+      {
+        name: 'verify-named-skill',
+        type: 'agent',
+        phase: 'pre-done',
+        skills: '[no-such-skill]',
+        body: 'fixture:verdict-pass\nCheck with the named skill.',
+      },
+      {
+        name: 'verify-no-skills',
+        type: 'agent',
+        phase: 'pre-done',
+        skills: '[]',
+        body: 'fixture:verdict-pass\nCheck without skills.',
+      },
+    );
     const workflows = {
+      namedskill: ['verify-named-skill'],
+      noskills: ['verify-no-skills'],
       authorturn: ['verify-author', 'after'],
       pass: ['verify-pass', 'after'],
       noevidence: ['verify-no-evidence', 'after'],
@@ -21142,6 +21160,28 @@ test(
           /^Complete this workflow step and finish with the JSON verdict\./,
         );
         assert.doesNotMatch(request.body, /<task-spec>/);
+        assert.match(
+          request.body,
+          /<available-skills>\nSkills in [^\n]+:\n- [^\n]+\n[\s\S]*<\/available-skills>/,
+        );
+        assert.match(
+          step.result.notes[0],
+          /^\d+ skills? offered\. \d+ skipped/,
+        );
+        const named = await settled((await started('namedskill')).id);
+        assert.equal(stepNamed(named, 'verify-named-skill').state, 'blocked');
+        assert.equal(
+          stepNamed(named, 'verify-named-skill').result.summary,
+          'Skill "no-such-skill" named in skills is not in the skill library for this folder.',
+        );
+        const none = await settled((await started('noskills')).id);
+        const bare = stepNamed(none, 'verify-no-skills');
+        assert.equal(bare.state, 'passed');
+        assert.equal(bare.result.notes, undefined);
+        assert.doesNotMatch(
+          operatorMessages(await sessionOf(none.run.sessionId)).at(-1).body,
+          /<available-skills>/,
+        );
         assert.match(request.body, /<step-instructions>\nfixture:verdict-pass/);
         assert.equal(stepNamed(finished, 'after').state, 'passed');
       },
@@ -22023,6 +22063,10 @@ test(
           'gh release list': 'read',
           'gh api repos/owner/repo': 'read',
           'gh api repos/owner/repo -f name=changed': 'remote',
+          'gh api -XDELETE repos/owner/repo': 'remote',
+          'gh api repos/owner/repo -fname=changed': 'remote',
+          'gh api repos/owner/repo --unknown-flag': 'remote',
+          'gh api repos/owner/repo --jq .name': 'read',
           'curl example.com': 'remote',
           'bun test': 'unclassified',
           'bash -c ls': 'shell',

@@ -156,6 +156,7 @@ import { EvidenceError, EvidenceStore } from './workflows/evidence';
 import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
 import { createAgentTaskExecutor } from './workflows/steps/agent-task';
+import { prepareAgentSkills } from './workflows/agent-skills';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
 import {
@@ -1278,6 +1279,14 @@ export const serveHost = ({
               session: id => sessions.snapshot(id),
               children: id =>
                 store.list().filter(session => session.parentId === id),
+              skills: (provider, directory, names, signal) =>
+                prepareAgentSkills({
+                  provider,
+                  directory,
+                  signal,
+                  names,
+                  discover: discoverDirectorySkills,
+                }),
               correct: (id, text, messageId) =>
                 sessions.continueWithFeedback(id, text, messageId),
             })(execution);

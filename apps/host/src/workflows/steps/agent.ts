@@ -30,6 +30,7 @@ import type {
 import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
 import { commandRules } from '../agent-commands';
+import { prepareAgentSkills } from '../agent-skills';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -45,7 +46,7 @@ const DIFF_CHARS = 200_000;
 const AUTHOR_RESPONSE_CHARS = 60_000;
 const PREVIOUS_ANSWER_CHARS = 4_000;
 const QUOTED_MARKERS =
-  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply)\b/gi;
+  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply|available-skills)\b/gi;
 
 export type AgentStepSessions = Pick<
   SessionService,
@@ -180,10 +181,12 @@ export const verdictPrompt = ({
   inAuthor = false,
   textVerdict = false,
   stepReply = null,
+  availableSkills = null,
 }: {
   inAuthor?: boolean;
   textVerdict?: boolean;
   stepReply?: string | null;
+  availableSkills?: string | null;
   spec: string | null;
   review: Review | undefined;
   hasSession: boolean;
@@ -243,6 +246,7 @@ export const verdictPrompt = ({
           '</step-reply>',
           '',
         ]),
+    ...(availableSkills ? [availableSkills, ''] : []),
     ...(commands.length
       ? [
           'The owner approved these command prefixes for this step. You may run a command with the Bash tool when it starts with one of them. Run one command per call, without pipes, redirection, variables or subshells unless a listed prefix names a shell. Other commands are refused.',
@@ -534,6 +538,7 @@ export const createAgentExecutor =
         (provider === run.gateProvider ? run.gateModel : 'default'));
     const readOnlyTurn = !definition.mode || definition.mode === 'read-only';
     const usages: TurnUsage[] = [];
+    let skillNote: string | null = null;
     const findings = execution.probeFindings ?? [];
     const privateResponse = findings.length > 0;
     const display = privateResponse ? maskProbeText : (text: string) => text;
@@ -554,6 +559,7 @@ export const createAgentExecutor =
           evidence: verdict
             ? assessmentEvidence(verdict, findings, display)
             : [],
+          ...(skillNote ? { notes: [skillNote] } : {}),
           outputs: Object.fromEntries(
             Object.entries(verdict?.outputs ?? {})
               .filter(([key]) => display(key) === key)
@@ -620,6 +626,16 @@ export const createAgentExecutor =
       if (unavailable) return result('blocked', unavailable);
     }
 
+    const offered = await prepareAgentSkills({
+      provider,
+      directory: run.directory,
+      signal,
+      names: definition.skills,
+      discover: ports.skills ?? discoverDirectorySkills,
+    });
+    if (signal.aborted) return interrupted;
+    if ('reason' in offered) return result('blocked', offered.reason);
+    skillNote = offered.note;
     const spec = await ports.spec(run, signal).catch(() => null);
     if (signal.aborted) return interrupted;
     const review = run.sessionId && !privateResponse ? ports.sessions.latestReview(run.sessionId) : undefined;
@@ -643,6 +659,7 @@ export const createAgentExecutor =
       inAuthor,
       textVerdict: !readOnlyTurn,
       stepReply: execution.stepReply ?? null,
+      availableSkills: offered.block,
       gateRules: gateRules.block,
       lessons: [lessons?.block, precedents?.block].filter(Boolean).join('\n\n') || null,
     });
@@ -721,6 +738,9 @@ export const createAgentExecutor =
             ...(inAuthor ? {} : { ephemeral: true, instructionsOnly: true }),
             privateResponse,
             ...(commands ? { commandRules: commands } : {}),
+            ...(offered.directories.length
+              ? { readDirectories: offered.directories }
+              : {}),
             ...skill,
           });
         let sent = send();

@@ -9,6 +9,7 @@ import {
   type WorkflowChildSession,
 } from '@nesvo/contracts';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { AgentSkills } from '../agent-skills';
 import { filterResultText } from '../evidence';
 import {
   deterministicId,
@@ -22,6 +23,12 @@ export type AgentTaskPorts = {
   author: (sessionId: string | null) => Pick<Session, 'provider'> | undefined;
   session: (sessionId: string) => Session | undefined;
   children: (sessionId: string) => Session[];
+  skills: (
+    provider: Session['provider'],
+    directory: string,
+    names: readonly string[] | undefined,
+    signal: AbortSignal,
+  ) => Promise<AgentSkills>;
   correct: (
     sessionId: string,
     text: string,
@@ -63,6 +70,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
     const deadline =
       Date.parse(startedAt) + (parseDurationMs(definition.timeout) ?? 900_000);
     const evidence: Evidence[] = [];
+    const notes: string[] = [];
     const finish = (
       status: 'pass' | 'fail' | 'blocked',
       summary: string,
@@ -91,6 +99,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
           },
           attempt: Math.max(step.attempt, 1),
           ...(items ? { items } : {}),
+          ...(notes.length ? { notes } : {}),
         },
       } as StepOutcome;
     };
@@ -99,8 +108,22 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
       definition.provider ??
       ports.author(run.sessionId)?.provider ??
       run.gateProvider;
+    const literalProvider =
+      provider === 'Claude Code' || provider === 'Codex'
+        ? provider
+        : run.gateProvider;
+    const offered = await ports.skills(
+      literalProvider,
+      run.directory,
+      definition.skills,
+      signal,
+    );
+    if (signal.aborted) return { kind: 'interrupted' };
+    if ('reason' in offered) return finish('blocked', offered.reason);
+    if (offered.note) notes.push(offered.note);
     const prompt = [
       definition.body.trim(),
+      ...(offered.block ? ['', offered.block] : []),
       ...(definition.outputs
         ? ['', agentOutputInstruction(definition.outputs)]
         : []),
@@ -123,6 +146,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
     };
     const started = await ports.child({
       ...execution,
+      skillDirectories: offered.directories,
       definition: {
         ...definition,
         type: 'session',

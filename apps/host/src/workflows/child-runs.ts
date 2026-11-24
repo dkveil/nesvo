@@ -285,6 +285,7 @@ export class ChildRuns {
         stepId: step.id,
         maxDepth: execution.definition.max_depth,
         promptSkill: execution.definition.prompt_skill,
+        skillDirectories: execution.skillDirectories,
         now: execution.now,
       });
       return { run: child, warning: issues[0]?.message ?? null };
@@ -317,6 +318,7 @@ export class ChildRuns {
     stepId,
     maxDepth: requestedDepth,
     promptSkill,
+    skillDirectories,
     launchFingerprints,
     launch,
     spec,
@@ -333,6 +335,7 @@ export class ChildRuns {
     stepId: string | null;
     maxDepth?: number | undefined;
     promptSkill?: WorkflowRun['promptSkill'];
+    skillDirectories?: readonly string[] | undefined;
     launchFingerprints?: WorkflowRun['launchFingerprints'];
     now: () => Date;
   } & LaunchOptions): Promise<WorkflowRun> {
@@ -480,12 +483,16 @@ export class ChildRuns {
     const agentStep =
       definition.session_control ||
       definition.mcp ||
-      definition.hooks !== undefined;
+      definition.hooks !== undefined ||
+      !!skillDirectories?.length;
     if (agentStep)
       this.ports.sessions.setAgentStep(session.id, {
         ...(definition.mcp ? { mcp: definition.mcp } : {}),
         hooks: definition.hooks ?? true,
         ...(definition.session_control ? { sessionControl: true } : {}),
+        ...(skillDirectories?.length
+          ? { skillDirectories: [...skillDirectories] }
+          : {}),
       });
     const now = timestamp().toISOString();
     const stopped = signal.aborted || isStopped?.() === true;

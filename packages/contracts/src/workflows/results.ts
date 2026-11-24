@@ -15,6 +15,8 @@ export const stepResultLimits = {
   outputs: 16,
   outputKey: 64,
   outputValue: 4000,
+  note: 800,
+  notes: 4,
   agentSummary: 2000,
   agentEvidence: 32,
   agentReference: 400,
@@ -80,6 +82,10 @@ export const stepResultSchema = z
       stepResultLimits.outputValue,
     ),
     items: workflowChildQueueSchema.optional(),
+    notes: z
+      .array(z.string().min(1).max(stepResultLimits.note))
+      .max(stepResultLimits.notes)
+      .optional(),
     check: checkEvidenceSchema.optional(),
     startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime(),

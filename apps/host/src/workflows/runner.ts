@@ -98,6 +98,7 @@ export type StepExecution = {
   outputs: ReadonlyMap<string, Readonly<Record<string, string>>>;
   probeFindings?: readonly Evidence[];
   stepReply?: string;
+  skillDirectories?: readonly string[];
   signal: AbortSignal;
   evidence: StepEvidence;
   environment: NodeJS.ProcessEnv;

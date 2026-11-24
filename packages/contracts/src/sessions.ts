@@ -380,6 +380,7 @@ export const sessionAgentStepSchema = z.strictObject({
     .optional(),
   hooks: z.boolean().optional(),
   sessionControl: z.boolean().optional(),
+  skillDirectories: z.array(z.string().min(1).max(4096)).max(32).optional(),
 });
 export type SessionAgentStep = z.infer<typeof sessionAgentStepSchema>;
 export const createSessionSchema = z
