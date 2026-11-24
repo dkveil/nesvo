@@ -138,16 +138,7 @@ const GIT_VALUE_OPTIONS = [
 const GH_API_METHOD = /^(?:-X(.*)|--method(?:=(.*))?)$/;
 const GH_API_BODY = /^(?:-[fF]|--field|--raw-field|--input)/;
 const GH_API_FLAGS = ['--paginate', '--include', '-i', '--silent', '--slurp'];
-const GH_API_VALUE_FLAGS = [
-  '--jq',
-  '-q',
-  '--template',
-  '-t',
-  '--header',
-  '-H',
-  '--hostname',
-  '--cache',
-];
+const GH_API_VALUE_FLAGS = ['--jq', '-q', '--template', '-t', '--cache'];
 const EXECUTING_OPTIONS = [
   '--open-files-in-pager',
   '--ext-diff',
