@@ -72,6 +72,11 @@ const template = /\{\{\s*(?:item\.[^{}\s]+|item|index|steps\.[^{}\s]+)\s*\}\}/;
 
 export const isWorkflowChildTemplate = (value: string) => template.test(value);
 
+export const isStepSessionMode = (
+  provider: z.infer<typeof providerSchema>,
+  mode: z.infer<typeof sessionModeSchema>,
+) => mode === 'full-access' || isProviderSessionMode(provider, mode);
+
 export const templatedChildField = (limit: number) =>
   childFieldSchema.max(limit).regex(template);
 const templated = templatedChildField;
@@ -101,7 +106,7 @@ const childSessionShape = {
 
 export const resolvedWorkflowChildSessionSchema = z
   .strictObject(childSessionShape)
-  .refine(value => isProviderSessionMode(value.provider, value.mode), {
+  .refine(value => isStepSessionMode(value.provider, value.mode), {
     path: ['mode'],
     message: 'Choose a permission mode supported by the provider.',
   })
@@ -130,7 +135,7 @@ export const workflowChildSessionSchema = z
       return (
         !provider.success ||
         !mode.success ||
-        isProviderSessionMode(provider.data, mode.data)
+        isStepSessionMode(provider.data, mode.data)
       );
     },
     {

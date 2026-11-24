@@ -36,6 +36,11 @@ import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
 import { commandRules } from '../agent-commands';
 import { prepareAgentSkills } from '../agent-skills';
+import {
+  FULL_ACCESS_SWITCH_REFUSAL,
+  resolveWorkflowStepDecision,
+  type StepFullAccess,
+} from '../step-decisions';
 import { attemptRecord, findingsText, verifierExecution } from './acceptance';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
@@ -80,6 +85,7 @@ export type AgentStepPorts = {
     directory: string,
     signal: AbortSignal,
   ) => Promise<string | null>;
+  fullAccess?: StepFullAccess;
   precedents?: (run: WorkflowRun) => RuleDelivery;
   lessons?: (
     run: WorkflowRun, step: string, paths: readonly string[], budget: number,
@@ -610,6 +616,45 @@ export const createAgentExecutor =
     const interrupted: StepOutcome = { kind: 'interrupted' };
 
     if (modeRefusal) return result('blocked', modeRefusal);
+    if (turnMode === 'full-access') {
+      const target = inAuthor ? author.id : null;
+      if (!ports.fullAccess?.enabled())
+        return result('blocked', FULL_ACCESS_SWITCH_REFUSAL);
+      if (!target)
+        return result(
+          'blocked',
+          'Full access needs a session the owner can confirm. Use runs_in: new with a mode, or run the step in the workflow session.',
+        );
+      if (!ports.fullAccess.granted(target)) {
+        const decision = resolveWorkflowStepDecision({
+          category: 'step-full-access',
+          scope: {
+            runId: run.id,
+            workflow: run.workflow.name,
+            step: step.name,
+            sessionId: target,
+            directory: run.directory,
+          },
+          risk: 'high',
+        });
+        if (decision !== 'allow')
+          return result(
+            'blocked',
+            'This step needs Full access, which is not confirmed for the workflow session. Start the workflow in Full access from the Run menu and confirm it there, or give the step its own session with runs_in: new, then resume.',
+          );
+        try {
+          await ports.fullAccess.allow(target, signal);
+        } catch (error) {
+          return result(
+            'blocked',
+            error instanceof Error
+              ? error.message
+              : 'Full access could not be confirmed for this session.',
+          );
+        }
+        if (signal.aborted) return interrupted;
+      }
+    }
     let usage: ProviderUsage;
     try {
       usage = await ports.usage.read({ provider });

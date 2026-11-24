@@ -18183,6 +18183,7 @@ test(
         NESVO_TEST_WORKFLOW_RESOURCES: resources,
         NESVO_FIXTURE_CHATTY_MS: '30000',
         NESVO_GH_EXECUTABLE: gh,
+        NESVO_TEST_FULL_ACCESS: '1',
       });
       hosts.push(instance);
       return instance;
@@ -18454,6 +18455,75 @@ test(
     );
     assert.equal(promptRun.run.workflow.name, 'prompt-session');
     assert.equal(promptRun.run.status, 'passed');
+    await step(
+      'full-child',
+      'session',
+      `session: ${JSON.stringify({ provider: 'Claude Code', model: 'haiku', mode: 'full-access', title: 'Full access child' })}`,
+      'fixture:context',
+    );
+    await workflow('full', ['full-child']);
+    await write('full.md', '---\nworkflow: full\n---\nRun the workflow.\n');
+    const fullCatalog = await host.request('list-workflow-definitions', {
+      directory: project,
+    });
+    assert.ok(
+      fullCatalog.catalog.issues.some(issue =>
+        issue.message.startsWith(
+          'Review: Step "full-child" uses Full access, which needs Allow Full access mode in Settings',
+        ),
+      ),
+    );
+    const refusedFull = await wait(
+      await start('full'),
+      current => current.run.status === 'failed' && current,
+    );
+    assert.equal(
+      refusedFull.steps[0].result.items[0].report.summary,
+      'Full access is off on this computer. Turn on Allow Full access mode in Settings to let this step use it. No child session was started.',
+    );
+    assert.equal(
+      (
+        await host.request('claude-autonomy', {
+          action: 'set-full-access',
+          enabled: true,
+        })
+      ).autonomy.fullAccessEnabled,
+      true,
+    );
+    const fullRun = await start('full');
+    const waitingFull = await wait(
+      fullRun,
+      current =>
+        items(current)[0]?.reason ===
+          'Waiting for Full access to be confirmed on this session.' && current,
+    );
+    const fullChildId = items(waitingFull)[0].sessionId;
+    const prepared = (await host.request('list-sessions')).sessions.find(
+      session => session.id === fullChildId,
+    );
+    assert.equal(prepared.mode, 'read-only');
+    assert.equal(prepared.messages.length, 0);
+    const confirmed = await host.request('claude-autonomy', {
+      action: 'confirm-full-access',
+      sessionId: fullChildId,
+      directory: prepared.directory,
+    });
+    assert.equal(confirmed.type, 'claude-autonomy', JSON.stringify(confirmed));
+    const passedFull = await wait(
+      fullRun,
+      current => current.run.status === 'passed' && current,
+    );
+    assert.equal(passedFull.steps[0].result.items[0].report.status, 'passed');
+    assert.equal(
+      (await host.request('list-sessions')).sessions.find(
+        session => session.id === fullChildId,
+      ).mode,
+      'full-access',
+    );
+    await host.request('claude-autonomy', {
+      action: 'set-full-access',
+      enabled: false,
+    });
     await setResources(0, 100);
 
     const batch = await start('batch');

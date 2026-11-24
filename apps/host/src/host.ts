@@ -157,6 +157,7 @@ import { probeExecutor } from './workflows/steps/probe';
 import { createChildExecutor } from './workflows/steps/children';
 import { createAgentTaskExecutor } from './workflows/steps/agent-task';
 import { prepareAgentSkills } from './workflows/agent-skills';
+import type { StepFullAccess } from './workflows/step-decisions';
 import { ChildRuns } from './workflows/child-runs';
 import { WorkflowOrchestrator } from './workflows/orchestrator';
 import {
@@ -1209,6 +1210,35 @@ export const serveHost = ({
       };
       const workflows = yield* Effect.acquireRelease(
         Effect.sync(() => {
+          const stepFullAccess: StepFullAccess = {
+            enabled: () => claudeAutonomy.get().fullAccessEnabled,
+            granted: sessionId => {
+              const session = sessions.snapshot(sessionId);
+              if (!session) return false;
+              try {
+                claudeAutonomy.requireFullAccess(session);
+                return true;
+              } catch {
+                return false;
+              }
+            },
+            allow: async (sessionId, signal) => {
+              const session = sessions.snapshot(sessionId);
+              if (!session) throw new Error('The step session is unavailable.');
+              await sessions.claudeAutonomy(
+                {
+                  action: 'confirm-full-access',
+                  sessionId,
+                  directory: session.directory,
+                  ...(session.parentId
+                    ? { expectedModeRevision: store.modeRevision(sessionId) }
+                    : {}),
+                },
+                signal,
+                () => true,
+              );
+            },
+          };
           const children = new ChildRuns({
             workflows: workflowRunStore,
             store,
@@ -1217,6 +1247,7 @@ export const serveHost = ({
             emit,
             repository: name => trackedRepositories.workflowCheckout(name),
             sessionControl: () => sessionControl.policy().enabled,
+            fullAccess: stepFullAccess,
             browser: (provider, directory, signal) =>
               sessions.browserUnavailable(
                 { provider, directory, profileId: null },
@@ -1313,6 +1344,7 @@ export const serveHost = ({
                 { unattended: true },
                 signal,
               ),
+            fullAccess: stepFullAccess,
             precedents: run => precedentsFor(run),
             lessons: (run, step, paths, budget) =>
               lessons.current?.verifierLessons(

@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { MCP_SERVER_NAME_PATTERN, mcpLimits } from '../mcp-selection';
 import { reasoningEffortSchema } from '../reasoning-effort';
-import {
-  isProviderSessionMode,
-  providerSchema,
-  sessionModeSchema,
-} from '../sessions';
+import { providerSchema, sessionModeSchema } from '../sessions';
 import { promptSkillSchema } from '../skills';
-import { childFieldSchema, templatedChildField } from './children';
+import {
+  childFieldSchema,
+  isStepSessionMode,
+  templatedChildField,
+} from './children';
 
 export const AGENT_OUTPUT_TYPES = [
   'string',
@@ -150,7 +150,7 @@ export const enforceAgentTaskRules = (
   if (
     provider.success &&
     mode.success &&
-    !isProviderSessionMode(provider.data, mode.data)
+    !isStepSessionMode(provider.data, mode.data)
   )
     issue('mode', 'Choose a permission mode supported by the provider.');
 };

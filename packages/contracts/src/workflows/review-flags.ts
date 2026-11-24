@@ -16,6 +16,7 @@ export const REVIEW_FLAG_KINDS = [
   'waived-gate',
   'state-changing-command',
   'templated-authority',
+  'full-access',
 ] as const;
 export type ReviewFlagKind = (typeof REVIEW_FLAG_KINDS)[number];
 export type ReviewFlag = {
@@ -31,6 +32,7 @@ export type ReviewFlagStep = Pick<
   name: string;
   commands?: readonly string[] | undefined;
   session?: Pick<WorkflowChildSession, 'provider' | 'mode'> | undefined;
+  mode?: string | undefined;
 };
 export type ReviewFlagWorkflow = {
   waive_human_gates?: true | undefined;
@@ -84,5 +86,10 @@ export function stepReviewFlags(
         : `Step "${step.name}" takes the child ${field} from a template; without child_limits.${limit} any ${field} valid on this computer is accepted.`,
     );
   }
+  if (step.session?.mode === 'full-access' || step.mode === 'full-access')
+    add(
+      'full-access',
+      `Step "${step.name}" uses Full access, which needs Allow Full access mode in Settings on the computer that runs it and a confirmation for its session.`,
+    );
   return flags;
 }

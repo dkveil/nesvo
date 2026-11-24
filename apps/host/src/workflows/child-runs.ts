@@ -24,6 +24,11 @@ import {
 } from './definitions';
 import { filterResultText } from './evidence';
 import { deterministicId, type StepExecution } from './runner';
+import {
+  FULL_ACCESS_SWITCH_REFUSAL,
+  resolveWorkflowStepDecision,
+  type StepFullAccess,
+} from './step-decisions';
 import type { WorkflowRunStore } from './store';
 import type { SpecSnapshots } from './tasks';
 
@@ -40,6 +45,9 @@ export type LaunchOptions = {
   spec?: { path: string; hash: string };
   fullAccess?: boolean;
 };
+
+const FULL_ACCESS_WAIT =
+  'Waiting for Full access to be confirmed on this session.';
 
 const SESSION_CONTROL_REFUSAL =
   'Session control is off on this computer. Turn on Session control in Settings to let this step start sessions. No child session was started.';
@@ -123,6 +131,7 @@ export class ChildRuns {
         signal: AbortSignal,
       ) => Promise<string | null>;
       sessionControl?: () => boolean;
+      fullAccess?: StepFullAccess;
       emit: (event: DesktopEvent) => void;
       advance: (runId: string) => Promise<void>;
       stop: (runId: string) => void;
@@ -274,6 +283,10 @@ export class ChildRuns {
         if (unavailable)
           throw new Error(`${unavailable} No child session was started.`);
       }
+      if (definition.mode === 'full-access' && !this.ports.fullAccess?.enabled())
+        throw new Error(
+          `${FULL_ACCESS_SWITCH_REFUSAL} No child session was started.`,
+        );
       const child = await this.startPinned({
         run,
         signal,
@@ -288,7 +301,14 @@ export class ChildRuns {
         skillDirectories: execution.skillDirectories,
         now: execution.now,
       });
-      return { run: child, warning: issues[0]?.message ?? null };
+      return {
+        run: child,
+        warning:
+          issues[0]?.message ??
+          (this.ports.workflows.getRun(child.id)?.awaitingFullAccess
+            ? FULL_ACCESS_WAIT
+            : null),
+      };
     });
   }
 
@@ -361,6 +381,7 @@ export class ChildRuns {
       workflow,
       launchFingerprints,
       promptSkill,
+      skillDirectories,
       launch,
       spec,
       fullAccess,
@@ -432,6 +453,7 @@ export class ChildRuns {
     workflow,
     launchFingerprints,
     promptSkill,
+    skillDirectories,
     launch,
     spec,
     fullAccess,
@@ -453,6 +475,7 @@ export class ChildRuns {
     workflow: WorkflowRun['workflow'];
     launchFingerprints?: WorkflowRun['launchFingerprints'];
     promptSkill?: WorkflowRun['promptSkill'];
+    skillDirectories?: readonly string[] | undefined;
     now: () => Date;
     sessionControl: boolean;
     specPath: string;
@@ -461,6 +484,7 @@ export class ChildRuns {
     link?: NonNullable<WorkflowRun['parent']>;
     isStopped?: () => boolean;
   } & LaunchOptions): Promise<WorkflowRun> {
+    const wantsFull = !!fullAccess || definition.mode === 'full-access';
     const { projectRoot } = await resolveWriteRoots(directory, signal);
     signal.throwIfAborted();
     const session = await this.ports.sessions.createWithEffort(
@@ -470,7 +494,7 @@ export class ChildRuns {
         provider: definition.provider,
         model: definition.model,
         effort: definition.effort,
-        mode: fullAccess ? 'read-only' : definition.mode,
+        mode: wantsFull ? 'read-only' : definition.mode,
         directory,
         ...(definition.worktree ? { isolation: { kind: 'worktree' } } : {}),
         ...(definition.browser ? { browser: true } : {}),
@@ -479,6 +503,20 @@ export class ChildRuns {
       signal,
       parent.id,
     );
+    const allowed =
+      wantsFull &&
+      resolveWorkflowStepDecision({
+        category: 'step-full-access',
+        scope: {
+          runId,
+          workflow: workflow.name,
+          step: title,
+          sessionId: session.id,
+          directory: session.directory,
+        },
+        risk: 'high',
+      }) === 'allow';
+    if (allowed) await this.ports.fullAccess!.allow(session.id, signal);
     if (decisions) this.ports.sessions.setDecisionRoute(session.id, decisions);
     const agentStep =
       definition.session_control ||
@@ -525,7 +563,9 @@ export class ChildRuns {
       gateProvider: gate.provider,
       gateModel: gate.model,
       status: stopped ? 'stopped' : 'pending',
-      ...(fullAccess && !stopped ? { awaitingFullAccess: true as const } : {}),
+      ...(wantsFull && !allowed && !stopped
+        ? { awaitingFullAccess: true as const }
+        : {}),
       phase: null,
       currentStepIndex: null,
       attention: null,

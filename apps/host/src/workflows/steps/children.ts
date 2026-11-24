@@ -70,9 +70,7 @@ function prepare(
       const field = String(issue?.path[0] ?? 'mapping');
       const value = (rendered as Record<string, unknown>)[field];
       throw new Error(
-        value === 'full-access'
-          ? 'A child session cannot start in Full access. Set session.mode to a mode the provider reports; Full access is confirmed on the session itself.'
-          : `Invalid child session ${field}${typeof value === 'string' ? ` "${value.slice(0, 100)}"` : ''} after template expansion: ${issue?.message ?? 'the value is not accepted'} Change session.${field} or the value it expands from.`,
+        `Invalid child session ${field}${typeof value === 'string' ? ` "${value.slice(0, 100)}"` : ''} after template expansion: ${issue?.message ?? 'the value is not accepted'} Change session.${field} or the value it expands from.`,
       );
     }
     const violation = childLimitViolation(
