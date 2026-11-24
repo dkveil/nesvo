@@ -1,3 +1,4 @@
+import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useState } from 'react';
 import {
   worktreeProviderDefinitionSchema,
@@ -105,7 +106,26 @@ export function WorktreeProviderSettings({
           : { action: 'inspect', definition: parsed.data },
         hostId,
       );
-      if (reply.action === 'inspect') setReview(reply);
+      if (
+        reply.action === 'inspect' &&
+        (await autonomyAllows(hostId, {
+          category: 'definition-approval',
+          key: `worktree-provider/${reply.fingerprint}`,
+          summary: 'Approved a worktree provider',
+        }))
+      ) {
+        await window.nesvo.customWorktreeProviders(
+          {
+            action: 'approve',
+            actionId: crypto.randomUUID(),
+            definition: parsed.data,
+            fingerprint: reply.fingerprint,
+          },
+          hostId,
+        );
+        await read();
+        setOpen(false);
+      } else if (reply.action === 'inspect') setReview(reply);
       if (reply.action === 'approve') {
         await read();
         setOpen(false);

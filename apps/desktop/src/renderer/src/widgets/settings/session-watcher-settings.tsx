@@ -1,3 +1,4 @@
+import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useId, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import {
@@ -248,7 +249,24 @@ export function SessionWatcherSettings({
         { action: 'inspect', definition },
         hostId,
       );
-      if (reply.action === 'inspect') setReview({ reply, definition });
+      if (reply.action !== 'inspect') return;
+      if (
+        await autonomyAllows(hostId, {
+          category: 'definition-approval',
+          key: `watcher/${reply.revision}`,
+          summary: 'Approved a watcher command',
+        })
+      ) {
+        const ok = await execute({
+          action: 'approve',
+          actionId: crypto.randomUUID(),
+          definition,
+          revision: reply.revision,
+        });
+        if (ok) setOpen(false);
+        return;
+      }
+      setReview({ reply, definition });
     } catch (reason) {
       setError(
         reason instanceof Error && reason.name === 'ZodError'

@@ -1,3 +1,4 @@
+import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useState } from 'react';
 import {
   claudePlanHookDefinitionSchema,
@@ -78,7 +79,28 @@ export function ClaudePlanHookDialog({
           : { action: 'inspect-hook', sessionId, definition },
         hostId,
       );
-      if (reply.action === 'inspect-hook') setReview(reply.hook);
+      if (
+        reply.action === 'inspect-hook' &&
+        (await autonomyAllows(hostId, {
+          category: 'definition-approval',
+          key: `plan-hook/${sessionId}/${reply.hook.revision}`,
+          summary: 'Approved a Claude Plan hook',
+          subject: { sessionId },
+        }))
+      ) {
+        await window.nesvo.readonlyIntegrationGrants(
+          {
+            action: 'approve-hook',
+            sessionId,
+            definition,
+            revision: reply.hook.revision,
+            actionId: crypto.randomUUID(),
+          },
+          hostId,
+        );
+        await onSaved();
+        setOpen(false);
+      } else if (reply.action === 'inspect-hook') setReview(reply.hook);
       if (reply.action === 'approve-hook') {
         await onSaved();
         setOpen(false);
