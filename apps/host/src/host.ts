@@ -1840,7 +1840,12 @@ export const serveHost = ({
                   );
                 workflowStepSettings.setProjectBrowser(value.value);
               },
-              () => 'review',
+              (before, after) =>
+                after.kind === 'enabled' &&
+                after.value &&
+                !(before?.kind === 'enabled' && before.value)
+                  ? 'authority'
+                  : 'review',
             );
           if (target.area === 'settings' && target.key === 'workflow-learning')
             return revisionedSlot(
