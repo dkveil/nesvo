@@ -93,10 +93,10 @@ These categories exist in `autonomyCategories` with their answers. Nothing raise
 
 Add one entry to `autonomyCategories` in `packages/contracts/src/computer-autonomy.ts` when no category fits. `from: 'full'` makes Auto keep asking without the caller passing a risk.
 
-A seam function connects with one import and one call:
+A seam function connects with one import and one call. `autonomy/seam.ts` has no runtime imports, so any host module can import it without a cycle:
 
 ```ts
-import { decideForSeam } from './autonomy';
+import { decideForSeam } from './autonomy/seam';
 
 export const resolveLaunchDecision = (launch: Launch) =>
   decideForSeam({
