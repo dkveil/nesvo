@@ -25,6 +25,7 @@ import {
   gateDecision,
   reviewDecision,
   sessionDecisions,
+  workerMergeDecision,
   type PendingDecision,
 } from './session-decisions';
 
@@ -122,6 +123,19 @@ export function installAutonomy(ports: Ports) {
           });
         }),
       automations: () => ports.jobs().flatMap(automationDecision),
+      'worker-merges': () =>
+        ids(
+          "SELECT id FROM sessions WHERE json_extract(document, '$.worktree.state') = 'active' AND json_extract(document, '$.worktree.workerTargetBranch') IS NOT NULL",
+        ).flatMap(id => {
+          const worker = ports.session(id);
+          return worker
+            ? workerMergeDecision(
+                worker,
+                ports.latestReview(worker.id),
+                subjectOf(worker),
+              )
+            : [];
+        }),
       ...ports.scans,
     },
   });
@@ -251,6 +265,7 @@ export function installAutonomy(ports: Ports) {
     observe: (event: DesktopEvent) => {
       const scan = eventScans[event.type];
       if (scan) resolver.observe(scan);
+      if (event.type === 'review-changed') resolver.observe('worker-merges');
     },
     observeSession: (session: Session) => {
       resolver.observeSession(session);

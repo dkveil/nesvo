@@ -157,6 +157,57 @@ export function sessionDecisions(
   return decisions;
 }
 
+export function workerMergeDecision(
+  worker: Session,
+  review: Review | undefined,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  const { parentId, runId, worktree } = worker;
+  if (
+    !parentId ||
+    !runId ||
+    !worktree?.workerTargetBranch ||
+    worktree.state !== 'active' ||
+    ['running', 'stopping'].includes(worker.status) ||
+    review?.runId !== runId ||
+    review.status !== 'accepted'
+  )
+    return [];
+  const target = { sessionId: parentId, workerId: worker.id };
+  return [
+    {
+      category: 'worker-merge',
+      key: `worker-merge/${worker.id}/${runId}`,
+      summary: `Merged the branch of worker "${worker.title}"`,
+      more: `Into ${worktree.workerTargetBranch}`,
+      subject,
+      prepare: async submit => {
+        const read = await submit({
+          method: 'worker-worktree',
+          input: { ...target, action: 'read' },
+        });
+        if (
+          read.type !== 'worker-worktree' ||
+          !read.result.canMerge ||
+          read.result.dirty ||
+          read.result.resolved
+        )
+          return null;
+        return {
+          method: 'worker-worktree',
+          input: {
+            ...target,
+            action: 'merge',
+            expectedHead: read.result.head,
+            expectedTargetHead: read.result.targetHead,
+            confirmed: true,
+          },
+        };
+      },
+    },
+  ];
+}
+
 export function reviewDecision(
   review: Review,
   subject: AutonomySubject,
