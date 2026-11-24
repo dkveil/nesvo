@@ -524,7 +524,7 @@ Guards that are policy rather than a need of the runtime are defaults the owner 
 
 | Setting | Where | Default | Effect |
 | -- | -- | -- | -- |
-| `workflow-project-browser` | The computer, through a reviewed configuration change (`settings` area, kind `enabled`) from the desktop, the command line or MCP | Off | Lets steps and workflows saved in a repository use the browser. Turning it on is a change in authority and needs your confirmation in Nesvo; turning it off is an ordinary reviewed change. While it is off, browser steps need your own workflows folder and the refusal names this setting. |
+| `workflow-project-browser` | The computer: **Browser in project workflows** in Settings › Workflows, or a configuration change (`settings` area, kind `enabled`) proposed from the command line or MCP | Off | Lets steps and workflows saved in a repository use the browser. Turning it on is a change in authority and needs your confirmation in Nesvo; turning it off is an ordinary reviewed change. While it is off, browser steps need your own workflows folder and the refusal names this setting. |
 | Allow Full access mode | Settings on the computer | Off | Lets steps and children ask for `mode: full-access`. Each session still needs its own confirmation. |
 | `max_parallel_steps` | The workflow file | 4 | How many non-serial steps run at once. |
 | `waive_human_gate`, `waive_human_gates` | The step or workflow file | Off | Lets an external step run without a human step upstream. The workflow assistant cannot set these; you set them in the editor or through a reviewed configuration change. |
