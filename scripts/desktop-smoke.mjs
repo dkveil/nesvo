@@ -1387,11 +1387,17 @@ async function smokeConfigurationProfile(app, page) {
     );
     send('notifications/initialized');
     const call = name =>
-      mcpRequest('tools/call', { name, arguments: mutation });
-    assert.equal(
-      (await call('config_apply')).structuredContent.code,
-      'review-required',
-    );
+      mcpRequest('tools/call', {
+        name,
+        arguments: { ...mutation, actionId: randomUUID() },
+      });
+    const preview = (await call('config_apply')).structuredContent;
+    assert.equal(preview.receipt.status, 'pending', JSON.stringify(preview));
+    assert.deepEqual(preview.preview.grant, {
+      area: 'authority',
+      verb: 'apply',
+      direct: true,
+    });
     assert.equal(
       (await call('config_propose')).structuredContent.receipt.status,
       'pending',
