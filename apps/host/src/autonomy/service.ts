@@ -119,6 +119,11 @@ export class AutonomyService {
     return 'allow';
   }
 
+  delivered(key: string): boolean {
+    const recorded = this.store.find(key);
+    return !!recorded && recorded.status !== 'failed';
+  }
+
   claim(decision: AutonomyDecision): AutonomyResolution | null {
     const verdict = this.check(decision);
     return verdict.outcome === 'ask'

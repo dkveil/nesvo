@@ -148,7 +148,9 @@ export class AutonomyResolver {
       this.remember(decision.key);
       const resolution = decision.open ? null : this.service.claim(decision);
       if (!resolution) {
-        this.asked.set(decision.key, group);
+        if (this.service.delivered(decision.key))
+          this.asked.delete(decision.key);
+        else this.asked.set(decision.key, group);
         continue;
       }
       this.asked.delete(decision.key);

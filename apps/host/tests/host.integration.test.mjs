@@ -41418,3 +41418,719 @@ test('D100 resolution rule orders level, category, scope and risk', async () => 
   assert.equal(raisesAutonomy('full', 'auto'), false);
   assert.equal(raisesAutonomy('auto', 'auto'), false);
 });
+
+test('D100 every wired category takes its manual path at the level that resolves it', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-categories-')),
+  );
+  const outfile = join(directory, 'autonomy.mjs');
+  const entry = join(directory, 'entry.ts');
+  const source = name =>
+    JSON.stringify(fileURLToPath(new URL('../src/' + name, import.meta.url)));
+  await writeFile(
+    entry,
+    [
+      `export * from ${source('autonomy/index.ts')};`,
+      `export * from ${source('autonomy/host-decisions.ts')};`,
+      `export { openDatabaseSync } from ${source('database.ts')};`,
+    ].join('\n'),
+  );
+  await promisify(execFile)('bun', [
+    'build',
+    entry,
+    '--target=node',
+    '--format=esm',
+    `--outfile=${outfile}`,
+  ]);
+  const autonomyModule = await import(pathToFileURL(outfile).href);
+  const database = autonomyModule.openDatabaseSync(join(directory, 'data'));
+  t.after(async () => {
+    database.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const project = join(directory, 'project');
+  await mkdir(join(project, '.git'), { recursive: true });
+  const now = new Date().toISOString();
+  const ids = Object.fromEntries(
+    [
+      'lead',
+      'leadRun',
+      'child',
+      'childRun',
+      'planned',
+      'plan',
+      'worker',
+      'workerRun',
+      'waiting',
+      'waitRun',
+      'merged',
+      'mergedRun',
+      'late',
+      'lateRun',
+      'approval',
+      'destructive',
+      'delegation',
+      'workerPlan',
+      'parentRequest',
+      'steering',
+      'review',
+      'run',
+      'gate',
+      'typedGate',
+      'escalatedGate',
+      'job',
+      'pendingStart',
+      'change',
+      'authority',
+      'ownerEffect',
+      'machineEntry',
+      'sharedEntry',
+      'rule',
+      'mapping',
+      'hold',
+      'choice',
+      'external',
+      'batch',
+    ].map(name => [name, randomUUID()]),
+  );
+  const session = fields => ({
+    title: 'Session',
+    provider: 'Claude Code',
+    directory: project,
+    status: 'completed',
+    runId: null,
+    role: 'standalone',
+    parentId: null,
+    archivedAt: null,
+    workflowRunId: null,
+    workflowStepId: null,
+    scheduledJobId: null,
+    workflow: null,
+    pendingApprovals: [],
+    delegations: [],
+    steeringRequests: [],
+    parentRequest: null,
+    plan: null,
+    worktree: null,
+    interruption: null,
+    ...fields,
+  });
+  const delegation = fields => ({
+    runId: ids.leadRun,
+    provider: 'Claude Code',
+    mode: 'read-only',
+    task: 'Read the notes.',
+    plan: null,
+    planRound: 0,
+    ...fields,
+  });
+  const sessions = new Map(
+    [
+      session({
+        id: ids.lead,
+        title: 'Lead',
+        status: 'running',
+        runId: ids.leadRun,
+        pendingApprovals: [
+          {
+            id: ids.approval,
+            kind: 'command',
+            title: 'Run command',
+            detail: 'npm test',
+            directory: project,
+          },
+          {
+            id: ids.destructive,
+            kind: 'command',
+            title: 'Run command',
+            detail: 'git push --force origin main',
+            directory: project,
+          },
+        ],
+        delegations: [
+          delegation({
+            id: ids.delegation,
+            status: 'pending',
+            title: 'Reader',
+          }),
+          delegation({
+            id: ids.workerPlan,
+            status: 'plan-ready',
+            title: 'Planner',
+            plan: 'Step 1',
+            planRound: 1,
+          }),
+        ],
+        parentRequest: { id: ids.parentRequest, parentTitle: 'Director' },
+      }),
+      session({
+        id: ids.child,
+        title: 'Child',
+        status: 'running',
+        runId: ids.childRun,
+        parentId: ids.lead,
+        steeringRequests: [
+          { id: ids.steering, runId: ids.childRun, text: 'Use the cache.' },
+        ],
+      }),
+      session({
+        id: ids.planned,
+        title: 'Planned',
+        plan: { id: ids.plan, status: 'plan-ready', round: 0, text: 'Step 1' },
+      }),
+      session({
+        id: ids.worker,
+        title: 'Interrupted worker',
+        role: 'worker',
+        status: 'interrupted',
+        runId: ids.workerRun,
+        parentId: ids.lead,
+        interruption: { runId: ids.workerRun, reason: 'host-restart' },
+      }),
+      session({
+        id: ids.waiting,
+        title: 'Waiting coordinator',
+        status: 'interrupted',
+        runId: ids.waitRun,
+        coordinatorWait: { runId: ids.waitRun },
+      }),
+      session({
+        id: ids.merged,
+        title: 'Merged worker',
+        role: 'worker',
+        runId: ids.mergedRun,
+        parentId: ids.lead,
+        worktree: { state: 'active', workerTargetBranch: 'main' },
+      }),
+    ].map(item => [item.id, item]),
+  );
+  const insertSession = database.prepare(
+    'INSERT INTO sessions (id, document, updated_at) VALUES (?, ?, ?)',
+  );
+  for (const item of sessions.values())
+    insertSession.run(
+      item.id,
+      JSON.stringify({ id: item.id, messages: [], ...item }),
+      now,
+    );
+  const review = {
+    id: ids.review,
+    sessionId: ids.planned,
+    runId: randomUUID(),
+    version: 2,
+    status: 'pending',
+    title: 'Planned',
+    diff: { files: [{ path: 'a.txt', kind: 'modified' }] },
+  };
+  database
+    .prepare(
+      'INSERT INTO reviews (id, session_id, run_id, version, document, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(
+      review.id,
+      review.sessionId,
+      review.runId,
+      review.version,
+      JSON.stringify(review),
+      now,
+    );
+  database
+    .prepare(
+      "INSERT INTO workflow_runs (id, revision, directory, project_root, workflow_name, spec_path, spec_hash, document, status, created_at, updated_at) VALUES (?, 1, ?, ?, 'release', 'task.md', 'hash', '{}', 'awaiting-human', ?, ?)",
+    )
+    .run(ids.run, project, project, now, now);
+  const step = fields => ({
+    runId: ids.run,
+    type: 'human',
+    state: 'awaiting-human',
+    attempt: 1,
+    reviewId: null,
+    reviewVersion: null,
+    ...fields,
+  });
+  const steps = new Map(
+    [
+      step({ id: ids.gate, name: 'confirm' }),
+      step({
+        id: ids.typedGate,
+        name: 'choose',
+        decisionForm: { form: { kind: 'choice', options: [] } },
+      }),
+      step({
+        id: ids.escalatedGate,
+        name: 'ship',
+        recommendation: { outcome: 'needs-approval', reason: 'CI is red.' },
+      }),
+    ].map(item => [item.id, item]),
+  );
+  const insertStep = database.prepare(
+    "INSERT INTO workflow_steps (id, run_id, revision, step_index, name, type, phase, state, attempt, document, updated_at) VALUES (?, ?, 1, ?, ?, 'human', 'pre-done', 'awaiting-human', 1, '{}', ?)",
+  );
+  [...steps.values()].forEach((item, index) =>
+    insertStep.run(item.id, ids.run, index, item.name, now),
+  );
+  const change = fields => ({
+    revision: 1,
+    status: 'pending',
+    operation: 'update',
+    classification: 'review',
+    source: { kind: 'device', deviceId: randomUUID(), name: 'Laptop' },
+    target: { area: 'settings', key: 'inbox-routing' },
+    label: 'Inbox routing',
+    diff: { text: '- inbox\n+ parent', truncated: false },
+    ...fields,
+  });
+  const scans = {
+    configuration: () =>
+      [
+        change({ id: ids.change }),
+        change({
+          id: ids.authority,
+          classification: 'authority',
+          label: 'Session mode',
+          target: { area: 'authority', subject: 'session-mode', id: ids.lead },
+          sessionMode: {
+            sessionId: ids.lead,
+            modeRevision: 3,
+            from: 'read-only',
+            to: 'auto',
+            provider: 'Claude Code',
+          },
+        }),
+        change({
+          id: ids.ownerEffect,
+          classification: 'authority',
+          label: 'Phone access',
+          ownerEffect: { kind: 'devices' },
+        }),
+        change({
+          id: ids.machineEntry,
+          label: 'Recipe setup',
+          source: { kind: 'system', source: 'setup-profile' },
+          target: { area: 'setup-review', id: 'recipes/machine' },
+        }),
+        change({
+          id: ids.sharedEntry,
+          label: 'Team hook',
+          source: { kind: 'system', source: 'setup-profile' },
+          target: { area: 'setup-review', id: 'integrations/shared' },
+        }),
+      ].flatMap(item =>
+        autonomyModule.configurationDecision(item, key =>
+          key === 'recipes/machine' ? 'machine' : 'shared',
+        ),
+      ),
+    'gate-proposals': () =>
+      [
+        { id: ids.rule, revision: 1, status: 'pending', workflow: 'release' },
+        {
+          id: ids.mapping,
+          revision: 1,
+          status: 'pending',
+          workflow: 'release',
+          mapping: { command: 'rm -rf build' },
+        },
+      ].flatMap(item => autonomyModule.gateRuleDecision(item, { project })),
+    lessons: () =>
+      autonomyModule.lessonDecision({
+        key: 'lesson-1',
+        version: 'v1',
+        state: 'proposed',
+        description: 'Run the linter before a push.',
+        project,
+      }),
+    'inbox-items': () =>
+      [
+        { id: ids.hold, binding: 'provider', action: 'hold', options: [] },
+        { id: ids.choice, binding: 'session', action: 'ask', options: ['A'] },
+        { id: ids.external, binding: 'external', action: 'ask', options: [] },
+      ].flatMap(item =>
+        autonomyModule.inboxItemDecision(
+          {
+            status: 'pending',
+            subject: 'git push',
+            sessionTitle: 'Lead',
+            ...item,
+          },
+          { project },
+        ),
+      ),
+    recipes: () =>
+      [
+        {
+          sessionId: ids.planned,
+          recipe: { sha256: 'a'.repeat(64), name: 'Install' },
+        },
+        {
+          sessionId: ids.child,
+          recipe: { sha256: 'b'.repeat(64), name: 'Bootstrap' },
+          repositoryScript: { sha256: 'c'.repeat(64), approved: false },
+        },
+      ].flatMap(item =>
+        autonomyModule.recipeDecision(
+          {
+            status: 'needs-approval',
+            released: false,
+            repositoryScript: null,
+            ...item,
+          },
+          { project },
+        ),
+      ),
+    'wake-deliveries': () =>
+      autonomyModule.wakeDeliveryDecision(
+        {
+          sessionId: ids.lead,
+          batchId: ids.batch,
+          continueRequired: true,
+          pending: 2,
+        },
+        { project },
+      ),
+  };
+  const submitted = [];
+  const submit = async request => {
+    submitted.push(request);
+    if (request.method === 'worker-worktree' && request.input.action === 'read')
+      return {
+        type: 'worker-worktree',
+        result: {
+          canMerge: true,
+          dirty: false,
+          resolved: false,
+          head: 'a'.repeat(40),
+          targetHead: 'b'.repeat(40),
+        },
+      };
+    if (request.method === 'list-mcp-servers')
+      return {
+        type: 'mcp-servers',
+        list: {
+          repository: {
+            status: 'needs-trust',
+            fingerprint: 'f'.repeat(64),
+            definitions: [{}, {}],
+            ...(request.input.rawFor
+              ? { rawReview: { token: 'e'.repeat(64) } }
+              : {}),
+          },
+        },
+      };
+    return { type: 'session' };
+  };
+  const events = [];
+  const install = () =>
+    autonomyModule.installAutonomy({
+      database,
+      emit: event => events.push(event),
+      submit,
+      sessions: () => [...sessions.values()],
+      session: id => sessions.get(id),
+      review: id => (id === review.id ? review : undefined),
+      latestReview: sessionId =>
+        sessionId === ids.merged
+          ? { runId: ids.mergedRun, status: 'accepted' }
+          : undefined,
+      workflowRun: id =>
+        id === ids.run
+          ? {
+              id,
+              projectRoot: project,
+              sessionId: null,
+              workflow: { name: 'release' },
+            }
+          : undefined,
+      workflowStep: id => steps.get(id),
+      gatePending: () => false,
+      jobs: () => [
+        {
+          id: ids.job,
+          name: 'Nightly',
+          directory: project,
+          pendingStart: { id: ids.pendingStart },
+        },
+      ],
+      held: () => false,
+      changeMode: () => undefined,
+      modeRevision: () => 1,
+      scans,
+    });
+  const owner = { kind: 'operator', source: 'desktop' };
+  let autonomy = install();
+  autonomy.start();
+  for (const item of sessions.values()) autonomy.observeSession(item);
+  assert.equal(submitted.length, 0);
+  assert.equal(
+    autonomyModule.decideForSeam({
+      category: 'workflow-launch',
+      key: 'launch/ask',
+      summary: 'Started a launch',
+    }),
+    'ask',
+  );
+
+  const sent = () =>
+    submitted
+      .filter(
+        request =>
+          request.method !== 'list-mcp-servers' &&
+          !(
+            request.method === 'worker-worktree' &&
+            request.input.action === 'read'
+          ),
+      )
+      .map(request => request.method)
+      .sort();
+  const resolve = async level => {
+    if (level) await autonomy.execute({ action: 'set-level', level }, owner);
+    submitted.length = 0;
+    return (await autonomy.execute({ action: 'resolve-waiting' }, owner))
+      .resolved;
+  };
+
+  assert.equal(await resolve('auto'), 15);
+  assert.deepEqual(
+    sent(),
+    [
+      'decide-config-proposal',
+      'decide-config-proposal',
+      'decide-delegation',
+      'decide-lesson',
+      'decide-review',
+      'decide-scheduled-job-start',
+      'decide-session-parent',
+      'decide-session-plan',
+      'decide-session-worktree-recipe',
+      'decide-child-steering',
+      'decide-worker-plan',
+      'decide-workflow-gate',
+      'gate-rules',
+      'respond-approval',
+      'worker-worktree',
+    ].sort(),
+  );
+  const find = method => submitted.find(request => request.method === method);
+  assert.deepEqual(find('respond-approval').input, {
+    sessionId: ids.lead,
+    runId: ids.leadRun,
+    requestId: ids.approval,
+    decision: 'accept',
+  });
+  assert.deepEqual(
+    submitted.find(
+      request =>
+        request.method === 'worker-worktree' &&
+        request.input.action === 'merge',
+    ).input,
+    {
+      sessionId: ids.lead,
+      workerId: ids.merged,
+      action: 'merge',
+      expectedHead: 'a'.repeat(40),
+      expectedTargetHead: 'b'.repeat(40),
+      confirmed: true,
+    },
+  );
+  assert.equal(find('decide-workflow-gate').input.stepId, ids.gate);
+  assert.equal(find('decide-review').input.version, 2);
+  assert.equal(find('decide-session-plan').input.planId, ids.plan);
+  assert.equal(find('decide-worker-plan').input.delegationId, ids.workerPlan);
+  assert.equal(find('decide-delegation').input.delegationId, ids.delegation);
+  assert.equal(find('decide-child-steering').input.requestId, ids.steering);
+  assert.equal(find('decide-scheduled-job-start').input.decision, 'start');
+  assert.equal(find('gate-rules').input.decision.proposalId, ids.rule);
+  assert.equal(find('decide-lesson').input.decision, 'approve');
+  assert.equal(
+    find('decide-session-worktree-recipe').input.sessionId,
+    ids.planned,
+  );
+  assert.deepEqual(
+    submitted
+      .filter(request => request.method === 'decide-config-proposal')
+      .map(request => request.input.id)
+      .sort(),
+    [ids.change, ids.machineEntry].sort(),
+  );
+  assert.equal(await resolve(), 0);
+
+  assert.equal(await resolve('full'), 9);
+  assert.deepEqual(
+    sent(),
+    [
+      'continue-coordinator',
+      'continue-coordinator-delivery',
+      'continue-worker',
+      'decide-config-proposal',
+      'decide-config-proposal',
+      'decide-session-worktree-recipe',
+      'decide-workflow-gate',
+      'gate-rules',
+      'respond-approval',
+    ].sort(),
+  );
+  assert.equal(find('respond-approval').input.requestId, ids.destructive);
+  assert.deepEqual(find('continue-worker').input, {
+    sessionId: ids.lead,
+    workerId: ids.worker,
+    interruptedRunId: ids.workerRun,
+    messageId: find('continue-worker').input.messageId,
+  });
+  assert.equal(find('continue-coordinator').input.waitRunId, ids.waitRun);
+  assert.equal(find('continue-coordinator-delivery').input.batchId, ids.batch);
+  const authority = submitted.find(
+    request =>
+      request.method === 'decide-config-proposal' &&
+      request.input.id === ids.authority,
+  );
+  assert.equal(authority.input.confirmAuthority, true);
+  assert.deepEqual(authority.input.confirmSessionMode, {
+    sessionId: ids.lead,
+    modeRevision: 3,
+    from: 'read-only',
+    to: 'auto',
+  });
+  assert.ok(
+    submitted.some(
+      request =>
+        request.method === 'decide-config-proposal' &&
+        request.input.id === ids.sharedEntry,
+    ),
+  );
+  assert.equal(find('gate-rules').input.decision.proposalId, ids.mapping);
+  assert.equal(find('decide-workflow-gate').input.stepId, ids.escalatedGate);
+
+  submitted.length = 0;
+  autonomy.observeSession(sessions.get(ids.planned));
+  await delay(100);
+  assert.deepEqual(
+    submitted.map(request => request.method),
+    ['list-mcp-servers', 'list-mcp-servers', 'trust-repository-mcp'],
+  );
+  assert.equal(submitted[2].input.fingerprint, 'f'.repeat(64));
+  assert.equal(submitted[2].input.rawReviewToken, 'e'.repeat(64));
+  assert.equal(submitted[2].input.decision.action, 'approve');
+
+  const history = () => autonomy.service.history({ limit: 200 });
+  const waitingKeys = () => new Set(history().map(item => item.key));
+  for (const open of [
+    ids.typedGate,
+    ids.ownerEffect,
+    ids.choice,
+    ids.external,
+    ids.hold,
+  ])
+    assert.equal(
+      [...waitingKeys()].some(key => key.includes(open)),
+      false,
+      open,
+    );
+  assert.equal(autonomy.service.state().waiting, 5);
+  await autonomy.execute(
+    {
+      action: 'set-override',
+      scope: { kind: 'computer' },
+      category: 'external-item',
+      level: 'auto',
+    },
+    owner,
+  );
+  assert.equal(await resolve(), 1);
+  assert.deepEqual(find('decide-inbox-item').input, {
+    itemId: ids.hold,
+    decision: 'approve',
+    via: 'desktop',
+  });
+
+  const limit = key =>
+    autonomy.service.decide({
+      category: 'limit-hold',
+      key,
+      summary: 'Continued past a budget',
+      subject: { project },
+    });
+  assert.equal(limit('budget/one'), 'ask');
+  await autonomy.execute(
+    {
+      action: 'set-override',
+      scope: { kind: 'project', root: project },
+      category: 'limit-hold',
+      level: 'auto',
+    },
+    owner,
+  );
+  assert.equal(limit('budget/two'), 'allow');
+  assert.equal(limit('budget/two'), 'allow');
+  assert.equal(history().filter(item => item.key === 'budget/two').length, 1);
+  const merge = await autonomy.execute(
+    {
+      action: 'decide',
+      category: 'import-checkout-merge',
+      key: 'merge/owner/repo#7/' + 'a'.repeat(40),
+      summary: 'Merged pull request #7 at its reviewed commit',
+    },
+    owner,
+  );
+  assert.equal(merge.verdict, 'allow');
+  assert.equal(
+    autonomyModule.decideForSeam({
+      category: 'workflow-launch',
+      key: 'launch/' + ids.run,
+      summary: 'Started a launch',
+      scope: { project, workflow: 'release' },
+    }),
+    'allow',
+  );
+  assert.equal(
+    autonomyModule.decideForSeam({
+      category: 'step-full-access',
+      key: 'step/' + ids.gate,
+      summary: 'Confirmed Full access for a step',
+      risk: 'destructive',
+    }),
+    'allow',
+  );
+  const recorded = history();
+  assert.equal(new Set(recorded.map(item => item.key)).size, recorded.length);
+  assert.ok(recorded.every(item => item.status === 'resolved'));
+  assert.ok(
+    recorded.every(item => !/[0-9a-f]{8}-[0-9a-f]{4}-/.test(item.summary)),
+    JSON.stringify(recorded.map(item => item.summary)),
+  );
+
+  autonomy.close();
+  assert.equal(
+    autonomyModule.decideForSeam({
+      category: 'workflow-launch',
+      key: 'launch/closed',
+      summary: 'Started a launch',
+    }),
+    'ask',
+  );
+  sessions.set(
+    ids.late,
+    session({
+      id: ids.late,
+      title: 'Late worker',
+      role: 'worker',
+      status: 'interrupted',
+      runId: ids.lateRun,
+      parentId: ids.lead,
+      interruption: { runId: ids.lateRun, reason: 'host-restart' },
+    }),
+  );
+  submitted.length = 0;
+  autonomy = install();
+  autonomy.start();
+  await delay(100);
+  assert.deepEqual(
+    submitted.map(request => [request.method, request.input.workerId]),
+    [['continue-worker', ids.late]],
+  );
+  submitted.length = 0;
+  assert.equal(
+    (await autonomy.execute({ action: 'resolve-waiting' }, owner)).resolved,
+    0,
+  );
+  assert.equal(sent().length, 0);
+  autonomy.close();
+});
