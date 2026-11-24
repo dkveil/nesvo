@@ -12,6 +12,7 @@ export type AllowCandidate = AllowPattern & {
   binding?: string;
   legacyBinding?: string;
   legacyMcp?: boolean;
+  scripts?: string[];
   kind: 'shell' | 'file' | 'mcp' | 'web';
 };
 
@@ -174,6 +175,7 @@ export function claudeAllowCandidate(
       value: result.command,
       pattern: 'Bash(' + proposed + ')',
       legacyBinding: result.script ? bindingHash(result.script) : undefined,
+      ...(result.scripts.length ? { scripts: result.scripts } : {}),
     };
   }
   if (tool === 'Edit' || tool === 'Write') {

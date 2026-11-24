@@ -61,6 +61,7 @@ const AUTHORITY_DEFAULTS = {
     pushBranches: false,
     forcePush: false,
     pushDefaultBranch: false,
+    anyGitCommand: false,
   },
   concurrency: 'skip',
 } satisfies Pick<

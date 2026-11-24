@@ -40031,6 +40031,7 @@ test(
       pushBranches: true,
       forcePush: false,
       pushDefaultBranch: false,
+      anyGitCommand: false,
     });
     assert.equal(granted.approval.state, 'approved');
     assert.notEqual(granted.approval.hash, rules.approval.hash);
@@ -40087,24 +40088,23 @@ test(
       'pushDefaultBranch',
     ]);
     await respond(pending, 'decline');
-    for (const command of [
-      'git send-pack origin bot/a',
-      'git config alias.deploy push',
-      'git deploy origin main',
-    ]) {
-      pending = await asked(guarded.id);
-      assert.equal(pending.approval.detail, command);
-      assert.equal(pending.approval.automation.rule, undefined);
-      assert.match(
-        pending.approval.automation.allowedBy,
-        /cannot check this Git command/,
-      );
-      assert.equal(
-        (await respond(pending, 'accept', { allowScope: 'automation' })).code,
-        'invalid-request',
-      );
-      await respond(pending, 'decline');
-    }
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git send-pack origin bot/a');
+    assert.deepEqual(pending.approval.automation.settings, ['anyGitCommand']);
+    assert.equal(pending.approval.automation.rule, undefined);
+    assert.match(
+      pending.approval.automation.allowedBy,
+      /turn on "Any Git command"/,
+    );
+    await respond(pending, 'decline');
+    pending = await asked(guarded.id);
+    assert.equal(pending.approval.detail, 'git config alias.deploy push');
+    assert.deepEqual(pending.approval.automation.settings, ['anyGitCommand']);
+    assert.equal(
+      (await respond(pending, 'accept', { allowScope: 'automation' })).type,
+      'session',
+    );
+    assert.equal((await jobOf(guarded.id)).permissions.anyGitCommand, true);
     pending = await asked(guarded.id);
     assert.equal(pending.approval.detail, 'npm publish');
     assert.deepEqual(pending.approval.automation.rule, {
@@ -40127,7 +40127,7 @@ test(
     finished = await settled(run);
     assert.equal(
       finished.report,
-      '[true,false,false,true,false,false,false,false,false,false,true]',
+      '[true,false,false,true,false,false,false,false,true,true,true]',
     );
     assert.deepEqual(
       finished.refusals.map(item => item.outcome),
@@ -40139,15 +40139,51 @@ test(
         'refused',
         'refused',
         'refused',
-        'refused',
-        'refused',
+        'always-allowed',
         'always-allowed',
       ],
     );
+    assert.deepEqual(finished.choicesUsed, ['pushBranches', 'anyGitCommand']);
+    assert.equal((await jobOf(guarded.id)).permissions.forcePush, false);
     assert.deepEqual(
       (await jobOf(guarded.id)).rules.map(rule => rule.pattern),
       ['Bash(git *)', 'Bash(npm publish)'],
     );
+
+    await writeFile(
+      join(repo, 'package.json'),
+      JSON.stringify({ scripts: { deploy: 'git push origin main' } }),
+    );
+    const indirect = await save({
+      name: 'Wrapped Git',
+      mode: 'accept-edits',
+      workspace: 'repository',
+      rules: [
+        { tool: 'Bash', pattern: 'npm *' },
+        { tool: 'Bash', pattern: 'git *' },
+      ],
+      permissions: { pushBranches: true },
+      prompt: calls(
+        'npm exec git push origin main',
+        'npm run deploy',
+        'git remote set-url origin elsewhere',
+        'git remote -v',
+      ),
+    });
+    run = await runNow(indirect.id);
+    for (const [command, setting] of [
+      ['npm exec git push origin main', 'pushDefaultBranch'],
+      ['npm run deploy', 'pushDefaultBranch'],
+      ['git remote set-url origin elsewhere', 'anyGitCommand'],
+    ]) {
+      pending = await asked(indirect.id);
+      assert.equal(pending.approval.detail, command);
+      assert.deepEqual(pending.approval.automation.settings, [setting]);
+      await respond(pending, 'decline');
+    }
+    finished = await settled(run);
+    assert.equal(finished.report, '[false,false,false,true]');
+    assert.equal(finished.choicesUsed, undefined);
 
     const lifted = await save({
       name: 'Lifted pushes',
@@ -40462,6 +40498,7 @@ test(
           pushBranches: false,
           forcePush: false,
           pushDefaultBranch: false,
+          anyGitCommand: false,
         },
         concurrency: 'skip',
         timeoutMinutes: 30,
@@ -40504,6 +40541,7 @@ test(
         pushBranches: false,
         forcePush: false,
         pushDefaultBranch: false,
+        anyGitCommand: false,
       },
       approved: true,
     });
@@ -40548,6 +40586,7 @@ test(
                 pushBranches: true,
                 forcePush: false,
                 pushDefaultBranch: false,
+                anyGitCommand: true,
               },
             },
           },
@@ -40587,6 +40626,7 @@ test(
       ['Bash(git fetch *)', 'Bash(git push *)'],
     );
     assert.equal(widenedJob.permissions.pushBranches, true);
+    assert.equal(widenedJob.permissions.anyGitCommand, true);
     assert.equal(widenedJob.approval.state, 'approved');
     assert.equal(
       (await host.request('claude-autonomy', { action: 'read' })).autonomy

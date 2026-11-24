@@ -65,12 +65,15 @@ const permissionHints: Record<ScheduledJobPermissionName, string> = {
   pushBranches: 'A push that matches a rule runs without asking.',
   forcePush: 'Force pushes too.',
   pushDefaultBranch: 'Pushes to the default branch too.',
+  anyGitCommand:
+    'Any Git command includes aliases, plumbing commands and config changes, which can run other programs.',
 };
 
 const pushLabels: Record<ScheduledJobPermissionName, string> = {
   pushBranches: 'Branches',
   forcePush: 'Force',
   pushDefaultBranch: 'Default',
+  anyGitCommand: 'Any Git',
 };
 
 const concurrencyLabels: Record<ScheduledJobConcurrency, string> = {
@@ -200,31 +203,34 @@ export function AutomationRuleFields({ editor }: SectionProps) {
       />
       <Field
         id="automation-pushes"
-        label="Pushes without asking"
+        label="Git without asking"
         as="span"
         hint={
           selected.length
             ? selected.map(name => permissionHints[name]).join(' ')
-            : 'Every git push waits in the Inbox.'
+            : 'Every push and every unusual Git command waits in the Inbox.'
         }
       >
         <SegmentedControl
           mode="multiple"
-          label="Pushes without asking"
+          label="Git without asking"
           size="md"
           fullWidth
           disabled={pending}
           value={selected}
           onChange={next => {
+            const widerPush =
+              next.includes('forcePush') || next.includes('pushDefaultBranch');
             const branches =
               next.includes('pushBranches') ||
-              (!selected.includes('pushBranches') && next.length > 0);
+              (!selected.includes('pushBranches') && widerPush);
             change({
               permissions: {
                 pushBranches: branches,
                 forcePush: branches && next.includes('forcePush'),
                 pushDefaultBranch:
                   branches && next.includes('pushDefaultBranch'),
+                anyGitCommand: next.includes('anyGitCommand'),
               },
             });
           }}

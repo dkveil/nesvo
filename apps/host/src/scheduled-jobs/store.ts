@@ -373,6 +373,7 @@ export class ScheduledJobStore {
           workspace: run.workspace,
           approvedHash: run.approvedHash,
           ruleUses: run.ruleUses,
+          choicesUsed: run.choicesUsed,
           refusals: run.refusals,
         }),
         run.id,

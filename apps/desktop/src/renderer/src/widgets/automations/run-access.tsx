@@ -1,4 +1,7 @@
-import type { ScheduledJobRefusal } from '@nesvo/contracts';
+import {
+  scheduledJobPermissionLabels,
+  type ScheduledJobRefusal,
+} from '@nesvo/contracts';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { accessSummary } from './run-access-text';
@@ -33,7 +36,12 @@ export function JobAccess({ job }: { job: ScheduledJob }) {
 }
 
 export function RunAccess({ run }: { run: ScheduledJobRun }) {
-  if (!run.ruleUses?.length && !run.refusals?.length) return null;
+  if (
+    !run.ruleUses?.length &&
+    !run.refusals?.length &&
+    !run.choicesUsed?.length
+  )
+    return null;
   return (
     <section
       aria-label="Rules used"
@@ -41,6 +49,15 @@ export function RunAccess({ run }: { run: ScheduledJobRun }) {
       data-run-access=""
     >
       <SectionLabel className="px-0">Rules used</SectionLabel>
+      {run.choicesUsed?.length ? (
+        <p className="text-xs text-muted-foreground" data-run-choices="">
+          Relied on{' '}
+          {run.choicesUsed
+            .map(name => scheduledJobPermissionLabels[name])
+            .join(', ')}
+          .
+        </p>
+      ) : null}
       <ul className="space-y-1.5">
         {run.ruleUses?.map(use => (
           <li

@@ -103,6 +103,7 @@ export const scheduledJobPermissionLabels = {
   pushBranches: 'Can push branches',
   forcePush: 'Can force push',
   pushDefaultBranch: 'Can push to the default branch',
+  anyGitCommand: 'Any Git command',
 } as const satisfies Record<
   (typeof scheduledJobPermissionNames)[number],
   string
@@ -111,6 +112,7 @@ export const scheduledJobPermissionsSchema = z.strictObject({
   pushBranches: z.boolean().default(false),
   forcePush: z.boolean().default(false),
   pushDefaultBranch: z.boolean().default(false),
+  anyGitCommand: z.boolean().default(false),
 });
 export const scheduledJobTimeZoneSchema = z
   .string()
@@ -253,6 +255,7 @@ const scheduledJobDefinitionShape = {
     pushBranches: false,
     forcePush: false,
     pushDefaultBranch: false,
+    anyGitCommand: false,
   }),
   concurrency: scheduledJobConcurrencySchema.default('skip'),
 };
@@ -491,6 +494,10 @@ export const scheduledJobRunSchema = z
     ruleUses: z
       .array(scheduledJobRuleUseSchema)
       .max(scheduledJobLimits.ruleUses)
+      .optional(),
+    choicesUsed: z
+      .array(z.enum(scheduledJobPermissionNames))
+      .max(scheduledJobPermissionNames.length)
       .optional(),
     refusals: z
       .array(scheduledJobRefusalSchema)

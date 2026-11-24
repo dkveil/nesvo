@@ -10,11 +10,14 @@ export const automationPermissionNames = [
   'pushBranches',
   'forcePush',
   'pushDefaultBranch',
+  'anyGitCommand',
 ] as const;
 export const automationApprovalNoteSchema = z.strictObject({
   scheduledJobId: z.uuid(),
   allowedBy: z.string().min(1).max(400),
-  settings: z.array(z.enum(automationPermissionNames)).max(3),
+  settings: z
+    .array(z.enum(automationPermissionNames))
+    .max(automationPermissionNames.length),
   rule: allowPatternSchema.optional(),
 });
 export const allowRuleSchema = allowPatternSchema.extend({

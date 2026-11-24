@@ -4,7 +4,8 @@ import { basename } from 'node:path';
 type Word = { raw: string; text: string };
 type Part = { words: Word[]; separator: string; writes: Word[] };
 type Analysis =
-  { command: string; prefix: string; script?: string } | { reason: string };
+  | { command: string; prefix: string; script?: string; scripts: string[] }
+  | { reason: string };
 export type BashLifts = { forcePush?: boolean };
 export type GitPush = {
   force: boolean;
@@ -252,14 +253,30 @@ const configReads = new Set([
   '-l',
 ]);
 
+const remoteReads = new Set(['-v', '--verbose', 'show', 'get-url']);
+
+function gitArguments(words: Word[], depth = 0): string[] | null {
+  const [first, ...rest] = words.map(word => word.text);
+  if (!first || depth > 4) return null;
+  const name = binary(first);
+  if (name === 'git') return rest;
+  if (!managers.has(name) || rest[0] !== 'exec') return null;
+  const wrapped = words.slice(rest[1] === '--' ? 3 : 2);
+  return gitArguments(wrapped, depth + 1);
+}
+
 export function unverifiableGit(command: string): boolean {
   return (parse(command.trim()) ?? []).some(part => {
-    const [first, ...rest] = part.words;
-    if (binary(first!.text) !== 'git') return false;
-    const git = gitCommand(rest.map(word => word.text));
+    const args = gitArguments(part.words);
+    if (!args) return false;
+    const git = gitCommand(args);
     if (!git?.command) return true;
     if (git.command === 'config')
       return !git.flags.some(flag => configReads.has(flag));
+    if (git.command === 'remote')
+      return git.flags.some(
+        (flag, index) => !(index === 0 ? remoteReads.has(flag) : true),
+      );
     return !verifiableGitCommands.has(git.command);
   });
 }
@@ -267,14 +284,13 @@ export function unverifiableGit(command: string): boolean {
 export function gitPushes(command: string): GitPush[] {
   const pushes: GitPush[] = [];
   for (const part of parse(command.trim()) ?? []) {
-    const [first, ...rest] = part.words;
-    if (binary(first!.text) !== 'git') continue;
-    const git = gitCommand(rest.map(word => word.text));
-    if (git?.command !== 'push') continue;
+    const args = gitArguments(part.words);
+    const git = args && gitCommand(args);
+    if (!args || git?.command !== 'push') continue;
     pushes.push({
       ...pushOf(git.flags),
-      relocated: rest.some(word =>
-        ['-C', '--git-dir', '--work-tree', '--namespace'].includes(word.text),
+      relocated: args.some(flag =>
+        ['-C', '--git-dir', '--work-tree', '--namespace'].includes(flag),
       ),
     });
   }
@@ -507,6 +523,7 @@ export function analyzeClaudeBash(
         : opaque,
     };
   let script: string | undefined;
+  const scripts: string[] = [];
   for (const [index, part] of parts.entries()) {
     const [first, ...rest] = part.words;
     const name = binary(first!.text);
@@ -569,6 +586,7 @@ export function analyzeClaudeBash(
       lifts,
     );
     if ('reason' in check) return check;
+    scripts.push(definition.value, ...check.scripts);
     if (parts.length === 1) script = definition.value;
   }
   const prefix = prefixOf(parts[0]!.words);
@@ -580,5 +598,5 @@ export function analyzeClaudeBash(
     .filter(token => !/^[ \t]+$/.test(token))
     .map(token => (token === '\n' || token === '\r\n' ? ';' : token))
     .join(' ');
-  return { command: normalized, prefix, script };
+  return { command: normalized, prefix, script, scripts };
 }

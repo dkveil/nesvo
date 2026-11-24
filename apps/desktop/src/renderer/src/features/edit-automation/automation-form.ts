@@ -72,6 +72,7 @@ const NO_PUSH: ScheduledJobPermissions = {
   pushBranches: false,
   forcePush: false,
   pushDefaultBranch: false,
+  anyGitCommand: false,
 };
 
 export const ruleBody = (tool: string, pattern: string) => {

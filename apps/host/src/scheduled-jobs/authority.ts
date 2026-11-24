@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
   scheduledJobLimits,
   scheduledJobPermissionLabels,
+  scheduledJobPermissionNames,
   scheduledJobTaskOf,
   type Approval,
   type ScheduledJob,
@@ -68,6 +69,7 @@ type RunAccess = {
   directory: string;
   protectedBranches: ProtectedBranches;
   uses: Map<string, ScheduledJobRuleUse>;
+  choices: Set<ScheduledJobPermissionName>;
   refusals: ScheduledJobRefusal[];
   pending: Map<string, number>;
 };
@@ -81,7 +83,11 @@ export type AutomationJobs = {
   ) => ScheduledJob;
   note: (
     runId: string,
-    patch: { ruleUses?: ScheduledJobRuleUse[]; refusals?: ScheduledJobRefusal[] },
+    patch: {
+      ruleUses?: ScheduledJobRuleUse[];
+      choicesUsed?: ScheduledJobPermissionName[];
+      refusals?: ScheduledJobRefusal[];
+    },
   ) => void;
 };
 
@@ -106,7 +112,9 @@ export const automationAuthorityHash = (definition: AuthorityFields): string =>
           workspace: definition.workspace,
           directory: definition.directory,
           rules: definition.rules,
-          permissions: definition.permissions,
+          permissions: scheduledJobPermissionNames.filter(
+            name => definition.permissions[name],
+          ),
           concurrency: definition.concurrency,
           workflow: definition.workflow,
           changeTrigger: definition.changeTrigger ?? null,
@@ -272,6 +280,11 @@ export const pushesProtectedBranch = (
 export const unwrappedCommand = (command: string): string =>
   wrappedShellScript(command) ?? command;
 
+const commandsOf = (candidate: AllowCandidate): string[] => [
+  candidate.value,
+  ...(candidate.scripts ?? []),
+];
+
 const quoted = (names: readonly ScheduledJobPermissionName[]) =>
   names.map(name => `"${scheduledJobPermissionLabels[name]}"`).join(' and ');
 
@@ -299,6 +312,7 @@ export class AutomationAccess {
       directory,
       protectedBranches: protectedBranches(directory),
       uses: new Map(),
+      choices: new Set(),
       refusals: [],
       pending: new Map(),
     });
@@ -330,22 +344,36 @@ export class AutomationAccess {
     return access;
   }
 
+  private needed(
+    access: RunAccess,
+    commands: readonly string[],
+  ): ScheduledJobPermissionName[] {
+    const needed = new Set<ScheduledJobPermissionName>();
+    for (const command of commands) {
+      for (const push of gitPushes(command)) {
+        needed.add('pushBranches');
+        if (push.force) needed.add('forcePush');
+        if (
+          pushesProtectedBranch(
+            access.directory,
+            push,
+            access.protectedBranches,
+          )
+        )
+          needed.add('pushDefaultBranch');
+      }
+      if (unverifiableGit(command)) needed.add('anyGitCommand');
+    }
+    return scheduledJobPermissionNames.filter(name => needed.has(name));
+  }
+
   private missing(
     access: RunAccess,
-    command: string,
+    commands: readonly string[],
   ): ScheduledJobPermissionName[] {
-    const { permissions } = access.job;
-    const needed = new Set<ScheduledJobPermissionName>();
-    for (const push of gitPushes(command)) {
-      needed.add('pushBranches');
-      if (push.force) needed.add('forcePush');
-      if (
-        !permissions.pushDefaultBranch &&
-        pushesProtectedBranch(access.directory, push, access.protectedBranches)
-      )
-        needed.add('pushDefaultBranch');
-    }
-    return [...needed].filter(name => !permissions[name]);
+    return this.needed(access, commands).filter(
+      name => !access.job.permissions[name],
+    );
   }
 
   private rule(
@@ -394,15 +422,19 @@ export class AutomationAccess {
   allows(session: Pick<Session, 'id'>, candidate: AllowCandidate): boolean {
     const access = this.current(session);
     if (!access) return false;
+    const commands =
+      candidate.kind === 'shell' ? commandsOf(candidate) : [];
+    const relied = this.needed(access, commands);
     if (
-      candidate.kind === 'shell' &&
-      (unverifiableGit(candidate.value) ||
-        gitPushes(candidate.value).some(push => push.deletes) ||
-        this.missing(access, candidate.value).length)
+      commands.some(command =>
+        gitPushes(command).some(push => push.deletes),
+      ) ||
+      relied.some(name => !access.job.permissions[name])
     )
       return false;
     const rules = this.matching(access, candidate);
     if (!rules) return false;
+    for (const name of relied) access.choices.add(name);
     for (const rule of rules) {
       const key = rule.tool + '\u0000' + rule.pattern;
       const use = access.uses.get(key);
@@ -415,7 +447,16 @@ export class AutomationAccess {
           example: candidate.value.slice(0, 300),
         });
     }
-    this.jobs?.note(access.runId, { ruleUses: [...access.uses.values()] });
+    this.jobs?.note(access.runId, {
+      ruleUses: [...access.uses.values()],
+      ...(access.choices.size
+        ? {
+            choicesUsed: scheduledJobPermissionNames.filter(name =>
+              access.choices.has(name),
+            ),
+          }
+        : {}),
+    });
     return true;
   }
 
@@ -454,12 +495,14 @@ export class AutomationAccess {
       tool === 'Bash' && typeof input.command === 'string'
         ? unwrappedCommand(input.command)
         : '';
-    const settings = command ? this.missing(access, command) : [];
-    const unverifiable = !!command && unverifiableGit(command);
     const candidate =
-      eligibility && 'kind' in eligibility && !unverifiable
-        ? eligibility
-        : undefined;
+      eligibility && 'kind' in eligibility ? eligibility : undefined;
+    const settings =
+      candidate?.kind === 'shell'
+        ? this.missing(access, commandsOf(candidate))
+        : command
+          ? this.missing(access, [command])
+          : [];
     const open = candidate ? this.uncovered(access, candidate) : undefined;
     const rule = open ? { tool: open.tool, pattern: open.pattern } : undefined;
     const steps = [
@@ -468,7 +511,7 @@ export class AutomationAccess {
     ];
     const allowedBy = steps.length
       ? `To allow this in "${access.job.name}", ${steps.join(' and ')}.`
-      : `${unverifiable ? 'Nesvo cannot check this Git command against the push choices. ' : eligibility && 'reason' in eligibility ? eligibility.reason + ' ' : ''}Allow it once here, or choose Full access for "${access.job.name}".`;
+      : `${eligibility && 'reason' in eligibility ? eligibility.reason + ' ' : ''}Allow it once here, or choose Full access for "${access.job.name}".`;
     return {
       scheduledJobId: access.job.id,
       allowedBy: allowedBy.slice(0, 400),
@@ -517,7 +560,9 @@ export class AutomationAccess {
             scheduledJobId: access.job.id,
             directory: access.directory,
           },
-          risk: note.settings.includes('forcePush')
+          risk: note.settings.some(
+            name => name === 'forcePush' || name === 'anyGitCommand',
+          )
             ? 'destructive'
             : note.settings.length
               ? 'network'
@@ -562,12 +607,7 @@ export class AutomationAccess {
         { settings: note.settings },
         by,
       );
-    const checked = recheck?.();
-    const eligibility =
-      checked && 'kind' in checked && checked.kind === 'shell' &&
-      unverifiableGit(checked.value)
-        ? { reason: 'Nesvo cannot check this Git command against the push choices.' }
-        : checked;
+    const eligibility = recheck?.();
     if (!eligibility || 'reason' in eligibility) {
       if (note.settings.length) return null;
       throw new Error(

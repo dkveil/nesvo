@@ -17,20 +17,24 @@ const pushPhrases: Record<ScheduledJobPermissionName, string> = {
   pushBranches: 'pushes branches',
   forcePush: 'force pushes',
   pushDefaultBranch: 'pushes the default branch',
+  anyGitCommand: 'runs any Git command',
 };
 
 const providerOf = (job: Pick<ScheduledJob, 'provider'>) =>
   job.provider === 'claude' ? 'Claude Code' : 'Codex';
 
 export const accessSummary = (job: ScheduledJob) => {
-  const pushes = scheduledJobPermissionNames
+  const choices = scheduledJobPermissionNames
     .filter(name => job.permissions[name])
     .map(name => pushPhrases[name]);
   return [
     `${modeLabel(providerOf(job), job.mode)} ${workspacePhrases[job.workspace]}`,
     ...(job.mode === 'full-access'
       ? []
-      : [pushes.length ? pushes.join(', ') : 'every push asks first']),
+      : [
+          ...(job.permissions.pushBranches ? [] : ['every push asks first']),
+          ...choices,
+        ]),
     job.concurrency === 'queue' ? 'waits for the previous run' : '',
   ]
     .filter(Boolean)
