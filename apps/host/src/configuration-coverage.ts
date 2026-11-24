@@ -51,6 +51,10 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
     'authority',
     'Session permission mode, Full access per session, Allow Full access switch, Claude allow rules, devices, Phone access, computers',
   ),
+  entry(
+    'launch-policy',
+    'Workflow launch policy, coordinator group size and nesting',
+  ),
   entry('inbox-rules', 'Inbox rule files'),
   entry('workflows', 'Workflow definitions'),
   entry('steps', 'Workflow step definitions'),

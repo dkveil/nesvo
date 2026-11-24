@@ -442,3 +442,106 @@ test(
     }
   },
 );
+
+test(
+  'D99 grants decide whether a device widens the D95 launch policy directly',
+  { timeout: 60_000 },
+  async () => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-d99-launch-')),
+    );
+    const directory = join(root, 'host');
+    const host = launch(directory, join(root, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
+    });
+    const cliPath = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+    const operator = async args => {
+      const result = await promisify(execFile)(
+        process.execPath,
+        [cliPath, 'config', 'device', ...args, '--json'],
+        {
+          env: {
+            ...process.env,
+            NESVO_DATA_DIR: directory,
+            NESVO_CONFIG_CONFIG: '',
+            NESVO_CONFIG_SSH: '',
+            NESVO_CONFIG_COMPUTER: '',
+          },
+        },
+      ).catch(error => error);
+      return JSON.parse(result.stdout);
+    };
+    const target = { area: 'launch-policy', key: 'workflows' };
+    const widen = async (token, workflow) => {
+      const call = command =>
+        host
+          .request('configuration', { token, command })
+          .then(reply => reply.result);
+      const { version } = (await call({ operation: 'get', target })).target;
+      return call({
+        operation: 'apply',
+        mutation: {
+          target,
+          actionId: randomUUID(),
+          operation: 'update',
+          baseVersion: version,
+          draft: {
+            kind: 'launch-policy',
+            value: {
+              entries: [
+                { workflow, folder: join(root, 'work'), modes: ['read-only'] },
+              ],
+            },
+          },
+        },
+      });
+    };
+    try {
+      assert.equal((await host.request('health')).type, 'health');
+      const enrolled = await operator([
+        'enroll',
+        '--name',
+        'Launch agent',
+        '--grant',
+        'launch-policy=read,propose,apply',
+      ]);
+      assert.equal(enrolled.kind, 'enrollment', JSON.stringify(enrolled));
+      const { token, device } = enrolled.enrollment;
+      const preview = await widen(token, 'ship-stage');
+      assert.equal(preview.receipt.status, 'pending', JSON.stringify(preview));
+      assert.equal(preview.change.classification, 'authority');
+      assert.deepEqual(preview.preview.grant, {
+        area: 'launch-policy',
+        verb: 'apply',
+        direct: true,
+      });
+      assert.match(preview.preview.message, /direct apply for the launch-policy/);
+      assert.deepEqual(
+        (await host.request('read-launch-policy')).state.policy.entries,
+        [],
+      );
+      const granted = await operator([
+        'grant',
+        device.id,
+        '--grant',
+        'launch-policy=read,propose,apply+direct',
+        '--yes',
+      ]);
+      assert.equal(granted.kind, 'devices', JSON.stringify(granted));
+      const direct = await widen(token, 'review-stage');
+      assert.equal(direct.receipt.status, 'applied', JSON.stringify(direct));
+      assert.equal(direct.change.classification, 'authority');
+      assert.equal(direct.change.decidedBy, 'device');
+      assert.deepEqual(
+        (await host.request('read-launch-policy')).state.policy.entries.map(
+          entry => entry.workflow,
+        ),
+        ['review-stage'],
+      );
+    } finally {
+      await host.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

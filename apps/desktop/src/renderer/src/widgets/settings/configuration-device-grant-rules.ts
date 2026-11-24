@@ -80,8 +80,8 @@ export const grantGroups: {
   },
   {
     title: 'Authority and decisions',
-    hint: 'Permission modes, Full access and answers to pending decisions.',
-    areas: ['authority', 'decisions'],
+    hint: 'Permission modes, Full access, workflow launches and answers to pending decisions.',
+    areas: ['authority', 'launch-policy', 'decisions'],
   },
 ];
 

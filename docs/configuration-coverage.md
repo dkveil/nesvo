@@ -37,6 +37,8 @@ How to read the table:
 | Session permission mode, including Full access            | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `authority/session-mode/<session>`                    |
 | Claude allow rule from a pending operation                | Host          | Approval row            | Yes      | Yes                      | Yes      | Yes                      | `authority/claude-allow-rule/<request>`               |
 | Saved Claude allow rules                                  | Host          | Permissions             | Yes      | Remove                   | Yes      | Remove                   | `operations/claude-allow-rules`                       |
+| Workflow launch policy                                    | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `launch-policy/workflows`                             |
+| Coordinator group size and nesting                        | Host          | Session control         | Yes      | Yes                      | Yes      | Yes                      | `launch-policy/limits`                                |
 | Session title, pin and archive                            | Host          | Sidebar                 | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/title\|pinned\|archived`  |
 | Session model and effort                                  | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/selection`                |
 | Session workflow assignment                               | Host          | Composer                | Yes      | Yes                      | Yes      | Yes                      | `session-settings/<session>/workflow`                 |
@@ -68,7 +70,6 @@ Configuration devices are managed only by the owner: in Settings › Devices or 
 | Setting                                                                              | Package |
 | ------------------------------------------------------------------------------------ | ------- |
 | Automation permission modes, workspaces, allow rules and Full access                 | A       |
-| Coordinator launch policy for workflows, group size and nesting limits               | B       |
 | Workflow step fields                                                                 | C       |
 | Message watchers, import, the setup profile repository section and `nesvo profile`   | D       |
 | Computer autonomy level Ask, Auto or Full and its `autonomy` commands and tools      | F       |
