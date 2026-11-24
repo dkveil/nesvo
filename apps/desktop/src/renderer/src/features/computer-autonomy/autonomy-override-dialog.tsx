@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
+import { FolderPicker } from '@/shared/ui/folder-picker';
 import { Input } from '@/shared/ui/input';
 import { PathInput } from '@/shared/ui/path-input';
 import {
@@ -39,6 +40,7 @@ type ScopeKind = AutonomyScope['kind'];
 type AutonomyOverrideDialogProps = {
   open: boolean;
   editing: AutonomyOverride | null;
+  local: boolean;
   sessions: Target[];
   automations: Target[];
   onOpenChange: (open: boolean) => void;
@@ -66,6 +68,7 @@ export function AutonomyOverrideDialog(props: AutonomyOverrideDialogProps) {
 
 function OverrideForm({
   editing,
+  local,
   sessions,
   automations,
   onSave,
@@ -185,11 +188,21 @@ function OverrideForm({
                   </SelectContent>
                 </Select>
               ) : kind === 'project' ? (
-                <PathInput
-                  id="autonomy-target"
-                  value={target}
-                  onChange={event => setTarget(event.target.value)}
-                />
+                local ? (
+                  <FolderPicker
+                    id="autonomy-target"
+                    value={target || null}
+                    chooseDirectory={window.nesvo.chooseDirectory}
+                    onChange={folder => setTarget(folder ?? '')}
+                  />
+                ) : (
+                  <PathInput
+                    id="autonomy-target"
+                    value={target}
+                    placeholder="Absolute path on this computer"
+                    onChange={event => setTarget(event.target.value)}
+                  />
+                )
               ) : (
                 <Input
                   id="autonomy-target"

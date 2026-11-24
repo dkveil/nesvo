@@ -8,7 +8,6 @@ import { Button } from '@/shared/ui/button';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
-import { Hint } from '@/shared/ui/tooltip';
 import type { ComputerAutonomyController } from './use-computer-autonomy';
 
 type AutonomyInboxProps = {
@@ -37,6 +36,7 @@ export function AutonomyInbox({
   onSession,
 }: AutonomyInboxProps) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [opened, setOpened] = useState<string | null>(null);
   const { execute, supported, resolutions, view } = controller;
   const live = computers.filter(computer => supported(computer.id));
   const liveKey = live.map(computer => computer.id).join('|');
@@ -123,35 +123,51 @@ export function AutonomyInbox({
             meta={group.rows.length}
             contentClassName="pl-5"
           >
-            {group.rows.map(row => (
-              <ListRow
-                key={row.id}
-                className="font-normal"
-                title={
-                  <Hint label={row.detail ?? row.summary}>
-                    <span>{row.summary}</span>
-                  </Hint>
-                }
-                trailing={
-                  <>
-                    <span
-                      className={
-                        row.status === 'failed'
-                          ? 'text-error-foreground'
-                          : row.level === 'full'
-                            ? 'text-warning-foreground'
-                            : undefined
-                      }
-                    >
-                      {row.status === 'failed'
-                        ? 'Not delivered'
-                        : computerAutonomyLevelLabels[row.level]}
-                    </span>
-                    <span>{reviewDate(row.createdAt)}</span>
-                  </>
-                }
-              />
-            ))}
+            {group.rows.map(row => {
+              const more = [
+                row.more,
+                row.detail,
+                row.undo && `Undo in ${row.undo}`,
+              ]
+                .filter(Boolean)
+                .join('\n');
+              const open = opened === row.id;
+              return (
+                <div key={row.id}>
+                  <ListRow
+                    className="font-normal"
+                    aria-expanded={more ? open : undefined}
+                    onClick={
+                      more ? () => setOpened(open ? null : row.id) : undefined
+                    }
+                    title={row.summary}
+                    trailing={
+                      <>
+                        <span
+                          className={
+                            row.status === 'failed'
+                              ? 'text-error-foreground'
+                              : row.level === 'full'
+                                ? 'text-warning-foreground'
+                                : undefined
+                          }
+                        >
+                          {row.status === 'failed'
+                            ? 'Not delivered'
+                            : computerAutonomyLevelLabels[row.level]}
+                        </span>
+                        <span>{reviewDate(row.createdAt)}</span>
+                      </>
+                    }
+                  />
+                  {open && (
+                    <p className="px-2 pb-1 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                      {more}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
             {session && (
               <div className="px-2 pt-1">
                 <Button

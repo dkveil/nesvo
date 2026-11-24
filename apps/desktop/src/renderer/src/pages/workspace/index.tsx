@@ -6858,6 +6858,7 @@ ${text}`
                   key={settingsHostId}
                   view={computerAutonomy.view(settingsHostId)}
                   loading={computerAutonomy.supported(settingsHostId)}
+                  local={settingsHostId === 'local'}
                   computerName={settingsComputer?.name ?? 'Local'}
                   sessions={store.sessions
                     .filter(

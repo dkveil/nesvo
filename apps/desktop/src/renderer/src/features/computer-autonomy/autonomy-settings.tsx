@@ -36,6 +36,7 @@ type Target = { id: string; label: string };
 type AutonomySettingsProps = {
   view: AutonomyView | null;
   loading: boolean;
+  local: boolean;
   computerName: string;
   sessions: Target[];
   automations: Target[];
@@ -70,6 +71,7 @@ function scopeName(scope: AutonomyScope, sessions: Target[], jobs: Target[]) {
 export function AutonomySettings({
   view,
   loading,
+  local,
   computerName,
   sessions,
   automations,
@@ -314,6 +316,7 @@ export function AutonomySettings({
       <AutonomyOverrideDialog
         open={!!dialog}
         editing={dialog?.editing ?? null}
+        local={local}
         sessions={sessions}
         automations={automations}
         onOpenChange={open => !open && setDialog(undefined)}
