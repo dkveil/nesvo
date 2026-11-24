@@ -24437,10 +24437,16 @@ test(
             ['step', 'unsafe'],
             ['step', 'unsafe'],
             ['step', 'unsafe'],
+            ['step', 'unsafe'],
             [null, 'invalid'],
             [null, 'invalid'],
           ],
         );
+        assert.match(
+          refusals[6].issues[0].message,
+          /^The assistant cannot waive a human gate/,
+        );
+        await assert.rejects(stat(join(agents, 'steps', 'waived.md')));
         assert.match(refusals[3].issues[0].message, /"deploy"/);
         assert.match(refusals[4].issues[0].message, /"publish-now"/);
         await assert.rejects(stat(join(agents, 'steps', 'publish-now.md')));
@@ -33402,6 +33408,18 @@ test(
       baseVersion: browserSetting.result.target.version,
       draft: { kind: 'enabled', value: true },
     });
+    assert.equal(proposedBrowser.result.change.classification, 'authority');
+    assert.equal(
+      (
+        await host.request('decide-config-proposal', {
+          id: proposedBrowser.result.receipt.id,
+          revision: proposedBrowser.result.receipt.revision,
+          actionId: randomUUID(),
+          decision: 'accept',
+        })
+      ).result.code,
+      'review-required',
+    );
     assert.equal(
       (
         await host.request('decide-config-proposal', {
