@@ -135,8 +135,19 @@ const GIT_VALUE_OPTIONS = [
   '--work-tree',
   '--namespace',
 ];
-const GH_API_METHOD = /^(?:-X|--method)(?:=(.*))?$/;
-const GH_API_BODY = /^(?:-f|-F|--field|--raw-field|--input)(?:=|$)/;
+const GH_API_METHOD = /^(?:-X(.*)|--method(?:=(.*))?)$/;
+const GH_API_BODY = /^(?:-[fF]|--field|--raw-field|--input)/;
+const GH_API_FLAGS = ['--paginate', '--include', '-i', '--silent', '--slurp'];
+const GH_API_VALUE_FLAGS = [
+  '--jq',
+  '-q',
+  '--template',
+  '-t',
+  '--header',
+  '-H',
+  '--hostname',
+  '--cache',
+];
 const EXECUTING_OPTIONS = [
   '--open-files-in-pager',
   '--ext-diff',
@@ -206,9 +217,15 @@ function ghApiEffect(args: readonly string[]): CommandEffect {
   for (let index = 0; index < args.length; index++) {
     const argument = args[index]!;
     const option = GH_API_METHOD.exec(argument);
-    if (option) method = option[1] ?? args[++index] ?? '';
+    if (option) method = option[1] || option[2] || args[++index] || '';
     else if (GH_API_BODY.test(argument)) body = true;
     else if (!argument.startsWith('-')) endpoint ??= argument;
+    else {
+      const name = argument.split('=')[0]!;
+      if (GH_API_VALUE_FLAGS.includes(name)) {
+        if (!argument.includes('=')) index++;
+      } else if (!GH_API_FLAGS.includes(name)) return 'remote';
+    }
   }
   if (!endpoint || /^\/?graphql$/i.test(endpoint)) return 'remote';
   return (method ?? (body ? 'POST' : 'GET')).toUpperCase() === 'GET'
