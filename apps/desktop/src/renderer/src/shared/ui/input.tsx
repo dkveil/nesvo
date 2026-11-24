@@ -5,7 +5,7 @@ type ControlSize = 'sm' | 'md' | 'lg';
 
 type InputProps = Omit<ComponentProps<'input'>, 'size'> & {
   size?: ControlSize;
-  variant?: 'default' | 'ghost';
+  variant?: 'default' | 'ghost' | 'token';
 };
 
 function Input({
@@ -29,6 +29,13 @@ function Input({
           size === 'sm' && 'h-7 px-2 text-ui',
           size === 'md' && 'h-8 px-2.5 text-ui',
           size === 'lg' && 'h-9 px-3 py-1 text-sm',
+        ],
+        variant === 'token' && [
+          'focus-ring rounded-control border border-transparent bg-accent font-mono',
+          'aria-invalid:border-error-foreground',
+          size === 'sm' && 'h-7 px-1.5 text-2xs',
+          size === 'md' && 'h-8 px-2 text-xs',
+          size === 'lg' && 'h-9 px-2.5 text-xs',
         ],
         variant === 'ghost' && [
           'border-0 bg-transparent p-0 shadow-none',

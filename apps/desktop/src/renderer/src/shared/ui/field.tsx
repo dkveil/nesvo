@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { CircleX, TriangleAlert } from 'lucide-react';
+import { CircleHelp, CircleX, TriangleAlert } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Label } from '@/shared/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 type FieldMessage = { severity: 'error' | 'warning'; message: string };
 
@@ -54,10 +56,39 @@ export function FieldLabel({ id, as = 'label', children }: FieldLabelProps) {
   );
 }
 
+type FieldTipProps = { id: string; label: string; children: ReactNode };
+
+function FieldTip({ id, label, children }: FieldTipProps) {
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <IconButton
+            size={16}
+            shape="round"
+            tooltip={false}
+            label={`About ${label}`}
+            className="text-subtle-foreground"
+          >
+            <CircleHelp />
+          </IconButton>
+        </TooltipTrigger>
+        <TooltipContent variant="panel" side="top" align="start">
+          {children}
+        </TooltipContent>
+      </Tooltip>
+      <span id={`${id}-hint`} className="sr-only">
+        {children}
+      </span>
+    </>
+  );
+}
+
 type FieldProps = {
   id: string;
   label: string;
   hint?: ReactNode;
+  tip?: ReactNode;
   messages?: FieldMessage[];
   aside?: ReactNode;
   as?: 'label' | 'span';
@@ -70,6 +101,7 @@ export function Field({
   id,
   label,
   hint,
+  tip,
   messages = [],
   aside,
   as = 'label',
@@ -77,10 +109,20 @@ export function Field({
   className,
   children,
 }: FieldProps) {
-  const caption = (
+  const name = (
     <FieldLabel id={id} as={as}>
       {label}
     </FieldLabel>
+  );
+  const caption = tip ? (
+    <span className="flex min-w-0 items-center gap-1">
+      {name}
+      <FieldTip id={id} label={label}>
+        {tip}
+      </FieldTip>
+    </span>
+  ) : (
+    name
   );
   const notes = (
     <>

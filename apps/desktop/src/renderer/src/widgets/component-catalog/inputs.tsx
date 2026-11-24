@@ -309,6 +309,14 @@ export function InputsSection() {
               className="w-44"
             />
           </StateCaption>
+          <StateCaption label="token (template value)">
+            <Input
+              variant="token"
+              aria-label="Template value"
+              defaultValue="{{ item.model }}"
+              className="w-44"
+            />
+          </StateCaption>
           <StateCaption label="ghost (inline title)">
             <Input
               variant="ghost"
@@ -398,6 +406,15 @@ export function InputsSection() {
               aria-invalid
               aria-describedby="catalog-field-command-messages"
             />
+          </Field>
+          <Field
+            id="catalog-field-tip"
+            label="Tip"
+            layout="inline"
+            tip="The explanation sits in a tooltip beside the label."
+            className="md:col-span-2"
+          >
+            <Input id="catalog-field-tip" defaultValue="sample value" />
           </Field>
           <Field
             id="catalog-field-inline"

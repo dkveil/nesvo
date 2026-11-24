@@ -155,7 +155,7 @@ Deprecated aliases kept so existing callers compile: `default` = `lg` (36 px), `
 
 **FileTypeIcon** — `shared/ui/file-type-icon.tsx`. A muted file glyph chosen from the file name's extension (image, document, spreadsheet, data, archive, audio, video, program, code, other; the mapping lives in `shared/lib/file-category.ts`). Size it with `className`. Used by AttachmentChip and AttachmentToken; use it wherever a file name needs a type hint.
 
-**Input / Textarea** — `shared/ui/input.tsx`, `shared/ui/textarea.tsx`. Sizes `sm` `md` `lg`, `variant="ghost"` for inline titles and composer fields (no border, no ring; the container shows focus). Invalid uses `aria-invalid`, which draws an error border.
+**Input / Textarea** — `shared/ui/input.tsx`, `shared/ui/textarea.tsx`. Sizes `sm` `md` `lg`, `variant="ghost"` for inline titles and composer fields (no border, no ring; the container shows focus). Input also has `variant="token"`: a filled, monospaced field for a value that is a template such as `{{ item.model }}`, shown in place of a picker with an IconButton beside it that returns to a fixed value. Invalid uses `aria-invalid`, which draws an error border.
 
 **SearchField** — `shared/ui/search-field.tsx`. Variants `panel` (panel headers and toolbars), `sidebar`, `underline` (top of a picker or popover), `palette` (command palette, history search). `onClear` adds a clear button while there is a value; `shortcut` shows a key hint while empty. `icon` replaces the search glyph for lookup fields (a repository, a link) and `trailing` holds an inline action such as an xs ghost Open button. `PanelSearch` is the panel variant.
 
@@ -236,7 +236,7 @@ Hovering the dot or, after a short delay, the row, or focusing the row from the 
 
 **SectionLabel** — `shared/ui/section-label.tsx`. 24 px group heading with optional `count` and `action`.
 
-**Field / FieldMessages** — `shared/ui/field.tsx`. Label, control, hint and error or warning messages (`${id}-messages` for `aria-describedby`); `layout` `stacked`, `inline` or `switch` (label on the left, a Switch on the right edge, hint and messages below across the row). A Select inside a form renders Radix's hidden native `<select>` after its trigger; Field drops the trigger's trailing spacing in that case, so put the Select directly in the Field without a wrapper `<div>`.
+**Field / FieldMessages** — `shared/ui/field.tsx`. Label, control, hint and error or warning messages (`${id}-messages` for `aria-describedby`); `layout` `stacked`, `inline` or `switch` (label on the left, a Switch on the right edge, hint and messages below across the row). `tip` puts the explanation in a panel tooltip behind a 16 px help button beside the label and keeps it available to assistive technology under `${id}-hint`; use it in dense inspectors where a sentence under every field would bury the controls, and keep `hint` for forms with room. A field takes one of the two, and neither carries information the operator needs to complete the field. A Select inside a form renders Radix's hidden native `<select>` after its trigger; Field drops the trigger's trailing spacing in that case, so put the Select directly in the Field without a wrapper `<div>`.
 
 **KeyValueList** — `shared/ui/key-value-list.tsx`. Two-column `dl` for details and metadata.
 
