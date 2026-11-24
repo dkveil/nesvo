@@ -975,6 +975,7 @@ async function smokeConfigurationProfile(app, page) {
     window.nesvo.configuration.enroll(
       {
         name: 'Fixture profile device',
+        confirmed: true,
         grants: [
           { area: 'steps', verbs: ['propose'], global: true, projects: [] },
           {
@@ -1428,6 +1429,7 @@ async function smokeConfigurationProfile(app, page) {
     window.nesvo.configuration.enroll(
       {
         name: 'Fixture authority device',
+        confirmed: true,
         grants: [
           {
             area: 'authority',
