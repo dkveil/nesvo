@@ -26,7 +26,7 @@ const storedSchema = z.strictObject({
 export type StoredAutonomy = z.infer<typeof storedSchema>;
 
 const columns =
-  'id, decision_key AS key, category, level, scope, answer, summary, session_id AS sessionId, status, detail, undo, created_at AS createdAt';
+  'id, decision_key AS key, category, level, scope, answer, summary, session_id AS sessionId, status, detail, more, undo, created_at AS createdAt';
 
 const fromRow = (row: Record<string, unknown>): AutonomyResolution =>
   autonomyResolutionSchema.parse({
@@ -73,7 +73,7 @@ export class AutonomyStore {
     const id = randomUUID();
     const { changes } = this.database
       .prepare(
-        'INSERT OR IGNORE INTO autonomy_resolutions (id, decision_key, category, level, scope, answer, summary, session_id, status, detail, undo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
+        'INSERT OR IGNORE INTO autonomy_resolutions (id, decision_key, category, level, scope, answer, summary, session_id, status, detail, more, undo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)',
       )
       .run(
         id,
@@ -85,6 +85,7 @@ export class AutonomyStore {
         draft.summary,
         draft.sessionId,
         draft.status,
+        draft.more,
         draft.undo,
         at,
       );

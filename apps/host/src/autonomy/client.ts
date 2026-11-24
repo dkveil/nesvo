@@ -113,6 +113,8 @@ function offline(
       };
     if (command.action === 'remove-override')
       return { autonomy: service.removeOverride(command.id, actor) };
+    if (command.action === 'decide')
+      return { autonomy: service.state(), verdict: 'ask' };
     if (command.action === 'history')
       return {
         autonomy: service.state(),
@@ -139,7 +141,9 @@ export async function runAutonomyCommand(
   options: { dataDirectory?: string; source: 'cli' | 'mcp' },
 ): Promise<ComputerAutonomyResult> {
   const parsed = computerAutonomyInputSchema.safeParse(
-    input.action === 'read' || input.action === 'history'
+    input.action === 'read' ||
+      input.action === 'history' ||
+      input.action === 'decide'
       ? input
       : { ...input, via: options.source },
   );

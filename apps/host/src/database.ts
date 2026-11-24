@@ -601,6 +601,7 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           session_id TEXT,
           status TEXT NOT NULL CHECK (status IN ('resolving', 'resolved', 'failed')),
           detail TEXT,
+          more TEXT,
           undo TEXT,
           created_at TEXT NOT NULL
         );

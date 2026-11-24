@@ -14,6 +14,7 @@ import {
 import { permissionProject } from '../sessions/claude-autonomy';
 import type { LoopbackSubmit } from './loopback';
 import { AutonomyResolver } from './resolver';
+import { bindAutonomySeam } from './seam';
 import {
   AutonomyRefusal,
   AutonomyService,
@@ -31,6 +32,8 @@ export { AutonomyRefusal, AutonomyService, decisionId } from './service';
 export type { AutonomyActor, AutonomyDecision } from './service';
 export type { PendingDecision } from './session-decisions';
 export { createLoopback } from './loopback';
+export { decideForSeam } from './seam';
+export type { SeamDecision } from './seam';
 
 type Ports = {
   database: DatabaseSync;
@@ -60,6 +63,7 @@ const eventScans: Partial<Record<DesktopEvent['type'], string>> = {
 
 export function installAutonomy(ports: Ports) {
   const service = new AutonomyService(ports.database, ports.emit);
+  bindAutonomySeam(service);
   const safeProject = (directory: string) => {
     try {
       return permissionProject(directory);
@@ -200,6 +204,16 @@ export function installAutonomy(ports: Ports) {
       };
     if (input.action === 'remove-override')
       return { autonomy: service.removeOverride(input.id, actor) };
+    if (input.action === 'decide')
+      return {
+        autonomy: service.state(),
+        verdict: service.decide({
+          category: input.category,
+          key: input.key,
+          summary: input.summary,
+          subject: input.subject,
+        }),
+      };
     if (input.action === 'history')
       return {
         autonomy: service.state(),
@@ -260,7 +274,10 @@ export function installAutonomy(ports: Ports) {
       );
     },
     start: () => resolver.start(),
-    close: () => resolver.close(),
+    close: () => {
+      bindAutonomySeam(null);
+      resolver.close();
+    },
   };
 }
 

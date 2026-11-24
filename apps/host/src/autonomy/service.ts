@@ -27,6 +27,7 @@ export type AutonomyDecision = {
   subject?: AutonomySubject;
   risk?: AutonomyRisk;
   answer?: string;
+  more?: string | null;
   undo?: string | null;
 };
 
@@ -132,6 +133,19 @@ export class AutonomyService {
       detail ? bounded(detail, 500) : null,
     );
     if (resolution) this.announce(resolution);
+  }
+
+  async run(
+    decision: AutonomyDecision,
+    action: () => Promise<string | null>,
+  ): Promise<'ask' | 'allow' | 'failed'> {
+    const resolution = this.claim(decision);
+    if (!resolution) return 'ask';
+    const failure = await action().catch(error =>
+      error instanceof Error ? error.message : 'The action failed.',
+    );
+    this.settle(resolution.id, failure ? 'failed' : 'resolved', failure);
+    return failure ? 'failed' : 'allow';
   }
 
   release(id: string) {
@@ -289,6 +303,7 @@ export class AutonomyService {
         summary: bounded(decision.summary, 500),
         sessionId: decision.subject?.sessionId ?? null,
         status,
+        more: decision.more ? bounded(decision.more, 4000) : null,
         undo: decision.undo ?? null,
       },
       this.now().toISOString(),

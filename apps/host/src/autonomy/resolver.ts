@@ -33,7 +33,21 @@ export class AutonomyResolver {
   start() {
     if (this.started) return;
     this.started = true;
-    if (this.service.active()) this.prime();
+    if (!this.service.active()) return;
+    const waiting = this.everything();
+    for (const [group, decisions] of waiting)
+      for (const { key, fresh } of decisions)
+        if (!fresh) {
+          this.seen.add(key);
+          this.asked.set(key, group);
+        }
+    for (const [group, decisions] of waiting)
+      this.consider(
+        group,
+        decisions.filter(decision => decision.fresh),
+        false,
+        true,
+      );
   }
 
   observeSession(session: Session) {
@@ -113,10 +127,12 @@ export class AutonomyResolver {
     group: string,
     decisions: PendingDecision[],
     force = false,
+    partial = false,
   ): number {
     const current = new Set(decisions.map(decision => decision.key));
-    for (const [key, owner] of this.asked)
-      if (owner === group && !current.has(key)) this.asked.delete(key);
+    if (!partial)
+      for (const [key, owner] of this.asked)
+        if (owner === group && !current.has(key)) this.asked.delete(key);
     let claimed = 0;
     for (const decision of decisions) {
       if (this.seen.has(decision.key) && !force) continue;
@@ -129,8 +145,13 @@ export class AutonomyResolver {
       this.asked.delete(decision.key);
       claimed++;
       this.chain = this.chain.then(async () => {
-        const reply = await this.submit(decision.request).catch(() => null);
-        if (reply?.type === 'error' && reply.code === 'busy') {
+        const request = decision.prepare
+          ? await decision.prepare(this.submit).catch(() => null)
+          : decision.request;
+        const reply = request
+          ? await this.submit(request).catch(() => null)
+          : null;
+        if (!request || (reply?.type === 'error' && reply.code === 'busy')) {
           this.service.release(resolution.id);
           this.seen.delete(decision.key);
           this.asked.set(decision.key, group);

@@ -11,12 +11,14 @@ import {
   analyzeClaudeBash,
   DESTRUCTIVE_CALL_REASON,
 } from '../providers/claude-bash-rule';
-import type { LoopbackRequest } from './loopback';
+import type { LoopbackRequest, LoopbackSubmit } from './loopback';
 import { decisionId, type AutonomyDecision } from './service';
 
 export type PendingDecision = AutonomyDecision & {
-  request: LoopbackRequest;
+  request?: LoopbackRequest;
+  prepare?: (submit: LoopbackSubmit) => Promise<LoopbackRequest | null>;
   open?: string;
+  fresh?: boolean;
 };
 
 export function approvalRisk(
