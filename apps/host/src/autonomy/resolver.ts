@@ -151,8 +151,11 @@ export class AutonomyResolver {
     let claimed = 0;
     for (const decision of decisions) {
       if (this.seen.has(decision.key) && !force) continue;
-      if ((this.retryAt.get(decision.key) ?? 0) > Date.now() && !force)
+      if ((this.retryAt.get(decision.key) ?? 0) > Date.now() && !force) {
+        if (group.startsWith(sessionGroup))
+          this.retrySessions.add(group.slice(sessionGroup.length));
         continue;
+      }
       this.remember(decision.key);
       const resolution = decision.open ? null : this.service.claim(decision);
       if (!resolution) {

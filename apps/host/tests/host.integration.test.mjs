@@ -42223,6 +42223,35 @@ test('D100 plans, configuration proposals and authority changes resolve end to e
   );
   assert.equal(resolved('plan-approval').length, 1);
 
+  await autonomy({ action: 'set-level', level: 'full' });
+  const again = (
+    await host.request('create-session', {
+      title: 'Planned at Full',
+      provider: 'Claude Code',
+      model: 'default',
+      mode: 'accept-edits',
+      directory: project,
+      planFirst: true,
+    })
+  ).session;
+  await host.request('send-message', {
+    sessionId: again.id,
+    messageId: randomUUID(),
+    text: 'fixture:exit-plan Step 1: edit notes.txt',
+  });
+  await until(
+    async () => (await session(again.id)).plan.status === 'accepted',
+    'automatic plan approval at Full',
+  );
+  assert.equal(resolved('plan-approval').length, 2);
+  assert.equal(resolved('plan-approval')[1].level, 'full');
+  await until(
+    async () =>
+      !['running', 'stopping'].includes((await session(again.id)).status),
+    'the plan approved at Full to run',
+  );
+  await autonomy({ action: 'set-level', level: 'auto' });
+
   const config = async (method, input) => {
     const reply = await host.request(method, input);
     assert.equal(reply.type, 'configuration-result', JSON.stringify(reply));
