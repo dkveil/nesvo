@@ -435,10 +435,14 @@ test(
       baseVersion: { type: 'absent' },
       draft,
     };
-    assert.equal(
-      (await command({ operation: 'apply', mutation })).code,
-      'review-required',
-    );
+    const preview = await command({ operation: 'apply', mutation });
+    assert.equal(preview.receipt?.status, 'pending', JSON.stringify(preview));
+    assert.deepEqual(preview.preview.grant, {
+      area: 'watchers',
+      verb: 'apply',
+      direct: true,
+    });
+    assert.match(preview.preview.message, /direct apply for the watchers/);
     const proposed = await command({
       operation: 'propose',
       mutation: { ...mutation, actionId: randomUUID() },
@@ -473,6 +477,48 @@ test(
     }
     assert.equal(watcher.state, 'running');
     assert.equal(watcher.runner, 'host');
+    const direct = (
+      await host.request('enroll-config-device', {
+        name: 'Direct watcher agent',
+        grants: [
+          {
+            area: 'watchers',
+            verbs: ['read', 'propose', 'apply'],
+            direct: true,
+            global: true,
+            projects: [],
+          },
+        ],
+        confirmed: true,
+      })
+    ).enrollment;
+    const directCommand = async value =>
+      (
+        await host.request('configuration', {
+          token: direct.token,
+          command: value,
+        })
+      ).result;
+    const current = await directCommand({ operation: 'get', target });
+    const renamed = await directCommand({
+      operation: 'apply',
+      mutation: {
+        target,
+        actionId: randomUUID(),
+        operation: 'update',
+        baseVersion: current.target.version,
+        draft: {
+          ...draft,
+          value: { ...draft.value, name: 'Renamed watcher' },
+        },
+      },
+    });
+    assert.equal(renamed.receipt?.status, 'applied', JSON.stringify(renamed));
+    assert.equal(renamed.change.classification, 'authority');
+    assert.equal(
+      (await command({ operation: 'get', target })).target.value.value.name,
+      'Renamed watcher',
+    );
     const wake = await command({
       operation: 'propose',
       mutation: {
