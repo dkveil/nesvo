@@ -98,11 +98,6 @@ export function authorityConfiguration(
                 'invalid-request',
                 'Choose a name without credential-like text.',
               );
-            if (value.kind === 'full-access')
-              throw new ConfigurationRefusal(
-                'invalid-request',
-                'Choose an action for this setting.',
-              );
             if (
               value.kind === 'claude-allow-rule' &&
               (value.scope === 'automation') !== !!operation.automation

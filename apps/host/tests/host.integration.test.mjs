@@ -40601,15 +40601,19 @@ test(
       const switched = await call(3, 'tools/call', {
         name: 'config_propose',
         arguments: {
-          target: { area: 'authority', subject: 'full-access', id: computer },
+          target: {
+            area: 'authority',
+            subject: 'full-access-switch',
+            id: computer,
+          },
           actionId: randomUUID(),
           operation: 'update',
           baseVersion: (
-            await cli(['get', 'authority', `full-access/${computer}`])
+            await cli(['get', 'authority', `full-access-switch/${computer}`])
           ).target.version,
           draft: {
             kind: 'authority',
-            value: { kind: 'full-access', enabled: true },
+            value: { kind: 'full-access-switch', enabled: true },
           },
         },
       });
