@@ -37,6 +37,7 @@ type MergeControlProps = {
   staleReason: string;
   state: ActionState | undefined;
   onMerge: (method: MergeMethod, expectedHeadSha: string) => Promise<boolean>;
+  autoConfirm?: (expectedHeadSha: string) => Promise<boolean>;
 };
 
 type PinnedMerge = { sha: string; method: MergeMethod };
@@ -62,6 +63,7 @@ export function MergeControl({
   staleReason,
   state,
   onMerge,
+  autoConfirm,
 }: MergeControlProps) {
   const methods = METHOD_ORDER.filter(method =>
     pullRequest.allowedMergeMethods.includes(method),
@@ -79,8 +81,11 @@ export function MergeControl({
     !!pinned &&
     (locked || (pinned.sha === pullRequest.headSha && !staleReason));
   if (pullRequest.state !== 'open') return null;
-  const open = () => {
-    if (method) setPinned({ sha: pullRequest.headSha, method });
+  const open = async () => {
+    if (!method) return;
+    const sha = pullRequest.headSha;
+    if (await autoConfirm?.(sha)) await onMerge(method, sha);
+    else setPinned({ sha, method });
   };
   const confirm = async () => {
     if (!pinned) return;

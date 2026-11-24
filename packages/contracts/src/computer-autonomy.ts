@@ -564,7 +564,7 @@ export const computerAutonomyInputSchema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     action: z.literal('decide'),
-    category: z.literal('import-checkout-merge'),
+    category: z.enum(['import-checkout-merge', 'definition-approval']),
     key: z.string().min(1).max(400),
     summary: z.string().trim().min(1).max(200),
     subject: autonomySubjectSchema.optional(),

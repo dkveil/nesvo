@@ -1,3 +1,4 @@
+import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PullRequestThread } from '@nesvo/contracts';
 import {
@@ -421,6 +422,17 @@ export default function PullRequestPanel({
                 'Checked out into the session folder.',
               )
             }
+            autoConfirm={() =>
+              autonomyAllows(target.hostId, {
+                category: 'import-checkout-merge',
+                key: `checkout/${reference.repository}#${reference.number}/${data.headSha}/${linkedSession.id}`,
+                summary: `Checked out pull request #${reference.number}`,
+                subject: {
+                  sessionId: linkedSession.id,
+                  project: linkedSession.directory,
+                },
+              })
+            }
           />
         )}
         {!inSession && data && (
@@ -438,6 +450,19 @@ export default function PullRequestPanel({
               if (done) bump('pullRequest');
               return done;
             }}
+            autoConfirm={expectedHeadSha =>
+              autonomyAllows(target.hostId, {
+                category: 'import-checkout-merge',
+                key: `merge/${reference.repository}#${reference.number}/${expectedHeadSha}`,
+                summary: `Merged pull request #${reference.number} at its reviewed commit`,
+                subject: linkedSession
+                  ? {
+                      sessionId: linkedSession.id,
+                      project: linkedSession.directory,
+                    }
+                  : undefined,
+              })
+            }
           />
         )}
         <Hint label="Review with agent" side="bottom">

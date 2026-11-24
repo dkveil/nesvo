@@ -22,6 +22,7 @@ type CheckoutControlProps = {
   blockedReason: string;
   state: ActionState | undefined;
   onCheckout: () => Promise<boolean>;
+  autoConfirm?: () => Promise<boolean>;
 };
 
 export function CheckoutControl({
@@ -30,6 +31,7 @@ export function CheckoutControl({
   blockedReason,
   state,
   onCheckout,
+  autoConfirm,
 }: CheckoutControlProps) {
   const [confirming, setConfirming] = useState(false);
   const pending = state?.status === 'pending';
@@ -49,7 +51,10 @@ export function CheckoutControl({
           type="button"
           variant="ghost"
           disabled={!!reason || locked}
-          onClick={() => setConfirming(true)}
+          onClick={async () => {
+            if (await autoConfirm?.()) await onCheckout();
+            else setConfirming(true);
+          }}
         >
           <GitBranch />
           {pending ? 'Checking out…' : 'Check out'}
