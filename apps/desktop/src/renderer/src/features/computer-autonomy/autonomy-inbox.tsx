@@ -64,13 +64,15 @@ export function AutonomyInbox({
       current = false;
     };
   }, [history, liveKey, resolutions, execute]);
-  const today = live.reduce(
-    (total, computer) =>
-      total + (view(computer.id)?.autonomy.resolvedToday ?? 0),
-    0,
-  );
+  const count = (key: 'resolvedToday' | 'notDeliveredToday') =>
+    live.reduce(
+      (total, computer) => total + (view(computer.id)?.autonomy[key] ?? 0),
+      0,
+    );
+  const today = count('resolvedToday');
+  const undelivered = count('notDeliveredToday');
   if (!history)
-    return today ? (
+    return today || undelivered ? (
       <div className="px-2 pb-2">
         <Button
           variant="link"
@@ -78,8 +80,13 @@ export function AutonomyInbox({
           className="text-xs font-normal text-muted-foreground"
           onClick={onHistory}
         >
-          {today} {today === 1 ? 'decision' : 'decisions'} resolved
-          automatically today
+          {[
+            today &&
+              `${today} ${today === 1 ? 'decision' : 'decisions'} resolved automatically today`,
+            undelivered && `${undelivered} not delivered`,
+          ]
+            .filter(Boolean)
+            .join(', ')}
         </Button>
       </div>
     ) : null;
@@ -124,9 +131,10 @@ export function AutonomyInbox({
             contentClassName="pl-5"
           >
             {group.rows.map(row => {
+              const failed = row.status === 'failed';
               const more = [
                 row.more,
-                row.detail,
+                !failed && row.detail,
                 row.undo && `Undo in ${row.undo}`,
               ]
                 .filter(Boolean)
@@ -145,14 +153,14 @@ export function AutonomyInbox({
                       <>
                         <span
                           className={
-                            row.status === 'failed'
+                            failed
                               ? 'text-error-foreground'
                               : row.level === 'full'
                                 ? 'text-warning-foreground'
                                 : undefined
                           }
                         >
-                          {row.status === 'failed'
+                          {failed
                             ? 'Not delivered'
                             : computerAutonomyLevelLabels[row.level]}
                         </span>
@@ -160,6 +168,11 @@ export function AutonomyInbox({
                       </>
                     }
                   />
+                  {failed && row.detail && (
+                    <p className="px-2 pb-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {row.detail}
+                    </p>
+                  )}
                   {open && (
                     <p className="px-2 pb-1 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
                       {more}
