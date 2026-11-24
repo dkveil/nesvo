@@ -44,7 +44,7 @@ import {
 import {
   attemptRecord,
   CORRECTION_NOTE,
-  criteriaText,
+  criteriaBlock,
   findingsText,
   verifierExecution,
 } from './acceptance';
@@ -201,8 +201,10 @@ export const verdictPrompt = ({
   stepReply = null,
   availableSkills = null,
   outputsInstruction = null,
+  criteria = null,
 }: {
   outputsInstruction?: string | null;
+  criteria?: string | readonly string[] | null;
   inAuthor?: boolean;
   textVerdict?: boolean;
   stepReply?: string | null;
@@ -257,6 +259,7 @@ export const verdictPrompt = ({
     '',
     ...instructions,
     '',
+    ...(criteria ? [...criteriaBlock(criteria, quoted), ''] : []),
     ...(stepReply === null
       ? []
       : [
@@ -740,6 +743,7 @@ export const createAgentExecutor =
         ? agentOutputInstruction(definition.outputs)
         : null,
       stepReply: execution.stepReply ?? null,
+      criteria: definition.criteria ?? null,
       availableSkills: offered.block,
       gateRules: gateRules.block,
       lessons: [lessons?.block, precedents?.block].filter(Boolean).join('\n\n') || null,
@@ -987,11 +991,7 @@ export const createAgentExecutor =
               ? `${CORRECTION_NOTE}.`
               : 'The previous result of this step was not accepted. Address every finding below, then finish again.',
             ...(definition.criteria
-              ? [
-                  '<acceptance-criteria>',
-                  quoted(criteriaText(definition.criteria)),
-                  '</acceptance-criteria>',
-                ]
+              ? criteriaBlock(definition.criteria, quoted)
               : []),
             '<findings>',
             quoted(findingsText(failure, reported)),

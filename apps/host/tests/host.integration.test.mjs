@@ -20956,8 +20956,19 @@ test(
       attempts: 2,
       body: 'fixture:verdict-pass\nCheck the change.',
     });
+    steps.push({
+      name: 'accepted-own-session',
+      type: 'agent',
+      phase: 'pre-done',
+      runs_in: 'new',
+      mode: 'accept-edits',
+      skills: '[]',
+      criteria: '["fixture:verdict-pass The reply names the checked file."]',
+      body: 'fixture:context',
+    });
     const workflows = {
       acceptance: ['accepted-in-session'],
+      ownacceptance: ['accepted-own-session'],
       turnmodes: ['edit-in-turn', 'verify-no-skills'],
       unknownmode: ['unknown-mode'],
       namedskill: ['verify-named-skill'],
@@ -21308,6 +21319,9 @@ test(
       },
     );
 
+    const CRITERIA_IN_FIRST_TURN =
+      /Acceptance criteria for this step\.[^\n]*\n<acceptance-criteria>\n1\. fixture:verdict-pass The reply names the checked file\.\n<\/acceptance-criteria>/;
+
     await t.test(
       'criteria on a workflow-session step are verified in the same session',
       async () => {
@@ -21328,8 +21342,27 @@ test(
           work.body,
           /<step-instructions>\nfixture:verdict-pass\nCheck/,
         );
+        assert.match(work.body, CRITERIA_IN_FIRST_TURN);
+        assert.doesNotMatch(check.body, /<acceptance-criteria>/);
         assert.match(check.body, /acceptance criteria/);
         assert.match(check.body, /<step-reply>/);
+      },
+    );
+
+    await t.test(
+      'a step with its own session receives its criteria in the first turn',
+      async () => {
+        const run = await started('ownacceptance');
+        const finished = await settled(run.id);
+        assert.equal(finished.run.status, 'passed', JSON.stringify(finished));
+        const step = stepNamed(finished, 'accepted-own-session');
+        assert.deepEqual(
+          step.result.attempts.map(item => [item.attempt, item.status]),
+          [[1, 'accepted']],
+        );
+        const child = await sessionOf(step.result.items[0].sessionId);
+        assert.notEqual(child.id, run.sessionId);
+        assert.match(operatorMessages(child)[0].body, CRITERIA_IN_FIRST_TURN);
       },
     );
 

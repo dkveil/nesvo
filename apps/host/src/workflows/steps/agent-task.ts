@@ -20,7 +20,7 @@ import {
 import {
   attemptRecord,
   CORRECTION_NOTE,
-  criteriaText,
+  criteriaBlock,
   findingsText,
   verifierExecution,
 } from './acceptance';
@@ -135,6 +135,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
     if (offered.note) notes.push(offered.note);
     const prompt = [
       definition.body.trim(),
+      ...(definition.criteria ? ['', ...criteriaBlock(definition.criteria)] : []),
       ...(offered.block ? ['', offered.block] : []),
       ...(definition.outputs
         ? ['', agentOutputInstruction(definition.outputs)]
@@ -286,7 +287,7 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
         const correction = [
           `${definition.criteria ? CORRECTION_NOTE : 'The result was not accepted. Address every finding below, then finish again'}${definition.outputs ? ' with the outputs block' : ''}.`,
           ...(definition.criteria
-            ? ['', 'Acceptance criteria:', criteriaText(definition.criteria)]
+            ? ['', ...criteriaBlock(definition.criteria)]
             : []),
           '',
           'Findings:',

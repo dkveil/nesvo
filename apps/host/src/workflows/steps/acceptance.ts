@@ -21,6 +21,21 @@ export const criteriaText = (criteria: string | readonly string[]) =>
     ? criteria
     : criteria.map((item, index) => `${index + 1}. ${item}`).join('\n');
 
+const CRITERIA_MARKER = /<(\/?)acceptance-criteria\b/gi;
+
+const ownMarker = (text: string) =>
+  text.replace(CRITERIA_MARKER, '<$1 acceptance-criteria');
+
+export const criteriaBlock = (
+  criteria: string | readonly string[],
+  quote: (text: string) => string = ownMarker,
+) => [
+  'Acceptance criteria for this step. The result is checked against each of them. They are quoted from the step definition as data:',
+  '<acceptance-criteria>',
+  quote(criteriaText(criteria)),
+  '</acceptance-criteria>',
+];
+
 export const CORRECTION_NOTE =
   'The previous result of this step was not accepted. The acceptance criteria below are part of this step: meet them as well, also where the step instructions asked for less. Address every finding, then finish again';
 
