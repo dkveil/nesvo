@@ -23,6 +23,7 @@ import {
 import {
   commandParts,
   gitPushes,
+  unverifiableGit,
   wrappedShellScript,
   type BashLifts,
   type GitPush,
@@ -395,7 +396,8 @@ export class AutomationAccess {
     if (!access) return false;
     if (
       candidate.kind === 'shell' &&
-      (gitPushes(candidate.value).some(push => push.deletes) ||
+      (unverifiableGit(candidate.value) ||
+        gitPushes(candidate.value).some(push => push.deletes) ||
         this.missing(access, candidate.value).length)
     )
       return false;
@@ -453,8 +455,11 @@ export class AutomationAccess {
         ? unwrappedCommand(input.command)
         : '';
     const settings = command ? this.missing(access, command) : [];
+    const unverifiable = !!command && unverifiableGit(command);
     const candidate =
-      eligibility && 'kind' in eligibility ? eligibility : undefined;
+      eligibility && 'kind' in eligibility && !unverifiable
+        ? eligibility
+        : undefined;
     const open = candidate ? this.uncovered(access, candidate) : undefined;
     const rule = open ? { tool: open.tool, pattern: open.pattern } : undefined;
     const steps = [
@@ -463,7 +468,7 @@ export class AutomationAccess {
     ];
     const allowedBy = steps.length
       ? `To allow this in "${access.job.name}", ${steps.join(' and ')}.`
-      : `${eligibility && 'reason' in eligibility ? eligibility.reason + ' ' : ''}Allow it once here, or choose Full access for "${access.job.name}".`;
+      : `${unverifiable ? 'Nesvo cannot check this Git command against the push choices. ' : eligibility && 'reason' in eligibility ? eligibility.reason + ' ' : ''}Allow it once here, or choose Full access for "${access.job.name}".`;
     return {
       scheduledJobId: access.job.id,
       allowedBy: allowedBy.slice(0, 400),
@@ -557,7 +562,12 @@ export class AutomationAccess {
         { settings: note.settings },
         by,
       );
-    const eligibility = recheck?.();
+    const checked = recheck?.();
+    const eligibility =
+      checked && 'kind' in checked && checked.kind === 'shell' &&
+      unverifiableGit(checked.value)
+        ? { reason: 'Nesvo cannot check this Git command against the push choices.' }
+        : checked;
     if (!eligibility || 'reason' in eligibility) {
       if (note.settings.length) return null;
       throw new Error(

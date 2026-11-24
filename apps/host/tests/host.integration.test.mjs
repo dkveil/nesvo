@@ -40049,6 +40049,9 @@ test(
         'git push --mirror origin',
         'git push --receive-pack=evil origin bot/a',
         'git push other bot/a',
+        'git send-pack origin bot/a',
+        'git config alias.deploy push',
+        'git deploy origin main',
         'npm publish',
       ),
     });
@@ -40084,6 +40087,24 @@ test(
       'pushDefaultBranch',
     ]);
     await respond(pending, 'decline');
+    for (const command of [
+      'git send-pack origin bot/a',
+      'git config alias.deploy push',
+      'git deploy origin main',
+    ]) {
+      pending = await asked(guarded.id);
+      assert.equal(pending.approval.detail, command);
+      assert.equal(pending.approval.automation.rule, undefined);
+      assert.match(
+        pending.approval.automation.allowedBy,
+        /cannot check this Git command/,
+      );
+      assert.equal(
+        (await respond(pending, 'accept', { allowScope: 'automation' })).code,
+        'invalid-request',
+      );
+      await respond(pending, 'decline');
+    }
     pending = await asked(guarded.id);
     assert.equal(pending.approval.detail, 'npm publish');
     assert.deepEqual(pending.approval.automation.rule, {
@@ -40106,7 +40127,7 @@ test(
     finished = await settled(run);
     assert.equal(
       finished.report,
-      '[true,false,false,true,false,false,false,true]',
+      '[true,false,false,true,false,false,false,false,false,false,true]',
     );
     assert.deepEqual(
       finished.refusals.map(item => item.outcome),
@@ -40114,6 +40135,9 @@ test(
         'refused',
         'refused',
         'allowed-once',
+        'refused',
+        'refused',
+        'refused',
         'refused',
         'refused',
         'refused',

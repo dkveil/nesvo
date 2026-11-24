@@ -200,6 +200,70 @@ export function commandParts(
   }));
 }
 
+const verifiableGitCommands = new Set([
+  'add',
+  'apply',
+  'blame',
+  'branch',
+  'cat-file',
+  'checkout',
+  'cherry-pick',
+  'clean',
+  'commit',
+  'count-objects',
+  'describe',
+  'diff',
+  'fetch',
+  'for-each-ref',
+  'format-patch',
+  'grep',
+  'log',
+  'ls-files',
+  'ls-remote',
+  'ls-tree',
+  'merge',
+  'merge-base',
+  'mv',
+  'name-rev',
+  'pull',
+  'push',
+  'range-diff',
+  'remote',
+  'restore',
+  'rev-list',
+  'rev-parse',
+  'revert',
+  'rm',
+  'shortlog',
+  'show',
+  'show-ref',
+  'stash',
+  'status',
+  'switch',
+  'symbolic-ref',
+  'tag',
+  'worktree',
+]);
+const configReads = new Set([
+  '--get',
+  '--get-all',
+  '--get-regexp',
+  '--list',
+  '-l',
+]);
+
+export function unverifiableGit(command: string): boolean {
+  return (parse(command.trim()) ?? []).some(part => {
+    const [first, ...rest] = part.words;
+    if (binary(first!.text) !== 'git') return false;
+    const git = gitCommand(rest.map(word => word.text));
+    if (!git?.command) return true;
+    if (git.command === 'config')
+      return !git.flags.some(flag => configReads.has(flag));
+    return !verifiableGitCommands.has(git.command);
+  });
+}
+
 export function gitPushes(command: string): GitPush[] {
   const pushes: GitPush[] = [];
   for (const part of parse(command.trim()) ?? []) {
