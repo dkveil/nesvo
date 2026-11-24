@@ -5,6 +5,12 @@
 - Workflow agent steps now run as a turn in the session that runs the workflow, read-only unless the step names a mode. A workflow that relied on a separate verifier keeps it by adding `runs_in: new` to the step, and a `provider` when it should differ from the author's. Nesvo no longer picks the other provider for checks.
 - Give an agent step its own session with a mode, folder or repository, worktree, browser, Session control, optional acceptance criteria with attempts, and typed outputs that a later fan-out can read.
 - Child mappings can take provider and mode from the stage table, stay within optional `child_limits`, use the browser and run a prompt without a child workflow.
+- Agent steps in the workflow session can use any permission mode for their turn, check acceptance criteria with attempts and return typed outputs, just like steps with their own session.
+- Agent steps see every skill, MCP server and hook available on the computer unless the step narrows them with `skills`, `mcp` or `hooks`.
+- `mode: full-access` works for agent steps and child sessions once Allow Full access mode is on and you confirm the session.
+- Workflows can hold up to 200 steps and 800 connections, and `max_parallel_steps` sets how many steps run at once.
+- A computer can allow workflows saved in a repository to use the browser, through a confirmed settings change.
+- The step inspector puts the instruction first and folds the rest into groups with one-line summaries. The run view lists acceptance attempts and child sessions as rows.
 - Read-only agent turns can run command prefixes you list in the step, such as `gh pr view`.
 - `gh` reads such as `gh pr view` no longer count as external actions. On conditional graphs an external step needs a human step on each route before it, and `waive_human_gate` or `waive_human_gates` lifts that requirement.
 - `command` steps publish JSON outputs like `action` steps.

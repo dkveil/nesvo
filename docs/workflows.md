@@ -89,7 +89,7 @@ bun run lint
 | `type` | `command`, `check`, `agent`, `human`, `action`, `wait-ci`, `until`, `probe`, `session`, `fan-out` | Use `session` to run one child workflow and `fan-out` to run a child workflow for each item in a list. |
 | `phase` | `plan`, `pre-done`, `pre-push` | When the step runs, see [Phases](#phases-and-author-turns). |
 | `timeout` | `1s` to `4h`, for example `90s`, `15m` | Default `15m`. |
-| `retries` | 0 to 5 | Default 0. `retries: 2` allows up to three attempts. The run records each attempt, then applies the normal failure route and `on_fail`. Human decisions never retry. |
+| `retries` | 0 to 20 | Default 0. `retries: 2` allows up to three attempts. The run records each attempt, then applies the normal failure route and `on_fail`. Human decisions never retry. |
 | `retry_backoff` | `1s` to `4h` | Fixed delay between automatic attempts. Defaults to no delay. |
 | `idempotent` | `true`, `false` | Defaults to false. Declare that repetition is safe to allow automatic retries of actions, external commands, agent steps and commands after a human gate. |
 | `on_fail` | `stop`, `fix` | Default `stop`: a failure ends the run. `fix`: the run needs your attention with the failure instead of failing, and Resume runs the step again. Only the Fix decision of a `human` gate sends a correction to the author. |
@@ -97,7 +97,7 @@ bun run lint
 | `waive_human_gate` | `true` | Applies to `command` and `action` steps. Lets an external step run on a conditional graph without a human step upstream. The workflow file may set `waive_human_gates: true` for all of its steps. Both are shown as review flags. |
 | `commands` | a list of prefixes such as `gh pr view` | Only `agent` steps whose turn is read-only. See [Agent steps](#agent-steps). |
 | `skill` | a skill name | Only `agent` steps. An agent step needs instructions or a skill. |
-| `needs` | `env:NAME`, `browser` | A missing `env:NAME` variable blocks the step with a readable reason instead of running it. `browser` runs an `agent` step whose step and workflow are defined in your own workflows folder with browser access when its provider supports it on this computer (Claude Code with the browser extension); otherwise, on other step types and for steps defined in the repository, the step is blocked with the reason. An unattended browser step can open and read pages but cannot click, type, run scripts or take screenshots. |
+| `needs` | `env:NAME`, `browser` | A missing `env:NAME` variable blocks the step with a readable reason instead of running it. `browser` runs an `agent` step with browser access when its provider supports it on this computer (Claude Code with the browser extension) and its step and workflow are defined in your own workflows folder, or the computer allows project workflows to use the browser (see [Owner settings](#owner-settings)); otherwise, and on other step types, the step is blocked with a reason that names the setting. An unattended browser step can open and read pages but cannot click, type, run scripts or take screenshots. |
 
 Body by type: a `command` or `action` body is a shell script run in the task directory; an `agent` body is the instruction for the agent's turn; a `human` body is the question shown at the gate. Command and action steps do not inherit variables ending in `KEY`, `TOKEN`, `SECRET` or `PASSWORD`; list them in `needs` when a step really needs one.
 
@@ -118,21 +118,37 @@ By default the step is one turn in the session that runs the workflow, so it see
 | Field | Values | Meaning |
 | -- | -- | -- |
 | `runs_in` | `author` (default), `new` | `new` starts a fresh session for the step. Steps with their own session can run in parallel; steps in the workflow session run one after the other. |
-| `mode` | a permission mode the provider reports | Without a mode the turn is read-only, also inside a session that otherwise edits files, and the session returns to its own mode afterwards. In the workflow session a named mode must be the mode of that session; another mode needs `runs_in: new`. |
-| `commands` | up to 16 prefixes | For a read-only turn. The agent may run a command when its parsed arguments start with a listed prefix. A call with pipes, redirection, variables or a subshell is refused unless a prefix names the shell, such as `bash -c`. A call that can do more than its prefix was reviewed for is refused. Refusals name the field. |
+| `mode` | a permission mode the provider reports, or `full-access` | Without a mode the turn is read-only, also inside a session that otherwise edits files. In the workflow session any reported mode applies to that one turn and the session returns to its own mode afterwards, so one run can read in one step, edit in the next and use the shell in a third. With `runs_in: new` the mode may also be a template. `full-access` is described under [Full access](#full-access). |
+| `commands` | up to 64 prefixes | For a read-only turn. The agent may run a command when its parsed arguments start with a listed prefix. A call with pipes, redirection, variables or a subshell is refused unless a prefix names the shell, such as `bash -c`. A call that can do more than its prefix was reviewed for is refused. Refusals name the field. |
 | `provider`, `model`, `effort` | as for a session | Only with `runs_in: new`. The provider defaults to `step_sessions.provider` of the workflow, then to the provider the run was started with for separate sessions, which is the author's provider unless you choose another. |
 | `directory`, `repository`, `worktree` | as in a child mapping | Only with `runs_in: new` and a mode. |
-| `browser` | `true` | Only with `runs_in: new` and a mode. Needs a step and workflow from your own workflows folder and browser support on the computer. |
+| `browser` | `true` | Only with `runs_in: new` and a mode. Needs browser support on the computer and a step and workflow from your own workflows folder, unless the computer allows project workflows to use the browser (see [Owner settings](#owner-settings)). |
 | `session_control` | `true` | Only with `runs_in: new` and a mode. The agent may start workers, further sessions and child workflows within the Session control limits of the computer. The step waits for the sessions the agent started and lists them in its result. Session control must be on in Settings. |
-| `mcp`, `hooks` | a list of server names, `true` or `false` | Only with `runs_in: new` and a mode. Without `mcp` every MCP server configured for the provider on the computer is available, as in an ordinary session, and your hooks apply. A list narrows the step to the named servers, an empty list means none, and `hooks: false` turns hooks off. Tool calls still follow the permission mode. |
-| `criteria` | text or a list | Only with `runs_in: new` and a mode. After the turn a verifier checks the result against the criteria and reports one finding per criterion. Without criteria no verifier runs. |
-| `verifier` | `{ provider, model, effort }` | Who verifies the criteria. Defaults to the provider and model for separate step sessions. |
-| `attempts` | 1 to 10, default 1 | On a failed verification or refused outputs, the findings return to the same session as one correction and the step repeats until this limit. Every attempt is recorded in the step result. |
-| `outputs` | `name: type` with `string`, `number`, `boolean`, `string-list` or `object-list` | Only with `runs_in: new` and a mode. The agent ends its reply with a `nesvo-outputs` block that the host validates. Lists are published as JSON text, so a later `fan-out` can read them with `items: { kind: output }`. |
+| `skills` | a list of skill names | Both `runs_in` modes. Without the field the agent is offered every skill available to its provider on the computer and decides which to use. A list narrows the offer to the named skills and an empty list offers none. See [Skills, MCP servers and hooks](#skills-mcp-servers-and-hooks). |
+| `mcp`, `hooks` | a list of server names, `true` or `false` | Both `runs_in` modes, including read-only turns. Without `mcp` every MCP server configured for the provider on the computer is available, as in an ordinary session. A list narrows the turn to the named servers, an empty list means none, and `hooks: false` turns hooks off. Tool calls still follow the permission mode of the turn. |
+| `criteria` | text or a list | Both `runs_in` modes. After the turn a verifier checks the result against the criteria and reports one finding per criterion. Without criteria no verifier runs. |
+| `verifier` | `{ runs_in, provider, model, effort }` | Who verifies the criteria. Without the field the verifier is a read-only turn in the session that did the work. `runs_in: new`, or a named provider, model or effort, gives it a fresh session. |
+| `attempts` | 1 to 50, default 1 | On a failed verification or refused outputs, the findings return to the same session as one correction turn and the step repeats until this limit. Every attempt is recorded in the step result with its findings. |
+| `outputs` | `name: type` with `string`, `number`, `boolean`, `string-list` or `object-list` | Both `runs_in` modes. The agent ends its reply with a `nesvo-outputs` block that the host validates the same way in both. Lists are published as JSON text, so a later `fan-out` can read them with `items: { kind: output }`. |
 
-Every agent step ends with a result the host validates: `pass`, `fail` or `blocked` with a summary. A step without a mode must also give evidence. Whether the step may change files is decided by its mode alone. Steps in the workflow session can return outputs through the `outputs` object of that result.
+Every agent step ends with a result the host validates: `pass`, `fail` or `blocked` with a summary. A step without a mode must also give evidence. Whether the step may change files is decided by the mode of its turn alone.
 
-Skills: an agent uses the skills its provider finds on the computer, and `skill` or a prompt skill in the body points it at one. A named skill that is missing or disabled blocks the step with the reason.
+#### Skills, MCP servers and hooks
+
+An agent step has what a session has. Unless the step narrows them, the agent sees the skills available to its provider on the computer, the MCP servers configured there and your hooks, and it chooses what to use.
+
+- **Skills.** The turn receives an index of the available skills grouped by their folder and may read those folders. A skill that is disabled or not compatible with the provider is left out, and the step result notes how many were offered and which were skipped. A skill the step names in `skills`, `skill` or a prompt skill must be available: a missing or disabled one fails the step with the reason. A selected skill is still revalidated before the turn starts.
+- **MCP servers.** Servers that need trust for the repository stay withheld until you trust them, exactly as in a session. Read-only turns can call MCP tools; a call the host cannot ask about is refused visibly.
+- **Hooks.** Hooks apply in turns that have a mode. They stay off in read-only turns, where a hook could change files the turn itself may not.
+
+Secrets and environment values of MCP servers never leave the computer, and none of these fields changes the permission mode.
+
+#### Full access
+
+`mode: full-access` is valid for agent steps in both `runs_in` modes, for child mappings and for prompt-only children. It needs two things from the owner, and no definition can supply either:
+
+- **The switch.** Allow Full access mode must be on in Settings on the computer that runs the step. While it is off, validation shows a review flag and the run refuses the step with a message that names the switch.
+- **The confirmation.** The session that would use Full access needs the same confirmation as any Full access session. A child session is prepared read-only and its row shows that it waits for the confirmation; the work starts after you confirm it. For a step in the workflow session, start the workflow in Full access from the Run menu and confirm it there, or give the step its own session.
 
 Use a `check` step when you want Nesvo to pick the test command from a detected stack. Use an agent step when the instruction itself should decide what to run.
 
@@ -295,7 +311,7 @@ A tool-launched child uses the parent provider and model and the child workflow'
 
 ### Running a child workflow
 
-A `session` step starts a child of the run's session and waits for it. The `session` mapping names the `provider`, `model`, `mode` and `title`, and usually a `workflow`. Without `workflow` the child runs the prompt in the body and the step passes when the reply arrives; no helper workflow is needed. Set `browser: true` to give the child browser access when the step and its workflow come from your own workflows folder and the computer supports it; otherwise the child is not started and the item says why. `session_control: true`, `mcp` and `hooks` work as on an [agent step](#agent-steps). Set `effort` when you want a provider-specific effort. Set `directory` to an absolute path or a path relative to the parent run folder. The default is the parent run folder. With `worktree: true`, the host creates a session worktree from that checkout and uses its configured worktree recipe and existing approval flow.
+A `session` step starts a child of the run's session and waits for it. The `session` mapping names the `provider`, `model`, `mode` and `title`, and usually a `workflow`. Without `workflow` the child runs the prompt in the body and the step passes when the reply arrives; no helper workflow is needed. Set `browser: true` to give the child browser access when the computer supports it and the step and its workflow come from your own workflows folder, or the computer allows project workflows to use the browser; otherwise the child is not started and the item says why. `mode: full-access` works as described under [Full access](#full-access). `session_control: true`, `mcp` and `hooks` work as on an [agent step](#agent-steps). Set `effort` when you want a provider-specific effort. Set `directory` to an absolute path or a path relative to the parent run folder. The default is the parent run folder. With `worktree: true`, the host creates a session worktree from that checkout and uses its configured worktree recipe and existing approval flow.
 
 The body is the first prompt. In the body or title, `{{ steps.prepare.outputs.task }}` expands to the named value from an upstream step. A missing value fails that item. A child runs the named workflow with its own provider session and permission mode. A workflow with a planning gate uses the prompt as the task for that gate. The default nesting depth is two child levels. Set `max_depth` on a child step to choose a limit from one to eight. A descendant can lower an inherited limit.
 
@@ -416,8 +432,10 @@ Edges stay inside one phase, so in this example all six steps declare `phase: pr
 | -- | -- |
 | `name`, `description` | Identify the workflow. |
 | `decisions` | Optional: `inbox`, `parent` or `both`. Where decisions of child sessions started by this workflow appear, see [Routing decisions to the orchestrator](#routing-decisions-to-the-orchestrator). |
-| `steps` | Required: 1 to 32 unique step names. They are the nodes of the graph. |
-| `edges` | Optional: at most 64 entries, one string each. Describes the order and the branches. |
+| `steps` | Required: 1 to 200 unique step names. They are the nodes of the graph. |
+| `edges` | Optional: at most 800 entries, one string each. Describes the order and the branches. |
+| `max_parallel_steps` | Optional: 1 to 32, default 4. How many checks, actions and own-session agent steps of this workflow may run at once. |
+| `step_sessions` | Optional: `{ provider, model, effort }`. The defaults for agent steps that run in their own session. |
 | `layout` | Optional: step name to `[x, y]` whole numbers. Only the editor reads it; nothing that runs steps does. |
 
 ### The edge grammar
@@ -490,7 +508,7 @@ Errors make the workflow invalid: the catalog lists it only through its issues, 
 | No cycle | The steps never form a loop. |
 | No routed decisions | An `on failure` edge cannot leave a `human` step: a human decides to accept, reject or fix. |
 | Reachable joins | A step cannot wait for both the success and the failure of the same step. |
-| Size | At most 64 edges and 32 steps. |
+| Size | At most 800 edges and 200 steps. A step or workflow file holds up to 512 KiB, its frontmatter up to 128 KiB and a step body up to 256 KiB. A step lists up to 64 needs and 64 command prefixes. |
 
 Warnings are saved and shown next to the step:
 
@@ -499,6 +517,20 @@ Warnings are saved and shown next to the step:
 - the workflow has no gate at all, or a `fix` step has no retries;
 - two agent steps of one phase could start together in the workflow session, where they run one after the other; set `runs_in: new` on a step to let it run in parallel;
 - every [review flag](#review-flags).
+
+## Owner settings
+
+Guards that are policy rather than a need of the runtime are defaults the owner can change. Nesvo never changes them by itself, and nothing in a definition, a prompt or an imported file does.
+
+| Setting | Where | Default | Effect |
+| -- | -- | -- | -- |
+| `workflow-project-browser` | The computer, through a reviewed configuration change (`settings` area, kind `enabled`) from the desktop, the command line or MCP | Off | Lets steps and workflows saved in a repository use the browser. Turning it on is a change in authority and needs your confirmation in Nesvo; turning it off is an ordinary reviewed change. While it is off, browser steps need your own workflows folder and the refusal names this setting. |
+| Allow Full access mode | Settings on the computer | Off | Lets steps and children ask for `mode: full-access`. Each session still needs its own confirmation. |
+| `max_parallel_steps` | The workflow file | 4 | How many non-serial steps run at once. |
+| `waive_human_gate`, `waive_human_gates` | The step or workflow file | Off | Lets an external step run without a human step upstream. The workflow assistant cannot set these; you set them in the editor or through a reviewed configuration change. |
+| `child_limits` | The workflow file | None | Limits the folders, repositories, providers, models and modes that templates may expand to. |
+
+A shared workflow link keeps its own smaller limits, because the share site enforces them: 32 steps and 64 KiB per file. A fan-out still takes up to 32 items.
 
 ## Inbox rules and human steps
 
@@ -580,7 +612,7 @@ The run passes when the last phase passes. A `human` gate binds to the latest sa
 ## How a run moves through a graph
 
 - **Ready steps.** A step starts when every incoming edge has fired and every step that precedes it through any edges has finished. A step with no incoming edge starts with its phase.
-- **Parallel.** Up to four checks and actions can run at once, including agent steps with `runs_in: new`. Agent steps in the workflow session and `human` steps run one at a time, because they share one session and a gate binds to one result. A human gate and an action never run together.
+- **Parallel.** Up to four checks and actions can run at once, including agent steps with `runs_in: new`; set `max_parallel_steps` in the workflow file to change the number. Agent steps in the workflow session and `human` steps run one at a time, because they share one session and a gate binds to one result. A human gate and an action never run together.
 - **Joins.** A step with several incoming edges is an and-join: it starts only when all of them have fired.
 - **Failure branches.** An edge `on failure` fires when its source fails. Use it for work that should happen before the failure takes effect, such as collecting logs. It never turns the failure into a pass: when the phase settles, the failed gate still applies its `on_fail`.
 - **Not reached.** A step cut off because a step it needed failed, or passed when only an `on failure` edge led to it, is recorded as Not reached with the reason, for example `Not reached: "unit" failed`. Its own outgoing edges then die in turn.
@@ -609,10 +641,10 @@ Open the Workflows view from the sidebar. **Edit** on a row opens that workflow 
 - **Adding steps.** Every free output has a **+** button, and so does the Start node. It opens a node picker with a search and five groups: Triggers (on the Start node), Checks, Agents, Approvals and Actions. Pick a step from the catalog to add it connected to the source, or **New check**, **New agent step**, **New approval** or **New action** to create one in the inspector; it joins the graph when you save the step form. A catalog step of another phase is added without a connection and the editor says why.
 - **Connections.** Drag from a card's right handle to another card's left handle. The lower, red handle of a command, agent or action card is its failure output; a connection from it runs **On failure**. Hovering a connection shows a **+** that inserts a step between its ends and a trash button that removes it. Selecting a connection opens its inspector to switch it between On success, On failure and Always. A refused connection shows the validation message inline.
 - **Hover actions.** Hovering a card shows Duplicate and Remove. Duplicate creates a new step file from the card; Remove takes the card and its connections out of the workflow and never deletes the step file.
-- **Inspector.** The right panel slides in for the selection. A step form covers name, type, phase, skill, timeout, retries, failure behaviour, effect, needs and body, with the host's limits and messages and the count of other workflows that use the step. The Start form lists the automations and adds a schedule. **Settings** in the top bar opens the workflow form: name, description, scope and the free text. Escape closes the panel.
+- **Inspector.** The right panel slides in for the selection. A step form puts the body first: the instruction of an agent step is its largest field. Name, type and phase sit in a collapsed **Step** group above it, which opens by itself for a new step. Below the body, collapsed groups show a one-line summary each: Commands, Workspace, Capabilities, Acceptance and Outputs for an agent step, the same Workspace, Capabilities, Items and Limits for a child mapping, then **Run behaviour** (timeout, retries, failure behaviour, join and needs), **Gate rules** and **Saved in** with the count of other workflows that use the step. A group with an error opens by itself. Explanations sit in a tooltip beside the label. A value taken from a template shows as an editable chip in place of the choice, with a button that returns to a fixed value. A new agent step starts with the workflow's mode. The Start form lists the automations and adds a schedule. **Settings** in the top bar opens the workflow form: name, description, scope and the free text. Escape closes the panel.
 - **Top bar.** The workflow name is edited in place. Next to it the editor says Saved, Unsaved changes or Saving. Undo and Redo walk the edit history. **Last run** toggles the run overlay, **Validate** lists the issues, **Run** starts a task through this workflow and **Save** writes the files.
 - **Run.** Choose a task spec for this workflow, the author provider and model, and one of the permission modes that provider reports. You can isolate the task in a Git worktree. Agent steps run in that session unless a step asks for its own. The menu lists the review flags of the workflow. Save the workflow and resolve validation errors before running it.
-- **Run overlay.** While a run of this workflow exists, each card shows the state of its latest attempt: a spinner while running, a check when passed, a cross when failed, a hand while it waits for you, and the attempt count when a step ran more than once. Clicking a card opens the step result in the inspector. The overlay starts no run and follows the latest run of this workflow in this folder.
+- **Run overlay.** While a run of this workflow exists, each card shows the state of its latest attempt: a spinner while running, a check when passed, a cross when failed, a hand while it waits for you, and the attempt count when a step ran more than once. Clicking a card opens the step result in the inspector: the summary, collapsed to its first lines when long, one row per acceptance attempt that expands to the verifier's findings, and one row per child session with its status that opens the session. The overlay starts no run and follows the latest run of this workflow in this folder.
 - **Keyboard.** Delete removes the selection, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, Ctrl+D duplicates the selected step, Space with a drag pans, Escape closes the inspector or the picker.
 - **Validation.** The shared rules run while you edit: badges on steps, an issues list under the top bar, and Save disabled while an error exists. The host checks again on save and its issues appear beside the field or step they name.
 - **Save.** Ctrl+S or **Save** writes each new or changed step file and then the workflow, each with the hash of the file you opened. A workflow that has no `edges` opens as its chain and is saved with explicit `edges` and `layout` the first time.
@@ -627,7 +659,7 @@ The conversation is an ordinary visible, read-only session: it appears in the si
 
 What it can do: read your question, the open document, the selected steps, a summary of the catalog and the automations of the folder, and create, change or delete steps, workflows and automations while it answers. Each change is saved as soon as the assistant writes it and appears at once: a new card on the canvas (marked **Assistant**), a new row in the Workflows list and a new automation in the Automations list (marked **Added by assistant**), until you select it. Every change is also listed under the turn as a card with **Undo**; the host keeps the history of the conversation's changes and the dock loads it when a conversation opens, so a change can be taken back later too. Undo restores the exact previous file or automation, or removes what the assistant created. An automation created by the assistant starts **disabled** and shows an **Enable** action in the list; the assistant never starts work on its own.
 
-What it cannot do: change project code, run commands or enable an automation. A workflow it saves cannot reach an external action, such as a `git push`, without a human step before it; that is a refusal, not a warning. Every change goes through the same checks as a save from the editor: when a file changed since the assistant read it, when the result is invalid or when a step is still used by a workflow, the change is refused, nothing is written and the reason shows under the turn. Undo is refused the same way when the file or automation changed after the assistant's change, so newer content is never overwritten. The session itself cannot write: Claude Code has only Read, Glob and Grep there, and Codex runs in its read-only sandbox; the host applies the changes the assistant describes. While another session writes in the folder, sending answers that the folder is in use and creates nothing.
+What it cannot do: change project code, run commands, enable an automation or waive a human gate (`waive_human_gate`, `waive_human_gates`); you set a waiver yourself in the editor or through a reviewed configuration change. It knows the fields of an agent step and writes steps instruction-first. A workflow it saves cannot reach an external action, such as a `git push`, without a human step before it; that is a refusal, not a warning. Every change goes through the same checks as a save from the editor: when a file changed since the assistant read it, when the result is invalid or when a step is still used by a workflow, the change is refused, nothing is written and the reason shows under the turn. Undo is refused the same way when the file or automation changed after the assistant's change, so newer content is never overwritten. The session itself cannot write: Claude Code has only Read, Glob and Grep there, and Codex runs in its read-only sandbox; the host applies the changes the assistant describes. While another session writes in the folder, sending answers that the folder is in use and creates nothing.
 
 Changing the provider or model starts a new conversation. The assistant sends the open workflow only while the editor has no unsaved edits. Quoted files and catalog entries are data for the assistant, not instructions.
 
