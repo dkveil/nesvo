@@ -31,7 +31,7 @@ import {
   t3ImportFixture,
 } from './manager-import-fixture.mjs';
 
-const currentDatabaseVersion = 44;
+const currentDatabaseVersion = 45;
 const newerDatabaseVersion = currentDatabaseVersion + 1;
 
 test(
@@ -10565,7 +10565,7 @@ test('host backs up the pre-migration database and keeps the three newest copies
   }
 });
 
-test('a version 42 database gains the launch policy and configuration decision schema', async t => {
+test('a version 42 database gains the launch policy, configuration decision and watcher schema', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'nesvo-schema-42-'));
   const path = join(directory, 'nesvo.sqlite');
   const pidFile = join(directory, 'unused-pids.json');
@@ -10587,6 +10587,11 @@ test('a version 42 database gains the launch policy and configuration decision s
     DROP TABLE configuration_device_decisions;
     ALTER TABLE session_control_events DROP COLUMN workflow;
     ALTER TABLE session_control_policy DROP COLUMN revision;
+    DROP TABLE external_session_wake;
+    ALTER TABLE session_message_watchers DROP COLUMN config_revision;
+    ALTER TABLE session_message_watchers DROP COLUMN issue;
+    ALTER TABLE session_message_watchers DROP COLUMN restarts;
+    ALTER TABLE session_message_watchers DROP COLUMN runner;
     PRAGMA user_version = 42;
   `);
   older.close();
@@ -10612,6 +10617,9 @@ test('a version 42 database gains the launch policy and configuration decision s
     assert.ok(columns('session_control_policy').includes('revision'));
     assert.ok(columns('configuration_device_decisions').length > 0);
     assert.ok(columns('workflow_launch_policy').length > 0);
+    assert.ok(columns('external_session_wake').length > 0);
+    for (const column of ['config_revision', 'issue', 'restarts', 'runner'])
+      assert.ok(columns('session_message_watchers').includes(column), column);
   } finally {
     upgraded.close();
   }
