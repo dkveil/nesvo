@@ -42134,3 +42134,300 @@ test('D100 every wired category takes its manual path at the level that resolves
   assert.equal(sent().length, 0);
   autonomy.close();
 });
+
+test('D100 plans, configuration proposals and authority changes resolve end to end', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-flows-')),
+  );
+  const pidFile = join(directory, 'pids.json');
+  const project = join(directory, 'project');
+  await mkdir(project);
+  const host = launch(join(directory, 'data'), pidFile, {
+    NESVO_TEST_MODE: '1',
+  });
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const autonomy = async input => {
+    const response = await host.request('computer-autonomy', input);
+    assert.equal(response.type, 'computer-autonomy', JSON.stringify(response));
+    return response.result;
+  };
+  const resolved = category =>
+    host.timeline
+      .filter(
+        message =>
+          message.type === 'autonomy-resolution-recorded' &&
+          message.resolution.category === category &&
+          message.resolution.status === 'resolved',
+      )
+      .map(message => message.resolution);
+  const until = async (read, label) => {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const value = await read();
+      if (value) return value;
+      await delay(100);
+    }
+    assert.fail(typeof label === 'function' ? label() : label);
+  };
+  const session = async id =>
+    (await host.request('get-session', { sessionId: id })).session;
+
+  await autonomy({ action: 'set-level', level: 'auto' });
+  const planned = (
+    await host.request('create-session', {
+      title: 'Planned work',
+      provider: 'Claude Code',
+      model: 'default',
+      mode: 'accept-edits',
+      directory: project,
+      planFirst: true,
+    })
+  ).session;
+  assert.equal(planned.plan.status, 'planning');
+  const first = await host.request('send-message', {
+    sessionId: planned.id,
+    messageId: randomUUID(),
+    text: 'fixture:exit-plan Step 1: edit notes.txt',
+  });
+  assert.equal(first.type, 'session', JSON.stringify(first));
+  const approved = await until(
+    () => resolved('plan-approval')[0],
+    () =>
+      'automatic plan approval: ' +
+      JSON.stringify([
+        host.timeline
+          .filter(message => message.type.startsWith('autonomy'))
+          .map(message => message.resolution),
+        host.observed
+          .slice(-3)
+          .map(item => [item.status, item.plan, item.role]),
+      ]),
+  );
+  assert.equal(approved.summary, 'Approved the plan');
+  assert.equal(approved.more, 'Step 1: edit notes.txt');
+  assert.equal(approved.level, 'auto');
+  const carried = await until(async () => {
+    const current = await session(planned.id);
+    return current.plan.status === 'accepted' &&
+      !['running', 'stopping'].includes(current.status)
+      ? current
+      : null;
+  }, 'the approved plan to run');
+  assert.equal(carried.mode, 'accept-edits');
+  assert.ok(
+    carried.stageRecords.some(
+      record => record.kind === 'plan-decision' && record.decision === 'accept',
+    ),
+  );
+  assert.equal(resolved('plan-approval').length, 1);
+
+  const config = async (method, input) => {
+    const reply = await host.request(method, input);
+    assert.equal(reply.type, 'configuration-result', JSON.stringify(reply));
+    return reply.result;
+  };
+  const route = { area: 'settings', key: 'inbox-routing' };
+  const device = await host.request('enroll-config-device', {
+    name: 'Proposing device',
+    grants: [
+      {
+        area: 'settings',
+        verbs: ['read', 'propose'],
+        global: true,
+        projects: [],
+      },
+    ],
+  });
+  assert.equal(device.type, 'config-enrollment', JSON.stringify(device));
+  const base = (await config('read-config-target', route)).target.version;
+  const proposal = await config('configuration', {
+    token: device.enrollment.token,
+    command: {
+      operation: 'propose',
+      mutation: {
+        target: route,
+        actionId: randomUUID(),
+        operation: 'update',
+        baseVersion: base,
+        draft: { kind: 'route', value: 'parent' },
+      },
+    },
+  });
+  assert.equal(proposal.receipt.status, 'pending', JSON.stringify(proposal));
+  const applied = await until(
+    () => resolved('configuration-change')[0],
+    'automatic configuration change',
+  );
+  assert.match(applied.more, /^Proposed by the device Proposing device/);
+  assert.equal(applied.undo, 'Settings › Change history');
+  await until(
+    async () =>
+      (await config('read-config-target', route)).target.value.value ===
+      'parent',
+    'the applied route',
+  );
+
+  const quiet = (
+    await host.request('create-session', {
+      title: 'Mode target',
+      provider: 'Codex',
+      model: 'fixture-codex',
+      mode: 'read-only',
+      directory: project,
+    })
+  ).session;
+  const modeTarget = {
+    area: 'authority',
+    subject: 'session-mode',
+    id: quiet.id,
+  };
+  const modeRead = await config('read-config-target', modeTarget);
+  assert.ok(modeRead.target, JSON.stringify(modeRead));
+  const modeBase = modeRead.target.version;
+  const authority = await config('propose-config-change', {
+    target: modeTarget,
+    actionId: randomUUID(),
+    operation: 'update',
+    baseVersion: modeBase,
+    draft: { kind: 'authority', value: 'supervised' },
+  });
+  assert.equal(authority.receipt.status, 'pending', JSON.stringify(authority));
+  await delay(700);
+  assert.equal((await session(quiet.id)).mode, 'read-only');
+  assert.equal(resolved('configuration-change').length, 1);
+  assert.ok((await autonomy({ action: 'read' })).autonomy.waiting >= 1);
+  await autonomy({ action: 'set-level', level: 'full' });
+  await delay(300);
+  assert.equal((await session(quiet.id)).mode, 'read-only');
+  assert.ok((await autonomy({ action: 'resolve-waiting' })).resolved >= 1);
+  await until(
+    async () => (await session(quiet.id)).mode === 'supervised',
+    'the authority change at Full',
+  );
+  const authorityRecord = resolved('configuration-change').at(-1);
+  assert.equal(authorityRecord.level, 'full');
+  assert.match(authorityRecord.more, /This changes authority\./);
+
+  const merge = await autonomy({
+    action: 'decide',
+    category: 'import-checkout-merge',
+    key: 'merge/owner/repo#7/' + 'a'.repeat(40),
+    summary: 'Merged pull request #7 at its reviewed commit',
+    subject: { project },
+  });
+  assert.equal(merge.verdict, 'allow');
+  assert.equal(
+    (
+      await autonomy({
+        action: 'decide',
+        category: 'import-checkout-merge',
+        key: 'merge/owner/repo#7/' + 'a'.repeat(40),
+        summary: 'Merged pull request #7 at its reviewed commit',
+        subject: { project },
+      })
+    ).verdict,
+    'allow',
+  );
+  assert.equal(resolved('import-checkout-merge').length, 1);
+  await autonomy({ action: 'set-level', level: 'ask' });
+  assert.equal(
+    (
+      await autonomy({
+        action: 'decide',
+        category: 'import-checkout-merge',
+        key: 'checkout/owner/repo#8',
+        summary: 'Checked out pull request #8',
+      })
+    ).verdict,
+    'ask',
+  );
+});
+
+test('D100 a limit override lets a turn continue past a refusing budget', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-limit-')),
+  );
+  const pidFile = join(directory, 'pids.json');
+  const project = join(directory, 'project');
+  await mkdir(project);
+  const data = join(directory, 'data');
+  const transcripts = join(data, 'claude-config', 'projects', 'fixture');
+  await mkdir(transcripts, { recursive: true });
+  const transcript = randomUUID();
+  await writeFile(
+    join(transcripts, transcript + '.jsonl'),
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: new Date().toISOString(),
+      sessionId: transcript,
+      cwd: project,
+      requestId: 'request',
+      costUSD: 0.5,
+      message: {
+        id: 'assistant-1',
+        model: 'claude-fixture-4',
+        usage: { input_tokens: 10, output_tokens: 20 },
+      },
+    }) + String.fromCharCode(10),
+  );
+  const host = launch(data, pidFile);
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const created = await host.request('create-session', {
+    title: 'Budgeted',
+    provider: 'Claude Code',
+    model: 'sonnet',
+    mode: 'read-only',
+    directory: project,
+  });
+  const sessionId = created.session.id;
+  const send = () =>
+    host.request('send-message', {
+      sessionId,
+      messageId: randomUUID(),
+      text: 'fixture:stream',
+    });
+  const finished = run =>
+    host.event(
+      session =>
+        session.id === sessionId &&
+        session.runId === run.runId &&
+        !['running', 'stopping'].includes(session.status),
+    );
+  const first = await send();
+  assert.equal(first.type, 'session', JSON.stringify(first));
+  await finished(first.session);
+  const budget = await host.request('create-cost-budget', {
+    scope: 'computer',
+    period: 'day',
+    limitUsd: 0.4,
+    action: 'refuse-new-turns',
+  });
+  assert.equal(budget.type, 'cost-budget', JSON.stringify(budget));
+  const refused = await send();
+  assert.equal(refused.type, 'error', JSON.stringify(refused).slice(0, 300));
+  assert.match(refused.message, /^Computer budget refused this turn/);
+  const autonomy = input => host.request('computer-autonomy', input);
+  await autonomy({ action: 'set-level', level: 'full' });
+  assert.equal((await send()).type, 'error');
+  await autonomy({
+    action: 'set-override',
+    scope: { kind: 'computer' },
+    category: 'limit-hold',
+    level: 'auto',
+  });
+  const continued = await send();
+  assert.equal(continued.type, 'session', JSON.stringify(continued));
+  await finished(continued.session);
+  const history = (
+    await autonomy({ action: 'history', limit: 20, category: 'limit-hold' })
+  ).result.history;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].summary, 'Continued past a budget');
+  assert.match(history[0].more, /^Computer budget refused this turn/);
+  assert.equal(history[0].sessionId, sessionId);
+});
