@@ -40435,6 +40435,7 @@ test(
     const computer = (await host.request('health')).health.instanceId;
     const device = await host.request('enroll-config-device', {
       name: 'Automation agent',
+      confirmed: true,
       grants: ['automations', 'automation-authority', 'authority'].map(
         area => ({
           area,
