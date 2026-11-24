@@ -4,7 +4,9 @@ import {
   gateRuleLimits,
   type WorkflowStepRecord,
   agentVerdictSchema,
+  isProviderSessionMode,
   parseDurationMs,
+  sessionModeSchema,
   stepResultLimits,
   type AgentVerdict,
   type CreateSessionInput,
@@ -31,6 +33,7 @@ import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
 import { commandRules } from '../agent-commands';
 import { prepareAgentSkills } from '../agent-skills';
+import { renderChildTemplate } from '../child-items';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -536,7 +539,33 @@ export const createAgentExecutor =
       : (definition.model ??
         defaults?.model ??
         (provider === run.gateProvider ? run.gateModel : 'default'));
-    const readOnlyTurn = !definition.mode || definition.mode === 'read-only';
+    let turnMode: Session['mode'] | null = null;
+    let modeRefusal: string | null = null;
+    if (definition.mode) {
+      try {
+        const rendered = renderChildTemplate(
+          definition.mode,
+          execution,
+          '',
+          0,
+          200,
+        );
+        const parsed = sessionModeSchema.safeParse(rendered);
+        if (
+          !parsed.success ||
+          (parsed.data !== 'full-access' &&
+            !isProviderSessionMode(provider, parsed.data))
+        )
+          modeRefusal = `${provider} does not report the permission mode "${rendered.slice(0, 60)}". Change mode on the step to a mode this provider reports.`;
+        else turnMode = parsed.data;
+      } catch (error) {
+        modeRefusal =
+          error instanceof Error
+            ? `The step mode could not be resolved: ${error.message}`
+            : 'The step mode could not be resolved.';
+      }
+    }
+    const readOnlyTurn = !turnMode || turnMode === 'read-only';
     const usages: TurnUsage[] = [];
     let skillNote: string | null = null;
     const findings = execution.probeFindings ?? [];
@@ -578,11 +607,7 @@ export const createAgentExecutor =
     };
     const interrupted: StepOutcome = { kind: 'interrupted' };
 
-    if (inAuthor && !readOnlyTurn && definition.mode !== author.mode)
-      return result(
-        'blocked',
-        `This step names the mode "${definition.mode}" but runs in the workflow's session, which uses "${author.mode}". Add runs_in: new to give the step its own session, or start the workflow in "${definition.mode}".`,
-      );
+    if (modeRefusal) return result('blocked', modeRefusal);
     let usage: ProviderUsage;
     try {
       usage = await ports.usage.read({ provider });
@@ -733,8 +758,9 @@ export const createAgentExecutor =
             sessionId: session.id,
             messageId,
             text,
-            readOnly: readOnlyTurn,
-            ...(readOnlyTurn ? { outputSchema: agentVerdictJsonSchema() } : {}),
+            ...(readOnlyTurn
+              ? { readOnly: true, outputSchema: agentVerdictJsonSchema() }
+              : { mode: turnMode! }),
             ...(inAuthor ? {} : { ephemeral: true, instructionsOnly: true }),
             privateResponse,
             ...(commands ? { commandRules: commands } : {}),

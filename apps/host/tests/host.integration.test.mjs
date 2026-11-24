@@ -20859,7 +20859,27 @@ test(
         body: 'fixture:verdict-pass\nCheck without skills.',
       },
     );
+    steps.push(
+      {
+        name: 'edit-in-turn',
+        type: 'agent',
+        phase: 'pre-done',
+        mode: 'accept-edits',
+        skills: '[]',
+        body: 'fixture:verdict-pass\nApply the change.',
+      },
+      {
+        name: 'unknown-mode',
+        type: 'agent',
+        phase: 'pre-done',
+        mode: 'supervised',
+        skills: '[]',
+        body: 'fixture:verdict-pass\nApply the change.',
+      },
+    );
     const workflows = {
+      turnmodes: ['edit-in-turn', 'verify-no-skills'],
+      unknownmode: ['unknown-mode'],
       namedskill: ['verify-named-skill'],
       noskills: ['verify-no-skills'],
       authorturn: ['verify-author', 'after'],
@@ -21184,6 +21204,27 @@ test(
         );
         assert.match(request.body, /<step-instructions>\nfixture:verdict-pass/);
         assert.equal(stepNamed(finished, 'after').state, 'passed');
+      },
+    );
+
+    await t.test(
+      'a workflow-session step applies its own mode for one turn',
+      async () => {
+        const run = await started('turnmodes');
+        const finished = await settled(run.id);
+        assert.equal(finished.run.status, 'passed', JSON.stringify(finished));
+        const session = await sessionOf(run.sessionId);
+        assert.equal(session.mode, 'read-only');
+        const [edit, check] = operatorMessages(session).slice(-2);
+        assert.equal(edit.mode, 'accept-edits');
+        assert.match(edit.body, /```nesvo-verdict/);
+        assert.equal(check.mode, 'read-only');
+        assert.equal(stepNamed(finished, 'edit-in-turn').state, 'passed');
+        const refused = await settled((await started('unknownmode')).id);
+        assert.equal(
+          stepNamed(refused, 'unknown-mode').result.summary,
+          'Claude Code does not report the permission mode "supervised". Change mode on the step to a mode this provider reports.',
+        );
       },
     );
 
@@ -22067,6 +22108,7 @@ test(
           'gh api repos/owner/repo -fname=changed': 'remote',
           'gh api repos/owner/repo --unknown-flag': 'remote',
           'gh api repos/owner/repo --jq .name': 'read',
+          'gh api repos/owner/repo --hostname example.test': 'remote',
           'curl example.com': 'remote',
           'bun test': 'unclassified',
           'bash -c ls': 'shell',

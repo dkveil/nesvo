@@ -467,6 +467,7 @@ export type WorkflowTurn = {
   isolatedPrompt?: string;
   commandRules?: CommandRules;
   readDirectories?: readonly string[];
+  mode?: Session['mode'];
 };
 
 export const isCoordinatorCandidate = (session: Session): boolean =>
@@ -603,6 +604,7 @@ type LaunchTurn = {
   privateResponse?: boolean;
   commandRules?: CommandRules;
   readDirectories?: readonly string[];
+  turnMode?: Session['mode'];
 };
 
 export type RunOutcome = {
@@ -976,7 +978,9 @@ export class SessionService {
       this.closing ||
       this.unsaved.size ||
       this.active.has(session.id) ||
-      this.folderWait(this.runRequest(session, accessFor(session.mode)))
+      this.folderWait(
+        this.runRequest(session, accessFor(turn.mode ?? session.mode)),
+      )
     )
       return 'busy';
     this.resolveDirectory(session.directory);
@@ -992,6 +996,12 @@ export class SessionService {
       turn.skillHash,
       'workflow',
     );
+    if (turn.mode) {
+      const request = session.messages.find(
+        message => message.id === turn.messageId,
+      );
+      if (request) request.mode = turn.mode;
+    }
     if (turn.resultless && session.runId)
       this.resultlessRuns.add(session.runId);
     if (ephemeral) session.providerSessionId = randomUUID();
@@ -1015,8 +1025,12 @@ export class SessionService {
         isolatedContext:
           !!turn.isolatedPrompt && turn.assistant && turn.readOnly,
         privateResponse: turn.readOnly && turn.privateResponse,
-        commandRules: turn.readOnly ? turn.commandRules : undefined,
+        commandRules:
+          turn.readOnly || turn.mode === 'read-only'
+            ? turn.commandRules
+            : undefined,
         readDirectories: turn.readDirectories,
+        turnMode: turn.mode,
       },
     );
     return 'sent';
@@ -5540,8 +5554,12 @@ export class SessionService {
       coordinatorWake,
       commandRules,
       readDirectories,
+      turnMode,
     }: LaunchTurn,
   ): void {
+    const mode: Session['mode'] = readOnly
+      ? 'read-only'
+      : (turnMode ?? session.mode);
     const inherited =
       !coordinatorWake && session.role === 'orchestrator'
         ? this.reviews.inherited(session)
@@ -5815,7 +5833,7 @@ export class SessionService {
                 };
           }
         }
-        if (isWritableSessionMode(session.mode))
+        if (isWritableSessionMode(mode))
           baseline = await captureWorkspace(
             session.directory,
             controller.signal,
@@ -5889,7 +5907,7 @@ export class SessionService {
           inboxRules =
             (await this.options.inbox?.prepareTurn(
               session,
-              { mode: readOnly ? 'read-only' : session.mode },
+              { mode },
               controller.signal,
             )) ?? null;
         } catch {
@@ -5941,10 +5959,10 @@ export class SessionService {
         const automation = this.options.automations?.active(session)
           ? this.options.automations
           : null;
-        if (session.mode === 'full-access' && !readOnly) assertFullAccess();
+        if (mode === 'full-access') assertFullAccess();
         const grants = this.options.readonlyGrants;
         const readonlyMcpGrant: ReadonlyMcpApproval | undefined =
-          mcpTurn && session.mode === 'read-only' && grants?.hasGrant(session)
+          mcpTurn && mode === 'read-only' && grants?.hasGrant(session)
             ? {
                 candidate: (server, tool) =>
                   grants.candidate(session, server, tool),
@@ -5983,9 +6001,9 @@ export class SessionService {
                 readonlyMcpGrant,
                 sessionId: session.providerSessionId,
                 mode:
-                  session.mode === 'full-access' && !readOnly
+                  mode === 'full-access'
                     ? 'full-access'
-                    : session.mode === 'supervised'
+                    : mode === 'supervised'
                       ? 'supervised'
                       : 'read-only',
                 assertFullAccess,
@@ -6048,7 +6066,7 @@ export class SessionService {
                 readonlyMcpGrant,
                 planHooks:
                   mcpTurn &&
-                  session.mode === 'read-only' &&
+                  mode === 'read-only' &&
                   grants?.hasHooks(session.id)
                     ? () => grants.planHooks(session, controller.signal)
                     : undefined,
@@ -6087,16 +6105,15 @@ export class SessionService {
                 ...(instructionsOnly ? { instructionsOnly } : {}),
                 ...(isolatedContext ? { isolatedContext } : {}),
                 ...(assistantPrompt ? { assistantPrompt } : {}),
-                mode: readOnly ? 'read-only' : session.mode,
-                approvals:
-                  !readOnly && !ephemeral && session.mode !== 'full-access',
+                mode,
+                approvals: !readOnly && !ephemeral && mode !== 'full-access',
                 assertFullAccess,
                 ...(automation &&
                 !readOnly &&
                 !ephemeral &&
                 !outputSchema &&
                 !assistantPrompt &&
-                session.mode !== 'full-access'
+                mode !== 'full-access'
                   ? {
                       permissionRules: {
                         allows: (candidate: AllowCandidate) =>
@@ -6165,7 +6182,7 @@ export class SessionService {
       finished: Promise.resolve(),
       evictedActivities: new Set(),
     };
-    this.claimRun(active, accessFor(session.mode));
+    this.claimRun(active, accessFor(mode));
     this.active.set(session.id, active);
     active.finished = handle.done
       .then(async result => {
