@@ -706,7 +706,7 @@ export const serveHost = ({
                   return budget.refusal &&
                     autonomy.current?.service.decide({
                       category: 'limit-hold',
-                      key: `budget/${session.id}/${now.toISOString()}`,
+                      key: `budget/${session.id}/${Math.floor(now.getTime() / 10_000)}`,
                       summary: 'Continued past a budget',
                       more: budget.refusal,
                       subject: {

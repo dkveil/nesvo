@@ -95,6 +95,7 @@ export function installAutonomy(ports: Ports) {
     session: session =>
       sessionDecisions(session, subjectOf(session), ports.held(session.id)),
     sessions: ports.sessions,
+    lookup: ports.session,
     scans: {
       reviews: () =>
         ids(
@@ -264,6 +265,14 @@ export function installAutonomy(ports: Ports) {
     return outcomes;
   };
 
+  const observeSession = (session: Session) => {
+    resolver.observeSession(session);
+    if (session.worktree) resolver.observe('recipes');
+    if (session.worktree?.workerTargetBranch) resolver.observe('worker-merges');
+    if (resolver.running())
+      void trustRepository(session).catch(() => undefined);
+  };
+
   const execute = async (
     raw: ComputerAutonomyInput,
     actor: AutonomyActor,
@@ -327,15 +336,11 @@ export function installAutonomy(ports: Ports) {
       const scan = eventScans[event.type];
       if (scan) resolver.observe(scan);
       if (event.type === 'review-changed') resolver.observe('worker-merges');
+      if (event.type !== 'session-changed' || !resolver.running()) return;
+      const session = ports.session(event.session.id);
+      if (session) observeSession(session);
     },
-    observeSession: (session: Session) => {
-      resolver.observeSession(session);
-      if (session.worktree) resolver.observe('recipes');
-      if (session.worktree?.workerTargetBranch)
-        resolver.observe('worker-merges');
-      if (resolver.running())
-        void trustRepository(session).catch(() => undefined);
-    },
+    observeSession,
     levelFor: (directory: string | undefined) =>
       service.check({
         category: 'full-access',

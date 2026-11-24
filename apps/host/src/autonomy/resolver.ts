@@ -5,12 +5,14 @@ import type { PendingDecision } from './session-decisions';
 
 const seenLimit = 20_000;
 const sweepIntervalMs = 5_000;
+const sessionGroup = 'session/';
 const busyRetryMs = 4_000;
 const unpreparedRetryMs = 30_000;
 
 type Sources = {
   session: (session: Session) => PendingDecision[];
   sessions: () => Session[];
+  lookup: (id: string) => Session | undefined;
   scans: Record<string, () => PendingDecision[]>;
 };
 
@@ -20,6 +22,7 @@ export class AutonomyResolver {
   private chain: Promise<void> = Promise.resolve();
   private started = false;
   private readonly retryAt = new Map<string, number>();
+  private readonly retrySessions = new Set<string>();
   private readonly timer: NodeJS.Timeout;
 
   constructor(
@@ -56,7 +59,7 @@ export class AutonomyResolver {
   observeSession(session: Session) {
     if (!this.started || !this.service.active()) return;
     this.consider(
-      `session/${session.id}`,
+      sessionGroup + session.id,
       this.safely(() => this.sources.session(session)),
     );
   }
@@ -93,7 +96,7 @@ export class AutonomyResolver {
   private everything(): [string, PendingDecision[]][] {
     return [
       ...this.listSessions().map((session): [string, PendingDecision[]] => [
-        `session/${session.id}`,
+        sessionGroup + session.id,
         this.safely(() => this.sources.session(session)),
       ]),
       ...Object.entries(this.sources.scans).map(
@@ -128,6 +131,11 @@ export class AutonomyResolver {
       return;
     }
     for (const name of Object.keys(this.sources.scans)) this.observe(name);
+    for (const id of [...this.retrySessions]) {
+      this.retrySessions.delete(id);
+      const session = this.sources.lookup(id);
+      if (session) this.observeSession(session);
+    }
   }
 
   private consider(
@@ -165,6 +173,8 @@ export class AutonomyResolver {
         if (!request || (reply?.type === 'error' && reply.code === 'busy')) {
           this.service.release(resolution.id);
           this.seen.delete(decision.key);
+          if (group.startsWith(sessionGroup))
+            this.retrySessions.add(group.slice(sessionGroup.length));
           this.retryAt.set(
             decision.key,
             Date.now() + (request ? busyRetryMs : unpreparedRetryMs),
