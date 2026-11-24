@@ -232,6 +232,7 @@ import {
   configurationDecision,
   gateRuleDecision,
   inboxItemDecision,
+  lessonDecision,
   recipeDecision,
   wakeDeliveryDecision,
 } from './autonomy/host-decisions';
@@ -951,6 +952,8 @@ export const serveHost = ({
             configuration
               .list({ status: 'pending' })
               .changes.flatMap(change => configurationDecision(change)),
+          lessons: () =>
+            lessons.current?.overview().lessons.flatMap(lessonDecision) ?? [],
           'wake-deliveries': () =>
             database
               .prepare(

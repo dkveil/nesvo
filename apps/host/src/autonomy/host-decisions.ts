@@ -4,6 +4,7 @@ import type {
   CoordinatorWakeState,
   GateRuleProposal,
   InboxItem,
+  Lesson,
   WorktreeRecipeRun,
 } from '@nesvo/contracts';
 import { decisionId } from './service';
@@ -96,6 +97,28 @@ export function gateRuleDecision(
             decisionId: decisionId(key),
             action: 'accept',
           },
+        },
+      },
+    },
+  ];
+}
+
+export function lessonDecision(lesson: Lesson): PendingDecision[] {
+  if (lesson.state !== 'proposed') return [];
+  return [
+    {
+      category: 'gate-proposal',
+      key: `lesson/${lesson.key}/${lesson.version}`,
+      summary: 'Approved a proposed lesson',
+      more: lesson.description,
+      subject: { project: lesson.project },
+      undo: 'Settings › Lessons',
+      request: {
+        method: 'decide-lesson',
+        input: {
+          key: lesson.key,
+          expectedVersion: lesson.version,
+          decision: 'approve',
         },
       },
     },
