@@ -26,9 +26,11 @@ import {
 import { StepStateIcon } from '@/entities/workflow/step-state-icon';
 import { stepTypeLabels } from '@/entities/workflow-graph';
 import { hostKey } from '@/shared/lib/host-key';
+import { insideFolder } from '@/shared/lib/inside-folder';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
+import { NativeDisclosure } from '@/shared/ui/disclosure';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import {
@@ -112,6 +114,49 @@ function EvidencePreview({ state }: { state: PreviewState }) {
   return <CodeBlock aria-label="Evidence preview" code={evidence.text} wrap />;
 }
 
+const LINE_BREAK = String.fromCharCode(10);
+
+const evidenceNote = (item: Evidence) => {
+  const text = item.text ?? '';
+  if (!text.startsWith(item.label)) return text;
+  const line = text.indexOf(LINE_BREAK);
+  return line < 0 ? '' : text.slice(line + 1);
+};
+
+const SUMMARY_PREVIEW_CHARACTERS = 320;
+const SUMMARY_PREVIEW_LINES = 6;
+
+function Summary({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long =
+    text.length > SUMMARY_PREVIEW_CHARACTERS ||
+    text.split(LINE_BREAK).length > SUMMARY_PREVIEW_LINES;
+  return (
+    <div className="space-y-1">
+      <p
+        className={cn(
+          'leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]',
+          long && !expanded && 'line-clamp-6',
+        )}
+      >
+        {text}
+      </p>
+      {long && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(value => !value)}
+          className="-ml-2 text-muted-foreground"
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function StepResult({
   run,
   steps,
@@ -137,6 +182,7 @@ export function StepResult({
     requests.current += 1;
   }, [record?.id]);
   if (!view) return null;
+  const local = (text: string) => insideFolder(text, run.directory);
   const { definition } = view;
   const result = record?.result ?? null;
   const state = record?.state ?? 'pending';
@@ -212,7 +258,7 @@ export function StepResult({
               Iteration {record.iteration}
             </span>
           )}
-          {record && record.attempt > 0 && (
+          {record && attempts.length > 1 && (
             <span className="text-muted-foreground">
               Attempt {record.attempt}
             </span>
@@ -270,9 +316,10 @@ export function StepResult({
           />
         </>
       ) : result ? (
-        <p className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {result.summary || 'No summary was reported.'}
-        </p>
+        <Summary
+          key={record?.id}
+          text={local(result.summary) || 'No summary was reported.'}
+        />
       ) : (
         <p className="leading-5 text-muted-foreground">
           {state === 'running'
@@ -281,6 +328,45 @@ export function StepResult({
               ? null
               : (stateNotes[state] ?? 'No result was reported.')}
         </p>
+      )}
+      {result?.notes?.map(note => (
+        <p
+          key={note}
+          className="text-2xs leading-4 text-muted-foreground [overflow-wrap:anywhere]"
+        >
+          {note}
+        </p>
+      ))}
+      {!!result?.attempts?.length && (
+        <section aria-label="Attempts" className="space-y-0.5">
+          <SectionLabel className="px-0">Attempts</SectionLabel>
+          {result.attempts.map(item => (
+            <NativeDisclosure
+              key={item.attempt}
+              className="-mx-2"
+              contentClassName="space-y-1.5 pr-2"
+              icon={
+                <StepStateIcon
+                  state={item.status === 'accepted' ? 'passed' : 'failed'}
+                />
+              }
+              title={`Attempt ${item.attempt} · ${item.status === 'accepted' ? 'passed' : 'failed'}`}
+            >
+              <p className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {item.summary || 'No findings were reported.'}
+              </p>
+              {item.findings.map((finding, position) => (
+                <p
+                  key={position}
+                  className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
+                >
+                  <span className="text-foreground">{finding.label}</span>
+                  {finding.text ? ` — ${finding.text}` : ''}
+                </p>
+              ))}
+            </NativeDisclosure>
+          ))}
+        </section>
       )}
       {record?.state === 'passed' &&
         run.status === 'passed' &&
@@ -338,7 +424,7 @@ export function StepResult({
             entries={outputs.map(([key, value]) => ({
               key,
               label: key,
-              value: <span className="select-text">{value}</span>,
+              value: <span className="select-text">{local(value)}</span>,
             }))}
           />
         </section>
@@ -363,7 +449,7 @@ export function StepResult({
                       className="min-w-0 flex-1 truncate"
                       title={item.label}
                     >
-                      {item.label}
+                      {local(item.label)}
                     </span>
                     {item.rule && (
                       <span className="font-mono text-2xs text-muted-foreground">
@@ -391,9 +477,9 @@ export function StepResult({
                       {item.url}
                     </p>
                   )}
-                  {item.text && (
+                  {evidenceNote(item) && (
                     <p className="pl-6 text-2xs leading-5 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
-                      {item.text}
+                      {local(evidenceNote(item))}
                     </p>
                   )}
                   {item.path && !previewable && (
