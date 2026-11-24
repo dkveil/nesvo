@@ -30,6 +30,8 @@ import {
   inside,
   type DefinitionFile,
 } from './definitions';
+import { document } from '../skills/portable';
+import { definitionFrontmatter } from './definition-limits';
 import { filterResultText } from './evidence';
 import type {
   DeleteDefinitionInput,
@@ -41,7 +43,16 @@ import type {
 } from './writer';
 import { writeProjectProfile } from './writer';
 
-const WAIVER_FIELD = /^waive_human_gates?[ ]*:/m;
+const WAIVER_FIELDS = ['waive_human_gate', 'waive_human_gates'];
+
+const waivesHumanGate = (text: string) => {
+  try {
+    const { fields } = document(text, 'Definition', definitionFrontmatter);
+    return WAIVER_FIELDS.some(field => field in fields);
+  } catch {
+    return false;
+  }
+};
 
 export type ChangeContext = {
   conversationId: string;
@@ -497,7 +508,7 @@ export class AssistantChanges {
       return invalid('Name the hash of the file you change in basedOnHash.');
     if (operation.op !== 'delete' && operation.document === null)
       return invalid('A create or update needs the complete document.');
-    if (operation.document && WAIVER_FIELD.test(operation.document))
+    if (operation.document && waivesHumanGate(operation.document))
       return refusalOf(operation, target, 'unsafe', [
         issueAt(
           target.path,

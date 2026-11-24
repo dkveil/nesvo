@@ -1925,7 +1925,7 @@ if (args.length === 1 && args[0] === '--version') {
         definitionChange(
           'step',
           'waived',
-          '---\nname: waived\ntype: command\nphase: pre-push\neffect: external\nwaive_human_gate: true\n---\ngit push\n',
+          '---\nname: waived\ntype: command\nphase: pre-push\neffect: external\n"waive_human_gate": true\n---\ngit push\n',
         ),
         definitionChange('step', '../escape', lintStep),
         { kind: 'step', op: 'rename' },
