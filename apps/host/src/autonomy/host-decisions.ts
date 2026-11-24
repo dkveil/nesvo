@@ -1,6 +1,7 @@
 import type {
   AutonomySubject,
   ConfigurationChange,
+  CoordinatorWakeState,
   GateRuleProposal,
   InboxItem,
   WorktreeRecipeRun,
@@ -155,6 +156,30 @@ export function recipeDecision(
           decision: 'approve',
           sha256: run.recipe.sha256,
         },
+      },
+    },
+  ];
+}
+
+export function wakeDeliveryDecision(
+  state: CoordinatorWakeState,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  const { sessionId, batchId } = state;
+  if (!sessionId || !batchId || !state.continueRequired || !state.pending)
+    return [];
+  const key = `recovery/wake/${sessionId}/${batchId}`;
+  return [
+    {
+      category: 'recovery-continue',
+      key,
+      summary: 'Delivered updates the restart had held back',
+      more: `${state.pending} ${state.pending === 1 ? 'update' : 'updates'} from child sessions`,
+      subject,
+      fresh: true,
+      request: {
+        method: 'continue-coordinator-delivery',
+        input: { sessionId, batchId, messageId: decisionId(key) },
       },
     },
   ];

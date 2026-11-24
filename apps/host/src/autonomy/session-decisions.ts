@@ -1,4 +1,5 @@
 import {
+  isWorkerInterruptedByRestart,
   type Approval,
   type AutonomyRisk,
   type AutonomySubject,
@@ -154,7 +155,70 @@ export function sessionDecisions(
       },
     });
   }
-  return decisions;
+  return [...decisions, ...recoveryDecisions(session, subject)];
+}
+
+function recoveryDecisions(
+  session: Session,
+  subject: AutonomySubject,
+): PendingDecision[] {
+  const { id: sessionId, runId } = session;
+  if (runId && session.parentId && isWorkerInterruptedByRestart(session)) {
+    const key = `recovery/worker/${sessionId}/${runId}`;
+    return [
+      {
+        category: 'recovery-continue',
+        key,
+        summary: `Continued worker "${session.title}" after the restart`,
+        subject,
+        fresh: true,
+        request: {
+          method: 'continue-worker',
+          input: {
+            sessionId: session.parentId,
+            workerId: sessionId,
+            interruptedRunId: runId,
+            messageId: decisionId(key),
+          },
+        },
+      },
+    ];
+  }
+  const wait = session.coordinatorWait;
+  if (
+    !wait ||
+    session.status !== 'interrupted' ||
+    session.delegations.some(
+      item =>
+        item.runId === wait.runId &&
+        [
+          'pending',
+          'planning',
+          'plan-ready',
+          'running',
+          'interrupted',
+        ].includes(item.status),
+    )
+  )
+    return [];
+  const key = `recovery/coordinator/${sessionId}/${wait.runId}`;
+  return [
+    {
+      category: 'recovery-continue',
+      key,
+      summary: 'Continued the coordinator after the restart',
+      subject,
+      fresh: true,
+      request: {
+        method: 'continue-coordinator',
+        input: {
+          sessionId,
+          waitRunId: wait.runId,
+          messageId: decisionId(key),
+        },
+      },
+    },
+  ];
 }
 
 export function workerMergeDecision(

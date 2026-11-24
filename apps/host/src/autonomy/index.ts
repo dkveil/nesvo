@@ -58,6 +58,7 @@ const eventScans: Partial<Record<DesktopEvent['type'], string>> = {
   'review-changed': 'reviews',
   'workflow-step-changed': 'gates',
   'scheduled-job-changed': 'automations',
+  'coordinator-wake-changed': 'wake-deliveries',
   'configuration-changed': 'configuration',
   'gate-rule-proposal-changed': 'gate-proposals',
   'inbox-item-changed': 'inbox-items',

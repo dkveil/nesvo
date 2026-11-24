@@ -233,6 +233,7 @@ import {
   gateRuleDecision,
   inboxItemDecision,
   recipeDecision,
+  wakeDeliveryDecision,
 } from './autonomy/host-decisions';
 import {
   defaultSetupProfilePath,
@@ -950,6 +951,21 @@ export const serveHost = ({
             configuration
               .list({ status: 'pending' })
               .changes.flatMap(change => configurationDecision(change)),
+          'wake-deliveries': () =>
+            database
+              .prepare(
+                "SELECT DISTINCT json_extract(document, '$.parentId') AS id FROM sessions WHERE json_extract(document, '$.parentId') IS NOT NULL",
+              )
+              .all()
+              .flatMap(row => {
+                const parent = store.get(String(row.id));
+                return parent && !parent.coordinatorWait && control.current
+                  ? wakeDeliveryDecision(
+                      control.current.wake.state(parent.id),
+                      autonomy.current!.subjectOf(parent),
+                    )
+                  : [];
+              }),
           'gate-proposals': () =>
             gateRuleStore.proposals().flatMap(proposal => {
               const session = store.get(proposal.sessionId);
