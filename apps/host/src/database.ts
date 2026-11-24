@@ -19,7 +19,7 @@ import { installConfigurationTables } from './workflows/assistant-change-store';
 import { installSetupProfile } from './setup-profile-service';
 import { installConfigurationDecisionTables } from './configuration-decision-store';
 
-const DATABASE_VERSION = 43;
+const DATABASE_VERSION = 44;
 class NewerDatabaseError extends Error {}
 class DatabaseIntegrityError extends Error {}
 const BACKUP_LIMIT = 3;

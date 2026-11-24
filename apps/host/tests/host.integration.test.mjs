@@ -31,7 +31,7 @@ import {
   t3ImportFixture,
 } from './manager-import-fixture.mjs';
 
-const currentDatabaseVersion = 43;
+const currentDatabaseVersion = 44;
 const newerDatabaseVersion = currentDatabaseVersion + 1;
 
 test(
@@ -10069,6 +10069,59 @@ test('host backs up the pre-migration database and keeps the three newest copies
   } finally {
     backup.close();
   }
+});
+
+test('a version 42 database gains the launch policy and configuration decision schema', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'nesvo-schema-42-'));
+  const path = join(directory, 'nesvo.sqlite');
+  const pidFile = join(directory, 'unused-pids.json');
+  let host = launch(directory, pidFile);
+  t.after(async () => {
+    if (host.child.exitCode === null) host.child.kill();
+    await host.exited;
+    await rm(directory, { recursive: true, force: true });
+  });
+  const { policy } = await host.request('read-session-control-policy');
+  await host.request('save-session-control-policy', {
+    ...policy,
+    enabled: true,
+  });
+  await host.stop();
+  const older = new DatabaseSync(path);
+  older.exec(`
+    DROP TABLE workflow_launch_policy;
+    DROP TABLE configuration_device_decisions;
+    ALTER TABLE session_control_events DROP COLUMN workflow;
+    ALTER TABLE session_control_policy DROP COLUMN revision;
+    PRAGMA user_version = 42;
+  `);
+  older.close();
+  host = launch(directory, pidFile);
+  const launches = await host.request('read-launch-policy');
+  assert.equal(launches.type, 'launch-policy', JSON.stringify(launches));
+  assert.deepEqual(launches.state, { policy: { entries: [] }, revision: 0 });
+  const kept = await host.request('read-session-control-policy');
+  assert.equal(kept.policy.enabled, true);
+  await host.stop();
+  const upgraded = new DatabaseSync(path, { readOnly: true });
+  try {
+    assert.equal(
+      upgraded.prepare('PRAGMA user_version').get().user_version,
+      currentDatabaseVersion,
+    );
+    const columns = table =>
+      upgraded
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map(column => column.name);
+    assert.ok(columns('session_control_events').includes('workflow'));
+    assert.ok(columns('session_control_policy').includes('revision'));
+    assert.ok(columns('configuration_device_decisions').length > 0);
+    assert.ok(columns('workflow_launch_policy').length > 0);
+  } finally {
+    upgraded.close();
+  }
+  assert.ok((await readdir(directory)).includes('nesvo.sqlite.v42.bak'));
 });
 
 test('host reports integrity failure without logging the database path', async t => {
