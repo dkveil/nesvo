@@ -1560,8 +1560,9 @@ async function smokeConfigurationProfile(app, page) {
     false,
   );
   await nativeDevice
-    .getByRole('checkbox', { name: 'Appearance', exact: true })
-    .check();
+    .getByRole('combobox', { name: 'Access to Appearance', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Read', exact: true }).click();
   await configurationShot(app, page, 'follow-up-devices');
   await nativeDevice
     .getByRole('button', { name: 'Enroll device', exact: true })
@@ -1701,8 +1702,9 @@ async function smokeConfigurationProfile(app, page) {
     .getByRole('textbox', { name: 'Device name' })
     .fill('Release reviewer');
   await grantsDialog
-    .getByRole('checkbox', { name: 'Appearance', exact: true })
-    .check();
+    .getByRole('combobox', { name: 'Access to Appearance', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Read', exact: true }).click();
   await configurationShot(app, page, 'stage-2-device-grants');
 }
 const providerPids = new Set();
