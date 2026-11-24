@@ -35,26 +35,24 @@ export function AutomationApproval({
     );
   if (approval?.state === 'withheld')
     return (
-      <InlineNotice
-        tone="warning"
-        data-automation-approval="withheld"
-        className="flex flex-wrap items-center gap-x-2 gap-y-1"
-      >
-        <span>
-          Approval needed. {approval.reason}
-          {editing ? ' Saving here approves what you see.' : ''}
+      <InlineNotice tone="warning" data-automation-approval="withheld">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            Approval needed. {approval.reason}
+            {editing ? ' Saving here approves what you see.' : ''}
+          </span>
+          {onApprove && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={onApprove}
+            >
+              Approve
+            </Button>
+          )}
         </span>
-        {onApprove && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={onApprove}
-          >
-            Approve
-          </Button>
-        )}
       </InlineNotice>
     );
   if (editing)
