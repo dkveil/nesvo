@@ -35,147 +35,309 @@ export const raisesAutonomy = (
 export const autonomyCategories = [
   {
     id: 'operation-approval',
-    connected: true,
     label: 'Operation approvals',
     description: 'Commands, file changes and tool calls a provider asks about.',
     policy: 'level',
+    from: 'auto',
     answer: 'Allow once',
+    stage: 'connected',
   },
   {
     id: 'worker-proposal',
-    connected: true,
     label: 'Worker proposals',
     description:
       'Workers a coordinator proposes and sessions it asks to adopt.',
     policy: 'level',
+    from: 'auto',
     answer: 'Accept',
+    stage: 'connected',
   },
   {
     id: 'plan-approval',
-    connected: true,
     label: 'Plans',
     description: 'Plans of plan-first sessions and workers.',
     policy: 'level',
+    from: 'auto',
     answer: 'Approve the plan',
+    stage: 'connected',
   },
   {
     id: 'session-control',
-    connected: true,
     label: 'Session control',
-    description:
-      'Feedback a coordinator sends to a running child session. Deliveries to an idle coordinator keep their own wake setting.',
+    description: 'Feedback a coordinator sends to a running child session.',
     policy: 'level',
+    from: 'auto',
     answer: 'Accept',
+    stage: 'connected',
   },
   {
     id: 'definition-approval',
-    connected: true,
     label: 'Definitions and commands',
     description:
-      'Worktree setup recipes approved by content. Repository integrations, hooks, watcher commands and repository trust still ask in this version.',
+      'Worktree recipes and providers, repository integrations and hooks, read-only grants and watcher commands. Repository content nobody reviewed waits for Full.',
     policy: 'level',
-    answer: 'Approve the reviewed content',
+    from: 'auto',
+    answer: 'Approve the exact content',
+    stage: 'connected',
   },
   {
     id: 'profile-authority',
-    connected: false,
     label: 'Setup profile authority',
-    description: 'Profile entries that are withheld for review.',
+    description:
+      'Profile entries withheld for review. Entries from a shared layer wait for Full.',
     policy: 'level',
+    from: 'auto',
     answer: 'Approve the entry',
+    stage: 'connected',
   },
   {
     id: 'configuration-change',
-    connected: true,
     label: 'Configuration changes',
     description:
-      'Changes proposed by the assistant or a configuration device. Changes of authority still need your confirmation in the desktop.',
+      'Changes proposed by the assistant or a configuration device. Changes of authority wait for Full.',
     policy: 'level',
+    from: 'auto',
     answer: 'Apply the previewed change',
+    stage: 'connected',
   },
   {
     id: 'full-access',
-    connected: true,
     label: 'Full access',
     description:
       'The Full access switch and its confirmation for each session.',
     policy: 'level',
+    from: 'full',
     answer: 'Confirm',
+    stage: 'connected',
   },
   {
     id: 'result-acceptance',
-    connected: true,
     label: 'Result acceptance',
     description: 'Saved results that wait for your review.',
     policy: 'level',
+    from: 'auto',
     answer: 'Accept the exact version',
+    stage: 'connected',
   },
   {
     id: 'worker-merge',
-    connected: false,
     label: 'Worker merges',
-    description: 'Merging or discarding a worker branch.',
+    description: 'The branch of a worker whose result was accepted.',
     policy: 'level',
-    answer: 'Merge',
+    from: 'auto',
+    answer: 'Merge the reviewed commit',
+    stage: 'connected',
   },
   {
     id: 'workflow-gate',
-    connected: true,
     label: 'Workflow gates',
     description: 'Human steps in a workflow run.',
     policy: 'level',
+    from: 'auto',
     answer: 'Follow the recommendation, otherwise approve',
+    stage: 'connected',
   },
   {
     id: 'gate-proposal',
-    connected: true,
-    label: 'Rule proposals',
-    description:
-      'Gate rules proposed after a run. Lesson proposals still ask in this version.',
+    label: 'Rule and lesson proposals',
+    description: 'Gate rules and lessons proposed after a run.',
     policy: 'level',
+    from: 'auto',
     answer: 'Accept the proposal',
+    stage: 'connected',
   },
   {
     id: 'automation-start',
-    connected: true,
     label: 'Automation starts',
     description: 'Automations that ask before each run.',
     policy: 'level',
+    from: 'auto',
     answer: 'Start',
-  },
-  {
-    id: 'limit-hold',
-    connected: false,
-    label: 'Budget and usage limits',
-    description:
-      'Limits you set. They keep holding at every level unless you override this category.',
-    policy: 'hold',
-    answer: 'Continue past the limit',
-  },
-  {
-    id: 'external-item',
-    connected: true,
-    label: 'Rule holds and external items',
-    description:
-      'Items held by an Inbox rule. They keep waiting at every level unless you override this category. Items posted from outside always wait.',
-    policy: 'hold',
-    answer: 'Approve',
+    stage: 'connected',
   },
   {
     id: 'import-checkout-merge',
-    connected: false,
     label: 'Import, checkout and merge',
-    description: 'Confirmations before importing, checking out or merging.',
+    description:
+      'Confirmations before importing conversations, checking out a pull request or merging its reviewed commit.',
     policy: 'level',
+    from: 'auto',
     answer: 'Confirm',
+    stage: 'connected',
+  },
+  {
+    id: 'recovery-continue',
+    label: 'Continue after a restart',
+    description:
+      'Workers and coordinators a host restart interrupted. One new message on the recorded thread, never a replay.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Continue',
+    stage: 'connected',
+  },
+  {
+    id: 'limit-hold',
+    label: 'Budget and usage limits',
+    description:
+      'Limits you set keep holding at every level. Override this category to let work continue past a limit.',
+    policy: 'hold',
+    from: 'auto',
+    answer: 'Continue past the limit',
+    stage: 'connected',
+  },
+  {
+    id: 'external-item',
+    label: 'Inbox rule holds',
+    description:
+      'Items held by an Inbox rule keep waiting at every level. Override this category to release them.',
+    policy: 'hold',
+    from: 'auto',
+    answer: 'Approve',
+    stage: 'connected',
+  },
+  {
+    id: 'workflow-launch',
+    label: 'Workflow launches',
+    description: 'A coordinator starts a workflow that is not pinned.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Start the launch',
+    stage: 'integration',
+  },
+  {
+    id: 'launch-policy-change',
+    label: 'Launch policy changes',
+    description: 'A change of what coordinators may launch.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Apply the change',
+    stage: 'integration',
+  },
+  {
+    id: 'launch-limit-change',
+    label: 'Launch limit changes',
+    description: 'A change of how many sessions a launch may start.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Apply the change',
+    stage: 'integration',
+  },
+  {
+    id: 'pending-decision',
+    label: 'Decisions answered by a device',
+    description: 'A configuration device answers a waiting decision.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Accept the answer',
+    stage: 'integration',
+  },
+  {
+    id: 'device-grant',
+    label: 'Device grants',
+    description: 'A configuration device asks for a wider grant.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Grant',
+    stage: 'integration',
+  },
+  {
+    id: 'watcher-command',
+    label: 'Watcher commands',
+    description: 'The command a watcher runs, approved by content.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Approve the exact command',
+    stage: 'integration',
+  },
+  {
+    id: 'watcher-start',
+    label: 'Watcher starts',
+    description: 'Starting an approved watcher.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Start',
+    stage: 'integration',
+  },
+  {
+    id: 'watcher-start-with-app',
+    label: 'Watchers that start with Nesvo',
+    description: 'Starting an approved watcher whenever Nesvo starts.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Start',
+    stage: 'integration',
+  },
+  {
+    id: 'watcher-write-wake',
+    label: 'Watchers that wake sessions',
+    description: 'A watcher that may wake a session or write to it.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Allow',
+    stage: 'integration',
+  },
+  {
+    id: 'watcher-routing',
+    label: 'Watcher routing',
+    description: 'Where a watcher delivers what it finds.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Apply the route',
+    stage: 'integration',
+  },
+  {
+    id: 'profile-repository',
+    label: 'Repository profile sections',
+    description: 'Settings a repository profile section asks for.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Approve the section',
+    stage: 'integration',
+  },
+  {
+    id: 'automation-definition',
+    label: 'Automation definitions',
+    description: 'An automation definition approved by content.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Approve the exact definition',
+    stage: 'integration',
+  },
+  {
+    id: 'automation-outside-rules',
+    label: 'Automation calls outside rules',
+    description: 'A call an automation makes outside its allow rules.',
+    policy: 'level',
+    from: 'auto',
+    answer: 'Allow once',
+    stage: 'integration',
+  },
+  {
+    id: 'automation-full-access',
+    label: 'Full access for automations',
+    description: 'An automation that asks to run with Full access.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Confirm',
+    stage: 'integration',
+  },
+  {
+    id: 'step-full-access',
+    label: 'Full access for workflow steps',
+    description: 'A workflow step that asks to run with Full access.',
+    policy: 'level',
+    from: 'full',
+    answer: 'Confirm',
+    stage: 'integration',
   },
 ] as const satisfies readonly {
   id: string;
   label: string;
   description: string;
   policy: 'level' | 'hold';
+  from: 'auto' | 'full';
   answer: string;
-  connected: boolean;
+  stage: 'connected' | 'integration';
 }[];
 
 export type AutonomyCategory = (typeof autonomyCategories)[number]['id'];
@@ -312,7 +474,11 @@ export function resolveAutonomy(
     !winner?.category
   )
     return { ...base, outcome: 'ask' };
-  if (level === 'auto' && decision.risk && decision.risk !== 'normal')
+  if (
+    level === 'auto' &&
+    ((decision.risk && decision.risk !== 'normal') ||
+      autonomyCategory(decision.category).from === 'full')
+  )
     return { ...base, outcome: 'ask' };
   return { ...base, outcome: 'allow' };
 }
@@ -333,6 +499,7 @@ export const autonomyResolutionSchema = z.strictObject({
   sessionId: z.uuid().nullable(),
   status: z.enum(['resolving', 'resolved', 'failed']),
   detail: z.string().max(500).nullable(),
+  more: z.string().max(4000).nullable(),
   undo: z.string().max(200).nullable(),
   createdAt: z.iso.datetime(),
 });
@@ -396,6 +563,13 @@ export const computerAutonomyInputSchema = z.discriminatedUnion('action', [
     via: viaSchema,
   }),
   z.strictObject({
+    action: z.literal('decide'),
+    category: z.literal('import-checkout-merge'),
+    key: z.string().min(1).max(400),
+    summary: z.string().trim().min(1).max(200),
+    subject: autonomySubjectSchema.optional(),
+  }),
+  z.strictObject({
     action: z.literal('history'),
     limit: z.number().int().min(1).max(200).default(50),
     before: z.iso.datetime().optional(),
@@ -415,6 +589,7 @@ export const computerAutonomyResultSchema = z.strictObject({
   autonomy: computerAutonomySchema,
   history: z.array(autonomyResolutionSchema).max(200).optional(),
   resolved: z.number().int().nonnegative().optional(),
+  verdict: z.enum(['ask', 'allow']).optional(),
   sessions: z.array(autonomySessionOutcomeSchema).max(500).optional(),
 });
 export type ComputerAutonomyResult = z.infer<

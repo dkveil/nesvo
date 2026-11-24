@@ -215,7 +215,7 @@ function OverrideForm({
               <SelectContent>
                 <SelectItem value={every}>Every decision</SelectItem>
                 {autonomyCategories
-                  .filter(item => item.connected)
+                  .filter(item => item.stage === 'connected')
                   .map(item => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.label}

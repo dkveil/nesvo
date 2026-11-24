@@ -44,6 +44,9 @@ type AutonomySettingsProps = {
 };
 
 const levels = computerAutonomyLevelSchema.options;
+const connectedCategories = autonomyCategories.filter(
+  category => category.stage === 'connected',
+);
 const levelTone = (level: ComputerAutonomyLevel) =>
   level === 'full' ? 'warning' : 'neutral';
 const lastSegment = (path: string) =>
@@ -281,7 +284,7 @@ export function AutonomySettings({
         </div>
       </Disclosure>
       <Disclosure title="What each level answers">
-        {autonomyCategories.map(category => (
+        {connectedCategories.map(category => (
           <ListRow
             key={category.id}
             className="font-normal"
@@ -291,14 +294,22 @@ export function AutonomySettings({
               </Hint>
             }
             trailing={
-              !category.connected
-                ? 'Still asks in this version'
-                : category.policy === 'hold'
-                  ? 'Keeps holding unless overridden'
+              category.policy === 'hold'
+                ? 'Holds unless overridden'
+                : category.from === 'full'
+                  ? `${category.answer} · Full only`
                   : category.answer
             }
           />
         ))}
+        <p className="px-2 pt-1">
+          A gate form that needs your input, a question a session asks you and
+          items posted from outside always wait.
+        </p>
+        <p className="px-2">
+          At Auto, Claude Code decides risky calls in its own Auto mode. Nesvo
+          holds a destructive call only when the provider asks about it.
+        </p>
       </Disclosure>
       <AutonomyOverrideDialog
         open={!!dialog}
