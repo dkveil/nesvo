@@ -190,7 +190,10 @@ export class ScheduledJobService {
   }
 
   readonly access: AutomationJobs = {
-    job: id => this.store.get(id),
+    job: id => {
+      const job = this.store.get(id);
+      return job && this.approvalOf(job)?.state !== 'withheld' ? job : undefined;
+    },
     allow: (id, grant, by) => this.allow(id, grant, by),
     note: (runId, patch) => {
       const run = this.store.run(runId);
