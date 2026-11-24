@@ -253,7 +253,7 @@ const configReads = new Set([
   '-l',
 ]);
 
-const remoteReads = new Set(['-v', '--verbose', 'show', 'get-url']);
+const remoteReads = new Set(['show', 'get-url']);
 
 function gitArguments(words: Word[], depth = 0): string[] | null {
   const [first, ...rest] = words.map(word => word.text);
@@ -273,10 +273,15 @@ export function unverifiableGit(command: string): boolean {
     if (!git?.command) return true;
     if (git.command === 'config')
       return !git.flags.some(flag => configReads.has(flag));
-    if (git.command === 'remote')
-      return git.flags.some(
-        (flag, index) => !(index === 0 ? remoteReads.has(flag) : true),
+    if (git.command === 'remote') {
+      const [action, ...rest] = git.flags.filter(
+        flag => flag !== '-v' && flag !== '--verbose',
       );
+      return (
+        !!action &&
+        (!remoteReads.has(action) || rest.some(flag => flag.startsWith('-')))
+      );
+    }
     return !verifiableGitCommands.has(git.command);
   });
 }

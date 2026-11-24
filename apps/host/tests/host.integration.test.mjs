@@ -40167,6 +40167,7 @@ test(
         'npm exec git push origin main',
         'npm run deploy',
         'git remote set-url origin elsewhere',
+        'git remote -v set-url origin elsewhere',
         'git remote -v',
       ),
     });
@@ -40175,6 +40176,7 @@ test(
       ['npm exec git push origin main', 'pushDefaultBranch'],
       ['npm run deploy', 'pushDefaultBranch'],
       ['git remote set-url origin elsewhere', 'anyGitCommand'],
+      ['git remote -v set-url origin elsewhere', 'anyGitCommand'],
     ]) {
       pending = await asked(indirect.id);
       assert.equal(pending.approval.detail, command);
@@ -40182,7 +40184,7 @@ test(
       await respond(pending, 'decline');
     }
     finished = await settled(run);
-    assert.equal(finished.report, '[false,false,false,true]');
+    assert.equal(finished.report, '[false,false,false,false,true]');
     assert.equal(finished.choicesUsed, undefined);
 
     const lifted = await save({
