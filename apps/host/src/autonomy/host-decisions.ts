@@ -44,12 +44,14 @@ export function configurationDecision(
       subject: { project },
       risk:
         review === undefined
-          ? 'normal'
+          ? authority
+            ? 'escalated'
+            : 'normal'
           : review === 'machine'
             ? 'normal'
             : 'escalated',
       undo: 'Settings › Change history',
-      ...(authority || change.ownerEffect
+      ...(change.ownerEffect
         ? { open: 'This change needs details only you can supply.' }
         : {}),
       request: {
@@ -59,8 +61,18 @@ export function configurationDecision(
           revision: change.revision,
           actionId: decisionId(key),
           decision: 'accept',
-          confirmAuthority: false,
+          confirmAuthority: authority,
           reviewRevocation: false,
+          ...(change.sessionMode
+            ? {
+                confirmSessionMode: {
+                  sessionId: change.sessionMode.sessionId,
+                  modeRevision: change.sessionMode.modeRevision,
+                  from: change.sessionMode.from,
+                  to: change.sessionMode.to,
+                },
+              }
+            : {}),
         },
       },
     },
