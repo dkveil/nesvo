@@ -1,4 +1,5 @@
 import {
+  coordinatorGroupLimit,
   inboxSettingsSchema,
   setupProfileSessionControlSchema,
   setupProfileLayerSchema,
@@ -329,8 +330,8 @@ function restrictSessionLimits(
   desired: LoadedSetupProfile['sessionControl'],
 ): SessionLimits {
   const maxSessions = Math.min(
-    previous?.maxSessions ?? 8,
-    desired?.maxSessions ?? 8,
+    previous?.maxSessions ?? coordinatorGroupLimit,
+    desired?.maxSessions ?? coordinatorGroupLimit,
   );
   const maxDepth = Math.min(previous?.maxDepth ?? 2, desired?.maxDepth ?? 2);
   const readOnly =

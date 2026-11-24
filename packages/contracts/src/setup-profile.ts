@@ -7,7 +7,11 @@ import {
   externalSessionKindSchema,
   externalSessionTargetSchema,
 } from './external-session-messages';
-import { providerSchema, SESSION_BRANCH_PATTERN } from './sessions';
+import {
+  coordinatorGroupLimit,
+  providerSchema,
+  SESSION_BRANCH_PATTERN,
+} from './sessions';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const label = z
@@ -264,7 +268,7 @@ const ritual = z.strictObject({
 });
 
 export const setupProfileSessionControlSchema = z.strictObject({
-  maxSessions: z.number().int().min(1).max(8).optional(),
+  maxSessions: z.number().int().min(1).max(coordinatorGroupLimit).optional(),
   maxDepth: z.number().int().min(1).max(2).optional(),
   workers: z.enum(['read-only', 'ask']).optional(),
   wake: z.enum(['manual', 'ask']).optional(),

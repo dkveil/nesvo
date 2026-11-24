@@ -3018,6 +3018,46 @@ test('setup profiles validate and apply offline, own routing, and reconcile incl
   }
 });
 
+test('a profile limits the coordinator group up to the session control ceiling', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-profile-ceiling-')),
+  );
+  const file = join(root, 'profile.yaml');
+  await writeFile(file, 'version: 1\nsessionControl:\n  maxSessions: 20\n');
+  const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+    NESVO_TEST_MODE: '1',
+    NESVO_PROFILE_PATH: file,
+  });
+  try {
+    const { policy } = await host.request('read-session-control-policy');
+    await host.request('save-session-control-policy', {
+      ...policy,
+      groupSize: 24,
+    });
+    const { review } = (
+      await host.request('setup-profile', { action: 'inspect' })
+    ).result;
+    const applied = (
+      await host.request('setup-profile', {
+        action: 'apply',
+        file,
+        instanceId: review.instanceId,
+        revision: review.revision,
+        effectiveRevision: review.effectiveRevision,
+        actionId: randomUUID(),
+      })
+    ).result;
+    assert.equal(applied.receipt?.status, 'applied', JSON.stringify(applied));
+    assert.equal(
+      (await host.request('read-session-control-policy')).policy.groupSize,
+      20,
+    );
+  } finally {
+    await host.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('a profile restricts session control and undo restores the manual policy', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-profile-policy-')),
