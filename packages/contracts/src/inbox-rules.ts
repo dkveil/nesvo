@@ -732,10 +732,10 @@ Checks failed on the pull request of {{ session.title }}: {{ checks }}.
   },
   {
     id: 'forced-push',
-    label: 'Before a forced push: ask me',
+    label: 'Before git push --force: ask me',
     text: `---
 name: ask-before-forced-push
-description: Hold forced pushes, including when a provider decides commands in its own automatic mode.
+description: Hold commands that start with git push --force, also when a provider decides commands in its own automatic mode. Other spellings such as -f are not matched.
 trigger: command
 pattern: "git push --force*"
 action: hold
@@ -747,10 +747,10 @@ on_unsupported: warn
   },
   {
     id: 'hard-reset',
-    label: 'Before a hard reset: ask me',
+    label: 'Before git reset --hard: ask me',
     text: `---
 name: ask-before-hard-reset
-description: Hold hard resets, including when a provider decides commands in its own automatic mode.
+description: Hold commands that start with git reset --hard, also when a provider decides commands in its own automatic mode. Other ways to discard changes are not matched.
 trigger: command
 pattern: "git reset --hard*"
 action: hold
