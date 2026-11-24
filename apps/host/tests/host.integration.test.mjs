@@ -42708,3 +42708,64 @@ test('D100 a limit override lets a new session start past a provider usage hold'
   assert.equal(history[0].summary, 'Continued past a usage limit');
   assert.match(history[0].more, /\S/);
 });
+
+test('D100 a profile fragment edit through the change service cannot change the autonomy level', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-fragment-')),
+  );
+  const root = join(directory, 'profile');
+  await mkdir(root);
+  const entry = join(root, 'profile.yaml');
+  const machine = join(root, 'machine.yaml');
+  await writeFile(entry, 'version: 1\ninclude:\n  machine: machine.yaml\n');
+  await writeFile(machine, 'version: 1\n');
+  const host = launch(join(directory, 'data'), join(directory, 'pids.json'), {
+    NESVO_PROFILE_PATH: entry,
+    NESVO_TEST_MODE: '1',
+  });
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const { review } = (
+    await host.request('setup-profile', { action: 'inspect' })
+  ).result;
+  const applied = (
+    await host.request('setup-profile', {
+      action: 'apply',
+      file: entry,
+      instanceId: review.instanceId,
+      revision: review.revision,
+      effectiveRevision: review.effectiveRevision,
+      actionId: randomUUID(),
+    })
+  ).result;
+  assert.equal(applied.receipt?.status, 'applied', JSON.stringify(applied));
+  const target = {
+    area: 'setup-profile-file',
+    key: 'fragment',
+    name: 'machine',
+  };
+  const current = await host.request('read-config-target', target);
+  assert.ok(current.result?.target, JSON.stringify(current));
+  const raised = (
+    await host.request('propose-config-change', {
+      target,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: current.result.target.version,
+      draft: {
+        kind: 'markdown',
+        document: 'version: 1\nautonomy:\n  level: full\n',
+      },
+    })
+  ).result;
+  assert.equal(raised.code, 'review-required', JSON.stringify(raised));
+  assert.match(raised.message, /Settings › Autonomy/);
+  assert.equal(await readFile(machine, 'utf8'), 'version: 1\n');
+  assert.equal(
+    (await host.request('computer-autonomy', { action: 'read' })).result
+      .autonomy.level,
+    'ask',
+  );
+});

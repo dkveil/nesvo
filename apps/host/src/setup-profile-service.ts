@@ -990,6 +990,14 @@ export class SetupProfileService {
               );
             const preview = readSetupProfile(selected.path, replacement);
             if (
+              JSON.stringify(preview.autonomy?.value ?? null) !==
+              JSON.stringify(profile.autonomy?.value ?? null)
+            )
+              throw new ConfigurationRefusal(
+                'review-required',
+                'Change the autonomy level in Settings › Autonomy or with nesvo autonomy on this computer, not through a profile edit.',
+              );
+            if (
               layer &&
               (preview.files.length !== profile.files.length ||
                 preview.files.some(
