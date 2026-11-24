@@ -21,6 +21,7 @@ const actor = (source: ConfigurationChange['source']) =>
 
 export function configurationDecision(
   change: ConfigurationChange,
+  profileLayer: (key: string) => 'machine' | 'shared' | 'entry' | null,
 ): PendingDecision[] {
   if (change.status !== 'pending') return [];
   const key = `configuration/${change.id}/${change.revision}`;
@@ -29,7 +30,10 @@ export function configurationDecision(
       ? change.target.scope.root
       : null;
   const name = change.label ?? change.target.area;
-  const review = undefined as 'machine' | 'shared' | 'entry' | null | undefined;
+  const review =
+    change.target.area === 'setup-review'
+      ? profileLayer(change.target.id)
+      : undefined;
   const authority = change.classification === 'authority';
   return [
     {

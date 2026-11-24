@@ -949,9 +949,21 @@ export const serveHost = ({
         modeRevision: id => store.modeRevision(id),
         scans: {
           configuration: () =>
-            configuration
-              .list({ status: 'pending' })
-              .changes.flatMap(change => configurationDecision(change)),
+            configuration.list({ status: 'pending' }).changes.flatMap(change =>
+              configurationDecision(change, key => {
+                try {
+                  const view = setupProfile.inspect();
+                  const source = view.declarations.find(
+                    entry => entry.key === key,
+                  )?.source;
+                  return (
+                    view.files.find(file => file.path === source)?.layer ?? null
+                  );
+                } catch {
+                  return null;
+                }
+              }),
+            ),
           lessons: () =>
             lessons.current?.overview().lessons.flatMap(lessonDecision) ?? [],
           'wake-deliveries': () =>
