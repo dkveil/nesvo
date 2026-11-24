@@ -20877,7 +20877,17 @@ test(
         body: 'fixture:verdict-pass\nApply the change.',
       },
     );
+    steps.push({
+      name: 'accepted-in-session',
+      type: 'agent',
+      phase: 'pre-done',
+      skills: '[]',
+      criteria: '["fixture:verdict-pass The reply names the checked file."]',
+      attempts: 2,
+      body: 'fixture:verdict-pass\nCheck the change.',
+    });
     const workflows = {
+      acceptance: ['accepted-in-session'],
       turnmodes: ['edit-in-turn', 'verify-no-skills'],
       unknownmode: ['unknown-mode'],
       namedskill: ['verify-named-skill'],
@@ -21225,6 +21235,31 @@ test(
           stepNamed(refused, 'unknown-mode').result.summary,
           'Claude Code does not report the permission mode "supervised". Change mode on the step to a mode this provider reports.',
         );
+      },
+    );
+
+    await t.test(
+      'criteria on a workflow-session step are verified in the same session',
+      async () => {
+        const run = await started('acceptance');
+        const finished = await settled(run.id);
+        assert.equal(finished.run.status, 'passed', JSON.stringify(finished));
+        const step = stepNamed(finished, 'accepted-in-session');
+        assert.equal(step.sessionId, run.sessionId);
+        assert.deepEqual(
+          step.result.attempts.map(item => [item.attempt, item.status]),
+          [[1, 'accepted']],
+        );
+        assert.ok(step.result.attempts[0].findings.length > 0);
+        const [work, check] = operatorMessages(
+          await sessionOf(run.sessionId),
+        ).slice(-2);
+        assert.match(
+          work.body,
+          /<step-instructions>\nfixture:verdict-pass\nCheck/,
+        );
+        assert.match(check.body, /acceptance criteria/);
+        assert.match(check.body, /<step-reply>/);
       },
     );
 

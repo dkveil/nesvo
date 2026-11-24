@@ -52,11 +52,20 @@ export const agentTaskCriteriaSchema = z.union([
 
 const modelSchema = z.string().trim().min(1).max(200);
 
+const stepSessionShape = {
+  provider: providerSchema.optional(),
+  model: modelSchema.optional(),
+  effort: reasoningEffortSchema.optional(),
+};
+
+export const stepSessionDefaultsSchema = z
+  .strictObject(stepSessionShape)
+  .refine(value => Object.values(value).some(Boolean), 'Name a default.');
+
 export const agentTaskVerifierSchema = z
   .strictObject({
-    provider: providerSchema.optional(),
-    model: modelSchema.optional(),
-    effort: reasoningEffortSchema.optional(),
+    runs_in: z.literal('new').optional(),
+    ...stepSessionShape,
   })
   .refine(value => Object.values(value).some(Boolean), 'Name a verifier.');
 
@@ -104,10 +113,6 @@ const WORKING_FIELDS = [
   'worktree',
   'browser',
   'session_control',
-  'criteria',
-  'verifier',
-  'attempts',
-  'outputs',
 ] as const satisfies readonly (keyof typeof agentTaskSettingsShape)[];
 
 type AgentTaskSettings = z.infer<z.ZodObject<typeof agentTaskSettingsShape>>;

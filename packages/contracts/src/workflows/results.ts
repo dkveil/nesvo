@@ -17,6 +17,9 @@ export const stepResultLimits = {
   outputValue: 4000,
   note: 800,
   notes: 4,
+  attempts: 50,
+  attemptSummary: 2000,
+  attemptFindings: 8,
   agentSummary: 2000,
   agentEvidence: 32,
   agentReference: 400,
@@ -69,6 +72,13 @@ export const stepCostSchema = z.strictObject({
   provider: providerSchema.nullable(),
 });
 
+export const stepAttemptSchema = z.strictObject({
+  attempt: z.number().int().positive().max(stepResultLimits.attempts),
+  status: z.enum(['accepted', 'refused']),
+  summary: z.string().max(stepResultLimits.attemptSummary),
+  findings: z.array(evidenceSchema).max(stepResultLimits.attemptFindings),
+});
+
 export const stepResultSchema = z
   .strictObject({
     name: stepNameSchema,
@@ -85,6 +95,10 @@ export const stepResultSchema = z
     notes: z
       .array(z.string().min(1).max(stepResultLimits.note))
       .max(stepResultLimits.notes)
+      .optional(),
+    attempts: z
+      .array(stepAttemptSchema)
+      .max(stepResultLimits.attempts)
       .optional(),
     check: checkEvidenceSchema.optional(),
     startedAt: z.iso.datetime(),
@@ -131,4 +145,5 @@ export type StepVerdict = z.infer<typeof stepVerdictSchema>;
 export type Evidence = z.infer<typeof evidenceSchema>;
 export type StepCost = z.infer<typeof stepCostSchema>;
 export type StepResult = z.infer<typeof stepResultSchema>;
+export type StepAttempt = z.infer<typeof stepAttemptSchema>;
 export type AgentVerdict = z.infer<typeof agentVerdictSchema>;

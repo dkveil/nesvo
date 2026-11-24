@@ -579,7 +579,7 @@ export class ChildRuns {
       status,
       run.attention ?? reply ?? `Workflow ${status}.`,
     );
-    report.notes = results
+    report.notes = (run.workflow.name === PROMPT_WORKFLOW_NAME ? [] : results)
       .flatMap(result =>
         result.summary ? [scrub(`${result.name}: ${result.summary}`, 800)] : [],
       )

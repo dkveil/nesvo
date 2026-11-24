@@ -1,5 +1,8 @@
 import {
+  agentOutputInstruction,
   agentVerdictJsonSchema,
+  parseAgentOutputs,
+  type StepAttempt,
   formatRuleEntryBody,
   gateRuleLimits,
   type WorkflowStepRecord,
@@ -33,6 +36,7 @@ import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
 import { commandRules } from '../agent-commands';
 import { prepareAgentSkills } from '../agent-skills';
+import { attemptRecord, findingsText, verifierExecution } from './acceptance';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -48,7 +52,7 @@ const DIFF_CHARS = 200_000;
 const AUTHOR_RESPONSE_CHARS = 60_000;
 const PREVIOUS_ANSWER_CHARS = 4_000;
 const QUOTED_MARKERS =
-  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply|available-skills)\b/gi;
+  /<(\/?)(task-spec|diff|author-response|step-instructions|skill-parameters|verdict-schema|previous-answer|probe-findings|gate-rules|owner-lessons|step-reply|available-skills|findings)\b/gi;
 
 export type AgentStepSessions = Pick<
   SessionService,
@@ -184,7 +188,9 @@ export const verdictPrompt = ({
   textVerdict = false,
   stepReply = null,
   availableSkills = null,
+  outputsInstruction = null,
 }: {
+  outputsInstruction?: string | null;
   inAuthor?: boolean;
   textVerdict?: boolean;
   stepReply?: string | null;
@@ -249,6 +255,7 @@ export const verdictPrompt = ({
           '',
         ]),
     ...(availableSkills ? [availableSkills, ''] : []),
+    ...(outputsInstruction ? [outputsInstruction, ''] : []),
     ...(commands.length
       ? [
           'The owner approved these command prefixes for this step. You may run a command with the Bash tool when it starts with one of them. Run one command per call, without pipes, redirection, variables or subshells unless a listed prefix names a shell. Other commands are refused.',
@@ -553,6 +560,9 @@ export const createAgentExecutor =
       else turnMode = parsed.data;
     }
     const readOnlyTurn = !turnMode || turnMode === 'read-only';
+    const useSchema = readOnlyTurn && !definition.outputs;
+    const attemptLog: StepAttempt[] = [];
+    let lastReply = '';
     const usages: TurnUsage[] = [];
     let skillNote: string | null = null;
     const findings = execution.probeFindings ?? [];
@@ -562,6 +572,7 @@ export const createAgentExecutor =
       status: StepResult['status'],
       summary: string,
       verdict?: AgentVerdict,
+      declared: Record<string, string> = {},
     ): StepOutcome => {
       const finishedAt = execution.now().toISOString();
       return {
@@ -576,11 +587,15 @@ export const createAgentExecutor =
             ? assessmentEvidence(verdict, findings, display)
             : [],
           ...(skillNote ? { notes: [skillNote] } : {}),
-          outputs: Object.fromEntries(
-            Object.entries(verdict?.outputs ?? {})
-              .filter(([key]) => display(key) === key)
-              .map(([key, value]) => [key, display(value)]),
-          ),
+          outputs: {
+            ...Object.fromEntries(
+              Object.entries(verdict?.outputs ?? {})
+                .filter(([key]) => display(key) === key)
+                .map(([key, value]) => [key, display(value)]),
+            ),
+            ...declared,
+          },
+          ...(attemptLog.length ? { attempts: attemptLog } : {}),
           startedAt,
           finishedAt,
           durationMs: Math.max(
@@ -669,7 +684,10 @@ export const createAgentExecutor =
       skill: definition.prompt_skill?.name ?? definition.skill,
       probeFindings: findings,
       inAuthor,
-      textVerdict: !readOnlyTurn,
+      textVerdict: !useSchema,
+      outputsInstruction: definition.outputs
+        ? agentOutputInstruction(definition.outputs)
+        : null,
       stepReply: execution.stepReply ?? null,
       availableSkills: offered.block,
       gateRules: gateRules.block,
@@ -746,7 +764,12 @@ export const createAgentExecutor =
             messageId,
             text,
             ...(readOnlyTurn
-              ? { readOnly: true, outputSchema: agentVerdictJsonSchema() }
+              ? {
+                  readOnly: true,
+                  ...(useSchema
+                    ? { outputSchema: agentVerdictJsonSchema() }
+                    : {}),
+                }
               : { mode: turnMode! }),
             ...(inAuthor ? {} : { ephemeral: true, instructionsOnly: true }),
             privateResponse,
@@ -779,13 +802,12 @@ export const createAgentExecutor =
         const run = await finished;
         const outcome = await ports.sessions.finished(session.id, run.runId);
         if (outcome.usage) usages.push(outcome.usage);
+        lastReply = ports.sessions.turnReply(session.id, messageId) ?? '';
         const evaluation = evaluate(outcome, {
           timedOut,
           aborted: signal.aborted,
           timeout,
-          reply: readOnlyTurn
-            ? null
-            : ports.sessions.turnReply(session.id, messageId),
+          reply: useSchema ? null : lastReply,
           evidenceOptional: !!definition.mode,
         });
         if (evaluation.kind === 'verdict' && evaluation.verdict.evidence.some(item =>
@@ -851,16 +873,89 @@ export const createAgentExecutor =
       return null;
     };
 
+    const attemptsAllowed = definition.attempts ?? 1;
+    const accepted = async (first: Evaluation): Promise<StepOutcome | null> => {
+      if (
+        (!definition.criteria && !definition.outputs) ||
+        first.kind !== 'verdict' ||
+        first.verdict.status !== 'pass'
+      )
+        return outcomeOf(first);
+      let current = first.verdict;
+      for (let attempt = 1; ; attempt++) {
+        let failure: string | null = null;
+        let reported: Evidence[] = [];
+        let declared: Record<string, string> = {};
+        if (definition.outputs) {
+          const parsed = parseAgentOutputs(lastReply, definition.outputs);
+          if ('reason' in parsed) failure = parsed.reason;
+          else declared = parsed.outputs;
+        }
+        if (!failure && definition.criteria) {
+          const verified = await createAgentExecutor(ports)(
+            verifierExecution(execution, session.id, lastReply),
+          );
+          if (verified.kind !== 'result') return verified;
+          if (verified.result.status === 'blocked')
+            return result('blocked', verified.result.summary);
+          if (verified.result.status === 'pass')
+            attemptLog.push(
+              attemptRecord(
+                attempt,
+                'accepted',
+                verified.result.summary,
+                verified.result.evidence,
+              ),
+            );
+          else {
+            failure = verified.result.summary;
+            reported = verified.result.evidence;
+          }
+        } else if (!failure)
+          attemptLog.push(
+            attemptRecord(attempt, 'accepted', 'The outputs were accepted.'),
+          );
+        if (!failure)
+          return result('pass', current.summary, current, declared);
+        attemptLog.push(attemptRecord(attempt, 'refused', failure, reported));
+        if (attempt >= attemptsAllowed)
+          return result(
+            'fail',
+            attemptsAllowed > 1
+              ? `Not accepted after ${attemptsAllowed} attempts. ${failure}`
+              : failure,
+          );
+        const next = await turn(
+          [
+            VERDICT_ROLE,
+            '',
+            'The previous result of this step was not accepted. Address every finding below, then finish again.',
+            '<findings>',
+            quoted(findingsText(failure, reported)),
+            '</findings>',
+            '',
+            prompt.slice(VERDICT_ROLE.length).trimStart(),
+          ].join('\n'),
+        );
+        if (next.kind !== 'verdict' || next.verdict.status !== 'pass')
+          return (
+            outcomeOf(next) ??
+            result('fail', `${NO_VERDICT}: the correction gave no verdict.`)
+          );
+        current = next.verdict;
+      }
+    };
+
     try {
       const first = await turn(prompt);
-      const settled = outcomeOf(first);
+      const settled = await accepted(first);
       if (settled) return settled;
       if (first.kind !== 'invalid') return interrupted;
       const second = await turn(
         repairPrompt(first.issues, first.previous, prompt),
       );
       return (
-        outcomeOf(second) ??
+        (await accepted(second)) ??
         result(
           'fail',
           `${NO_VERDICT}: ${second.kind === 'invalid' ? second.issues : 'the repair turn gave no verdict'}.`,

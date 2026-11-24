@@ -1103,11 +1103,14 @@ if (args.length === 1 && args[0] === '--version') {
       ...reported,
     });
   };
+  const instructions =
+    /<(?:step-instructions|skill-parameters)>\n([\s\S]*?)\n<\//.exec(
+      prompt,
+    )?.[1] ?? '';
   const command = verdictMode
-    ? (
-        /<(?:step-instructions|skill-parameters)>\n([^\n]*)/.exec(
-          prompt,
-        )?.[1] ?? ''
+    ? (/^Check the result of this step against/.test(instructions)
+        ? (/fixture:[\w-]+/.exec(instructions)?.[0] ?? '')
+        : (instructions.split('\n')[0] ?? '')
       ).trim()
     : (operatorRequest?.[2] ?? prompt).split('\n')[0].trim();
   if (operatorRequest && process.env.NESVO_FIXTURE_PID_FILE)

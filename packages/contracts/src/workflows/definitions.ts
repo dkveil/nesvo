@@ -22,7 +22,7 @@ import { COMMAND_PREFIX_PATTERN } from './command-effects';
 import {
   AGENT_TASK_FIELDS,
   agentTaskSettingsShape,
-  agentTaskVerifierSchema,
+  stepSessionDefaultsSchema,
   enforceAgentTaskRules,
 } from './agent-task';
 import {
@@ -449,7 +449,7 @@ const workflowDefinitionShape = {
   launches: workflowGateNamesSchema.optional(),
   max_child_sessions: z.number().int().min(1).max(32).optional(),
   child_limits: workflowChildLimitsSchema.optional(),
-  step_sessions: agentTaskVerifierSchema.optional(),
+  step_sessions: stepSessionDefaultsSchema.optional(),
   waive_human_gates: z.literal(true).optional(),
   mode: sessionModeSchema.exclude(['full-access']).optional(),
   decision_memory: z.enum(['review', 'automatic']).optional(),

@@ -3,9 +3,10 @@ import {
   parseAgentOutputs,
   parseDurationMs,
   stepResultLimits,
-  type Evidence,
-  type Provider,
+  workflowChildItemLimit,
   type Session,
+  type StepAttempt,
+  type WorkflowChildItem,
   type WorkflowChildSession,
 } from '@nesvo/contracts';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -16,6 +17,7 @@ import {
   type StepExecutor,
   type StepOutcome,
 } from '../runner';
+import { attemptRecord, findingsText, verifierExecution } from './acceptance';
 
 export type AgentTaskPorts = {
   child: StepExecutor;
@@ -38,22 +40,10 @@ export type AgentTaskPorts = {
 
 const ACTIVE: readonly Session['status'][] = ['running', 'stopping'];
 const REPLY_EXCERPT = 800;
-const REPLY_CONTEXT = 6000;
 const SUMMARY_LINE = 300;
 const LINE_BREAK = String.fromCharCode(10);
-
-const criteriaText = (criteria: string | readonly string[]) =>
-  typeof criteria === 'string'
-    ? criteria
-    : criteria.map((item, index) => `${index + 1}. ${item}`).join('\n');
-
-const note = (label: string, text: string): Evidence => ({
-  kind: 'text',
-  label: label.slice(0, stepResultLimits.evidenceLabel),
-  path: null,
-  text: filterResultText(text).slice(0, stepResultLimits.evidenceText),
-  url: null,
-});
+const POLL_MS = 500;
+const DEFAULT_TIMEOUT_MS = 15 * 60_000;
 
 const firstLine = (text: string) =>
   (text.trim().split(LINE_BREAK)[0] ?? '').trim().slice(0, SUMMARY_LINE);
@@ -63,19 +53,31 @@ const lastReply = (session: Session | undefined) =>
     message => message.author === 'agent' && message.state === 'completed',
   )?.body ?? '';
 
+const childStatus = (session: Session) =>
+  session.status === 'completed'
+    ? ('passed' as const)
+    : session.status === 'failed'
+      ? ('failed' as const)
+      : session.status === 'stopped'
+        ? ('stopped' as const)
+        : session.status === 'interrupted'
+          ? ('interrupted' as const)
+          : ('needs-attention' as const);
+
 export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
   return async execution => {
     const { definition, run, step, signal } = execution;
     const startedAt = step.startedAt ?? execution.now().toISOString();
     const deadline =
-      Date.parse(startedAt) + (parseDurationMs(definition.timeout) ?? 900_000);
-    const evidence: Evidence[] = [];
+      Date.parse(startedAt) +
+      (parseDurationMs(definition.timeout) ?? DEFAULT_TIMEOUT_MS);
     const notes: string[] = [];
+    const attemptLog: StepAttempt[] = [];
+    let items: WorkflowChildItem[] = [];
     const finish = (
       status: 'pass' | 'fail' | 'blocked',
       summary: string,
       outputs: Record<string, string> = {},
-      items?: unknown,
     ): StepOutcome => {
       const finishedAt = execution.now().toISOString();
       return {
@@ -86,11 +88,14 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
           phase: step.phase,
           status,
           summary: filterResultText(summary).slice(0, stepResultLimits.summary),
-          evidence: evidence.slice(-stepResultLimits.evidence),
+          evidence: [],
           outputs,
           startedAt,
           finishedAt,
-          durationMs: Math.max(0, Date.parse(finishedAt) - Date.parse(startedAt)),
+          durationMs: Math.max(
+            0,
+            Date.parse(finishedAt) - Date.parse(startedAt),
+          ),
           cost: {
             usd: null,
             inputTokens: null,
@@ -98,10 +103,11 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
             provider: null,
           },
           attempt: Math.max(step.attempt, 1),
-          ...(items ? { items } : {}),
+          ...(items.length ? { items } : {}),
           ...(notes.length ? { notes } : {}),
+          ...(attemptLog.length ? { attempts: attemptLog } : {}),
         },
-      } as StepOutcome;
+      };
     };
 
     const provider: WorkflowChildSession['provider'] =
@@ -155,35 +161,51 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
       },
     });
     if (started.kind !== 'result') return started;
-    const item = (
-      started.result as { items?: { sessionId: string | null }[] }
-    ).items?.[0];
-    const sessionId = item?.sessionId ?? null;
+    items = [...(started.result.items ?? [])];
+    const sessionId = items[0]?.sessionId ?? null;
     if (started.result.status !== 'pass' || !sessionId)
       return finish(
         started.result.status === 'blocked' ? 'blocked' : 'fail',
         started.result.summary,
-        {},
-        (started.result as { items?: unknown }).items,
       );
+    const own = items[0]!;
 
     const settle = async () => {
       for (;;) {
-        const active = [ports.session(sessionId), ...ports.children(sessionId)]
-          .filter(session => session && ACTIVE.includes(session.status));
+        const active = [
+          ports.session(sessionId),
+          ...ports.children(sessionId),
+        ].filter(session => session && ACTIVE.includes(session.status));
         if (!active.length) return true;
         if (Date.now() >= deadline) return false;
-        await delay(500, undefined, { signal });
+        await delay(POLL_MS, undefined, { signal });
       }
     };
     const reportChildren = () => {
-      for (const child of ports.children(sessionId))
-        evidence.push(
-          note(
-            `Child session: ${child.title}`,
-            `${child.provider} ${child.model}, ${child.mode}, ${child.status}. ${lastReply(child).slice(0, REPLY_EXCERPT) || child.error || 'No reply was recorded.'}`,
-          ),
-        );
+      items = [
+        own,
+        ...ports
+          .children(sessionId)
+          .slice(0, workflowChildItemLimit - 1)
+          .map((child, index): WorkflowChildItem => ({
+            index: index + 1,
+            title: child.title.slice(0, 100) || 'Session',
+            sessionId: child.id,
+            state: 'finished',
+            reason: null,
+            report: {
+              status: childStatus(child),
+              summary: filterResultText(
+                lastReply(child).slice(0, REPLY_EXCERPT) ||
+                  child.error ||
+                  'No reply was recorded.',
+              ),
+              links: [],
+              notes: [],
+              outputs: {},
+            },
+          })),
+      ];
     };
 
     const attempts = definition.attempts ?? 1;
@@ -198,102 +220,76 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
         }
         const session = ports.session(sessionId);
         const reply = lastReply(session);
-        let failure: string | null = null;
-        let outputs: Record<string, string> = {};
         if (session?.status === 'failed' || session?.status === 'stopped')
           return finish(
             'fail',
             session.error ?? `The step session ${session.status}.`,
           );
+        let failure: string | null = null;
+        let outputs: Record<string, string> = {};
         if (definition.outputs) {
           const parsed = parseAgentOutputs(reply, definition.outputs);
-          if ('reason' in parsed) failure = parsed.reason;
-          else outputs = parsed.outputs;
+          if ('reason' in parsed) {
+            failure = parsed.reason;
+            attemptLog.push(attemptRecord(attempt, 'refused', failure));
+          } else outputs = parsed.outputs;
         }
         if (!failure && definition.criteria) {
-          const verifier = definition.verifier;
-          const verdict = await ports.verify({
-            ...execution,
-            run: {
-              ...run,
-              sessionId,
-              gateProvider: (verifier?.provider ?? run.gateProvider) as Provider,
-              gateModel: verifier?.model ?? run.gateModel,
-            },
-            definition: {
-              ...definition,
-              mode: undefined,
-              provider: verifier?.provider,
-              model: verifier?.model,
-              effort: verifier?.effort,
-              commands: undefined,
-              prompt_skill: undefined,
-              skill: null,
-              needs: [],
-              body: [
-                'Check the result of the step session against these acceptance criteria. Report one evidence item per criterion. Return fail when any criterion is not met.',
-                '',
-                criteriaText(definition.criteria),
-              ].join('\n'),
-            },
-            stepReply: reply.slice(0, REPLY_CONTEXT) || '(no reply)',
-            link: () => undefined,
-          });
-          if (verdict.kind !== 'result') return verdict;
-          evidence.push(
-            note(
-              `Attempt ${attempt}: verifier ${verdict.result.status}`,
-              verdict.result.summary,
-            ),
-            ...verdict.result.evidence,
+          const verdict = await ports.verify(
+            verifierExecution(execution, sessionId, reply),
           );
+          if (verdict.kind !== 'result') return verdict;
           if (verdict.result.status === 'blocked')
             return finish('blocked', verdict.result.summary, outputs);
-          if (verdict.result.status !== 'pass')
-            failure = [
+          const accepted = verdict.result.status === 'pass';
+          attemptLog.push(
+            attemptRecord(
+              attempt,
+              accepted ? 'accepted' : 'refused',
               verdict.result.summary,
-              ...verdict.result.evidence.map(
-                entry => `- ${entry.label}: ${entry.text ?? ''}`,
-              ),
-            ].join('\n');
-        } else if (failure)
-          evidence.push(note(`Attempt ${attempt}: outputs refused`, failure));
-        if (!failure) {
-          reportChildren();
+              verdict.result.evidence,
+            ),
+          );
+          if (!accepted)
+            failure = findingsText(
+              verdict.result.summary,
+              verdict.result.evidence,
+            );
+        } else if (!failure && definition.outputs)
+          attemptLog.push(
+            attemptRecord(attempt, 'accepted', 'The outputs were accepted.'),
+          );
+        reportChildren();
+        if (!failure)
           return finish(
             'pass',
-            [
-              attempts > 1 ? `Accepted on attempt ${attempt} of ${attempts}.` : '',
-              firstLine(reply) || 'The step session finished.',
-            ]
-              .filter(Boolean)
-              .join(' '),
+            firstLine(reply) || 'The step session finished.',
             outputs,
-            (started.result as { items?: unknown }).items,
           );
-        }
-        if (attempt >= attempts) {
-          reportChildren();
+        if (attempt >= attempts)
           return finish(
             'fail',
             attempts > 1
               ? `Not accepted after ${attempts} attempts. ${failure}`
               : failure,
           );
-        }
         const messageId = deterministicId(
           `agent-task-correction:${run.id}:${step.id}:${attempt}`,
         );
-        const correction = `The result was not accepted. Address every finding below, then finish again${definition.outputs ? ' with the outputs block' : ''}.\n\n${failure}`;
+        const correction = [
+          `The result was not accepted. Address every finding below, then finish again${definition.outputs ? ' with the outputs block' : ''}.`,
+          '',
+          failure,
+        ].join(LINE_BREAK);
         while (ports.correct(sessionId, correction, messageId) === 'busy') {
           if (Date.now() >= deadline)
             return finish(
               'fail',
               `Timed out after ${definition.timeout} before the correction could be sent.`,
             );
-          await delay(500, undefined, { signal });
+          await delay(POLL_MS, undefined, { signal });
         }
-        await delay(250, undefined, { signal });
+        await delay(POLL_MS / 2, undefined, { signal });
       }
     } catch (error) {
       if (signal.aborted) return { kind: 'interrupted' };
