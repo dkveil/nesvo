@@ -730,5 +730,35 @@ show: [pull-request]
 Checks failed on the pull request of {{ session.title }}: {{ checks }}.
 `,
   },
+  {
+    id: 'forced-push',
+    label: 'Before a forced push: ask me',
+    text: `---
+name: ask-before-forced-push
+description: Hold forced pushes, including when a provider decides commands in its own automatic mode.
+trigger: command
+pattern: "git push --force*"
+action: hold
+show: [command]
+on_unsupported: warn
+---
+{{ session.title }} wants to run \`{{ command }}\`. A forced push rewrites the remote branch.
+`,
+  },
+  {
+    id: 'hard-reset',
+    label: 'Before a hard reset: ask me',
+    text: `---
+name: ask-before-hard-reset
+description: Hold hard resets, including when a provider decides commands in its own automatic mode.
+trigger: command
+pattern: "git reset --hard*"
+action: hold
+show: [command]
+on_unsupported: warn
+---
+{{ session.title }} wants to run \`{{ command }}\`. A hard reset discards local changes.
+`,
+  },
 ] as const;
 export type InboxRulePreset = (typeof inboxRulePresets)[number];
