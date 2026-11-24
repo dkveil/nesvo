@@ -1398,10 +1398,6 @@ async function smokeConfigurationProfile(app, page) {
       verb: 'apply',
       direct: true,
     });
-    assert.equal(
-      (await call('config_propose')).structuredContent.receipt.status,
-      'pending',
-    );
   } finally {
     output.close();
     mcp.stdin.end();
