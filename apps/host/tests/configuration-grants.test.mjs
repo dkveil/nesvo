@@ -545,3 +545,113 @@ test(
     }
   },
 );
+
+test(
+  'D99 undo refuses a restore that needs an owner effect',
+  { timeout: 60_000 },
+  async () => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-d99-undo-')),
+    );
+    const directory = join(root, 'host');
+    const workspace = join(root, 'workspace');
+    await mkdir(workspace);
+    const host = launch(directory, join(root, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
+    });
+    const cliPath = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+    try {
+      const { health } = await host.request('health');
+      const enrolled = JSON.parse(
+        (
+          await promisify(execFile)(
+            process.execPath,
+            [
+              cliPath,
+              'config',
+              'device',
+              'enroll',
+              '--name',
+              'Owner agent',
+              '--grant',
+              'all=read,propose,apply+direct',
+              '--yes',
+              '--json',
+            ],
+            {
+              env: {
+                ...process.env,
+                NESVO_DATA_DIR: directory,
+                NESVO_CONFIG_CONFIG: '',
+                NESVO_CONFIG_SSH: '',
+                NESVO_CONFIG_COMPUTER: '',
+              },
+            },
+          )
+        ).stdout,
+      );
+      const owner = command =>
+        host
+          .request('configuration', {
+            token: enrolled.enrollment.token,
+            command,
+          })
+          .then(reply => reply.result);
+      const apply = async (target, draft) => {
+        const { version } = (await owner({ operation: 'get', target })).target;
+        return owner({
+          operation: 'apply',
+          mutation: {
+            target,
+            actionId: randomUUID(),
+            operation: 'update',
+            baseVersion: version,
+            draft,
+          },
+        });
+      };
+      const switched = await apply(
+        { area: 'authority', subject: 'full-access-switch', id: health.instanceId },
+        {
+          kind: 'authority',
+          value: { kind: 'full-access-switch', enabled: true },
+        },
+      );
+      assert.equal(switched.receipt.status, 'applied', JSON.stringify(switched));
+      const { session } = await host.request('create-session', {
+        provider: 'Codex',
+        model: 'fixture-codex',
+        mode: 'read-only',
+        title: 'Undo boundary',
+        directory: workspace,
+      });
+      const mode = { area: 'authority', subject: 'session-mode', id: session.id };
+      const full = await apply(mode, { kind: 'authority', value: 'full-access' });
+      assert.equal(full.receipt.status, 'applied', JSON.stringify(full));
+      const narrowed = await apply(mode, {
+        kind: 'authority',
+        value: 'read-only',
+      });
+      assert.equal(narrowed.receipt.status, 'applied', JSON.stringify(narrowed));
+      const undone = await owner({
+        operation: 'undo',
+        input: {
+          id: narrowed.receipt.id,
+          revision: narrowed.receipt.revision,
+          actionId: randomUUID(),
+        },
+      });
+      assert.equal(undone.code, 'review-required', JSON.stringify(undone));
+      assert.match(undone.message, /Confirm Full access/);
+      assert.equal(
+        (await host.request('get-session', { sessionId: session.id })).session
+          .mode,
+        'read-only',
+      );
+    } finally {
+      await host.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
