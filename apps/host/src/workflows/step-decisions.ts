@@ -12,9 +12,14 @@ export type WorkflowStepDecision = {
 
 export type WorkflowStepDecisionAnswer = 'ask' | 'allow';
 
+const STEP_DECISION_ANSWERS: Record<
+  WorkflowStepDecision['category'],
+  WorkflowStepDecisionAnswer
+> = { 'step-full-access': 'ask' };
+
 export const resolveWorkflowStepDecision = (
-  _decision: WorkflowStepDecision,
-): WorkflowStepDecisionAnswer => 'ask';
+  decision: WorkflowStepDecision,
+): WorkflowStepDecisionAnswer => STEP_DECISION_ANSWERS[decision.category];
 
 export type StepFullAccess = {
   enabled: () => boolean;
