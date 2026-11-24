@@ -42119,6 +42119,13 @@ test('D100 every wired category takes its manual path at the level that resolves
     }),
   );
   submitted.length = 0;
+  autonomy.observeSession(sessions.get(ids.late));
+  await delay(100);
+  assert.equal(submitted.length, 0);
+  assert.equal(
+    autonomy.service.history({ limit: 200 }).length,
+    recorded.length,
+  );
   autonomy = install();
   autonomy.start();
   await delay(100);

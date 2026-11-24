@@ -2723,6 +2723,7 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'shutdown') {
+          autonomy.current?.close();
           yield* Effect.promise(closeUsageAndConsumers);
           yield* Effect.promise(() =>
             Promise.all([sessions.close(), costs.close()]),

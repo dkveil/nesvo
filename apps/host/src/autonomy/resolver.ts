@@ -21,6 +21,7 @@ export class AutonomyResolver {
   private readonly asked = new Map<string, string>();
   private chain: Promise<void> = Promise.resolve();
   private started = false;
+  private closed = false;
   private readonly retryAt = new Map<string, number>();
   private readonly retrySessions = new Set<string>();
   private readonly timer: NodeJS.Timeout;
@@ -57,7 +58,7 @@ export class AutonomyResolver {
   }
 
   observeSession(session: Session) {
-    if (!this.started || !this.service.active()) return;
+    if (!this.running()) return;
     this.consider(
       sessionGroup + session.id,
       this.safely(() => this.sources.session(session)),
@@ -66,22 +67,24 @@ export class AutonomyResolver {
 
   observe(scan: string) {
     const source = this.sources.scans[scan];
-    if (!source || !this.started || !this.service.active()) return;
+    if (!source || !this.running()) return;
     this.consider(scan, this.safely(source));
   }
 
   running(): boolean {
-    return this.started && this.service.active();
+    return this.started && !this.closed && this.service.active();
   }
 
   resolveWaiting(): Promise<number> {
     let resolved = 0;
+    if (this.closed) return Promise.resolve(resolved);
     for (const [group, decisions] of this.everything())
       resolved += this.consider(group, decisions, true);
     return this.chain.then(() => resolved);
   }
 
   close() {
+    this.closed = true;
     clearInterval(this.timer);
   }
 
