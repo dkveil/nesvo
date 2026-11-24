@@ -38979,7 +38979,12 @@ test(
     const entry = { workflow: 'stage', folder: project, modes: ['read-only'] };
     const draft = { kind: 'launch-policy', value: { entries: [entry] } };
     const direct = await change('apply', 'workflows', 0, draft);
-    assert.equal(direct.code, 'review-required', JSON.stringify(direct));
+    assert.equal(direct.receipt.status, 'pending', JSON.stringify(direct));
+    assert.deepEqual(direct.preview.grant, {
+      area: 'launch-policy',
+      verb: 'apply',
+      direct: true,
+    });
     const proposedByMcp = await callMcp(
       'tools/call',
       {
