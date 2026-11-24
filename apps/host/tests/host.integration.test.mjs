@@ -42467,3 +42467,58 @@ test('D100 a limit override lets a turn continue past a refusing budget', async 
   assert.match(history[0].more, /^Computer budget refused this turn/);
   assert.equal(history[0].sessionId, sessionId);
 });
+
+test('D100 a limit override lets a new session start past a provider usage hold', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-usage-')),
+  );
+  const control = join(directory, 'usage-control.json');
+  const project = join(directory, 'project');
+  await mkdir(project);
+  await writeFile(control, '{}');
+  const host = launch(join(directory, 'data'), join(directory, 'pid'), {
+    NESVO_FIXTURE_USAGE_CONTROL: control,
+  });
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const saved = await host.request('provider-usage-gates', {
+    action: 'save',
+    actionId: randomUUID(),
+    policy: {
+      provider: 'Claude Code',
+      policy: 'hold',
+      threshold: 50,
+      onUnavailable: 'warn',
+      windows: [],
+    },
+  });
+  assert.equal(saved.type, 'provider-usage-gates', JSON.stringify(saved));
+  const create = title =>
+    host.request('create-session', {
+      requestId: randomUUID(),
+      title,
+      model: 'sonnet',
+      directory: project,
+    });
+  const autonomy = input => host.request('computer-autonomy', input);
+  await autonomy({ action: 'set-level', level: 'full' });
+  const held = await create('Held at Full');
+  assert.equal(held.type, 'error', JSON.stringify(held).slice(0, 300));
+  assert.equal(held.usageHold.status, 'held');
+  await autonomy({
+    action: 'set-override',
+    scope: { kind: 'computer' },
+    category: 'limit-hold',
+    level: 'auto',
+  });
+  const started = await create('Past the limit');
+  assert.equal(started.type, 'session', JSON.stringify(started).slice(0, 300));
+  const history = (
+    await autonomy({ action: 'history', limit: 20, category: 'limit-hold' })
+  ).result.history;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].summary, 'Continued past a usage limit');
+  assert.match(history[0].more, /\S/);
+});
