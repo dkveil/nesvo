@@ -468,6 +468,7 @@ export type WorkflowTurn = {
   commandRules?: CommandRules;
   readDirectories?: readonly string[];
   mode?: Session['mode'];
+  integrations?: Pick<SessionAgentStep, 'mcp' | 'hooks'>;
 };
 
 export const isCoordinatorCandidate = (session: Session): boolean =>
@@ -605,6 +606,7 @@ type LaunchTurn = {
   commandRules?: CommandRules;
   readDirectories?: readonly string[];
   turnMode?: Session['mode'];
+  integrations?: Pick<SessionAgentStep, 'mcp' | 'hooks'>;
 };
 
 export type RunOutcome = {
@@ -1031,6 +1033,7 @@ export class SessionService {
             : undefined,
         readDirectories: turn.readDirectories,
         turnMode: turn.mode,
+        integrations: turn.integrations,
       },
     );
     return 'sent';
@@ -5555,6 +5558,7 @@ export class SessionService {
       commandRules,
       readDirectories,
       turnMode,
+      integrations,
     }: LaunchTurn,
   ): void {
     const mode: Session['mode'] = readOnly
@@ -5862,16 +5866,17 @@ export class SessionService {
           ...(readDirectories ?? session.agentStep?.skillDirectories ?? []),
         ];
         let mcpTurn: VerifyMcpTurn | undefined;
-        const stepIntegrations = session.workflowRunId
-          ? session.agentStep
-          : undefined;
+        const stepIntegrations =
+          integrations ??
+          (session.workflowRunId ? session.agentStep : undefined);
         if (
           (stepIntegrations ||
-            (interactiveMcpSession(session) && !unattended)) &&
-          !readOnly &&
-          !outputSchema &&
-          !ephemeral &&
-          !instructionsOnly &&
+            (interactiveMcpSession(session) &&
+              !unattended &&
+              !readOnly &&
+              !outputSchema &&
+              !ephemeral &&
+              !instructionsOnly)) &&
           !assistantPrompt &&
           !session.pendingClaudeFork
         ) {
@@ -6010,6 +6015,14 @@ export class SessionService {
                 effort: session.effort,
                 ...(images.paths.length ? { images: images.paths } : {}),
                 ...(readOnly ? { turnSandbox: 'read-only' as const } : {}),
+                ...(stepIntegrations
+                  ? {
+                      stepIntegrations: true,
+                      ...(stepIntegrations.mcp
+                        ? { mcpAllowed: stepIntegrations.mcp }
+                        : {}),
+                    }
+                  : {}),
                 ...(commandRules ? { commandRules } : {}),
                 ...(instructionsOnly ? { instructionsOnly } : {}),
                 ...(isolatedContext ? { isolatedContext } : {}),
@@ -6106,7 +6119,9 @@ export class SessionService {
                 ...(isolatedContext ? { isolatedContext } : {}),
                 ...(assistantPrompt ? { assistantPrompt } : {}),
                 mode,
-                approvals: !readOnly && !ephemeral && mode !== 'full-access',
+                approvals:
+                  (stepIntegrations ? true : !readOnly && !ephemeral) &&
+                  mode !== 'full-access',
                 assertFullAccess,
                 ...(automation &&
                 !readOnly &&

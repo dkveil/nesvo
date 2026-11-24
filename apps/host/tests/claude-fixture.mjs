@@ -542,7 +542,6 @@ if (args.length === 1 && args[0] === '--version') {
   if (hostPrompts) {
     assert.ok(streamInput);
     assert.ok(['plan', 'acceptEdits', 'auto'].includes(permissionMode));
-    assert.equal(values.has('--json-schema'), false);
   } else assert.equal(values.has('--permission-prompt-tool'), false);
   const offersQuestion = values
     .get('--tools')

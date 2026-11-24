@@ -1680,6 +1680,8 @@ type CodexRunOptions = {
   assertFullAccess?: () => void;
   turnSandbox?: 'read-only';
   commandRules?: CommandRules;
+  stepIntegrations?: boolean;
+  mcpAllowed?: readonly string[];
   environment?: Readonly<Record<string, string>>;
   skillId?: string;
   skillRoots?: string[];
@@ -2503,11 +2505,12 @@ export function startCodex(options: CodexRunOptions): {
         );
       const unattended =
         !options.mcpTurn ||
-        options.outputSchema !== undefined ||
-        options.turnSandbox === 'read-only' ||
+        (!options.stepIntegrations &&
+          (options.outputSchema !== undefined ||
+            options.turnSandbox === 'read-only' ||
+            options.instructionsOnly)) ||
         options.fork ||
-        options.compact ||
-        options.instructionsOnly;
+        options.compact;
       peer = rpcPeer(
         executable,
         options.directory,
@@ -2544,7 +2547,13 @@ export function startCodex(options: CodexRunOptions): {
           : hooksOff
             ? isolatedFeatures
             : featuresWithoutHooks;
-      const disabledServers = isolateTools ? Object.keys(configured) : null;
+      const disabledServers = isolateTools
+        ? Object.keys(configured)
+        : options.mcpAllowed
+          ? Object.keys(configured).filter(
+              name => !options.mcpAllowed!.includes(name),
+            )
+          : null;
       const bootstrapExit = await peer.closeIdle();
       if (!bootstrapExit.confirmed)
         throw new Error(

@@ -33,7 +33,6 @@ import { exhaustedUntil } from '../../scheduled-jobs/limit-gate';
 import { discoverDirectorySkills, savedSkillInput } from '../../skills/service';
 import { commandRules } from '../agent-commands';
 import { prepareAgentSkills } from '../agent-skills';
-import { renderChildTemplate } from '../child-items';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { maskProbeText } from './sensitive-patterns';
 
@@ -542,28 +541,16 @@ export const createAgentExecutor =
     let turnMode: Session['mode'] | null = null;
     let modeRefusal: string | null = null;
     if (definition.mode) {
-      try {
-        const rendered = renderChildTemplate(
-          definition.mode,
-          execution,
-          '',
-          0,
-          200,
-        );
-        const parsed = sessionModeSchema.safeParse(rendered);
-        if (
-          !parsed.success ||
-          (parsed.data !== 'full-access' &&
-            !isProviderSessionMode(provider, parsed.data))
-        )
-          modeRefusal = `${provider} does not report the permission mode "${rendered.slice(0, 60)}". Change mode on the step to a mode this provider reports.`;
-        else turnMode = parsed.data;
-      } catch (error) {
+      const parsed = sessionModeSchema.safeParse(definition.mode);
+      if (!parsed.success)
         modeRefusal =
-          error instanceof Error
-            ? `The step mode could not be resolved: ${error.message}`
-            : 'The step mode could not be resolved.';
-      }
+          'A step in the workflow session needs a literal mode. Write the mode on the step, or use runs_in: new to take it from a template.';
+      else if (
+        parsed.data !== 'full-access' &&
+        !isProviderSessionMode(provider, parsed.data)
+      )
+        modeRefusal = `${provider} does not report the permission mode "${parsed.data}". Change mode on the step to a mode this provider reports.`;
+      else turnMode = parsed.data;
     }
     const readOnlyTurn = !turnMode || turnMode === 'read-only';
     const usages: TurnUsage[] = [];
@@ -763,6 +750,10 @@ export const createAgentExecutor =
               : { mode: turnMode! }),
             ...(inAuthor ? {} : { ephemeral: true, instructionsOnly: true }),
             privateResponse,
+            integrations: {
+              ...(definition.mcp ? { mcp: definition.mcp } : {}),
+              ...(definition.hooks === false ? { hooks: false } : {}),
+            },
             ...(commands ? { commandRules: commands } : {}),
             ...(offered.directories.length
               ? { readDirectories: offered.directories }

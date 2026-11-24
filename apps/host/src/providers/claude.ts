@@ -1813,7 +1813,7 @@ export function startClaude(options: {
         options.approvals === true &&
         !options.compact &&
         !options.assistantPrompt &&
-        !options.outputSchema &&
+        (!options.outputSchema || Object.keys(servers).length > 0) &&
         inspection.supportsHostPrompts === true;
       const gate = options.gate;
       if (gate?.askRules.length && !canAsk && !readOnly) {
@@ -1868,7 +1868,11 @@ export function startClaude(options: {
         ? ''
         : [
             ...permission.allowed,
-            ...(options.browser && (!hostPrompts || presentsPlan || commandTurn)
+            ...(options.browser &&
+            (!hostPrompts ||
+              presentsPlan ||
+              commandTurn ||
+              !!options.outputSchema)
               ? unattendedBrowserTools
               : []),
           ].join(',');
@@ -1889,7 +1893,11 @@ export function startClaude(options: {
                   ? {}
                   : { hooks: integrations.projectHooks }),
             ...(readOnly
-              ? { permissions: { ask: ['mcp__*'] } }
+              ? {
+                  permissions: {
+                    ask: commandTurn ? ['mcp__*', 'Bash'] : ['mcp__*'],
+                  },
+                }
               : askRules.length
                 ? { permissions: { ask: askRules } }
                 : {}),
@@ -1903,7 +1911,7 @@ export function startClaude(options: {
             '--settings',
             runConfig.settingsPath,
             '--setting-sources',
-            isolatedPlan
+            isolatedPlan || options.instructionsOnly
               ? ''
               : integrations?.projectSettings
                 ? 'user,project,local'

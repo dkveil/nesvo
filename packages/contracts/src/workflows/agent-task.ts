@@ -104,8 +104,6 @@ const WORKING_FIELDS = [
   'worktree',
   'browser',
   'session_control',
-  'mcp',
-  'hooks',
   'criteria',
   'verifier',
   'attempts',
