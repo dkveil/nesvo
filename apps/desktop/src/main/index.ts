@@ -51,6 +51,7 @@ import {
   configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
+  projectBrowserSettingInputSchema,
   configurationInboxLookupSchema,
   configurationInboxSendSchema,
   configurationProfileInputSchema,
@@ -1579,6 +1580,30 @@ void app.whenReady().then(async () => {
       authorize(event);
       return computers.execute(method, schema.parse(input), route(hostId));
     });
+  handle(
+    'nesvo:workflow-project-browser',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      const setting = projectBrowserSettingInputSchema.parse(input);
+      const target = {
+        area: 'settings',
+        key: 'workflow-project-browser',
+      } as const;
+      return setting.action === 'read'
+        ? computers.execute('read-config-target', target, route(hostId))
+        : computers.execute(
+            'propose-config-change',
+            {
+              target,
+              actionId: setting.actionId,
+              operation: 'update',
+              baseVersion: setting.baseVersion,
+              draft: { kind: 'enabled', value: setting.enabled },
+            },
+            route(hostId),
+          );
+    },
+  );
   handle('nesvo:list-inbox-items', (event, hostId: unknown) => {
     authorize(event);
     return computers.execute('list-inbox-items', undefined, route(hostId));

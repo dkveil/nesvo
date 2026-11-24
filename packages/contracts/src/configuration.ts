@@ -458,6 +458,18 @@ export const configurationDecisionSchema = z.strictObject({
   confirmSessionMode: sessionModeConfirmationSchema.optional(),
   reviewRevocation: z.boolean().default(false),
 });
+export const projectBrowserSettingInputSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('read') }),
+  z.strictObject({
+    action: z.literal('propose'),
+    enabled: z.boolean(),
+    baseVersion: configurationVersionSchema,
+    actionId: z.uuid(),
+  }),
+]);
+export type ProjectBrowserSettingInput = z.infer<
+  typeof projectBrowserSettingInputSchema
+>;
 export const configurationInspectDraftSchema = configurationDecisionSchema.pick(
   { id: true, revision: true },
 );

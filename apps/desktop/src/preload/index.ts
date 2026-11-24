@@ -13,6 +13,7 @@ import {
   configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
+  projectBrowserSettingInputSchema,
   configurationInboxLookupResultSchema,
   configurationInboxLookupSchema,
   configurationInboxSendResultSchema,
@@ -697,6 +698,14 @@ const api: DesktopApi = {
         await ipcRenderer.invoke(
           'nesvo:inspect-config-draft',
           configurationInspectDraftSchema.parse(input),
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    projectBrowser: async (input, hostId) =>
+      configurationResultSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:workflow-project-browser',
+          projectBrowserSettingInputSchema.parse(input),
           hostIdSchema.parse(hostId),
         ),
       ),

@@ -87,6 +87,7 @@ import {
   configurationDeviceGrantsSchema,
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
+  projectBrowserSettingInputSchema,
   configurationMutationSchema,
   configurationOwnerFlowFinishSchema,
   configurationOwnerFlowStartSchema,
@@ -2572,6 +2573,10 @@ export type DesktopApi = {
     ) => Promise<DesktopConfigurationOwnerResult>;
     draft: (
       input: z.input<typeof configurationInspectDraftSchema>,
+      hostId: HostId,
+    ) => Promise<ConfigurationResult>;
+    projectBrowser: (
+      input: z.input<typeof projectBrowserSettingInputSchema>,
       hostId: HostId,
     ) => Promise<ConfigurationResult>;
     profile: (

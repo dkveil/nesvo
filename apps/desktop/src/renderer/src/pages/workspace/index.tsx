@@ -239,6 +239,7 @@ import {
   SessionIngressItems,
 } from '@/features/session-ingress/session-ingress-history';
 import { GateRuleSettings } from '@/features/gate-rules/gate-rule-settings';
+import { ProjectBrowserSetting } from '@/features/configuration/project-browser-setting';
 import { LessonsSettings } from '@/widgets/lessons-settings';
 import { LessonInbox } from '@/widgets/lesson-inbox';
 import { InboxRulesSettings } from '@/widgets/inbox-rules-settings';
@@ -7150,6 +7151,10 @@ ${text}`
                 {settingsComputerSelect}
                 <GateRuleSettings
                   key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
+                  computer={settingsComputer}
+                />
+                <ProjectBrowserSetting
+                  key={`browser:${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
                   computer={settingsComputer}
                 />
               </div>

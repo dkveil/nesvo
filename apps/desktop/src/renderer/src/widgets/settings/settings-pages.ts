@@ -152,7 +152,8 @@ export const settingsPages: SettingsPageEntry[] = [
     label: 'Workflows',
     icon: Blocks,
     group: '',
-    keywords: 'gate rules learning propose fix reject verification',
+    keywords:
+      'gate rules learning propose fix reject verification browser project repository',
   },
   {
     id: 'lessons',
