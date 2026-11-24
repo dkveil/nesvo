@@ -36,6 +36,7 @@ export type StepInspectorProps = {
   mode: InspectorMode;
   renamable?: boolean;
   beforeFields?: ReactNode;
+  afterFields?: ReactNode;
   usedBy: string[];
   hostId: string;
   statuses?: ProviderStates;

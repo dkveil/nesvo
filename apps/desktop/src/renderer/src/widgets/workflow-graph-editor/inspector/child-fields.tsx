@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+﻿import { useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 import {
   isProviderSessionMode,
   providerModelEffortOptions,
@@ -21,6 +22,7 @@ import {
 } from '@/features/new-thread/provider-options';
 import { Badge } from '@/shared/ui/badge';
 import { Field } from '@/shared/ui/field';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -34,6 +36,7 @@ import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Textarea } from '@/shared/ui/textarea';
 import { Hint } from '@/shared/ui/tooltip';
 import type { FieldNote } from './field-notes';
+import { InspectorGroup, inlineFieldClass } from './group';
 import { readInlineItems } from './step-form';
 
 const modeLabels = {
@@ -58,18 +61,58 @@ const failures = {
   'fail-run': 'Fail run',
 } satisfies Record<WorkflowChildPolicy['on_fail'], string>;
 
+const limits = [
+  ['max_parallel', 'Parallel limit', 1, 32, 'Children that may run at once.'],
+  [
+    'soft_limit',
+    'Soft limit',
+    1,
+    32,
+    'Children started while the computer has room; the rest wait.',
+  ],
+  [
+    'min_free_ram_mb',
+    'Free RAM (MiB)',
+    0,
+    1_048_576,
+    'New children wait while less memory than this is free.',
+  ],
+  [
+    'min_plan_remaining_percent',
+    'Plan left (%)',
+    0,
+    100,
+    'New children wait while less of the provider plan than this remains.',
+  ],
+  [
+    'max_cpu_load_percent',
+    'CPU load (%)',
+    1,
+    100,
+    'New children wait while the processor load is above this.',
+  ],
+] as const;
+
 type Props = {
   step: StepDraft;
   statuses?: ProviderStates;
   fieldId: (field: string) => string;
   notesOf: (field: string) => FieldNote[];
   update: (patch: Partial<StepDraft>) => void;
+  children?: ReactNode;
 };
 
-const CHILD_OPTIONS = ['worktree', 'browser', 'session_control'] as const;
-type ChildOption = (typeof CHILD_OPTIONS)[number];
+const CAPABILITIES = ['browser', 'session_control'] as const;
+type Capability = (typeof CAPABILITIES)[number];
 
 const templated = (value: string | undefined) => value?.includes('{{') ?? false;
+
+const itemsSummary = (items: WorkflowItemSource) =>
+  items.kind === 'inline'
+    ? `${items.values.length} inline`
+    : items.kind === 'file'
+      ? items.path || 'File'
+      : items.reference || 'Step output';
 
 export function ChildFields({
   step,
@@ -77,6 +120,7 @@ export function ChildFields({
   fieldId,
   notesOf,
   update,
+  children,
 }: Props) {
   const { session, policy, items } = step;
   const [modelTemplate, setModelTemplate] = useState(false);
@@ -121,7 +165,7 @@ export function ChildFields({
     modelIsTemplate ? '' : session.model,
     options ?? [],
   );
-  const modelHint = catalog
+  const modelTip = catalog
     ? undefined
     : !provider
       ? 'The provider is resolved at runtime, so the host checks the model when the step starts.'
@@ -169,15 +213,17 @@ export function ChildFields({
     <div className="space-y-3">
       <Field
         id={fieldId('child-workflow')}
-        label="Child workflow"
-        hint="Leave empty to run the prompt in a child session without a workflow."
+        label="Workflow"
+        layout="inline"
+        className={inlineFieldClass}
+        tip="The workflow the child session runs. Leave empty to run the prompt in a child session without a workflow."
         messages={notesOf('session')}
       >
         <Input
           id={fieldId('child-workflow')}
           size="sm"
           value={session.workflow ?? ''}
-          placeholder="worker-gates"
+          placeholder="Prompt only"
           onChange={event =>
             setSession({ workflow: event.target.value || undefined })
           }
@@ -186,7 +232,9 @@ export function ChildFields({
       <Field
         id={fieldId('child-title')}
         label="Session title"
-        hint="Use a template such as {{ item.id }}."
+        layout="inline"
+        className={inlineFieldClass}
+        tip="Accepts a template such as {{ item.id }}."
       >
         <Input
           id={fieldId('child-title')}
@@ -225,7 +273,7 @@ export function ChildFields({
       />
       <ChildChoice
         id={fieldId('child-mode')}
-        label="Permission mode"
+        label="Mode"
         value={session.mode}
         template={modeIsTemplate}
         templateExample="{{ item.mode }}"
@@ -239,10 +287,11 @@ export function ChildFields({
       <ChildChoice
         id={fieldId('child-model')}
         label="Model"
-        hint={modelHint}
+        tip={modelTip}
         value={session.model}
         template={modelIsTemplate}
         templateExample="{{ item.model }}"
+        fixed="default"
         options={providerModels(catalog)}
         onChoose={(model, template) => {
           setModelTemplate(template);
@@ -257,6 +306,7 @@ export function ChildFields({
         value={session.effort ?? ''}
         template={effortIsTemplate}
         templateExample="{{ item.effort }}"
+        fixed=""
         options={effortChoices}
         emptyLabel={modelIsTemplate ? 'Resolved at runtime' : 'Unavailable'}
         canClear={!effortChoices.some(option => option.id === '')}
@@ -268,248 +318,377 @@ export function ChildFields({
         onEdit={effort => setSession({ effort: effort || undefined })}
       />
       {reset && <StatusMessage tone="info">{reset}</StatusMessage>}
-      <Field
-        id={fieldId('child-directory')}
-        label="Folder"
-        hint="Defaults to the parent run folder."
-      >
-        <Input
-          id={fieldId('child-directory')}
-          size="sm"
-          value={session.directory ?? ''}
-          onChange={event =>
-            setSession({ directory: event.target.value || undefined })
+      <div className="space-y-0.5">
+        <InspectorGroup
+          title="Workspace"
+          summary={
+            [session.directory, session.worktree ? 'Worktree' : null]
+              .filter(Boolean)
+              .join(' · ') || 'Run folder'
           }
-        />
-      </Field>
-      <Field
-        id={fieldId('child-options')}
-        label="Session options"
-        hint="Browser needs a step and workflow from your own workflows folder. Session control lets the child start workers, sessions and workflows within this computer’s limits."
-        as="span"
-      >
-        <SegmentedControl<ChildOption>
-          mode="multiple"
-          label="Session options"
-          size="sm"
-          fullWidth
-          value={CHILD_OPTIONS.filter(option => session[option])}
-          options={[
-            { value: 'worktree', label: 'Worktree' },
-            { value: 'browser', label: 'Browser' },
-            { value: 'session_control', label: 'Session control' },
-          ]}
-          onChange={selected =>
-            setSession(
-              Object.fromEntries(
-                CHILD_OPTIONS.map(option => [
-                  option,
-                  selected.includes(option) || undefined,
-                ]),
-              ),
-            )
-          }
-        />
-      </Field>
-      <Field
-        id={fieldId('max_depth')}
-        label="Maximum nesting depth"
-        messages={notesOf('max_depth')}
-      >
-        <Input
-          id={fieldId('max_depth')}
-          size="sm"
-          type="number"
-          min={1}
-          max={8}
-          placeholder="2"
-          value={step.max_depth ?? ''}
-          onChange={event =>
-            update({
-              max_depth: event.target.value
-                ? Number(event.target.value)
-                : undefined,
-            })
-          }
-        />
-      </Field>
-      {items && policy && (
-        <>
-          <Field id={fieldId('items-kind')} label="Items from">
-            <Select
-              value={items.kind}
-              onValueChange={value =>
-                update({
-                  items: sources[value as WorkflowItemSource['kind']].source,
-                  itemsText: undefined,
-                })
+        >
+          <Field
+            id={fieldId('child-directory')}
+            label="Folder"
+            layout="inline"
+            className={inlineFieldClass}
+            tip="Defaults to the parent run folder. Accepts a template such as {{ item.repo }}."
+          >
+            <Input
+              id={fieldId('child-directory')}
+              size="sm"
+              value={session.directory ?? ''}
+              placeholder="Run folder"
+              onChange={event =>
+                setSession({ directory: event.target.value || undefined })
               }
-            >
-              <SelectTrigger size="sm" id={fieldId('items-kind')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {Object.entries(sources).map(([value, source]) => (
-                  <SelectItem key={value} value={value}>
-                    {source.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </Field>
           <Field
-            id={fieldId('items')}
-            label={
-              items.kind === 'inline'
-                ? 'JSON items'
-                : items.kind === 'file'
-                  ? 'File path'
-                  : 'Output reference'
-            }
-            messages={notesOf('items')}
+            id={fieldId('child-worktree')}
+            label="Checkout"
+            layout="inline"
+            className={inlineFieldClass}
+            as="span"
           >
-            {items.kind === 'inline' ? (
-              <Textarea
-                id={fieldId('items')}
-                value={step.itemsText ?? JSON.stringify(items.values, null, 2)}
-                onChange={event => {
-                  const text = event.target.value;
-                  const values = readInlineItems(text);
+            <SegmentedControl
+              label="Checkout"
+              size="sm"
+              fullWidth
+              value={session.worktree ? 'worktree' : 'folder'}
+              options={[
+                { value: 'folder', label: 'Folder' },
+                { value: 'worktree', label: 'Worktree' },
+              ]}
+              onChange={value =>
+                setSession({ worktree: value === 'worktree' || undefined })
+              }
+            />
+          </Field>
+        </InspectorGroup>
+        <InspectorGroup
+          title="Capabilities"
+          summary={
+            [
+              session.browser ? 'Browser' : null,
+              session.session_control ? 'Session control' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'None'
+          }
+        >
+          <Field
+            id={fieldId('child-options')}
+            label="Allow"
+            tip="Browser needs a step and workflow from your own workflows folder, or the project browser setting on this computer. Session control lets the child start workers, sessions and workflows within this computer’s limits."
+            as="span"
+          >
+            <SegmentedControl<Capability>
+              mode="multiple"
+              label="Allow"
+              size="sm"
+              fullWidth
+              value={CAPABILITIES.filter(option => session[option])}
+              options={[
+                { value: 'browser', label: 'Browser' },
+                { value: 'session_control', label: 'Session control' },
+              ]}
+              onChange={selected =>
+                setSession(
+                  Object.fromEntries(
+                    CAPABILITIES.map(option => [
+                      option,
+                      selected.includes(option) || undefined,
+                    ]),
+                  ),
+                )
+              }
+            />
+          </Field>
+        </InspectorGroup>
+        {items && policy && (
+          <InspectorGroup
+            title="Items"
+            summary={itemsSummary(items)}
+            invalid={notesOf('items').length > 0}
+          >
+            <Field
+              id={fieldId('items-kind')}
+              label="From"
+              layout="inline"
+              className={inlineFieldClass}
+            >
+              <Select
+                value={items.kind}
+                onValueChange={value =>
                   update({
-                    itemsText: text,
-                    ...(values ? { items: { kind: 'inline', values } } : {}),
-                  });
-                }}
-              />
-            ) : items.kind === 'file' ? (
-              <Input
-                id={fieldId('items')}
-                size="sm"
-                value={items.path}
-                placeholder="stages.md"
-                onChange={event =>
-                  update({ items: { kind: 'file', path: event.target.value } })
-                }
-              />
-            ) : (
-              <Input
-                id={fieldId('items')}
-                size="sm"
-                value={items.reference}
-                placeholder="steps.prepare.outputs.items"
-                onChange={event =>
-                  update({
-                    items: { kind: 'output', reference: event.target.value },
+                    items: sources[value as WorkflowItemSource['kind']].source,
+                    itemsText: undefined,
                   })
                 }
-              />
-            )}
-          </Field>
-          {(
-            [
-              ['max_parallel', 'Hard parallel limit', 1, 32],
-              ['soft_limit', 'Soft parallel limit', 1, 32],
-              ['min_free_ram_mb', 'Minimum free RAM (MiB)', 0, 1_048_576],
-              [
-                'min_plan_remaining_percent',
-                'Minimum provider plan remaining (%)',
-                0,
-                100,
-              ],
-              ['max_cpu_load_percent', 'Maximum CPU load (%)', 1, 100],
-            ] as const
-          ).map(([key, label, min, max]) => (
-            <Field
-              key={key}
-              id={fieldId(key)}
-              label={label}
-              messages={key === 'max_parallel' ? notesOf('policy') : undefined}
-            >
-              <Input
-                id={fieldId(key)}
-                size="sm"
-                type="number"
-                min={min}
-                max={max}
-                value={policy[key] ?? ''}
-                onChange={event => {
-                  const value = event.target.value;
-                  if (key === 'soft_limit' || key === 'max_cpu_load_percent')
-                    setPolicy({ [key]: value ? Number(value) : undefined });
-                  else setPolicy({ [key]: value ? Number(value) : 0 });
-                }}
-              />
+              >
+                <SelectTrigger
+                  size="sm"
+                  id={fieldId('items-kind')}
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {Object.entries(sources).map(([value, source]) => (
+                    <SelectItem key={value} value={value}>
+                      {source.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
-          ))}
-          <Field id={fieldId('item-on-fail')} label="On child failure">
-            <Select
-              value={policy.on_fail}
-              onValueChange={on_fail =>
-                setPolicy({
-                  on_fail: on_fail as WorkflowChildPolicy['on_fail'],
+            <Field
+              id={fieldId('items')}
+              label={
+                items.kind === 'inline'
+                  ? 'JSON items'
+                  : items.kind === 'file'
+                    ? 'File path'
+                    : 'Reference'
+              }
+              layout={items.kind === 'inline' ? 'stacked' : 'inline'}
+              className={items.kind === 'inline' ? undefined : inlineFieldClass}
+              messages={notesOf('items')}
+            >
+              {items.kind === 'inline' ? (
+                <Textarea
+                  id={fieldId('items')}
+                  value={
+                    step.itemsText ?? JSON.stringify(items.values, null, 2)
+                  }
+                  onChange={event => {
+                    const text = event.target.value;
+                    const values = readInlineItems(text);
+                    update({
+                      itemsText: text,
+                      ...(values ? { items: { kind: 'inline', values } } : {}),
+                    });
+                  }}
+                />
+              ) : items.kind === 'file' ? (
+                <Input
+                  id={fieldId('items')}
+                  size="sm"
+                  value={items.path}
+                  placeholder="stages.md"
+                  onChange={event =>
+                    update({
+                      items: { kind: 'file', path: event.target.value },
+                    })
+                  }
+                />
+              ) : (
+                <Input
+                  id={fieldId('items')}
+                  size="sm"
+                  value={items.reference}
+                  placeholder="steps.prepare.outputs.items"
+                  onChange={event =>
+                    update({
+                      items: { kind: 'output', reference: event.target.value },
+                    })
+                  }
+                />
+              )}
+            </Field>
+          </InspectorGroup>
+        )}
+        <InspectorGroup
+          title="Limits"
+          summary={
+            [
+              policy ? `${policy.max_parallel} parallel` : null,
+              policy ? failures[policy.on_fail] : null,
+              step.max_depth ? `Depth ${step.max_depth}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Defaults'
+          }
+          invalid={
+            notesOf('policy').length > 0 || notesOf('max_depth').length > 0
+          }
+        >
+          <Field
+            id={fieldId('max_depth')}
+            label="Nesting depth"
+            layout="inline"
+            className={inlineFieldClass}
+            tip="How many levels of child workflows may start below this step."
+            messages={notesOf('max_depth')}
+          >
+            <Input
+              id={fieldId('max_depth')}
+              size="sm"
+              type="number"
+              min={1}
+              max={8}
+              placeholder="2"
+              value={step.max_depth ?? ''}
+              onChange={event =>
+                update({
+                  max_depth: event.target.value
+                    ? Number(event.target.value)
+                    : undefined,
                 })
               }
-            >
-              <SelectTrigger size="sm" id={fieldId('item-on-fail')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {Object.entries(failures).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </Field>
-        </>
-      )}
+          {items && policy && (
+            <>
+              {limits.map(([key, label, min, max, tip]) => (
+                <Field
+                  key={key}
+                  id={fieldId(key)}
+                  label={label}
+                  layout="inline"
+                  className={inlineFieldClass}
+                  tip={tip}
+                  messages={
+                    key === 'max_parallel' ? notesOf('policy') : undefined
+                  }
+                >
+                  <Input
+                    id={fieldId(key)}
+                    size="sm"
+                    type="number"
+                    min={min}
+                    max={max}
+                    value={policy[key] ?? ''}
+                    onChange={event => {
+                      const value = event.target.value;
+                      if (
+                        key === 'soft_limit' ||
+                        key === 'max_cpu_load_percent'
+                      )
+                        setPolicy({ [key]: value ? Number(value) : undefined });
+                      else setPolicy({ [key]: value ? Number(value) : 0 });
+                    }}
+                  />
+                </Field>
+              ))}
+              <Field
+                id={fieldId('item-on-fail')}
+                label="On failure"
+                layout="inline"
+                className={inlineFieldClass}
+              >
+                <Select
+                  value={policy.on_fail}
+                  onValueChange={on_fail =>
+                    setPolicy({
+                      on_fail: on_fail as WorkflowChildPolicy['on_fail'],
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    id={fieldId('item-on-fail')}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {Object.entries(failures).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </>
+          )}
+        </InspectorGroup>
+        {children}
+      </div>
     </div>
   );
 }
 
-export function ChildChoice({
-  id,
-  label,
-  hint,
-  value,
-  template,
-  templateExample,
-  options,
-  emptyLabel,
-  canClear = false,
-  onChoose,
-  onEdit,
-}: {
+type ChildChoiceProps = {
   id: string;
   label: string;
-  hint?: string;
+  tip?: string | undefined;
   value: string;
   template: boolean;
   templateExample: string;
   options: ProviderOption[];
   emptyLabel?: string;
   canClear?: boolean;
+  allowTemplate?: boolean;
+  fixed?: string;
+  messages?: FieldNote[];
   onChoose: (value: string, template: boolean) => void;
   onEdit: (value: string) => void;
-}) {
+};
+
+export function ChildChoice({
+  id,
+  label,
+  tip,
+  value,
+  template,
+  templateExample,
+  options,
+  emptyLabel,
+  canClear = false,
+  allowTemplate = true,
+  fixed,
+  messages = [],
+  onChoose,
+  onEdit,
+}: ChildChoiceProps) {
   const selected = selectedOption(options, value);
   const selection = selected?.resolvedId ? value : (selected?.id ?? value);
   const saved = !!value && !template && !selected;
-  const description =
-    hint ??
-    (saved ? 'The saved value is unavailable for this selection.' : undefined);
+  const notes: FieldNote[] = saved
+    ? [
+        ...messages,
+        {
+          severity: 'warning',
+          message: 'The saved value is unavailable for this selection.',
+        },
+      ]
+    : messages;
   return (
-    <>
-      <Field id={id} label={label} hint={description}>
+    <Field
+      id={id}
+      label={label}
+      layout="inline"
+      className={inlineFieldClass}
+      tip={tip}
+      messages={notes}
+    >
+      {template ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <Input
+            id={id}
+            size="sm"
+            variant="token"
+            value={value}
+            placeholder={templateExample}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={event => onEdit(event.target.value)}
+            className="flex-1"
+          />
+          <IconButton
+            size={20}
+            label={`Choose a fixed ${label.toLowerCase()}`}
+            onClick={() => onChoose(fixed ?? options[0]?.id ?? '', false)}
+          >
+            <X />
+          </IconButton>
+        </div>
+      ) : (
         <Select
-          value={
-            template
-              ? 'template'
-              : selected || value
-                ? 'value:' + selection
-                : ''
-          }
+          value={selected || value ? 'value:' + selection : ''}
           onValueChange={choice =>
             onChoose(
               choice === 'template'
@@ -521,14 +700,9 @@ export function ChildChoice({
             )
           }
         >
-          <SelectTrigger
-            id={id}
-            size="sm"
-            className="max-w-full"
-            aria-describedby={description ? id + '-hint' : undefined}
-          >
+          <SelectTrigger id={id} size="sm" className="w-full">
             <SelectValue placeholder={emptyLabel}>
-              {!template && selected?.resolvedId && selected.id !== value
+              {selected?.resolvedId && selected.id !== value
                 ? selected.label
                 : undefined}
             </SelectValue>
@@ -560,23 +734,15 @@ export function ChildChoice({
                 {value} (saved)
               </SelectItem>
             )}
-            {canClear && (template || value) && (
+            {canClear && value && (
               <SelectItem value="clear">Clear effort</SelectItem>
             )}
-            <SelectItem value="template">Template</SelectItem>
+            {allowTemplate && (
+              <SelectItem value="template">Template</SelectItem>
+            )}
           </SelectContent>
         </Select>
-      </Field>
-      {template && (
-        <Field id={id + '-template'} label={label + ' template'}>
-          <Input
-            id={id + '-template'}
-            value={value}
-            placeholder={templateExample}
-            onChange={event => onEdit(event.target.value)}
-          />
-        </Field>
       )}
-    </>
+    </Field>
   );
 }

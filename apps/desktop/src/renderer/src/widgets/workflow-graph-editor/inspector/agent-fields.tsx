@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   AGENT_OUTPUT_TYPES,
+  agentTaskLimits,
   providerModelEffortOptions,
   providerSchema,
   providerSessionModes,
@@ -13,7 +14,6 @@ import {
   providerEffortOptions,
   providerModels,
 } from '@/features/new-thread/provider-options';
-import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
@@ -27,6 +27,7 @@ import {
 import { Textarea } from '@/shared/ui/textarea';
 import { ChildChoice } from './child-fields';
 import type { FieldNote } from './field-notes';
+import { InspectorGroup, inlineFieldClass } from './group';
 
 const modeLabels = {
   'read-only': 'Read-only',
@@ -36,9 +37,11 @@ const modeLabels = {
   'full-access': 'Full access',
 };
 const NONE = 'none';
+const FRESH = 'fresh';
 const NEWLINE = String.fromCharCode(10);
 const CAPABILITIES = ['browser', 'session_control', 'hooks'] as const;
 type Capability = (typeof CAPABILITIES)[number];
+const OWN_SESSION_NOTE = 'Needs its own session and a mode.';
 
 type Props = {
   step: StepDraft;
@@ -46,18 +49,20 @@ type Props = {
   fieldId: (field: string) => string;
   notesOf: (field: string) => FieldNote[];
   update: (patch: Partial<StepDraft>) => void;
+  skillProvider: ReactNode;
+  children?: ReactNode;
 };
 
 const lines = (text: string) =>
   text
-    .split('\n')
+    .split(NEWLINE)
     .map(line => line.trim())
     .filter(Boolean);
 
 const outputsText = (outputs: StepDraft['outputs']) =>
   Object.entries(outputs ?? {})
     .map(([name, type]) => `${name}: ${type}`)
-    .join('\n');
+    .join(NEWLINE);
 
 const readOutputs = (text: string): StepDraft['outputs'] => {
   const entries = lines(text).map(line => {
@@ -77,26 +82,29 @@ const readOutputs = (text: string): StepDraft['outputs'] => {
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 
-function Group({
-  title,
-  summary,
-  children,
-}: {
-  title: string;
-  summary: string;
-  children: ReactNode;
-}) {
-  return (
-    <Disclosure
-      title={title}
-      triggerLabel={title}
-      meta={summary}
-      contentClassName="space-y-3 px-2 pt-2"
-    >
-      {children}
-    </Disclosure>
-  );
-}
+const listText = (names: readonly string[] | undefined) =>
+  names ? names.join(', ') || 'none' : '';
+
+const readList = (text: string): string[] | undefined => {
+  const value = text.trim();
+  if (!value) return undefined;
+  if (value === 'none') return [];
+  return value
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+};
+
+const narrowed = (
+  names: readonly string[] | undefined,
+  one: string,
+  many: string,
+) =>
+  names
+    ? names.length
+      ? counted(names.length, one, many)
+      : `No ${many}`
+    : null;
 
 export function AgentFields({
   step,
@@ -104,11 +112,15 @@ export function AgentFields({
   fieldId,
   notesOf,
   update,
+  skillProvider,
+  children,
 }: Props) {
   const [outputs, setOutputs] = useState(() => outputsText(step.outputs));
   const [commands, setCommands] = useState(() =>
-    (step.commands ?? []).join('\n'),
+    (step.commands ?? []).join(NEWLINE),
   );
+  const [skills, setSkills] = useState(() => listText(step.skills));
+  const [servers, setServers] = useState(() => listText(step.mcp));
   const [modelTemplate, setModelTemplate] = useState(false);
   const [criteriaText, setCriteriaText] = useState(() =>
     Array.isArray(step.criteria)
@@ -143,20 +155,17 @@ export function AgentFields({
     : step.criteria
       ? lines(step.criteria)
       : [];
-  const setVerifier = (patch: NonNullable<StepDraft['verifier']>) => {
-    const next = { ...step.verifier, ...patch };
-    update({ verifier: Object.values(next).some(Boolean) ? next : undefined });
-  };
+  const verifier =
+    step.verifier?.provider ??
+    (step.verifier?.runs_in === 'new' ? FRESH : NONE);
+  const noted = (...fields: string[]) =>
+    fields.some(field => notesOf(field).length > 0);
   return (
     <div className="space-y-3">
       <Field
         id={fieldId('runs_in')}
         label="Runs in"
-        hint={
-          own
-            ? 'A fresh session for this step.'
-            : 'A turn in the session that runs the workflow.'
-        }
+        tip="Workflow session: a turn in the session that runs the workflow. Own session: a fresh session for this step, which can run beside other steps."
         messages={notesOf('runs_in')}
         as="span"
       >
@@ -174,145 +183,136 @@ export function AgentFields({
           }
         />
       </Field>
-      <Field
+      <ChildChoice
         id={fieldId('mode')}
-        label="Permission mode"
-        hint={
-          step.mode ? undefined : 'A read-only turn that returns a verdict.'
-        }
+        label="Mode"
+        tip="The permission mode of this turn. Without one the step is a read-only check that returns a verdict."
+        value={step.mode ?? ''}
+        template={!!step.mode && !mode}
+        templateExample="{{ steps.plan.outputs.mode }}"
+        allowTemplate={own}
+        fixed=""
+        options={[
+          { id: '', label: 'Read-only check' },
+          ...modes.map(id => ({ id, label: modeLabels[id] })),
+        ]}
         messages={notesOf('mode')}
-      >
-        <Select
-          value={mode ?? (step.mode ? 'template' : NONE)}
-          onValueChange={value =>
-            update({
-              mode:
-                value === NONE
-                  ? undefined
-                  : value === 'template'
-                    ? '{{ steps.plan.outputs.mode }}'
-                    : value,
-            })
-          }
-        >
-          <SelectTrigger size="sm" id={fieldId('mode')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            <SelectItem value={NONE}>Read-only check</SelectItem>
-            {modes.map(option => (
-              <SelectItem key={option} value={option}>
-                {modeLabels[option]}
-              </SelectItem>
-            ))}
-            {own && <SelectItem value="template">Template</SelectItem>}
-          </SelectContent>
-        </Select>
-      </Field>
-      {step.mode && !mode && (
-        <Field id={fieldId('mode-template')} label="Permission mode template">
-          <Input
-            id={fieldId('mode-template')}
-            size="sm"
-            value={step.mode}
-            onChange={event => text('mode', event.target.value)}
-          />
-        </Field>
-      )}
-      {own && (
-        <>
-          <Field
-            id={fieldId('provider')}
-            label="Provider"
-            messages={notesOf('provider')}
+        onChoose={value => update({ mode: value || undefined })}
+        onEdit={value => text('mode', value)}
+      />
+      <div className="space-y-0.5">
+        {own && (
+          <InspectorGroup
+            title="Session"
+            summary={[
+              provider ?? 'Same as the workflow',
+              step.model,
+              step.effort,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            invalid={noted('provider', 'model', 'effort')}
           >
-            <Select
-              value={provider ?? NONE}
-              onValueChange={value =>
-                update({
-                  provider: value === NONE ? undefined : value,
-                  model: undefined,
-                  effort: undefined,
-                })
-              }
+            <Field
+              id={fieldId('provider')}
+              label="Provider"
+              layout="inline"
+              className={inlineFieldClass}
+              messages={notesOf('provider')}
             >
-              <SelectTrigger size="sm" id={fieldId('provider')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value={NONE}>Same as the workflow</SelectItem>
-                {providerSchema.options.map(option => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {provider && (
-            <>
-              <ChildChoice
-                id={fieldId('model')}
-                label="Model"
-                value={step.model ?? ''}
-                template={modelIsTemplate}
-                templateExample="{{ steps.plan.outputs.model }}"
-                options={providerModels(catalog)}
-                emptyLabel="Provider default"
-                onChoose={(model, template) => {
-                  setModelTemplate(template);
-                  update({ model: model || undefined, effort: undefined });
-                }}
-                onEdit={model => text('model', model)}
-              />
-              <ChildChoice
-                id={fieldId('effort')}
-                label="Effort"
-                value={step.effort ?? ''}
-                template={!!step.effort?.includes('{{')}
-                templateExample="{{ steps.plan.outputs.effort }}"
-                options={efforts}
-                emptyLabel="Provider default"
-                canClear
-                onChoose={effort => update({ effort: effort || undefined })}
-                onEdit={effort => text('effort', effort)}
-              />
-            </>
-          )}
-        </>
-      )}
-      {readOnlyTurn && (
-        <Group
-          title="Commands"
-          summary={
-            step.commands?.length
-              ? counted(step.commands.length, 'prefix', 'prefixes')
-              : 'None'
-          }
-        >
-          <Field
-            id={fieldId('commands')}
-            label="Approved prefixes"
-            hint="One per line, such as gh pr view. The read-only turn may run commands that start with one of them."
-            messages={notesOf('commands')}
+              <Select
+                value={provider ?? NONE}
+                onValueChange={value =>
+                  update({
+                    provider: value === NONE ? undefined : value,
+                    model: undefined,
+                    effort: undefined,
+                  })
+                }
+              >
+                <SelectTrigger
+                  size="sm"
+                  id={fieldId('provider')}
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value={NONE}>Same as the workflow</SelectItem>
+                  {providerSchema.options.map(option => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {provider && (
+              <>
+                <ChildChoice
+                  id={fieldId('model')}
+                  label="Model"
+                  value={step.model ?? ''}
+                  template={modelIsTemplate}
+                  templateExample="{{ steps.plan.outputs.model }}"
+                  fixed=""
+                  options={providerModels(catalog)}
+                  emptyLabel="Provider default"
+                  onChoose={(model, template) => {
+                    setModelTemplate(template);
+                    update({ model: model || undefined, effort: undefined });
+                  }}
+                  onEdit={model => text('model', model)}
+                />
+                <ChildChoice
+                  id={fieldId('effort')}
+                  label="Effort"
+                  value={step.effort ?? ''}
+                  template={!!step.effort?.includes('{{')}
+                  templateExample="{{ steps.plan.outputs.effort }}"
+                  fixed=""
+                  options={efforts}
+                  emptyLabel="Provider default"
+                  canClear
+                  onChoose={effort => update({ effort: effort || undefined })}
+                  onEdit={effort => text('effort', effort)}
+                />
+              </>
+            )}
+          </InspectorGroup>
+        )}
+        {readOnlyTurn && (
+          <InspectorGroup
+            title="Commands"
+            summary={
+              step.commands?.length
+                ? counted(step.commands.length, 'prefix', 'prefixes')
+                : 'None'
+            }
+            invalid={noted('commands')}
           >
-            <Textarea
+            <Field
               id={fieldId('commands')}
-              rows={3}
-              value={commands}
-              placeholder="gh pr view"
-              onChange={event => {
-                setCommands(event.target.value);
-                const prefixes = lines(event.target.value);
-                update({ commands: prefixes.length ? prefixes : undefined });
-              }}
-            />
-          </Field>
-        </Group>
-      )}
-      {working && (
-        <>
-          <Group
+              label="Approved prefixes"
+              tip="One per line, such as gh pr view. The read-only turn may run commands that start with one of them."
+              messages={notesOf('commands')}
+            >
+              <Textarea
+                id={fieldId('commands')}
+                rows={3}
+                value={commands}
+                placeholder="gh pr view"
+                onChange={event => {
+                  setCommands(event.target.value);
+                  const prefixes = lines(event.target.value);
+                  update({ commands: prefixes.length ? prefixes : undefined });
+                }}
+              />
+            </Field>
+          </InspectorGroup>
+        )}
+        {working && (
+          <InspectorGroup
             title="Workspace"
             summary={
               [
@@ -323,23 +323,29 @@ export function AgentFields({
                 .filter(Boolean)
                 .join(' · ') || 'Run folder'
             }
+            invalid={noted('directory', 'repository', 'worktree')}
           >
             <Field
               id={fieldId('directory')}
               label="Folder"
-              hint="Defaults to the run folder."
+              layout="inline"
+              className={inlineFieldClass}
               messages={notesOf('directory')}
             >
               <Input
                 id={fieldId('directory')}
                 size="sm"
                 value={step.directory ?? ''}
+                placeholder="Run folder"
                 onChange={event => text('directory', event.target.value)}
               />
             </Field>
             <Field
               id={fieldId('repository')}
-              label="Tracked repository"
+              label="Repository"
+              layout="inline"
+              className={inlineFieldClass}
+              tip="A repository tracked on this computer, as owner/name."
               messages={notesOf('repository')}
             >
               <Input
@@ -350,216 +356,260 @@ export function AgentFields({
                 onChange={event => text('repository', event.target.value)}
               />
             </Field>
-            <Field id={fieldId('worktree')} label="Checkout" as="span">
+            <Field
+              id={fieldId('worktree')}
+              label="Checkout"
+              layout="inline"
+              className={inlineFieldClass}
+              as="span"
+            >
               <SegmentedControl
                 label="Checkout"
                 size="sm"
                 fullWidth
                 value={step.worktree ? 'worktree' : 'folder'}
                 options={[
-                  { value: 'folder', label: 'In the folder' },
-                  { value: 'worktree', label: 'New worktree' },
+                  { value: 'folder', label: 'Folder' },
+                  { value: 'worktree', label: 'Worktree' },
                 ]}
                 onChange={value =>
                   update({ worktree: value === 'worktree' || undefined })
                 }
               />
             </Field>
-          </Group>
-          <Group
-            title="Capabilities"
-            summary={
-              [
-                step.browser ? 'Browser' : null,
-                step.session_control ? 'Session control' : null,
-                step.mcp
-                  ? step.mcp.length
-                    ? counted(step.mcp.length, 'MCP server', 'MCP servers')
-                    : 'No MCP servers'
-                  : null,
-                step.hooks === false ? 'Hooks off' : null,
-              ]
-                .filter(Boolean)
-                .join(' · ') || 'Defaults'
-            }
+          </InspectorGroup>
+        )}
+        <InspectorGroup
+          title="Capabilities"
+          summary={
+            [
+              step.browser ? 'Browser' : null,
+              step.session_control ? 'Session control' : null,
+              narrowed(step.skills, 'skill', 'skills'),
+              narrowed(step.mcp, 'MCP', 'MCP'),
+              step.hooks === false ? 'Hooks off' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Everything on this computer'
+          }
+          invalid={noted(
+            'browser',
+            'session_control',
+            'hooks',
+            'skills',
+            'mcp',
+          )}
+        >
+          <Field
+            id={fieldId('capabilities')}
+            label="Allow"
+            tip="Browser needs a step and workflow from your own workflows folder, or the project browser setting on this computer. Session control lets the agent start workers, sessions and workflows within this computer’s limits. Hooks stay off in read-only turns."
+            messages={[
+              ...notesOf('browser'),
+              ...notesOf('session_control'),
+              ...notesOf('hooks'),
+            ]}
+            as="span"
           >
-            <Field
-              id={fieldId('capabilities')}
+            <SegmentedControl<Capability>
+              mode="multiple"
               label="Allow"
-              hint="Browser needs a step and workflow from your own workflows folder. Session control lets the agent start workers, sessions and workflows within this computer’s limits."
-              messages={[
-                ...notesOf('browser'),
-                ...notesOf('session_control'),
-                ...notesOf('hooks'),
+              size="sm"
+              fullWidth
+              value={capabilities}
+              options={[
+                {
+                  value: 'browser',
+                  label: 'Browser',
+                  disabled: !working,
+                  title: working ? undefined : OWN_SESSION_NOTE,
+                },
+                {
+                  value: 'session_control',
+                  label: 'Session control',
+                  disabled: !working,
+                  title: working ? undefined : OWN_SESSION_NOTE,
+                },
+                { value: 'hooks', label: 'Hooks' },
               ]}
-              as="span"
-            >
-              <SegmentedControl<Capability>
-                mode="multiple"
-                label="Allow"
-                size="sm"
-                fullWidth
-                value={capabilities}
-                options={[
-                  { value: 'browser', label: 'Browser' },
-                  { value: 'session_control', label: 'Session control' },
-                  { value: 'hooks', label: 'Hooks' },
-                ]}
-                onChange={selected =>
-                  update({
-                    browser: selected.includes('browser') || undefined,
-                    session_control:
-                      selected.includes('session_control') || undefined,
-                    hooks: selected.includes('hooks') ? undefined : false,
-                  })
-                }
-              />
-            </Field>
-            <Field
+              onChange={selected =>
+                update({
+                  browser: selected.includes('browser') || undefined,
+                  session_control:
+                    selected.includes('session_control') || undefined,
+                  hooks: selected.includes('hooks') ? undefined : false,
+                })
+              }
+            />
+          </Field>
+          <Field
+            id={fieldId('skills')}
+            label="Skills"
+            layout="inline"
+            className={inlineFieldClass}
+            tip="Empty offers every skill on this computer. Names separated by commas narrow the step; none turns them off."
+            messages={notesOf('skills')}
+          >
+            <Input
+              id={fieldId('skills')}
+              size="sm"
+              value={skills}
+              placeholder="All skills"
+              onChange={event => {
+                setSkills(event.target.value);
+                update({ skills: readList(event.target.value) });
+              }}
+            />
+          </Field>
+          <Field
+            id={fieldId('mcp')}
+            label="MCP servers"
+            layout="inline"
+            className={inlineFieldClass}
+            tip="Empty means every server on this computer. Names separated by commas narrow the step; none turns them off."
+            messages={notesOf('mcp')}
+          >
+            <Input
               id={fieldId('mcp')}
-              label="MCP servers"
-              hint="Empty means every server on this computer. Names separated by commas narrow the step; none turns them off."
-              messages={notesOf('mcp')}
-            >
-              <Input
-                id={fieldId('mcp')}
-                size="sm"
-                value={step.mcp ? step.mcp.join(', ') || 'none' : ''}
-                placeholder="All servers"
-                onChange={event => {
-                  const value = event.target.value.trim();
-                  update({
-                    mcp: !value
-                      ? undefined
-                      : value === 'none'
-                        ? []
-                        : value
-                            .split(',')
-                            .map(name => name.trim())
-                            .filter(Boolean),
-                  });
-                }}
-              />
-            </Field>
-          </Group>
-          <Group
-            title="Acceptance"
-            summary={
-              criteria.length
-                ? [
-                    counted(criteria.length, 'criterion', 'criteria'),
-                    step.attempts && step.attempts > 1
-                      ? counted(step.attempts, 'attempt', 'attempts')
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : 'No verifier'
-            }
+              size="sm"
+              value={servers}
+              placeholder="All servers"
+              onChange={event => {
+                setServers(event.target.value);
+                update({ mcp: readList(event.target.value) });
+              }}
+            />
+          </Field>
+          {skillProvider}
+        </InspectorGroup>
+        <InspectorGroup
+          title="Acceptance"
+          summary={
+            criteria.length
+              ? [
+                  counted(criteria.length, 'criterion', 'criteria'),
+                  step.attempts && step.attempts > 1
+                    ? counted(step.attempts, 'attempt', 'attempts')
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'None'
+          }
+          invalid={noted('criteria', 'verifier', 'attempts')}
+        >
+          <Field
+            id={fieldId('criteria')}
+            label="Criteria"
+            tip="One per line. A verifier checks the result against them and its findings return as a correction until the attempts run out."
+            messages={notesOf('criteria')}
           >
-            <Field
+            <Textarea
               id={fieldId('criteria')}
-              label="Criteria"
-              hint="One per line. A verifier checks the result against them."
-              messages={notesOf('criteria')}
-            >
-              <Textarea
-                id={fieldId('criteria')}
-                rows={3}
-                value={criteriaText}
-                onChange={event => {
-                  setCriteriaText(event.target.value);
-                  const items = lines(event.target.value);
-                  update({
-                    criteria: items.length ? items : undefined,
-                    ...(items.length ? {} : { verifier: undefined }),
-                  });
-                }}
-              />
-            </Field>
-            {criteria.length > 0 && (
-              <>
-                <Field
-                  id={fieldId('verifier')}
-                  label="Verifier"
-                  messages={notesOf('verifier')}
+              rows={3}
+              value={criteriaText}
+              onChange={event => {
+                setCriteriaText(event.target.value);
+                const items = lines(event.target.value);
+                update({
+                  criteria: items.length ? items : undefined,
+                  ...(items.length ? {} : { verifier: undefined }),
+                });
+              }}
+            />
+          </Field>
+          {criteria.length > 0 && (
+            <>
+              <Field
+                id={fieldId('verifier')}
+                label="Verifier"
+                layout="inline"
+                className={inlineFieldClass}
+                messages={notesOf('verifier')}
+              >
+                <Select
+                  value={verifier}
+                  onValueChange={value =>
+                    update({
+                      verifier:
+                        value === NONE
+                          ? undefined
+                          : value === FRESH
+                            ? { runs_in: 'new' }
+                            : { provider: providerSchema.parse(value) },
+                    })
+                  }
                 >
-                  <Select
-                    value={step.verifier?.provider ?? NONE}
-                    onValueChange={value =>
-                      setVerifier({
-                        provider:
-                          value === NONE
-                            ? undefined
-                            : providerSchema.parse(value),
-                      })
-                    }
-                  >
-                    <SelectTrigger size="sm" id={fieldId('verifier')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value={NONE}>Same as the workflow</SelectItem>
-                      {providerSchema.options.map(option => (
-                        <SelectItem key={option} value={option}>
-                          {option}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field
-                  id={fieldId('attempts')}
-                  label="Attempts"
-                  hint="Findings return to the same session until the result is accepted."
-                  messages={notesOf('attempts')}
-                >
-                  <Input
-                    id={fieldId('attempts')}
+                  <SelectTrigger
                     size="sm"
-                    type="number"
-                    min={1}
-                    max={10}
-                    placeholder="1"
-                    value={step.attempts ?? ''}
-                    onChange={event =>
-                      update({
-                        attempts: event.target.value
-                          ? Number(event.target.value)
-                          : undefined,
-                      })
-                    }
-                  />
-                </Field>
-              </>
-            )}
-          </Group>
-          <Group
-            title="Outputs"
-            summary={
-              step.outputs ? Object.keys(step.outputs).join(', ') : 'None'
-            }
+                    id={fieldId('verifier')}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value={NONE}>Same session</SelectItem>
+                    <SelectItem value={FRESH}>Fresh session</SelectItem>
+                    {providerSchema.options.map(option => (
+                      <SelectItem key={option} value={option}>
+                        Fresh session · {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field
+                id={fieldId('attempts')}
+                label="Attempts"
+                layout="inline"
+                className={inlineFieldClass}
+                messages={notesOf('attempts')}
+              >
+                <Input
+                  id={fieldId('attempts')}
+                  size="sm"
+                  type="number"
+                  min={1}
+                  max={agentTaskLimits.attempts}
+                  placeholder="1"
+                  value={step.attempts ?? ''}
+                  onChange={event =>
+                    update({
+                      attempts: event.target.value
+                        ? Number(event.target.value)
+                        : undefined,
+                    })
+                  }
+                />
+              </Field>
+            </>
+          )}
+        </InspectorGroup>
+        <InspectorGroup
+          title="Outputs"
+          summary={step.outputs ? Object.keys(step.outputs).join(', ') : 'None'}
+          invalid={noted('outputs')}
+        >
+          <Field
+            id={fieldId('outputs')}
+            label="Named outputs"
+            tip={`One per line as name: type. Types: ${AGENT_OUTPUT_TYPES.join(', ')}. Later steps read them in conditions, templates and fan-outs.`}
+            messages={notesOf('outputs')}
           >
-            <Field
+            <Textarea
               id={fieldId('outputs')}
-              label="Named outputs"
-              hint={`One per line as name: type. Types: ${AGENT_OUTPUT_TYPES.join(', ')}.`}
-              messages={notesOf('outputs')}
-            >
-              <Textarea
-                id={fieldId('outputs')}
-                rows={2}
-                value={outputs}
-                placeholder="files: string-list"
-                onChange={event => {
-                  setOutputs(event.target.value);
-                  update({ outputs: readOutputs(event.target.value) });
-                }}
-              />
-            </Field>
-          </Group>
-        </>
-      )}
+              rows={2}
+              value={outputs}
+              placeholder="files: string-list"
+              onChange={event => {
+                setOutputs(event.target.value);
+                update({ outputs: readOutputs(event.target.value) });
+              }}
+            />
+          </Field>
+        </InspectorGroup>
+        {children}
+      </div>
     </div>
   );
 }

@@ -191,7 +191,6 @@ export function InspectorPanel({
         )}
         {node && showResult && overlay && runStep && (
           <PanelBody>
-            {gateRules}
             {gateTrust}
             <div className="space-y-3 p-3">
               {overlay.run.lane && (
@@ -216,6 +215,7 @@ export function InspectorPanel({
                 onInbox={onInbox}
                 onSession={onSession}
               />
+              {gateRules}
             </div>
           </PanelBody>
         )}
@@ -224,7 +224,8 @@ export function InspectorPanel({
             key={isDraftStep(node.step) ? 'draft-step' : node.id}
             step={stepDraftOf(node.step)}
             mode="edit"
-            beforeFields={gateRules || gateTrust}
+            beforeFields={gateTrust}
+            afterFields={gateRules}
             renamable={isDraftStep(node.step)}
             usedBy={usedBy(state.catalog, node.id, document.name)}
             hostId={hostId}

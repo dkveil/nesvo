@@ -6,8 +6,8 @@ import { RuleUsage } from '@/features/gate-rules/rule-usage';
 import { formatDate } from '@/shared/lib/format-date';
 import { Badge } from '@/shared/ui/badge';
 import { NativeDisclosure } from '@/shared/ui/disclosure';
-import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { InspectorGroup } from './group';
 
 type Props = {
   directory: string;
@@ -69,10 +69,10 @@ export function InspectorGateRules({
       (!rule.scope.workflows || rule.scope.workflows.includes(workflow)),
   );
   return (
-    <section aria-label="Gate rules" className="space-y-2 border-t px-3 py-3">
-      <SectionLabel as="h3" count={visible.length}>
-        Gate rules
-      </SectionLabel>
+    <InspectorGroup
+      title="Gate rules"
+      summary={visible.length ? String(visible.length) : 'None'}
+    >
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {!visible.length && (
         <p className="text-xs text-muted-foreground">No gate rules assigned.</p>
@@ -124,6 +124,6 @@ export function InspectorGateRules({
           ))}
         </ul>
       )}
-    </section>
+    </InspectorGroup>
   );
 }

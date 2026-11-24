@@ -12,7 +12,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { phaseLabels, phaseOrder } from '@/entities/workflow';
 import { stepDefinitionOf, type StepDraft } from '@/entities/workflow-graph';
-import { Disclosure } from '@/shared/ui/disclosure';
+import { savedInLabels } from '@/shared/lib/saved-in';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import {
@@ -43,6 +43,7 @@ import { pendingSkillQuery } from '@/features/select-skill/skill-command';
 import type { Provider } from '@/entities/session';
 import { AgentFields } from './agent-fields';
 import { ChildFields } from './child-fields';
+import { InspectorGroup, inlineFieldClass } from './group';
 import { PreferredCommands } from './preferred-commands';
 import {
   allowsRetries,
@@ -98,14 +99,12 @@ function PhaseWarning({
   );
 }
 
-const inlineFieldClass =
-  'grid-cols-[7rem_minmax(0,1fr)] [&_label]:text-ui [&_label]:leading-5';
-
 export function StepInspectorForm({
   step,
   mode,
   renamable = false,
   beforeFields,
+  afterFields,
   usedBy,
   hostId,
   statuses,
@@ -178,12 +177,62 @@ export function StepInspectorForm({
     }
   };
   const formNotes = notesOf('form');
+  const agentBody = step.type === 'agent';
+  const agent = step.type === 'agent';
+  const behaviour = [
+    step.timeout,
+    canRetry && step.retries > 0
+      ? `${step.retries} ${step.retries === 1 ? 'retry' : 'retries'}`
+      : null,
+    human
+      ? null
+      : step.on_fail === 'fix'
+        ? 'Fix on failure'
+        : 'Stop on failure',
+    step.join === 'reached' ? 'Reached inputs' : null,
+    step.needs.length
+      ? `${step.needs.length} ${step.needs.length === 1 ? 'need' : 'needs'}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const noted = (...fields: string[]) =>
+    fields.some(field => notesOf(field).length > 0);
+  const skillProvider = (
+    <Field
+      id={fieldId('skill-provider')}
+      layout="inline"
+      className={inlineFieldClass}
+      label="Skill provider"
+      tip="The provider whose skills the slash picker in the instruction lists."
+    >
+      <Select
+        value={provider}
+        onValueChange={value => setCatalogProvider(providerSchema.parse(value))}
+      >
+        <SelectTrigger
+          id={fieldId('skill-provider')}
+          size="sm"
+          className="w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          {providerSchema.options.map(option => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
   const bodyNotes = [...notesOf('body'), ...notesOf('prompt_skill', 'body')];
   const bodyProps = {
     size: 'sm' as const,
     id: fieldId('body'),
     value: step.body,
-    rows: 6,
+    rows: prompts ? 12 : 6,
     resize: 'none' as const,
     spellCheck: step.type === 'agent' || human,
     maxLength: workflowDefinitionLimits.body,
@@ -191,10 +240,259 @@ export function StepInspectorForm({
     'aria-invalid': hasError(bodyNotes) || undefined,
     'aria-describedby': describedBy(fieldId('body'), bodyNotes),
     className: cn(
-      'max-h-72 min-h-24 font-mono text-xs leading-5',
+      'font-mono text-xs leading-5',
+      agentBody
+        ? 'max-h-[28rem] min-h-52'
+        : prompts
+          ? 'max-h-[28rem] min-h-32'
+          : 'max-h-72 min-h-24',
       step.type === 'check' && 'resize-none',
     ),
   };
+  const groups = (
+    <>
+      <InspectorGroup
+        title="Run behaviour"
+        summary={behaviour}
+        invalid={noted(
+          'timeout',
+          'retries',
+          'on_fail',
+          'retry_backoff',
+          'idempotent',
+          'needs',
+        )}
+      >
+        <Field
+          id={fieldId('timeout')}
+          label="Timeout"
+          tip="Between 1 second and 4 hours."
+          messages={notesOf('timeout')}
+          layout="inline"
+          className={inlineFieldClass}
+        >
+          <div className="flex gap-1.5">
+            <Input
+              size="sm"
+              id={fieldId('timeout')}
+              inputMode="numeric"
+              autoComplete="off"
+              value={duration.amount}
+              aria-invalid={hasError(notesOf('timeout')) || undefined}
+              aria-describedby={[
+                `${fieldId('timeout')}-hint`,
+                describedBy(fieldId('timeout'), notesOf('timeout')),
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onChange={event =>
+                update({
+                  timeout: joinDuration(event.target.value, duration.unit),
+                })
+              }
+              className="w-16 flex-none tabular-nums"
+            />
+            <Select
+              value={duration.unit}
+              onValueChange={value =>
+                update({
+                  timeout: joinDuration(duration.amount, value as DurationUnit),
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label="Timeout unit"
+                size="sm"
+                className="min-w-0 flex-1"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {units.map(unit => (
+                  <SelectItem key={unit} value={unit}>
+                    {durationUnitLabels[unit]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </Field>
+        <Field
+          id={fieldId('retries')}
+          label="Retries"
+          layout="inline"
+          className={inlineFieldClass}
+          tip={
+            human
+              ? 'Human steps do not retry; the reviewer accepts, rejects or asks for a fix.'
+              : null
+          }
+          messages={notesOf('retries')}
+        >
+          <Select
+            value={String(step.retries)}
+            disabled={!canRetry}
+            onValueChange={value => update({ retries: Number(value) })}
+          >
+            <SelectTrigger
+              id={fieldId('retries')}
+              size="sm"
+              aria-invalid={hasError(notesOf('retries')) || undefined}
+              aria-describedby={describedBy(
+                fieldId('retries'),
+                notesOf('retries'),
+              )}
+              className="w-full tabular-nums"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {retryOptions.map(count => (
+                <SelectItem
+                  key={count}
+                  value={String(count)}
+                  className="tabular-nums"
+                >
+                  {String(count)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field
+          id={fieldId('on_fail')}
+          label="On failure"
+          layout="inline"
+          className={cn(inlineFieldClass, '[&>div:first-child>span]:text-ui')}
+          as="span"
+          messages={notesOf('on_fail')}
+        >
+          <SegmentedControl
+            fullWidth
+            className="[&_[role=radio]]:text-ui [&_[role=radio]]:leading-5"
+            label="On failure"
+            value={step.on_fail}
+            disabled={human}
+            options={[
+              {
+                value: 'stop',
+                label: 'Stop',
+                title: 'The run fails when this step fails.',
+              },
+              {
+                value: 'fix',
+                label: 'Fix',
+                title: 'The failure goes back to the author for a fix.',
+              },
+            ]}
+            describedBy={describedBy(fieldId('on_fail'), notesOf('on_fail'))}
+            onChange={on_fail => update({ on_fail })}
+          />
+        </Field>
+        {canRetry && step.retries > 0 && (
+          <>
+            <Field
+              id={fieldId('retry_backoff')}
+              label="Retry backoff"
+              layout="inline"
+              className={inlineFieldClass}
+              tip="Optional delay between attempts, such as 10s."
+              messages={notesOf('retry_backoff')}
+            >
+              <Input
+                size="sm"
+                id={fieldId('retry_backoff')}
+                value={step.retry_backoff ?? ''}
+                onChange={event =>
+                  update({
+                    retry_backoff: event.target.value.trim() || undefined,
+                  })
+                }
+              />
+            </Field>
+            <Field
+              id={fieldId('idempotent')}
+              label="Safe to repeat"
+              layout="switch"
+              tip="Enable only if repeating the step cannot duplicate its effects."
+              messages={notesOf('idempotent')}
+            >
+              <Switch
+                id={fieldId('idempotent')}
+                checked={step.idempotent ?? false}
+                onCheckedChange={idempotent => update({ idempotent })}
+              />
+            </Field>
+          </>
+        )}
+        <Field
+          id={fieldId('join')}
+          label="Join"
+          layout="inline"
+          className={inlineFieldClass}
+          as="span"
+          tip="All inputs waits for every incoming connection. Reached inputs waits only for the ones the run took."
+        >
+          <SegmentedControl
+            label="Join"
+            fullWidth
+            value={step.join ?? 'all'}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'reached', label: 'Reached' },
+            ]}
+            onChange={join =>
+              update({ join: join === 'all' ? undefined : join })
+            }
+          />
+        </Field>
+        <NeedsField
+          id={fieldId('needs')}
+          fieldClassName={inlineFieldClass}
+          needs={step.needs}
+          notes={notesOf('needs')}
+          onChange={needs => update({ needs })}
+        />
+      </InspectorGroup>
+      {afterFields}
+      <InspectorGroup
+        title="Saved in"
+        summary={[
+          savedInLabels[step.scope],
+          shared ? `Used by ${usedBy.length} more` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        defaultOpen={creating}
+      >
+        <SavedInField
+          id={fieldId('scope')}
+          scope={step.scope}
+          layout="inline"
+          className={inlineFieldClass}
+          size="sm"
+          onChange={creating ? scope => update({ scope }) : undefined}
+        />
+        {shared && (
+          <p className="text-2xs leading-4 text-muted-foreground">
+            {usageText(usedBy.length)}: {usedBy.join(', ')}.
+          </p>
+        )}
+      </InspectorGroup>
+      {reviewFlags.length > 0 && (
+        <InspectorGroup
+          title="Review flags"
+          summary={String(reviewFlags.length)}
+        >
+          {reviewFlags.map(flag => (
+            <p key={flag.message} className="text-xs leading-5">
+              {flag.message}
+            </p>
+          ))}
+        </InspectorGroup>
+      )}
+    </>
+  );
   return (
     <form
       aria-label={`Step ${step.name || 'draft'}`}
@@ -217,145 +515,149 @@ export function StepInspectorForm({
     >
       <PanelBody className="space-y-3 overscroll-contain p-3">
         {beforeFields && <div className="-mx-3 -mt-3">{beforeFields}</div>}
-        <SavedInField
-          id={fieldId('scope')}
-          scope={step.scope}
-          layout="inline"
-          className={inlineFieldClass}
-          onChange={creating ? scope => update({ scope }) : undefined}
-        />
-        {shared && (
-          <p className="text-2xs leading-4 text-muted-foreground">
-            {usageText(usedBy.length)}.
-          </p>
-        )}
-        <Field
-          id={fieldId('name')}
-          label="Name"
-          layout="inline"
-          className={inlineFieldClass}
-          messages={notesOf('name')}
-          hint={
-            mode === 'edit' && !renamable
-              ? 'The name is the file name and stays.'
-              : null
+        <InspectorGroup
+          title="Step"
+          summary={`${typeLabels[step.type]} · ${phaseLabels[step.phase]}`}
+          defaultOpen={creating}
+          invalid={
+            !!pendingPhase ||
+            phaseMoved ||
+            noted('name', 'type', 'phase', 'skill')
           }
         >
-          <Input
-            size="sm"
+          <Field
             id={fieldId('name')}
-            value={step.name}
-            readOnly={mode === 'edit' && !renamable}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={workflowDefinitionLimits.name}
-            placeholder="run-tests"
-            aria-invalid={hasError(notesOf('name')) || undefined}
-            aria-describedby={describedBy(fieldId('name'), notesOf('name'))}
-            onChange={event => update({ name: event.target.value })}
-            className={cn(
-              'font-mono',
-              mode === 'edit' && !renamable && 'text-muted-foreground',
-            )}
-          />
-        </Field>
-        <Field
-          id={fieldId('type')}
-          layout="inline"
-          className={inlineFieldClass}
-          label="Type"
-          messages={notesOf('type')}
-        >
-          <Select
-            value={step.type}
-            onValueChange={type =>
-              onChange(withType(step, stepTypeSchema.parse(type)))
+            label="Name"
+            layout="inline"
+            className={inlineFieldClass}
+            messages={notesOf('name')}
+            tip={
+              mode === 'edit' && !renamable
+                ? 'The name is the file name and stays.'
+                : null
             }
           >
-            <SelectTrigger
-              id={fieldId('type')}
-              size="sm"
-              className="w-full"
-              aria-invalid={hasError(notesOf('type')) || undefined}
-              aria-describedby={describedBy(fieldId('type'), notesOf('type'))}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {stepTypeSchema.options.map(type => (
-                <SelectItem key={type} value={type}>
-                  {typeLabels[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field
-          id={fieldId('phase')}
-          layout="inline"
-          className={inlineFieldClass}
-          label="Phase"
-          messages={notesOf('phase')}
-        >
-          <Select
-            value={pendingPhase ?? step.phase}
-            onValueChange={value => choosePhase(value as StepPhase)}
-          >
-            <SelectTrigger
-              id={fieldId('phase')}
-              size="sm"
-              aria-invalid={hasError(notesOf('phase')) || undefined}
-              aria-describedby={
-                describedBy(fieldId('phase'), notesOf('phase')) ??
-                (phaseMoved ? `${fieldId('phase')}-moved` : undefined)
-              }
-              className="w-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {phaseOrder.map(phase => (
-                <SelectItem key={phase} value={phase}>
-                  {phaseLabels[phase]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {pendingPhase && (
-            <PhaseWarning
-              usedBy={usedBy}
-              phase={pendingPhase}
-              current={step.phase}
-              onConfirm={() => {
-                update({ phase: pendingPhase });
-                setPendingPhase(null);
-              }}
-              onCancel={() => setPendingPhase(null)}
-            />
-          )}
-          {phaseMoved && !pendingPhase && (
-            <p
-              id={`${fieldId('phase')}-moved`}
-              className="text-2xs leading-4 text-warning-foreground"
-            >
-              Moved from {phaseLabels[origin.phase]}. {usageText(usedBy.length)}
-              .
-            </p>
-          )}
-        </Field>
-        {step.type === 'agent' && step.skill && (
-          <Field
-            id={fieldId('skill')}
-            label="Saved skill name"
-            messages={notesOf('skill')}
-          >
             <Input
-              id={fieldId('skill')}
-              value={step.skill}
-              onChange={event => update({ skill: event.target.value || null })}
+              size="sm"
+              id={fieldId('name')}
+              value={step.name}
+              readOnly={mode === 'edit' && !renamable}
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={workflowDefinitionLimits.name}
+              placeholder="run-tests"
+              aria-invalid={hasError(notesOf('name')) || undefined}
+              aria-describedby={describedBy(fieldId('name'), notesOf('name'))}
+              onChange={event => update({ name: event.target.value })}
+              className={cn(
+                'font-mono',
+                mode === 'edit' && !renamable && 'text-muted-foreground',
+              )}
             />
           </Field>
-        )}
+          <Field
+            id={fieldId('type')}
+            layout="inline"
+            className={inlineFieldClass}
+            label="Type"
+            messages={notesOf('type')}
+          >
+            <Select
+              value={step.type}
+              onValueChange={type =>
+                onChange(withType(step, stepTypeSchema.parse(type)))
+              }
+            >
+              <SelectTrigger
+                id={fieldId('type')}
+                size="sm"
+                className="w-full"
+                aria-invalid={hasError(notesOf('type')) || undefined}
+                aria-describedby={describedBy(fieldId('type'), notesOf('type'))}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {stepTypeSchema.options.map(type => (
+                  <SelectItem key={type} value={type}>
+                    {typeLabels[type]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field
+            id={fieldId('phase')}
+            layout="inline"
+            className={inlineFieldClass}
+            label="Phase"
+            messages={notesOf('phase')}
+          >
+            <Select
+              value={pendingPhase ?? step.phase}
+              onValueChange={value => choosePhase(value as StepPhase)}
+            >
+              <SelectTrigger
+                id={fieldId('phase')}
+                size="sm"
+                aria-invalid={hasError(notesOf('phase')) || undefined}
+                aria-describedby={
+                  describedBy(fieldId('phase'), notesOf('phase')) ??
+                  (phaseMoved ? `${fieldId('phase')}-moved` : undefined)
+                }
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {phaseOrder.map(phase => (
+                  <SelectItem key={phase} value={phase}>
+                    {phaseLabels[phase]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {pendingPhase && (
+              <PhaseWarning
+                usedBy={usedBy}
+                phase={pendingPhase}
+                current={step.phase}
+                onConfirm={() => {
+                  update({ phase: pendingPhase });
+                  setPendingPhase(null);
+                }}
+                onCancel={() => setPendingPhase(null)}
+              />
+            )}
+            {phaseMoved && !pendingPhase && (
+              <p
+                id={`${fieldId('phase')}-moved`}
+                className="text-2xs leading-4 text-warning-foreground"
+              >
+                Moved from {phaseLabels[origin.phase]}.{' '}
+                {usageText(usedBy.length)}.
+              </p>
+            )}
+          </Field>
+          {step.type === 'agent' && step.skill && (
+            <Field
+              id={fieldId('skill')}
+              label="Saved skill"
+              layout="inline"
+              className={inlineFieldClass}
+              messages={notesOf('skill')}
+            >
+              <Input
+                size="sm"
+                id={fieldId('skill')}
+                value={step.skill}
+                onChange={event =>
+                  update({ skill: event.target.value || null })
+                }
+              />
+            </Field>
+          )}
+        </InspectorGroup>
         {step.type === 'check' && (
           <Field
             id={fieldId('intent')}
@@ -407,7 +709,7 @@ export function StepInspectorForm({
             <Field
               id={fieldId('repeat')}
               label="Repeat steps"
-              hint="Enter step names in execution order, separated by commas."
+              tip="Step names in execution order, separated by commas."
               messages={notesOf('repeat')}
             >
               <Input
@@ -422,7 +724,7 @@ export function StepInspectorForm({
             <Field
               id={fieldId('condition')}
               label="Stop condition"
-              hint={'Use steps.<step>.outputs.<key> == "value" or != "value".'}
+              tip={'Use steps.<step>.outputs.<key> == "value" or != "value".'}
               messages={notesOf('condition')}
             >
               <Input
@@ -435,7 +737,7 @@ export function StepInspectorForm({
             <Field
               id={fieldId('max_iterations')}
               label="Maximum iterations"
-              hint="From 1 to 20."
+              tip="From 1 to 20."
               messages={notesOf('max_iterations')}
             >
               <Input
@@ -456,21 +758,12 @@ export function StepInspectorForm({
             </Field>
           </>
         )}
-        {step.session && (
-          <ChildFields
-            step={step}
-            statuses={statuses}
-            fieldId={fieldId}
-            notesOf={notesOf}
-            update={update}
-          />
-        )}
         {step.type === 'wait-ci' && (
           <>
             <Field
               id={fieldId('pr')}
               label="Pull request"
-              hint="Leave empty to use the session link. Accepts a URL, number or steps.<step>.outputs.<key>."
+              tip="Leave empty to use the session link. Accepts a URL, number or steps.<step>.outputs.<key>."
               messages={notesOf('pr')}
             >
               <Input
@@ -485,7 +778,7 @@ export function StepInspectorForm({
             <Field
               id={fieldId('poll_interval')}
               label="Poll interval"
-              hint="From 1s to 1m. Defaults to 10s."
+              tip="From 1s to 1m. Defaults to 10s."
               messages={notesOf('poll_interval')}
             >
               <Input
@@ -498,32 +791,6 @@ export function StepInspectorForm({
               />
             </Field>
           </>
-        )}
-        {step.type === 'agent' && (
-          <Field
-            id={fieldId('skill-provider')}
-            layout="inline"
-            className={inlineFieldClass}
-            label="Skill provider"
-          >
-            <Select
-              value={provider}
-              onValueChange={value =>
-                setCatalogProvider(providerSchema.parse(value))
-              }
-            >
-              <SelectTrigger id={fieldId('skill-provider')} size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {providerSchema.options.map(option => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
         )}
         <Field
           id={fieldId('body')}
@@ -571,7 +838,54 @@ export function StepInspectorForm({
             onChange={preferred => update({ preferred })}
           />
         )}
-        {step.type === 'agent' && (
+        {declaresEffect(step.type) && (
+          <div className="space-y-2">
+            <Field
+              id={fieldId('effect')}
+              label="External effect"
+              layout="switch"
+              tip="The step changes something outside this folder. Add a human step before deploying or posting."
+              messages={notesOf('effect')}
+            >
+              <Switch
+                id={fieldId('effect')}
+                checked={step.effect === 'external'}
+                aria-invalid={hasError(notesOf('effect')) || undefined}
+                aria-describedby={[
+                  `${fieldId('effect')}-hint`,
+                  describedBy(fieldId('effect'), notesOf('effect')),
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onCheckedChange={checked =>
+                  update({
+                    effect: checked ? 'external' : 'local',
+                    explicitLocalEffect: undefined,
+                    ...(checked ? {} : { waive_human_gate: undefined }),
+                  })
+                }
+              />
+            </Field>
+            {step.effect === 'external' && (
+              <Field
+                id={fieldId('waive_human_gate')}
+                label="Waive the human gate"
+                layout="switch"
+                tip="Lets this external step run without a human step upstream on conditional graphs."
+                messages={notesOf('waive_human_gate')}
+              >
+                <Switch
+                  id={fieldId('waive_human_gate')}
+                  checked={step.waive_human_gate ?? false}
+                  onCheckedChange={checked =>
+                    update({ waive_human_gate: checked || undefined })
+                  }
+                />
+              </Field>
+            )}
+          </div>
+        )}
+        {agent ? (
           <AgentFields
             key={baseline}
             step={step}
@@ -579,255 +893,22 @@ export function StepInspectorForm({
             fieldId={fieldId}
             notesOf={notesOf}
             update={update}
-          />
-        )}
-        <div className="space-y-2">
-          <Field
-            id={fieldId('timeout')}
-            label="Timeout"
-            hint="Between 1 second and 4 hours."
-            messages={notesOf('timeout')}
-            layout="inline"
-            className={inlineFieldClass}
+            skillProvider={skillProvider}
           >
-            <div className="flex gap-1.5">
-              <Input
-                size="sm"
-                id={fieldId('timeout')}
-                inputMode="numeric"
-                autoComplete="off"
-                value={duration.amount}
-                aria-invalid={hasError(notesOf('timeout')) || undefined}
-                aria-describedby={[
-                  `${fieldId('timeout')}-hint`,
-                  describedBy(fieldId('timeout'), notesOf('timeout')),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onChange={event =>
-                  update({
-                    timeout: joinDuration(event.target.value, duration.unit),
-                  })
-                }
-                className="w-16 flex-none tabular-nums"
-              />
-              <Select
-                value={duration.unit}
-                onValueChange={value =>
-                  update({
-                    timeout: joinDuration(
-                      duration.amount,
-                      value as DurationUnit,
-                    ),
-                  })
-                }
-              >
-                <SelectTrigger
-                  aria-label="Timeout unit"
-                  size="sm"
-                  className="min-w-0 flex-1"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {units.map(unit => (
-                    <SelectItem key={unit} value={unit}>
-                      {durationUnitLabels[unit]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </Field>
-          <Field
-            id={fieldId('retries')}
-            label="Retries"
-            layout="inline"
-            className={inlineFieldClass}
-            messages={notesOf('retries')}
+            {groups}
+          </AgentFields>
+        ) : step.session ? (
+          <ChildFields
+            step={step}
+            statuses={statuses}
+            fieldId={fieldId}
+            notesOf={notesOf}
+            update={update}
           >
-            <Select
-              value={String(step.retries)}
-              disabled={!canRetry}
-              onValueChange={value => update({ retries: Number(value) })}
-            >
-              <SelectTrigger
-                id={fieldId('retries')}
-                size="sm"
-                title={human ? 'Human steps do not retry.' : undefined}
-                aria-invalid={hasError(notesOf('retries')) || undefined}
-                aria-describedby={describedBy(
-                  fieldId('retries'),
-                  notesOf('retries'),
-                )}
-                className="w-full tabular-nums"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {retryOptions.map(count => (
-                  <SelectItem
-                    key={count}
-                    value={String(count)}
-                    className="tabular-nums"
-                  >
-                    {String(count)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field
-            id={fieldId('on_fail')}
-            label="On failure"
-            layout="inline"
-            className={cn(inlineFieldClass, '[&>div:first-child>span]:text-ui')}
-            as="span"
-            messages={notesOf('on_fail')}
-          >
-            <SegmentedControl
-              fullWidth
-              className="[&_[role=radio]]:text-ui [&_[role=radio]]:leading-5"
-              label="On failure"
-              value={step.on_fail}
-              disabled={human}
-              options={[
-                {
-                  value: 'stop',
-                  label: 'Stop',
-                  title: 'The run fails when this step fails.',
-                },
-                {
-                  value: 'fix',
-                  label: 'Fix',
-                  title: 'The failure goes back to the author for a fix.',
-                },
-              ]}
-              describedBy={describedBy(fieldId('on_fail'), notesOf('on_fail'))}
-              onChange={on_fail => update({ on_fail })}
-            />
-          </Field>
-          {canRetry && step.retries > 0 && (
-            <>
-              <Field
-                id={fieldId('retry_backoff')}
-                label="Retry backoff"
-                hint="Optional delay between attempts, such as 10s."
-                messages={notesOf('retry_backoff')}
-              >
-                <Input
-                  size="sm"
-                  id={fieldId('retry_backoff')}
-                  value={step.retry_backoff ?? ''}
-                  onChange={event =>
-                    update({
-                      retry_backoff: event.target.value.trim() || undefined,
-                    })
-                  }
-                />
-              </Field>
-              <Field
-                id={fieldId('idempotent')}
-                label="Safe to repeat"
-                hint="Enable only if repeating the step cannot duplicate its effects."
-                messages={notesOf('idempotent')}
-              >
-                <Switch
-                  id={fieldId('idempotent')}
-                  checked={step.idempotent ?? false}
-                  onCheckedChange={idempotent => update({ idempotent })}
-                />
-              </Field>
-            </>
-          )}
-          {human && (
-            <p className="text-2xs leading-4 text-muted-foreground">
-              Human steps do not retry; the reviewer accepts, rejects or asks
-              for a fix.
-            </p>
-          )}
-        </div>
-        <Field id={fieldId('join')} label="Join" as="span">
-          <SegmentedControl
-            label="Join"
-            value={step.join ?? 'all'}
-            options={[
-              { value: 'all', label: 'All inputs' },
-              { value: 'reached', label: 'Reached inputs' },
-            ]}
-            onChange={join =>
-              update({ join: join === 'all' ? undefined : join })
-            }
-          />
-        </Field>
-        <NeedsField
-          id={fieldId('needs')}
-          fieldClassName={inlineFieldClass}
-          needs={step.needs}
-          notes={notesOf('needs')}
-          onChange={needs => update({ needs })}
-        />
-        <Field
-          id={fieldId('effect')}
-          label="External effect"
-          layout="switch"
-          className={cn(inlineFieldClass, '[&>div:nth-child(2)]:justify-start')}
-          hint={
-            declaresEffect(step.type)
-              ? 'Add a human step before deploying or posting.'
-              : 'Available for commands and actions.'
-          }
-          messages={notesOf('effect')}
-        >
-          <Switch
-            id={fieldId('effect')}
-            checked={step.effect === 'external'}
-            disabled={!declaresEffect(step.type)}
-            aria-invalid={hasError(notesOf('effect')) || undefined}
-            aria-describedby={[
-              `${fieldId('effect')}-hint`,
-              describedBy(fieldId('effect'), notesOf('effect')),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onCheckedChange={checked =>
-              update({
-                effect: checked ? 'external' : 'local',
-                explicitLocalEffect: undefined,
-              })
-            }
-          />
-        </Field>
-        {declaresEffect(step.type) && (
-          <Field
-            id={fieldId('waive_human_gate')}
-            label="Waive the human gate"
-            layout="switch"
-            className={inlineFieldClass}
-            hint="Lets this external step run without a human step upstream on conditional graphs."
-            messages={notesOf('waive_human_gate')}
-          >
-            <Switch
-              id={fieldId('waive_human_gate')}
-              checked={step.waive_human_gate ?? false}
-              onCheckedChange={checked =>
-                update({ waive_human_gate: checked || undefined })
-              }
-            />
-          </Field>
-        )}
-        {reviewFlags.length > 0 && (
-          <Disclosure
-            title="Review flags"
-            triggerLabel="Review flags"
-            triggerTone="muted"
-            meta={reviewFlags.length}
-            contentClassName="space-y-1.5 px-2"
-          >
-            {reviewFlags.map(flag => (
-              <p key={flag.message}>{flag.message}</p>
-            ))}
-          </Disclosure>
+            {groups}
+          </ChildFields>
+        ) : (
+          <div className="space-y-0.5">{groups}</div>
         )}
         {formNotes.length > 0 && (
           <div role="alert">
