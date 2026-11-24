@@ -40914,6 +40914,13 @@ test('D100 autonomy starts from the machine profile layer and is set through the
     assert.equal(response.type, 'computer-autonomy', JSON.stringify(response));
     return response.result.autonomy;
   };
+  await read();
+  assert.deepEqual(
+    Object.keys(
+      JSON.parse(await readFile(join(data, 'autonomy-operator.json'), 'utf8')),
+    ),
+    ['computerId'],
+  );
   const cli = async (args, extra = {}) => {
     try {
       const { stdout } = await promisify(execFile)(

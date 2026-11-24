@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,7 +16,12 @@ import {
 import { readFrames, sendFrame } from '../daemon-channel';
 import { lockDataDirectory, openDatabaseSync } from '../database';
 import { PROVIDER_SESSION_VARIABLE } from '../process/provider-processes';
-import { autonomyEndpoint, operatorKeyFile } from './endpoint';
+import {
+  autonomyEndpoint,
+  operatorKeyFile,
+  operatorProofFile,
+  operatorProofFolder,
+} from './endpoint';
 import { AutonomyRefusal, AutonomyService } from './service';
 
 export class AutonomyClientError extends Error {
@@ -26,10 +33,7 @@ export class AutonomyClientError extends Error {
   }
 }
 
-const operatorSchema = z.strictObject({
-  computerId: z.uuid(),
-  key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-});
+const operatorSchema = z.strictObject({ computerId: z.uuid() });
 
 export function localDataDirectory(env: NodeJS.ProcessEnv, chosen?: string) {
   if (chosen) return resolve(chosen);
@@ -201,12 +205,35 @@ export async function runAutonomyCommand(
         'unauthorized',
       );
   };
+  const asOperator = async (
+    computerId: string,
+    sent: ComputerAutonomyInput = command,
+  ) => {
+    const proof = randomBytes(32).toString('base64url');
+    const path = operatorProofFile(directory, proof);
+    try {
+      await mkdir(join(directory, operatorProofFolder), {
+        recursive: true,
+        mode: 0o700,
+      });
+      await writeFile(path, '', { mode: 0o600, flag: 'wx' });
+    } catch {
+      throw new AutonomyClientError(
+        'The local operator must be able to write to the Nesvo data directory.',
+        'unauthorized',
+      );
+    }
+    try {
+      return await send(computerId, { kind: 'operator', proof }, sent);
+    } finally {
+      await rm(path, { force: true });
+    }
+  };
   if (operator) {
-    const credential = { kind: 'operator', key: operator.key };
     try {
       if (insideSession)
-        guard(await send(operator.computerId, credential, { action: 'read' }));
-      return await send(operator.computerId, credential);
+        guard(await asOperator(operator.computerId, { action: 'read' }));
+      return await asOperator(operator.computerId);
     } catch (error) {
       if (
         !(error instanceof AutonomyClientError) ||

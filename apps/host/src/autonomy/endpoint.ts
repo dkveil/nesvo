@@ -1,5 +1,5 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { lstatSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
@@ -16,6 +16,15 @@ import { AutonomyRefusal, type AutonomyActor } from './service';
 
 export const autonomyFrameLimit = 32 * 1024;
 export const operatorKeyFile = 'autonomy-operator.json';
+export const operatorProofFolder = 'autonomy-operator-proofs';
+const operatorProofLifetimeMs = 60_000;
+
+export const operatorProofFile = (directory: string, proof: string) =>
+  join(
+    directory,
+    operatorProofFolder,
+    createHash('sha256').update(proof).digest('hex'),
+  );
 
 export function autonomyEndpoint(computerId: string) {
   return process.platform === 'win32'
@@ -38,9 +47,20 @@ export async function listenForAutonomy(
     actor: AutonomyActor,
   ) => Promise<ComputerAutonomyResult>,
 ) {
-  const key = randomBytes(32).toString('base64url');
   const file = join(directory, operatorKeyFile);
-  writeFileSync(file, JSON.stringify({ computerId, key }), { mode: 0o600 });
+  writeFileSync(file, JSON.stringify({ computerId }), { mode: 0o600 });
+  const consumeProof = (proof: string) => {
+    const path = operatorProofFile(directory, proof);
+    try {
+      const info = lstatSync(path);
+      rmSync(path, { force: true });
+      return (
+        info.isFile() && Date.now() - info.mtimeMs < operatorProofLifetimeMs
+      );
+    } catch {
+      return false;
+    }
+  };
   const device = database.prepare(
     'SELECT grants FROM configuration_devices WHERE token_hash = ?',
   );
@@ -63,8 +83,7 @@ export async function listenForAutonomy(
       };
     const { credential, command } = parsed.data;
     const operator =
-      credential.kind === 'operator' &&
-      timingSafeEqual(digest(credential.key), digest(key));
+      credential.kind === 'operator' && consumeProof(credential.proof);
     const grants =
       credential.kind === 'device' ? grantsOf(credential.token) : null;
     const reads = !!grants?.some(

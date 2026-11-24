@@ -601,7 +601,7 @@ export type ComputerAutonomyResult = z.infer<
 export const autonomyClientCredentialSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('operator'),
-    key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    proof: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   }),
   z.strictObject({
     kind: z.literal('device'),
