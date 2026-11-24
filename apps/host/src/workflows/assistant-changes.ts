@@ -41,6 +41,8 @@ import type {
 } from './writer';
 import { writeProjectProfile } from './writer';
 
+const WAIVER_FIELD = /^waive_human_gates?[ ]*:/m;
+
 export type ChangeContext = {
   conversationId: string;
   messageId: string;
@@ -495,6 +497,13 @@ export class AssistantChanges {
       return invalid('Name the hash of the file you change in basedOnHash.');
     if (operation.op !== 'delete' && operation.document === null)
       return invalid('A create or update needs the complete document.');
+    if (operation.document && WAIVER_FIELD.test(operation.document))
+      return refusalOf(operation, target, 'unsafe', [
+        issueAt(
+          target.path,
+          'The assistant cannot waive a human gate. Set waive_human_gate or waive_human_gates yourself in the editor or through a reviewed configuration change.',
+        ),
+      ]);
     let previous: DefinitionFile | null = null;
     let root: string | null = null;
     const options: WriteOptions = {
