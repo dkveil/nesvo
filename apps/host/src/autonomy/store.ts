@@ -13,6 +13,7 @@ import {
 
 const settingsKey = 'computer_autonomy';
 const retainedResolutions = 5000;
+const retainedRaised = 20_000;
 const storedSchema = z.strictObject({
   revision: z.number().int().nonnegative().default(0),
   level: computerAutonomyLevelSchema.default('ask'),
@@ -102,16 +103,24 @@ export class AutonomyStore {
     id: string,
     status: 'resolved' | 'failed',
     detail: string | null,
+    summary?: string,
   ): AutonomyResolution | undefined {
     this.database
       .prepare(
-        'UPDATE autonomy_resolutions SET status = ?, detail = ? WHERE id = ?',
+        'UPDATE autonomy_resolutions SET status = ?, detail = ?, summary = COALESCE(?, summary) WHERE id = ?',
       )
-      .run(status, detail, id);
+      .run(status, detail, summary ?? null, id);
     const row = this.database
       .prepare(`SELECT ${columns} FROM autonomy_resolutions WHERE id = ?`)
       .get(id);
     return row ? fromRow(row) : undefined;
+  }
+
+  summary(id: string): string | undefined {
+    const row = this.database
+      .prepare('SELECT summary FROM autonomy_resolutions WHERE id = ?')
+      .get(id);
+    return row ? String(row.summary) : undefined;
   }
 
   release(id: string): void {
@@ -122,12 +131,51 @@ export class AutonomyStore {
       .run(id);
   }
 
+  resolving(): { id: string; key: string }[] {
+    return this.database
+      .prepare(
+        "SELECT id, decision_key AS key FROM autonomy_resolutions WHERE status = 'resolving'",
+      )
+      .all()
+      .map(row => ({ id: String(row.id), key: String(row.key) }));
+  }
+
   interruptResolving(): void {
     this.database
       .prepare(
         "UPDATE autonomy_resolutions SET status = 'failed', detail = 'The host stopped before this decision was delivered. It was not sent again.' WHERE status = 'resolving'",
       )
       .run();
+  }
+
+  noteRaised(key: string, revision: number, at: string): void {
+    const { changes } = this.database
+      .prepare(
+        'INSERT OR IGNORE INTO autonomy_raised (decision_key, revision, seen_at) VALUES (?, ?, ?)',
+      )
+      .run(key, revision, at);
+    if (!changes) return;
+    this.database
+      .prepare(
+        'DELETE FROM autonomy_raised WHERE decision_key IN (SELECT decision_key FROM autonomy_raised ORDER BY seen_at DESC, decision_key LIMIT -1 OFFSET ?)',
+      )
+      .run(retainedRaised);
+  }
+
+  raisedRevision(key: string): number | null {
+    const row = this.database
+      .prepare('SELECT revision FROM autonomy_raised WHERE decision_key = ?')
+      .get(key);
+    return row ? Number(row.revision) : null;
+  }
+
+  failedSince(at: string): number {
+    const row = this.database
+      .prepare(
+        "SELECT COUNT(*) AS total FROM autonomy_resolutions WHERE status = 'failed' AND created_at >= ?",
+      )
+      .get(at);
+    return Number(row?.total ?? 0);
   }
 
   history(query: {

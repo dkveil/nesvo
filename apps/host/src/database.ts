@@ -606,6 +606,11 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS autonomy_resolutions_created ON autonomy_resolutions (created_at);
+        CREATE TABLE IF NOT EXISTS autonomy_raised (
+          decision_key TEXT PRIMARY KEY,
+          revision INTEGER NOT NULL,
+          seen_at TEXT NOT NULL
+        );
         PRAGMA user_version = ${DATABASE_VERSION};
         COMMIT;
       `);

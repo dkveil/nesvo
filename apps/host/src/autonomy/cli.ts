@@ -64,6 +64,9 @@ function describe(result: ComputerAutonomyResult) {
     ),
     ...autonomy.notes.map(note => `  Note: ${note.message} (${note.source})`),
     `Resolved automatically today: ${autonomy.resolvedToday}`,
+    ...(autonomy.notDeliveredToday
+      ? [`Not delivered today: ${autonomy.notDeliveredToday}`]
+      : []),
   ];
   if (autonomy.waiting) lines.push(`Waiting for you: ${autonomy.waiting}`);
   if (result.resolved != null) lines.push(`Resolved now: ${result.resolved}`);

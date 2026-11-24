@@ -45,6 +45,22 @@ export class AutonomyRefusal extends Error {
 }
 
 const profileKey = 'computer_autonomy_profile';
+const notedLimit = 20_000;
+const attempts: Record<string, string> = {
+  Allowed: 'allow',
+  Started: 'start',
+  Approved: 'approve',
+  Accepted: 'accept',
+  Delivered: 'deliver',
+  Continued: 'continue',
+  Merged: 'merge',
+  Applied: 'apply',
+  Removed: 'remove',
+  Released: 'release',
+  Trusted: 'trust',
+};
+const done = new RegExp(`^(${Object.keys(attempts).join('|')}) `);
+const attempted = (_: string, verb: string) => `Could not ${attempts[verb]} `;
 const sameScope = (left: AutonomyScope, right: AutonomyScope) =>
   JSON.stringify(left) === JSON.stringify(right);
 const bounded = (text: string, limit: number) =>
@@ -73,6 +89,7 @@ export class AutonomyService {
     (previous: StoredAutonomy, next: StoredAutonomy) => void
   >();
   private readonly beforeChange = new Set<() => void>();
+  private readonly noted = new Set<string>();
   waiting: () => number = () => 0;
 
   constructor(
@@ -81,7 +98,35 @@ export class AutonomyService {
     private readonly now: () => Date = () => new Date(),
   ) {
     this.store = new AutonomyStore(database);
+  }
+
+  recover(pending: () => ReadonlySet<string>) {
+    const interrupted = this.store.resolving();
+    if (!interrupted.length) return;
+    const waiting = pending();
+    for (const { id, key } of interrupted)
+      if (waiting.has(key)) this.store.release(id);
     this.store.interruptResolving();
+  }
+
+  noteRaised(keys: readonly string[], before = false) {
+    const fresh = keys.filter(key => !this.noted.has(key));
+    if (!fresh.length) return;
+    try {
+      const revision = before ? -1 : this.store.settings().revision;
+      const at = this.now().toISOString();
+      for (const key of fresh) {
+        this.store.noteRaised(key, revision, at);
+        this.noted.add(key);
+      }
+      if (this.noted.size > notedLimit) this.noted.clear();
+    } catch {
+      return;
+    }
+  }
+
+  raisedNow(key: string): boolean {
+    return this.store.raisedRevision(key) === this.store.settings().revision;
   }
 
   state(): ComputerAutonomy {
@@ -91,6 +136,7 @@ export class AutonomyService {
     return {
       ...settings,
       resolvedToday: this.store.resolvedSince(midnight.toISOString()),
+      notDeliveredToday: this.store.failedSince(midnight.toISOString()),
       waiting: this.waiting(),
       notes: this.notes,
     };
@@ -110,10 +156,10 @@ export class AutonomyService {
   }
 
   decide(decision: AutonomyDecision): 'ask' | 'allow' {
-    const recorded = this.store.find(decision.key);
-    if (recorded) return recorded.status === 'failed' ? 'ask' : 'allow';
     const verdict = this.check(decision);
     if (verdict.outcome === 'ask') return 'ask';
+    const recorded = this.store.find(decision.key);
+    if (recorded) return recorded.status === 'failed' ? 'ask' : 'allow';
     const resolution = this.record(decision, verdict, 'resolved');
     if (resolution) this.announce(resolution);
     return 'allow';
@@ -136,6 +182,9 @@ export class AutonomyService {
       id,
       status,
       detail ? bounded(detail, 500) : null,
+      status === 'failed'
+        ? this.store.summary(id)?.replace(done, attempted)
+        : undefined,
     );
     if (resolution) this.announce(resolution);
   }

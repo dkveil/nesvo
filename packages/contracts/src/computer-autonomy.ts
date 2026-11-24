@@ -517,6 +517,7 @@ export const computerAutonomySchema = z.strictObject({
   source: autonomySourceSchema,
   updatedAt: z.iso.datetime().nullable(),
   resolvedToday: z.number().int().nonnegative(),
+  notDeliveredToday: z.number().int().nonnegative().default(0),
   waiting: z.number().int().nonnegative(),
   notes: z.array(autonomyNoteSchema).max(8),
 });
@@ -529,6 +530,7 @@ export const defaultComputerAutonomy: ComputerAutonomy = {
   source: 'default',
   updatedAt: null,
   resolvedToday: 0,
+  notDeliveredToday: 0,
   waiting: 0,
   notes: [],
 };

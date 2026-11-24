@@ -107,6 +107,6 @@ export const resolveLaunchDecision = (launch: Launch) =>
   });
 ```
 
-`decideForSeam` returns `'ask'` or `'allow'`, records the resolution with its category, level and scope, and returns the same verdict for a repeated key, so a retry never resolves twice. It returns `'ask'` while no host is running. Pass `risk: 'destructive'` or `risk: 'escalated'` for a decision that Auto must still ask about.
+`decideForSeam` returns `'ask'` or `'allow'` and records the resolution with its category, level and scope. It reads the current level on every call and records once per key, so a retry is never recorded twice and a lowered level applies to the next call even when the key repeats. Use a key that names the single decision when the caller has one; a key built only from the scope records the first occurrence. It returns `'ask'` while no host is running. Pass `risk: 'destructive'` or `risk: 'escalated'` for a decision that Auto must still ask about.
 
 A decision that already has a host request for the owner's answer can instead return a pending decision from `apps/host/src/autonomy/host-decisions.ts` and register its scan in `installAutonomy` in `host.ts`. The resolver then sends that request through the host's own request loop. A desktop confirmation asks through `autonomyAllows` in `features/computer-autonomy/autonomy-allows.ts`.

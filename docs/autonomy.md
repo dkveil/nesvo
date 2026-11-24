@@ -89,7 +89,7 @@ The host checks the level at the moment a decision is raised. Lowering the level
 
 Raising the level does not answer decisions that were already waiting. Use **Resolve waiting items now** in Settings, `nesvo autonomy resolve-waiting` or `autonomy_resolve_waiting` to answer them under the new level.
 
-After a restart the host does not answer anything that was already waiting, and it never sends an answer twice. A decision that was being delivered when the host stopped is recorded as not delivered.
+After a restart the host answers the decisions that were raised while the current level already allowed them and were still open when it stopped, for example because the project was busy. Each one is recorded once under its own key, so a second restart answers nothing twice. A decision that was raised before the level or an override was last changed keeps waiting for **Resolve waiting items now**; any change counts, so a restart never answers something retroactively. A decision that was being delivered when the host stopped is sent again only when it is still open, and is otherwise recorded as not delivered.
 
 Work the restart itself interrupted is different. At Full the host sends each interrupted worker, and then its coordinator, the one continuation message that **Continue** sends, on the recorded thread and in the same folder. It is a new message, never a replay, and it is bound to the interrupted run so it cannot be sent twice. Ask and Auto keep **Continue** as your action.
 
@@ -103,7 +103,7 @@ Existing sessions keep their recorded mode. **Apply to existing sessions** switc
 
 The navigation rail shows one icon whenever the level is Auto or Full, with the warning tone for Full. The Inbox shows a quiet line with the number of decisions resolved today; it opens the History view, where **Resolved automatically** groups them by session with a count. Opening a group shows one line for each decision with its level and time.
 
-Each line says what was done in plain words, such as "Accepted result version 2"; selecting a line shows the full detail. `nesvo autonomy history` and `autonomy_history` return the same record. A decision that kept its own Undo keeps it: an applied configuration change or an accepted gate rule is undone from Settings › Change history as before.
+Each line says what was done in plain words, such as "Accepted result version 2"; selecting a line shows the full detail. A decision the host refused is recorded as not delivered and stays yours to answer. Its line starts with "Could not" and shows the host's reason, which names what to do, for example "Commit or stash changes in the coordinator checkout before merging." The quiet Inbox line counts the decisions that were not delivered today. `nesvo autonomy history` and `autonomy_history` return the same record. A decision that kept its own Undo keeps it: an applied configuration change or an accepted gate rule is undone from Settings › Change history as before.
 
 ## What a provider's own automatic mode decides
 

@@ -41419,10 +41419,7 @@ test('D100 resolution rule orders level, category, scope and risk', async () => 
   assert.equal(raisesAutonomy('auto', 'auto'), false);
 });
 
-test('D100 every wired category takes its manual path at the level that resolves it', async t => {
-  const directory = await realpath(
-    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-categories-')),
-  );
+const bundleAutonomy = async directory => {
   const outfile = join(directory, 'autonomy.mjs');
   const entry = join(directory, 'entry.ts');
   const source = name =>
@@ -41442,7 +41439,14 @@ test('D100 every wired category takes its manual path at the level that resolves
     '--format=esm',
     `--outfile=${outfile}`,
   ]);
-  const autonomyModule = await import(pathToFileURL(outfile).href);
+  return import(pathToFileURL(outfile).href);
+};
+
+test('D100 every wired category takes its manual path at the level that resolves it', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-categories-')),
+  );
+  const autonomyModule = await bundleAutonomy(directory);
   const database = autonomyModule.openDatabaseSync(join(directory, 'data'));
   t.after(async () => {
     database.close();
@@ -42089,6 +42093,18 @@ test('D100 every wired category takes its manual path at the level that resolves
     }),
     'allow',
   );
+  const repeated = () =>
+    autonomyModule.decideForSeam({
+      category: 'workflow-launch',
+      key: 'launch/' + ids.run,
+      summary: 'Started a launch',
+      scope: { project, workflow: 'release' },
+    });
+  assert.equal(repeated(), 'allow');
+  await autonomy.execute({ action: 'set-level', level: 'ask' }, owner);
+  assert.equal(repeated(), 'ask');
+  await autonomy.execute({ action: 'set-level', level: 'full' }, owner);
+  assert.equal(repeated(), 'allow');
   const recorded = history();
   assert.equal(new Set(recorded.map(item => item.key)).size, recorded.length);
   assert.ok(recorded.every(item => item.status === 'resolved'));
@@ -42139,6 +42155,165 @@ test('D100 every wired category takes its manual path at the level that resolves
     0,
   );
   assert.equal(sent().length, 0);
+  autonomy.close();
+});
+
+test('D100 a decision raised under the current level resolves once after a restart', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-autonomy-restart-')),
+  );
+  const autonomyModule = await bundleAutonomy(directory);
+  const database = autonomyModule.openDatabaseSync(join(directory, 'data'));
+  t.after(async () => {
+    database.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const plans = Object.fromEntries(
+    ['early', 'busy', 'sent', 'refused'].map(name => [name, randomUUID()]),
+  );
+  const planned = (title, planId) => ({
+    id: randomUUID(),
+    title,
+    provider: 'Claude Code',
+    directory,
+    status: 'completed',
+    runId: null,
+    role: 'standalone',
+    parentId: null,
+    archivedAt: null,
+    workflowRunId: null,
+    workflowStepId: null,
+    scheduledJobId: null,
+    workflow: null,
+    pendingApprovals: [],
+    delegations: [],
+    steeringRequests: [],
+    parentRequest: null,
+    worktree: null,
+    interruption: null,
+    plan: { id: planId, status: 'plan-ready', round: 0, text: 'Step 1' },
+  });
+  const sessions = new Map();
+  const add = (title, planId) => {
+    const session = planned(title, planId);
+    sessions.set(session.id, session);
+    return session;
+  };
+  const submitted = [];
+  const replies = new Map();
+  const submit = request => {
+    if (request.method !== 'decide-session-plan')
+      return Promise.resolve({
+        type: 'error',
+        code: 'invalid-request',
+        message: 'Not part of this case.',
+      });
+    submitted.push(request.input.planId);
+    const session = sessions.get(request.input.sessionId);
+    const reply = replies.get(request.input.planId);
+    if (reply) return reply;
+    session.plan = { ...session.plan, status: 'accepted' };
+    return Promise.resolve({ type: 'session' });
+  };
+  const install = () =>
+    autonomyModule.installAutonomy({
+      database,
+      emit: () => undefined,
+      submit,
+      sessions: () => [...sessions.values()],
+      session: id => sessions.get(id),
+      review: () => undefined,
+      latestReview: () => undefined,
+      workflowRun: () => undefined,
+      workflowStep: () => undefined,
+      gatePending: () => false,
+      jobs: () => [],
+      held: () => false,
+      changeMode: () => undefined,
+      modeRevision: () => 1,
+      scans: {},
+    });
+  const owner = { kind: 'operator', source: 'desktop' };
+  const records = autonomy =>
+    autonomy.service
+      .history({ limit: 50 })
+      .map(item => [item.status, item.key.split('/')[2]]);
+
+  let autonomy = install();
+  autonomy.start();
+  await autonomy.execute(
+    {
+      action: 'set-override',
+      scope: { kind: 'computer' },
+      category: 'gate-proposal',
+      level: 'auto',
+    },
+    owner,
+  );
+  const early = add('Raised at Ask', plans.early);
+  autonomy.observeSession(early);
+  await autonomy.execute({ action: 'set-level', level: 'full' }, owner);
+  replies.set(
+    plans.busy,
+    Promise.resolve({ type: 'error', code: 'busy', message: 'Busy.' }),
+  );
+  replies.set(plans.sent, new Promise(() => undefined));
+  autonomy.observeSession(add('Busy at Full', plans.busy));
+  await delay(50);
+  autonomy.observeSession(add('Being delivered at Full', plans.sent));
+  await delay(50);
+  assert.deepEqual(submitted, [plans.busy, plans.sent]);
+  assert.deepEqual(records(autonomy), [['resolving', plans.sent]]);
+  autonomy.close();
+
+  replies.clear();
+  submitted.length = 0;
+  autonomy = install();
+  autonomy.start();
+  await delay(100);
+  assert.deepEqual([...submitted].sort(), [plans.busy, plans.sent].sort());
+  assert.deepEqual(
+    records(autonomy).sort(),
+    [
+      ['resolved', plans.busy],
+      ['resolved', plans.sent],
+    ].sort(),
+  );
+  assert.equal(early.plan.status, 'plan-ready');
+  assert.equal(autonomy.service.state().waiting, 1);
+  autonomy.close();
+
+  submitted.length = 0;
+  autonomy = install();
+  autonomy.start();
+  await delay(100);
+  assert.equal(submitted.length, 0);
+  assert.equal(records(autonomy).length, 2);
+  assert.equal(
+    (await autonomy.execute({ action: 'resolve-waiting' }, owner)).resolved,
+    1,
+  );
+  assert.deepEqual(submitted, [plans.early]);
+  const reason =
+    'Commit or stash changes in the coordinator checkout before merging.';
+  replies.set(
+    plans.refused,
+    Promise.resolve({
+      type: 'error',
+      code: 'invalid-request',
+      message: reason,
+    }),
+  );
+  autonomy.observeSession(add('Refused at Full', plans.refused));
+  await delay(50);
+  const refused = autonomy.service
+    .history({ limit: 50 })
+    .find(item => item.key.includes(plans.refused));
+  assert.deepEqual(
+    [refused.status, refused.summary, refused.detail],
+    ['failed', 'Could not approve the plan', reason],
+  );
+  assert.equal(autonomy.service.state().notDeliveredToday, 1);
   autonomy.close();
 });
 

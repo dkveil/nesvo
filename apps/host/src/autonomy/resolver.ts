@@ -40,25 +40,37 @@ export class AutonomyResolver {
   start() {
     if (this.started) return;
     this.started = true;
+    let listed: [string, PendingDecision[]][] | null = null;
+    const everything = () => (listed ??= this.everything());
+    this.service.recover(
+      () =>
+        new Set(
+          everything().flatMap(([, decisions]) =>
+            decisions.map(({ key }) => key),
+          ),
+        ),
+    );
     if (!this.service.active()) return;
-    const waiting = this.everything();
-    for (const [group, decisions] of waiting)
-      for (const { key, fresh } of decisions)
-        if (!fresh) {
-          this.seen.add(key);
-          this.asked.set(key, group);
-        }
-    for (const [group, decisions] of waiting)
-      this.consider(
-        group,
-        decisions.filter(decision => decision.fresh),
-        false,
+    const waiting = everything();
+    const due = (decision: PendingDecision) =>
+      !!decision.fresh || this.service.raisedNow(decision.key);
+    for (const [group, decisions] of waiting) {
+      const earlier = decisions.filter(decision => !due(decision));
+      this.service.noteRaised(
+        earlier.map(({ key }) => key),
         true,
       );
+      for (const { key } of earlier) {
+        this.seen.add(key);
+        this.asked.set(key, group);
+      }
+    }
+    for (const [group, decisions] of waiting)
+      this.consider(group, decisions.filter(due), false, true);
   }
 
   observeSession(session: Session) {
-    if (!this.running()) return;
+    if (!this.started || !this.service.active()) return;
     this.consider(
       sessionGroup + session.id,
       this.safely(() => this.sources.session(session)),
@@ -67,7 +79,7 @@ export class AutonomyResolver {
 
   observe(scan: string) {
     const source = this.sources.scans[scan];
-    if (!source || !this.running()) return;
+    if (!source || !this.started || !this.service.active()) return;
     this.consider(scan, this.safely(source));
   }
 
@@ -121,11 +133,13 @@ export class AutonomyResolver {
 
   private prime() {
     if (!this.started) return;
-    for (const [group, decisions] of this.everything())
+    for (const [group, decisions] of this.everything()) {
+      this.service.noteRaised(decisions.map(({ key }) => key));
       for (const { key } of decisions) {
         this.seen.add(key);
         this.asked.set(key, group);
       }
+    }
   }
 
   private sweep() {
@@ -148,6 +162,8 @@ export class AutonomyResolver {
     partial = false,
   ): number {
     const current = new Set(decisions.map(decision => decision.key));
+    this.service.noteRaised([...current]);
+    if (this.closed) return 0;
     if (!partial)
       for (const [key, owner] of this.asked)
         if (owner === group && !current.has(key)) this.asked.delete(key);
