@@ -192,9 +192,10 @@ export async function smokeGateRuleFlow({
     name: 'Inspector',
     exact: true,
   });
-  const rules = inspector.getByRole('region', {
-    name: 'Gate rules',
-    exact: true,
+  const gateRules = inspector.getByRole('button', { name: /^Gate rules\b/u });
+  await gateRules.click();
+  const rules = inspector.locator('[data-slot="disclosure"]').filter({
+    has: page.getByRole('button', { name: /^Gate rules\b/u }),
   });
   await rules.getByText('Delivered 2', { exact: true }).waitFor();
   await rules.getByText('Cited 2', { exact: true }).waitFor();

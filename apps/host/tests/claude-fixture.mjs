@@ -524,6 +524,17 @@ if (args.length === 1 && args[0] === '--version') {
     const flag = args[index];
     assert.ok(flags.includes(flag), `Unexpected argument: ${flag}`);
     assert.equal(values.has(flag), false, `Repeated flag: ${flag}`);
+    if (flag === '--add-dir') {
+      const directories = [];
+      while (args[index + 1] && !args[index + 1].startsWith('--'))
+        directories.push(args[++index]);
+      assert.ok(
+        directories.length,
+        'Expected at least one additional directory',
+      );
+      values.set(flag, directories);
+      continue;
+    }
     values.set(flag, switches.has(flag) ? true : args[++index]);
   }
   for (const flag of switches)
