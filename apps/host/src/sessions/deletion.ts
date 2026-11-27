@@ -156,10 +156,14 @@ export class SessionDeletions {
       await deletion;
     }
     if (cutoff) {
-      this.database.prepare(`DELETE FROM transcript_files WHERE modified_at < ? AND NOT EXISTS (
+      this.database
+        .prepare(
+          `DELETE FROM transcript_files WHERE modified_at < ? AND NOT EXISTS (
         SELECT 1 FROM sessions WHERE document ->> '$.provider' = transcript_files.provider
         AND document ->> '$.providerSessionId' = transcript_files.provider_session_id
-      )`).run(Date.parse(cutoff));
+      )`,
+        )
+        .run(Date.parse(cutoff));
     }
     return { days, purgedSessions: ids.length };
   }
