@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { checkCommandAudit } from './check-command-audit.mjs';
 
 assert.ok(
   process.env.NESVO_PACKAGED_EXECUTABLE,
@@ -18,6 +19,7 @@ const env = {
   ...process.env,
   NESVO_DATA_DIR: directory,
   NESVO_TEST_MODE: '1',
+  NESVO_TEST_COMMAND_LOG: join(directory, 'commands.jsonl'),
   NESVO_WORKFLOWS_HOME: join(directory, 'workflows-home'),
   NESVO_SMOKE_TEST: '1',
   NESVO_CLAUDE_EXECUTABLE: resolve('apps/host/tests/claude-fixture.mjs'),
@@ -126,6 +128,7 @@ try {
     delay(10_000, 'timeout', { ref: false }),
   ]);
   assert.equal(code, 0, 'The packaged app did not exit cleanly.');
+  await checkCommandAudit(env.NESVO_TEST_COMMAND_LOG);
   console.log(`Packaged Nesvo started and stopped on ${process.platform}.`);
 } catch (error) {
   if (stderr) console.error(stderr.trim());

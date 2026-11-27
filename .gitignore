@@ -66,6 +66,7 @@
 !/packages/contracts/
 !/scripts/
 /scripts/*
+!/scripts/check-command-audit.mjs
 !/scripts/desktop-smoke.mjs
 !/scripts/manager-import-smoke.mjs
 !/scripts/d87-desktop-smoke.mjs
