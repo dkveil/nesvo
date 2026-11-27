@@ -46,10 +46,11 @@ type Props = {
   group: SessionGroup | null;
   hostId: string;
   profiles: ProviderProfile[];
+  editors: { id: string; title: string }[];
   onOpenChange: (open: boolean) => void;
   onSave: (
     defaults: SessionGroupDefaults,
-    notes?: { expectedVersion: number; text: string },
+    notes?: { expectedVersion: number; text: string; editorSessionId?: string | null },
   ) => Promise<boolean>;
 };
 
@@ -98,13 +99,16 @@ export function GroupDefaultsDialog({
   group,
   hostId,
   profiles,
+  editors,
   onOpenChange,
   onSave,
 }: Props) {
   const [draft, setDraft] = useState<Draft>(() =>
     toDraft(group?.defaults ?? {}),
   );
-  const [notes, setNotes] = useState(group?.notes?.text ?? '');
+  const [originalNotes] = useState(group?.notes);
+  const [notes, setNotes] = useState(originalNotes?.text ?? '');
+  const [editor, setEditor] = useState(originalNotes?.editorSessionId ?? 'owner');
   const [saving, setSaving] = useState(false);
   const { provider } = draft;
   const profileId =
@@ -353,6 +357,17 @@ export function GroupDefaultsDialog({
               onChange={event => setNotes(event.target.value)}
             />
           </Field>
+          <Field id="group-note-editor" label="Who can edit topic notes?">
+            <Select value={editor} onValueChange={setEditor}>
+              <SelectTrigger id="group-note-editor"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="owner">Only me</SelectItem>
+                {editors.map(session => <SelectItem key={session.id} value={session.id}>Me and {session.title}</SelectItem>)}
+                {editor !== 'owner' && !editors.some(session => session.id === editor) &&
+                  <SelectItem value={editor} disabled>Previously selected session</SelectItem>}
+              </SelectContent>
+            </Select>
+          </Field>
           {!parsed.success && (
             <StatusMessage tone="error">
               {parsed.error.issues[0]?.message}
@@ -370,8 +385,8 @@ export function GroupDefaultsDialog({
               setSaving(true);
               const saved = await onSave(
                 parsed.data,
-                notes !== (group?.notes?.text ?? '')
-                  ? { expectedVersion: group?.notes?.version ?? 0, text: notes }
+                notes !== (originalNotes?.text ?? '') || editor !== (originalNotes?.editorSessionId ?? 'owner')
+                  ? { expectedVersion: originalNotes?.version ?? 0, text: notes, editorSessionId: editor === 'owner' ? null : editor }
                   : undefined,
               );
               setSaving(false);

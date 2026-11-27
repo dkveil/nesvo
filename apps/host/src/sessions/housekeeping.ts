@@ -18,7 +18,7 @@ import {
   type UpdateSessionGroupInput,
 } from '@nesvo/contracts';
 import type { SessionGroupStore } from './group-store';
-import { SessionError, type SessionService } from './service';
+import { isCoordinatorCandidate, SessionError, type SessionService } from './service';
 
 const invalid = (message: string) =>
   new SessionError('invalid-request', message);
@@ -137,13 +137,22 @@ export class SessionHousekeeping {
     };
   }
 
-  updateGroup(input: UpdateSessionGroupInput): SessionGroupList {
+  updateGroup(input: UpdateSessionGroupInput, authorSessionId: string | null = null): SessionGroupList {
     const plan = this.planUpdateGroup(input);
     const notes = input.notes;
     if (!notes) return this.applyGroupPlan(plan);
+    const previousEditor = plan.groups[0]?.notes?.editorSessionId ?? null;
+    const editor = notes.editorSessionId === undefined ? previousEditor : notes.editorSessionId;
+    if (authorSessionId && (authorSessionId !== previousEditor || editor !== previousEditor))
+      throw invalid('Only the appointed topic coordinator can update notes.');
+    if (editor && (authorSessionId || notes.editorSessionId)) {
+      const session = this.sessions.snapshot(editor);
+      if (!session || !isCoordinatorCandidate(session) || session.archivedAt || session.groupId !== input.groupId)
+        throw invalid('Choose an active top-level session in this group.');
+    }
     return this.commit(plan.groups, [], [], () => {
       if (
-        !this.groups.saveNotes(input.groupId, notes.expectedVersion, notes.text)
+        !this.groups.saveNotes(input.groupId, notes.expectedVersion, notes.text, editor, authorSessionId)
       )
         throw invalid(
           'The topic notes changed. Reopen the group to read the current version.',

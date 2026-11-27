@@ -16,7 +16,10 @@ const toGroup = (row: Record<string, SQLOutputValue>): SessionGroup =>
     order: Number(row.sortOrder),
     defaults: JSON.parse(String(row.defaults)),
     ...(row.notesVersion
-      ? { notes: { version: row.notesVersion, text: row.notesText } }
+      ? { notes: { version: row.notesVersion, text: row.notesText,
+          ...(row.editor_session_id ? { editorSessionId: row.editor_session_id } : {}),
+          ...(row.author_session_id ? { authorSessionId: row.author_session_id } : {}),
+        } }
       : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -28,7 +31,7 @@ export class SessionGroupStore {
   list(): SessionGroupList {
     const groups = this.database
       .prepare(
-        'SELECT g.id, g.parent_id AS parentId, g.name, g.sort_order AS sortOrder, g.defaults, g.created_at AS createdAt, g.updated_at AS updatedAt, n.version AS notesVersion, n.text AS notesText FROM session_groups g LEFT JOIN session_group_notes n ON n.group_id = g.id AND n.version = (SELECT MAX(version) FROM session_group_notes WHERE group_id = g.id)',
+        'SELECT g.id, g.parent_id AS parentId, g.name, g.sort_order AS sortOrder, g.defaults, g.created_at AS createdAt, g.updated_at AS updatedAt, n.version AS notesVersion, n.text AS notesText, n.editor_session_id, n.author_session_id FROM session_groups g LEFT JOIN session_group_notes n ON n.group_id = g.id AND n.version = (SELECT MAX(version) FROM session_group_notes WHERE group_id = g.id)',
       )
       .all()
       .map(toGroup)
@@ -40,13 +43,13 @@ export class SessionGroupStore {
     return this.list().groups.find(group => group.id === id);
   }
 
-  saveNotes(id: string, expected: number, text: string): boolean {
+  saveNotes(id: string, expected: number, text: string, editor: string | null, author: string | null): boolean {
     return (
       this.database
         .prepare(
-          'INSERT INTO session_group_notes (group_id, version, text) SELECT ?, ?, ? WHERE COALESCE((SELECT MAX(version) FROM session_group_notes WHERE group_id = ?), 0) = ?',
+          'INSERT INTO session_group_notes (group_id, version, text, editor_session_id, author_session_id) SELECT ?, ?, ?, ?, ? WHERE COALESCE((SELECT MAX(version) FROM session_group_notes WHERE group_id = ?), 0) = ?',
         )
-        .run(id, expected + 1, text, id, expected).changes === 1
+          .run(id, expected + 1, text, editor, author, id, expected).changes === 1
     );
   }
 

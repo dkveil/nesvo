@@ -55,6 +55,8 @@ export const sessionGroupSchema = z.strictObject({
     .object({
       version: z.number().int().positive(),
       text: z.string().max(8192),
+      editorSessionId: z.uuid().nullable().optional(),
+      authorSessionId: z.uuid().optional(),
     })
     .optional(),
 });
@@ -80,6 +82,7 @@ export const updateSessionGroupSchema = z
       .strictObject({
         expectedVersion: z.number().int().nonnegative(),
         text: z.string().max(8192),
+        editorSessionId: z.uuid().nullable().optional(),
       })
       .optional(),
   })
