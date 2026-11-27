@@ -5504,6 +5504,9 @@ test('the Inbox assistant receives routing facts and proposes without answering 
       text: 'Keep future external items in the Inbox.',
     });
     assert.equal(turn.type, 'inbox-assistant-turn', JSON.stringify(turn));
+    const assistant = await host.event(
+      item => item.id === turn.sessionId && item.status === 'completed',
+    );
     let proposal;
     for (let i = 0; i < 35 && !proposal; i++) {
       const history = await host.request('list-config-changes', {
@@ -5512,7 +5515,11 @@ test('the Inbox assistant receives routing facts and proposes without answering 
       proposal = history.result.page.changes[0];
       if (!proposal) await delay(100);
     }
-    assert.equal(proposal?.source.sessionId, turn.sessionId);
+    assert.equal(
+      proposal?.source.sessionId,
+      turn.sessionId,
+      `The completed assistant turn ${assistant.runId} did not propose a rule.`,
+    );
     const file = join(directory, 'inbox-rules', 'external-inbox-fixture.md');
     assert.equal(existsSync(file), false);
     const accepted = await host.request('decide-config-proposal', {
