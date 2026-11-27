@@ -26,7 +26,7 @@ import { filterResultText } from './evidence';
 import { deterministicId, type StepExecution } from './runner';
 import {
   FULL_ACCESS_SWITCH_REFUSAL,
-  resolveWorkflowStepDecision,
+  confirmStepFullAccess,
   type StepFullAccess,
 } from './step-decisions';
 import { PROJECT_BROWSER_REFUSAL } from './step-settings';
@@ -503,20 +503,6 @@ export class ChildRuns {
       signal,
       parent.id,
     );
-    const allowed =
-      wantsFull &&
-      resolveWorkflowStepDecision({
-        category: 'step-full-access',
-        scope: {
-          runId,
-          workflow: workflow.name,
-          step: title,
-          sessionId: session.id,
-          directory: session.directory,
-        },
-        risk: 'high',
-      }) === 'allow';
-    if (allowed) await this.ports.fullAccess!.allow(session.id, signal);
     if (decisions) this.ports.sessions.setDecisionRoute(session.id, decisions);
     const agentStep =
       definition.session_control ||
@@ -563,7 +549,7 @@ export class ChildRuns {
       gateProvider: gate.provider,
       gateModel: gate.model,
       status: stopped ? 'stopped' : 'pending',
-      ...(wantsFull && !allowed && !stopped
+      ...(wantsFull && !stopped
         ? { awaitingFullAccess: true as const }
         : {}),
       phase: null,
@@ -582,6 +568,36 @@ export class ChildRuns {
         throw new Error('Could not link the child workflow to its session.');
     });
     this.ports.emit({ type: 'workflow-run-changed', run: child });
+    if (child.awaitingFullAccess && link?.stepId && this.ports.fullAccess?.enabled()) {
+      const current = () => {
+        const saved = this.ports.workflows.getRun(runId);
+        return saved?.revision === child.revision && saved.awaitingFullAccess === true;
+      };
+      const parent = this.ports.workflows.getRun(link.runId);
+      const allowed = await confirmStepFullAccess({
+        category: 'step-full-access',
+        scope: {
+          runId,
+          workflow: parent?.workflow.name ?? workflow.name,
+          step: title,
+          stepId: link.stepId,
+          sessionId: session.id,
+          directory: session.directory,
+        },
+        risk: 'high',
+      }, () => this.ports.fullAccess!.allow(session.id, signal, current))
+        .catch(() => false);
+      if (allowed && current() && !signal.aborted) {
+        const ready = { ...child, revision: child.revision + 1, updatedAt: new Date().toISOString() };
+        delete ready.awaitingFullAccess;
+        if (this.ports.workflows.replaceRun(ready, child.revision)) {
+          this.ports.emit({ type: 'workflow-run-changed', run: ready });
+          void this.ports.advance(runId).catch(() => undefined);
+          return ready;
+        }
+      }
+      return this.ports.workflows.getRun(runId) ?? child;
+    }
     if (stopped) this.ports.stopSetup(session.id);
     else if (!child.awaitingFullAccess)
       void this.ports.advance(runId).catch(() => undefined);

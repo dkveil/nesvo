@@ -1,17 +1,5 @@
-import { createHash } from 'node:crypto';
 import type { ConfigurationChange, ConfigurationValue } from '@nesvo/contracts';
-import type {
-  SurroundingsDecisionRequest,
-  SurroundingsDecisionResolver,
-} from './surroundings-decisions';
-import type { ConfigurationChanges } from './workflows/configuration-changes';
-
-const decisionActionId = (change: ConfigurationChange) => {
-  const hex = createHash('sha256')
-    .update(`${change.id}:${change.revision}:surroundings-allow`)
-    .digest('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-};
+import type { SurroundingsDecisionRequest } from './surroundings-decisions';
 
 export const surroundingsRequests = (
   change: ConfigurationChange,
@@ -19,23 +7,27 @@ export const surroundingsRequests = (
 ): SurroundingsDecisionRequest[] => {
   const target = change.target;
   const risk = change.classification === 'authority' ? 'authority' : 'routine';
-  if (target.area === 'watchers') {
+  if (target.area === 'watchers' && change.operation !== 'delete') {
     const requests: SurroundingsDecisionRequest[] = [
-      { category: 'watcher-command', scope: target.id, risk },
+      { category: 'watcher-command', scope: target.id, risk: 'routine' },
     ];
     if (draft?.kind === 'watchers' && draft.value.startWithApp)
       requests.push({
         category: 'watcher-start-with-app',
         scope: target.id,
-        risk: 'authority',
+        risk: 'routine',
       });
     return requests;
   }
-  if (target.area === 'external-wake')
+  if (target.area === 'external-wake' && change.operation !== 'delete')
     return [
       draft?.kind === 'external-wake' && draft.value.writeCapable
-        ? { category: 'watcher-write-wake', scope: target.id, risk }
-        : { category: 'watcher-routing', scope: target.id, risk },
+        ? {
+            category: 'watcher-write-wake',
+            scope: target.id,
+            risk: 'authority',
+          }
+        : { category: 'watcher-routing', scope: target.id, risk: 'routine' },
     ];
   if (target.area === 'setup-review') {
     if (target.id.startsWith('github/'))
@@ -46,30 +38,4 @@ export const surroundingsRequests = (
       ];
   }
   return [];
-};
-
-export const autoDecideSurroundings = async (
-  change: ConfigurationChange,
-  configuration: Pick<ConfigurationChanges, 'draft' | 'decide'>,
-  resolve: SurroundingsDecisionResolver,
-) => {
-  if (change.status !== 'pending' || change.source.kind === 'owner') return;
-  const draft = configuration.draft(change);
-  const requests = surroundingsRequests(change, draft);
-  if (
-    !requests.length ||
-    requests.some(request => resolve(request) !== 'allow')
-  )
-    return;
-  await configuration.decide(
-    {
-      id: change.id,
-      revision: change.revision,
-      actionId: decisionActionId(change),
-      decision: 'accept',
-      confirmAuthority: true,
-      reviewRevocation: false,
-    },
-    'system',
-  );
 };

@@ -13,12 +13,3 @@ export type SurroundingsDecisionRequest = {
   scope: string;
   risk: SurroundingsDecisionRisk;
 };
-
-export type SurroundingsDecision = 'ask' | 'allow';
-
-export type SurroundingsDecisionResolver = (
-  request: SurroundingsDecisionRequest,
-) => SurroundingsDecision;
-
-export const resolveSurroundingsDecision: SurroundingsDecisionResolver = () =>
-  'ask';

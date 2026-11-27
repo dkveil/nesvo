@@ -153,12 +153,13 @@ export class ClaudeAutonomyStore {
     this.write(this.grantKey(session), this.grantValue(session, epoch));
   }
 
-  requireFullAccess(session: Session) {
+  requireFullAccess(session: Session, implicit = true) {
     const epoch = this.epoch();
     if (
       !session.archivedAt &&
       !session.externalAttachment &&
       !relative(realpathSync(session.directory), session.directory) &&
+      implicit &&
       this.full(session)
     )
       return;

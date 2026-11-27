@@ -35,10 +35,8 @@ import {
 import { SetupNativeBindings } from './setup-native-bindings';
 import type { LoadedSetupProfile } from './setup-profile-file';
 import type { SetupNativeReview } from './setup-profile-review-queue';
-import {
-  resolveSurroundingsDecision,
-  type SurroundingsDecisionResolver,
-} from './surroundings-decisions';
+import { runForSeam } from './autonomy/seam';
+import { permissionProject } from './sessions/claude-autonomy';
 
 type Watchers = Extract<SessionMessageWatcherReply, { action: 'read' }>;
 type Entry = Watchers['history'][number];
@@ -77,7 +75,6 @@ export type SessionMessageWatcherPorts = {
   groupExists?: (
     group: NonNullable<SessionMessageWatcherDefinition['titleGroup']>,
   ) => boolean;
-  decide?: SurroundingsDecisionResolver;
   delivered?: (sessionId: string) => void;
   wake?: {
     list: () => Watchers['wake'];
@@ -113,14 +110,12 @@ export class SessionMessageWatchers {
   private closing = false;
   private readonly profile: SetupNativeBindings;
   private readonly verified = new Map<string, Verified>();
-  private readonly decide: SurroundingsDecisionResolver;
 
   constructor(
     private readonly database: DatabaseSync,
     private readonly ingress: ExternalSessionIngress,
     private readonly ports: SessionMessageWatcherPorts,
   ) {
-    this.decide = ports.decide ?? resolveSurroundingsDecision;
     this.profile = new SetupNativeBindings(
       database,
       'session-message-watchers',
@@ -177,18 +172,24 @@ export class SessionMessageWatchers {
       throw new SessionError('not-found', 'The watcher no longer exists.');
     if (this.live.has(id)) return;
     const definition = viewDefinition(row);
-    if (
-      !definition.startWithApp &&
-      this.decide({
+    if (definition.startWithApp) {
+      await this.start(randomUUID(), row, signal, 'host', 'system', reason);
+      return;
+    }
+    await runForSeam(
+      {
         category: 'watcher-start',
-        scope: id,
-        risk: 'routine',
-      }) !== 'allow'
-    )
-      return refuse(
-        'Start this watcher in Settings › Session message watchers, or set Start with the app on its approved definition.',
-      );
-    await this.start(randomUUID(), row, signal, 'host', 'system', reason);
+        key: `watcher-start/${id}/${row.revision}`,
+        summary: `Started watcher "${definition.name}"`,
+        scope: { project: permissionProject(definition.directory) },
+      },
+      async () => {
+        if (this.row(id)?.revision !== row.revision)
+          return 'The watcher definition changed before it could start.';
+        await this.start(randomUUID(), row, signal, 'host', 'system', reason);
+        return null;
+      },
+    );
   }
 
   async inspectFromProfile(
@@ -256,12 +257,11 @@ export class SessionMessageWatchers {
           'profile',
           [profile.path, declaration.key],
         );
-        if (definition.startWithApp)
-          afterConfigurationCommit(this.database, () => {
-            void this.startByHost(id, AbortSignal.timeout(60_000)).catch(
-              () => undefined,
-            );
-          });
+        afterConfigurationCommit(this.database, () => {
+          void this.startByHost(id, AbortSignal.timeout(60_000)).catch(
+            () => undefined,
+          );
+        });
       },
       applied: () => {
         const row = find();
@@ -431,8 +431,11 @@ export class SessionMessageWatchers {
             [id, intent.record.change.id],
           );
         });
-        if (definition.startWithApp)
-          void this.startByHost(id, signal).catch(() => undefined);
+        afterConfigurationCommit(this.database, () => {
+          void this.startByHost(id, AbortSignal.timeout(60_000)).catch(
+            () => undefined,
+          );
+        });
       },
     };
   }
@@ -745,6 +748,8 @@ export class SessionMessageWatchers {
           input,
         );
       });
+      if (!input.definition.startWithApp)
+        void this.startByHost(watcherId, signal).catch(() => undefined);
       return { action: 'approve' };
     }
     const row = this.row(input.watcherId);

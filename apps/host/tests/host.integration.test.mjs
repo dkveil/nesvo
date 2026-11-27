@@ -20838,6 +20838,7 @@ test(
       await mkdtemp(join(tmpdir(), 'nesvo-agent-steps-')),
     );
     const environment = {
+      NESVO_TEST_FULL_ACCESS: process.env.NESVO_TEST_FULL_ACCESS,
       NESVO_TEST_MODE: process.env.NESVO_TEST_MODE,
       NESVO_WORKFLOWS_HOME: process.env.NESVO_WORKFLOWS_HOME,
       NESVO_FIXTURE_LAUNCH_LOG: process.env.NESVO_FIXTURE_LAUNCH_LOG,
@@ -20990,6 +20991,9 @@ test(
     const workflows = {
       acceptance: ['accepted-in-session'],
       ownacceptance: ['accepted-own-session'],
+      runtimegate: ['runtime-choice'],
+      stepfull: ['full-in-turn'],
+      childfull: ['full-in-child'],
       turnmodes: ['edit-in-turn', 'verify-no-skills'],
       configuredmodes: ['configured-work', 'configured-check'],
       unknownmode: ['unknown-mode'],
@@ -21011,6 +21015,28 @@ test(
       restart: ['verify-hold'],
       quota: ['verify-pass'],
     };
+    steps.push({
+      name: 'runtime-choice',
+      type: 'human',
+      phase: 'pre-done',
+      decision:
+        '{ kind: choice, options: [{ id: inspect, label: Inspect }, { id: accept, label: Accept }] }',
+      body: 'Choose the next action.',
+    });
+    steps.push(
+      {
+        name: 'full-in-turn',
+        type: 'agent',
+        phase: 'pre-done',
+        mode: 'full-access',
+        skills: '[]',
+        body: 'fixture:verdict-pass',
+      },
+      agentStep('full-in-child', 'fixture:context', {
+        mode: 'full-access',
+        skills: '[]',
+      }),
+    );
     for (const item of steps)
       await write(
         join(repository, '.agents', 'workflows', 'steps', `${item.name}.md`),
@@ -21039,6 +21065,7 @@ test(
       join(repository, '.agents', 'skills', 'fixture-arguments', 'SKILL.md'),
       skillDocument('fixture-arguments', 'Verify $ARGUMENTS carefully.'),
     );
+    process.env.NESVO_TEST_FULL_ACCESS = '1';
     await git(repository, 'init', '-q', '-b', 'main');
     await git(repository, 'add', '-A');
     await git(repository, 'commit', '-q', '-m', 'Initial commit');
@@ -21486,6 +21513,317 @@ test(
 
     const CRITERIA_IN_FIRST_TURN =
       /Acceptance criteria for this step\.[^\n]*\n<acceptance-criteria>\n1\. fixture:verdict-pass The reply names the checked file\.\n<\/acceptance-criteria>/;
+
+    await t.test(
+      'runtime CLI and MCP share prompt automation execution and receipts',
+      async () => {
+        const id = randomUUID();
+        const saved = await host.request('save-scheduled-job', {
+          id,
+          expectedRevision: null,
+          name: 'Task specification fixture',
+          prompt: 'fixture:verdict-pass\nCheck the change.',
+          agentTask: {
+            criteria: [
+              'fixture:verdict-pass The reply names the checked file.',
+            ],
+            attempts: 2,
+            skills: [],
+            mcp: [],
+            hooks: false,
+          },
+          provider: 'claude',
+          model: 'sonnet',
+          effort: null,
+          mode: 'auto',
+          workspace: 'repository',
+          directory: repository,
+          schedule: { kind: 'daily', time: '08:30' },
+          active: false,
+        });
+        assert.equal(saved.type, 'scheduled-job', JSON.stringify(saved));
+        const enrollment = await host.request('enroll-config-device', {
+          name: 'Runtime fixture',
+          confirmed: true,
+          grants: [
+            {
+              area: 'runtime',
+              verbs: ['read', 'apply'],
+              global: true,
+              projects: [],
+            },
+          ],
+        });
+        assert.equal(
+          enrollment.type,
+          'config-enrollment',
+          JSON.stringify(enrollment),
+        );
+        const env = {
+          ...process.env,
+          NESVO_DATA_DIR: dataDirectory,
+          NESVO_CONFIG_TOKEN: enrollment.enrollment.token,
+          NESVO_CONFIG_CONFIG: '',
+          NESVO_CONFIG_SSH: '',
+          NESVO_CONFIG_COMPUTER: '',
+        };
+        const inputFile = join(directory, 'runtime-request.json');
+        const runRequest = {
+          actionId: randomUUID(),
+          revision: saved.scheduledJob.revision,
+          input: { id },
+        };
+        await writeFile(inputFile, JSON.stringify(runRequest));
+        const cli = await promisify(execFile)(
+          process.execPath,
+          [
+            'apps/host/dist/cli.js',
+            'config',
+            'runtime',
+            'automation-run',
+            '--input-file',
+            inputFile,
+            '--json',
+          ],
+          { env },
+        ).catch(error => {
+          throw new Error(error.stdout || error.message);
+        });
+        const receipt = JSON.parse(cli.stdout);
+        assert.equal(receipt.kind, 'runtime', JSON.stringify(receipt));
+        const broad = await host.request('enroll-config-device', {
+          name: 'Configuration-only fixture',
+          confirmed: true,
+          grants: [
+            {
+              area: 'all',
+              verbs: ['read', 'apply'],
+              global: true,
+              projects: [],
+              direct: true,
+            },
+          ],
+        });
+        assert.equal(broad.type, 'config-enrollment', JSON.stringify(broad));
+        const denied = await promisify(execFile)(
+          process.execPath,
+          [
+            'apps/host/dist/cli.js',
+            'config',
+            'runtime',
+            'automation-run',
+            '--input-file',
+            inputFile,
+            '--json',
+          ],
+          { env: { ...env, NESVO_CONFIG_TOKEN: broad.enrollment.token } },
+        ).catch(error => error);
+        assert.equal(denied.code, 3);
+        assert.equal(JSON.parse(denied.stdout).code, 'unauthorized');
+        const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+          env,
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+        });
+        const exited = once(mcp, 'exit');
+        const output = createInterface({ input: mcp.stdout });
+        const responses = output[Symbol.asyncIterator]();
+        const rpc = async (id, method, params) => {
+          mcp.stdin.write(
+            JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n',
+          );
+          const reply = JSON.parse(
+            (await bounded(responses.next(), method)).value,
+          );
+          assert.equal(reply.id, id, JSON.stringify(reply));
+          assert.equal(reply.error, undefined, JSON.stringify(reply));
+          return reply.result;
+        };
+        try {
+          await rpc(1, 'initialize', { protocolVersion: '2025-11-25' });
+          mcp.stdin.write(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              method: 'notifications/initialized',
+            }) + '\n',
+          );
+          const listed = await rpc(2, 'tools/list', {});
+          assert.ok(
+            listed.tools.some(tool => tool.name === 'runtime_workflow_gate'),
+          );
+          const replay = await rpc(3, 'tools/call', {
+            name: 'runtime_automation_run',
+            arguments: runRequest,
+          });
+          assert.deepEqual(replay.structuredContent, receipt);
+          const conflict = await rpc(4, 'tools/call', {
+            name: 'runtime_automation_run',
+            arguments: { ...runRequest, revision: runRequest.revision + 1 },
+          });
+          assert.equal(
+            conflict.structuredContent.code,
+            'conflict',
+            JSON.stringify(conflict),
+          );
+          const deadline = Date.now() + 30_000;
+          let run;
+          do {
+            const history = await host.request('list-scheduled-job-runs', {
+              scheduledJobId: id,
+            });
+            assert.equal(history.page.runs.length, 1, JSON.stringify(history));
+            run = history.page.runs[0];
+            assert.ok(Date.now() < deadline, JSON.stringify(history));
+            if (!run.finishedAt) await delay(100);
+          } while (!run.finishedAt);
+          assert.equal(run.status, 'completed', JSON.stringify(run));
+          assert.ok(run.workflowRunId);
+          const found = await rpc(5, 'tools/call', {
+            name: 'runtime_workflow_get',
+            arguments: { input: { runId: run.workflowRunId } },
+          });
+          const task = found.structuredContent.result;
+          assert.equal(task.run.status, 'passed', JSON.stringify(found));
+          assert.equal(task.steps[0].sessionId, run.sessionId);
+          assert.equal(task.steps[0].result.attempts[0].status, 'accepted');
+          const taskSession = await sessionOf(run.sessionId);
+          assert.equal(taskSession.scheduledJobId, id);
+          assert.equal(taskSession.scheduledJobRunId, run.id);
+          assert.deepEqual(
+            operatorMessages(taskSession).map(message => message.mode),
+            ['auto', 'read-only'],
+          );
+          assert.ok(
+            (await launchesFor(task.run)).some(
+              entry => claudeArgs(entry).get('--permission-mode') === 'auto',
+            ),
+          );
+          const startGate = await rpc(6, 'tools/call', {
+            name: 'runtime_workflow_start',
+            arguments: {
+              actionId: randomUUID(),
+              input: {
+                specPath: join('.agents', 'tasks', 'runtimegate.md'),
+                workflowName: 'runtimegate',
+                provider: 'Claude Code',
+                model: 'sonnet',
+                mode: 'read-only',
+                directory: repository,
+                isolation: 'none',
+                gateProvider: 'Claude Code',
+                gateModel: 'sonnet',
+              },
+            },
+          });
+          assert.equal(
+            startGate.structuredContent.kind,
+            'runtime',
+            JSON.stringify(startGate),
+          );
+          const gateRun = startGate.structuredContent.result;
+          const waiting = await waitFor(
+            gateRun.id,
+            ({ run }) => run.status === 'awaiting-human',
+            'Runtime gate did not wait',
+          );
+          const gate = stepNamed(waiting, 'runtime-choice');
+          const refusedStop = await rpc(7, 'tools/call', {
+            name: 'runtime_workflow_stop',
+            arguments: {
+              actionId: randomUUID(),
+              revision: waiting.run.revision - 1,
+              input: { runId: gateRun.id },
+            },
+          });
+          assert.equal(refusedStop.structuredContent.code, 'conflict');
+          const passed = await rpc(8, 'tools/call', {
+            name: 'runtime_workflow_gate',
+            arguments: {
+              actionId: randomUUID(),
+              input: {
+                runId: gateRun.id,
+                stepId: gate.id,
+                reviewId: gate.reviewId,
+                version: gate.reviewVersion,
+                decisionId: randomUUID(),
+                decision: 'accept',
+                answer: { kind: 'choice', option: 'inspect' },
+              },
+            },
+          });
+          assert.equal(
+            passed.structuredContent.kind,
+            'runtime',
+            JSON.stringify(passed),
+          );
+          assert.equal((await settled(gateRun.id)).run.status, 'passed');
+        } finally {
+          mcp.stdin.end();
+          await bounded(exited, 'runtime MCP exit');
+          output.close();
+        }
+      },
+    );
+
+    await t.test(
+      'Full access for declared steps respects the workflow override and records confirmation',
+      async () => {
+        const autonomy = async input => {
+          const reply = await host.request('computer-autonomy', input);
+          assert.equal(reply.type, 'computer-autonomy', JSON.stringify(reply));
+          return reply.result;
+        };
+        await autonomy({ action: 'set-level', level: 'full' });
+        let override;
+        try {
+          const same = await settled((await started('stepfull')).id);
+          assert.equal(same.run.status, 'passed', JSON.stringify(same));
+          const own = await settled((await started('childfull')).id);
+          assert.equal(own.run.status, 'passed', JSON.stringify(own));
+          const resolutions = await autonomy({
+            action: 'history',
+            category: 'step-full-access',
+          });
+          assert.equal(
+            resolutions.history.filter(item => item.status === 'resolved')
+              .length,
+            2,
+          );
+          assert.ok(
+            (await launchesFor(same.run)).some(
+              entry =>
+                claudeArgs(entry).get('--permission-mode') ===
+                'bypassPermissions',
+            ),
+          );
+          const holding = await autonomy({
+            action: 'set-override',
+            scope: { kind: 'workflow', name: 'stepfull' },
+            category: 'step-full-access',
+            level: 'ask',
+          });
+          override = holding.autonomy.overrides.find(
+            item => item.category === 'step-full-access',
+          );
+          const blocked = await settled((await started('stepfull')).id);
+          assert.match(
+            stepNamed(blocked, 'full-in-turn').result.summary,
+            /not confirmed/,
+          );
+          assert.ok(
+            !(await launchesFor(blocked.run)).some(
+              entry =>
+                claudeArgs(entry).get('--permission-mode') ===
+                'bypassPermissions',
+            ),
+          );
+        } finally {
+          await autonomy({ action: 'set-level', level: 'ask' });
+          if (override)
+            await autonomy({ action: 'remove-override', id: override.id });
+        }
+      },
+    );
 
     await t.test(
       'criteria on a workflow-session step are verified in the same session',

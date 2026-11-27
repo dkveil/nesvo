@@ -68,27 +68,24 @@ These need something only the owner can give, at every level:
 - an item posted from outside Nesvo (D79) and an Inbox rule ask with options;
 - a configuration proposal that needs details the proposal does not carry: a Claude allow rule pattern, a device scope, a phone pairing or an SSH identity (D85);
 - a read-only integration grant, because the owner chooses the tool or the whole server (D88);
-- watcher Start, which stays an owner action each app lifetime (D88);
+- restarting an existing watcher without **Start with the app** after a host restart;
 - discarding a worker branch.
 
 Imports (D73, D86) have no separate confirmation on this version: the owner's selection is the action.
 
-## Connected at integration
+## Specialised decisions
 
-These categories exist in `autonomyCategories` with their answers. Nothing raises them on this branch; each is connected by one call in the seam function of the package that owns it.
-
-| Category                 | Seam                           | From | Answer                     |
-| ------------------------ | ------------------------------ | ---- | -------------------------- |
-| `configuration-change`   | `resolveConfigurationDecision` | Auto | Apply the previewed change |
-| `pending-decision`       | `resolveConfigurationDecision` | Auto | Accept the answer          |
-| `device-grant`           | `resolveConfigurationDecision` | Full | Grant                      |
-| `watcher-command`        | `resolveSurroundingsDecision`  | Auto | Approve the exact command  |
-| `watcher-start`          | `resolveSurroundingsDecision`  | Auto | Start                      |
-| `watcher-start-with-app` | `resolveSurroundingsDecision`  | Auto | Start                      |
-| `watcher-write-wake`     | `resolveSurroundingsDecision`  | Full | Allow                      |
-| `watcher-routing`        | `resolveSurroundingsDecision`  | Auto | Apply the route            |
-| `profile-repository`     | `resolveSurroundingsDecision`  | Full | Approve the section        |
-| `step-full-access`       | workflow steps seam            | Full | Confirm                    |
+| Category                 | From | Answer                                                                                                         |
+| ------------------------ | ---- | -------------------------------------------------------------------------------------------------------------- |
+| `pending-decision`       | Auto | Record an answer submitted by an already authorised device. The device must supply the exact answer and grant. |
+| `device-grant`           | Full | Confirm the concrete grant submitted through the authenticated local operator flow.                            |
+| `watcher-command`        | Auto | Approve the previewed watcher update. The writer verifies the command revision.                                |
+| `watcher-start`          | Auto | Start a freshly approved watcher for its current revision.                                                     |
+| `watcher-start-with-app` | Auto | Apply the previewed opt-in when the watcher command category also allows the change.                           |
+| `watcher-write-wake`     | Full | Apply the revision-bound wake proposal.                                                                        |
+| `watcher-routing`        | Auto | Apply the previewed read-only wake route.                                                                      |
+| `profile-repository`     | Full | Approve the inspected repository entry from the setup profile.                                                 |
+| `step-full-access`       | Full | Confirm Full access on the exact workflow step session through the existing provider and folder checks.        |
 
 ## Connecting a decision point
 

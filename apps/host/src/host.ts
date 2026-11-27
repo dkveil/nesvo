@@ -266,8 +266,6 @@ import { ExternalInbox, listenForExternalInbox } from './external-inbox';
 import { ExternalSessionIngress } from './external-session-ingress';
 import { SessionMessageWatchers } from './session-message-watchers';
 import { ExternalSessionWake } from './external-session-wake';
-import { autoDecideSurroundings } from './surroundings-auto-decisions';
-import { resolveSurroundingsDecision } from './surroundings-decisions';
 import { derivedUuid } from './sessions/stages';
 import type { PreparedTurnRules } from './inbox-rules/turn-gate';
 import type { StepExecutor } from './workflows/runner';
@@ -987,19 +985,24 @@ export const serveHost = ({
         scans: {
           configuration: () =>
             configuration.list({ status: 'pending' }).changes.flatMap(change =>
-              configurationDecision(change, key => {
-                try {
-                  const view = setupProfile.inspect();
-                  const source = view.declarations.find(
-                    entry => entry.key === key,
-                  )?.source;
-                  return (
-                    view.files.find(file => file.path === source)?.layer ?? null
-                  );
-                } catch {
-                  return null;
-                }
-              }),
+              configurationDecision(
+                change,
+                key => {
+                  try {
+                    const view = setupProfile.inspect();
+                    const source = view.declarations.find(
+                      entry => entry.key === key,
+                    )?.source;
+                    return (
+                      view.files.find(file => file.path === source)?.layer ??
+                      null
+                    );
+                  } catch {
+                    return null;
+                  }
+                },
+                configuration.draft(change),
+              ),
             ),
           lessons: () =>
             lessons.current?.overview().lessons.flatMap(lessonDecision) ?? [],
@@ -1224,13 +1227,13 @@ export const serveHost = ({
               const session = sessions.snapshot(sessionId);
               if (!session) return false;
               try {
-                claudeAutonomy.requireFullAccess(session);
+                claudeAutonomy.requireFullAccess(session, false);
                 return true;
               } catch {
                 return false;
               }
             },
-            allow: async (sessionId, signal) => {
+            allow: async (sessionId, signal, current) => {
               const session = sessions.snapshot(sessionId);
               if (!session) throw new Error('The step session is unavailable.');
               await sessions.claudeAutonomy(
@@ -1243,7 +1246,7 @@ export const serveHost = ({
                     : {}),
                 },
                 signal,
-                () => true,
+                () => !signal.aborted && current(),
               );
             },
           };
@@ -1335,12 +1338,12 @@ export const serveHost = ({
           const agentPorts: AgentStepPorts = {
             sessions,
             usage,
-            spec: async (run, signal) => {
-              const snapshot = snapshots.read(run.id);
-              if (snapshot !== null) return snapshot;
             sessionControl: () => sessionControl.policy().enabled,
             children: id =>
               store.list().filter(session => session.parentId === id),
+            spec: async (run, signal) => {
+              const snapshot = snapshots.read(run.id);
+              if (snapshot !== null) return snapshot;
               const loaded = await loadSpec(
                 run.specPath,
                 run.directory,
@@ -1739,11 +1742,6 @@ export const serveHost = ({
         new ConfigurationChangeStore(database),
         change => {
           emit({ type: 'configuration-changed', change });
-          void autoDecideSurroundings(
-            change,
-            configuration,
-            resolveSurroundingsDecision,
-          ).catch(() => undefined);
           if (
             change.status === 'applied' &&
             change.target.area === 'launch-policy' &&
@@ -2454,11 +2452,6 @@ export const serveHost = ({
               ],
           configurationPendingDecisions(sessions, inboxRules, externalMessages),
           directory,
-        );
-      yield* Effect.promise(() => configuration.recover());
-      if (!workLaptopMode)
-        yield* Effect.promise(() =>
-          setupProfile.recoverPendingReviews().catch(() => undefined),
           configurationRuntime({
             submit: loopback.submit,
             sessions,
@@ -2468,6 +2461,11 @@ export const serveHost = ({
               stop: id => workflows.stop(id),
             },
           }),
+        );
+      yield* Effect.promise(() => configuration.recover());
+      if (!workLaptopMode)
+        yield* Effect.promise(() =>
+          setupProfile.recoverPendingReviews().catch(() => undefined),
         );
       yield* Effect.acquireRelease(
         Effect.sync(() => {

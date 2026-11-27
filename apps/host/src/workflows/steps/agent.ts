@@ -38,7 +38,7 @@ import { commandRules } from '../agent-commands';
 import { prepareAgentSkills } from '../agent-skills';
 import {
   FULL_ACCESS_SWITCH_REFUSAL,
-  resolveWorkflowStepDecision,
+  confirmStepFullAccess,
   type StepFullAccess,
 } from '../step-decisions';
 import {
@@ -644,24 +644,24 @@ export const createAgentExecutor =
           'Full access needs a session the owner can confirm. Use runs_in: new with a mode, or run the step in the workflow session.',
         );
       if (!ports.fullAccess.granted(target)) {
-        const decision = resolveWorkflowStepDecision({
-          category: 'step-full-access',
-          scope: {
-            runId: run.id,
-            workflow: run.workflow.name,
-            step: step.name,
-            sessionId: target,
-            directory: run.directory,
-          },
-          risk: 'high',
-        });
-        if (decision !== 'allow')
-          return result(
-            'blocked',
-            'This step needs Full access, which is not confirmed for the workflow session. Start the workflow in Full access from the Run menu and confirm it there, or give the step its own session with runs_in: new, then resume.',
-          );
         try {
-          await ports.fullAccess.allow(target, signal);
+          const allowed = await confirmStepFullAccess({
+            category: 'step-full-access',
+            scope: {
+              runId: run.id,
+              workflow: run.workflow.name,
+              step: step.name,
+              stepId: step.id,
+              sessionId: target,
+              directory: run.directory,
+            },
+            risk: 'high',
+          }, () => ports.fullAccess!.allow(target, signal, () => true));
+          if (!allowed)
+            return result(
+              'blocked',
+              'This step needs Full access, which is not confirmed for the workflow session. Start the workflow in Full access from the Run menu and confirm it there, or give the step its own session with runs_in: new, then resume.',
+            );
         } catch (error) {
           return result(
             'blocked',

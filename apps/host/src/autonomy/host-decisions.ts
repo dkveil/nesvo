@@ -1,6 +1,7 @@
 import type {
   AutonomySubject,
   ConfigurationChange,
+  ConfigurationValue,
   CoordinatorWakeState,
   GateRuleProposal,
   InboxItem,
@@ -9,8 +10,10 @@ import type {
   WorktreeRecipeRun,
 } from '@nesvo/contracts';
 import { permissionProject } from '../sessions/claude-autonomy';
+import { surroundingsRequests } from '../surroundings-auto-decisions';
 import { decisionId } from './service';
 import { approvalRisk, type PendingDecision } from './session-decisions';
+import { checkForSeam } from './seam';
 
 const actor = (source: ConfigurationChange['source']) =>
   source.kind === 'device'
@@ -54,6 +57,7 @@ export function automationDefinitionDecision(
 export function configurationDecision(
   change: ConfigurationChange,
   profileLayer: (key: string) => 'machine' | 'shared' | 'entry' | null,
+  draft: ConfigurationValue | null,
 ): PendingDecision[] {
   if (change.status !== 'pending') return [];
   const key = `configuration/${change.id}/${change.revision}`;
@@ -67,14 +71,27 @@ export function configurationDecision(
       ? profileLayer(change.target.id)
       : undefined;
   const authority = change.classification === 'authority';
+  const surroundings = surroundingsRequests(change, draft);
+  const primary = surroundings.at(-1);
   const category =
-    authority && change.target.area === 'launch-policy'
+    primary?.category ??
+    (authority && change.target.area === 'launch-policy'
       ? change.target.key === 'workflows'
         ? 'launch-policy-change'
         : 'launch-limit-change'
       : review === undefined
         ? 'configuration-change'
-        : 'profile-authority';
+        : 'profile-authority');
+  const needsRelatedApproval = surroundings.slice(0, -1).some(
+    request =>
+      checkForSeam({
+        category: request.category,
+        key,
+        summary: name,
+        scope: { project },
+        risk: request.risk === 'authority' ? 'escalated' : 'normal',
+      }) !== 'allow',
+  );
   return [
     {
       category,
@@ -85,8 +102,11 @@ export function configurationDecision(
           : `Approved the profile entry ${name}`,
       more: `Proposed by ${actor(change.source)}${authority ? '. This changes authority.' : ''}\n${change.diff.text}`,
       subject: { project },
-      risk:
-        review === undefined
+      risk: primary
+        ? primary.risk === 'authority'
+          ? 'escalated'
+          : 'normal'
+        : review === undefined
           ? authority
             ? 'escalated'
             : 'normal'
@@ -96,7 +116,11 @@ export function configurationDecision(
       undo: 'Settings › Change history',
       ...(change.ownerEffect
         ? { open: 'This change needs details only you can supply.' }
-        : {}),
+        : needsRelatedApproval
+          ? {
+              open: 'Another decision category requires confirmation for this change.',
+            }
+          : {}),
       request: {
         method: 'decide-config-proposal',
         input: {
