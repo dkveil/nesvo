@@ -5481,9 +5481,7 @@ ${text}`
               ruleItems={inboxRules.items}
               rulePending={inboxRules.pending}
               ruleErrors={inboxRules.errors}
-              onRuleDecision={(item, decision) =>
-                void inboxRules.decide(item, decision)
-              }
+              onRuleDecision={inboxRules.decide}
               onRuleOpenChanges={openRuleChanges}
               onRuleOpenPullRequest={openRulePullRequest}
               routeOf={routeOf}
@@ -5529,9 +5527,7 @@ ${text}`
               onParent={(input, hostId) =>
                 void decideSessionParent(input, hostId)
               }
-              onApproval={(input, hostId) =>
-                void respondApproval(input, hostId)
-              }
+              onApproval={respondApproval}
               onDelegation={(input, hostId) =>
                 void decideDelegation(input, hostId)
               }

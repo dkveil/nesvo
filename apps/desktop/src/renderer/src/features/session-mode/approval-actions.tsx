@@ -6,6 +6,7 @@ import {
   type Approval,
   type RespondApprovalInput,
 } from '@nesvo/contracts';
+import { approvalOffersAlways } from './approval-offers-always';
 import { automationRefusal } from './automation-refusal';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -42,6 +43,8 @@ export function ApprovalActions({
   enabled,
   compact = false,
   initialScope,
+  denying,
+  onDenyingChange,
   onCancel,
   onDecide,
 }: {
@@ -52,13 +55,23 @@ export function ApprovalActions({
   enabled: boolean;
   compact?: boolean;
   initialScope?: AllowScope;
+  denying?: boolean;
+  onDenyingChange?: (denying: boolean) => void;
   onCancel?: () => void;
   onDecide: (decision: Decision) => void;
 }) {
   const fieldId = useId();
-  const [editor, setEditor] = useState<AllowScope | 'deny' | null>(
+  const [ownEditor, setOwnEditor] = useState<AllowScope | 'deny' | null>(
     initialScope ?? null,
   );
+  const editor = denying ? 'deny' : ownEditor;
+  const setEditor = (next: AllowScope | 'deny' | null) => {
+    setOwnEditor(next);
+    onDenyingChange?.(next === 'deny');
+  };
+  const denyInMenu =
+    compact && !!onDenyingChange && approvalOffersAlways(approval);
+  const alwaysVariant = compact ? 'ghost' : 'outline';
   const [pattern, setPattern] = useState(() => patternBody(approval));
   const [message, setMessage] = useState('');
   const [checked, setChecked] = useState<{
@@ -151,7 +164,7 @@ export function ApprovalActions({
             ? (automation.rule || automation.settings.length > 0) && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={alwaysVariant}
                   disabled={!enabled}
                   onClick={() =>
                     automation.rule
@@ -169,7 +182,11 @@ export function ApprovalActions({
               fingerprint && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="outline" disabled={!enabled}>
+                    <Button
+                      type="button"
+                      variant={alwaysVariant}
+                      disabled={!enabled}
+                    >
                       Always allow…
                       <ChevronDown />
                     </Button>
@@ -184,19 +201,21 @@ export function ApprovalActions({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!enabled}
-            aria-expanded={fingerprint ? editor === 'deny' : undefined}
-            onClick={() =>
-              fingerprint
-                ? setEditor(editor === 'deny' ? null : 'deny')
-                : onDecide({ decision: 'decline' })
-            }
-          >
-            Deny
-          </Button>
+          {!denyInMenu && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!enabled}
+              aria-expanded={fingerprint ? editor === 'deny' : undefined}
+              onClick={() =>
+                fingerprint
+                  ? setEditor(editor === 'deny' ? null : 'deny')
+                  : onDecide({ decision: 'decline' })
+              }
+            >
+              Deny
+            </Button>
+          )}
         </div>
       )}
       {automation
@@ -208,14 +227,9 @@ export function ApprovalActions({
               {automationRefusal(automation)}
             </p>
           )
-        : approval.allowRuleReason && (
-            <p
-              className={
-                compact
-                  ? 'col-span-full text-2xs text-muted-foreground'
-                  : 'text-2xs text-muted-foreground'
-              }
-            >
+        : !compact &&
+          approval.allowRuleReason && (
+            <p className="text-2xs text-muted-foreground">
               Always allow unavailable. {approval.allowRuleReason}
             </p>
           )}

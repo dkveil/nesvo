@@ -73,7 +73,10 @@ export function AutonomyInbox({
   const undelivered = count('notDeliveredToday');
   if (!history)
     return today || undelivered ? (
-      <div className="px-2 pb-2">
+      <div
+        className="px-2 pb-2"
+        data-autonomy-undelivered={undelivered ? '' : undefined}
+      >
         <Button
           variant="link"
           size="inline"

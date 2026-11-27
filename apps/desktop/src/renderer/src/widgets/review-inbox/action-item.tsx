@@ -1,0 +1,141 @@
+import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { DecisionRow } from '@/entities/review/decision-row';
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
+
+type ActionItemProps = Omit<ComponentProps<'article'>, 'title' | 'summary'> & {
+  openLabel?: string;
+  title: string;
+  onOpen?: () => void;
+  location?: string;
+  typeLabel?: string;
+  why?: string;
+  summary?: string;
+  fullSummary?: string;
+  meta?: (ReactNode | false)[];
+  details?: ReactNode;
+  detailsBelow?: boolean;
+  detailsLabel?: string;
+  detailsOpen?: boolean;
+  onDetailsOpenChange?: (open: boolean) => void;
+  nested?: boolean;
+};
+
+export function ActionItem({
+  title,
+  onOpen,
+  location,
+  typeLabel,
+  why,
+  summary,
+  fullSummary,
+  meta,
+  details,
+  detailsBelow = false,
+  detailsLabel = 'Details',
+  detailsOpen,
+  onDetailsOpenChange,
+  nested = false,
+  children,
+  openLabel = `Open session: ${title}`,
+  className,
+  ...props
+}: ActionItemProps) {
+  const [uncontrolled, setUncontrolled] = useState(false);
+  const open = detailsOpen ?? uncontrolled;
+  const toggle = () => {
+    setUncontrolled(!open);
+    onDetailsOpenChange?.(!open);
+  };
+  const parts: ReactNode[] = [
+    why && <span className="shrink-0">{why}</span>,
+    summary && (
+      <span className="min-w-0 truncate" title={fullSummary ?? summary}>
+        {summary}
+      </span>
+    ),
+    ...(meta ?? [])
+      .filter(Boolean)
+      .map(fact => <span className="flex shrink-0 items-center">{fact}</span>),
+    details && (
+      <Button
+        variant="link"
+        size="inline"
+        className="shrink-0 text-xs font-normal text-muted-foreground not-disabled:hover:text-foreground"
+        aria-expanded={open}
+        onClick={toggle}
+      >
+        {open ? 'Hide' : detailsLabel}
+      </Button>
+    ),
+  ].filter(Boolean);
+  return (
+    <article {...props} className={cn('@container/inbox-item', className)}>
+      <DecisionRow
+        className={cn(
+          '@max-[520px]/inbox-item:[&>div]:flex! @max-[520px]/inbox-item:[&>div]:flex-col @max-[520px]/inbox-item:[&>div]:items-stretch! @max-[520px]/inbox-item:[&_[data-inbox-actions]]:justify-start!',
+          nested && '[&>div]:py-1',
+        )}
+        heading={
+          <>
+            {typeLabel && (
+              <span className="shrink-0 text-muted-foreground">
+                {typeLabel}
+              </span>
+            )}
+            {onOpen ? (
+              <Button
+                variant="link"
+                size="inline"
+                className="max-w-full min-w-0 justify-start text-ui text-foreground"
+                aria-label={openLabel}
+                onClick={onOpen}
+              >
+                <span className="truncate">{title}</span>
+                <ArrowUpRight className="size-3 text-muted-foreground" />
+              </Button>
+            ) : (
+              <p
+                className={cn(
+                  'min-w-0 truncate text-ui',
+                  !nested && 'font-medium',
+                )}
+                title={title}
+              >
+                {title}
+              </p>
+            )}
+            {location && (
+              <span className="shrink-0 text-muted-foreground">{location}</span>
+            )}
+          </>
+        }
+        details={
+          <>
+            {parts.length > 0 && (
+              <div
+                data-inbox-sentence=""
+                className="flex min-w-0 items-center gap-x-1 text-xs leading-5 text-muted-foreground"
+              >
+                {parts.map((part, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && <span aria-hidden="true">·</span>}
+                    {part}
+                  </Fragment>
+                ))}
+              </div>
+            )}
+            {details && open && !detailsBelow && (
+              <div data-inbox-details="" className="min-w-0 pt-1 pb-0.5">
+                {details}
+              </div>
+            )}
+          </>
+        }
+      >
+        {children}
+      </DecisionRow>
+    </article>
+  );
+}

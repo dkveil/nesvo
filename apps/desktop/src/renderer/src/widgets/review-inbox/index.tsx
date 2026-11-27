@@ -1,10 +1,6 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  useEffect,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from 'react';
-import {
+  ALLOW_WORKFLOW_LAUNCH_ALWAYS,
   type DecisionRoute,
   type PullRequestReference,
   type GateRuleProposal,
@@ -12,7 +8,7 @@ import {
   type DecideSessionParentInput,
   type RespondApprovalInput,
 } from '@nesvo/contracts';
-import { ArrowUpRight, Ellipsis, Inbox, MessageSquareText } from 'lucide-react';
+import { Ellipsis, Inbox, MessageSquareText } from 'lucide-react';
 import type { ConfigurationInboxSubject, HostId } from '@nesvo/contracts';
 import { ConfigurationChangeRow } from '@/features/configuration/change-row';
 import { useConfigurationChanges } from '@/features/configuration/use-configuration-changes';
@@ -41,8 +37,10 @@ import {
 } from '@/entities/session';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
+import { approvalOffersAlways } from '@/features/session-mode/approval-offers-always';
 import { automationRefusal } from '@/features/session-mode/automation-refusal';
 import type { Computer } from '@nesvo/contracts';
+import { cn } from '@/shared/lib/cn';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import type { ScheduledJob } from '@/entities/scheduled-job';
 import {
@@ -52,15 +50,14 @@ import {
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
-import { DecisionRow } from '@/entities/review/decision-row';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { PageColumn } from '@/shared/ui/page-column';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import type { WorkflowRun, WorkflowStepRecord } from '@/entities/workflow';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { CodeBlock } from '@/shared/ui/code-block';
+import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { undoGateRule } from '@/features/gate-rules/undo-gate-rule';
 import { errorDetail } from '@/entities/session';
 import {
@@ -68,6 +65,8 @@ import {
   type ActionRow,
   type Filter,
 } from './decision-rows';
+import { ActionItem } from './action-item';
+import { groupDecisionRows, type DecisionGroup } from './decision-groups';
 import { GateRuleRow } from './gate-rule-row';
 import type { useInboxGateRules } from './use-inbox-gate-rules';
 import {
@@ -78,10 +77,17 @@ import {
 import {
   InboxRuleDecisions,
   InboxRuleSummary,
+  VISIBLE_INBOX_RULE_ACTIONS,
   inboxItemKey,
+  inboxRuleActions,
+  inboxRuleDecision,
   inboxRuleMeta,
+  inboxRuleNoteName,
+  launchRequest,
+  launchSentence,
   type HostedInboxItem,
   type InboxItemDecision,
+  type InboxRuleAction,
 } from '@/features/inbox-rules';
 
 import { TurnQuestionReply } from '@/features/review-decision/turn-question-reply';
@@ -104,7 +110,10 @@ type Props = ReviewDecisionProps & {
   delegationPending: Record<string, boolean>;
   parentPending: Record<string, boolean>;
   onParent: (input: DecideSessionParentInput, hostId: string) => void;
-  onApproval: (input: RespondApprovalInput, hostId: string) => void;
+  onApproval: (
+    input: RespondApprovalInput,
+    hostId: string,
+  ) => void | Promise<void>;
   onDelegation: (input: DecideDelegationInput, hostId: string) => void;
   onSession: (sessionId: string, targetId?: string) => void;
   onDiff: (review: Review) => void;
@@ -133,7 +142,10 @@ type Props = ReviewDecisionProps & {
   ruleItems: HostedInboxItem[];
   rulePending: Record<string, boolean>;
   ruleErrors: Record<string, string>;
-  onRuleDecision: (item: HostedInboxItem, decision: InboxItemDecision) => void;
+  onRuleDecision: (
+    item: HostedInboxItem,
+    decision: InboxItemDecision,
+  ) => void | Promise<void>;
   onRuleOpenChanges: (item: HostedInboxItem) => void;
   onRuleOpenPullRequest: (
     item: HostedInboxItem,
@@ -141,6 +153,11 @@ type Props = ReviewDecisionProps & {
   ) => void;
   routeOf: (session: Session) => DecisionRoute;
 };
+
+type ApprovalDecision = Pick<
+  RespondApprovalInput,
+  'decision' | 'message' | 'allowScope' | 'allowPattern'
+>;
 
 type AssistantSelection = {
   hostId: HostId;
@@ -200,102 +217,42 @@ function assistantSubject(row: ActionRow): AssistantSelection | null {
     }
   }
 }
-function FullText({ text, children }: { text: string; children: ReactNode }) {
+
+const firstLine = (text: string) =>
+  compactPreview(text.trim().split('\n', 1)[0] ?? '', 200);
+
+const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+function DetailText({ children }: { children: ReactNode }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent variant="panel" className="whitespace-pre-wrap">
-        {text}
-      </TooltipContent>
-    </Tooltip>
+    <p className="max-h-60 overflow-y-auto text-ui whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+      {children}
+    </p>
   );
 }
 
-type ActionItemProps = Omit<ComponentProps<'article'>, 'title'> & {
-  openLabel?: string;
-  title: string;
-  onOpen?: () => void;
-  location: string;
-  typeLabel?: string;
-  why?: string;
-  summary: ReactNode;
-  meta: ReactNode;
-};
-
-function ActionItem({
-  title,
-  onOpen,
-  location,
-  typeLabel,
-  why,
-  summary,
-  meta,
-  children,
-  openLabel = `Open session: ${title}`,
-  ...props
-}: ActionItemProps) {
+function DetailFacts({
+  facts,
+  directory,
+}: {
+  facts: (string | false | null | undefined)[];
+  directory?: string;
+}) {
   return (
-    <article {...props} className="@container/inbox-item">
-      <DecisionRow
-        className="@max-[520px]/inbox-item:[&>div]:flex! @max-[520px]/inbox-item:[&>div]:flex-col @max-[520px]/inbox-item:[&>div]:items-stretch! @max-[520px]/inbox-item:[&_[data-inbox-actions]]:justify-start!"
-        heading={
-          <>
-            {typeLabel && (
-              <span className="font-medium text-muted-foreground">
-                {typeLabel}
-              </span>
-            )}
-            {onOpen ? (
-              <Button
-                variant="link"
-                size="inline"
-                className="min-w-0 max-w-full justify-start text-ui text-foreground"
-                aria-label={openLabel}
-                onClick={onOpen}
-              >
-                <span className="truncate">{title}</span>
-                <ArrowUpRight className="size-3 text-muted-foreground" />
-              </Button>
-            ) : (
-              <p className="text-ui font-medium [overflow-wrap:anywhere]">
-                {title}
-              </p>
-            )}
-            {location && (
-              <span className="text-muted-foreground">{location}</span>
-            )}
-          </>
-        }
-        details={
-          <>
-            {why && (
-              <p
-                className="line-clamp-1 text-2xs font-medium text-muted-foreground"
-                title={why}
-              >
-                {why}
-              </p>
-            )}
-            {summary}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
-              {meta}
-            </div>
-          </>
-        }
-      >
-        {children}
-      </DecisionRow>
-    </article>
-  );
-}
-
-function Directory({ path }: { path: string }) {
-  return (
-    <FullText text={path}>
-      <span className="truncate" aria-label={`Working directory: ${path}`}>
-        {directoryLabel(path)}
-      </span>
-    </FullText>
+    <p className="flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground">
+      <span className="shrink-0">{facts.filter(Boolean).join(' · ')}</span>
+      {directory && (
+        <>
+          <span aria-hidden="true">·</span>
+          <MiddleTruncatedText
+            path
+            value={directory}
+            aria-label={`Working directory: ${directory}`}
+          />
+        </>
+      )}
+    </p>
   );
 }
 
@@ -463,6 +420,11 @@ export function ReviewInbox({
   } | null>(null);
   const [undoError, setUndoError] = useState('');
   const [undoPending, setUndoPending] = useState(false);
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  const [denying, setDenying] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [busyGroups, setBusyGroups] = useState<Record<string, boolean>>({});
+  const pendingRowIds = useRef(new Set<string>());
   const undoSaved = async () => {
     if (!gateFeedback?.row.changeId) return;
     setUndoPending(true);
@@ -569,6 +531,22 @@ export function ReviewInbox({
     (left, right) =>
       right.at.localeCompare(left.at) || left.id.localeCompare(right.id),
   );
+  const entries = groupDecisionRows(rows);
+  useEffect(() => {
+    pendingRowIds.current = new Set(rows.map(row => row.id));
+  });
+  const runGroup = async (
+    group: DecisionGroup,
+    decide: (row: ActionRow) => void | Promise<void>,
+  ) => {
+    setBusyGroups(previous => ({ ...previous, [group.id]: true }));
+    try {
+      for (const row of group.rows)
+        if (pendingRowIds.current.has(row.id)) await decide(row);
+    } finally {
+      setBusyGroups(previous => ({ ...previous, [group.id]: false }));
+    }
+  };
   const [assistant, setAssistant] = useState<AssistantSelection | null>(null);
   const changes = useConfigurationChanges(computers);
   const shownChanges = changes.filter(change => {
@@ -591,6 +569,1053 @@ export function ReviewInbox({
     if (hostId === 'local' && computers.length <= 1 && online) return '';
     const name = computers.find(item => item.id === hostId)?.name ?? hostId;
     return online ? name : `${name} · Offline snapshot`;
+  };
+  const time = (at: string) =>
+    filter === 'pending' ? null : <time dateTime={at}>{reviewDate(at)}</time>;
+  const rowMenu = (row: ActionRow | null, items: ReactNode[] = []) => {
+    const selection = row && assistantSubject(row);
+    const assisted =
+      !!selection &&
+      computers.some(
+        computer =>
+          computer.id === selection.hostId &&
+          computer.capabilities.includes('configuration'),
+      );
+    if (!items.length && !assisted)
+      return <span aria-hidden="true" className="size-7" />;
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton label="Inbox item actions">
+            <Ellipsis />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {items}
+          {assisted && (
+            <DropdownMenuItem onSelect={() => setAssistant(selection)}>
+              Change how this reaches me
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+  const frame = (
+    key: string,
+    content: ReactNode,
+    menu: ReactNode,
+    nested = false,
+    below: ReactNode = null,
+  ) => (
+    <div key={key} data-inbox-row="" className="min-w-0">
+      <div className="flex min-w-0 items-start">
+        <div className="min-w-0 flex-1">{content}</div>
+        <div
+          className={cn('flex shrink-0 items-center', nested ? 'h-9' : 'h-11')}
+        >
+          {menu}
+        </div>
+      </div>
+      {below}
+    </div>
+  );
+  const ruleRowError = (row: ActionRow) =>
+    row.type === 'rule'
+      ? ruleErrors[inboxItemKey(row.item)]
+      : row.type === 'approval'
+        ? operationErrors[entityKey(row.session)]
+        : undefined;
+  const renderRow = (row: ActionRow, nested = false): ReactNode => {
+    const wrap = (content: ReactNode, items?: ReactNode[]) =>
+      frame(row.id, content, rowMenu(row, items), nested);
+    if (row.type === 'gate-rule-proposal') {
+      const title =
+        sessions.find(
+          session =>
+            session.hostId === row.hostId &&
+            session.id === row.row.taskSessionId,
+        )?.title ?? row.row.workflow;
+      if (
+        gateFeedback?.hostId === row.hostId &&
+        gateFeedback.row.id === row.row.id
+      )
+        return frame(
+          row.id,
+          <ActionItem
+            aria-label="Gate rule decision"
+            title={title}
+            location={location(row.hostId)}
+            typeLabel="Gate rule proposal"
+            summary={row.row.proposal.body.rule}
+            meta={[
+              <StatusMessage
+                key="status"
+                tone={undoError ? 'error' : 'success'}
+              >
+                {undoError ||
+                  (gateFeedback.undone
+                    ? 'Gate rule change undone'
+                    : gateFeedback.row.status === 'dismissed'
+                      ? 'Gate rule dismissed'
+                      : 'Gate rule saved')}
+              </StatusMessage>,
+            ]}
+          >
+            <div data-inbox-actions>
+              {gateFeedback.row.changeId && !gateFeedback.undone && (
+                <Button
+                  variant="ghost"
+                  disabled={undoPending}
+                  onClick={() => void undoSaved()}
+                >
+                  Undo
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => setGateFeedback(null)}>
+                Close
+              </Button>
+            </div>
+          </ActionItem>,
+          rowMenu(null),
+        );
+      return wrap(
+        <GateRuleRow
+          row={row.row}
+          hostId={row.hostId}
+          title={title}
+          location={location(row.hostId)}
+          onSession={onSession}
+          onSaved={(saved, hostId) => {
+            setUndoError('');
+            setGateFeedback({ row: saved, hostId });
+          }}
+        />,
+      );
+    }
+    if (row.type === 'coordinator-wait') {
+      const { session } = row;
+      return wrap(
+        <ListRow
+          className="min-h-11"
+          title={session.title}
+          onClick={() => onSession(entityKey(session))}
+          actions={
+            <CoordinatorWait
+              session={session}
+              sessions={sessions}
+              enabled={isOperationEnabled(session)}
+              onContinue={() => onContinueCoordinator(session)}
+            />
+          }
+          actionsPlacement="visible"
+        />,
+      );
+    }
+    if (row.type === 'steering') {
+      const { session, request } = row;
+      return wrap(
+        <ActionItem
+          title={session.title}
+          location={location(session.hostId)}
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Approve feedback: ${session.title}`}
+          data-inbox-kind="decision-needed"
+          typeLabel="Feedback for a worker"
+          onOpen={() => onSession(entityKey(session))}
+          summary={firstLine(request.text)}
+          fullSummary={request.text}
+          details={<DetailText>{request.text}</DetailText>}
+          detailsLabel="Full text"
+          meta={[time(request.createdAt)]}
+        >
+          <SteeringDecisionActions
+            child={session}
+            request={request}
+            enabled={operationEnabled && isOperationEnabled(session)}
+          />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'turn-question') {
+      const { session, question } = row;
+      return wrap(
+        <ActionItem
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Question for you: ${session.title}`}
+          data-inbox-kind="question-for-you"
+          title={session.title}
+          onOpen={() => onSession(entityKey(session), question.messageId)}
+          why={
+            question.questions.some(item => item.options.length)
+              ? 'Asks you to choose an option'
+              : 'Asks for your reply'
+          }
+          location={location(session.hostId)}
+        >
+          <TurnQuestionReply
+            questions={question.questions}
+            enabled={
+              operationEnabled &&
+              isOperationEnabled(session) &&
+              !ruleItems.some(
+                item =>
+                  item.status === 'pending' &&
+                  item.action === 'hold' &&
+                  item.sessionId === session.id &&
+                  item.hostId === session.hostId,
+              )
+            }
+            onReply={(text, messageId) =>
+              onReply(session, question.runId, text, messageId)
+            }
+          />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'workflow-gate') {
+      const { run, step } = row;
+      const task = sessions.find(
+        session =>
+          session.hostId === run.hostId && session.id === run.sessionId,
+      );
+      const body =
+        run.workflow.steps.find(item => item.name === step.name)?.body.trim() ||
+        'Review this step before the workflow continues.';
+      const brief = firstLine(body);
+      return wrap(
+        <ActionItem
+          aria-label={`Workflow gate: ${step.name}`}
+          data-host-id={run.hostId}
+          data-workflow-step-id={step.id}
+          typeLabel={`Workflow decision · ${step.name}`}
+          title={task?.title ?? run.specTitle ?? run.workflow.name}
+          onOpen={
+            run.sessionId
+              ? () => onSession(hostKey(run.sessionId!, run.hostId))
+              : undefined
+          }
+          location={location(run.hostId)}
+          summary={brief}
+          fullSummary={body}
+          details={brief === body ? undefined : <DetailText>{body}</DetailText>}
+          detailsLabel="Full step"
+          meta={[time(row.at)]}
+        >
+          <WorkflowGateDecision
+            run={run}
+            step={step}
+            enabled={isOperationEnabled(run)}
+          />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'review') {
+      const { review } = row;
+      const origin = originLabel?.(review) ?? '';
+      const title =
+        sessions.find(
+          session =>
+            session.id === review.sessionId && session.hostId === review.hostId,
+        )?.title ?? review.title;
+      const awaitingGate = rows.some(
+        item =>
+          item.type === 'workflow-gate' &&
+          item.run.hostId === review.hostId &&
+          item.run.sessionId === review.sessionId,
+      );
+      const reviewError = decisionProps.decisionErrors[entityKey(review)];
+      const preview = reviewPreview(review);
+      return wrap(
+        <ActionItem
+          {...rowAnchor(review.hostId, row.id)}
+          aria-label={`Review result: ${review.title}, version ${review.version}`}
+          data-host-id={review.hostId}
+          title={
+            origin.startsWith('Automation · ')
+              ? origin.slice('Automation · '.length)
+              : title
+          }
+          typeLabel={
+            review.status === 'pending'
+              ? 'Saved result'
+              : reviewStatusLabels[review.status]
+          }
+          why={resultReason(review)}
+          data-inbox-kind="result-to-review"
+          onOpen={() =>
+            onSession(
+              hostKey(review.sessionId, review.hostId),
+              `review-${review.id}`,
+            )
+          }
+          location={location(review.hostId)}
+          summary={preview}
+          details={
+            review.decision?.feedback ? (
+              <DetailText>{review.decision.feedback}</DetailText>
+            ) : undefined
+          }
+          detailsLabel="Feedback"
+          meta={[
+            origin && <span data-origin="automation">{origin}</span>,
+            review.diff.files.length > 0 && (
+              <Button
+                variant="link"
+                size="inline"
+                className="text-xs font-normal"
+                onClick={() => onDiff(review)}
+              >
+                Open diff
+              </Button>
+            ),
+            `Version ${review.version}`,
+            review.diff.status === 'unavailable' && 'Diff unavailable',
+            time(review.createdAt),
+          ]}
+        >
+          {awaitingGate ? (
+            <StatusMessage className="col-span-full">
+              Decide the workflow step before reviewing this result.
+            </StatusMessage>
+          ) : review.status === 'pending' ? (
+            <ReviewDecision compact review={review} {...decisionProps} />
+          ) : (
+            reviewError && (
+              <StatusMessage tone="error" className="col-span-full">
+                {reviewError}
+              </StatusMessage>
+            )
+          )}
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'rule') {
+      const { item } = row;
+      const key = inboxItemKey(item);
+      const pending = item.status === 'pending';
+      const external = item.binding === 'external';
+      const launch = launchRequest(item);
+      const subjectSession = sessions.find(
+        session =>
+          session.id === item.sessionId && session.hostId === item.hostId,
+      );
+      const sessionTitle = subjectSession?.title ?? item.sessionTitle;
+      const actions = inboxRuleActions(item);
+      const overflow = actions.slice(VISIBLE_INBOX_RULE_ACTIONS);
+      const noteText = note?.id === row.id ? note.text : null;
+      const takesNote = actions.some(action => action.takesNote);
+      const enabled = isOperationEnabled(item) && !rulePending[key];
+      const body = item.presentation.text.trim();
+      const computer = location(item.hostId);
+      const openSubject =
+        item.sessionId || item.presentation.pullRequest
+          ? () =>
+              item.sessionId
+                ? onSession(hostKey(item.sessionId, item.hostId))
+                : item.presentation.pullRequest &&
+                  onRuleOpenPullRequest(item, item.presentation.pullRequest)
+          : undefined;
+      return wrap(
+        <ActionItem
+          aria-label={
+            external
+              ? `External Inbox item: ${item.subject}`
+              : item.binding === 'workflow-launch'
+                ? `Workflow launch request from ${item.sessionTitle}`
+                : `Inbox rule ${item.rule.name}: ${item.sessionTitle}`
+          }
+          id={`inbox-${item.hostId}-${item.id}`}
+          tabIndex={-1}
+          nested={nested}
+          data-host-id={item.hostId}
+          typeLabel={
+            nested
+              ? undefined
+              : !pending
+                ? inboxRuleMeta(item)
+                : external
+                  ? 'External request'
+                  : item.binding === 'workflow-launch'
+                    ? 'Workflow launch'
+                    : item.trigger === 'workflow-step'
+                      ? 'Workflow step hold'
+                      : item.action === 'hold'
+                        ? 'Held by a rule'
+                        : 'Inbox rule'
+          }
+          data-inbox-rule={item.rule?.name}
+          data-inbox-type={external ? 'external' : undefined}
+          title={
+            external
+              ? item.subject
+              : nested && launch
+                ? launch.title
+                : sessionTitle
+          }
+          openLabel={
+            item.sessionId ? `Open session: ${sessionTitle}` : undefined
+          }
+          onOpen={external || (nested && launch) ? undefined : openSubject}
+          data-inbox-kind="decision-needed"
+          location={
+            external
+              ? [!nested && item.source, computer].filter(Boolean).join(' · ')
+              : computer
+          }
+          summary={
+            launch
+              ? [!nested && launch.title !== launch.workflow && launch.title]
+                  .concat(launchSentence(launch))
+                  .filter(Boolean)
+                  .join(' · ')
+              : external
+                ? firstLine(body) || item.subject
+                : `${item.rule.name} · ${firstLine(item.presentation.command ?? item.subject)}`
+          }
+          fullSummary={launch ? undefined : (item.presentation.command ?? body)}
+          details={
+            launch ? (
+              <div className="space-y-1">
+                <DetailFacts facts={[launch.agent]} directory={launch.folder} />
+                {launch.prompt && <DetailText>{launch.prompt}</DetailText>}
+                <p className="text-xs text-muted-foreground">
+                  {item.rule?.description}
+                </p>
+              </div>
+            ) : (
+              <InboxRuleSummary
+                item={item}
+                hideSource
+                onOpenChanges={
+                  item.sessionId ? () => onRuleOpenChanges(item) : undefined
+                }
+                onOpenPullRequest={reference =>
+                  onRuleOpenPullRequest(item, reference)
+                }
+              />
+            )
+          }
+          meta={[external && !!item.sessionId && sessionTitle, time(row.at)]}
+        >
+          <InboxRuleDecisions
+            compact
+            item={item}
+            enabled={isOperationEnabled(item)}
+            deciding={!!rulePending[key]}
+            error={ruleErrors[key]}
+            note={noteText}
+            onNoteChange={text =>
+              setNote(text === null ? null : { id: row.id, text })
+            }
+            onDecide={decision => void onRuleDecision(item, decision)}
+          />
+        </ActionItem>,
+        [
+          ...overflow.map(action => (
+            <DropdownMenuItem
+              key={action.label}
+              disabled={!enabled}
+              onSelect={() =>
+                void onRuleDecision(item, inboxRuleDecision(action, noteText))
+              }
+            >
+              {action.label}
+            </DropdownMenuItem>
+          )),
+          ...(takesNote && noteText === null
+            ? [
+                <DropdownMenuItem
+                  key="note"
+                  disabled={!enabled}
+                  onSelect={() => setNote({ id: row.id, text: '' })}
+                >
+                  Add {inboxRuleNoteName(item)}
+                </DropdownMenuItem>,
+              ]
+            : []),
+        ],
+      );
+    }
+    if (row.type === 'automation' && row.kind !== 'start') {
+      const { job, at, kind } = row;
+      const key = entityKey(job);
+      const deciding = !!automationPending[key];
+      const approving = kind === 'approval';
+      const reason =
+        (approving ? job.approval?.reason : job.notice?.message) ?? '';
+      return wrap(
+        <ActionItem
+          data-inbox-kind={approving ? 'decision-needed' : 'automation-notice'}
+          aria-label={`${approving ? 'Automation approval' : 'Automation note'}: ${job.name}`}
+          data-host-id={job.hostId}
+          typeLabel={approving ? 'Automation approval' : 'Automation note'}
+          title={job.name}
+          openLabel={`Open automation: ${job.name}`}
+          onOpen={() => onAutomation(job)}
+          location={location(job.hostId)}
+          summary={firstLine(reason)}
+          fullSummary={reason}
+          meta={[time(at)]}
+        >
+          <div data-inbox-actions="" className="flex items-center gap-2">
+            {approving ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!isOperationEnabled(job) || deciding}
+                  onClick={() => onAutomationResolve(job, 'approve')}
+                >
+                  Approve
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onAutomation(job)}
+                >
+                  Review
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={!isOperationEnabled(job) || deciding}
+                onClick={() => onAutomationResolve(job, 'acknowledge-notice')}
+              >
+                Dismiss
+              </Button>
+            )}
+          </div>
+          <OperationStatus deciding={deciding} error={automationErrors[key]} />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'automation') {
+      const { job, at } = row;
+      const key = entityKey(job);
+      const deciding = !!automationPending[key];
+      return wrap(
+        <ActionItem
+          aria-label={`Automation start: ${job.name}`}
+          data-host-id={job.hostId}
+          typeLabel="Automation start"
+          title={job.name}
+          openLabel={`Open automation: ${job.name}`}
+          onOpen={() => onAutomation(job)}
+          location={location(job.hostId)}
+          summary="The check output changed since the last run."
+          meta={[time(at)]}
+        >
+          <Decisions
+            accept="Start"
+            decline="Skip"
+            enabled={isOperationEnabled(job) && !deciding}
+            onDecide={decision =>
+              onAutomationDecision(
+                job,
+                decision === 'accept' ? 'start' : 'skip',
+              )
+            }
+          />
+          <OperationStatus deciding={deciding} error={automationErrors[key]} />
+        </ActionItem>,
+      );
+    }
+    const { session } = row;
+    const operationError = operationErrors[entityKey(session)];
+    const parentTitle = session.parentId
+      ? sessions.find(
+          item =>
+            item.id === session.parentId && item.hostId === session.hostId,
+        )?.title
+      : undefined;
+    const from = parentTitle ? `for ${parentTitle}` : '';
+    if (row.type === 'plan') {
+      const { plan } = row;
+      const preview =
+        compactPreview(
+          (plan.text ?? '').replace(/^#{1,6}\s.*$/gm, '').replace(/[*_`]/g, ''),
+          180,
+        ) || 'Empty plan';
+      return wrap(
+        <ActionItem
+          data-inbox-kind="decision-needed"
+          typeLabel={plan.round > 0 ? `Plan ${plan.round + 1}` : 'Plan'}
+          why="Plan needs your approval"
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Plan: ${session.title}`}
+          data-host-id={session.hostId}
+          title={session.title}
+          onOpen={() => onSession(entityKey(session), `plan-${plan.id}`)}
+          location={location(session.hostId)}
+          summary={preview}
+          details={plan.text ? <DetailText>{plan.text}</DetailText> : undefined}
+          detailsLabel="Full plan"
+          meta={[
+            `then ${modeLabel(session.provider, plan.targetMode)}`,
+            from,
+            time(row.at),
+          ]}
+        >
+          <PlanDecision session={session} actions={stages} compact />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'question') {
+      const { record } = row;
+      return wrap(
+        <ActionItem
+          typeLabel={
+            record.question.kind === 'product'
+              ? 'Product question'
+              : 'Technical question'
+          }
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Question: ${session.title}`}
+          data-host-id={session.hostId}
+          title={session.title}
+          onOpen={() => onSession(entityKey(session), `question-${record.id}`)}
+          location={location(session.hostId)}
+          summary={record.question.question}
+          details={
+            record.question.recommendation ? (
+              <DetailText>{record.question.recommendation}</DetailText>
+            ) : undefined
+          }
+          detailsLabel="Recommendation"
+          meta={[from, time(row.at)]}
+        >
+          <QuestionAnswer
+            session={session}
+            record={record}
+            actions={stages}
+            compact
+          />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'parent') {
+      const { request } = row;
+      const deciding = !!parentPending[row.id];
+      return wrap(
+        <ActionItem
+          typeLabel="Coordinator request"
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Join coordinator: ${session.title}`}
+          data-host-id={session.hostId}
+          title={session.title}
+          onOpen={() => onSession(entityKey(session))}
+          location={location(session.hostId)}
+          summary={`${request.parentTitle} asks to coordinate this session.`}
+          meta={[time(request.requestedAt)]}
+        >
+          <Decisions
+            accept="Allow"
+            decline="Decline"
+            enabled={
+              operationEnabled && isOperationEnabled(session) && !deciding
+            }
+            onDecide={decision =>
+              onParent(
+                {
+                  sessionId: session.id,
+                  requestId: request.id,
+                  decision,
+                },
+                session.hostId,
+              )
+            }
+          />
+          <OperationStatus deciding={deciding} error={operationError} />
+        </ActionItem>,
+      );
+    }
+    if (row.type === 'approval') {
+      const { approval } = row;
+      const deciding = !!approvalPending[row.id];
+      const enabled =
+        operationEnabled && isOperationEnabled(session) && !deciding;
+      const directory = approval.directory ?? session.directory;
+      const always = approvalOffersAlways(approval);
+      const respond = (decision: ApprovalDecision) =>
+        session.runId
+          ? onApproval(
+              {
+                sessionId: session.id,
+                runId: session.runId,
+                requestId: approval.id,
+                ...decision,
+              },
+              session.hostId,
+            )
+          : undefined;
+      return wrap(
+        <ActionItem
+          data-inbox-kind="decision-needed"
+          {...rowAnchor(session.hostId, row.id)}
+          aria-label={`Operation approval: ${session.title}`}
+          typeLabel={nested ? undefined : 'Operation approval'}
+          nested={nested}
+          data-approval-id={approval.id}
+          data-host-id={session.hostId}
+          title={nested ? approval.title : session.title}
+          onOpen={
+            nested
+              ? undefined
+              : () => onSession(entityKey(session), `approval-${approval.id}`)
+          }
+          location={location(session.hostId)}
+          why={approval.automation ? 'Outside its rules' : undefined}
+          summary={approvalPreview(approval) || approval.title}
+          fullSummary={`${approval.title}\n${approval.detail}`}
+          details={
+            <div className="space-y-1.5">
+              <CodeBlock
+                code={approval.detail || approval.title}
+                variant="flat"
+                aria-label="Operation"
+                wrap
+                maxHeightClassName="max-h-40"
+              />
+              <DetailFacts
+                facts={[approvalKindLabels[approval.kind], session.provider]}
+                directory={directory}
+              />
+              {approval.automation ? (
+                <p
+                  data-automation-refusal=""
+                  className="text-xs text-muted-foreground"
+                >
+                  {automationRefusal(approval.automation)}
+                </p>
+              ) : (
+                approval.allowRuleReason && (
+                  <p className="text-xs text-muted-foreground">
+                    Always allow unavailable. {approval.allowRuleReason}
+                  </p>
+                )
+              )}
+            </div>
+          }
+          meta={[directoryLabel(directory)]}
+        >
+          <ApprovalActions
+            compact
+            approval={approval}
+            sessionId={session.id}
+            runId={session.runId ?? ''}
+            hostId={session.hostId}
+            enabled={enabled}
+            denying={denying === row.id}
+            onDenyingChange={open => setDenying(open ? row.id : null)}
+            onDecide={decision => void respond(decision)}
+          />
+          <OperationStatus deciding={deciding} error={operationError} />
+        </ActionItem>,
+        always
+          ? [
+              <DropdownMenuItem
+                key="deny"
+                disabled={!enabled}
+                onSelect={() => setDenying(row.id)}
+              >
+                Deny
+              </DropdownMenuItem>,
+            ]
+          : [],
+      );
+    }
+    const { delegation } = row;
+    const deciding = !!delegationPending[row.id];
+    const enabled =
+      operationEnabled && isOperationEnabled(session) && !deciding;
+    return wrap(
+      <ActionItem
+        {...rowAnchor(session.hostId, row.id)}
+        aria-label={`Start worker: ${delegation.title}`}
+        data-host-id={session.hostId}
+        typeLabel="Worker approval"
+        title={delegation.title}
+        openLabel={`Open session: ${session.title}`}
+        onOpen={() =>
+          onSession(entityKey(session), `delegation-${delegation.id}`)
+        }
+        location={location(session.hostId)}
+        summary={[
+          delegation.scope || firstLine(delegation.task),
+          `${modeLabel(delegation.provider, delegation.mode)} in ${directoryLabel(delegation.directory)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        details={
+          <div className="space-y-1">
+            <DetailFacts
+              facts={[
+                `From ${session.title}`,
+                delegation.provider,
+                modelLabel(delegation.model),
+              ]}
+              directory={delegation.directory}
+            />
+            <DetailText>{delegation.task}</DetailText>
+          </div>
+        }
+        detailsLabel="Task"
+      >
+        <Decisions
+          accept="Approve worker"
+          decline="Decline"
+          enabled={enabled}
+          onDecide={decision => {
+            if (session.runId)
+              onDelegation(
+                {
+                  sessionId: session.id,
+                  runId: session.runId,
+                  delegationId: delegation.id,
+                  decision,
+                },
+                session.hostId,
+              );
+          }}
+        />
+        <OperationStatus deciding={deciding} error={operationError} />
+      </ActionItem>,
+    );
+  };
+  const renderGroup = (group: DecisionGroup): ReactNode => {
+    const count = group.rows.length;
+    const busy = !!busyGroups[group.id];
+    const failed = group.rows.filter(ruleRowError).length;
+    const open =
+      openGroups[group.id] ??
+      (failed > 0 ||
+        group.rows.some(row => row.id === note?.id || row.id === denying));
+    const setOpen = (next: boolean) =>
+      setOpenGroups(previous => ({ ...previous, [group.id]: next }));
+    const members = (
+      <div
+        data-inbox-group-members=""
+        className="mb-2 ml-2 divide-y divide-border/55 border-l border-border/55 pl-1"
+      >
+        {group.rows.map(row => renderRow(row, true))}
+      </div>
+    );
+    const status = (
+      <>
+        {busy && (
+          <StatusMessage tone="loading" className="col-span-full">
+            Sending decisions…
+          </StatusMessage>
+        )}
+        {!busy && failed > 0 && (
+          <StatusMessage tone="error" className="col-span-full">
+            {failed} of {count} could not be sent and still wait below.
+          </StatusMessage>
+        )}
+      </>
+    );
+    if (group.kind === 'approval') {
+      const { session } = group.rows[0]!;
+      const enabled =
+        operationEnabled &&
+        isOperationEnabled(session) &&
+        !busy &&
+        !!session.runId;
+      const respondAll = (decision: 'accept' | 'decline') =>
+        void runGroup(group, row =>
+          row.type === 'approval' && row.session.runId
+            ? onApproval(
+                {
+                  sessionId: row.session.id,
+                  runId: row.session.runId,
+                  requestId: row.approval.id,
+                  decision,
+                },
+                row.session.hostId,
+              )
+            : undefined,
+        );
+      return frame(
+        group.id,
+        <ActionItem
+          aria-label={`${plural(count, 'operation approval')} from ${session.title}`}
+          data-inbox-group="approval"
+          data-inbox-kind="decision-needed"
+          typeLabel={`${plural(count, 'operation approval')} from`}
+          title={session.title}
+          onOpen={() => onSession(entityKey(session))}
+          location={location(session.hostId)}
+          summary={group.rows
+            .map(row => approvalPreview(row.approval) || row.approval.title)
+            .join(' · ')}
+          details
+          detailsBelow
+          detailsLabel={`Show all ${count}`}
+          detailsOpen={open}
+          onDetailsOpenChange={setOpen}
+        >
+          <div data-inbox-actions="" className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={!enabled}
+              onClick={() => respondAll('accept')}
+            >
+              Allow all once
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={!enabled}
+              onClick={() => respondAll('decline')}
+            >
+              Deny all
+            </Button>
+          </div>
+          {status}
+        </ActionItem>,
+        rowMenu(null),
+        false,
+        open && members,
+      );
+    }
+    const items = group.rows.map(row => row.item);
+    const first = items[0]!;
+    const enabled = isOperationEnabled(first) && !busy;
+    const matches = (left: InboxRuleAction, right: InboxRuleAction) =>
+      left.decision.decision === right.decision.decision &&
+      left.decision.option === right.decision.option;
+    const shared = inboxRuleActions(first).filter(action =>
+      items.every(item =>
+        inboxRuleActions(item).some(other => matches(other, action)),
+      ),
+    );
+    const launches = items.map(launchRequest);
+    const firstLaunch = launches[0];
+    const sameLaunch =
+      firstLaunch &&
+      launches.every(
+        launch =>
+          launch?.workflow === firstLaunch.workflow &&
+          launch.folder === firstLaunch.folder &&
+          launch.mode === firstLaunch.mode,
+      );
+    const offered = shared.filter(
+      action =>
+        group.kind !== 'launch' ||
+        action.decision.option !== ALLOW_WORKFLOW_LAUNCH_ALWAYS ||
+        sameLaunch,
+    );
+    const decideAll = (selected: InboxRuleAction) =>
+      void runGroup(group, row => {
+        if (row.type !== 'rule') return;
+        const action = inboxRuleActions(row.item).find(candidate =>
+          matches(candidate, selected),
+        );
+        return action
+          ? onRuleDecision(row.item, inboxRuleDecision(action, null))
+          : undefined;
+      });
+    const allLabel = (label: string) =>
+      label === 'Always allow'
+        ? label
+        : /^(Allow|Approve|Decline|Dismiss)\b/u.test(label)
+          ? label.replace(/^(\w+)/u, '$1 all')
+          : `${label} all`;
+    const session = sessions.find(
+      candidate =>
+        candidate.id === first.sessionId && candidate.hostId === first.hostId,
+    );
+    const source =
+      first.binding === 'external'
+        ? first.source
+        : (session?.title ?? first.sessionTitle);
+    const noun =
+      group.kind === 'launch'
+        ? 'workflow launch'
+        : group.kind === 'external'
+          ? 'external request'
+          : 'held operation';
+    const heading =
+      group.kind === 'launch'
+        ? `${count} workflow launches`
+        : plural(count, noun);
+    const workflows = [
+      ...new Set(launches.map(launch => launch?.workflow).filter(Boolean)),
+    ];
+    const folders = [
+      ...new Set(launches.map(launch => launch?.folderName).filter(Boolean)),
+    ];
+    const modes = [
+      ...new Set(launches.map(launch => launch?.mode).filter(Boolean)),
+    ];
+    return frame(
+      group.id,
+      <ActionItem
+        aria-label={`${heading} from ${source}`}
+        data-inbox-group={group.kind}
+        data-inbox-kind="decision-needed"
+        data-host-id={first.hostId}
+        typeLabel={`${heading} from`}
+        title={source}
+        onOpen={
+          first.binding !== 'external' && first.sessionId
+            ? () => onSession(hostKey(first.sessionId!, first.hostId))
+            : undefined
+        }
+        location={location(first.hostId)}
+        summary={
+          group.kind === 'launch' && workflows.length
+            ? `${workflows.join(', ')} in ${folders.join(', ')} · ${modes.join(', ')}`
+            : group.kind === 'external'
+              ? items.map(item => firstLine(item.presentation.text)).join(' · ')
+              : items
+                  .map(item =>
+                    firstLine(item.presentation.command ?? item.subject),
+                  )
+                  .join(' · ')
+        }
+        details
+        detailsBelow
+        detailsLabel={`Show all ${count}`}
+        detailsOpen={open}
+        onDetailsOpenChange={setOpen}
+      >
+        {offered.length > 0 && (
+          <div data-inbox-actions="" className="flex items-center gap-2">
+            {offered
+              .slice(0, VISIBLE_INBOX_RULE_ACTIONS)
+              .map((action, index) => (
+                <Button
+                  key={JSON.stringify(action.decision)}
+                  variant={index === 0 ? 'secondary' : 'ghost'}
+                  className="max-w-48"
+                  disabled={!enabled}
+                  onClick={() => decideAll(action)}
+                >
+                  <span className="truncate">{allLabel(action.label)}</span>
+                </Button>
+              ))}
+          </div>
+        )}
+        {status}
+      </ActionItem>,
+      rowMenu(
+        null,
+        offered.slice(VISIBLE_INBOX_RULE_ACTIONS).map(action => (
+          <DropdownMenuItem
+            key={JSON.stringify(action.decision)}
+            disabled={!enabled}
+            onSelect={() => decideAll(action)}
+          >
+            {allLabel(action.label)}
+          </DropdownMenuItem>
+        )),
+      ),
+      false,
+      open && members,
+    );
   };
   const inbox = (
     <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:h-full [&_[data-slot=scroll-area-viewport]]:scroll-pt-12">
@@ -684,869 +1709,9 @@ export function ReviewInbox({
         ))}
         {rows.length > 0 ? (
           <div className="divide-y divide-border/55">
-            {rows.map(row => {
-              const wrap = (content: ReactNode) => {
-                const selection = assistantSubject(row);
-                const supports = computers.some(
-                  computer =>
-                    computer.id === selection?.hostId &&
-                    computer.capabilities.includes('configuration'),
-                );
-                return (
-                  <div
-                    key={row.id}
-                    data-inbox-row=""
-                    className="flex min-w-0 items-center"
-                  >
-                    <div className="min-w-0 flex-1">{content}</div>
-                    {selection && supports && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <IconButton label="Inbox item actions">
-                            <Ellipsis />
-                          </IconButton>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onSelect={() => setAssistant(selection)}
-                          >
-                            Change how this reaches me
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                );
-              };
-              if (row.type === 'gate-rule-proposal') {
-                const title =
-                  sessions.find(
-                    session =>
-                      session.hostId === row.hostId &&
-                      session.id === row.row.taskSessionId,
-                  )?.title ?? row.row.workflow;
-                if (
-                  gateFeedback?.hostId === row.hostId &&
-                  gateFeedback.row.id === row.row.id
-                )
-                  return (
-                    <ActionItem
-                      key={row.id}
-                      aria-label="Gate rule decision"
-                      title={title}
-                      location={location(row.hostId)}
-                      typeLabel="Gate rule proposal"
-                      summary={
-                        <p className="text-ui">{row.row.proposal.body.rule}</p>
-                      }
-                      meta={
-                        <StatusMessage tone={undoError ? 'error' : 'success'}>
-                          {undoError ||
-                            (gateFeedback.undone
-                              ? 'Gate rule change undone'
-                              : gateFeedback.row.status === 'dismissed'
-                                ? 'Gate rule dismissed'
-                                : 'Gate rule saved')}
-                        </StatusMessage>
-                      }
-                    >
-                      <div data-inbox-actions>
-                        {gateFeedback.row.changeId && !gateFeedback.undone && (
-                          <Button
-                            variant="ghost"
-                            disabled={undoPending}
-                            onClick={() => void undoSaved()}
-                          >
-                            Undo
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          onClick={() => setGateFeedback(null)}
-                        >
-                          Close
-                        </Button>
-                      </div>
-                    </ActionItem>
-                  );
-                return wrap(
-                  <GateRuleRow
-                    key={row.id}
-                    row={row.row}
-                    hostId={row.hostId}
-                    title={title}
-                    location={location(row.hostId)}
-                    onSession={onSession}
-                    onSaved={(saved, hostId) => {
-                      setUndoError('');
-                      setGateFeedback({ row: saved, hostId });
-                    }}
-                  />,
-                );
-              }
-              if (row.type === 'coordinator-wait') {
-                const { session } = row;
-                return wrap(
-                  <ListRow
-                    key={row.id}
-                    title={session.title}
-                    onClick={() => onSession(entityKey(session))}
-                    actions={
-                      <CoordinatorWait
-                        session={session}
-                        sessions={sessions}
-                        enabled={isOperationEnabled(session)}
-                        onContinue={() => onContinueCoordinator(session)}
-                      />
-                    }
-                    actionsPlacement="visible"
-                  />,
-                );
-              }
-              if (row.type === 'steering') {
-                const { session, request } = row;
-                return (
-                  <ActionItem
-                    key={row.id}
-                    title={session.title}
-                    location={location(session.hostId)}
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Approve feedback: ${session.title}`}
-                    data-inbox-kind="decision-needed"
-                    onOpen={() => onSession(entityKey(session))}
-                    why="Send feedback to the worker's active run"
-                    summary={
-                      <NativeDisclosure title="Feedback text">
-                        <p className="whitespace-pre-wrap break-words text-ui">
-                          {request.text}
-                        </p>
-                      </NativeDisclosure>
-                    }
-                    meta={reviewDate(request.createdAt)}
-                  >
-                    <SteeringDecisionActions
-                      child={session}
-                      request={request}
-                      enabled={operationEnabled && isOperationEnabled(session)}
-                    />
-                  </ActionItem>
-                );
-              }
-              if (row.type === 'turn-question') {
-                const { session, question } = row;
-                return wrap(
-                  <ActionItem
-                    key={row.id}
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Question for you: ${session.title}`}
-                    data-inbox-kind="question-for-you"
-                    title={session.title}
-                    onOpen={() =>
-                      onSession(entityKey(session), question.messageId)
-                    }
-                    why={
-                      question.questions.some(item => item.options.length)
-                        ? 'Asks you to choose an option'
-                        : 'Asks for your reply'
-                    }
-                    location={location(session.hostId)}
-                    summary={null}
-                    meta={null}
-                  >
-                    <TurnQuestionReply
-                      questions={question.questions}
-                      enabled={
-                        operationEnabled &&
-                        isOperationEnabled(session) &&
-                        !ruleItems.some(
-                          item =>
-                            item.status === 'pending' &&
-                            item.action === 'hold' &&
-                            item.sessionId === session.id &&
-                            item.hostId === session.hostId,
-                        )
-                      }
-                      onReply={(text, messageId) =>
-                        onReply(session, question.runId, text, messageId)
-                      }
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'workflow-gate') {
-                const { run, step } = row;
-                const task = sessions.find(
-                  session =>
-                    session.hostId === run.hostId &&
-                    session.id === run.sessionId,
-                );
-                const definition = run.workflow.steps.find(
-                  item => item.name === step.name,
-                );
-                return wrap(
-                  <ActionItem
-                    key={row.id}
-                    aria-label={`Workflow gate: ${step.name}`}
-                    data-host-id={run.hostId}
-                    data-workflow-step-id={step.id}
-                    typeLabel={`Workflow decision · ${step.name}`}
-                    title={task?.title ?? run.specTitle ?? run.workflow.name}
-                    onOpen={
-                      run.sessionId
-                        ? () => onSession(hostKey(run.sessionId!, run.hostId))
-                        : undefined
-                    }
-                    location={location(run.hostId)}
-                    summary={
-                      <p className="line-clamp-3 text-ui whitespace-pre-wrap">
-                        {definition?.body.trim() ||
-                          'Review this step before the workflow continues.'}
-                      </p>
-                    }
-                    meta={<time dateTime={row.at}>{reviewDate(row.at)}</time>}
-                  >
-                    <WorkflowGateDecision
-                      run={run}
-                      step={step}
-                      enabled={isOperationEnabled(run)}
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'review') {
-                const { review } = row;
-                const origin = originLabel?.(review) ?? '';
-                const title =
-                  sessions.find(
-                    session =>
-                      session.id === review.sessionId &&
-                      session.hostId === review.hostId,
-                  )?.title ?? review.title;
-                const awaitingGate = rows.some(
-                  item =>
-                    item.type === 'workflow-gate' &&
-                    item.run.hostId === review.hostId &&
-                    item.run.sessionId === review.sessionId,
-                );
-                const reviewError =
-                  decisionProps.decisionErrors[entityKey(review)];
-                return wrap(
-                  <ActionItem
-                    key={`review/${row.id}`}
-                    {...rowAnchor(review.hostId, row.id)}
-                    aria-label={`Review result: ${review.title}, version ${review.version}`}
-                    data-host-id={review.hostId}
-                    title={
-                      origin.startsWith('Automation · ')
-                        ? origin.slice('Automation · '.length)
-                        : title
-                    }
-                    typeLabel={
-                      review.status === 'pending'
-                        ? 'Saved result'
-                        : reviewStatusLabels[review.status]
-                    }
-                    why={resultReason(review)}
-                    data-inbox-kind="result-to-review"
-                    onOpen={() =>
-                      onSession(
-                        hostKey(review.sessionId, review.hostId),
-                        `review-${review.id}`,
-                      )
-                    }
-                    location={location(review.hostId)}
-                    summary={
-                      <>
-                        <p className="line-clamp-2 text-ui text-muted-foreground [overflow-wrap:anywhere]">
-                          {reviewPreview(review)}
-                        </p>
-                        {review.decision?.feedback && (
-                          <FullText text={review.decision.feedback}>
-                            <p className="line-clamp-1 text-2xs text-muted-foreground">
-                              {compactPreview(review.decision.feedback, 200)}
-                            </p>
-                          </FullText>
-                        )}
-                      </>
-                    }
-                    meta={
-                      <>
-                        {origin && (
-                          <span
-                            data-origin="automation"
-                            className="font-medium text-foreground/80"
-                          >
-                            {origin} ·
-                          </span>
-                        )}
-                        {review.diff.files.length > 0 && (
-                          <Button
-                            variant="link"
-                            size="inline"
-                            onClick={() => onDiff(review)}
-                          >
-                            Open diff
-                          </Button>
-                        )}
-                        <span>Version {review.version}</span>
-                        {review.diff.status === 'unavailable' && (
-                          <span>· Diff unavailable</span>
-                        )}
-                        <time dateTime={review.createdAt}>
-                          {reviewDate(review.createdAt)}
-                        </time>
-                      </>
-                    }
-                  >
-                    {awaitingGate ? (
-                      <StatusMessage className="col-span-full">
-                        Decide the workflow step before reviewing this result.
-                      </StatusMessage>
-                    ) : review.status === 'pending' ? (
-                      <ReviewDecision
-                        compact
-                        review={review}
-                        {...decisionProps}
-                      />
-                    ) : (
-                      reviewError && (
-                        <StatusMessage tone="error" className="col-span-full">
-                          {reviewError}
-                        </StatusMessage>
-                      )
-                    )}
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'rule') {
-                const { item } = row;
-                const key = inboxItemKey(item);
-                const subjectSession = sessions.find(
-                  session =>
-                    session.id === item.sessionId &&
-                    session.hostId === item.hostId,
-                );
-                return wrap(
-                  <ActionItem
-                    key={`rule/${row.id}`}
-                    aria-label={
-                      item.binding === 'external'
-                        ? `External Inbox item: ${item.subject}`
-                        : item.binding === 'workflow-launch'
-                          ? `Workflow launch request from ${item.sessionTitle}`
-                          : `Inbox rule ${item.rule.name}: ${item.sessionTitle}`
-                    }
-                    id={`inbox-${item.hostId}-${item.id}`}
-                    tabIndex={-1}
-                    data-host-id={item.hostId}
-                    typeLabel={
-                      item.status !== 'pending'
-                        ? inboxRuleMeta(item)
-                        : item.binding === 'external'
-                          ? 'External request'
-                          : item.binding === 'workflow-launch'
-                            ? 'Workflow launch request'
-                            : item.trigger === 'workflow-step'
-                              ? 'Workflow step hold'
-                              : item.action === 'hold'
-                                ? 'Operation held by a rule'
-                                : 'Inbox rule'
-                    }
-                    data-inbox-rule={item.rule?.name}
-                    data-inbox-type={
-                      item.binding === 'external' ? 'external' : undefined
-                    }
-                    title={subjectSession?.title ?? item.sessionTitle}
-                    openLabel={
-                      item.sessionId
-                        ? `Open session: ${subjectSession?.title ?? item.sessionTitle}`
-                        : undefined
-                    }
-                    onOpen={
-                      item.sessionId || item.presentation.pullRequest
-                        ? () =>
-                            item.sessionId
-                              ? onSession(hostKey(item.sessionId, item.hostId))
-                              : item.presentation.pullRequest &&
-                                onRuleOpenPullRequest(
-                                  item,
-                                  item.presentation.pullRequest,
-                                )
-                        : undefined
-                    }
-                    data-inbox-kind="decision-needed"
-                    why={
-                      item.binding === 'external' ||
-                      item.binding === 'workflow-launch'
-                        ? item.subject
-                        : item.action === 'hold'
-                          ? `Waiting for approval: ${item.subject}`
-                          : item.subject
-                    }
-                    location={location(item.hostId)}
-                    summary={
-                      <InboxRuleSummary
-                        item={item}
-                        onOpenChanges={
-                          item.sessionId
-                            ? () => onRuleOpenChanges(item)
-                            : undefined
-                        }
-                        onOpenPullRequest={reference =>
-                          onRuleOpenPullRequest(item, reference)
-                        }
-                      />
-                    }
-                    meta={
-                      <>
-                        {item.status === 'pending' && (
-                          <span>{inboxRuleMeta(item)}</span>
-                        )}
-                        {item.binding === 'external' && item.sessionId && (
-                          <span>
-                            {subjectSession?.title ?? item.sessionTitle}
-                          </span>
-                        )}
-                        <time dateTime={row.at}>{reviewDate(row.at)}</time>
-                      </>
-                    }
-                  >
-                    <InboxRuleDecisions
-                      compact
-                      item={item}
-                      enabled={isOperationEnabled(item)}
-                      deciding={!!rulePending[key]}
-                      error={ruleErrors[key]}
-                      onDecide={decision => onRuleDecision(item, decision)}
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'automation' && row.kind !== 'start') {
-                const { job, at, kind } = row;
-                const key = entityKey(job);
-                const deciding = !!automationPending[key];
-                const approving = kind === 'approval';
-                return wrap(
-                  <ActionItem
-                    key={`automation/${row.id}`}
-                    data-inbox-kind={
-                      approving ? 'decision-needed' : 'automation-notice'
-                    }
-                    why={
-                      approving
-                        ? 'Needs your approval before it runs'
-                        : undefined
-                    }
-                    aria-label={`${approving ? 'Automation approval' : 'Automation note'}: ${job.name}`}
-                    data-host-id={job.hostId}
-                    title={job.name}
-                    openLabel={`Open automation: ${job.name}`}
-                    onOpen={() => onAutomation(job)}
-                    location={location(job.hostId)}
-                    summary={
-                      <p className="text-ui text-muted-foreground [overflow-wrap:anywhere]">
-                        {approving ? job.approval?.reason : job.notice?.message}
-                      </p>
-                    }
-                    meta={
-                      <>
-                        <span>
-                          {approving
-                            ? 'Automation approval'
-                            : 'Automation note'}
-                        </span>
-                        <time dateTime={at}>{reviewDate(at)}</time>
-                      </>
-                    }
-                  >
-                    <div
-                      data-inbox-actions=""
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      {approving ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={!isOperationEnabled(job) || deciding}
-                            onClick={() => onAutomationResolve(job, 'approve')}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => onAutomation(job)}
-                          >
-                            Review
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          disabled={!isOperationEnabled(job) || deciding}
-                          onClick={() =>
-                            onAutomationResolve(job, 'acknowledge-notice')
-                          }
-                        >
-                          Dismiss
-                        </Button>
-                      )}
-                    </div>
-                    <OperationStatus
-                      deciding={deciding}
-                      error={automationErrors[key]}
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'automation') {
-                const { job, at } = row;
-                const key = entityKey(job);
-                const deciding = !!automationPending[key];
-                return wrap(
-                  <ActionItem
-                    key={`automation/${row.id}`}
-                    aria-label={`Automation start: ${job.name}`}
-                    data-host-id={job.hostId}
-                    title={job.name}
-                    openLabel={`Open automation: ${job.name}`}
-                    onOpen={() => onAutomation(job)}
-                    location={location(job.hostId)}
-                    summary={
-                      <p className="text-ui text-muted-foreground">
-                        The check output changed since the last run.
-                      </p>
-                    }
-                    meta={
-                      <>
-                        <span>Automation start</span>
-                        <time dateTime={at}>{reviewDate(at)}</time>
-                      </>
-                    }
-                  >
-                    <Decisions
-                      accept="Start"
-                      decline="Skip"
-                      enabled={isOperationEnabled(job) && !deciding}
-                      onDecide={decision =>
-                        onAutomationDecision(
-                          job,
-                          decision === 'accept' ? 'start' : 'skip',
-                        )
-                      }
-                    />
-                    <OperationStatus
-                      deciding={deciding}
-                      error={automationErrors[key]}
-                    />
-                  </ActionItem>,
-                );
-              }
-              const { session } = row;
-              const operationError = operationErrors[entityKey(session)];
-              const parentTitle = session.parentId
-                ? sessions.find(
-                    item =>
-                      item.id === session.parentId &&
-                      item.hostId === session.hostId,
-                  )?.title
-                : undefined;
-              const from = parentTitle ? ` · for ${parentTitle}` : '';
-              if (row.type === 'plan') {
-                const { plan } = row;
-                return wrap(
-                  <ActionItem
-                    key={`plan/${row.id}`}
-                    data-inbox-kind="decision-needed"
-                    why="Plan needs your approval"
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Plan: ${session.title}`}
-                    data-host-id={session.hostId}
-                    title={session.title}
-                    onOpen={() =>
-                      onSession(entityKey(session), `plan-${plan.id}`)
-                    }
-                    location={location(session.hostId)}
-                    summary={
-                      <NativeDisclosure
-                        title={
-                          <span className="text-ui text-foreground">
-                            {compactPreview(
-                              (plan.text ?? '')
-                                .replace(/^#{1,6}\s.*$/gm, '')
-                                .replace(/[*_`]/g, ''),
-                              180,
-                            ) || 'Empty plan'}
-                          </span>
-                        }
-                        triggerLabel="Show the full plan"
-                        className="-ml-2"
-                      >
-                        <p className="max-h-80 overflow-y-auto pr-2 text-ui whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
-                          {plan.text}
-                        </p>
-                      </NativeDisclosure>
-                    }
-                    meta={
-                      <>
-                        <span>
-                          {plan.round > 0 ? `Plan ${plan.round + 1}` : 'Plan'} ·{' '}
-                          {session.provider} · then{' '}
-                          {modeLabel(session.provider, plan.targetMode)}
-                          {from}
-                        </span>
-                        <time dateTime={row.at}>{reviewDate(row.at)}</time>
-                      </>
-                    }
-                  >
-                    <PlanDecision session={session} actions={stages} compact />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'question') {
-                const { record } = row;
-                return wrap(
-                  <ActionItem
-                    key={`question/${row.id}`}
-                    why={
-                      record.question.options.length
-                        ? 'Asks you to choose an option'
-                        : 'Asks for your reply'
-                    }
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Question: ${session.title}`}
-                    data-host-id={session.hostId}
-                    title={session.title}
-                    onOpen={() =>
-                      onSession(entityKey(session), `question-${record.id}`)
-                    }
-                    location={location(session.hostId)}
-                    summary={
-                      <>
-                        <p className="line-clamp-2 text-ui [overflow-wrap:anywhere]">
-                          {record.question.question}
-                        </p>
-                        {record.question.recommendation && (
-                          <FullText text={record.question.recommendation}>
-                            <p className="line-clamp-1 text-2xs text-muted-foreground">
-                              Recommendation:{' '}
-                              {compactPreview(
-                                record.question.recommendation,
-                                200,
-                              )}
-                            </p>
-                          </FullText>
-                        )}
-                      </>
-                    }
-                    meta={
-                      <>
-                        <span>
-                          {record.question.kind === 'product'
-                            ? 'Product question'
-                            : 'Technical question'}{' '}
-                          · {session.provider}
-                          {from}
-                        </span>
-                        <time dateTime={row.at}>{reviewDate(row.at)}</time>
-                      </>
-                    }
-                  >
-                    <QuestionAnswer
-                      session={session}
-                      record={record}
-                      actions={stages}
-                      compact
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'parent') {
-                const { request } = row;
-                const deciding = !!parentPending[row.id];
-                return wrap(
-                  <ActionItem
-                    key={`parent/${row.id}`}
-                    why="Asks to join a coordinator"
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Join coordinator: ${session.title}`}
-                    data-host-id={session.hostId}
-                    title={session.title}
-                    onOpen={() => onSession(entityKey(session))}
-                    location={location(session.hostId)}
-                    summary={
-                      <p className="line-clamp-2 text-ui [overflow-wrap:anywhere]">
-                        {request.parentTitle} asks to coordinate this session.
-                      </p>
-                    }
-                    meta={
-                      <>
-                        <span>Coordinator request</span>
-                        <time dateTime={request.requestedAt}>
-                          {reviewDate(request.requestedAt)}
-                        </time>
-                      </>
-                    }
-                  >
-                    <Decisions
-                      accept="Allow"
-                      decline="Decline"
-                      enabled={
-                        operationEnabled &&
-                        isOperationEnabled(session) &&
-                        !deciding
-                      }
-                      onDecide={decision =>
-                        onParent(
-                          {
-                            sessionId: session.id,
-                            requestId: request.id,
-                            decision,
-                          },
-                          session.hostId,
-                        )
-                      }
-                    />
-                    <OperationStatus
-                      deciding={deciding}
-                      error={operationError}
-                    />
-                  </ActionItem>,
-                );
-              }
-              if (row.type === 'approval') {
-                const { approval } = row;
-                const deciding = !!approvalPending[row.id];
-                const enabled =
-                  operationEnabled && isOperationEnabled(session) && !deciding;
-                return wrap(
-                  <ActionItem
-                    key={`approval/${row.id}`}
-                    data-inbox-kind="decision-needed"
-                    why={
-                      approval.automation
-                        ? automationRefusal(approval.automation)
-                        : approval.kind === 'command'
-                          ? `Wants to run ${compactPreview(approval.detail, 100).split(/\s+/, 2).join(' ')}`
-                          : `Requests approval: ${approval.title}`
-                    }
-                    {...rowAnchor(session.hostId, row.id)}
-                    aria-label={`Operation approval: ${session.title}`}
-                    typeLabel="Operation approval"
-                    data-approval-id={approval.id}
-                    data-host-id={session.hostId}
-                    title={session.title}
-                    onOpen={() =>
-                      onSession(entityKey(session), `approval-${approval.id}`)
-                    }
-                    location={location(session.hostId)}
-                    summary={
-                      <FullText text={`${approval.title}\n${approval.detail}`}>
-                        <p className="line-clamp-2 text-ui [overflow-wrap:anywhere]">
-                          {approvalPreview(approval) || approval.title}
-                        </p>
-                      </FullText>
-                    }
-                    meta={
-                      <>
-                        <span className="shrink-0">
-                          {approvalKindLabels[approval.kind]} ·{' '}
-                          {session.provider}
-                        </span>
-                        <span>·</span>
-                        <Directory
-                          path={approval.directory ?? session.directory}
-                        />
-                      </>
-                    }
-                  >
-                    <ApprovalActions
-                      compact
-                      approval={approval}
-                      sessionId={session.id}
-                      runId={session.runId ?? ''}
-                      hostId={session.hostId}
-                      enabled={enabled}
-                      onDecide={decision => {
-                        if (session.runId)
-                          onApproval(
-                            {
-                              sessionId: session.id,
-                              runId: session.runId,
-                              requestId: approval.id,
-                              ...decision,
-                            },
-                            session.hostId,
-                          );
-                      }}
-                    />
-                    <OperationStatus
-                      deciding={deciding}
-                      error={operationError}
-                    />
-                  </ActionItem>,
-                );
-              }
-              const { delegation } = row;
-              const deciding = !!delegationPending[row.id];
-              const enabled =
-                operationEnabled && isOperationEnabled(session) && !deciding;
-              return wrap(
-                <ActionItem
-                  key={`delegation/${row.id}`}
-                  why={`Wants to start a worker: ${delegation.title}`}
-                  {...rowAnchor(session.hostId, row.id)}
-                  aria-label={`Start worker: ${delegation.title}`}
-                  data-host-id={session.hostId}
-                  typeLabel="Worker approval"
-                  title={delegation.title}
-                  openLabel={`Open session: ${session.title}`}
-                  onOpen={() =>
-                    onSession(entityKey(session), `delegation-${delegation.id}`)
-                  }
-                  location={location(session.hostId)}
-                  summary={
-                    <NativeDisclosure title={delegation.scope || 'Worker task'}>
-                      <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
-                        {delegation.task}
-                      </p>
-                    </NativeDisclosure>
-                  }
-                  meta={
-                    <>
-                      <span>
-                        Worker · {delegation.provider} ·{' '}
-                        {modelLabel(delegation.model)} ·{' '}
-                        {modeLabel(delegation.provider, delegation.mode)}
-                      </span>
-                      <Directory path={delegation.directory} />
-                    </>
-                  }
-                >
-                  <Decisions
-                    accept="Approve worker"
-                    decline="Decline"
-                    enabled={enabled}
-                    onDecide={decision => {
-                      if (session.runId)
-                        onDelegation(
-                          {
-                            sessionId: session.id,
-                            runId: session.runId,
-                            delegationId: delegation.id,
-                            decision,
-                          },
-                          session.hostId,
-                        );
-                    }}
-                  />
-                  <OperationStatus deciding={deciding} error={operationError} />
-                </ActionItem>,
-              );
-            })}
+            {entries.map(entry =>
+              entry.type === 'group' ? renderGroup(entry) : renderRow(entry),
+            )}
           </div>
         ) : (
           !shownChanges.length &&
@@ -1554,7 +1719,7 @@ export function ReviewInbox({
           !error && (
             <EmptyState
               icon={Inbox}
-              className="flex-1 group-has-[[data-autonomy-history]]/inbox:hidden group-has-[[data-lesson-key]]/inbox:hidden"
+              className="flex-1 group-has-[[data-autonomy-history]]/inbox:hidden group-has-[[data-autonomy-undelivered]]/inbox:hidden group-has-[[data-lesson-key]]/inbox:hidden"
               title={
                 filter === 'history'
                   ? 'No past decisions'

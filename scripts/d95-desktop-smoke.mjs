@@ -152,6 +152,13 @@ try {
   });
   await page.getByRole('button', { name: 'Inbox', exact: true }).click();
   const inbox = page.getByRole('region', { name: 'Inbox', exact: true });
+  const group = inbox.getByRole('article', {
+    name: '4 workflow launches from Release wave',
+    exact: true,
+  });
+  await group.getByRole('button', { name: 'Allow all once', exact: true }).waitFor();
+  assert.equal(await group.getByRole('button', { name: 'Always allow', exact: true }).count(), 0);
+  await group.getByRole('button', { name: 'Show all 4', exact: true }).click();
   const requests = inbox.getByRole('article', {
     name: 'Workflow launch request from Release wave',
   });

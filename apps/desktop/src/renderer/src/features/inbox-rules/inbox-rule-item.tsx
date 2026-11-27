@@ -4,25 +4,35 @@ import {
   inboxRuleLimits,
   type PullRequestReference,
 } from '@nesvo/contracts';
+import { X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { cn } from '@/shared/lib/cn';
 import { StatusMessage } from '@/shared/ui/status-message';
+import {
+  VISIBLE_INBOX_RULE_ACTIONS,
+  inboxRuleActions,
+  inboxRuleDecision,
+  inboxRuleNoteName,
+} from './inbox-rule-actions';
 import type { HostedInboxItem, InboxItemDecision } from './use-inbox-items';
 
 type SummaryProps = {
   item: HostedInboxItem;
+  hideSource?: boolean;
   onOpenChanges?: () => void;
   onOpenPullRequest?: (reference: PullRequestReference) => void;
 };
 
 export function InboxRuleSummary({
   item,
+  hideSource = false,
   onOpenChanges,
   onOpenPullRequest,
 }: SummaryProps) {
@@ -31,9 +41,11 @@ export function InboxRuleSummary({
   if (item.binding === 'external')
     return (
       <div className="min-w-0 space-y-2">
-        <Badge appearance="outline" className="max-w-full">
-          <span className="truncate">{item.source}</span>
-        </Badge>
+        {!hideSource && (
+          <Badge appearance="outline" className="max-w-full">
+            <span className="truncate">{item.source}</span>
+          </Badge>
+        )}
         <div className="max-h-48 space-y-1.5 overflow-y-auto text-ui [overflow-wrap:anywhere] [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_pre]:whitespace-pre-wrap">
           <ReactMarkdown
             skipHtml
@@ -156,6 +168,8 @@ type DecisionsProps = {
   error?: string;
   compact?: boolean;
   via?: InboxItemDecision['via'];
+  note?: string | null;
+  onNoteChange?: (note: string | null) => void;
   onDecide: (decision: InboxItemDecision) => void;
 };
 
@@ -166,29 +180,49 @@ export function InboxRuleDecisions({
   error,
   compact = false,
   via = 'desktop',
+  note: revealedNote,
+  onNoteChange,
   onDecide,
 }: DecisionsProps) {
-  const [note, setNote] = useState('');
+  const [ownNote, setOwnNote] = useState('');
   if (item.status !== 'pending') return null;
   const external = item.binding === 'external';
-  const launch =
-    item.binding === 'workflow-launch' &&
-    item.options.includes(ALLOW_WORKFLOW_LAUNCH_ALWAYS);
   const disabled = !enabled || deciding;
-  const withNote = note.trim() ? { note: note.trim() } : {};
-  const commentField = external && (
-    <Textarea
-      aria-label="Operator comment"
-      placeholder="Optional comment"
-      resize="none"
-      rows={2}
-      className="min-h-0 w-full"
-      maxLength={inboxRuleLimits.note}
-      value={note}
-      disabled={disabled}
-      onChange={event => setNote(event.target.value)}
-    />
-  );
+  const actions = inboxRuleActions(item);
+  const takesNote = actions.some(action => action.takesNote);
+  const note = compact ? (revealedNote ?? null) : takesNote ? ownNote : null;
+  const changeNote = (value: string) =>
+    compact ? onNoteChange?.(value) : setOwnNote(value);
+  const noteName = inboxRuleNoteName(item);
+  const noteField =
+    note === null ? null : external ? (
+      <Textarea
+        aria-label="Operator comment"
+        placeholder="Optional comment"
+        resize="none"
+        rows={2}
+        className="min-h-0 w-full"
+        maxLength={inboxRuleLimits.note}
+        value={note}
+        disabled={disabled}
+        autoFocus={compact}
+        onChange={event => changeNote(event.target.value)}
+      />
+    ) : (
+      <Input
+        aria-label={`Note for ${item.rule?.name}`}
+        placeholder="Optional note"
+        className={compact ? 'w-full' : 'w-32 shrink-0'}
+        maxLength={inboxRuleLimits.note}
+        value={note}
+        disabled={disabled}
+        autoFocus={compact}
+        onChange={event => changeNote(event.target.value)}
+      />
+    );
+  const shown = compact
+    ? actions.slice(0, VISIBLE_INBOX_RULE_ACTIONS)
+    : actions;
   return (
     <div
       className={cn(
@@ -202,93 +236,52 @@ export function InboxRuleDecisions({
         data-inbox-actions={compact ? '' : undefined}
         className={cn(
           'flex items-center justify-end gap-2',
-          (item.action !== 'hold' || !compact || launch) && 'flex-wrap',
+          !compact && 'flex-wrap',
         )}
       >
-        {item.action === 'hold' && (
-          <Input
-            aria-label={`Note for ${item.rule?.name}`}
-            placeholder="Optional note"
-            className="w-32 shrink-0"
-            maxLength={inboxRuleLimits.note}
-            value={note}
-            disabled={disabled}
-            onChange={event => setNote(event.target.value)}
-          />
-        )}
-        {!compact && commentField}
-        {item.action === 'hold' && (
-          <>
-            <Button
-              variant="secondary"
-              disabled={disabled}
-              onClick={() =>
-                onDecide({ decision: 'approve', via, ...withNote })
-              }
-            >
-              {launch ? 'Allow once' : 'Approve'}
-            </Button>
-            {launch && (
-              <Button
-                variant="outline"
-                disabled={disabled}
-                onClick={() =>
-                  onDecide({
-                    decision: 'approve',
-                    option: ALLOW_WORKFLOW_LAUNCH_ALWAYS,
-                    via,
-                    ...withNote,
-                  })
-                }
-              >
-                Always allow
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              disabled={disabled}
-              onClick={() =>
-                onDecide({ decision: 'decline', via, ...withNote })
-              }
-            >
-              Decline
-            </Button>
-          </>
-        )}
-        {item.action === 'ask' &&
-          item.options.map(option => (
-            <Button
-              key={option}
-              variant="secondary"
-              className="h-auto min-h-7 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]"
-              disabled={disabled}
-              onClick={() =>
-                onDecide({
-                  decision: 'answer',
-                  option,
-                  via,
-                  ...(external ? withNote : {}),
-                })
-              }
-            >
-              {external && /^(approve|reject)$/u.test(option)
-                ? option[0]!.toUpperCase() + option.slice(1)
-                : option}
-            </Button>
-          ))}
-        {item.action !== 'hold' && !external && (
+        {!compact && noteField}
+        {shown.map((action, index) => (
           <Button
-            variant="ghost"
+            key={action.label}
+            variant={
+              compact
+                ? index === 0
+                  ? 'secondary'
+                  : 'ghost'
+                : action.decision.decision === 'decline' ||
+                    action.decision.decision === 'dismiss'
+                  ? 'ghost'
+                  : action.decision.option === ALLOW_WORKFLOW_LAUNCH_ALWAYS
+                    ? 'outline'
+                    : 'secondary'
+            }
+            className={
+              item.action === 'ask' && !compact
+                ? 'h-auto min-h-7 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]'
+                : compact
+                  ? 'max-w-48'
+                  : undefined
+            }
             disabled={disabled}
-            onClick={() => onDecide({ decision: 'dismiss', via })}
+            onClick={() => onDecide(inboxRuleDecision(action, note, via))}
           >
-            Dismiss
+            {compact ? (
+              <span className="truncate">{action.label}</span>
+            ) : (
+              action.label
+            )}
           </Button>
-        )}
+        ))}
       </div>
-      {compact && external && (
-        <div className="col-start-2 row-start-2 w-[min(34vw,22rem)]">
-          {commentField}
+      {compact && noteField && (
+        <div className="col-span-full flex max-w-xl items-start gap-1.5 pt-1">
+          {noteField}
+          <IconButton
+            label={`Remove ${noteName}`}
+            onClick={() => onNoteChange?.(null)}
+          >
+            <X />
+          </IconButton>
         </div>
       )}
       {deciding && (
