@@ -7330,6 +7330,19 @@ async function smokeDesktop() {
     .click();
   await restartedPage.locator('[data-automation-editor]').waitFor();
   await automationShot(restartedPage, 'editor');
+  await restartedPage
+    .getByRole('button', { name: 'Agent task settings' })
+    .click();
+  await restartedPage
+    .getByLabel('Task settings (JSON)', { exact: true })
+    .fill(
+      JSON.stringify(
+        { criteria: 'The report names every failing check.' },
+        null,
+        2,
+      ),
+    );
+  await automationShot(restartedPage, 'agent-task');
   await restartedPage.keyboard.press('Escape');
   await restartedPage
     .locator('[data-automation-editor]')

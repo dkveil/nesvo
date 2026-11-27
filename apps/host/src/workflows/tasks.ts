@@ -1,13 +1,16 @@
 import {
+  resolvedWorkflowSchema,
   workflowDefinitionLimits,
   type CreateSessionInput,
   type DesktopEvent,
   type WorkflowIsolation,
   type WorkflowRun,
   type ResolvedWorkflow,
+  type ScheduledJob,
+  type ScheduledJobSessionOrigin,
   type StartWorkflowTaskInput,
 } from '@nesvo/contracts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { workflowLaunchFingerprints } from './orchestrator';
 import {
   mkdirSync,
@@ -62,15 +65,51 @@ export const IMPLEMENT_INSTRUCTION = 'Implement the task as planned.';
 const PLAN_TEXT_LIMIT = 60_000;
 const SNAPSHOT_FILE = /^([0-9a-f-]{36})\.md$/;
 
-type WorkflowAutomationContext = {
+export type WorkflowAutomationContext = {
   previousReport?: string;
   browser?: boolean;
   prompt?: string;
   promptSkill?: WorkflowRun['promptSkill'];
   profileWorkflowIdentity?: string;
+  origin?: ScheduledJobSessionOrigin;
+  promptTask?: Pick<ScheduledJob, 'prompt' | 'promptSkill' | 'agentTask' | 'timeoutMinutes'>;
   fullAccess?: (sessionId: string) => Promise<void>;
   started?: (sessionId: string, directory: string) => void;
 };
+
+function resolvePromptTask(
+  input: StartWorkflowTaskInput,
+  task: NonNullable<WorkflowAutomationContext['promptTask']>,
+  previousReport: string | undefined,
+): { loaded: LoadedSpec; workflow: ResolvedWorkflow } {
+  const name = 'automation-task';
+  const body = automationContext(task.prompt, previousReport);
+  const settings = { ...task.agentTask };
+  delete settings.session_control;
+  const definition = {
+    ...settings,
+    name: 'task',
+    type: 'agent',
+    phase: 'pre-done',
+    mode: input.mode,
+    timeout: `${task.timeoutMinutes}m`,
+    body,
+    ...(task.promptSkill ? { prompt_skill: task.promptSkill } : {}),
+  };
+  const source = {
+    scope: 'global' as const,
+    path: `builtin:${name}`,
+    contentHash: createHash('sha256').update(JSON.stringify(definition)).digest('hex'),
+  };
+  return {
+    loaded: { source, spec: { workflow: name, title: input.title, body } },
+    workflow: resolvedWorkflowSchema.parse({
+      name,
+      source,
+      steps: [{ ...definition, source }],
+    }),
+  };
+}
 
 type AuthorSessions = Pick<
   SessionService,
@@ -84,7 +123,7 @@ type AuthorSessions = Pick<
 
 type TaskSessions = Pick<
   SessionService,
-  'create' | 'onFolderReleased' | 'onRunFinished'
+  'create' | 'onFolderReleased' | 'onRunFinished' | 'setAgentStep'
 >;
 
 type TaskStore = Pick<
@@ -342,10 +381,14 @@ export class WorkflowTasks {
     try {
       projectRoot = (await resolveWriteRoots(directory, signal)).projectRoot;
       this.ensureIdle(projectRoot);
-      loaded = await loadSpec(specPath, directory, signal);
-      const catalog = await loadCatalog(directory, signal);
-      workflow = resolveWorkflow(input.workflowName, catalog);
-      launchFingerprints = workflowLaunchFingerprints(workflow, catalog);
+      if (automation?.promptTask) {
+        ({ loaded, workflow } = resolvePromptTask(input, automation.promptTask, automation.previousReport));
+      } else {
+        loaded = await loadSpec(specPath, directory, signal);
+        const catalog = await loadCatalog(directory, signal);
+        workflow = resolveWorkflow(input.workflowName, catalog);
+        launchFingerprints = workflowLaunchFingerprints(workflow, catalog);
+      }
       if (
         automation?.profileWorkflowIdentity &&
         profileWorkflowIdentity(workflow, loaded.source) !==
@@ -355,7 +398,7 @@ export class WorkflowTasks {
           'invalid-request',
           'The reviewed workflow or task spec changed.',
         );
-      if (automation?.browser) {
+      if (automation?.browser && !automation.promptTask) {
         const steps = workflow.steps.filter(step => step.needs.includes('browser'));
         if (workflow.source.scope !== 'global' || !steps.length || steps.some(step => step.source.scope !== 'global'))
           throw new WorkflowRunError(
@@ -406,17 +449,22 @@ export class WorkflowTasks {
         title,
         projectRoot,
         loaded,
-        body: automation
+        body: automation && !automation.promptTask
           ? automationContext([loaded.spec.body, automation.prompt].filter(Boolean).join('\n\n'), automation.previousReport)
           : loaded.spec.body,
         workflow,
         launchFingerprints,
-        sessionControl: !automation,
+        sessionControl: !automation || automation.promptTask?.agentTask?.session_control === true,
+        promptTask: !!automation?.promptTask,
+        browser: !!(automation?.promptTask && automation.browser),
         isolation,
         promptSkill: automation?.promptSkill,
+        automationOrigin: automation?.origin,
         granted,
       });
       if (!run.sessionId) return run;
+      if (automation?.promptTask?.agentTask?.session_control)
+        this.ports.sessions.setAgentStep(run.sessionId, { sessionControl: true });
       if (granted)
         try {
           await automation!.fullAccess!(run.sessionId);
@@ -429,7 +477,7 @@ export class WorkflowTasks {
           throw error;
         }
       automation?.started?.(run.sessionId, run.directory);
-      if (granted) this.track(this.ports.runner.advanceRun(runId));
+      if (!run.awaitingFullAccess) this.track(this.ports.runner.advanceRun(runId));
       return run;
     } catch (error) {
       if (isolation && !this.ports.store.getRun(runId))
@@ -460,8 +508,11 @@ export class WorkflowTasks {
       workflow,
       launchFingerprints,
       sessionControl,
+      promptTask,
+      browser,
       isolation,
       promptSkill,
+      automationOrigin,
       granted,
     }: {
       runId: string;
@@ -472,8 +523,11 @@ export class WorkflowTasks {
       workflow: ResolvedWorkflow;
       launchFingerprints: WorkflowRun['launchFingerprints'];
       sessionControl: boolean;
+      promptTask: boolean;
+      browser: boolean;
       isolation: WorkflowIsolation | null;
       promptSkill?: WorkflowRun['promptSkill'];
+      automationOrigin?: ScheduledJobSessionOrigin;
       granted?: boolean;
     },
   ): WorkflowRun {
@@ -489,6 +543,7 @@ export class WorkflowTasks {
       workflow,
       ...(launchFingerprints ? { launchFingerprints } : {}),
       ...(sessionControl ? { sessionControl: true as const } : {}),
+      ...(promptTask ? { manual: true as const, promptTask: true as const } : {}),
       specPath: loaded.source.path,
       specHash: loaded.source.contentHash,
       specTitle: title,
@@ -504,7 +559,7 @@ export class WorkflowTasks {
         ? { awaitingFullAccess: true as const }
         : {}),
       ...(workflow.lanes && input.forceFullLane ? { forceFullLane: true } : {}),
-      phase: null,
+      phase: promptTask ? 'pre-done' : null,
       currentStepIndex: null,
       attention: null,
       createdAt: now,
@@ -520,12 +575,13 @@ export class WorkflowTasks {
       model: input.model,
       mode: input.mode === 'full-access' ? 'read-only' : input.mode,
       directory: runDirectory,
+      ...(browser ? { browser: true } : {}),
       ...(input.effort ? { effort: input.effort } : {}),
     };
     let sessionId: string;
     try {
       sessionId = this.ports.sessions.create(sessionInput, {
-        origin: { kind: 'workflow', runId },
+        origin: { kind: 'workflow', runId, automation: automationOrigin },
       }).id;
     } catch (error) {
       this.replace(run, {
@@ -543,8 +599,6 @@ export class WorkflowTasks {
 
     this.ports.store.prune(projectRoot);
     this.ports.snapshots.prune(id => Boolean(this.ports.store.getRun(id)));
-    if (!linked.awaitingFullAccess && !granted)
-      this.track(this.ports.runner.advanceRun(runId));
     return linked;
   }
 

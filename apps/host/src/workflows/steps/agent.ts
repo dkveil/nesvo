@@ -49,6 +49,7 @@ import {
   verifierExecution,
 } from './acceptance';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
+import { activeAgentChild, reportAgentChildren } from './agent-task';
 import { maskProbeText } from './sensitive-patterns';
 
 export const VERDICT_ROLE =
@@ -75,6 +76,7 @@ export type AgentStepSessions = Pick<
   | 'stopActive'
   | 'latestReview'
   | 'turnReply'
+  | 'slashSkill'
 >;
 
 export type AgentStepPorts = {
@@ -92,6 +94,8 @@ export type AgentStepPorts = {
     signal: AbortSignal,
   ) => Promise<string | null>;
   fullAccess?: StepFullAccess;
+  sessionControl?: () => boolean;
+  children?: (sessionId: string) => Session[];
   precedents?: (run: WorkflowRun) => RuleDelivery;
   lessons?: (
     run: WorkflowRun, step: string, paths: readonly string[], budget: number,
@@ -543,7 +547,7 @@ export const createAgentExecutor =
     const { run, step, definition, signal } = execution;
     const startedAt = step.startedAt ?? execution.now().toISOString();
     const author =
-      run.sessionId && !run.manual
+      run.sessionId && (!run.manual || run.promptTask)
         ? ports.sessions.snapshot(run.sessionId)
         : undefined;
     const needsBrowser = definition.needs.includes('browser');
@@ -577,6 +581,7 @@ export const createAgentExecutor =
     const readOnlyTurn = !turnMode || turnMode === 'read-only';
     const useSchema = readOnlyTurn && !definition.outputs;
     const attemptLog: StepAttempt[] = [];
+    let children: Session[] = [];
     let lastReply = '';
     const usages: TurnUsage[] = [];
     let skillNote: string | null = null;
@@ -611,6 +616,7 @@ export const createAgentExecutor =
             ...declared,
           },
           ...(attemptLog.length ? { attempts: attemptLog } : {}),
+          ...(children.length ? { items: reportAgentChildren(children, 0) } : {}),
           startedAt,
           finishedAt,
           durationMs: Math.max(
@@ -625,6 +631,9 @@ export const createAgentExecutor =
     const interrupted: StepOutcome = { kind: 'interrupted' };
 
     if (modeRefusal) return result('blocked', modeRefusal);
+    const waitForChildren = !!run.promptTask && !!run.sessionControl && !readOnlyTurn;
+    if (waitForChildren && !ports.sessionControl?.())
+      return result('blocked', 'Turn on Session control on this computer to run this task.');
     if (turnMode === 'full-access') {
       const target = inAuthor ? author.id : null;
       if (!ports.fullAccess?.enabled())
@@ -693,6 +702,17 @@ export const createAgentExecutor =
       skill = resolved;
     }
 
+    let body = definition.body;
+    if (run.promptTask && author && !skill) {
+      const slash = await ports.sessions.slashSkill(author.id, body, signal);
+      if (signal.aborted) return interrupted;
+      if (slash && 'refusal' in slash) return result('blocked', slash.refusal);
+      if (slash) {
+        skill = { skillId: slash.skillId, skillHash: slash.skillHash };
+        body = slash.text;
+      }
+    }
+
     const commands = definition.commands
       ? commandRules(definition.commands, step.name)
       : null;
@@ -717,7 +737,9 @@ export const createAgentExecutor =
     if (signal.aborted) return interrupted;
     if ('reason' in offered) return result('blocked', offered.reason);
     skillNote = offered.note;
-    const spec = await ports.spec(run, signal).catch(() => null);
+    const spec = run.promptTask
+      ? null
+      : await ports.spec(run, signal).catch(() => null);
     if (signal.aborted) return interrupted;
     const review = run.sessionId && !privateResponse ? ports.sessions.latestReview(run.sessionId) : undefined;
     const gateRules = gateRuleDelivery(definition, provider);
@@ -733,7 +755,7 @@ export const createAgentExecutor =
       spec: spec === null ? null : display(spec),
       review,
       hasSession: run.sessionId !== null,
-      body: display(definition.body),
+      body: display(body),
       commands: definition.commands ?? [],
       skill: definition.prompt_skill?.name ?? definition.skill,
       probeFindings: findings,
@@ -785,11 +807,14 @@ export const createAgentExecutor =
     const timeoutMs = parseDurationMs(timeout) ?? DEFAULT_TIMEOUT_MS;
     const deadline = Date.now() + timeoutMs;
     let timedOut = false;
-    const stopSession = () =>
-      ports.sessions.stopActive(
-        session.id,
-        signal.reason === 'shutdown' ? 'host-shutdown' : undefined,
-      );
+    const stopSession = () => {
+      const reason = signal.reason === 'shutdown' ? 'host-shutdown' : undefined;
+      ports.sessions.stopActive(session.id, reason);
+      if (waitForChildren && !reason) {
+        for (const child of ports.children?.(session.id) ?? [])
+          if (activeAgentChild(child)) ports.sessions.stopActive(child.id);
+      }
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       stopSession();
@@ -857,6 +882,16 @@ export const createAgentExecutor =
         const run = await finished;
         const outcome = await ports.sessions.finished(session.id, run.runId);
         if (outcome.usage) usages.push(outcome.usage);
+        if (waitForChildren) {
+          const readChildren = () => ports.children?.(session.id) ?? [];
+          children = readChildren();
+          while (!signal.aborted && !timedOut && children.some(activeAgentChild)) {
+            await waitForIdle(ports.sessions, signal, 500);
+            children = readChildren();
+          }
+          if (timedOut && children.some(activeAgentChild))
+            return { kind: 'failed', summary: `Timed out after ${timeout} while sessions started by this task were still running.` };
+        }
         lastReply = ports.sessions.turnReply(session.id, messageId) ?? '';
         const evaluation = evaluate(outcome, {
           timedOut,

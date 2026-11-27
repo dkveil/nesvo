@@ -18,6 +18,7 @@ import {
   type SessionService,
 } from '../sessions/service';
 import { WorkflowRunError } from '../workflows/runner';
+import type { WorkflowAutomationContext } from '../workflows/tasks';
 import { savedSkillInput } from '../skills/service';
 import { FolderError, resolveFolder } from '../workspace/folder';
 import {
@@ -70,15 +71,7 @@ export type ScheduledWorkflows = {
   start: (
     input: StartWorkflowTaskInput,
     signal: AbortSignal,
-    automation?: {
-      previousReport?: string;
-      browser?: boolean;
-      prompt?: string;
-      promptSkill?: ScheduledJob['promptSkill'];
-      profileWorkflowIdentity?: string;
-      fullAccess?: (sessionId: string) => Promise<void>;
-      started?: (sessionId: string, directory: string) => void;
-    },
+    automation?: WorkflowAutomationContext,
   ) => Promise<WorkflowRun>;
   getRun: (runId: string) => WorkflowRun | undefined;
   stop: (runId: string) => unknown;
@@ -258,7 +251,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
       : '';
     if (scheduledJob.pullRequestReview)
       return this.launchReviews(scheduledJob, run, progress);
-    if (scheduledJob.workflow)
+    if (scheduledJob.workflow || scheduledJob.agentTask)
       return this.launchWorkflow(
         scheduledJob,
         scheduledJob.workflow,
@@ -357,7 +350,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
 
   private async launchWorkflow(
     scheduledJob: ScheduledJob,
-    workflow: NonNullable<ScheduledJob['workflow']>,
+    workflow: ScheduledJob['workflow'],
     directory: string,
     run: ScheduledJobRun,
     progress: ScheduledJobRunProgress,
@@ -385,8 +378,9 @@ export class SessionLauncher implements ScheduledJobLauncher {
     try {
       started = await workflows.start(
         {
-          specPath: workflow.specPath,
-          workflowName: workflow.name,
+          specPath: workflow?.specPath ?? 'builtin:automation-task',
+          workflowName: workflow?.name ?? 'automation-task',
+          ...(!workflow ? { title: scheduledJob.name } : {}),
           provider: SESSION_PROVIDERS[scheduledJob.provider],
           model: scheduledJob.model,
           ...(scheduledJob.effort ? { effort: scheduledJob.effort } : {}),
@@ -401,9 +395,11 @@ export class SessionLauncher implements ScheduledJobLauncher {
         signal,
         {
           previousReport,
+          origin: { kind: 'scheduled-job', scheduledJobId: scheduledJob.id, runId: run.id },
           browser: scheduledJob.browser,
           prompt: scheduledJob.browser ? scheduledJob.prompt : undefined,
           promptSkill: scheduledJob.promptSkill,
+          ...(!workflow ? { promptTask: scheduledJob } : {}),
           profileWorkflowIdentity: workflowIdentity,
           ...(scheduledJob.mode === 'full-access'
             ? {

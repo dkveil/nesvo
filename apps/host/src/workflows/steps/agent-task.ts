@@ -44,7 +44,8 @@ export type AgentTaskPorts = {
   ) => 'sent' | 'busy';
 };
 
-const ACTIVE: readonly Session['status'][] = ['running', 'stopping'];
+export const activeAgentChild = (session: Session) =>
+  session.status === 'running' || session.status === 'stopping';
 const REPLY_EXCERPT = 800;
 const SUMMARY_LINE = 300;
 const LINE_BREAK = String.fromCharCode(10);
@@ -69,6 +70,29 @@ const childStatus = (session: Session) =>
         : session.status === 'interrupted'
           ? ('interrupted' as const)
           : ('needs-attention' as const);
+
+export function reportAgentChildren(children: readonly Session[], firstIndex: number) {
+  return children
+    .slice(0, workflowChildItemLimit - firstIndex)
+    .map((child, index): WorkflowChildItem => ({
+      index: index + firstIndex,
+      title: child.title.slice(0, 100) || 'Session',
+      sessionId: child.id,
+      state: 'finished',
+      reason: null,
+      report: {
+        status: childStatus(child),
+        summary: filterResultText(
+          lastReply(child).slice(0, REPLY_EXCERPT) ||
+            child.error ||
+            'No reply was recorded.',
+        ),
+        links: [],
+        notes: [],
+        outputs: {},
+      },
+    }));
+}
 
 export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
   return async execution => {
@@ -182,37 +206,14 @@ export function createAgentTaskExecutor(ports: AgentTaskPorts): StepExecutor {
         const active = [
           ports.session(sessionId),
           ...ports.children(sessionId),
-        ].filter(session => session && ACTIVE.includes(session.status));
+        ].filter(session => session && activeAgentChild(session));
         if (!active.length) return true;
         if (Date.now() >= deadline) return false;
         await delay(POLL_MS, undefined, { signal });
       }
     };
     const reportChildren = () => {
-      items = [
-        own,
-        ...ports
-          .children(sessionId)
-          .slice(0, workflowChildItemLimit - 1)
-          .map((child, index): WorkflowChildItem => ({
-            index: index + 1,
-            title: child.title.slice(0, 100) || 'Session',
-            sessionId: child.id,
-            state: 'finished',
-            reason: null,
-            report: {
-              status: childStatus(child),
-              summary: filterResultText(
-                lastReply(child).slice(0, REPLY_EXCERPT) ||
-                  child.error ||
-                  'No reply was recorded.',
-              ),
-              links: [],
-              notes: [],
-              outputs: {},
-            },
-          })),
-      ];
+      items = [own, ...reportAgentChildren(ports.children(sessionId), 1)];
     };
 
     const attempts = definition.attempts ?? 1;

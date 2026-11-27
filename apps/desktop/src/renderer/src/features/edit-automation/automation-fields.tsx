@@ -3,6 +3,7 @@ import { HostPicker } from '@/features/new-thread/host-picker';
 import { LocationPicker } from '@/features/new-thread/location-picker';
 import { ModelPicker } from '@/features/new-thread/model-picker';
 import { Field } from '@/shared/ui/field';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
 import { Switch } from '@/shared/ui/switch';
@@ -118,6 +119,30 @@ export function AutomationTaskFields({ editor }: SectionProps) {
             className="min-h-24"
           />
         </Field>
+      )}
+      {!values.reviewMode && !values.workflow && !values.redCi && (
+        <Disclosure
+          title="Agent task settings"
+          defaultOpen={!!values.agentTask}
+        >
+          <Field
+            id="automation-agent-task"
+            label="Task settings (JSON)"
+            hint="Supports criteria, verifier, attempts, outputs, skills, mcp, hooks and session_control."
+          >
+            <Textarea
+              size="md"
+              id="automation-agent-task"
+              value={values.agentTask}
+              maxLength={65536}
+              placeholder={
+                '{ "criteria": "The report names every failing check." }'
+              }
+              disabled={pending}
+              onChange={event => change({ agentTask: event.target.value })}
+            />
+          </Field>
+        </Disclosure>
       )}
       {supportsRituals &&
         !values.reviewMode &&

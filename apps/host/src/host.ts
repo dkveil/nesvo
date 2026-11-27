@@ -815,12 +815,16 @@ export const serveHost = ({
         route: session => inbox.current?.sessionRoute(session) ?? 'inbox',
         gate: (sessionId, runId) => inboxStore.deliveryGate(sessionId, runId),
         wakeChanged: () => emit({ type: 'coordinator-wake-changed' }),
-        workflowAuthor: session =>
-          !!session.workflowRunId &&
-          !session.workflowStepId &&
-          !session.scheduledJobId &&
-          workflowRunStore.getRun(session.workflowRunId)?.sessionControl ===
-            true,
+        workflowAuthor: session => {
+          if (!session.workflowRunId || session.workflowStepId) return false;
+          const run = workflowRunStore.getRun(session.workflowRunId);
+          return (
+            run?.sessionControl === true &&
+            (run.promptTask
+              ? run.status === 'checking'
+              : !session.scheduledJobId)
+          );
+        },
         launchWorkflow: (session, input, actionId, signal) =>
           orchestrator.request(session, input, actionId, signal),
         workflowRun: id => workflowRunStore.getRun(id),
@@ -1334,6 +1338,9 @@ export const serveHost = ({
             spec: async (run, signal) => {
               const snapshot = snapshots.read(run.id);
               if (snapshot !== null) return snapshot;
+            sessionControl: () => sessionControl.policy().enabled,
+            children: id =>
+              store.list().filter(session => session.parentId === id),
               const loaded = await loadSpec(
                 run.specPath,
                 run.directory,

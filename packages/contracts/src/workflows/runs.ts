@@ -108,6 +108,7 @@ export const workflowRunSchema = z.strictObject({
   specTitle: z.string().min(1).max(workflowDefinitionLimits.specTitle),
   sessionId: idSchema.nullable(),
   manual: z.literal(true).optional(),
+  promptTask: z.literal(true).optional(),
   promptSkill: promptSkillSchema.optional(),
   sessionControl: z.literal(true).optional(),
   launch: z.strictObject({ sessionId: idSchema }).optional(),

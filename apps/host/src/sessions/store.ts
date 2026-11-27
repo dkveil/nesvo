@@ -22,6 +22,7 @@ export type WorkflowSessionOrigin = {
   kind: 'workflow';
   runId: string;
   stepId?: string;
+  automation?: ScheduledJobSessionOrigin;
 };
 
 export type SessionOrigin =
@@ -82,8 +83,14 @@ const originLinks = (
     case 'workflow-gate-rule-proposal':
     case 'workflow':
       return {
-        scheduledJobId: null,
-        scheduledJobRunId: null,
+        scheduledJobId:
+          origin.kind === 'workflow'
+            ? (origin.automation?.scheduledJobId ?? null)
+            : null,
+        scheduledJobRunId:
+          origin.kind === 'workflow'
+            ? (origin.automation?.runId ?? null)
+            : null,
         workflowRunId: origin.runId,
         workflowStepId: origin.stepId ?? null,
         delegationEnabled: false,

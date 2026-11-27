@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { promptSkillSchema } from '../skills';
 import { stepNameSchema } from '../workflows/definitions';
+import {
+  agentTaskSettingsShape,
+  enforceAgentTaskRules,
+} from '../workflows/agent-task';
 import { claudeModelSchema } from '../sessions';
 import {
   allowPatternSchema,
@@ -212,6 +216,24 @@ const scheduledJobPendingStartSchema = z.strictObject({
   missedCount: z.number().int().min(0),
 });
 
+export const scheduledPromptTaskSchema = z
+  .strictObject({
+    skills: agentTaskSettingsShape.skills,
+    mcp: agentTaskSettingsShape.mcp,
+    hooks: agentTaskSettingsShape.hooks,
+    session_control: agentTaskSettingsShape.session_control,
+    criteria: agentTaskSettingsShape.criteria,
+    verifier: agentTaskSettingsShape.verifier,
+    attempts: agentTaskSettingsShape.attempts,
+    outputs: agentTaskSettingsShape.outputs,
+  })
+  .superRefine((value, context) =>
+    enforceAgentTaskRules(
+      { ...value, runs_in: 'new', mode: 'read-only' },
+      context,
+    ),
+  );
+
 const scheduledJobDefinitionShape = {
   name: z
     .string()
@@ -225,6 +247,7 @@ const scheduledJobDefinitionShape = {
     .max(scheduledJobLimits.prompt)
     .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/),
   promptSkill: promptSkillSchema.optional(),
+  agentTask: scheduledPromptTaskSchema.optional(),
   directory: z.string().trim().max(scheduledJobLimits.directory),
   provider: scheduledJobProviderSchema,
   model: z.string().trim().min(1).max(scheduledJobLimits.model),
@@ -263,6 +286,7 @@ const scheduledJobDefinitionShape = {
 export const scheduledJobTaskSchema = z.strictObject({
   prompt: scheduledJobDefinitionShape.prompt,
   promptSkill: scheduledJobDefinitionShape.promptSkill,
+  agentTask: scheduledJobDefinitionShape.agentTask,
   provider: scheduledJobDefinitionShape.provider,
   model: scheduledJobDefinitionShape.model,
   effort: scheduledJobDefinitionShape.effort,
@@ -274,6 +298,7 @@ export const scheduledJobTaskOf = (
 ): ScheduledJobTask => ({
   prompt: definition.prompt,
   ...(definition.promptSkill ? { promptSkill: definition.promptSkill } : {}),
+  ...(definition.agentTask ? { agentTask: definition.agentTask } : {}),
   provider: definition.provider,
   model: definition.model,
   effort: definition.effort,
@@ -286,6 +311,17 @@ const enforceRitualRules = (
 ) => {
   const issue = (field: string, message: string) =>
     context.addIssue({ code: 'custom', path: [field], message });
+  if (value.agentTask) {
+    if (value.workflow || value.pullRequestReview || value.redCi)
+      issue('agentTask', 'Agent task settings require a session prompt.');
+    if (!value.directory)
+      issue('directory', 'Choose a folder for the agent task.');
+    if (value.agentTask.session_control && value.mode === 'read-only')
+      issue(
+        'agentTask',
+        'Choose a mode that allows this agent task to use Session control.',
+      );
+  }
   if (
     value.promptSkill &&
     (value.pullRequestReview || (value.workflow && !value.browser))

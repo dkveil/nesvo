@@ -38,6 +38,7 @@ type AuthorityFields = Pick<
   ScheduledJobDefinition,
   | 'prompt'
   | 'promptSkill'
+  | 'agentTask'
   | 'provider'
   | 'model'
   | 'effort'

@@ -6,6 +6,7 @@ import {
   scheduledJobDefinitionSchema,
   scheduledJobChangeTriggerSchema,
   scheduledJobLimits,
+  scheduledPromptTaskSchema,
   isProviderSessionMode,
   type PromptSkill,
   type SaveScheduledJobInput,
@@ -30,6 +31,7 @@ export type AutomationValues = {
   hostId: string;
   name: string;
   prompt: string;
+  agentTask: string;
   promptSkill?: PromptSkill;
   directory: string;
   provider: Provider;
@@ -154,6 +156,7 @@ export const newAutomationValues = (
   hostId,
   name: '',
   prompt: '',
+  agentTask: '',
   directory: '',
   provider,
   model,
@@ -187,6 +190,7 @@ export const automationValues = (job: ScheduledJob): AutomationValues => ({
   hostId: job.hostId,
   name: job.name,
   prompt: job.prompt,
+  agentTask: job.agentTask ? JSON.stringify(job.agentTask, null, 2) : '',
   promptSkill: job.promptSkill,
   directory: job.directory,
   provider: sessionProviders[job.provider],
@@ -361,9 +365,32 @@ export const toSaveInput = (
   if (!schedule) return 'Check the schedule.';
   const writes =
     values.mode !== 'read-only' && !values.reviewMode && !values.browser;
+  let agentTask: ScheduledJob['agentTask'];
+  if (
+    !values.workflow &&
+    !values.reviewMode &&
+    !values.redCi &&
+    values.agentTask.trim()
+  ) {
+    let draft: unknown;
+    try {
+      draft = JSON.parse(values.agentTask);
+    } catch {
+      return 'Enter valid JSON for the agent task.';
+    }
+    const parsed = scheduledPromptTaskSchema.safeParse(draft);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return issue
+        ? `${issue.path.join('.') || 'Agent task'}: ${issue.message}`
+        : 'Check the agent task settings.';
+    }
+    agentTask = parsed.data;
+  }
   const definition = {
     name: values.name.trim(),
     prompt: values.reviewMode ? '' : values.prompt.trim(),
+    ...(agentTask ? { agentTask } : {}),
     ...(!values.reviewMode &&
     (!values.workflow || values.browser) &&
     values.promptSkill

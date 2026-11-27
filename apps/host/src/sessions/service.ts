@@ -998,11 +998,11 @@ export class SessionService {
       turn.skillHash,
       'workflow',
     );
-    if (turn.mode) {
+    if (turn.mode || turn.readOnly) {
       const request = session.messages.find(
         message => message.id === turn.messageId,
       );
-      if (request) request.mode = turn.mode;
+      if (request) request.mode = turn.readOnly ? 'read-only' : turn.mode!;
     }
     if (turn.resultless && session.runId)
       this.resultlessRuns.add(session.runId);
@@ -4653,7 +4653,7 @@ export class SessionService {
       this.active.get(sessionId)?.session ??
       this.unsaved.get(sessionId) ??
       this.store.get(sessionId);
-    if (!session?.parentId) return;
+    if (!session || (!session.parentId && !session.workflowRunId)) return;
     session.agentStep = agentStep;
     this.publish(session);
   }
