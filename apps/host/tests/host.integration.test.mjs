@@ -41233,6 +41233,11 @@ test(
     assert.match(finished.detail, /Allow Full access mode/);
     assert.equal(finished.sessionId, null);
 
+    const routine = await save({
+      name: 'Routine automation',
+      mode: 'accept-edits',
+      workspace: 'repository',
+    });
     await host.stop();
     const database = new DatabaseSync(join(directory, 'nesvo.sqlite'));
     const options = JSON.parse(
@@ -41253,6 +41258,17 @@ test(
         'UPDATE scheduled_jobs SET ritual_options = ?, revision = revision + 1 WHERE id = ?',
       )
       .run(JSON.stringify(options), lifted.id);
+    const routineOptions = JSON.parse(
+      database
+        .prepare('SELECT ritual_options FROM scheduled_jobs WHERE id = ?')
+        .get(routine.id).ritual_options,
+    );
+    routineOptions.task.prompt = 'fixture:say revised';
+    database
+      .prepare(
+        'UPDATE scheduled_jobs SET ritual_options = ?, revision = revision + 1 WHERE id = ?',
+      )
+      .run(JSON.stringify(routineOptions), routine.id);
     database.close();
     host = open();
     const changed = await jobOf(lifted.id);
@@ -41263,6 +41279,14 @@ test(
     assert.equal(finished.reason, 'approval');
     assert.match(finished.detail, /needs your approval before it runs/);
     assert.equal(finished.sessionId, null);
+    const auto = await host.request('computer-autonomy', {
+      action: 'set-level',
+      level: 'auto',
+    });
+    assert.equal(auto.type, 'computer-autonomy', JSON.stringify(auto));
+    const heldAtAuto = await settled(await runNow(lifted.id));
+    assert.equal(heldAtAuto.reason, 'approval');
+    assert.equal(heldAtAuto.sessionId, null);
     const stale = await host.request('resolve-scheduled-job', {
       action: 'approve',
       id: lifted.id,
@@ -41280,6 +41304,28 @@ test(
     finished = await settled(await runNow(lifted.id));
     assert.equal(finished.report, '[true]');
     assert.equal(finished.approvedHash, changed.approval.hash);
+
+    const revised = await jobOf(routine.id);
+    assert.equal(revised.approval.state, 'withheld');
+    finished = await settled(await runNow(routine.id));
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    assert.equal(finished.approvedHash, revised.approval.hash);
+    assert.equal((await jobOf(routine.id)).approval.approvedBy, 'policy');
+    const automaticDefinitions = await host.request('computer-autonomy', {
+      action: 'history',
+      category: 'automation-definition',
+      limit: 10,
+    });
+    assert.equal(automaticDefinitions.result.history.length, 1);
+    assert.equal(automaticDefinitions.result.history[0].status, 'resolved');
+    assert.equal(
+      automaticDefinitions.result.history[0].key,
+      `automation-definition/${routine.id}/${finished.id}/${revised.approval.hash}`,
+    );
+    await host.request('computer-autonomy', {
+      action: 'set-level',
+      level: 'ask',
+    });
 
     const computer = (await host.request('health')).health.instanceId;
     const device = await host.request('enroll-config-device', {
@@ -42475,7 +42521,7 @@ test('D100 every wired category takes its manual path at the level that resolves
         scheduledJobId: ids.job,
         pendingApprovals: [approval],
       }),
-      { project, scheduledJobId: ids.job, sessionId: ids.child },
+      { project, automationId: ids.job, sessionId: ids.child },
       false,
     )[0];
   const routine = automationDecision();

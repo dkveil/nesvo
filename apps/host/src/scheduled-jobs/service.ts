@@ -77,6 +77,12 @@ export type AutomationAuthorityPort = {
   ) => string | null;
   epoch: () => string | null;
   decide?: AutomationDecisionResolver;
+  approveDefinition?: (
+    job: ScheduledJob,
+    runId: string,
+    hash: string,
+    approve: () => void,
+  ) => Promise<void>;
 };
 
 type SaveScheduledJobRequest = Extract<
@@ -969,31 +975,26 @@ export class ScheduledJobService {
     }
   }
 
-  private authorize(job: ScheduledJob, run: StoredRun): StoredRun {
+  private async authorize(job: ScheduledJob, run: StoredRun): Promise<StoredRun> {
     const refusal = this.authority?.modeRefusal(job);
     if (refusal) throw new ScheduledJobLaunchError('access', refusal);
     let approval = this.approvalOf(job);
     if (!approval) return run;
-    if (
-      approval.state === 'withheld' &&
-      this.decision({
-        category:
-          job.mode === 'full-access' ? 'full-access' : 'definition-approval',
-        scope: { scheduledJobId: job.id, directory: job.directory },
-        risk: job.mode === 'full-access' ? 'destructive' : 'routine',
-      }) === 'allow'
-    ) {
+    if (approval.state === 'withheld' && !this.profile?.binding(job.id)) {
       const current = this.store.get(job.id) ?? job;
-      this.approve(
-        {
-          action: 'approve',
-          id: job.id,
-          expectedRevision: current.revision,
-          hash: approval.hash,
-        },
-        'policy',
-      );
-      approval = this.approvalOf(current);
+      const { hash } = approval;
+      await this.authority?.approveDefinition?.(job, run.id, hash, () => {
+        this.approve(
+          {
+            action: 'approve',
+            id: job.id,
+            expectedRevision: current.revision,
+            hash,
+          },
+          'policy',
+        );
+      });
+      approval = this.approvalOf(job);
     }
     if (!approval || approval.state === 'withheld')
       throw new ScheduledJobLaunchError(
@@ -1029,7 +1030,9 @@ export class ScheduledJobService {
     const launching = Promise.resolve()
       .then(async () => {
         await this.turn(scheduledJob, run);
-        run = this.authorize(scheduledJob, run);
+        this.controller.signal.throwIfAborted();
+        run = await this.authorize(scheduledJob, run);
+        this.controller.signal.throwIfAborted();
         const reviewed = await this.profile?.verify(scheduledJob, this.controller.signal).catch(error => {
           throw new ScheduledJobLaunchError('catalog', error instanceof Error ? error.message : 'Review the current automation definition.');
         });

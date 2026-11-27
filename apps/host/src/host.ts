@@ -233,6 +233,7 @@ import {
 } from './autonomy';
 import { listenForAutonomy } from './autonomy/endpoint';
 import {
+  automationDefinitionDecision,
   configurationDecision,
   gateRuleDecision,
   inboxItemDecision,
@@ -1682,6 +1683,17 @@ export const serveHost = ({
             profileAutomations,
             {
               epoch: () => claudeAutonomy.epoch(),
+              approveDefinition: async (job, runId, hash, approve) => {
+                const service = autonomy.current?.service;
+                if (!service?.active()) return;
+                await service.run(
+                  automationDefinitionDecision(job, runId, hash),
+                  async () => {
+                    approve();
+                    return null;
+                  },
+                );
+              },
               modeRefusal: ({ provider, mode }) => {
                 if (mode === 'full-access' && !claudeAutonomy.epoch())
                   return `Full access is off on this computer. Turn on ${FULL_ACCESS_SETTING}, then save this automation again.`;

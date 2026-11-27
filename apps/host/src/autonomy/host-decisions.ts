@@ -5,8 +5,10 @@ import type {
   GateRuleProposal,
   InboxItem,
   Lesson,
+  ScheduledJob,
   WorktreeRecipeRun,
 } from '@nesvo/contracts';
+import { permissionProject } from '../sessions/claude-autonomy';
 import { decisionId } from './service';
 import { approvalRisk, type PendingDecision } from './session-decisions';
 
@@ -18,6 +20,36 @@ const actor = (source: ConfigurationChange['source']) =>
       : source.kind === 'system'
         ? 'the setup profile'
         : 'you';
+
+export function automationDefinitionDecision(
+  job: ScheduledJob,
+  runId: string,
+  hash: string,
+): PendingDecision {
+  const full = job.mode === 'full-access';
+  const { anyGitCommand, forcePush, pushDefaultBranch } = job.permissions;
+  const destructive = job.rules.some(
+    rule =>
+      rule.tool === 'Bash' &&
+      approvalRisk({ kind: 'command', detail: rule.pattern }, job.directory) ===
+        'destructive',
+  );
+  return {
+    category: full ? 'automation-full-access' : 'automation-definition',
+    key: `automation-definition/${job.id}/${runId}/${hash}`,
+    summary: `Approved the definition for ${job.name}`,
+    more: `Definition hash: ${hash}`,
+    subject: {
+      automationId: job.id,
+      project: job.directory ? permissionProject(job.directory) : null,
+      workflow: job.workflow?.name ?? null,
+    },
+    risk:
+      full || anyGitCommand || forcePush || pushDefaultBranch || destructive
+        ? 'escalated'
+        : 'normal',
+  };
+}
 
 export function configurationDecision(
   change: ConfigurationChange,

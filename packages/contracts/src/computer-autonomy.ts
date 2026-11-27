@@ -301,7 +301,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'auto',
     answer: 'Approve the exact definition',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'automation-outside-rules',
@@ -319,7 +319,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'full',
     answer: 'Confirm',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'step-full-access',
