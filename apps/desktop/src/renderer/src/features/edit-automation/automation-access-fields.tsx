@@ -14,6 +14,7 @@ import {
 } from '@/entities/session';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import {
@@ -91,26 +92,23 @@ export function AutomationModeField({ editor }: SectionProps) {
     <Field
       id="automation-mode"
       label={values.workflow ? 'Author permission mode' : 'Permission mode'}
+      tip={automationModeDescription(values.provider, mode)}
       hint={
-        <>
-          {automationModeDescription(values.provider, mode)}
-          {fullAccessOff && (
-            <span className="block" data-full-access="off">
-              Full access is off on this computer. Turn on {FULL_ACCESS_SETTING}
-              .{' '}
-              {openPermissions && (
-                <Button
-                  type="button"
-                  size="inline"
-                  variant="link"
-                  onClick={openPermissions}
-                >
-                  Open Permissions
-                </Button>
-              )}
-            </span>
-          )}
-        </>
+        fullAccessOff && (
+          <span className="block" data-full-access="off">
+            Full access is off on this computer. Turn on {FULL_ACCESS_SETTING}.{' '}
+            {openPermissions && (
+              <Button
+                type="button"
+                size="inline"
+                variant="link"
+                onClick={openPermissions}
+              >
+                Open Permissions
+              </Button>
+            )}
+          </span>
+        )
       }
     >
       <Select
@@ -160,7 +158,7 @@ export function AutomationWorkspaceField({ editor }: SectionProps) {
     <Field
       id="automation-workspace"
       label="Workspace"
-      hint={workspaceOptions[values.workspace].hint}
+      tip={workspaceOptions[values.workspace].hint}
     >
       <Select
         value={values.workspace}
@@ -191,14 +189,30 @@ export function AutomationRuleFields({ editor }: SectionProps) {
   const selected = scheduledJobPermissionNames.filter(
     name => values.permissions[name],
   );
+  const ruleCount = values.rules.length;
+  const rulesError = visible('rules');
   return (
-    <>
+    <Disclosure
+      title="Rules and Git"
+      meta={
+        rulesError
+          ? 'Review rules'
+          : [
+              `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`,
+              selected.map(name => pushLabels[name]).join(', '),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+      }
+      defaultOpen={ruleCount === 0}
+      contentClassName="space-y-2 pl-2"
+    >
       <AutomationRulesField
         hostId={values.hostId}
         rules={values.rules}
         disabled={pending}
         validate={editor.supportsAuthority}
-        messages={errorMessages(visible('rules'))}
+        messages={errorMessages(rulesError)}
         onChange={rules => change({ rules })}
       />
       <Field
@@ -241,7 +255,7 @@ export function AutomationRuleFields({ editor }: SectionProps) {
           }))}
         />
       </Field>
-    </>
+    </Disclosure>
   );
 }
 

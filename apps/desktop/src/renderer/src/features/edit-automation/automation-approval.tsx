@@ -61,8 +61,7 @@ export function AutomationApproval({
         className="text-xs text-muted-foreground"
         data-automation-approval="on-save"
       >
-        Saving approves this exact definition. A change made anywhere else waits
-        for your approval.
+        Saving approves this exact definition.
       </p>
     );
   if (approval?.state !== 'approved' || !approval.approvedAt) return null;

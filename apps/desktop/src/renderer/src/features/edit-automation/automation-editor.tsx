@@ -100,8 +100,10 @@ export function AutomationEditor(props: AutomationEditorProps) {
             <AutomationTaskFields editor={editor} />
             {editor.supportsRituals && !editor.values.reviewMode && (
               <EditorGroup title="Access">
-                <AutomationModeField editor={editor} />
-                <AutomationWorkspaceField editor={editor} />
+                <div className="grid grid-cols-2 items-start gap-2">
+                  <AutomationModeField editor={editor} />
+                  <AutomationWorkspaceField editor={editor} />
+                </div>
                 <AutomationRuleFields editor={editor} />
                 <AutomationApproval
                   approval={editor.job?.approval}
