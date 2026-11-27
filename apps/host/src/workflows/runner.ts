@@ -118,7 +118,7 @@ export type StepExecution = {
 export type StepEvidence = Pick<
   EvidenceStore,
   'write' | 'recordProcess' | 'clearProcess'
->;
+> & Partial<Pick<EvidenceStore, 'browserEvidence'>>;
 
 export type StepOutcome =
   | { kind: 'result' | 'repeat'; result: StepResult }

@@ -137,7 +137,13 @@ export class ScheduledJobStore {
   }
 
   configurationRevision(id: string): number {
-    return Number(this.database.prepare('SELECT revision FROM scheduled_jobs_configuration_revisions WHERE id = ?').get(id)?.revision ?? 0);
+    return Number(
+      this.database
+        .prepare(
+          'SELECT revision FROM scheduled_jobs_configuration_revisions WHERE id = ?',
+        )
+        .get(id)?.revision ?? 0,
+    );
   }
 
   transact<T>(work: () => T): T {
@@ -236,16 +242,18 @@ export class ScheduledJobStore {
         .run(approvalKey(id));
   }
 
-  earlierActiveRun(
+  earlierActiveRuns(
     scheduledJobId: string,
     runId: string,
     recordedAt: string,
-  ): boolean {
-    return !!this.database
-      .prepare(
-        "SELECT 1 FROM scheduled_job_runs WHERE scheduled_job_id = ? AND id <> ? AND status IN ('starting', 'running') AND (recorded_at < ? OR (recorded_at = ? AND rowid < (SELECT rowid FROM scheduled_job_runs WHERE id = ?))) LIMIT 1",
-      )
-      .get(scheduledJobId, runId, recordedAt, recordedAt, runId);
+  ): number {
+    return Number(
+      this.database
+        .prepare(
+          "SELECT count(*) AS total FROM scheduled_job_runs WHERE scheduled_job_id = ? AND id <> ? AND status IN ('starting', 'running') AND (recorded_at < ? OR (recorded_at = ? AND rowid < (SELECT rowid FROM scheduled_job_runs WHERE id = ?)))",
+        )
+        .get(scheduledJobId, runId, recordedAt, recordedAt, runId)?.total ?? 0,
+    );
   }
 
   activeRuns(scheduledJobId: string): number {

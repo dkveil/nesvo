@@ -804,6 +804,33 @@ export const serveHost = ({
                   );
                   return exhaustedUntil(observation, new Date());
                 },
+                browserScreenshot: session => {
+                  if (!session.workflowRunId || !session.browser) return;
+                  const run = workflowRunStore.getRun(session.workflowRunId);
+                  const link = run?.parent;
+                  if (!link?.stepId || run?.sessionId !== session.id) return;
+                  const step = workflowRunStore.getStep(link.stepId);
+                  const parent = workflowRunStore.getRun(link.runId);
+                  const definition = step && parent?.workflow.steps[step.index];
+                  if (
+                    !parent ||
+                    !step ||
+                    step.runId !== parent.id ||
+                    parent.sessionId !== session.parentId ||
+                    step.state !== 'running' ||
+                    definition?.type !== 'session' ||
+                    !definition.session?.browser
+                  )
+                    return;
+                  return image => {
+                    const current = workflowRunStore.getStep(step.id);
+                    if (
+                      current?.state === 'running' &&
+                      current.attempt === step.attempt
+                    )
+                      evidence.saveBrowserScreenshot(current, image);
+                  };
+                },
                 workflowRetryPolicy: session => {
                   if (!session.workflowRunId || !session.parentId) return null;
                   const run = workflowRunStore.getRun(session.workflowRunId);
@@ -913,13 +940,30 @@ export const serveHost = ({
       );
       recipes.current = worktreeRecipes;
       releaseChildResources = run => {
-        if (!run.parent || !run.sessionId || !run.finishedAt ||
-          !['passed', 'failed', 'rejected', 'stopped'].includes(run.status)) return;
+        if (
+          !run.parent ||
+          !run.sessionId ||
+          !run.finishedAt ||
+          !['passed', 'failed', 'rejected', 'stopped'].includes(run.status)
+        )
+          return;
         const session = store.get(run.sessionId);
-        if (session?.workflowRunId !== run.id || !session.worktree || !worktreeRecipes.read(session.id)?.resources) return;
-        void worktreeRecipes.finishing(session.id, probes.controller.signal).catch(() =>
-          inbox.current?.resourceWait(run.id + ':cleanup', run.specTitle,
-            'Workspace cleanup could not finish. Inspect the session resources.', session.id));
+        if (
+          session?.workflowRunId !== run.id ||
+          !session.worktree ||
+          !worktreeRecipes.read(session.id)?.resources
+        )
+          return;
+        void worktreeRecipes
+          .finishing(session.id, probes.controller.signal)
+          .catch(() =>
+            inbox.current?.resourceWait(
+              run.id + ':cleanup',
+              run.specTitle,
+              'Workspace cleanup could not finish. Inspect the session resources.',
+              session.id,
+            ),
+          );
       };
       let orchestrator: WorkflowOrchestrator;
       const childRuns: { current?: ChildRuns } = {};
@@ -1010,6 +1054,7 @@ export const serveHost = ({
         probes.controller.signal,
         id => store.get(id),
         (id, run) => sessions.withPullRequestCheckout(id, run),
+        branchLeases,
       );
       const inboxRules = yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -1535,7 +1580,7 @@ export const serveHost = ({
             browser: (provider, directory, signal) =>
               sessions.browserUnavailable(
                 { provider, directory, profileId: null },
-                { unattended: false },
+                { unattended: false, preflight: true },
                 signal,
               ),
             advance: (id): Promise<void> => runner.advanceRun(id),
@@ -1666,7 +1711,12 @@ export const serveHost = ({
             ruleMetrics,
             review: id => reviewStore.latest(id),
             autoDecide: async (execution, run, step) => {
-              if (workLaptopMode || run.launch || !step.reviewId || !step.reviewVersion)
+              if (
+                workLaptopMode ||
+                run.launch ||
+                !step.reviewId ||
+                !step.reviewVersion
+              )
                 return;
               const review = reviewStore.get(step.reviewId);
               if (!review) return;
@@ -1978,6 +2028,7 @@ export const serveHost = ({
                   codeReviews.startForAutomation(job, runId),
               },
               automationAccess,
+              workLaptopMode,
             ),
             emit,
             undefined,
@@ -1986,6 +2037,7 @@ export const serveHost = ({
             ),
             profileAutomations,
             {
+              workLaptopMode,
               resourceHold: async (job, workspace, signal) => {
                 const disk = await diskSpaceHold(directory, workspace);
                 if (disk || !job.browser) return disk;
@@ -1998,7 +2050,7 @@ export const serveHost = ({
                     directory: workspace || defaultFolder.get() || directory,
                     profileId: null,
                   },
-                  { unattended: !!job.workflow },
+                  { unattended: !!job.workflow, preflight: true },
                   signal,
                 );
               },
@@ -4440,7 +4492,11 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'decide-workflow-gate') {
-          if (loopback.internal(request.id) && (workLaptopMode || workflowRunStore.getRun(request.input.runId)?.launch)) {
+          if (
+            loopback.internal(request.id) &&
+            (workLaptopMode ||
+              workflowRunStore.getRun(request.input.runId)?.launch)
+          ) {
             yield* Effect.tryPromise(() =>
               send({
                 type: 'error',
@@ -5540,7 +5596,7 @@ export const serveHost = ({
               try {
                 const retention =
                   request.method === 'purge-transcripts'
-                    ? await deletions.purgeRetained()
+                    ? await deletions.purgeRetained(request.input?.groupId)
                     : request.method === 'set-transcript-retention'
                       ? deletions.setRetention(request.input)
                       : deletions.retention();

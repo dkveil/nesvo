@@ -128,7 +128,7 @@ const failurePolicy = (work: Work, fallback: string) =>
     ? work.source.on_fail
     : fallback;
 
-function childResult(
+async function childResult(
   execution: StepExecution,
   work: Work[],
   forceFailure: boolean,
@@ -150,6 +150,9 @@ function childResult(
         ...(item.sessionId ? { sessionId: item.sessionId } : {}),
       },
     );
+    if (execution.definition.session?.browser)
+      result.result.evidence =
+        (await execution.evidence.browserEvidence?.(execution.step)) ?? [];
     return { ...result, result: { ...result.result, items } };
   }
   const outputs: Record<string, string> = {

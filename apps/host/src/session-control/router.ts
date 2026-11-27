@@ -281,6 +281,7 @@ export class SessionControl {
 
   private allowedTool(session: Session, tool: SessionControlToolName): boolean {
     return (
+      tool === 'workflow_start' ||
       tool === 'session_start_workflow' ||
       !this.workflowAuthor(session) ||
       !sessionControlTools[tool].mutation ||
@@ -1455,6 +1456,8 @@ export class SessionControl {
         signal,
       );
     },
+    workflow_start: ({ coordinator, policy, input, actionId, signal }) =>
+      this.launch(coordinator, policy, input, actionId, signal),
     session_start_workflow: ({
       coordinator,
       input,

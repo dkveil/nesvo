@@ -112,7 +112,10 @@ export class WorkflowOrchestrator {
       policy: () => CoordinatorPolicy;
       workLaptopMode: boolean;
       modeRefusal: (mode: WorkflowLaunchRequest['mode']) => string | null;
-      withSlot: (session: Session, start: () => Promise<WorkflowRun>) => Promise<WorkflowRun>;
+      withSlot: (
+        session: Session,
+        start: () => Promise<WorkflowRun>,
+      ) => Promise<WorkflowRun>;
       launchPolicy: () => WorkflowLaunchPolicy;
       decide: LaunchDecisionResolver;
       admit: (itemId: string, note: string) => Promise<RuleInboxItem>;
@@ -233,9 +236,7 @@ export class WorkflowOrchestrator {
     const catalog = await loadCatalog(recorded.directory, signal);
     const workflow = this.resolve(recorded.input.workflow, catalog);
     if (fingerprint(workflow) !== recorded.fingerprint)
-      throw invalid(
-        'The workflow definition changed. Ask for a fresh launch.',
-      );
+      throw invalid('The workflow definition changed. Ask for a fresh launch.');
     const binding: Launch = recorded.mode
       ? recorded
       : { ...recorded, mode: workflow.mode ?? 'read-only' };
@@ -356,8 +357,7 @@ export class WorkflowOrchestrator {
   ): RuleInboxItem {
     const { directory, provider, model, input } = binding;
     const mode = binding.mode ?? 'read-only';
-    const own =
-      pathKey(realpathSync(session.directory)) === pathKey(directory);
+    const own = pathKey(realpathSync(session.directory)) === pathKey(directory);
     return {
       id,
       binding: 'workflow-launch',
@@ -409,7 +409,8 @@ export class WorkflowOrchestrator {
     const policy = this.requireEnabled();
     const provider = input.provider ?? session.provider;
     const model =
-      input.model ?? (provider === session.provider ? session.model : 'default');
+      input.model ??
+      (provider === session.provider ? session.model : 'default');
     if (!policy.providers.includes(provider))
       throw forbidden(
         `The coordinator policy does not allow ${provider} sessions. The owner changes it in Settings › Session control › Providers.`,
@@ -451,10 +452,19 @@ export class WorkflowOrchestrator {
       throw forbidden('The coordinator policy does not allow this provider.');
     if (policy.models.length && !policy.models.includes(binding.model))
       throw forbidden('The coordinator policy does not allow this model.');
-    if ((mode !== 'full-access' || this.ports.workLaptopMode) && !policy.childModes.includes(mode))
-      throw forbidden('The coordinator policy does not allow the ' + mode + ' mode for child sessions.');
+    if (
+      (mode !== 'full-access' || this.ports.workLaptopMode) &&
+      !policy.childModes.includes(mode)
+    )
+      throw forbidden(
+        'The coordinator policy does not allow the ' +
+          mode +
+          ' mode for child sessions.',
+      );
     if (parent?.launch && (!policy.nested || (parent.parent?.depth ?? 0) >= 1))
-      throw forbidden('The coordinator policy does not allow another nested workflow.');
+      throw forbidden(
+        'The coordinator policy does not allow another nested workflow.',
+      );
   }
 
   private requireIsolation(session: Session, binding: Launch) {
@@ -505,7 +515,11 @@ export class WorkflowOrchestrator {
     }
   }
 
-  private async task(input: LaunchInput, directory: string, signal: AbortSignal) {
+  private async task(
+    input: LaunchInput,
+    directory: string,
+    signal: AbortSignal,
+  ) {
     if (!input.spec)
       return {
         prompt: input.prompt ?? '',
@@ -617,25 +631,30 @@ export class WorkflowOrchestrator {
     let run: WorkflowRun;
     try {
       if (parent) {
-        const current = parent.sessionId && this.ports.session(parent.sessionId);
+        const current =
+          parent.sessionId && this.ports.session(parent.sessionId);
         if (!current) throw invalid('The requesting session is unavailable.');
         this.authorRun(current, parent.id);
-        run = await this.ports.withSlot(session, () => this.ports.children.withSlot(parent, id, () =>
-          this.ports.children.startPinned({
-            ...options,
-            run: parent,
-            item: { index: 0, title: task.title, prompt: task.prompt },
-            stepId: null,
-            launch: { sessionId: session.id },
-          }),
-        ));
+        run = await this.ports.withSlot(session, () =>
+          this.ports.children.withSlot(parent, id, () =>
+            this.ports.children.startPinned({
+              ...options,
+              run: parent,
+              item: { index: 0, title: task.title, prompt: task.prompt },
+              stepId: null,
+              launch: { sessionId: session.id },
+            }),
+          ),
+        );
       } else
-        run = await this.ports.withSlot(session, () => this.ports.children.startLaunched({
-          ...options,
-          launcher: session,
-          title: task.title,
-          prompt: task.prompt,
-        }));
+        run = await this.ports.withSlot(session, () =>
+          this.ports.children.startLaunched({
+            ...options,
+            launcher: session,
+            title: task.title,
+            prompt: task.prompt,
+          }),
+        );
     } catch (error) {
       if (error instanceof SessionError) throw error;
       throw invalid(

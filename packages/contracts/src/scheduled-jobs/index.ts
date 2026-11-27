@@ -353,8 +353,11 @@ const enforceRitualRules = (
   if (value.rules.length && value.mode === 'read-only')
     issue('rules', 'Rules apply to modes that can edit files or run commands.');
   if (
-    new Set(value.rules.map(rule => `${rule.tool}\u0000${rule.pattern}`))
-      .size !== value.rules.length
+    new Set(
+      value.rules.map(
+        rule => `${rule.deny === true}\u0000${rule.tool}\u0000${rule.pattern}`,
+      ),
+    ).size !== value.rules.length
   )
     issue('rules', 'Remove the repeated rule.');
   if (

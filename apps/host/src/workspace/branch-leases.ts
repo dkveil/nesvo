@@ -246,15 +246,20 @@ export class BranchLeaseStore {
   }
 
   release(target: BranchLeaseTarget, observedToken: string) {
-    const result = this.db
-      .prepare(
-        'DELETE FROM branch_leases WHERE repository=? AND branch=? AND token=?',
-      )
-      .run(target.repository, target.branch, observedToken);
-    if (!result.changes)
+    if (!this.releaseObserved(target, observedToken))
       throw new BranchLeaseError(
         'The branch lease changed. Review its current owner.',
       );
+  }
+
+  releaseObserved(target: BranchLeaseTarget, observedToken: string) {
+    return (
+      this.db
+        .prepare(
+          'DELETE FROM branch_leases WHERE repository=? AND branch=? AND token=?',
+        )
+        .run(target.repository, target.branch, observedToken).changes > 0
+    );
   }
 
   releaseOwner(owner: Pick<BranchLeaseOwner, 'kind' | 'id'>): BranchLease[] {

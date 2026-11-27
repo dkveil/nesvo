@@ -63,6 +63,13 @@ export const requestTimeoutMs = (
   method: HostRequest['method'],
   input?: unknown,
 ) => {
+  if (method === 'create-session')
+    return (
+      300_000 +
+      (createsWorktree(method, input)
+        ? WORKTREE_REQUEST_TIMEOUT_MS
+        : PROVIDER_REQUEST_TIMEOUT_MS)
+    );
   if (method === 'list-manager-import' || method === 'adopt-manager-import')
     return TRANSCRIPT_COST_REQUEST_TIMEOUT_MS;
   if (
@@ -75,8 +82,7 @@ export const requestTimeoutMs = (
     return WORKTREE_FORK_TIMEOUT_MS;
   if (
     method === 'finish-session-worktree' ||
-    method === 'remove-orphaned-session-worktree' ||
-    createsWorktree(method, input)
+    method === 'remove-orphaned-session-worktree'
   )
     return WORKTREE_REQUEST_TIMEOUT_MS;
   if (method === 'read-costs' || method === 'list-cost-budgets')

@@ -2,7 +2,7 @@ import {
   type BranchLeaseStore,
   leaseOwnerForSession,
 } from '../workspace/branch-leases';
-import { diskSpaceHold } from '../workspace/disk-preflight';
+import { waitForDiskSpace } from '../workspace/disk-preflight';
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
 import {
@@ -114,6 +114,7 @@ import {
 } from '../providers/claude';
 import {
   inspectCodex,
+  inspectCodexMcp,
   startCodex,
   codexSupportsMcpApprovals,
   type CodexEvent,
@@ -496,6 +497,13 @@ export const isCoordinatorCandidate = (session: Session): boolean =>
   !session.scheduledJobId;
 
 export type SessionServiceOptions = {
+  browserScreenshot?: (
+    session: Session,
+  ) =>
+    | ((
+        image: import('../providers/browser-screenshot').BrowserScreenshot,
+      ) => void)
+    | undefined;
   branchLeases?: BranchLeaseStore;
   workLaptopMode?: boolean;
   autoRefusal?: string | null;
@@ -2419,16 +2427,24 @@ export class SessionService {
     input: CreateSessionInput,
     signal: AbortSignal,
   ) {
-    const hold = await diskSpaceHold(this.directory, input.directory);
-    signal.throwIfAborted();
-    if (hold) {
-      this.options.reportResourceWait?.(
-        input.requestId ?? randomUUID(),
-        input.title,
-        hold,
+    const waitSeconds = Number(
+      process.env.NESVO_SESSION_DISK_WAIT_SECONDS ?? 120,
+    );
+    if (!Number.isInteger(waitSeconds) || waitSeconds < 0 || waitSeconds > 300)
+      throw new SessionError(
+        'invalid-request',
+        'Set NESVO_SESSION_DISK_WAIT_SECONDS between 0 and 300.',
       );
-      throw new SessionError('busy', hold);
-    }
+    const key = input.requestId ?? randomUUID();
+    const hold = await waitForDiskSpace(
+      this.directory,
+      input.directory,
+      Date.now() + waitSeconds * 1000,
+      signal,
+      detail => this.options.reportResourceWait?.(key, input.title, detail),
+    );
+    signal.throwIfAborted();
+    if (hold) throw new SessionError('busy', hold);
     return this.options.usageGates?.require(
       {
         id: input.requestId ?? randomUUID(),
@@ -2897,7 +2913,10 @@ export class SessionService {
 
   async browserUnavailable(
     session: Pick<Session, 'provider' | 'directory' | 'profileId'>,
-    { unattended }: { unattended: boolean },
+    {
+      unattended,
+      preflight = unattended,
+    }: { unattended: boolean; preflight?: boolean },
     signal: AbortSignal,
   ): Promise<string | null> {
     const profileDirectory = await this.options.profiles?.directory(
@@ -2911,25 +2930,49 @@ export class SessionService {
         profileEnvironment(session.provider, profileDirectory),
       );
       if (status.browser.status !== 'supported') return status.browser.reason;
-      if (!unattended) return null;
-      const servers = await inspectClaudeMcp(session.directory, this.directory, {}, signal,
-        profileEnvironment(session.provider, profileDirectory), undefined, true).catch(() => null);
+      if (!preflight) return null;
+      const servers = await inspectClaudeMcp(
+        session.directory,
+        this.directory,
+        {},
+        signal,
+        profileEnvironment(session.provider, profileDirectory),
+        undefined,
+        true,
+      ).catch(() => null);
       signal.throwIfAborted();
-      return servers?.get('claude-in-chrome')?.status === 'connected' ? null : 'The browser extension did not connect. Open the browser and reconnect its extension before continuing.';
+      return servers?.get('claude-in-chrome')?.status === 'connected'
+        ? null
+        : 'The browser extension did not connect. Open the browser and reconnect its extension before continuing.';
     }
     if (unattended)
       return 'Codex workflow steps cannot use a browser. Run steps that need the browser with Claude Code.';
     const list = await this.options.mcp
       ?.list(session.provider, session.directory, signal, profileDirectory)
       .catch(() => null);
-    return list?.servers.some(
-      server =>
-        server.scope === 'user' &&
-        !server.problem &&
-        browserServerPattern.test(server.name),
-    )
+    const names = new Set(
+      list?.servers
+        .filter(
+          server =>
+            server.scope === 'user' &&
+            !server.problem &&
+            browserServerPattern.test(server.name),
+        )
+        .map(server => server.name),
+    );
+    if (!names.size)
+      return 'Codex has no browser MCP server configured on this computer. Add one to its configuration, or turn off Browser for this session.';
+    if (!preflight) return null;
+    const live = await inspectCodexMcp(
+      session.directory,
+      names,
+      signal,
+      profileEnvironment(session.provider, profileDirectory),
+    ).catch(() => null);
+    signal.throwIfAborted();
+    return [...names].some(name => live?.get(name)?.status === 'connected')
       ? null
-      : 'Codex has no browser MCP server configured on this computer. Add one to its configuration, or turn off Browser for this session.';
+      : 'The Codex browser MCP server did not connect. Reconnect it before continuing.';
   }
 
   async claudeCommands(
@@ -5743,6 +5786,7 @@ export class SessionService {
                   (!session.workflowRunId ||
                     session.workflowStepId ||
                     session.scheduledJobId ||
+                    tool.name === 'workflow_start' ||
                     tool.name === 'session_start_workflow' ||
                     !sessionControlTools[tool.name].mutation ||
                     session.agentStep?.sessionControl === true) &&
@@ -6161,6 +6205,9 @@ export class SessionService {
             })
           : startClaude({
               ...options,
+              onBrowserScreenshot: session.browser
+                ? this.options.browserScreenshot?.(session)
+                : undefined,
               resume: recovering || options.resume,
               readonlyMcpGrant,
               planHooks:
@@ -6222,8 +6269,18 @@ export class SessionService {
                       lifts: () => automation.lifts(session),
                       shell: true,
                       askPatterns: this.options.workLaptopMode
-                        ? ['Bash']
-                        : automationPushPatterns,
+                        ? [
+                            ...new Set([
+                              'Bash',
+                              ...automation.deniedTools(session),
+                            ]),
+                          ]
+                        : [
+                            ...new Set([
+                              ...automationPushPatterns,
+                              ...automation.deniedTools(session),
+                            ]),
+                          ],
                       unanswered: (
                         tool: string,
                         input: Record<string, unknown>,

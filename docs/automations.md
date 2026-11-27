@@ -10,7 +10,7 @@ An automation is a scheduled job owned by the computer that stores it. This page
 | Workspace (`workspace`) | `worktree` (a managed worktree from the checked-out commit), `repository` (the folder itself), `self-managed` (starts in the folder; the task creates its own worktree and Nesvo does not manage or remove it) | `worktree` |
 | Allow rules (`rules`) | `Bash(prefix *)`, `Edit(./glob)`, `Write(./glob)`, `WebFetch(domain:host)` and, from an Always allow answer, `server:tool` for an MCP server | none |
 | Git choices (`permissions`) | `pushBranches`, `forcePush`, `pushDefaultBranch`, `anyGitCommand` | all off |
-| Overlapping runs (`concurrency`) | `skip` (record a skipped run and leave a note in the Inbox) or `queue` (wait for the previous run) | `skip` |
+| Overlapping runs of the same automation (`concurrency`) | `skip` (record a skipped run and leave a note in the Inbox) or `queue` (wait for the previous run) | `skip` |
 
 The same `mode` field is the author mode of a workflow automation. The offered modes come from the host capability report; the desktop never lists a mode the provider did not report.
 
@@ -25,7 +25,7 @@ In `accept-edits` an automation also gets the shell tool, and every command it a
 
 Choosing `queue` also allows scheduled starts while the operator is active. Folder locks and run limits still apply.
 
-Set `NESVO_MIN_FREE_MIB` in the host environment to require free space on the volumes used for host data, temporary files and the workspace. A scheduled start waits up to its configured timeout and reports the shortfall in run history. Interactive session creation reports a busy hold and a workflow step reports a blocked result. A zero or unset threshold disables the check.
+Set `NESVO_MIN_FREE_MIB` in the host environment to require free space on the volumes used for host data, temporary files and the workspace. A scheduled start waits up to its configured timeout and reports the shortfall in run history. Interactive session creation reports the shortfall in the Inbox and waits up to 120 seconds. Set NESVO_SESSION_DISK_WAIT_SECONDS to a value from 0 to 300 to change that wait. A workflow step waits until its deadline, then reports a blocked result if space is still insufficient. A zero or unset threshold disables the check.
 
 Run history shows the approved definition, the mode and workspace, each rule with its number of uses, the Git choices the run relied on, and every refused or allowed call.
 

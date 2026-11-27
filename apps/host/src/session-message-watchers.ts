@@ -1061,6 +1061,9 @@ export class SessionMessageWatchers {
       }
       const delivery = (cursorEnabled ? acknowledges : received)
         .then(() => undefined)
+        .catch(() => {
+          firstGap = Math.min(firstGap, position);
+        })
         .finally(() => {
           live.pending.delete(delivery);
         });

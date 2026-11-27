@@ -1,6 +1,6 @@
 import { redactLogMessage } from '../log-redaction';
 import { createHash } from 'node:crypto';
-import { protectedBranches, pushesProtectedBranch, type ProtectedBranches } from '../workspace/push-target';
+import { gitRead, pushDestinations, pushRemote, protectedBranches, pushesProtectedBranch, type ProtectedBranches } from '../workspace/push-target';
 export { protectedBranches, pushesProtectedBranch, pushDestinations } from '../workspace/push-target';
 import {
   scheduledJobLimits,
@@ -255,13 +255,15 @@ export class AutomationAccess {
     access: RunAccess,
     candidate: AllowCandidate,
   ): ScheduledJobRule | undefined {
-    return access.job.rules.find(rule => !rule.deny && (
-      candidate.kind === 'mcp'
-        ? rule.tool.startsWith('mcp__') &&
-          rule.binding === candidate.binding &&
-          allowPatternMatches(candidate, rule.pattern, access.directory)
-        : rule.tool === candidate.tool &&
-          allowPatternMatches(candidate, rule.pattern, access.directory)),
+    return access.job.rules.find(
+      rule =>
+        !rule.deny &&
+        (candidate.kind === 'mcp'
+          ? rule.tool.startsWith('mcp__') &&
+            rule.binding === candidate.binding &&
+            allowPatternMatches(candidate, rule.pattern, access.directory)
+          : rule.tool === candidate.tool &&
+            allowPatternMatches(candidate, rule.pattern, access.directory)),
     );
   }
 
@@ -294,50 +296,124 @@ export class AutomationAccess {
       : undefined;
   }
 
-  refusal(session: Session, tool: string, input: Record<string,unknown>, directory: string, workLaptop: boolean): string | null {
+  deniedTools(session: Pick<Session, 'id'>): string[] {
+    return [
+      ...new Set(
+        this.current(session)
+          ?.job.rules.filter(rule => rule.deny)
+          .map(rule => rule.tool) ?? [],
+      ),
+    ];
+  }
+
+  refusal(
+    session: Session,
+    tool: string,
+    input: Record<string, unknown>,
+    directory: string,
+    workLaptop: boolean,
+  ): string | null {
     const access = this.current(session);
     if (!access) return null;
-    const command = tool === 'Bash' && typeof input.command === 'string' ? unwrappedCommand(input.command) : null;
+    const command =
+      tool === 'Bash' && typeof input.command === 'string'
+        ? unwrappedCommand(input.command)
+        : null;
     if (workLaptop && command) {
-      if (directory !== session.directory) return 'The work automation must run this command in its recorded repository.';
-      const reason = workAutomationCommand(command, !!access.job.permissions.publishExternally);
+      if (directory !== session.directory)
+        return 'The work automation must run this command in its recorded repository.';
+      const reason = workAutomationCommand(
+        command,
+        !!access.job.permissions.publishExternally,
+      );
       if (reason) return reason;
-      if (/\bgh\s+(?:pr|issue)\s+(?:review|comment)\b/.test(command) &&
-          /(?:^|\s)(?:-R|--repo(?:=|\s)|https?:\/\/)/.test(command) &&
-          !access.job.rules.some(rule => !rule.deny && rule.tool==='Bash' && rule.pattern==='Bash('+command+')'))
+      for (const push of gitPushes(command)) {
+        const remote = pushRemote(directory, push);
+        if (
+          !remote ||
+          pushDestinations(directory, push).some(
+            branch =>
+              !branch ||
+              !gitRead(directory, [
+                'show-ref',
+                '--verify',
+                '--hash',
+                'refs/remotes/' + remote + '/' + branch,
+              ]),
+          )
+        )
+          return 'This automation can push only to an existing remote-tracking branch. Fetch the target branch before running it.';
+      }
+      if (
+        /\bgh\s+(?:pr|issue)\s+(?:review|comment)\b/.test(command) &&
+        /(?:^|\s)(?:-R|--repo(?:=|\s)|https?:\/\/)/.test(command) &&
+        !access.job.rules.some(
+          rule =>
+            !rule.deny &&
+            rule.tool === 'Bash' &&
+            rule.pattern === 'Bash(' + command + ')',
+        )
+      )
         return 'Publishing to another repository requires an exact reviewed automation rule.';
     }
-    const denials = access.job.rules.filter(rule => rule.deny && (rule.tool === tool || rule.tool.startsWith('mcp__')));
+    const denials = access.job.rules.filter(
+      rule =>
+        rule.deny && (rule.tool === tool || rule.tool.startsWith('mcp__')),
+    );
     if (!denials.length) return null;
-    const candidate = this.eligibility(session,tool,input,directory);
+    const candidate = this.eligibility(session, tool, input, directory);
     if (!('kind' in candidate)) {
-      if (denials.some(rule => rule.tool===tool || (tool.startsWith('mcp__') && rule.tool.startsWith('mcp__') && tool.split('__')[1] === rule.tool.split('__')[1])))
+      if (
+        denials.some(
+          rule =>
+            rule.tool === tool ||
+            (tool.startsWith('mcp__') &&
+              rule.tool.startsWith('mcp__') &&
+              tool.split('__')[1] === rule.tool.split('__')[1]),
+        )
+      )
         return 'This call cannot be verified against a saved automation denial.';
       return null;
     }
-    const denied = this.parts(candidate).flatMap(part => denials.filter(rule =>
-      rule.tool === part.tool && allowPatternMatches(part, rule.pattern, access.directory)))[0];
-    return denied ? 'Denied by the automation rule ' + denied.pattern + '.' : null;
+    const denied = this.parts(candidate).flatMap(part =>
+      denials.filter(
+        rule =>
+          (rule.tool === part.tool ||
+            (part.kind === 'mcp' && rule.tool.startsWith('mcp__'))) &&
+          allowPatternMatches(part, rule.pattern, access.directory),
+      ),
+    )[0];
+    return denied
+      ? 'Denied by the automation rule ' + denied.pattern + '.'
+      : null;
   }
 
-  recordRefusal(session: Session, tool:string, command:string, reason:string) {
+  recordRefusal(
+    session: Session,
+    tool: string,
+    command: string,
+    reason: string,
+  ) {
     const access = this.current(session);
-    if (!access || access.refusals.length >= scheduledJobLimits.refusals) return;
-    access.refusals.push({at:new Date().toISOString(), tool, summary:redactLogMessage(command).slice(0,300),
-      allowedBy:redactLogMessage(reason).slice(0,400), outcome:'refused'});
-    this.jobs?.note(access.runId,{refusals:[...access.refusals]});
+    if (!access || access.refusals.length >= scheduledJobLimits.refusals)
+      return;
+    access.refusals.push({
+      at: new Date().toISOString(),
+      tool,
+      summary: redactLogMessage(command).slice(0, 300),
+      allowedBy: redactLogMessage(reason).slice(0, 400),
+      outcome: 'refused',
+    });
+    this.jobs?.note(access.runId, { refusals: [...access.refusals] });
   }
 
   allows(session: Pick<Session, 'id'>, candidate: AllowCandidate): boolean {
     const access = this.current(session);
     if (!access) return false;
-    const commands =
-      candidate.kind === 'shell' ? commandsOf(candidate) : [];
+    const commands = candidate.kind === 'shell' ? commandsOf(candidate) : [];
     const relied = this.needed(access, commands);
     if (
-      commands.some(command =>
-        gitPushes(command).some(push => push.deletes),
-      ) ||
+      commands.some(command => gitPushes(command).some(push => push.deletes)) ||
       relied.some(name => !access.job.permissions[name])
     )
       return false;
@@ -551,7 +627,8 @@ export class AutomationAccess {
     if (!access) return { reason: 'This automation run is no longer active.' };
     if (!eligibility || 'reason' in eligibility)
       return {
-        reason: eligibility?.reason ?? 'This request cannot be saved as a rule.',
+        reason:
+          eligibility?.reason ?? 'This request cannot be saved as a rule.',
       };
     return prepareAllowPattern(
       this.uncovered(access, eligibility) ?? eligibility,

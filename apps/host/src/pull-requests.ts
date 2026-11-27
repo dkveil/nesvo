@@ -41,6 +41,8 @@ import {
   viewerSchema,
 } from './pull-request-data';
 
+import type { BranchLeaseStore } from './workspace/branch-leases';
+
 const repositorySchema = z.object({ nameWithOwner: githubRepositorySchema });
 const currentPullRequestSchema = z
   .object({ number: z.number().int().positive(), url: z.url() })
@@ -149,6 +151,7 @@ export class PullRequests {
     private readonly signal: AbortSignal,
     private readonly getSession: (id: string) => Session | undefined,
     private readonly checkoutWorkspace: Checkout,
+    private readonly branchLeases?: BranchLeaseStore,
   ) {
     this.gh = new GitHubCli(signal);
   }
@@ -737,7 +740,36 @@ export class PullRequests {
         detail = 'Line comment posted.';
         break;
       }
-      case 'merge':
+      case 'merge': {
+        const candidates = this.branchLeases?.list() ?? [];
+        let lease = undefined;
+        if (candidates.length) {
+          const { head } = await this.gh.json(
+            z.object({
+              head: z.object({
+                sha: z.string(),
+                ref: z.string(),
+                repo: z
+                  .object({ full_name: githubRepositorySchema })
+                  .nullable(),
+              }),
+            }),
+            ['api', endpoint],
+            { signal, maxOutputBytes: 512 * 1024 },
+          );
+          if (head.sha !== action.expectedHeadSha)
+            throw new PullRequestError(
+              'invalid-request',
+              'The pull request head changed. Review the current head before merging.',
+            );
+          const repository =
+            head.repo && 'github.com/' + head.repo.full_name.toLowerCase();
+          lease = candidates.find(
+            candidate =>
+              candidate.repository === repository &&
+              candidate.branch === 'refs/heads/' + head.ref,
+          );
+        }
         await this.gh.json(
           z.object({ merged: z.literal(true) }),
           [
@@ -753,7 +785,10 @@ export class PullRequests {
           { ...options, apiAction: 'merge' },
         );
         detail = 'Pull request merged.';
+        if (lease && this.branchLeases?.releaseObserved(lease, lease.token))
+          detail += ' Released the source branch lease.';
         break;
+      }
       case 'submit-review':
         await this.gh.json(
           z.object({ id: z.number() }),

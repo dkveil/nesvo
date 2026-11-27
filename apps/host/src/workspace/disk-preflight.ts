@@ -9,7 +9,7 @@ export async function availableDiskMiB(path: string) {
 
 export async function waitForDiskSpace(
   data: string,
-  workspace: string,
+  workspace: string | null | undefined,
   deadline: number,
   signal: AbortSignal,
   report: (detail: string) => void,

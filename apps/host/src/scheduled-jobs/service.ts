@@ -73,6 +73,7 @@ const AUTHORITY_DEFAULTS = {
 export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
 
 export type AutomationAuthorityPort = {
+  workLaptopMode?: boolean;
   resourceHold?: (job: ScheduledJob, directory: string | null, signal: AbortSignal) => Promise<string | null>;
   reportResourceWait?: (key: string, title: string, detail: string) => void;
   modeRefusal: (
@@ -117,6 +118,8 @@ export type ScheduledJobRunOutcome = Pick<
   Pick<ScheduledJobRun, 'report' | 'detail'>;
 
 export type ScheduledJobRunProgress = {
+  admitBy?: number;
+  waiting?: (detail: string | null) => void;
   started: (link: ScheduledJobRunLink) => void;
   finished: (outcome: ScheduledJobRunOutcome) => void;
 };
@@ -201,7 +204,9 @@ export class ScheduledJobService {
   readonly access: AutomationJobs = {
     job: id => {
       const job = this.store.get(id);
-      return job && this.approvalOf(job)?.state !== 'withheld' ? job : undefined;
+      return job && this.approvalOf(job)?.state !== 'withheld'
+        ? job
+        : undefined;
     },
     allow: (id, grant, by) => this.allow(id, grant, by),
     note: (runId, patch) => {
@@ -258,7 +263,10 @@ export class ScheduledJobService {
   }
 
   private requireMode(
-    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode' | 'permissions'>,
+    definition: Pick<
+      ScheduledJobDefinition,
+      'provider' | 'mode' | 'permissions'
+    >,
   ): void {
     const refusal = this.authority?.modeRefusal(definition);
     if (refusal) throw new ScheduledJobError('invalid-request', refusal);
@@ -588,7 +596,7 @@ export class ScheduledJobService {
     const start = input.decision === 'start';
     if (start) {
       this.assertProfileReady(job.id);
-      if (this.store.hasActiveRun(job.id))
+      if (this.store.hasActiveRun(job.id) && !this.queues(job))
         throw new ScheduledJobError(
           'busy',
           'This automation is already running. Try again when it has finished.',
@@ -671,7 +679,12 @@ export class ScheduledJobService {
           'A scheduled run was skipped because the previous run was still working. Choose Wait for the previous run in the automation to queue runs instead.',
       };
     if (run.status === 'starting' && this.profile?.askFirst(job.id)) {
-      advanced.pendingStart ??= { id: randomUUID(), at, scheduledFor, missedCount: missed.skipped };
+      advanced.pendingStart ??= {
+        id: randomUUID(),
+        at,
+        scheduledFor,
+        missedCount: missed.skipped,
+      };
       if (this.store.replace(advanced, job.revision)) this.emitJob(advanced);
       return;
     }
@@ -713,14 +726,19 @@ export class ScheduledJobService {
     if (!this.profile?.binding(job.id)) return checkForChange(job, signal);
     try {
       const reviewed = await this.profile.verify(job, signal);
-      if (!reviewed?.check) return { failure: 'The check needs a current profile approval.' };
+      if (!reviewed?.check)
+        return { failure: 'The check needs a current profile approval.' };
       const result = await runProfileAutomationCommand(reviewed.check, signal);
       if (result.code !== 0 || result.timedOut || result.outputTruncated)
-        return { failure: 'The reviewed check could not complete within its limits.' };
+        return {
+          failure: 'The reviewed check could not complete within its limits.',
+        };
       const normalized = result.stdout.replace(/\r\n?/g, '\n').trimEnd();
       return { hash: createHash('sha256').update(normalized).digest('hex') };
     } catch {
-      return { failure: 'Review the current profile check and its verified inputs.' };
+      return {
+        failure: 'Review the current profile check and its verified inputs.',
+      };
     }
   }
 
@@ -875,7 +893,10 @@ export class ScheduledJobService {
   }
 
   private capReached(job: ScheduledJob, at: string): boolean {
-    const cap = this.profile?.dailyCap(job.id) ?? job.redCi?.dailyRunCap ?? job.changeTrigger?.dailyRunCap;
+    const cap =
+      this.profile?.dailyCap(job.id) ??
+      job.redCi?.dailyRunCap ??
+      job.changeTrigger?.dailyRunCap;
     return (
       cap !== undefined &&
       this.store.startsOn(job.id, this.localDay(job, at)) >= cap
@@ -946,15 +967,19 @@ export class ScheduledJobService {
   ): ScheduledRunOutcome {
     if (this.store.hasActiveRun(job.id) && !this.queues(job))
       return { status: 'skipped', reason: 'overlap', missedCount: skipped };
-    if (job.concurrency !== 'queue' && !this.sessions.isIdleFor(OPERATOR_IDLE_MS, now))
+    if (
+      !this.authority?.workLaptopMode &&
+      job.concurrency !== 'queue' &&
+      !this.sessions.isIdleFor(OPERATOR_IDLE_MS, now)
+    )
       return { status: 'skipped', reason: 'busy', missedCount: skipped };
     return { status: 'starting', reason: null, missedCount: skipped };
   }
 
   private queues(job: ScheduledJob): boolean {
+    if (job.concurrency === 'queue') return true;
     if (this.store.activeRuns(job.id) > 1) return false;
     return (
-      job.concurrency === 'queue' ||
       this.decision({
         category: 'concurrent-run',
         scope: { scheduledJobId: job.id, directory: job.directory },
@@ -963,12 +988,21 @@ export class ScheduledJobService {
     );
   }
 
-  private async waitForResources(job: ScheduledJob, run: StoredRun, workspace: string | null) {
+  private async waitForResources(
+    job: ScheduledJob,
+    run: StoredRun,
+    workspace: string | null,
+  ) {
     if (!this.authority?.resourceHold) return;
-    const deadline = Date.parse(run.recordedAt) + job.timeoutMinutes * MINUTE_MS;
+    const deadline =
+      Date.parse(run.recordedAt) + job.timeoutMinutes * MINUTE_MS;
     for (;;) {
       this.controller.signal.throwIfAborted();
-      const hold = await this.authority.resourceHold(job, workspace, this.controller.signal);
+      const hold = await this.authority.resourceHold(
+        job,
+        workspace,
+        this.controller.signal,
+      );
       if (!hold) {
         if (run.detail) {
           delete run.detail;
@@ -983,15 +1017,39 @@ export class ScheduledJobService {
         this.store.updateRun(run);
         this.emitRun(run);
       }
-      if (this.clock.now().getTime() >= deadline) throw new SessionError('busy', hold);
-      await delay(Math.min(5000, deadline - this.clock.now().getTime()), undefined, { signal: this.controller.signal });
+      if (this.clock.now().getTime() >= deadline)
+        throw new SessionError('busy', hold);
+      await delay(
+        Math.min(5000, deadline - this.clock.now().getTime()),
+        undefined,
+        { signal: this.controller.signal },
+      );
     }
   }
 
   private async turn(job: ScheduledJob, run: StoredRun): Promise<void> {
     const deadline =
-      this.clock.now().getTime() + job.timeoutMinutes * MINUTE_MS;
-    while (this.store.earlierActiveRun(job.id, run.id, run.recordedAt)) {
+      Date.parse(run.recordedAt) + job.timeoutMinutes * MINUTE_MS;
+    for (;;) {
+      const ahead = this.store.earlierActiveRuns(
+        job.id,
+        run.id,
+        run.recordedAt,
+      );
+      if (!ahead) {
+        if (run.detail?.startsWith('Queue position ')) {
+          delete run.detail;
+          this.store.updateRun(run);
+          this.emitRun(run);
+        }
+        return;
+      }
+      const detail = `Queue position ${ahead} behind the active run.`;
+      if (run.detail !== detail) {
+        run.detail = detail;
+        this.store.updateRun(run);
+        this.emitRun(run);
+      }
       this.controller.signal.throwIfAborted();
       if (this.clock.now().getTime() >= deadline)
         throw new SessionError(
@@ -1004,7 +1062,10 @@ export class ScheduledJobService {
     }
   }
 
-  private async authorize(job: ScheduledJob, run: StoredRun): Promise<StoredRun> {
+  private async authorize(
+    job: ScheduledJob,
+    run: StoredRun,
+  ): Promise<StoredRun> {
     const refusal = this.authority?.modeRefusal(job);
     if (refusal) throw new ScheduledJobLaunchError('access', refusal);
     let approval = this.approvalOf(job);
@@ -1060,20 +1121,37 @@ export class ScheduledJobService {
       .then(async () => {
         await this.turn(scheduledJob, run);
         this.controller.signal.throwIfAborted();
-        await this.waitForResources(scheduledJob, run, ciHead?.directory ?? scheduledJob.directory);
+        await this.waitForResources(
+          scheduledJob,
+          run,
+          ciHead?.directory ?? scheduledJob.directory,
+        );
         run = await this.authorize(scheduledJob, run);
         this.controller.signal.throwIfAborted();
-        const reviewed = await this.profile?.verify(scheduledJob, this.controller.signal).catch(error => {
-          throw new ScheduledJobLaunchError('catalog', error instanceof Error ? error.message : 'Review the current automation definition.');
-        });
+        const reviewed = await this.profile
+          ?.verify(scheduledJob, this.controller.signal)
+          .catch(error => {
+            throw new ScheduledJobLaunchError(
+              'catalog',
+              error instanceof Error
+                ? error.message
+                : 'Review the current automation definition.',
+            );
+          });
         if (reviewed?.task) {
           this.markStarted(run.id, { sessionId: null, runId: null });
-          const result = await runProfileAutomationCommand(reviewed.task, this.controller.signal);
-          const completed = result.code === 0 && !result.timedOut && !result.outputTruncated;
+          const result = await runProfileAutomationCommand(
+            reviewed.task,
+            this.controller.signal,
+          );
+          const completed =
+            result.code === 0 && !result.timedOut && !result.outputTruncated;
           this.markFinished(run.id, {
             status: completed ? 'completed' : 'failed',
             reason: null,
-            detail: completed ? 'Reviewed command completed.' : 'The reviewed command did not complete within its limits.',
+            detail: completed
+              ? 'Reviewed command completed.'
+              : 'The reviewed command did not complete within its limits.',
             reviewId: null,
             resetAt: null,
           });
@@ -1089,6 +1167,22 @@ export class ScheduledJobService {
             previousReport: this.store.previousReport(scheduledJob.id),
           },
           {
+            admitBy:
+              Date.parse(run.recordedAt) +
+              scheduledJob.timeoutMinutes * MINUTE_MS,
+            waiting: detail => {
+              const current = this.store.run(run.id);
+              if (
+                !current ||
+                current.finishedAt ||
+                current.detail === (detail ?? undefined)
+              )
+                return;
+              if (detail) current.detail = detail;
+              else delete current.detail;
+              this.store.updateRun(current);
+              this.emitRun(current);
+            },
             started: link => this.markStarted(run.id, link),
             finished: outcome => this.markFinished(run.id, outcome),
           },
@@ -1114,7 +1208,8 @@ export class ScheduledJobService {
     const abandoned: StoredRun = {
       ...run,
       ...abandonedOutcome,
-      ...(error instanceof ScheduledJobLaunchError
+      ...(error instanceof ScheduledJobLaunchError ||
+      error instanceof SessionError
         ? { detail: error.message.slice(0, 400) }
         : {}),
       startedAt: unstarted ? null : run.startedAt,
@@ -1237,14 +1332,20 @@ export class ScheduledJobService {
 
   private assertManual(id: string) {
     if (this.profile?.binding(id))
-      throw new ScheduledJobError('invalid-request', 'This automation is managed by the profile. Edit it in Your setup.');
+      throw new ScheduledJobError(
+        'invalid-request',
+        'This automation is managed by the profile. Edit it in Your setup.',
+      );
   }
 
   private assertProfileReady(id: string) {
     try {
       this.profile?.assertReady(id);
     } catch {
-      throw new ScheduledJobError('invalid-request', 'Review the current profile automation before starting it.');
+      throw new ScheduledJobError(
+        'invalid-request',
+        'Review the current profile automation before starting it.',
+      );
     }
   }
 

@@ -89,7 +89,9 @@ export function ProviderUsage({
               title={`${computerName} · Host data volume · ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}
             >
               <HardDrive className="size-3" aria-hidden="true" />
-              {connected && freeGiB !== null ? freeGiB + ' GiB' : '—'}
+              <span className={layout === 'row' ? undefined : 'sr-only'}>
+                {connected && freeGiB !== null ? freeGiB + ' GiB' : '—'}
+              </span>
               <span className="sr-only"> free on host data volume</span>
             </span>
           )}

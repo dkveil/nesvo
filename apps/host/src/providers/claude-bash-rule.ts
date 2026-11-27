@@ -303,6 +303,8 @@ export function workAutomationCommand(
   const parts = parse(command.trim());
   if (!parts) return opaque;
   for (const part of parts) {
+    if (part.writes.length)
+      return 'Work automation commands cannot redirect output to another file.';
     const argv = part.words.map(word => word.text);
     const [name, ...args] = argv;
     if (name === 'git') {

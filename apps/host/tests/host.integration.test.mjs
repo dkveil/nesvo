@@ -194,36 +194,321 @@ test(
 );
 
 test('one read-only agent counts unresolved threads for several pull requests and publishes its output', async t => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-thread-counts-')));
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-thread-counts-')),
+  );
   const home = join(root, 'global');
-  for (const folder of ['steps', 'workflows']) await mkdir(join(home,folder),{recursive:true});
-  await writeFile(join(root,'pull-requests.json'),JSON.stringify([3,7,11]));
-  await writeFile(join(root,'gh-fixture.mjs'),[
-    "import assert from 'node:assert/strict';",
-    "assert.deepEqual(process.argv.slice(2,5),['api','graphql','-f']);",
-    "const number = /pullRequest\\(number:(\\d+)\\)/.exec(process.argv[5])[1];",
-    "const nodes = {3:[false,false,true],7:[],11:[true,false]}[number].map(isResolved=>({isResolved}));",
-    "console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes}}}}}));",
-  ].join('\n'));
-  await writeFile(join(home,'steps','inspect.md'),'---\nname: inspect\ntype: agent\nphase: pre-done\nruns_in: new\nprovider: Claude Code\nmodel: haiku\ncommands: ["gh api graphql -f"]\n---\nfixture:count-threads\n');
-  await writeFile(join(home,'workflows','count.md'),'---\nname: count\nsteps: [inspect]\n---\n');
-  await writeFile(join(root,'task.md'),'---\nworkflow: count\n---\nCount unresolved threads.\n');
-  const host = launch(join(root,'data'),join(root,'pid'),{NESVO_TEST_MODE:'1',NESVO_WORKFLOWS_HOME:home});
-  t.after(async()=>{await host.stop(); await rm(root,{recursive:true,force:true,maxRetries:5});});
-  const started = await host.request('run-workflow-steps',{directory:root,specPath:'task.md'});
-  assert.equal(started.type,'workflow-run',JSON.stringify(started));
-  const deadline = Date.now()+20000;
+  for (const folder of ['steps', 'workflows'])
+    await mkdir(join(home, folder), { recursive: true });
+  await writeFile(join(root, 'pull-requests.json'), JSON.stringify([3, 7, 11]));
+  await writeFile(
+    join(root, 'gh-fixture.mjs'),
+    [
+      "import assert from 'node:assert/strict';",
+      "assert.deepEqual(process.argv.slice(2,5),['api','graphql','-f']);",
+      'const number = /pullRequest\\(number:(\\d+)\\)/.exec(process.argv[5])[1];',
+      'const nodes = {3:[false,false,true],7:[],11:[true,false]}[number].map(isResolved=>({isResolved}));',
+      'console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes}}}}}));',
+    ].join('\n'),
+  );
+  await writeFile(
+    join(home, 'steps', 'inspect.md'),
+    '---\nname: inspect\ntype: agent\nphase: pre-done\nruns_in: new\nprovider: Claude Code\nmodel: haiku\ncommands: ["gh api graphql -f"]\n---\nfixture:count-threads\n',
+  );
+  await writeFile(
+    join(home, 'workflows', 'count.md'),
+    '---\nname: count\nsteps: [inspect]\n---\n',
+  );
+  await writeFile(
+    join(root, 'task.md'),
+    '---\nworkflow: count\n---\nCount unresolved threads.\n',
+  );
+  const host = launch(join(root, 'data'), join(root, 'pid'), {
+    NESVO_TEST_MODE: '1',
+    NESVO_WORKFLOWS_HOME: home,
+  });
+  t.after(async () => {
+    await host.stop();
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const started = await host.request('run-workflow-steps', {
+    directory: root,
+    specPath: 'task.md',
+  });
+  assert.equal(started.type, 'workflow-run', JSON.stringify(started));
+  const deadline = Date.now() + 20000;
   for (;;) {
-    const {detail} = await host.request('get-workflow-run',{runId:started.run.id});
-    if (['passed','failed','blocked'].includes(detail.run.status)) {
-      assert.equal(detail.run.status,'passed',JSON.stringify(detail.steps));
-      assert.equal(detail.steps.length,1);
-      assert.deepEqual(JSON.parse(detail.steps[0].result.outputs.unresolved),{'3':2,'7':0,'11':1});
+    const { detail } = await host.request('get-workflow-run', {
+      runId: started.run.id,
+    });
+    if (['passed', 'failed', 'blocked'].includes(detail.run.status)) {
+      assert.equal(detail.run.status, 'passed', JSON.stringify(detail.steps));
+      assert.equal(detail.steps.length, 1);
+      assert.deepEqual(JSON.parse(detail.steps[0].result.outputs.unresolved), {
+        3: 2,
+        7: 0,
+        11: 1,
+      });
       break;
     }
-    assert.ok(Date.now()<deadline,JSON.stringify(detail));
+    assert.ok(Date.now() < deadline, JSON.stringify(detail));
     await delay(80);
   }
+});
+
+test('message and command secrets stay out of saved Markdown, command evidence, desktop notifications and diagnostics', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-private-')));
+  const home = join(root, 'global');
+  for (const path of ['workflows', 'steps'])
+    await mkdir(join(home, path), { recursive: true });
+  const token = 'ghp_privatefixture12345';
+  const conversation = 'Private customer launch agenda';
+  const command = 'Private command output marker';
+  await writeFile(
+    join(root, 'output.cjs'),
+    'console.log(' + JSON.stringify(command + ' ' + token) + ');',
+  );
+  await writeFile(
+    join(home, 'steps', 'scan.md'),
+    '---\nname: scan\ntype: command\nphase: pre-done\n---\nnode output.cjs\n',
+  );
+  await writeFile(
+    join(home, 'workflows', 'private.md'),
+    '---\nname: private\nsteps: [scan]\n---\n',
+  );
+  await writeFile(
+    join(root, 'task.md'),
+    '---\nworkflow: private\n---\nCheck outputs.\n',
+  );
+  const host = launch(join(root, 'data'), join(root, 'pid'), {
+    NESVO_WORKFLOWS_HOME: home,
+    NESVO_TEST_MODE: '1',
+    NESVO_WORK_LAPTOP_MODE: '1',
+  });
+  t.after(async () => {
+    await host.stop();
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const created = await host.request('create-session', {
+    title: 'Privacy fixture',
+    directory: root,
+    model: 'haiku',
+  });
+  const sessionId = created.session.id;
+  const sent = await host.request('send-message', {
+    sessionId,
+    messageId: randomUUID(),
+    text: [
+      'fixture:context',
+      conversation,
+      token,
+      '```dotenv',
+      'INTERNAL_PROJECT=internal-env-fixture',
+      '```',
+    ].join('\n'),
+  });
+  const completed = await host.event(
+    s =>
+      s.id === sessionId &&
+      s.runId === sent.session.runId &&
+      s.status === 'completed',
+  );
+  const started = await host.request('run-workflow-steps', {
+    directory: root,
+    specPath: 'task.md',
+  });
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    const { detail } = await host.request('get-workflow-run', {
+      runId: started.run.id,
+    });
+    if (detail.run.status === 'passed') {
+      const step = detail.steps[0];
+      const evidence = await host.request('read-workflow-evidence', {
+        runId: started.run.id,
+        stepId: step.id,
+        path: step.result.evidence[0].path,
+      });
+      assert.equal(evidence.type, 'workflow-evidence');
+      const text = JSON.stringify([step.result, evidence]);
+      assert.ok(text.includes(command));
+      assert.ok(!text.includes(token));
+      assert.match(text, /\[redacted\]/);
+      break;
+    }
+    assert.ok(Date.now() < deadline, JSON.stringify(detail));
+    await delay(50);
+  }
+  await writeFile(
+    join(root, 'privacy.json'),
+    JSON.stringify([completed, command, token, conversation]),
+  );
+  await promisify(execFile)('bun', [
+    'apps/host/tests/privacy-desktop-fixture.mjs',
+    root,
+  ]);
+  for (const value of [conversation, token, command])
+    assert.ok(!host.error().includes(value));
+});
+
+test('topic erasure and scheduled retention preserve active sessions, pending reviews and unrelated groups', async t => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-topic-purge-')),
+  );
+  const data = join(root, 'data');
+  const open = interval =>
+    launch(data, join(root, 'pids'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_WORK_LAPTOP_MODE: '1',
+      ...(interval ? { NESVO_TEST_RETENTION_INTERVAL_MS: '80' } : {}),
+    });
+  let host = open(false);
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const target = randomUUID(),
+    other = randomUUID();
+  for (const groupId of [target, other])
+    assert.equal(
+      (
+        await host.request('create-session-group', {
+          groupId,
+          name: groupId === target ? 'Topic' : 'Other',
+        })
+      ).type,
+      'session-groups',
+    );
+  const create = async (title, groupId, archived, pending = false) => {
+    const response = await host.request('create-session', {
+      title,
+      directory: root,
+      model: 'haiku',
+      groupId,
+      ...(pending ? { reviewEveryResult: true } : {}),
+    });
+    assert.equal(response.type, 'session', JSON.stringify(response));
+    const id = response.session.id;
+    if (pending || title.startsWith('Erase')) {
+      const sent = await host.request('send-message', {
+        sessionId: id,
+        messageId: randomUUID(),
+        text: 'fixture:context',
+      });
+      await host.event(
+        s =>
+          s.id === id &&
+          s.runId === sent.session.runId &&
+          s.status === 'completed',
+      );
+      if (pending)
+        await host.review(r => r.sessionId === id && r.status === 'pending');
+    }
+    if (archived)
+      assert.equal(
+        (
+          await host.request('set-session-archived', {
+            sessionId: id,
+            archived: true,
+          })
+        ).type,
+        'session',
+      );
+    return id;
+  };
+  const remove = await create('Erase this archived session', target, true);
+  const active = await create('Active session', target, false);
+  const pending = await create('Pending review', target, true, true);
+  const expired = await create('Outside topic', other, true);
+  const later = await create('Age on restart', other, true);
+  const { session: erased } = await host.request('get-session', {
+    sessionId: remove,
+  });
+  const db = new DatabaseSync(join(data, 'nesvo.sqlite'));
+  const path = join(root, 'provider-transcript.jsonl');
+  await writeFile(path, 'Provider-owned content.');
+  try {
+    db.prepare(
+      'INSERT INTO transcript_files (path,provider,provider_session_id,size,modified_at,indexed_at) VALUES (?,?,?,?,?,?)',
+    ).run(
+      path,
+      erased.provider,
+      erased.providerSessionId,
+      10,
+      Date.now(),
+      new Date().toISOString(),
+    );
+    db.prepare('INSERT INTO transcript_entries (path,body) VALUES (?,?)').run(
+      path,
+      'Cached content.',
+    );
+    assert.equal(
+      (await host.request('purge-transcripts', { groupId: target })).retention
+        .purgedSessions,
+      1,
+    );
+    assert.equal(
+      db.prepare('SELECT 1 FROM transcript_entries WHERE path=?').get(path),
+      undefined,
+    );
+    assert.ok(
+      db
+        .prepare('SELECT 1 FROM metadata WHERE key=?')
+        .get(
+          'purged_transcript:' +
+            erased.provider +
+            ':' +
+            erased.providerSessionId,
+        ),
+    );
+  } finally {
+    db.close();
+  }
+  assert.equal(await readFile(path, 'utf8'), 'Provider-owned content.');
+  const ids = async () =>
+    new Set((await host.request('list-sessions')).sessions.map(s => s.id));
+  let remaining = await ids();
+  assert.deepEqual(remaining, new Set([active, pending, expired, later]));
+  assert.ok(!remaining.has(remove));
+  assert.ok(
+    (await host.request('list-session-groups')).list.groups.some(
+      g => g.id === target,
+    ),
+  );
+  const age = async id => {
+    const db = new DatabaseSync(join(data, 'nesvo.sqlite'));
+    try {
+      const old = '2000-01-01T00:00:00.000Z';
+      db.prepare(
+        "UPDATE sessions SET updated_at=?,document=json_set(document,'$.updatedAt',?) WHERE id=?",
+      ).run(old, old, id);
+    } finally {
+      db.close();
+    }
+  };
+  await host.stop();
+  for (const id of [active, pending, expired]) await age(id);
+  host = open(true);
+  assert.equal(
+    (await host.request('get-transcript-retention')).retention.days,
+    null,
+  );
+  await host.request('set-transcript-retention', 2);
+  const deadline = Date.now() + 5000;
+  while ((await ids()).has(expired)) {
+    assert.ok(Date.now() < deadline);
+    await delay(80);
+  }
+  remaining = await ids();
+  assert.deepEqual(remaining, new Set([active, pending, later]));
+  await host.stop();
+  await age(later);
+  host = open(false);
+  assert.equal(
+    (await host.request('get-transcript-retention')).retention.days,
+    2,
+  );
+  assert.deepEqual(await ids(), new Set([active, pending]));
 });
 
 const currentDatabaseVersion = 47;
@@ -235,6 +520,7 @@ test('a disk shortage reaches the Inbox once before session creation', async t =
   );
   const host = launch(directory, join(directory, 'pids.json'), {
     NESVO_MIN_FREE_MIB: '999999999',
+    NESVO_SESSION_DISK_WAIT_SECONDS: '0',
   });
   t.after(async () => {
     await host.stop();
@@ -270,6 +556,120 @@ test('a disk shortage reaches the Inbox once before session creation', async t =
 });
 
 test(
+  'browser child attaches native screenshot bytes to the parent workflow step',
+  { timeout: 45_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-child-screenshot-')),
+    );
+    const defs = join(root, 'definitions');
+    const project = join(root, 'project');
+    const data = join(root, 'data');
+    const browser = join(root, 'browser');
+    await Promise.all(
+      [
+        project,
+        join(defs, 'workflows'),
+        join(defs, 'steps'),
+        join(
+          browser,
+          'Profile 1',
+          'Extensions',
+          'fcoeoabgfenejglbffodgkkbkcdhcgfn',
+        ),
+      ].map(dir => mkdir(dir, { recursive: true })),
+    );
+    const git = (...args) => promisify(execFile)('git', args, { cwd: project });
+    await git('init', '-q');
+    await git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.test',
+      'commit',
+      '--allow-empty',
+      '-qm',
+      'test',
+    );
+    await writeFile(
+      join(defs, 'workflows', 'browser-check.md'),
+      '---\nname: browser-check\nsteps: [capture]\n---\n',
+    );
+    await writeFile(
+      join(defs, 'steps', 'capture.md'),
+      '---\nname: capture\nphase: pre-done\ntype: session\nsession: { provider: Claude Code, model: haiku, mode: read-only, title: Browse, browser: true }\n---\nfixture:browser-screenshot\n',
+    );
+    await writeFile(
+      join(project, 'check.md'),
+      '---\nworkflow: browser-check\n---\nRun the browser check.\n',
+    );
+    const connection = join(root, 'extension-status');
+    await writeFile(connection, 'failed');
+    const host = launch(data, join(root, 'pid'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_WORKFLOWS_HOME: defs,
+      NESVO_TEST_BROWSER_DATA_DIRS: browser,
+      NESVO_FIXTURE_BROWSER_CONNECTION_FILE: connection,
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const started = await host.request('run-workflow-steps', {
+      directory: project,
+      specPath: 'check.md',
+    });
+    assert.equal(started.type, 'workflow-run', JSON.stringify(started));
+    const deadline = Date.now() + 25_000;
+    while (true) {
+      const { detail } = await host.request('get-workflow-run', {
+        runId: started.run.id,
+      });
+      const child = detail.steps[0]?.children?.[0];
+      if (child?.reason?.includes('did not connect')) {
+        assert.equal(child.state, 'waiting');
+        assert.equal(child.sessionId, null);
+        const inbox = await host.request('list-inbox-items');
+        assert.ok(
+          inbox.items.some(item =>
+            JSON.stringify(item).includes('did not connect'),
+          ),
+        );
+        break;
+      }
+      assert.ok(Date.now() < deadline, JSON.stringify(detail));
+      await delay(100);
+    }
+    await writeFile(connection, 'connected');
+    for (;;) {
+      const { detail } = await host.request('get-workflow-run', {
+        runId: started.run.id,
+      });
+      const step = detail.steps[0];
+      if (step?.result) {
+        assert.equal(step.result.status, 'pass', JSON.stringify(step));
+        const screenshot = step.result.evidence.find(
+          e => e.kind === 'screenshot',
+        );
+        assert.ok(screenshot, JSON.stringify(step));
+        const response = await host.request('read-workflow-evidence', {
+          runId: started.run.id,
+          stepId: step.id,
+          path: screenshot.path,
+        });
+        assert.equal(
+          response.evidence.image.data,
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5ZkAAAAASUVORK5CYII=',
+        );
+        break;
+      }
+      assert.ok(Date.now() < deadline, JSON.stringify(detail));
+      await delay(100);
+    }
+  },
+);
+
+test(
   'external adapter steps survive host restart and forward a revision-bound owner answer once',
   { timeout: 110000 },
   async t => {
@@ -301,7 +701,7 @@ test(
         "if(op==='next'){if(id!=='https://example.test/review/42')process.exit(3);console.log(JSON.stringify({id:'followup'}));}",
         "if(op==='wait'){if(id!=='followup')process.exit(3);console.log(JSON.stringify({state:existsSync('finish')?'complete':'unmapped',cursor:'c2'}));}",
         "if(op==='question') console.log(JSON.stringify({id:'q1',revision:'r1',title:'Choose the target',body:'Review branch',actions:['Accept','Refuse']}));",
-        "if(op==='answer'){if(process.env.NESVO_INVOCATION_SOURCE!=='operator'||id!=='job-1'||revision!=='r1')process.exit(3);if(note==='reject me')console.log(JSON.stringify({accepted:false,reason:'Selection expired'}));else{writeFileSync('answer.json',JSON.stringify(note));console.log('{}');}}",
+        "if(op==='answer'){if(process.argv.slice(2).length!==6)process.exit(4);if(process.env.NESVO_INVOCATION_SOURCE!=='operator'||id!=='job-1'||revision!=='r1')process.exit(3);if(note==='reject me')console.log(JSON.stringify({accepted:false,reason:'Selection expired'}));else{writeFileSync('answer.json',JSON.stringify(note));console.log('{}');}}",
       ].join('\n'),
     );
     const command = (...argv) => ({
@@ -487,7 +887,7 @@ test(
         .status,
       'pending',
     );
-    const note = '  Ship with $HOME & (review)\nLine two.  ';
+    const note = '  Ship with $HOME & $(echo literal); (review)\nLine two.  ';
     const sent = await decide('Accept', note);
     assert.equal(sent.type, 'inbox-item', JSON.stringify(sent));
     const ended = await poll(async () => {
@@ -4782,19 +5182,32 @@ test(
           ...request,
           requestId: randomUUID(),
           selected: choose(
-            [coordinator, stage].map(
+            [
+              coordinator,
+              stage,
+              row('Release stage two'),
+              row('Release stage three'),
+            ].map(
               item =>
                 catalog.rows.find(value => value.key === item.key) ?? item,
             ),
           ),
         })
       ).result;
-      assert.equal(second.relations, 1, JSON.stringify(second));
+      assert.equal(second.relations, 3, JSON.stringify(second));
       const sessions = (await host.request('list-sessions')).sessions;
       const parent = sessions.find(
         item => item.title === 'Release coordinator',
       );
       const child = sessions.find(item => item.title === 'Release stage');
+      const stages = sessions.filter(item => item.parentId === parent.id);
+      assert.equal(stages.length, 3);
+      assert.equal(parent.directory, fixture.worktree);
+      for (const item of [parent, ...stages]) {
+        assert.equal(item.runId, null);
+        assert.ok(item.providerSessionId);
+      }
+      assert.equal(new Set(stages.map(item => item.providerSessionId)).size, 3);
       assert.equal(child.parentId, parent.id);
       assert.equal(child.role, 'worker');
       assert.equal(child.mode, 'read-only');
@@ -23991,11 +24404,12 @@ test(
         const query = "gh api graphql -f 'query=query{viewer{login}}'";
         assert.equal(threads.decide(query + ' -F number=7').allowed, true);
         for (const line of [
-          "gh api graphql -f 'query=mutation{closeIssue(input:{id:\"abc\"}){clientMutationId}}'",
+          'gh api graphql -f \'query=mutation{closeIssue(input:{id:"abc"}){clientMutationId}}\'',
           query + " -f 'query=mutation{danger}'",
           query + ' -F number=@private',
           query + ' --hostname other.test',
-        ]) assert.equal(threads.decide(line).allowed, false, line);
+        ])
+          assert.equal(threads.decide(line).allowed, false, line);
         const reading = commandRules(
           ['gh api -X GET', 'git grep', 'gh pr view'],
           'inspect',
@@ -24073,15 +24487,28 @@ test(
         })) {
           for (const [level, mode] of ordered.entries()) {
             for (const [ceiling, max_mode] of ordered.entries()) {
-              assert.equal(contracts.resolvedWorkflowChildSessionSchema.safeParse({
-                ...resolved, provider, mode, max_mode,
-              }).success, level <= ceiling, [provider, mode, max_mode].join('/'));
+              assert.equal(
+                contracts.resolvedWorkflowChildSessionSchema.safeParse({
+                  ...resolved,
+                  provider,
+                  mode,
+                  max_mode,
+                }).success,
+                level <= ceiling,
+                [provider, mode, max_mode].join('/'),
+              );
             }
           }
           const max_mode = provider === 'Codex' ? 'accept-edits' : 'supervised';
-          assert.equal(contracts.resolvedWorkflowChildSessionSchema.safeParse({
-            ...resolved, provider, mode: 'read-only', max_mode,
-          }).success, false);
+          assert.equal(
+            contracts.resolvedWorkflowChildSessionSchema.safeParse({
+              ...resolved,
+              provider,
+              mode: 'read-only',
+              max_mode,
+            }).success,
+            false,
+          );
         }
         assert.equal(contracts.childLimitViolation(resolved, undefined), null);
         const limits = contracts.workflowChildLimitsSchema.parse({
@@ -28971,6 +29398,14 @@ function githubCliFixture() {
         ],
       });
     }
+  } else if (args[0] === 'api' && args[1] === 'repos/octo/project/pulls/42') {
+    json({
+      head: {
+        sha: 'a'.repeat(40),
+        ref: 'leased-review',
+        repo: { full_name: 'octo/project' },
+      },
+    });
   } else if (args[0] === 'api' && args[3]?.endsWith('/merge')) {
     if (args.includes(`sha=${'b'.repeat(40)}`)) {
       console.error('gh: HTTP 409');
@@ -29143,6 +29578,13 @@ test(
       method: 'squash',
       expectedHeadSha: 'a'.repeat(40),
     };
+    const reservation = await request('branch-leases', {
+      action: 'acquire',
+      directory: workspace,
+      branch: 'leased-review',
+      remote: 'origin',
+    });
+    assert.equal(reservation.leases.length, 1);
     const merged = await Promise.all([
       action(merge, 42, actionId),
       request('act-on-pull-request', {
@@ -29156,7 +29598,11 @@ test(
       }),
       action({ ...merge, method: 'rebase' }, 42, actionId),
     ]);
-    assert.equal(merged[0].type, 'pull-request-action');
+    assert.equal(merged[0].type, 'pull-request-action', JSON.stringify(merged));
+    assert.deepEqual(
+      (await request('branch-leases', { action: 'list' })).leases,
+      [],
+    );
     assert.deepEqual(merged[0].result, merged[1].result);
     for (const conflict of [merged[2], await action(merge, 43, actionId)]) {
       assert.equal(conflict.code, 'invalid-request');
@@ -41719,7 +42165,7 @@ test(
       assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
     };
     const start = (title, extra = {}, id) => ({
-      tool: 'session_start_workflow',
+      tool: 'workflow_start',
       ...(id ? { id } : {}),
       arguments: {
         workflow: 'stage',
@@ -42085,6 +42531,34 @@ test(
       event => event.type === 'workflow-gate' && event.sessionId === one.id,
     );
     assert.equal(replayed.length, 1);
+    await host.request('save-launch-policy', {
+      actionId: randomUUID(),
+      expectedRevision: 3,
+      policy: { entries: [] },
+    });
+    const [pendingPolicyChange] = await controlTurn(host, coordinator.id, [
+      start('Policy changed'),
+    ]);
+    assert.equal(
+      pendingPolicyChange.result.status,
+      'pending',
+      JSON.stringify(pendingPolicyChange),
+    );
+    const currentPolicy = (await host.request('read-session-control-policy'))
+      .policy;
+    await host.request('save-session-control-policy', {
+      ...currentPolicy,
+      childModes: ['accept-edits'],
+    });
+    const blockedAdmission = await host.request('decide-inbox-item', {
+      itemId: pendingPolicyChange.result.requestId,
+      decision: 'approve',
+    });
+    assert.match(
+      JSON.stringify(blockedAdmission),
+      /does not allow the read-only mode/,
+    );
+    assert.equal((await children()).length, 6);
   },
 );
 
@@ -45566,60 +46040,196 @@ test('D100 a profile fragment edit through the change service cannot change the 
   );
 });
 
-test('work laptop policy applies the graph author mode to the isolated worktree and refuses Auto when configured', { timeout: 90_000 }, async t => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-author-mode-')));
-  const directory = join(root, 'project');
-  const data = join(root, 'data');
-  const specPath = '.agents/tasks/write.md';
-  const open = deny => launch(data, join(root, 'pid.json'), {
-    NESVO_TEST_MODE: '1',
-    NESVO_WORK_LAPTOP_MODE: '1',
-    NESVO_WORK_LAPTOP_DENY_AUTO: deny ? '1' : '0',
-    NESVO_WORKFLOWS_HOME: join(root, 'global'),
+async function callRuntimeMcp(env, tool, input) {
+  const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+    env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
   });
-  let host;
-  t.after(async () => {
-    if (host?.child.exitCode === null) await host.stop();
-    await rm(root, {recursive:true,force:true,maxRetries:10});
-  });
-  const write = async (file, text) => {
-    const target = join(directory, file);
-    await mkdir(dirname(target),{recursive:true});
-    await writeFile(target,text);
+  const closed = once(mcp, 'close');
+  const replies = createInterface({ input: mcp.stdout })[
+    Symbol.asyncIterator
+  ]();
+  const rpc = async (id, method, params) => {
+    mcp.stdin.write(
+      JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n',
+    );
+    return JSON.parse(
+      (await bounded(replies.next(), 'MCP runtime reply timed out')).value,
+    ).result;
   };
-  await write(specPath, '---\nworkflow: write\n---\nfixture:write-auto-author\n');
-  await write('.agents/workflows/workflows/write.md', '---\nname: write\nsteps: [verify]\n---\n');
-  await write('.agents/workflows/steps/verify.md', '---\nname: verify\ntype: command\nphase: pre-done\n---\ngit status --short\n');
-  const git = (...args) => promisify(execFile)('git', ['-C',directory,...args]);
-  await git('init','-q','-b','main');
-  await git('add','.');
-  await git('-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','Initial');
-  const input = {directory, specPath,workflowName:'write',provider:'Claude Code',model:'sonnet',mode:'auto',isolation:'worktree',gateProvider:'Claude Code',gateModel:'sonnet'};
-  host = open(false);
-  const reply = await host.request('start-workflow-task', input);
-  assert.equal(reply.type,'workflow-run',JSON.stringify(reply));
-  const deadline = Date.now()+30_000;
-  let detail;
-  do {
-    detail = (await host.request('get-workflow-run',{runId:reply.run.id})).detail;
-    if (['passed','failed','stopped'].includes(detail.run.status)) break;
-    await delay(80);
-  } while (Date.now()<deadline);
-  assert.equal(detail.run.status,'passed',JSON.stringify(detail));
-  assert.notEqual(detail.run.directory,directory);
-  assert.equal(await readFile(join(detail.run.directory,'auto-author.txt'),'utf8'),'written by auto author\n');
-  await assert.rejects(readFile(join(directory,'auto-author.txt')), {code:'ENOENT'});
-  await host.stop();
-  host = open(true);
-  const status = (await host.request('claude-status')).status;
-  assert.ok(status.modes.includes('auto'));
-  assert.match(status.modeRefusals.auto,/work laptop policy/);
-  const blocked = await host.request('start-workflow-task',input);
-  assert.equal(blocked.type,'error',JSON.stringify(blocked));
-  assert.equal(blocked.message,status.modeRefusals.auto);
-  const session = await host.request('create-session',{directory,title:'Denied Auto',provider:'Claude Code',model:'sonnet',mode:'auto'});
-  assert.equal(session.message,status.modeRefusals.auto);
-});
+  try {
+    await rpc(1, 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'Runtime client', version: '1' },
+    });
+    mcp.stdin.write(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'notifications/initialized',
+      }) + '\n',
+    );
+    const list = await rpc(2, 'tools/call', {
+      name: tool,
+      arguments: input,
+    });
+    return list.structuredContent;
+  } finally {
+    mcp.stdin.end();
+    await bounded(closed, 'MCP runtime reader did not exit');
+  }
+}
+
+test(
+  'work laptop policy applies the graph author mode to the isolated worktree and refuses Auto when configured',
+  { timeout: 90_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-author-mode-')),
+    );
+    const directory = join(root, 'project');
+    const data = join(root, 'data');
+    const specPath = '.agents/tasks/write.md';
+    const open = deny =>
+      launch(data, join(root, 'pid.json'), {
+        NESVO_TEST_MODE: '1',
+        NESVO_WORK_LAPTOP_MODE: '1',
+        NESVO_WORK_LAPTOP_DENY_AUTO: deny ? '1' : '0',
+        NESVO_WORKFLOWS_HOME: join(root, 'global'),
+      });
+    let host;
+    t.after(async () => {
+      if (host?.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
+    });
+    const write = async (file, text) => {
+      const target = join(directory, file);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, text);
+    };
+    await write(
+      specPath,
+      '---\nworkflow: write\n---\nfixture:write-auto-author\n',
+    );
+    await write(
+      '.agents/workflows/workflows/write.md',
+      '---\nname: write\nsteps: [verify]\n---\n',
+    );
+    await write(
+      '.agents/workflows/steps/verify.md',
+      '---\nname: verify\ntype: command\nphase: pre-done\n---\ngit status --short\n',
+    );
+    const git = (...args) =>
+      promisify(execFile)('git', ['-C', directory, ...args]);
+    await git('init', '-q', '-b', 'main');
+    await git('add', '.');
+    await git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'Initial',
+    );
+    const input = {
+      directory,
+      specPath,
+      workflowName: 'write',
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode: 'auto',
+      isolation: 'worktree',
+      gateProvider: 'Claude Code',
+      gateModel: 'sonnet',
+    };
+    host = open(false);
+    const reply = await host.request('start-workflow-task', input);
+    assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
+    const deadline = Date.now() + 30_000;
+    let detail;
+    do {
+      detail = (await host.request('get-workflow-run', { runId: reply.run.id }))
+        .detail;
+      if (['passed', 'failed', 'stopped'].includes(detail.run.status)) break;
+      await delay(80);
+    } while (Date.now() < deadline);
+    assert.equal(detail.run.status, 'passed', JSON.stringify(detail));
+    assert.notEqual(detail.run.directory, directory);
+    assert.equal(
+      await readFile(join(detail.run.directory, 'auto-author.txt'), 'utf8'),
+      'written by auto author\n',
+    );
+    await assert.rejects(readFile(join(directory, 'auto-author.txt')), {
+      code: 'ENOENT',
+    });
+    await host.stop();
+    host = open(true);
+    const status = (await host.request('claude-status')).status;
+    assert.ok(status.modes.includes('auto'));
+    assert.match(status.modeRefusals.auto, /work laptop policy/);
+    const blocked = await host.request('start-workflow-task', input);
+    assert.equal(blocked.type, 'error', JSON.stringify(blocked));
+    assert.equal(blocked.message, status.modeRefusals.auto);
+    const session = await host.request('create-session', {
+      directory,
+      title: 'Denied Auto',
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode: 'auto',
+    });
+    assert.equal(session.message, status.modeRefusals.auto);
+    const device = await host.request('enroll-config-device', {
+      name: 'Workflow author fixture',
+      confirmed: true,
+      grants: [
+        {
+          area: 'runtime',
+          verbs: ['read', 'apply'],
+          global: true,
+          projects: [],
+        },
+      ],
+    });
+    assert.equal(device.type, 'config-enrollment', JSON.stringify(device));
+    const env = {
+      ...process.env,
+      NESVO_DATA_DIR: data,
+      NESVO_CONFIG_TOKEN: device.enrollment.token,
+      NESVO_CONFIG_CONFIG: '',
+      NESVO_CONFIG_SSH: '',
+      NESVO_CONFIG_COMPUTER: '',
+    };
+    const command = { actionId: randomUUID(), input };
+    const inputFile = join(root, 'runtime.json');
+    await writeFile(inputFile, JSON.stringify(command));
+    const cli = await promisify(execFile)(
+      process.execPath,
+      [
+        'apps/host/dist/cli.js',
+        'config',
+        'runtime',
+        'workflow-start',
+        '--input-file',
+        inputFile,
+        '--json',
+      ],
+      { env },
+    ).catch(error => error);
+    assert.match(
+      cli.stdout + cli.stderr,
+      /Auto is disabled by the work laptop policy/,
+    );
+    const mcp = await callRuntimeMcp(env, 'runtime_workflow_start', {
+      ...command,
+      actionId: randomUUID(),
+    });
+    assert.equal(mcp.message, status.modeRefusals.auto, JSON.stringify(mcp));
+  },
+);
 
 test(
   'branch leases serialize workflow pushes, survive restarts and release with an Inbox notice',
@@ -45812,44 +46422,11 @@ test(
       owner: manual.owner,
     };
     assert.deepEqual(JSON.parse(cli.stdout).result, [publicLease]);
-    const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
-      env,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
-    const closed = once(mcp, 'close');
-    const replies = createInterface({ input: mcp.stdout })[
-      Symbol.asyncIterator
-    ]();
-    const rpc = async (id, method, params) => {
-      mcp.stdin.write(
-        JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n',
-      );
-      return JSON.parse(
-        (await bounded(replies.next(), 'MCP lease reply timed out')).value,
-      ).result;
-    };
-    try {
-      await rpc(1, 'initialize', {
-        protocolVersion: '2025-11-25',
-        capabilities: {},
-        clientInfo: { name: 'Lease reader', version: '1' },
-      });
-      mcp.stdin.write(
-        JSON.stringify({
-          jsonrpc: '2.0',
-          method: 'notifications/initialized',
-        }) + '\n',
-      );
-      const list = await rpc(2, 'tools/call', {
-        name: 'runtime_branch_lease_list',
-        arguments: { input: {} },
-      });
-      assert.deepEqual(list.structuredContent.result, [publicLease]);
-    } finally {
-      mcp.stdin.end();
-      await bounded(closed, 'MCP lease reader did not exit');
-    }
+    assert.deepEqual(
+      (await callRuntimeMcp(env, 'runtime_branch_lease_list', { input: {} }))
+        .result,
+      [publicLease],
+    );
     const target = { repository: manual.repository, branch: manual.branch };
     assert.equal(
       (await leases({ action: 'release', ...target, token: owned.token })).type,
@@ -45860,6 +46437,84 @@ test(
         .leases,
       [],
     );
+  },
+);
+
+test(
+  'work automation queues every overlapping run in order with a visible position',
+  { timeout: 60_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-work-queue-')),
+    );
+    const directory = join(root, 'project');
+    await mkdir(directory);
+    const host = launch(join(root, 'data'), join(root, 'pid'), {
+      NESVO_WORK_LAPTOP_MODE: '1',
+      NESVO_TEST_MODE: '1',
+      NESVO_FIXTURE_RELEASE_DIR: root,
+    });
+    t.after(async () => {
+      await writeFile(join(root, 'queue-test'), '');
+      await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const job = await host.request('save-scheduled-job', {
+      id: randomUUID(),
+      expectedRevision: null,
+      name: 'Queue fixture',
+      prompt: 'fixture:write-hold queue-test',
+      directory,
+      provider: 'claude',
+      model: 'sonnet',
+      mode: 'accept-edits',
+      effort: null,
+      workspace: 'repository',
+      concurrency: 'queue',
+      schedule: { kind: 'daily', time: '08:30' },
+      active: false,
+    });
+    assert.equal(job.type, 'scheduled-job', JSON.stringify(job));
+    const id = job.scheduledJob.id;
+    const run = async () => {
+      const reply = await host.request('run-scheduled-job-now', {
+        id,
+        requestId: randomUUID(),
+      });
+      assert.equal(reply.type, 'scheduled-job-run', JSON.stringify(reply));
+      return reply.run.id;
+    };
+    const first = await run();
+    const second = await run();
+    const third = await run();
+    const until = async check => {
+      const deadline = Date.now() + 25_000;
+      let rows;
+      do {
+        rows = (
+          await host.request('list-scheduled-job-runs', { scheduledJobId: id })
+        ).page.runs;
+        if (check(rows)) return rows;
+        await delay(100);
+      } while (Date.now() < deadline);
+      assert.fail(JSON.stringify(rows));
+    };
+    await until(
+      rows =>
+        rows.find(r => r.id === first)?.status === 'running' &&
+        rows.find(r => r.id === second)?.detail?.includes('Queue position 1') &&
+        rows.find(r => r.id === third)?.detail?.includes('Queue position 2'),
+    );
+    await writeFile(join(root, 'queue-test'), '');
+    const rows = await until(
+      history =>
+        history.length === 3 && history.every(r => r.status === 'completed'),
+    );
+    const ordered = [...rows]
+      .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
+      .map(r => r.id);
+    assert.deepEqual(ordered, [first, second, third]);
+    assert.ok(rows.every(r => !r.detail?.includes('Queue position')));
   },
 );
 
@@ -45889,6 +46544,9 @@ test(
       'gh api -X DELETE repos/org/repo',
       'eval opaque',
       'git log -1',
+      'git status && git log -1',
+      'git status > .git/config',
+      'git push origin unknown',
       'gh pr comment 99 --body hello',
     ];
     const calls = ['git status', ...denied].map(command => ({
@@ -45914,6 +46572,7 @@ test(
         rules: [
           { tool: 'Bash', pattern: 'git *' },
           { tool: 'Bash', pattern: 'gh *' },
+          { tool: 'Bash', pattern: 'git log *' },
           { tool: 'Bash', pattern: 'git log *', deny: true },
         ],
       });

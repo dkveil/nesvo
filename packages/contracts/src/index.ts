@@ -1175,7 +1175,11 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
     method: z.literal('set-transcript-retention'),
     input: retentionDaysSchema,
   }),
-  z.strictObject({ id: z.uuid(), method: z.literal('purge-transcripts') }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('purge-transcripts'),
+    input: deleteSessionGroupSchema.optional(),
+  }),
   z.strictObject({ id: z.uuid(), method: z.literal('backup-database') }),
   z.strictObject({
     id: z.uuid(),
@@ -2663,7 +2667,9 @@ export type DesktopApi = {
   saveTextFile: (input: SaveTextFileInput) => Promise<SavedTextFile>;
   transcriptRetention: () => Promise<TranscriptRetention>;
   setTranscriptRetention: (days: number | null) => Promise<TranscriptRetention>;
-  purgeTranscripts: () => Promise<TranscriptRetention>;
+  purgeTranscripts: (topic?: {
+    groupId: string;
+  }) => Promise<TranscriptRetention>;
   deleteLocalData: (confirmation: string) => Promise<void>;
   workLaptopPolicy: () => Promise<WorkLaptopPolicy>;
   setWorkLaptopPolicy: (enabled: boolean) => Promise<WorkLaptopPolicy>;

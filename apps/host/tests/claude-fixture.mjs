@@ -226,7 +226,9 @@ if (args.length === 1 && args[0] === '--version') {
   writeFileSync(join(process.env.NESVO_TEST_MCP_AUTH, 'claude-authorized'), '');
   console.log('fixture-private-oauth-output');
 } else if (
-  (process.env.NESVO_TEST_MCP_AUTH || process.env.NESVO_FIXTURE_PLAN_GRANTS || args.includes('--chrome')) &&
+  (process.env.NESVO_TEST_MCP_AUTH ||
+    process.env.NESVO_FIXTURE_PLAN_GRANTS ||
+    args.includes('--chrome')) &&
   args.includes('--strict-mcp-config') &&
   args.includes('--no-session-persistence') &&
   args[args.indexOf('--setting-sources') + 1] === '' &&
@@ -270,7 +272,21 @@ if (args.length === 1 && args[0] === '--version') {
           error: 'fixture-private-oauth-output',
         })),
       };
-      if (args.includes('--chrome')) response.mcpServers = process.env.NESVO_FIXTURE_BROWSER_STATUS === 'absent' ? [] : [{ name: 'claude-in-chrome', status: process.env.NESVO_FIXTURE_BROWSER_STATUS ?? 'connected' }];
+      if (args.includes('--chrome'))
+        response.mcpServers =
+          process.env.NESVO_FIXTURE_BROWSER_STATUS === 'absent'
+            ? []
+            : [
+                {
+                  name: 'claude-in-chrome',
+                  status: process.env.NESVO_FIXTURE_BROWSER_CONNECTION_FILE
+                    ? readFileSync(
+                        process.env.NESVO_FIXTURE_BROWSER_CONNECTION_FILE,
+                        'utf8',
+                      )
+                    : (process.env.NESVO_FIXTURE_BROWSER_STATUS ?? 'connected'),
+                },
+              ];
     } else if (subtype === 'mcp_reconnect') {
       assert.equal(frame.request.serverName, 'fixture-failed');
       writeFileSync(join(root, 'claude-reconnected'), '');
@@ -555,7 +571,9 @@ if (args.length === 1 && args[0] === '--version') {
   const streamInput = inputFormat === 'stream-json';
   if (hostPrompts) {
     assert.ok(streamInput);
-    assert.ok(['manual', 'plan', 'acceptEdits', 'auto'].includes(permissionMode));
+    assert.ok(
+      ['manual', 'plan', 'acceptEdits', 'auto'].includes(permissionMode),
+    );
   } else assert.equal(values.has('--permission-prompt-tool'), false);
   const offersQuestion = values
     .get('--tools')
@@ -1480,6 +1498,84 @@ if (args.length === 1 && args[0] === '--version') {
       },
       modelUsage: contextWindow,
     });
+  } else if (command === 'fixture:browser-screenshot') {
+    const input = { action: 'screenshot', tabId: 3 };
+    const name = 'mcp__claude-in-chrome__computer';
+    assert.ok(browser && hostPrompts);
+    const unrelated = {
+      type: 'tool_use',
+      id: 'unrelated',
+      name: 'Read',
+      input: { file_path: 'screenshot.png' },
+    };
+    emit({
+      type: 'assistant',
+      message: { id: 'unrelated-read', content: [unrelated] },
+    });
+    emit({
+      type: 'user',
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: 'unrelated',
+            content: [
+              {
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: 'image/png',
+                  data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const requestId = randomUUID();
+    emit({
+      type: 'control_request',
+      request_id: requestId,
+      request: {
+        subtype: 'can_use_tool',
+        tool_name: name,
+        tool_use_id: toolId,
+        input,
+      },
+    });
+    const frame = await nextFrame();
+    assert.equal(frame.response.response.behavior, 'allow');
+    emit({
+      type: 'assistant',
+      message: {
+        id: messageId,
+        content: [{ type: 'tool_use', id: toolId, name, input }],
+      },
+    });
+    emit({
+      type: 'user',
+      message: {
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: toolId,
+            content: [
+              {
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: 'image/png',
+                  data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5ZkAAAAASUVORK5CYII=',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    start('Captured staging.');
+    finish('Captured staging.');
   } else if (command === 'fixture:context') {
     start('Fixture context reply.');
     finish('Fixture context reply.', false, {
@@ -1525,19 +1621,40 @@ if (args.length === 1 && args[0] === '--version') {
     const list = JSON.parse(readFileSync('pull-requests.json', 'utf8'));
     const counts = {};
     for (const number of list) {
-      const query = 'query{repository(owner:"test",name:"api"){pullRequest(number:'+number+'){reviewThreads(first:100){nodes{isResolved}}}}}';
+      const query =
+        'query{repository(owner:"test",name:"api"){pullRequest(number:' +
+        number +
+        '){reviewThreads(first:100){nodes{isResolved}}}}}';
       const requestId = randomUUID();
-      emit({type:'control_request', request_id:requestId, request:{
-        subtype:'can_use_tool', tool_name:'Bash', tool_use_id:randomUUID(),
-        input:{command:"gh api graphql -f 'query="+query+"'"},
-      }});
+      emit({
+        type: 'control_request',
+        request_id: requestId,
+        request: {
+          subtype: 'can_use_tool',
+          tool_name: 'Bash',
+          tool_use_id: randomUUID(),
+          input: { command: "gh api graphql -f 'query=" + query + "'" },
+        },
+      });
       const frame = await nextFrame();
-      assert.equal(frame.response.request_id,requestId);
-      assert.equal(frame.response.response.behavior,'allow');
-      const reply = JSON.parse(execFileSync(process.execPath,['gh-fixture.mjs','api','graphql','-f','query='+query],{encoding:'utf8'}));
-      counts[number] = reply.data.repository.pullRequest.reviewThreads.nodes.filter(thread=>!thread.isResolved).length;
+      assert.equal(frame.response.request_id, requestId);
+      assert.equal(frame.response.response.behavior, 'allow');
+      const reply = JSON.parse(
+        execFileSync(
+          process.execPath,
+          ['gh-fixture.mjs', 'api', 'graphql', '-f', 'query=' + query],
+          { encoding: 'utf8' },
+        ),
+      );
+      counts[number] =
+        reply.data.repository.pullRequest.reviewThreads.nodes.filter(
+          thread => !thread.isResolved,
+        ).length;
     }
-    verdict('Review thread counts.', {...passVerdict,outputs:{unresolved:JSON.stringify(counts)}});
+    verdict('Review thread counts.', {
+      ...passVerdict,
+      outputs: { unresolved: JSON.stringify(counts) },
+    });
   } else if (command === 'fixture:verdict-pass') {
     verdict('Verdict recorded.', passVerdict);
   } else if (command === 'fixture:verdict-fail-no-evidence') {
@@ -1854,8 +1971,12 @@ if (args.length === 1 && args[0] === '--version') {
       result: 'Fixture account limit reached.',
     });
   } else if (prompt.includes('fixture:write-auto-author') && !verdictMode) {
-    if (values.get('--permission-mode') !== 'auto') throw Error('Expected Auto author mode');
-    writeFileSync(join(process.cwd(), 'auto-author.txt'), 'written by auto author\n');
+    if (values.get('--permission-mode') !== 'auto')
+      throw Error('Expected Auto author mode');
+    writeFileSync(
+      join(process.cwd(), 'auto-author.txt'),
+      'written by auto author\n',
+    );
     start('Applied worktree change.');
     finish('Applied worktree change.');
   } else if (command.startsWith('fixture:write-hold ')) {

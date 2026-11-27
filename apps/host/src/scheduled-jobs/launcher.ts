@@ -56,6 +56,7 @@ type LauncherSessions = Pick<
   | 'send'
   | 'stop'
   | 'finished'
+  | 'folderBusyMessage'
   | 'whenFolderFree'
   | 'isIdleFor'
   | 'linkPullRequest'
@@ -215,6 +216,10 @@ const workflowStartFailure = (error: unknown, directory: string): unknown => {
 export class SessionLauncher implements ScheduledJobLauncher {
   private readonly controller = new AbortController();
   private readonly deadlines = new Set<unknown>();
+  private readonly folderQueues = new Map<
+    string,
+    Set<ScheduledJobRunProgress>
+  >();
   private readonly limits: ProviderLimitGate;
 
   constructor(
@@ -226,6 +231,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     private readonly repositories: typeof isRepositoryRoot = isRepositoryRoot,
     private readonly reviews: ScheduledReviews | null = null,
     private readonly access: AutomationAccess | null = null,
+    private readonly workLaptopMode = false,
   ) {
     this.limits = new ProviderLimitGate(usage, () => this.clock.now());
   }
@@ -267,7 +273,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     signal.throwIfAborted();
     this.ensureAvailable(scheduledJob, run, operatorStarted);
     if (directory && !isWritableSessionMode(scheduledJob.mode))
-      await this.waitForFolder(scheduledJob, directory);
+      await this.waitForFolder(scheduledJob, directory, progress);
     if (ciHead && !(await prepareCiHead(ciHead, directory, signal)))
       throw new ScheduledJobLaunchError(
         'folder',
@@ -308,6 +314,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     operatorStarted?: boolean,
   ): void {
     if (
+      !this.workLaptopMode &&
       job.concurrency !== 'queue' &&
       run.trigger === 'schedule' &&
       !operatorStarted &&
@@ -322,12 +329,29 @@ export class SessionLauncher implements ScheduledJobLauncher {
   private async waitForFolder(
     scheduledJob: ScheduledJob,
     directory: string,
+    progress: ScheduledJobRunProgress,
   ): Promise<void> {
+    const access = isWritableSessionMode(scheduledJob.mode) ? 'write' : 'read';
+    const reason = this.sessions.folderBusyMessage?.(directory, access);
+    const queue =
+      this.folderQueues.get(directory) ?? new Set<ScheduledJobRunProgress>();
+    const publish = () => {
+      let position = 0;
+      for (const entry of queue)
+        entry.waiting?.('Folder queue position ' + ++position + '. ' + reason);
+    };
+    if (reason) {
+      queue.add(progress);
+      this.folderQueues.set(directory, queue);
+      publish();
+    }
     const waiting = new AbortController();
     const abort = () => waiting.abort();
     const deadline = this.clock.setTimer(
       abort,
-      scheduledJob.timeoutMinutes * MINUTE_MS,
+      progress.admitBy === undefined
+        ? scheduledJob.timeoutMinutes * MINUTE_MS
+        : Math.max(0, progress.admitBy - this.clock.now().getTime()),
     );
     this.deadlines.add(deadline);
     this.controller.signal.addEventListener('abort', abort, { once: true });
@@ -347,6 +371,11 @@ export class SessionLauncher implements ScheduledJobLauncher {
       this.clock.clearTimer(deadline);
       this.deadlines.delete(deadline);
       this.controller.signal.removeEventListener('abort', abort);
+      if (queue.delete(progress)) {
+        progress.waiting?.(null);
+        if (queue.size) publish();
+        else this.folderQueues.delete(directory);
+      }
     }
   }
 
@@ -549,7 +578,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
         });
       if (writable) {
         progress.started({ sessionId, runId: null });
-        await this.waitForFolder(scheduledJob, session.directory);
+        await this.waitForFolder(scheduledJob, session.directory, progress);
       }
       const task = ciHead
         ? `${scheduledJob.prompt}\n\nInvestigate the failing checks, apply a fix in this worktree and report the checks you ran. Pull request and log data:\n${ciHead.context}`
@@ -564,27 +593,42 @@ export class SessionLauncher implements ScheduledJobLauncher {
       if (slash && 'refusal' in slash)
         throw new ScheduledJobLaunchError('skill', slash.refusal);
       const skill = scheduledJob.promptSkill
-        ? savedSkillInput(scheduledJob.promptSkill, session.worktree && writable
-            ? { projectDirectory: session.worktree.projectDirectory, directory: session.directory }
-            : undefined)
+        ? savedSkillInput(
+            scheduledJob.promptSkill,
+            session.worktree && writable
+              ? {
+                  projectDirectory: session.worktree.projectDirectory,
+                  directory: session.directory,
+                }
+              : undefined,
+          )
         : slash
-          ? { skillId: slash.skillId, skillHash: slash.skillHash, savedSkill: undefined }
+          ? {
+              skillId: slash.skillId,
+              skillHash: slash.skillHash,
+              savedSkill: undefined,
+            }
           : undefined;
       const text = slash ? slash.text : task;
       for (;;) {
         this.controller.signal.throwIfAborted();
         try {
-          const started = this.sessions.send({
-            sessionId,
-            messageId: firstMessageId(run.id),
-            ...(writable ? { mode: scheduledJob.mode } : {}),
-            text: automationContext(text, previousReport),
-            ...(skill ? { skillId: skill.skillId, skillHash: skill.skillHash } : {}),
-          }, { savedSkill: skill?.savedSkill });
+          const started = this.sessions.send(
+            {
+              sessionId,
+              messageId: firstMessageId(run.id),
+              ...(writable ? { mode: scheduledJob.mode } : {}),
+              text: automationContext(text, previousReport),
+              ...(skill
+                ? { skillId: skill.skillId, skillHash: skill.skillHash }
+                : {}),
+            },
+            { savedSkill: skill?.savedSkill },
+          );
           return { sessionId, runId: started.runId! };
         } catch (error) {
           if (!(error instanceof FolderBusyError)) throw error;
-          await this.waitForFolder(scheduledJob, session.directory);
+          await this.waitForFolder(scheduledJob, session.directory, progress);
         }
       }
     } catch (error) {
@@ -631,7 +675,9 @@ export class SessionLauncher implements ScheduledJobLauncher {
           ...(status === 'passed'
             ? { report: workflows.report?.(workflowRunId) }
             : {}),
-          ...(status === 'failed' && scheduledJob.promptSkill && workflow.attention
+          ...(status === 'failed' &&
+          scheduledJob.promptSkill &&
+          workflow.attention
             ? { detail: workflow.attention.slice(0, 400) }
             : {}),
         });
@@ -681,7 +727,11 @@ export class SessionLauncher implements ScheduledJobLauncher {
           const result = toRunOutcome(outcome, timedOut);
           if (result.resetAt)
             this.limits.remember(scheduledJob.provider, result.resetAt);
-          if (scheduledJob.promptSkill && result.status === 'failed' && outcome.error)
+          if (
+            scheduledJob.promptSkill &&
+            result.status === 'failed' &&
+            outcome.error
+          )
             return { ...result, detail: outcome.error.slice(0, 400) };
           return result;
         },

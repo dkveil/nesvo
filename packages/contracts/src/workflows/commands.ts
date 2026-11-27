@@ -200,6 +200,12 @@ export const readWorkflowEvidenceSchema = z.strictObject({
 });
 
 export const workflowEvidenceSchema = z.strictObject({
+  image: z
+    .strictObject({
+      mime: z.enum(['image/png', 'image/jpeg']),
+      data: z.string().max(934_000),
+    })
+    .optional(),
   status: z.enum(['text', 'binary', 'too-large', 'missing']),
   text: z.string().max(workflowCommandLimits.evidencePreviewBytes).nullable(),
   bytes: z.number().int().nonnegative(),
