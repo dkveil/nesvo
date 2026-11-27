@@ -20,6 +20,7 @@ Paths are relative to `apps/host/src` unless they start with `desktop:`, which m
 | Gate rule proposal after a run (D77, D90)                    | `workflows/gate-rule-service.ts` `decide`                 | `gate-proposal`         | Accept. A destructive check command waits for Full. Undo stays in Change history |
 | Lesson proposal (D77)                                        | `lessons/service.ts` `decide`                             | `gate-proposal`         | Approve. Undo stays in Settings › Lessons                                        |
 | Ask-first automation start (D74)                             | `scheduled-jobs/service.ts` `decideStart`                 | `automation-start`      | Start                                                                            |
+| Workflow launch requested by a coordinator (D95)             | `workflows/orchestrator.ts` `settle`                      | `workflow-launch`       | Approve that launch once. Full access launches wait for Full                     |
 | Configuration proposal classified for review (D85)           | `workflows/configuration-changes.ts` `decide`             | `configuration-change`  | Apply the previewed change, recorded with who proposed it                        |
 | Setup profile entry withheld for review, machine layer (D89) | `setup-profile-review-queue.ts`, then `decide`            | `profile-authority`     | Approve the entry                                                                |
 | Worktree setup recipe approved by content (D88, D89)         | `worktree-recipes/service.ts` `decide`                    | `definition-approval`   | Approve the exact recipe. An unreviewed repository script waits for Full         |
@@ -58,7 +59,7 @@ These need something only the owner can give, at every level:
 
 - a workflow gate with a choice, files or fields form;
 - a question a session asks the owner (D84);
-- an item posted from outside Nesvo (D79) and an Inbox rule ask with options, including workflow launch decisions on this version (D91);
+- an item posted from outside Nesvo (D79) and an Inbox rule ask with options;
 - a configuration proposal that needs details the proposal does not carry: a Claude allow rule pattern, a device scope, a phone pairing or an SSH identity (D85);
 - a read-only integration grant, because the owner chooses the tool or the whole server (D88);
 - watcher Start, which stays an owner action each app lifetime (D88);
@@ -72,7 +73,6 @@ These categories exist in `autonomyCategories` with their answers. Nothing raise
 
 | Category                   | Seam                           | From | Answer                       |
 | -------------------------- | ------------------------------ | ---- | ---------------------------- |
-| `workflow-launch`          | `resolveLaunchDecision`        | Auto | Start the launch             |
 | `launch-policy-change`     | `resolveLaunchDecision`        | Full | Apply the change             |
 | `launch-limit-change`      | `resolveLaunchDecision`        | Full | Apply the change             |
 | `configuration-change`     | `resolveConfigurationDecision` | Auto | Apply the previewed change   |

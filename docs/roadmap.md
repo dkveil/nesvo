@@ -164,7 +164,7 @@ The launch policy of the computer lists the workflow, folder and mode combinatio
 
 A launched run executes its pinned definition with every gate. Human gates wait for the owner and no session control tool decides them. The launching session receives the launch decision, each settled step, each human gate and the final report through `events_wait`, and `session_status` carries the run status, the open gate and the report. Launches are idempotent by action ID, occupy a slot of the coordinator group while the run is active and are not replayed after a restart. A Full access launch needs the D82 host switch and an explicit policy entry or the owner's decision. The maximum group size setting now accepts up to 32 sessions and still defaults to four.
 
-Every owner decision of this package passes through `resolveLaunchDecision`, which answers ask. A later package can answer from a computer-wide autonomy setting without changing the launch path.
+At the D100 Auto level, a new workflow launch outside the launch policy is approved once for its exact request. Full access launches require the Full level for automatic approval. Previously pending requests retain their Inbox decision, and approval keeps the existing launch checks and workflow gates.
 
 ## D97: External events, import relations, profile repositories and release signing
 

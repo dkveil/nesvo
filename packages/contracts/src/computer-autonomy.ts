@@ -202,7 +202,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'auto',
     answer: 'Start the launch',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'launch-policy-change',

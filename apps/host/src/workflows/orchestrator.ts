@@ -170,6 +170,7 @@ export class WorkflowOrchestrator {
     if (
       this.ports.decide({
         category: 'workflow-launch',
+        requestId,
         scope: { sessionId: session.id, ...launch },
         risk: launchRisk(launch.mode),
       }) === 'allow'

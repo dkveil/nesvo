@@ -1,8 +1,11 @@
 import type { SessionMode } from '@nesvo/contracts';
+import { decideForSeam } from '../autonomy/seam';
+import { permissionProject } from '../sessions/claude-autonomy';
 
 export type LaunchDecisionRequest =
   | {
       category: 'workflow-launch';
+      requestId: string;
       scope: {
         sessionId: string;
         workflow: string;
@@ -36,4 +39,20 @@ export const launchRisk = (
       ? 'read-only'
       : 'writable';
 
-export const resolveLaunchDecision: LaunchDecisionResolver = () => 'ask';
+export const resolveLaunchDecision: LaunchDecisionResolver = request => {
+  if (request.category !== 'workflow-launch') return 'ask';
+  const { scope, requestId } = request;
+  let project: string;
+  try {
+    project = permissionProject(scope.folder);
+  } catch {
+    return 'ask';
+  }
+  return decideForSeam({
+    category: request.category,
+    key: `workflow-launch/${requestId}`,
+    summary: `Approved the launch of ${scope.workflow}`,
+    scope: { sessionId: scope.sessionId, workflow: scope.workflow, project },
+    risk: request.risk === 'full-access' ? 'escalated' : 'normal',
+  });
+};

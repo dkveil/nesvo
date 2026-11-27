@@ -40625,6 +40625,42 @@ test(
       ).length,
       1,
     );
+
+    await host.stop();
+    host = boot({ NESVO_ISOLATED_PROFILE: '1' });
+    const [manual] = await controlTurn(host, created.session.id, [
+      { ...call, id: 'toolu_launch_ask_level' },
+    ]);
+    assert.equal(manual.result.status, 'pending', JSON.stringify(manual));
+    const levelAtLaunch = await host.request('computer-autonomy', {
+      action: 'set-level',
+      level: 'auto',
+    });
+    assert.equal(
+      levelAtLaunch.type,
+      'computer-autonomy',
+      JSON.stringify(levelAtLaunch),
+    );
+    assert.equal(levelAtLaunch.result.autonomy.level, 'auto');
+
+    const autoCall = { ...call, id: 'toolu_launch_auto_level' };
+    const [automatic] = await controlTurn(host, created.session.id, [autoCall]);
+    assert.equal(automatic.result.status, 'started', JSON.stringify(automatic));
+    const [retry] = await controlTurn(host, created.session.id, [autoCall]);
+    assert.deepEqual(retry.result, automatic.result);
+    const history = await host.request('computer-autonomy', {
+      action: 'history',
+      category: 'workflow-launch',
+      limit: 10,
+    });
+    assert.equal(history.type, 'computer-autonomy', JSON.stringify(history));
+    assert.equal(history.result.history.length, 1);
+    assert.equal(history.result.history[0].sessionId, created.session.id);
+    assert.equal(history.result.history[0].level, 'auto');
+    const pending = (await host.request('list-inbox-items')).items.find(
+      item => item.id === manual.result.requestId,
+    );
+    assert.equal(pending.status, 'pending');
   },
 );
 
