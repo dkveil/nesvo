@@ -77,7 +77,8 @@ function describe(receipts: ControlReceipt[]): string {
   const [first] = receipts;
   if (
     receipts.length === 1 &&
-    first?.tool === 'session_start_workflow' &&
+    (first?.tool === 'workflow_start' ||
+      first?.tool === 'session_start_workflow') &&
     first.ok
   ) {
     if (first.status === 'pending')
@@ -87,7 +88,8 @@ function describe(receipts: ControlReceipt[]): string {
   const names = [...new Set(receipts.map(item => item.tool))]
     .slice(0, 3)
     .map(tool => {
-      if (tool === 'session_start_workflow') return 'start a child workflow';
+      if (tool === 'workflow_start' || tool === 'session_start_workflow')
+        return 'start a child workflow';
       const title = sessionControlToolTitle(tool);
       return title.charAt(0).toLowerCase() + title.slice(1);
     });

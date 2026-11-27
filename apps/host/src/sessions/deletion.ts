@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   SESSION_DELETE_GRACE_MS,
   isGroupableSession,
+  pendingStageQuestion,
   type DeleteSessionInput,
   type DesktopEvent,
   type RestoreSessionInput,
@@ -58,7 +59,10 @@ export class SessionDeletions {
     this.runRetention();
     this.retentionTimer = setInterval(
       () => this.runRetention(),
-      60 * 60 * 1000,
+      process.env.NESVO_TEST_MODE === '1' &&
+        Number(process.env.NESVO_TEST_RETENTION_INTERVAL_MS) >= 50
+        ? Number(process.env.NESVO_TEST_RETENTION_INTERVAL_MS)
+        : 60 * 60 * 1000,
     ).unref();
   }
 
@@ -87,10 +91,20 @@ export class SessionDeletions {
     );
   }
 
-  async purgeRetained() {
+  async purgeRetained(groupId?: string) {
     const { days } = this.retention();
-    if (days === null) return { days, purgedSessions: 0 };
-    const cutoff = retentionCutoff(days, this.now());
+    if (days === null && !groupId) return { days, purgedSessions: 0 };
+    const cutoff = groupId
+      ? null
+      : retentionCutoff(days!, this.now()).toISOString();
+    const pending = new Set(
+      this.database
+        .prepare(
+          "SELECT DISTINCT session_id FROM inbox_items WHERE status='pending' AND session_id IS NOT NULL",
+        )
+        .all()
+        .map(row => String(row.session_id)),
+    );
     const all = this.sessions.list();
     const reviewSessions = new Set(
       this.reviews
@@ -100,13 +114,32 @@ export class SessionDeletions {
     );
     const targets = new Map<string, string>();
     for (const root of all) {
-      if (!isGroupableSession(root) || root.workflowRunId || !root.archivedAt)
+      if (
+        !isGroupableSession(root) ||
+        root.workflowRunId ||
+        !root.archivedAt ||
+        (groupId && groupId !== root.groupId)
+      )
         continue;
       const tree = [root, ...this.descendants(root, all)];
       if (
         tree.some(
           item =>
-            item.updatedAt >= cutoff.toISOString() ||
+            (cutoff !== null && item.updatedAt >= cutoff) ||
+            pending.has(item.id) ||
+            !!pendingStageQuestion(item) ||
+            item.plan?.status === 'plan-ready' ||
+            item.stageRecords.some(
+              record =>
+                record.kind === 'decision' &&
+                record.status === 'needed' &&
+                !item.stageRecords.some(
+                  answer =>
+                    answer.kind === 'decision' &&
+                    answer.itemId === record.itemId &&
+                    answer.status === 'decided',
+                ),
+            ) ||
             item.queue.length > 0 ||
             this.sessions.isRunning(item.id) ||
             waitsForOperator(item) ||
@@ -116,14 +149,18 @@ export class SessionDeletions {
         continue;
       for (const item of tree) targets.set(item.id, root.id);
     }
-    this.database
-      .prepare('DELETE FROM transcript_files WHERE modified_at < ?')
-      .run(cutoff.getTime());
-    if (targets.size === 0) return { days, purgedSessions: 0 };
     const ids = [...targets.keys()];
-    const deletion = this.purge(ids, targets);
-    this.emit({ type: 'sessions-removed', sessionIds: ids });
-    await deletion;
+    if (ids.length) {
+      const deletion = this.purge(ids, targets, !!groupId);
+      this.emit({ type: 'sessions-removed', sessionIds: ids });
+      await deletion;
+    }
+    if (cutoff) {
+      this.database.prepare(`DELETE FROM transcript_files WHERE modified_at < ? AND NOT EXISTS (
+        SELECT 1 FROM sessions WHERE document ->> '$.provider' = transcript_files.provider
+        AND document ->> '$.providerSessionId' = transcript_files.provider_session_id
+      )`).run(Date.parse(cutoff));
+    }
     return { days, purgedSessions: ids.length };
   }
 
@@ -222,13 +259,18 @@ export class SessionDeletions {
     this.arm();
   }
 
-  private purge(sessionIds: string[], roots?: ReadonlyMap<string, string>) {
+  private purge(
+    sessionIds: string[],
+    roots?: ReadonlyMap<string, string>,
+    clearTopicCache = false,
+  ) {
     const released = new Set(
       sessionIds.flatMap(sessionId =>
         this.attachmentIds('WHERE sessions.id = ?', sessionId),
       ),
     );
     const purgedAt = this.now().toISOString();
+    const topicSessions = clearTopicCache ? this.sessions.list() : [];
     this.transaction(() => {
       const statements = [
         'DELETE FROM history_entries WHERE session_id = ?',
@@ -245,6 +287,36 @@ export class SessionDeletions {
         );
         for (const [id, root] of roots)
           insert.run(id, root, purgedAt, purgedAt);
+      }
+      if (clearTopicCache) {
+        const removed = new Set(sessionIds);
+        const retained = new Set(
+          topicSessions
+            .filter(item => !removed.has(item.id))
+            .map(item => item.provider + ':' + item.providerSessionId),
+        );
+        for (const session of topicSessions) {
+          if (
+            !removed.has(session.id) ||
+            !session.providerSessionId ||
+            retained.has(session.provider + ':' + session.providerSessionId)
+          )
+            continue;
+          this.database
+            .prepare(
+              'DELETE FROM transcript_files WHERE provider = ? AND provider_session_id = ?',
+            )
+            .run(session.provider, session.providerSessionId);
+          this.database
+            .prepare('INSERT OR IGNORE INTO metadata (key,value) VALUES (?,?)')
+            .run(
+              'purged_transcript:' +
+                session.provider +
+                ':' +
+                session.providerSessionId,
+              '1',
+            );
+        }
       }
       for (const sessionId of sessionIds) {
         for (const statement of statements) statement.run(sessionId);

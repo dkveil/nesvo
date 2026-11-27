@@ -920,9 +920,12 @@ const api: DesktopApi = {
         retentionDaysSchema.parse(days),
       ),
     ),
-  purgeTranscripts: async () =>
+  purgeTranscripts: async topic =>
     transcriptRetentionSchema.parse(
-      await ipcRenderer.invoke('nesvo:purge-transcripts'),
+      await ipcRenderer.invoke(
+        'nesvo:purge-transcripts',
+        deleteSessionGroupSchema.optional().parse(topic),
+      ),
     ),
   deleteLocalData: async confirmation => {
     await ipcRenderer.invoke('nesvo:delete-local-data', confirmation);

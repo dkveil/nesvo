@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -70,6 +70,21 @@ export async function agentDeckImportFixture(
         JSON.stringify({ claude_session_id: t3.duplicateId }),
         'release',
       );
+      const template = await readFile(t3.duplicateTranscript, 'utf8');
+      for (const suffix of ['two', 'three']) {
+        const native = randomUUID();
+        await writeFile(
+          t3.duplicateTranscript.replace(t3.duplicateId, native),
+          template.replaceAll(t3.duplicateId, native),
+        );
+        stage.run(
+          'stage-' + suffix,
+          'Release stage ' + suffix,
+          t3.workspace,
+          JSON.stringify({ claude_session_id: native }),
+          'release',
+        );
+      }
       stage.run(
         'orphan',
         'Orphan stage',

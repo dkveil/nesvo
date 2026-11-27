@@ -3,15 +3,24 @@ import {
   deleteLocalDataPhrase,
   retentionDaysSchema,
   type DesktopApi,
+  type SessionGroup,
   type TranscriptRetention,
   type WorkLaptopPolicy,
 } from '@nesvo/contracts';
+import { groupPath } from '../session-sidebar/session-tree';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
@@ -30,7 +39,17 @@ export function DataPrivacySettings({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [dialog, setDialog] = useState<'purge' | 'delete'>();
+  const [dialog, setDialog] = useState<'purge' | 'topic' | 'delete'>();
+  const [groups, setGroups] = useState<SessionGroup[]>([]);
+  const [topicId, setTopicId] = useState('');
+  const topic = groups.find(group => group.id === topicId);
+  useEffect(() => {
+    if (localConnected)
+      void api
+        .listSessionGroups()
+        .then(reply => setGroups(reply.groups))
+        .catch(failure => setError(errorDetail(failure)));
+  }, [api, localConnected]);
 
   useEffect(() => {
     void workLaptopPolicy()
@@ -155,6 +174,33 @@ export function DataPrivacySettings({
           </Button>
         </SettingsRow>
         <SettingsRow
+          title="Delete topic history"
+          description="Remove archived conversations in one group. Active sessions, pending decisions and the group itself are kept."
+        >
+          <Select
+            value={topicId}
+            onValueChange={value => setTopicId(value ?? '')}
+          >
+            <SelectTrigger aria-label="Topic history to delete">
+              <SelectValue placeholder="Choose group" />
+            </SelectTrigger>
+            <SelectContent>
+              {groups.map(group => (
+                <SelectItem key={group.id} value={group.id}>
+                  {groupPath(group, groups)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            disabled={!localConnected || !topic || pending}
+            onClick={() => setDialog('topic')}
+          >
+            Delete history
+          </Button>
+        </SettingsRow>
+        <SettingsRow
           title="Delete all Nesvo data on this computer"
           description="Permanently removes local sessions, backups, attachments, logs and Nesvo settings, then closes the app."
         >
@@ -178,7 +224,9 @@ export function DataPrivacySettings({
         title={
           dialog === 'delete'
             ? 'Delete all Nesvo data on this computer?'
-            : 'Purge expired transcripts?'
+            : dialog === 'topic'
+              ? `Delete archived history in ${topic ? groupPath(topic, groups) : 'this group'}?`
+              : 'Purge expired transcripts?'
         }
         description={
           dialog === 'delete'
@@ -203,7 +251,11 @@ export function DataPrivacySettings({
             return started;
           }
           return action(async () => {
-            const result = await api.purgeTranscripts();
+            if (dialog === 'topic' && !topic)
+              throw new Error('Choose an existing group.');
+            const result = await api.purgeTranscripts(
+              dialog === 'topic' ? { groupId: topic!.id } : undefined,
+            );
             setMessage(`Sessions purged: ${result.purgedSessions}.`);
           });
         }}

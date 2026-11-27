@@ -932,9 +932,12 @@ void app.whenReady().then(async () => {
       retentionDaysSchema.parse(days),
     );
   });
-  handle('nesvo:purge-transcripts', event => {
+  handle('nesvo:purge-transcripts', (event, topic: unknown) => {
     authorize(event);
-    return computers.execute('purge-transcripts', undefined);
+    return computers.execute(
+      'purge-transcripts',
+      deleteSessionGroupSchema.optional().parse(topic),
+    );
   });
   handle('nesvo:work-laptop-policy', event => {
     authorize(event);

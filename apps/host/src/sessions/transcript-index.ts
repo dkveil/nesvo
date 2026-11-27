@@ -312,8 +312,14 @@ export class TranscriptIndex {
     transcript: Transcript | undefined,
   ) {
     const days = readRetentionDays(this.database);
-    if (days !== null && file.modifiedAt < retentionCutoff(days).getTime())
+    if (
+      this.database
+        .prepare('SELECT 1 FROM metadata WHERE key = ?')
+        .get('purged_transcript:' + provider + ':' + file.id)
+    )
       return;
+    if (days !== null && file.modifiedAt < retentionCutoff(days).getTime() &&
+      !this.database.prepare("SELECT 1 FROM sessions WHERE document ->> '$.provider' = ? AND document ->> '$.providerSessionId' = ? LIMIT 1").get(provider,file.id)) return;
     this.transaction(() => {
       this.database
         .prepare('DELETE FROM transcript_entries WHERE path = ?')

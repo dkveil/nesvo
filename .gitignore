@@ -54,6 +54,7 @@
 !/apps/host/tests/surroundings-decisions.test.mjs
 !/apps/host/tests/provider-profile-directory.mjs
 !/apps/host/tests/manager-import-fixture.mjs
+!/apps/host/tests/privacy-desktop-fixture.mjs
 !/apps/host/tests/git-head-hang-fixture.mjs
 !/apps/host/tests/git-hang-fixture.mjs
 !/apps/host/tests/daemon.integration.test.mjs
