@@ -55,6 +55,8 @@ function prepare(
       value === undefined
         ? undefined
         : renderChildTemplate(value, execution, source, index, limit);
+    if (session.mode.includes('{{') && !session.max_mode && !execution.run.workflow.child_limits?.modes?.length)
+      throw new Error('A templated child mode needs a declared session.max_mode or child_limits.modes.');
     const rendered = {
       ...session,
       provider: expand(session.provider, 200),

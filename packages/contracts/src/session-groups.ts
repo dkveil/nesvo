@@ -51,6 +51,12 @@ export const sessionGroupSchema = z.strictObject({
   defaults: sessionGroupDefaultsSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  notes: z
+    .object({
+      version: z.number().int().positive(),
+      text: z.string().max(8192),
+    })
+    .optional(),
 });
 
 export const sessionGroupListSchema = z.strictObject({
@@ -70,8 +76,14 @@ export const updateSessionGroupSchema = z
     groupId: z.uuid(),
     name: sessionGroupNameSchema.optional(),
     defaults: sessionGroupDefaultsSchema.optional(),
+    notes: z
+      .strictObject({
+        expectedVersion: z.number().int().nonnegative(),
+        text: z.string().max(8192),
+      })
+      .optional(),
   })
-  .refine(value => !!value.name || !!value.defaults, {
+  .refine(value => !!value.name || !!value.defaults || !!value.notes, {
     message: 'Change the name or the defaults',
   });
 

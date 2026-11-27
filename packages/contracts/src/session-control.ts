@@ -515,6 +515,13 @@ export const sessionControlTools = {
     description:
       'Start a workflow run on this computer. Name the workflow and give the task as prompt text or as spec, the path of a task spec file. directory (relative to your folder or absolute) or repository (a tracked repository, owner/name) selects the folder; without them your folder applies. worktree runs it in a new Git worktree. provider, model, effort and mode select the author session; without them your provider and model and the mode declared by the workflow apply. The run executes the pinned workflow with every gate; human gates go to the computer owner and you cannot decide them. The owner launch policy says which workflows, folders and modes start directly. A launch outside it waits for the owner in the Inbox and the result says pending; events_wait reports the decision, each settled step, each human gate and the final report.',
   },
+  session_resume: {
+    title: 'Resume interrupted child',
+    mutation: true,
+    input: z.strictObject({ sessionId: z.uuid(), runId: z.uuid() }),
+    description:
+      'After a child disconnects, read session_status. If recovery is coordinator, resume its exact interrupted run once on its existing provider thread. If recovery is owner, leave it in the Inbox.',
+  },
   session_send: {
     title: 'Send to session',
     mutation: true,
@@ -749,6 +756,7 @@ export const sessionControlWaitSchema = z.enum([
   'question',
 ]);
 export const sessionControlChildSchema = z.strictObject({
+  recovery: z.enum(['coordinator', 'owner']).optional(),
   sessionId: z.uuid(),
   title: z.string(),
   provider: providerSchema,

@@ -83,9 +83,9 @@ export function useHousekeeping(
         desktopApi(hostId).updateSessionGroup({ groupId, name }),
       );
     },
-    updateDefaults: (hostId, groupId, defaults) =>
+    updateDefaults: (hostId, groupId, defaults, notes) =>
       groupsChange(hostId, 'save the group defaults', () =>
-        desktopApi(hostId).updateSessionGroup({ groupId, defaults }),
+        desktopApi(hostId).updateSessionGroup({ groupId, defaults, notes }),
       ),
     moveGroup: async (hostId, groupId, parentId, position) => {
       await groupsChange(hostId, 'move the group', () =>

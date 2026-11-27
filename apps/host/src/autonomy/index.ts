@@ -38,6 +38,7 @@ export { decideForSeam } from './seam';
 export type { SeamDecision } from './seam';
 
 type Ports = {
+  workLaptopMode?: boolean;
   database: DatabaseSync;
   emit: (event: DesktopEvent) => void;
   submit: LoopbackSubmit;
@@ -66,7 +67,12 @@ const eventScans: Partial<Record<DesktopEvent['type'], string>> = {
 };
 
 export function installAutonomy(ports: Ports) {
-  const service = new AutonomyService(ports.database, ports.emit);
+  const service = new AutonomyService(
+    ports.database,
+    ports.emit,
+    undefined,
+    ports.workLaptopMode,
+  );
   bindAutonomySeam(service);
   const safeProject = (directory: string) => {
     try {

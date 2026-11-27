@@ -91,6 +91,7 @@ const childSessionShape = {
   model: z.string().trim().min(1).max(200),
   effort: reasoningEffortSchema.optional(),
   mode: sessionModeSchema,
+  max_mode: sessionModeSchema.optional(),
   directory: childFieldSchema.optional(),
   repository: childFieldSchema.max(200).optional(),
   worktree: z.boolean().optional(),
@@ -106,6 +107,18 @@ const childSessionShape = {
 
 export const resolvedWorkflowChildSessionSchema = z
   .strictObject(childSessionShape)
+  .refine(
+    value =>
+      !value.max_mode ||
+      (isStepSessionMode(value.provider, value.max_mode) &&
+        sessionModeSchema.options.indexOf(value.mode) <=
+          sessionModeSchema.options.indexOf(value.max_mode)),
+    {
+      path: ['mode'],
+      message:
+        'The expanded mode exceeds the declared max_mode or the maximum is unavailable for this provider.',
+    },
+  )
   .refine(value => isStepSessionMode(value.provider, value.mode), {
     path: ['mode'],
     message: 'Choose a permission mode supported by the provider.',

@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
+import { Textarea } from '@/shared/ui/textarea';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -46,7 +47,10 @@ type Props = {
   hostId: string;
   profiles: ProviderProfile[];
   onOpenChange: (open: boolean) => void;
-  onSave: (defaults: SessionGroupDefaults) => Promise<boolean>;
+  onSave: (
+    defaults: SessionGroupDefaults,
+    notes?: { expectedVersion: number; text: string },
+  ) => Promise<boolean>;
 };
 
 const ANY = 'any';
@@ -100,6 +104,7 @@ export function GroupDefaultsDialog({
   const [draft, setDraft] = useState<Draft>(() =>
     toDraft(group?.defaults ?? {}),
   );
+  const [notes, setNotes] = useState(group?.notes?.text ?? '');
   const [saving, setSaving] = useState(false);
   const { provider } = draft;
   const profileId =
@@ -175,10 +180,10 @@ export function GroupDefaultsDialog({
     >
       <DialogContent className="gap-4 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New-session defaults for {group?.name}</DialogTitle>
+          <DialogTitle>Settings for {group?.name}</DialogTitle>
           <DialogDescription>
-            These values only pre-fill the form when you start a session from
-            this group. Existing sessions keep their settings.
+            Folder and provider defaults apply to new sessions. Topic notes
+            apply from the next turn.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -336,6 +341,18 @@ export function GroupDefaultsDialog({
               </Select>
             </Field>
           </div>
+          <Field
+            id="group-topic-notes"
+            label="Topic notes"
+            hint="Sessions in this group receive your notes on their next turn."
+          >
+            <Textarea
+              id="group-topic-notes"
+              value={notes}
+              maxLength={8192}
+              onChange={event => setNotes(event.target.value)}
+            />
+          </Field>
           {!parsed.success && (
             <StatusMessage tone="error">
               {parsed.error.issues[0]?.message}
@@ -351,12 +368,17 @@ export function GroupDefaultsDialog({
             onClick={async () => {
               if (!parsed.success) return;
               setSaving(true);
-              const saved = await onSave(parsed.data);
+              const saved = await onSave(
+                parsed.data,
+                notes !== (group?.notes?.text ?? '')
+                  ? { expectedVersion: group?.notes?.version ?? 0, text: notes }
+                  : undefined,
+              );
               setSaving(false);
               if (saved) onOpenChange(false);
             }}
           >
-            {saving ? 'Saving…' : 'Save defaults'}
+            {saving ? 'Saving…' : 'Save'}
           </Button>
         </DialogFooter>
       </DialogContent>

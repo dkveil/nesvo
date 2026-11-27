@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { hostDiagnostic } from '../log-redaction';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -72,8 +73,9 @@ const AUTHORITY_DEFAULTS = {
 export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
 
 export type AutomationAuthorityPort = {
+  diskSpaceHold?: (directory: string | null) => Promise<string | null>;
   modeRefusal: (
-    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode'>,
+    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode' | 'permissions'>,
   ) => string | null;
   epoch: () => string | null;
   decide?: AutomationDecisionResolver;
@@ -255,7 +257,7 @@ export class ScheduledJobService {
   }
 
   private requireMode(
-    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode'>,
+    definition: Pick<ScheduledJobDefinition, 'provider' | 'mode' | 'permissions'>,
   ): void {
     const refusal = this.authority?.modeRefusal(definition);
     if (refusal) throw new ScheduledJobError('invalid-request', refusal);
@@ -347,6 +349,7 @@ export class ScheduledJobService {
         parsed.error.issues[0]!.message,
       );
     const job = parsed.data;
+    this.requireMode(job);
     this.store.transact(() => {
       if (!this.store.replace(job, current.revision)) throw staleRevision();
       this.store.saveApproval(job.id, this.approvalRecord(job, by, at));
@@ -942,7 +945,7 @@ export class ScheduledJobService {
   ): ScheduledRunOutcome {
     if (this.store.hasActiveRun(job.id) && !this.queues(job))
       return { status: 'skipped', reason: 'overlap', missedCount: skipped };
-    if (!this.sessions.isIdleFor(OPERATOR_IDLE_MS, now))
+    if (job.concurrency !== 'queue' && !this.sessions.isIdleFor(OPERATOR_IDLE_MS, now))
       return { status: 'skipped', reason: 'busy', missedCount: skipped };
     return { status: 'starting', reason: null, missedCount: skipped };
   }
@@ -957,6 +960,30 @@ export class ScheduledJobService {
         risk: 'routine',
       }) === 'allow'
     );
+  }
+
+  private async waitForDisk(job: ScheduledJob, run: StoredRun, workspace: string | null) {
+    if (!this.authority?.diskSpaceHold) return;
+    const deadline = Date.parse(run.recordedAt) + job.timeoutMinutes * MINUTE_MS;
+    for (;;) {
+      this.controller.signal.throwIfAborted();
+      const hold = await this.authority.diskSpaceHold(workspace);
+      if (!hold) {
+        if (run.detail) {
+          delete run.detail;
+          this.store.updateRun(run);
+          this.emitRun(run);
+        }
+        return;
+      }
+      if (hold !== run.detail) {
+        run.detail = hold;
+        this.store.updateRun(run);
+        this.emitRun(run);
+      }
+      if (this.clock.now().getTime() >= deadline) throw new SessionError('busy', hold);
+      await delay(Math.min(5000, deadline - this.clock.now().getTime()), undefined, { signal: this.controller.signal });
+    }
   }
 
   private async turn(job: ScheduledJob, run: StoredRun): Promise<void> {
@@ -1031,6 +1058,7 @@ export class ScheduledJobService {
       .then(async () => {
         await this.turn(scheduledJob, run);
         this.controller.signal.throwIfAborted();
+        await this.waitForDisk(scheduledJob, run, ciHead?.directory ?? scheduledJob.directory);
         run = await this.authorize(scheduledJob, run);
         this.controller.signal.throwIfAborted();
         const reviewed = await this.profile?.verify(scheduledJob, this.controller.signal).catch(error => {

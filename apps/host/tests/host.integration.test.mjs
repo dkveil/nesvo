@@ -198,7 +198,7 @@ test(
       script,
       `
     const fs = require('node:fs');
-    fs.appendFileSync(${JSON.stringify(runs)}, 'run\\n');
+    fs.appendFileSync(${JSON.stringify(runs)}, JSON.stringify(process.argv[2]) + '\\n');
     const emit = value => console.log(JSON.stringify(value));
     emit({eventId:'alpha-1',kind:'notify',title:'Alpha',text:'Build 42 finished'});
     emit({eventId:'twin-1',kind:'notify',title:'Twin',text:'Ambiguous event'});
@@ -232,7 +232,7 @@ test(
       directory,
       command: {
         executable: process.execPath,
-        argv: [script],
+        argv: [script, '<cursor>'],
         files: [script],
         timeoutMs: 30_000,
       },
@@ -270,7 +270,14 @@ test(
     assert.ok(watcher.restarts >= 1, JSON.stringify(watcher));
     assert.ok(watcher.invalidLines >= 2, JSON.stringify(watcher));
     assert.match(watcher.issue ?? '', /KB|JSON|format/);
-    assert.ok((await readFile(runs, 'utf8')).split('\n').length > 2);
+    assert.deepEqual(
+      (await readFile(runs, 'utf8'))
+        .trim()
+        .split('\n')
+        .slice(0, 2)
+        .map(line => JSON.parse(line)),
+      ['', 'missing-1'],
+    );
     const history = (
       await host.request('external-session-messages', {
         action: 'history',
@@ -28895,6 +28902,16 @@ test(
     assert.equal(created.type, 'session-groups', JSON.stringify(created));
     assert.equal(created.list.groups[0].name, 'Work');
     assert.deepEqual(created.list.groups[0].defaults, defaults);
+    const writeNotes = text =>
+      host.request('update-session-group', {
+        groupId: work,
+        notes: { expectedVersion: 0, text },
+      });
+    assert.deepEqual(
+      (await writeNotes('Use the staging account.')).list.groups[0].notes,
+      { version: 1, text: 'Use the staging account.' },
+    );
+    assert.equal((await writeNotes('Stale edit')).type, 'error');
     assert.equal(
       (await createGroup(client, 'Client', work)).type,
       'session-groups',
@@ -34940,6 +34957,95 @@ test('a Claude coordinator creates, steers and waits for child sessions through 
     await rm(directory, { recursive: true, force: true });
     await rm(elsewhere, { recursive: true, force: true });
   }
+});
+
+test('a work laptop reports a lost child to the coordinator and Inbox before recovery', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-child-recovery-')),
+  );
+  const host = launch(directory, join(directory, 'fixture.pid'), {
+    NESVO_WORK_LAPTOP_MODE: '1',
+    NESVO_FIXTURE_RECOVERY_DISCONNECT: '1',
+  });
+  t.after(async () => {
+    await host.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+  });
+  await host.request('save-session-control-policy', { enabled: true });
+  const parent = (
+    await host.request('create-session', {
+      title: 'Coordinator',
+      provider: 'Codex',
+      model: 'fixture-codex',
+      directory,
+    })
+  ).session;
+  const [created] = await controlTurn(host, parent.id, [
+    {
+      tool: 'session_create',
+      arguments: {
+        title: 'Recoverable child',
+        provider: 'Codex',
+        model: 'fixture-codex',
+        mode: 'read-only',
+        prompt: 'fixture:disconnect',
+      },
+    },
+  ]);
+  assert.ok(created.success, JSON.stringify(created));
+  const child = await finishedChild(
+    host,
+    created.result.sessionId,
+    'interrupted',
+  );
+  assert.equal(
+    child.interruption.recovery,
+    'coordinator',
+    JSON.stringify(child.interruption),
+  );
+  const inbox = (await host.request('list-inbox-items')).items;
+  assert.ok(
+    inbox.some(
+      item =>
+        item.sessionId === child.id && item.rule?.name === 'child-recovery',
+    ),
+  );
+  const notified = await host.event(
+    item =>
+      item.id === parent.id &&
+      item.status === 'completed' &&
+      item.messages.some(
+        message =>
+          message.origin === 'coordinator-wake' &&
+          message.body.includes('session_resume'),
+      ),
+  );
+  assert.ok(
+    notified.messages.some(message => message.body.includes(child.runId)),
+  );
+  const [resumed, duplicate] = JSON.parse(agent(notified).body);
+  assert.ok(resumed.success, JSON.stringify(resumed));
+  assert.equal(duplicate.success, false, JSON.stringify(duplicate));
+  const current = await host.event(
+    item =>
+      item.id === child.id &&
+      item.runId === resumed.result.runId &&
+      item.status === 'interrupted',
+  );
+  assert.equal(current.interruption.recovery, 'owner');
+  assert.equal(
+    (await host.request('list-inbox-items')).items.filter(
+      item =>
+        item.sessionId === child.id && item.rule?.name === 'child-recovery',
+    ).length,
+    2,
+  );
+  assert.equal(current.providerSessionId, child.providerSessionId);
+  assert.equal(current.directory, child.directory);
+  assert.equal(
+    current.messages.filter(message => message.author === 'operator').length,
+    2,
+  );
 });
 
 test('D87 wakes an idle coordinator once with exact direct child runs and the recorded thread', async t => {

@@ -445,6 +445,7 @@ export class CoordinatorWake {
       runId: event.runId,
       decisionId: event.decisionRecordId,
       status: event.type,
+      recovery: event.status === 'interrupted' ? event.summary : null,
       workflow: event.workflow,
       result: event.runId
         ? this.ports.resultRef(event.sessionId, event.runId)
@@ -464,7 +465,7 @@ export class CoordinatorWake {
         .map(update =>
           update.workflow
             ? `- ${update.status}: child ${update.childId}, workflow ${update.workflow.name}${update.workflow.runId ? ', workflow run ' + update.workflow.runId : ''}${update.workflow.status ? ', status ' + update.workflow.status : ''}`
-            : `- ${update.status}: child ${update.childId}, run ${update.runId}${update.decisionId ? ', decision ' + update.decisionId : ''}${update.result ? ', saved result ' + update.result.id + ' version ' + update.result.version : ''}`,
+            : `- ${update.status}: child ${update.childId}, run ${update.runId}${update.recovery ? ', ' + update.recovery : ''}${update.decisionId ? ', decision ' + update.decisionId : ''}${update.result ? ', saved result ' + update.result.id + ' version ' + update.result.version : ''}`,
         )
         .join('\n') +
       (omission

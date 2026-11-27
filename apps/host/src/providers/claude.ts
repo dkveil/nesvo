@@ -113,6 +113,7 @@ export type ClaudeResult = {
   status: 'completed' | 'stopped' | 'failed' | 'interrupted';
   error: string | null;
   interruption?: 'provider-disconnected';
+  processClosureConfirmed?: true;
   usage?: TurnUsage;
   limit?: { resetsAt: string | null };
   structured?: unknown;
@@ -2941,6 +2942,7 @@ export function startClaude(options: {
         return {
           status: 'interrupted',
           interruption: 'provider-disconnected',
+          processClosureConfirmed: true,
           error:
             'Claude Code disconnected before confirming the turn outcome. Inspect the workspace before continuing.',
         };

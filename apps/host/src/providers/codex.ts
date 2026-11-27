@@ -91,6 +91,7 @@ export type CodexResult = {
   status: 'completed' | 'stopped' | 'failed' | 'interrupted';
   error: string | null;
   interruption?: 'provider-disconnected';
+  processClosureConfirmed?: true;
   usage?: TurnUsage;
   structured?: unknown;
   context?: ContextFill;
@@ -2475,6 +2476,7 @@ export function startCodex(options: CodexRunOptions): {
       isWaiting: () => approvals.size > 0 || pendingControls.size > 0,
       onInactive: () => fail(inactivityFailure('Codex', inactivityLimit)),
     });
+    let processClosureConfirmed = false;
     let result: CodexResult;
     try {
       if (!isAbsolute(options.directory))
@@ -2945,6 +2947,7 @@ export function startCodex(options: CodexRunOptions): {
       delegationController.abort();
       for (const id of approvals.keys()) resolveApproval(id);
       const exit = await peer?.close();
+      processClosureConfirmed = !!exit?.confirmed;
       if (exit && !exit.confirmed)
         failure = 'Codex process closure could not be confirmed after cleanup.';
     }
@@ -2955,7 +2958,12 @@ export function startCodex(options: CodexRunOptions): {
         ? outcome.confirmed
         : stopped
           ? { status: 'stopped', error: null }
-          : result;
+          : {
+              ...result,
+              ...(processClosureConfirmed && result.interruption
+                ? { processClosureConfirmed: true as const }
+                : {}),
+            };
   })();
   return {
     done,

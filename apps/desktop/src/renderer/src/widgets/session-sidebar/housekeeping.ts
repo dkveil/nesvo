@@ -15,6 +15,7 @@ export type SidebarHousekeeping = {
     hostId: string,
     groupId: string,
     defaults: SessionGroupDefaults,
+    notes?: { expectedVersion: number; text: string },
   ) => Promise<boolean>;
   moveGroup: (
     hostId: string,

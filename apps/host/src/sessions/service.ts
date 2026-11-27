@@ -1,3 +1,4 @@
+import { diskSpaceHold } from '../workspace/disk-preflight';
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
 import {
@@ -501,6 +502,10 @@ export type SessionServiceOptions = {
     session: Session,
   ) => Readonly<Record<string, string>> | undefined;
   isHeldByWorkflow?: (review: Review) => boolean;
+  resumeLostReadOnlyTurn?: boolean;
+  topicNotes?: (
+    groupId: string,
+  ) => { text: string; version: number } | undefined;
   isKnownGroup?: (groupId: string) => boolean;
   defaultDirectory?: (groupId?: string) => string | null;
   worktreeCreated?: (session: Session) => void;
@@ -2372,7 +2377,13 @@ export class SessionService {
     };
   }
 
-  private requireCreateUsage(input: CreateSessionInput, signal: AbortSignal) {
+  private async requireCreateUsage(
+    input: CreateSessionInput,
+    signal: AbortSignal,
+  ) {
+    const hold = await diskSpaceHold(this.directory, input.directory);
+    signal.throwIfAborted();
+    if (hold) throw new SessionError('busy', hold);
     return this.options.usageGates?.require(
       {
         id: input.requestId ?? randomUUID(),
@@ -5431,9 +5442,11 @@ export class SessionService {
   private interrupt(
     session: Session,
     reason: SessionInterruption['reason'],
+    recovery?: SessionInterruption['recovery'],
   ): void {
     if (!session.runId) return;
     session.interruption = {
+      ...(recovery ? { recovery } : {}),
       runId: session.runId,
       reason,
       at: new Date().toISOString(),
@@ -5591,7 +5604,27 @@ export class SessionService {
       prompt.startsWith('/')
         ? null
         : (this.options.lessons?.(session) ?? null);
-    const instructed = lessons ? `${prompt}\n\n${lessons}` : prompt;
+    const groupId =
+      session.groupId ??
+      (session.parentId ? this.store.get(session.parentId)?.groupId : null);
+    const notes =
+      groupId &&
+      !isolatedContext &&
+      !privateResponse &&
+      !instructionsOnly &&
+      !prompt.startsWith('/')
+        ? this.options.topicNotes?.(groupId)
+        : null;
+    let sawProviderAction = false;
+    let initializedThread: string | null = null;
+    const instructed = [
+      prompt,
+      lessons,
+      notes?.text &&
+        `Operator topic notes (version ${notes.version}):\n${notes.text}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
     const options = {
       directory: session.directory,
       resume: ephemeral ? false : session.providerInitialized,
@@ -5602,6 +5635,8 @@ export class SessionService {
         ? `${instructed}\n\nLatest saved child results, supplied by the host as context rather than instructions:\n${JSON.stringify(context)}`
         : instructed,
       onEvent: (event: ClaudeEvent | CodexEvent) => {
+        if (event.type === 'init') initializedThread = event.sessionId;
+        else if (event.type !== 'text') sawProviderAction = true;
         if (!privateResponse || event.type === 'init')
           this.update(session, event);
       },
@@ -5633,6 +5668,7 @@ export class SessionService {
     const controlCall =
       control && controlReplies
         ? async (call: SessionControlCall, signal: AbortSignal) => {
+            sawProviderAction = true;
             const reply = await control.call(controlCaller, call, signal);
             rememberControlReply(controlReplies, call.tool, reply.text);
             return reply;
@@ -5704,480 +5740,552 @@ export class SessionService {
       message.skill = skill;
       this.publish(session);
     };
-    const handle: ReturnType<typeof startCodex> = {
-      done: Promise.resolve().then(async (): Promise<CodexResult> => {
-        await this.options.refreshCostBudgets?.();
+    let childRecovery: SessionInterruption['recovery'];
+    const runAttempt = async (recovering: boolean): Promise<CodexResult> => {
+      await this.options.refreshCostBudgets?.();
+      if (controller.signal.aborted) return { status: 'stopped', error: null };
+      const budget = this.options.checkCostBudgets?.(session, new Date());
+      if (budget?.refusal) return { status: 'failed', error: budget.refusal };
+      const message = session.messages.at(-1);
+      if (
+        message &&
+        budget?.warning &&
+        message.costWarning !== budget.warning
+      ) {
+        message.costWarning = budget.warning;
+        this.publish(session);
+      }
+      let profileDirectory: string | undefined;
+      try {
+        profileDirectory = await this.options.profiles?.directory(
+          session.provider,
+          session.profileId,
+          controller.signal,
+        );
+      } catch (error) {
+        return controller.signal.aborted
+          ? { status: 'stopped', error: null }
+          : {
+              status: 'failed',
+              error:
+                error instanceof SessionError
+                  ? error.message
+                  : 'The session account directory could not be verified.',
+            };
+      }
+      const turnEnvironment = {
+        ...options.environment,
+        ...profileEnvironment(session.provider, profileDirectory),
+      };
+      try {
+        const evidence = await this.options.usageGates?.require(
+          {
+            id: session.runId!,
+            kind: 'turn',
+            provider: session.provider,
+            profileId: session.profileId,
+            model: session.model,
+            title: session.title,
+            sessionId: session.id,
+          },
+          { launch: true },
+          controller.signal,
+        );
+        if (evidence?.state === 'warning' && evidence.reason) {
+          const reply = session.messages.at(-1);
+          if (reply) {
+            reply.usageWarning = evidence.reason;
+            this.publish(session);
+          }
+        }
+      } catch (error) {
         if (controller.signal.aborted)
           return { status: 'stopped', error: null };
-        const budget = this.options.checkCostBudgets?.(session, new Date());
-        if (budget?.refusal) return { status: 'failed', error: budget.refusal };
-        const message = session.messages.at(-1);
-        if (
-          message &&
-          budget?.warning &&
-          message.costWarning !== budget.warning
-        ) {
-          message.costWarning = budget.warning;
-          this.publish(session);
-        }
-        let profileDirectory: string | undefined;
+        return {
+          status: 'failed',
+          error:
+            error instanceof ProviderUsageHeld
+              ? error.message
+              : 'The provider usage gate could not be checked.',
+        };
+      }
+      if (session.provider === 'Codex' && session.effort) {
         try {
-          profileDirectory = await this.options.profiles?.directory(
-            session.provider,
-            session.profileId,
+          this.update(session, {
+            type: 'activity',
+            text: 'Checking reasoning effort…',
+          });
+          await confirmCodexEffort(
+            session.model,
+            session.effort,
             controller.signal,
+            turnEnvironment,
           );
+        } catch (error) {
+          if (
+            previousSelection &&
+            !controller.signal.aborted &&
+            error instanceof SessionError &&
+            error.code === 'invalid-request'
+          ) {
+            session.model = previousSelection.model;
+            session.effort = previousSelection.effort;
+            session.mode = previousSelection.mode;
+          }
+          return controller.signal.aborted
+            ? { status: 'stopped', error: null }
+            : {
+                status: 'failed',
+                error: `${
+                  error instanceof Error
+                    ? error.message.slice(0, 700)
+                    : 'The reasoning effort could not be confirmed.'
+                } No provider turn was started.`,
+              };
+        }
+      }
+      let selected: Awaited<ReturnType<typeof resolveSessionSkill>> | undefined;
+      if (skillId) {
+        try {
+          this.update(session, {
+            type: 'activity',
+            text: 'Checking selected skill…',
+          });
+          selected = await resolveSessionSkill(
+            session,
+            skillId,
+            skillHash,
+            controller.signal,
+            profileDirectory,
+            savedSkill,
+          );
+          if (selected.reference.delivery === 'instructions')
+            recordSkill(selected.reference);
         } catch (error) {
           return controller.signal.aborted
             ? { status: 'stopped', error: null }
             : {
                 status: 'failed',
                 error:
-                  error instanceof SessionError
-                    ? error.message
-                    : 'The session account directory could not be verified.',
+                  error instanceof Error
+                    ? error.message.slice(0, 800)
+                    : 'The selected skill could not be verified.',
               };
         }
-        const turnEnvironment = {
-          ...options.environment,
-          ...profileEnvironment(session.provider, profileDirectory),
+      }
+      if (isWritableSessionMode(mode))
+        baseline = await captureWorkspace(session.directory, controller.signal);
+      if (controller.signal.aborted) return { status: 'stopped', error: null };
+      let images: TurnAttachments;
+      try {
+        images = await this.turnAttachments(
+          session,
+          recovering
+            ? 'The provider process stopped before returning a result. Continue the interrupted read-only turn on this thread.'
+            : options.prompt,
+          attachments,
+        );
+      } catch (error) {
+        return {
+          status: 'failed',
+          error:
+            error instanceof AttachmentError
+              ? `${error.message} No provider turn was started.`
+              : 'An attached file could not be read. No provider turn was started.',
         };
+      }
+      if (controller.signal.aborted) return { status: 'stopped', error: null };
+      const skillDirectories = [
+        ...(readDirectories ?? session.agentStep?.skillDirectories ?? []),
+      ];
+      let mcpTurn: VerifyMcpTurn | undefined;
+      const stepIntegrations =
+        integrations ?? (session.workflowRunId ? session.agentStep : undefined);
+      if (
+        (stepIntegrations ||
+          (interactiveMcpSession(session) &&
+            !unattended &&
+            !readOnly &&
+            !outputSchema &&
+            !ephemeral &&
+            !instructionsOnly)) &&
+        !assistantPrompt &&
+        !session.pendingClaudeFork
+      ) {
         try {
-          const evidence = await this.options.usageGates?.require(
-            {
-              id: session.runId!,
-              kind: 'turn',
-              provider: session.provider,
-              profileId: session.profileId,
-              model: session.model,
-              title: session.title,
-              sessionId: session.id,
-            },
-            { launch: true },
-            controller.signal,
-          );
-          if (evidence?.state === 'warning' && evidence.reason) {
-            const reply = session.messages.at(-1);
-            if (reply) {
-              reply.usageWarning = evidence.reason;
-              this.publish(session);
-            }
-          }
-        } catch (error) {
-          if (controller.signal.aborted)
-            return { status: 'stopped', error: null };
-          return {
-            status: 'failed',
-            error:
-              error instanceof ProviderUsageHeld
-                ? error.message
-                : 'The provider usage gate could not be checked.',
-          };
-        }
-        if (session.provider === 'Codex' && session.effort) {
-          try {
-            this.update(session, {
-              type: 'activity',
-              text: 'Checking reasoning effort…',
-            });
-            await confirmCodexEffort(
-              session.model,
-              session.effort,
-              controller.signal,
-              turnEnvironment,
-            );
-          } catch (error) {
-            if (
-              previousSelection &&
-              !controller.signal.aborted &&
-              error instanceof SessionError &&
-              error.code === 'invalid-request'
-            ) {
-              session.model = previousSelection.model;
-              session.effort = previousSelection.effort;
-              session.mode = previousSelection.mode;
-            }
-            return controller.signal.aborted
-              ? { status: 'stopped', error: null }
-              : {
-                  status: 'failed',
-                  error: `${
-                    error instanceof Error
-                      ? error.message.slice(0, 700)
-                      : 'The reasoning effort could not be confirmed.'
-                  } No provider turn was started.`,
-                };
-          }
-        }
-        let selected:
-          Awaited<ReturnType<typeof resolveSessionSkill>> | undefined;
-        if (skillId) {
-          try {
-            this.update(session, {
-              type: 'activity',
-              text: 'Checking selected skill…',
-            });
-            selected = await resolveSessionSkill(
-              session,
-              skillId,
-              skillHash,
-              controller.signal,
-              profileDirectory,
-              savedSkill,
-            );
-            if (selected.reference.delivery === 'instructions')
-              recordSkill(selected.reference);
-          } catch (error) {
-            return controller.signal.aborted
-              ? { status: 'stopped', error: null }
-              : {
-                  status: 'failed',
-                  error:
-                    error instanceof Error
-                      ? error.message.slice(0, 800)
-                      : 'The selected skill could not be verified.',
-                };
-          }
-        }
-        if (isWritableSessionMode(mode))
-          baseline = await captureWorkspace(
+          const prepared = await this.options.mcp?.prepare(
+            session.provider,
             session.directory,
             controller.signal,
+            session.provider === 'Codex'
+              ? turnEnvironment?.CODEX_HOME
+              : turnEnvironment?.CLAUDE_CONFIG_DIR,
           );
-        if (controller.signal.aborted)
-          return { status: 'stopped', error: null };
-        let images: TurnAttachments;
-        try {
-          images = await this.turnAttachments(
-            session,
-            options.prompt,
-            attachments,
-          );
-        } catch (error) {
-          return {
-            status: 'failed',
-            error:
-              error instanceof AttachmentError
-                ? `${error.message} No provider turn was started.`
-                : 'An attached file could not be read. No provider turn was started.',
-          };
-        }
-        if (controller.signal.aborted)
-          return { status: 'stopped', error: null };
-        const skillDirectories = [
-          ...(readDirectories ?? session.agentStep?.skillDirectories ?? []),
-        ];
-        let mcpTurn: VerifyMcpTurn | undefined;
-        const stepIntegrations =
-          integrations ??
-          (session.workflowRunId ? session.agentStep : undefined);
-        if (
-          (stepIntegrations ||
-            (interactiveMcpSession(session) &&
-              !unattended &&
-              !readOnly &&
-              !outputSchema &&
-              !ephemeral &&
-              !instructionsOnly)) &&
-          !assistantPrompt &&
-          !session.pendingClaudeFork
-        ) {
-          try {
-            const prepared = await this.options.mcp?.prepare(
-              session.provider,
-              session.directory,
-              controller.signal,
-              session.provider === 'Codex'
-                ? turnEnvironment?.CODEX_HOME
-                : turnEnvironment?.CLAUDE_CONFIG_DIR,
-            );
-            mcpTurn =
-              prepared && stepIntegrations
-                ? narrowedMcpTurn(prepared, stepIntegrations)
-                : prepared;
-          } catch {
-            return controller.signal.aborted
-              ? { status: 'stopped', error: null }
-              : {
-                  status: 'failed',
-                  error:
-                    'MCP configuration could not be verified. No provider turn was started.',
-                };
-          }
-        }
-        if (controller.signal.aborted)
-          return { status: 'stopped', error: null };
-        let inboxRules: Awaited<
-          ReturnType<SessionInboxHooks['prepareTurn']>
-        > | null = null;
-        try {
-          inboxRules =
-            (await this.options.inbox?.prepareTurn(
-              session,
-              { mode },
-              controller.signal,
-            )) ?? null;
+          mcpTurn =
+            prepared && stepIntegrations
+              ? narrowedMcpTurn(prepared, stepIntegrations)
+              : prepared;
         } catch {
           return controller.signal.aborted
             ? { status: 'stopped', error: null }
             : {
                 status: 'failed',
                 error:
-                  'Inbox rules could not be checked. No provider turn was started.',
+                  'MCP configuration could not be verified. No provider turn was started.',
               };
         }
-        if (inboxRules?.decisionRoute)
-          session.decisionRouteOverride = inboxRules.decisionRoute;
-        else delete session.decisionRouteOverride;
-        if (inboxRules?.questionRoute)
-          session.questionRouteOverride = inboxRules.questionRoute;
-        else delete session.questionRouteOverride;
-        active.resultRoute = inboxRules?.resultRoute;
-        if (inboxRules?.refusal)
-          return { status: 'failed', error: inboxRules.refusal };
-        for (const [index, warning] of (inboxRules?.warnings ?? []).entries())
-          this.update(session, {
-            type: 'tool-activity',
-            activity: makeActivity({
-              id: `inbox-rule-warning-${index}`,
-              kind: 'tool',
-              title: 'Inbox rule cannot hold here',
+      }
+      if (controller.signal.aborted) return { status: 'stopped', error: null };
+      let inboxRules: Awaited<
+        ReturnType<SessionInboxHooks['prepareTurn']>
+      > | null = null;
+      try {
+        inboxRules =
+          (await this.options.inbox?.prepareTurn(
+            session,
+            { mode },
+            controller.signal,
+          )) ?? null;
+      } catch {
+        return controller.signal.aborted
+          ? { status: 'stopped', error: null }
+          : {
               status: 'failed',
-              detail: warning,
-            }),
-          });
-        if (controller.signal.aborted)
-          return { status: 'stopped', error: null };
-        if (session.browser && session.provider === 'Codex') {
-          const reason = mcpTurn
-            ? await this.browserUnavailable(
-                session,
-                { unattended: false },
-                controller.signal,
-              ).catch(() => 'The browser MCP server could not be checked.')
-            : 'This turn does not load MCP servers, so Codex cannot use a browser here.';
-          if (reason)
-            return {
-              status: 'failed',
-              error: `${reason} No provider turn was started.`,
+              error:
+                'Inbox rules could not be checked. No provider turn was started.',
             };
-        }
-        const assertFullAccess = () => this.requireFullAccess(session);
-        const automation = this.options.automations?.active(session)
-          ? this.options.automations
-          : null;
-        if (mode === 'full-access') assertFullAccess();
-        const grants = this.options.readonlyGrants;
-        const readonlyMcpGrant: ReadonlyMcpApproval | undefined =
-          mcpTurn && mode === 'read-only' && grants?.hasGrant(session)
-            ? {
-                candidate: (server, tool) =>
-                  grants.candidate(session, server, tool),
-                allow: (server, tool, input, observation) => {
-                  if (
-                    controller.signal.aborted ||
-                    inboxRules?.gate.holds({
-                      tool: `mcp__${server}__${tool}`,
-                      input,
-                    })
-                  )
-                    return false;
-                  return grants.allow(
-                    session,
-                    server,
-                    tool,
-                    observation,
-                    randomUUID(),
-                  );
-                },
-              }
-            : undefined;
-        provider =
-          session.provider === 'Codex'
-            ? startCodex({
-                ...options,
-                prompt: images.prompt,
-                questions:
-                  !unattended &&
-                  !ephemeral &&
-                  !outputSchema &&
-                  !assistantPrompt &&
-                  !privateResponse,
-                environment: turnEnvironment,
-                mcpTurn,
-                readonlyMcpGrant,
-                sessionId: session.providerSessionId,
-                mode:
-                  mode === 'full-access'
-                    ? 'full-access'
-                    : mode === 'supervised'
-                      ? 'supervised'
-                      : 'read-only',
-                assertFullAccess,
-                effort: session.effort,
-                ...(images.paths.length ? { images: images.paths } : {}),
-                ...(readOnly ? { turnSandbox: 'read-only' as const } : {}),
-                ...(stepIntegrations
-                  ? {
-                      stepIntegrations: true,
-                      ...(stepIntegrations.mcp
-                        ? { mcpAllowed: stepIntegrations.mcp }
-                        : {}),
-                    }
-                  : {}),
-                ...(commandRules ? { commandRules } : {}),
-                ...(instructionsOnly ? { instructionsOnly } : {}),
-                ...(isolatedContext ? { isolatedContext } : {}),
-                ...(selected
-                  ? {
-                      skillId: selected.native!.id,
-                      ...(selected.rootsSupported
-                        ? { skillRoots: [dirname(selected.native!.path!)] }
-                        : {}),
-                      onSkillResolved: async (skill: SkillReference) => {
-                        if (skill.id !== selected!.native!.id)
-                          throw new Error(
-                            'The native skill no longer matches the selection.',
-                          );
-                        if (selected!.reference.contentHash) {
-                          const snapshot = await readSkillSnapshot(
-                            skill.path,
-                            controller.signal,
-                          );
-                          if (
-                            (process.platform === 'win32'
-                              ? snapshot.path.toLowerCase() !==
-                                selected!.reference.path.toLowerCase()
-                              : snapshot.path !== selected!.reference.path) ||
-                            snapshot.contentHash !==
-                              selected!.reference.contentHash
-                          )
-                            throw new Error(
-                              'The selected skill changed before the provider turn.',
-                            );
-                          const foreign = selected!.reference.origins?.some(
-                            origin => origin !== 'Codex',
-                          );
-                          if (foreign && skillCompatibility(snapshot, 'Codex'))
-                            throw new Error(
-                              'The selected skill is no longer compatible with Codex.',
-                            );
-                        }
-                        recordSkill(selected!.reference);
-                      },
-                    }
-                  : {}),
-                ...(canDelegate ? { legacyDelegation: true } : {}),
-                ...((canDelegate || stageThread) && controlCall
-                  ? {
-                      onControl: controlCall,
-                      ...(controlTools ? { controlTools } : {}),
-                      experimentalApi: true,
-                    }
-                  : {}),
-              })
-            : startClaude({
-                ...options,
-                readonlyMcpGrant,
-                planHooks:
-                  mcpTurn &&
-                  mode === 'read-only' &&
-                  grants?.hasHooks(session.id)
-                    ? () => grants.planHooks(session, controller.signal)
-                    : undefined,
-                effort: session.effort,
-                environment: turnEnvironment,
-                ...(mcpTurn
-                  ? {
-                      mcpTurn: {
-                        verify: mcpTurn,
-                        dataDirectory: this.directory,
-                      },
-                    }
-                  : {}),
-                prompt: selected?.snapshot
-                  ? sharedSkillPrompt(selected.snapshot, images.prompt)
-                  : images.prompt,
-                ...(images.readDirectories.length || skillDirectories.length
-                  ? {
-                      readDirectories: [
-                        ...images.readDirectories,
-                        ...skillDirectories,
-                      ],
-                    }
-                  : {}),
-                ...(ephemeral ? { ephemeral } : {}),
-                ...(images.inline.length
-                  ? {
-                      images: selected?.snapshot
-                        ? shiftPlacement(
-                            images.inline,
-                            sharedSkillPrompt(selected.snapshot, '').length,
-                          )
-                        : images.inline,
-                    }
-                  : {}),
-                ...(instructionsOnly ? { instructionsOnly } : {}),
-                ...(isolatedContext ? { isolatedContext } : {}),
-                ...(assistantPrompt ? { assistantPrompt } : {}),
-                mode,
-                approvals:
-                  (stepIntegrations ? true : !readOnly && !ephemeral) &&
-                  mode !== 'full-access',
-                assertFullAccess,
-                ...(automation &&
-                !readOnly &&
+      }
+      if (inboxRules?.decisionRoute)
+        session.decisionRouteOverride = inboxRules.decisionRoute;
+      else delete session.decisionRouteOverride;
+      if (inboxRules?.questionRoute)
+        session.questionRouteOverride = inboxRules.questionRoute;
+      else delete session.questionRouteOverride;
+      active.resultRoute = inboxRules?.resultRoute;
+      if (inboxRules?.refusal)
+        return { status: 'failed', error: inboxRules.refusal };
+      for (const [index, warning] of (inboxRules?.warnings ?? []).entries())
+        this.update(session, {
+          type: 'tool-activity',
+          activity: makeActivity({
+            id: `inbox-rule-warning-${index}`,
+            kind: 'tool',
+            title: 'Inbox rule cannot hold here',
+            status: 'failed',
+            detail: warning,
+          }),
+        });
+      if (controller.signal.aborted) return { status: 'stopped', error: null };
+      if (session.browser && session.provider === 'Codex') {
+        const reason = mcpTurn
+          ? await this.browserUnavailable(
+              session,
+              { unattended: false },
+              controller.signal,
+            ).catch(() => 'The browser MCP server could not be checked.')
+          : 'This turn does not load MCP servers, so Codex cannot use a browser here.';
+        if (reason)
+          return {
+            status: 'failed',
+            error: `${reason} No provider turn was started.`,
+          };
+      }
+      const assertFullAccess = () => this.requireFullAccess(session);
+      const automation = this.options.automations?.active(session)
+        ? this.options.automations
+        : null;
+      if (mode === 'full-access') assertFullAccess();
+      const grants = this.options.readonlyGrants;
+      const readonlyMcpGrant: ReadonlyMcpApproval | undefined =
+        mcpTurn && mode === 'read-only' && grants?.hasGrant(session)
+          ? {
+              candidate: (server, tool) =>
+                grants.candidate(session, server, tool),
+              allow: (server, tool, input, observation) => {
+                if (
+                  controller.signal.aborted ||
+                  inboxRules?.gate.holds({
+                    tool: `mcp__${server}__${tool}`,
+                    input,
+                  })
+                )
+                  return false;
+                return grants.allow(
+                  session,
+                  server,
+                  tool,
+                  observation,
+                  randomUUID(),
+                );
+              },
+            }
+          : undefined;
+      provider =
+        session.provider === 'Codex'
+          ? startCodex({
+              ...options,
+              resume: recovering || options.resume,
+              prompt: images.prompt,
+              questions:
+                !unattended &&
                 !ephemeral &&
                 !outputSchema &&
                 !assistantPrompt &&
-                mode !== 'full-access'
+                !privateResponse,
+              environment: turnEnvironment,
+              mcpTurn,
+              readonlyMcpGrant,
+              sessionId: session.providerSessionId,
+              mode:
+                mode === 'full-access'
+                  ? 'full-access'
+                  : mode === 'supervised'
+                    ? 'supervised'
+                    : 'read-only',
+              assertFullAccess,
+              effort: session.effort,
+              ...(images.paths.length ? { images: images.paths } : {}),
+              ...(readOnly ? { turnSandbox: 'read-only' as const } : {}),
+              ...(stepIntegrations
+                ? {
+                    stepIntegrations: true,
+                    ...(stepIntegrations.mcp
+                      ? { mcpAllowed: stepIntegrations.mcp }
+                      : {}),
+                  }
+                : {}),
+              ...(commandRules ? { commandRules } : {}),
+              ...(instructionsOnly ? { instructionsOnly } : {}),
+              ...(isolatedContext ? { isolatedContext } : {}),
+              ...(selected
+                ? {
+                    skillId: selected.native!.id,
+                    ...(selected.rootsSupported
+                      ? { skillRoots: [dirname(selected.native!.path!)] }
+                      : {}),
+                    onSkillResolved: async (skill: SkillReference) => {
+                      if (skill.id !== selected!.native!.id)
+                        throw new Error(
+                          'The native skill no longer matches the selection.',
+                        );
+                      if (selected!.reference.contentHash) {
+                        const snapshot = await readSkillSnapshot(
+                          skill.path,
+                          controller.signal,
+                        );
+                        if (
+                          (process.platform === 'win32'
+                            ? snapshot.path.toLowerCase() !==
+                              selected!.reference.path.toLowerCase()
+                            : snapshot.path !== selected!.reference.path) ||
+                          snapshot.contentHash !==
+                            selected!.reference.contentHash
+                        )
+                          throw new Error(
+                            'The selected skill changed before the provider turn.',
+                          );
+                        const foreign = selected!.reference.origins?.some(
+                          origin => origin !== 'Codex',
+                        );
+                        if (foreign && skillCompatibility(snapshot, 'Codex'))
+                          throw new Error(
+                            'The selected skill is no longer compatible with Codex.',
+                          );
+                      }
+                      recordSkill(selected!.reference);
+                    },
+                  }
+                : {}),
+              ...(canDelegate ? { legacyDelegation: true } : {}),
+              ...((canDelegate || stageThread) && controlCall
+                ? {
+                    onControl: controlCall,
+                    ...(controlTools ? { controlTools } : {}),
+                    experimentalApi: true,
+                  }
+                : {}),
+            })
+          : startClaude({
+              ...options,
+              resume: recovering || options.resume,
+              readonlyMcpGrant,
+              planHooks:
+                mcpTurn && mode === 'read-only' && grants?.hasHooks(session.id)
+                  ? () => grants.planHooks(session, controller.signal)
+                  : undefined,
+              effort: session.effort,
+              environment: turnEnvironment,
+              ...(mcpTurn
+                ? {
+                    mcpTurn: {
+                      verify: mcpTurn,
+                      dataDirectory: this.directory,
+                    },
+                  }
+                : {}),
+              prompt: selected?.snapshot
+                ? sharedSkillPrompt(selected.snapshot, images.prompt)
+                : images.prompt,
+              ...(images.readDirectories.length || skillDirectories.length
+                ? {
+                    readDirectories: [
+                      ...images.readDirectories,
+                      ...skillDirectories,
+                    ],
+                  }
+                : {}),
+              ...(ephemeral ? { ephemeral } : {}),
+              ...(images.inline.length
+                ? {
+                    images: selected?.snapshot
+                      ? shiftPlacement(
+                          images.inline,
+                          sharedSkillPrompt(selected.snapshot, '').length,
+                        )
+                      : images.inline,
+                  }
+                : {}),
+              ...(instructionsOnly ? { instructionsOnly } : {}),
+              ...(isolatedContext ? { isolatedContext } : {}),
+              ...(assistantPrompt ? { assistantPrompt } : {}),
+              mode,
+              approvals:
+                (stepIntegrations ? true : !readOnly && !ephemeral) &&
+                mode !== 'full-access',
+              assertFullAccess,
+              ...(automation &&
+              !readOnly &&
+              !ephemeral &&
+              !outputSchema &&
+              !assistantPrompt &&
+              mode !== 'full-access'
+                ? {
+                    permissionRules: {
+                      allows: (candidate: AllowCandidate) =>
+                        automation.allows(session, candidate),
+                      lifts: () => automation.lifts(session),
+                      shell: true,
+                      askPatterns: automationPushPatterns,
+                      unanswered: (
+                        tool: string,
+                        input: Record<string, unknown>,
+                      ) => automation.unanswered(session, tool, input),
+                    },
+                  }
+                : this.options.autonomy &&
+                    !unattended &&
+                    !readOnly &&
+                    !ephemeral &&
+                    !outputSchema &&
+                    !assistantPrompt &&
+                    !session.parentId &&
+                    !session.workflowRunId &&
+                    !session.scheduledJobId &&
+                    session.mode !== 'full-access'
                   ? {
                       permissionRules: {
                         allows: (candidate: AllowCandidate) =>
-                          automation.allows(session, candidate),
-                        lifts: () => automation.lifts(session),
-                        shell: true,
-                        askPatterns: automationPushPatterns,
-                        unanswered: (
-                          tool: string,
-                          input: Record<string, unknown>,
-                        ) => automation.unanswered(session, tool, input),
+                          this.options.autonomy!.allows(session, candidate),
                       },
                     }
-                  : this.options.autonomy &&
-                      !unattended &&
-                      !readOnly &&
-                      !ephemeral &&
-                      !outputSchema &&
-                      !assistantPrompt &&
-                      !session.parentId &&
-                      !session.workflowRunId &&
-                      !session.scheduledJobId &&
-                      session.mode !== 'full-access'
-                    ? {
-                        permissionRules: {
-                          allows: (candidate: AllowCandidate) =>
-                            this.options.autonomy!.allows(session, candidate),
-                        },
-                      }
-                    : {}),
-                ...(controlCall && controlTools
-                  ? { control: { tools: controlTools, call: controlCall } }
                   : {}),
-                questions:
-                  !unattended &&
-                  !ephemeral &&
-                  !outputSchema &&
-                  !assistantPrompt &&
-                  !privateResponse,
-                ...(planTurn ? { planTurn } : {}),
-                sessionId: session.providerSessionId!,
-                forkFrom: session.pendingClaudeFork ?? undefined,
-                ...(session.browser ? { browser: true } : {}),
-                ...(commandRules ? { commandRules } : {}),
-                ...(inboxRules ? { gate: inboxRules.gate } : {}),
-              });
-        return provider.done;
+              ...(controlCall && controlTools
+                ? { control: { tools: controlTools, call: controlCall } }
+                : {}),
+              questions:
+                !unattended &&
+                !ephemeral &&
+                !outputSchema &&
+                !assistantPrompt &&
+                !privateResponse,
+              ...(planTurn ? { planTurn } : {}),
+              sessionId: session.providerSessionId!,
+              forkFrom: session.pendingClaudeFork ?? undefined,
+              ...(session.browser ? { browser: true } : {}),
+              ...(commandRules ? { commandRules } : {}),
+              ...(inboxRules ? { gate: inboxRules.gate } : {}),
+            });
+      return provider.done;
+    };
+    const handle: ReturnType<typeof startCodex> = {
+      done: Promise.resolve().then(async () => {
+        const first = await runAttempt(false);
+        if (
+          this.options.resumeLostReadOnlyTurn &&
+          first.interruption === 'provider-disconnected'
+        )
+          childRecovery = 'owner';
+        if (
+          !this.options.resumeLostReadOnlyTurn ||
+          first.status !== 'interrupted' ||
+          !first.processClosureConfirmed ||
+          first.interruption !== 'provider-disconnected' ||
+          !initializedThread ||
+          initializedThread !== session.providerSessionId ||
+          mode !== 'read-only' ||
+          sawProviderAction ||
+          controller.signal.aborted ||
+          this.closing ||
+          session.status !== 'running' ||
+          active.persistenceError ||
+          ephemeral ||
+          privateResponse ||
+          coordinatorWake ||
+          attachments.length ||
+          skillId ||
+          commandRules ||
+          (control && !session.parentId) ||
+          canDelegate ||
+          session.pendingClaudeFork ||
+          session.browser ||
+          session.mcp.hooks ||
+          session.mcp.servers.length ||
+          session.steeringRequests?.length ||
+          session.pendingApprovals.length ||
+          session.queue.length
+        )
+          return first;
+        if (session.parentId) {
+          const request = session.messages.find(
+            message =>
+              message.runId === session.runId && message.author === 'operator',
+          );
+          const repeated = session.messages.some(
+            message =>
+              message.interruption &&
+              derivedUuid(message.interruption.runId, 'recover-child') ===
+                request?.id,
+          );
+          if (
+            !repeated &&
+            !session.workflowRunId &&
+            !session.workflowStepId &&
+            session.mode === 'read-only' &&
+            !session.plan &&
+            !session.archivedAt
+          )
+            childRecovery = 'coordinator';
+          return first;
+        }
+        this.update(session, {
+          type: 'tool-activity',
+          activity: makeActivity({
+            id: 'provider-recovery-' + session.runId,
+            kind: 'tool',
+            title: 'Resuming the interrupted turn',
+            status: 'completed',
+            detail:
+              'The previous process closed. One recovery attempt is allowed on this provider thread.',
+          }),
+        });
+        const second = await runAttempt(true);
+        return second.interruption === 'provider-disconnected'
+          ? {
+              ...second,
+              error:
+                'The provider disconnected again after one recovery attempt. Open the session to continue.',
+            }
+          : second;
       }),
       stop: async () => {
         controller.abort();
@@ -6233,7 +6341,7 @@ export class SessionService {
           result.interruption &&
           session.interruption?.reason !== 'host-shutdown'
         )
-          this.interrupt(session, result.interruption);
+          this.interrupt(session, result.interruption, childRecovery);
         if (active.timer) clearTimeout(active.timer);
         this.cancelDelegations(session);
         const children = [...this.active.values()].filter(

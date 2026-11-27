@@ -23,6 +23,10 @@ In `accept-edits` an automation also gets the shell tool, and every command it a
 3. The exclusions for saved rules stay in force: privilege changes, destructive commands, uploads, shell expansion and paths outside the automation folder are not matched.
 4. A call that is not allowed waits as an Inbox item that names the setting or rule that would allow it, with **Allow once**, **Always allow** and **Deny**. Always allow turns on the named choice and saves the rule through the same validation as the editor. An unanswered call is denied after five minutes with the same explanation.
 
+Choosing `queue` also allows scheduled starts while the operator is active. Folder locks and run limits still apply.
+
+Set `NESVO_MIN_FREE_MIB` in the host environment to require free space on the volumes used for host data, temporary files and the workspace. A scheduled start waits up to its configured timeout and reports the shortfall in run history. Interactive session creation reports a busy hold and a workflow step reports a blocked result. A zero or unset threshold disables the check.
+
 Run history shows the approved definition, the mode and workspace, each rule with its number of uses, the Git choices the run relied on, and every refused or allowed call.
 
 ## Approval

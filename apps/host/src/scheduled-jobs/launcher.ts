@@ -265,7 +265,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
     const input = sessionInput(scheduledJob, directory, this.runTime(run));
     if (input.effort) await this.confirmEffort(input, signal);
     signal.throwIfAborted();
-    this.ensureAvailable(run, operatorStarted);
+    this.ensureAvailable(scheduledJob, run, operatorStarted);
     if (directory && !isWritableSessionMode(scheduledJob.mode))
       await this.waitForFolder(scheduledJob, directory);
     if (ciHead && !(await prepareCiHead(ciHead, directory, signal)))
@@ -303,10 +303,12 @@ export class SessionLauncher implements ScheduledJobLauncher {
   }
 
   private ensureAvailable(
+    job: ScheduledJob,
     run: ScheduledJobRun,
     operatorStarted?: boolean,
   ): void {
     if (
+      job.concurrency !== 'queue' &&
       run.trigger === 'schedule' &&
       !operatorStarted &&
       !this.sessions.isIdleFor(OPERATOR_IDLE_MS)
@@ -373,7 +375,7 @@ export class SessionLauncher implements ScheduledJobLauncher {
         ? 'worktree'
         : 'none';
     signal.throwIfAborted();
-    this.ensureAvailable(run, operatorStarted);
+    this.ensureAvailable(scheduledJob, run, operatorStarted);
     let started: WorkflowRun;
     try {
       started = await workflows.start(

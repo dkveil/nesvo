@@ -401,6 +401,9 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
         'CREATE TABLE IF NOT EXISTS session_groups (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES session_groups(id), name TEXT NOT NULL, sort_order INTEGER NOT NULL, defaults TEXT NOT NULL CHECK (json_valid(defaults)), created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
       );
       database.exec(
+        'CREATE TABLE IF NOT EXISTS session_group_notes (group_id TEXT NOT NULL REFERENCES session_groups(id) ON DELETE CASCADE, version INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(group_id, version))',
+      );
+      database.exec(
         'CREATE INDEX IF NOT EXISTS session_groups_parent ON session_groups (parent_id, sort_order)',
       );
       database.exec(
@@ -571,6 +574,7 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
         ['issue', 'TEXT'],
         ['restarts', 'INTEGER NOT NULL DEFAULT 0'],
         ['runner', 'TEXT'],
+        ['event_cursor', 'TEXT'],
       ] as const)
         if (!watcherColumns.has(column))
           database.exec(

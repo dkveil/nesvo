@@ -96,6 +96,7 @@ export class AutonomyService {
     private readonly database: DatabaseSync,
     private readonly emit: (event: DesktopEvent) => void,
     private readonly now: () => Date = () => new Date(),
+    private readonly workLaptopMode = false,
   ) {
     this.store = new AutonomyStore(database);
   }
@@ -152,7 +153,27 @@ export class AutonomyService {
   }
 
   check(decision: Pick<AutonomyDecision, 'category' | 'subject' | 'risk'>) {
-    return resolveAutonomy(this.store.settings(), decision);
+    const verdict = resolveAutonomy(this.store.settings(), decision);
+    if (
+      this.workLaptopMode &&
+      [
+        'workflow-gate',
+        'worker-merge',
+        'import-checkout-merge',
+        'profile-authority',
+        'full-access',
+        'step-full-access',
+        'automation-full-access',
+        'device-grant',
+        'launch-policy-change',
+        'launch-limit-change',
+        'automation-definition',
+        'automation-outside-rules',
+        'definition-approval',
+      ].includes(decision.category)
+    )
+      return { ...verdict, outcome: 'ask' as const };
+    return verdict;
   }
 
   decide(decision: AutonomyDecision): 'ask' | 'allow' {

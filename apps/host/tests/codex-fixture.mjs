@@ -1464,11 +1464,29 @@ if (args.length === 1 && args[0] === '--version') {
             .split('\n\nImplement the task as planned.')[0],
         );
         void runControl(Array.isArray(calls) ? calls : [calls]);
+      } else if (
+        process.env.NESVO_FIXTURE_RECOVERY_DISCONNECT &&
+        command === 'Child updates from Nesvo' &&
+        requestPrompt.includes('Call session_resume')
+      ) {
+        const [, sessionId, runId] =
+          /child ([\w-]+), run ([\w-]+), Child process closed/.exec(
+            requestPrompt,
+          );
+        const call = {
+          tool: 'session_resume',
+          arguments: { sessionId, runId },
+        };
+        void runControl([call, call]);
       } else if (/^fixture:delegate(?:-|$)/.test(command)) {
         const variant = command.slice('fixture:delegate-'.length) || 'default';
         delegate(variant);
         if (variant === 'steering') void requestWorkerFeedback();
-      } else if (command === 'fixture:disconnect') {
+      } else if (
+        command === 'fixture:disconnect' ||
+        (process.env.NESVO_FIXTURE_RECOVERY_DISCONNECT === '1' &&
+          command.startsWith('Continue the interrupted read-only assignment'))
+      ) {
         delta('Codex fixture disconnected.');
         await new Promise(resolve => process.stdout.write('', resolve));
         process.exit(73);

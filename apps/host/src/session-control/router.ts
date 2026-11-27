@@ -593,8 +593,12 @@ export class SessionControl {
     if (
       !child.parentId ||
       !child.runId ||
-      child.workflowRunId ||
-      child.scheduledJobId
+      ((child.workflowRunId || child.scheduledJobId) &&
+        !(
+          type === 'failed' &&
+          child.status === 'interrupted' &&
+          child.interruption?.recovery
+        ))
     )
       return;
     const parent = this.params.sessions.snapshot(child.parentId);
@@ -609,7 +613,11 @@ export class SessionControl {
             ? 'A child returned a plan.'
             : type === 'finished'
               ? 'A child finished its turn.'
-              : 'A child run failed.';
+              : child.interruption?.recovery === 'coordinator'
+                ? 'Child process closed. Call session_resume with the interrupted run ID.'
+                : child.interruption?.recovery === 'owner'
+                  ? 'Child interrupted. The owner has been notified in the Inbox.'
+                  : 'A child run failed.';
     this.params.store.appendEvent(
       {
         parentId: parent.id,
@@ -637,6 +645,10 @@ export class SessionControl {
   }
 
   captureTerminal(child: Session) {
+    if (child.status === 'interrupted' && child.interruption?.recovery) {
+      this.capture(child, 'failed');
+      return;
+    }
     if (child.status !== 'completed' && child.status !== 'failed') return;
     const question = pendingStageQuestion(child);
     if (child.status === 'completed' && question?.runId === child.runId) {
@@ -1185,6 +1197,9 @@ export class SessionControl {
       directory: child.directory,
       status: child.status,
       error: held ? null : child.error,
+      ...(child.interruption?.recovery
+        ? { recovery: child.interruption.recovery }
+        : {}),
       waitingFor:
         plan === 'plan-ready'
           ? 'plan'
@@ -1592,8 +1607,57 @@ export class SessionControl {
         else this.creating.delete(root.id);
       }
     },
+    session_resume: ({ coordinator, input, policy }) => {
+      const child = this.child(coordinator, input.sessionId);
+      if (child.runId !== input.runId || child.status !== 'interrupted')
+        return refusal('stale-decision', 'The child run has changed.');
+      if (
+        child.interruption?.recovery !== 'coordinator' ||
+        child.mode !== 'read-only' ||
+        !child.providerInitialized ||
+        !child.providerSessionId ||
+        child.archivedAt ||
+        child.workflowRunId ||
+        child.queue.length ||
+        child.plan ||
+        child.mcp.servers.length ||
+        child.mcp.hooks ||
+        child.browser ||
+        this.params.gate(child.id, input.runId)
+      )
+        return refusal(
+          'human-only',
+          'The owner must review this interrupted session in the Inbox.',
+        );
+      if (
+        !policy.providers.includes(child.provider) ||
+        this.refuseMode(policy, child.mode) ||
+        this.refuseModel(policy, child.model)
+      )
+        return refusal(
+          'forbidden-by-policy',
+          'The coordinator policy no longer allows this child.',
+        );
+      const root = this.groupRoot(coordinator);
+      if (
+        this.activeWorkerSlots(root) + (this.creating.get(root.id) ?? 0) + 1 >=
+        policy.groupSize
+      )
+        return refusal('busy', 'Wait for a worker slot before resuming.');
+      const session = this.params.sessions.send({
+        sessionId: child.id,
+        messageId: derivedUuid(input.runId, 'recover-child'),
+        text: 'Continue the interrupted read-only assignment on this thread. The coordinator requested the single recovery attempt.',
+      });
+      return success({ sessionId: session.id, runId: session.runId });
+    },
     session_send: async ({ coordinator, input, actionId, policy, signal }) => {
       const child = this.steerableChild(coordinator, input.sessionId);
+      if (child.interruption?.recovery)
+        return refusal(
+          'human-only',
+          'Use session_resume for an eligible interrupted child. Otherwise the owner decides in the Inbox.',
+        );
       const refused =
         this.refuseModel(policy, input.model) ??
         this.refuseMode(policy, input.mode);

@@ -1209,6 +1209,14 @@ export class InboxRules {
     }
   }
 
+  childRecovery(session: Session) {
+    const recovery = session.interruption?.recovery;
+    if (!recovery || !session.runId) return;
+    const subject = recovery === 'coordinator' ? 'Child interrupted. The coordinator can resume this run once.' : session.parentId ? 'Child interrupted. Open the session to review before continuing.' : 'Session interrupted. Open it to review before continuing.';
+    const rule = inboxRuleFieldsSchema.parse({ name: session.parentId ? 'child-recovery' : 'session-recovery', trigger: 'session-finished', action: 'notify', route: 'inbox', body: subject });
+    this.create({ rule, scope: 'global', contentHash: null }, session, { subject, trigger: 'session-finished', binding: { kind: 'session', runId: session.runId }, dedupe: 'child-recovery:' + session.runId });
+  }
+
   heldReason(sessionId: string): string | null {
     const pending = this.ports.store
       .pending()

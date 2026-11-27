@@ -138,7 +138,17 @@ export class SessionHousekeeping {
   }
 
   updateGroup(input: UpdateSessionGroupInput): SessionGroupList {
-    return this.applyGroupPlan(this.planUpdateGroup(input));
+    const plan = this.planUpdateGroup(input);
+    const notes = input.notes;
+    if (!notes) return this.applyGroupPlan(plan);
+    return this.commit(plan.groups, [], [], () => {
+      if (
+        !this.groups.saveNotes(input.groupId, notes.expectedVersion, notes.text)
+      )
+        throw invalid(
+          'The topic notes changed. Reopen the group to read the current version.',
+        );
+    });
   }
 
   planUpdateGroup(input: UpdateSessionGroupInput): GroupPlan {

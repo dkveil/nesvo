@@ -195,6 +195,8 @@ import {
 } from './workflows/steps/agent';
 import { createCheckExecutor } from './workflows/steps/check';
 import { commandExecutor } from './workflows/steps/command';
+import { diskSpaceHold } from './workspace/disk-preflight';
+import { hostResult } from './workflows/steps/host-result';
 import { createHumanExecutor } from './workflows/steps/human';
 import {
   WorkflowTasks,
@@ -661,8 +663,11 @@ export const serveHost = ({
                 autonomy: claudeAutonomy,
                 automations: automationAccess,
                 control: {
-                  captureTerminal: session =>
-                    control.current?.captureTerminal(session),
+                  captureTerminal: session => {
+                    control.current?.captureTerminal(session);
+                    if (session.status === 'interrupted')
+                      inbox.current?.childRecovery(session);
+                  },
                   captureQuestion: (session, record) =>
                     control.current?.captureQuestion(session, record),
                   stopped: sessionId => control.current?.stopped(sessionId),
@@ -752,6 +757,8 @@ export const serveHost = ({
                 worktreeFinishing: (sessionId, signal) =>
                   recipes.current?.finishing(sessionId, signal) ??
                   Promise.resolve(),
+                resumeLostReadOnlyTurn: workLaptopMode,
+                topicNotes: groupId => groupStore.get(groupId)?.notes,
                 isKnownGroup: groupId => !!groupStore.get(groupId),
                 defaultDirectory: groupId =>
                   (groupId && groupStore.get(groupId)?.defaults.directory) ||
@@ -965,6 +972,7 @@ export const serveHost = ({
       inbox.current = inboxRules;
       const recipeRuns = new WorktreeRecipeStore(database);
       autonomy.current = installAutonomy({
+        workLaptopMode,
         database,
         emit,
         submit: loopback.submit,
@@ -1156,7 +1164,11 @@ export const serveHost = ({
         release => Effect.sync(() => release()),
       );
       const gated = (executor: StepExecutor) =>
-        inboxRules.wrapStepExecutor(executor);
+        inboxRules.wrapStepExecutor(async execution => {
+          const hold = await diskSpaceHold(directory, execution.run.directory);
+          if (hold) return hostResult(execution, 'blocked', hold);
+          return executor(execution);
+        });
       const mergedCleanups = new MergedWorktreeCleanups({
         dataDirectory: directory,
         snapshot: id => sessions.snapshot(id),
@@ -1381,7 +1393,8 @@ export const serveHost = ({
             ruleMetrics,
             review: id => reviewStore.latest(id),
             autoDecide: async (execution, run, step) => {
-              if (!step.reviewId || !step.reviewVersion) return;
+              if (workLaptopMode || !step.reviewId || !step.reviewVersion)
+                return;
               const review = reviewStore.get(step.reviewId);
               if (!review) return;
               if (gateRules.current?.trustedBranch(run, step, review) === false)
@@ -1486,6 +1499,7 @@ export const serveHost = ({
               ),
               human: gated(
                 createHumanExecutor({
+                  requireOperator: workLaptopMode,
                   latest: sessionId => reviewStore.latest(sessionId),
                   recommend: gateRecommendation(gatePorts),
                 }),
@@ -1693,6 +1707,7 @@ export const serveHost = ({
             ),
             profileAutomations,
             {
+              diskSpaceHold: workspace => diskSpaceHold(directory, workspace),
               epoch: () => claudeAutonomy.epoch(),
               approveDefinition: async (job, runId, hash, approve) => {
                 const service = autonomy.current?.service;
@@ -1705,7 +1720,12 @@ export const serveHost = ({
                   },
                 );
               },
-              modeRefusal: ({ provider, mode }) => {
+              modeRefusal: ({ provider, mode, permissions }) => {
+                if (
+                  workLaptopMode &&
+                  (permissions.forcePush || mode === 'full-access')
+                )
+                  return 'Work laptop mode does not allow force push grants or Full access for automations.';
                 if (mode === 'full-access' && !claudeAutonomy.epoch())
                   return `Full access is off on this computer. Turn on ${FULL_ACCESS_SETTING}, then save this automation again.`;
                 const reported =
@@ -4043,6 +4063,17 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'decide-workflow-gate') {
+          if (workLaptopMode && loopback.internal(request.id)) {
+            yield* Effect.tryPromise(() =>
+              send({
+                type: 'error',
+                id: request.id,
+                code: 'invalid-request',
+                message: 'human-only: Decide this workflow gate in the Inbox.',
+              }),
+            );
+            continue;
+          }
           const decision = gates
             .decide(request.input)
             .then(run => send({ type: 'workflow-run', id: request.id, run }))

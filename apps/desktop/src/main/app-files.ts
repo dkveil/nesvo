@@ -1,3 +1,4 @@
+import { redactLogMessage } from '@nesvo/host';
 import { existsSync, writeFileSync } from 'node:fs';
 import { release } from 'node:os';
 import {
@@ -69,7 +70,7 @@ export const saveTextFile = async (
 ): Promise<SavedTextFile> => {
   const { defaultName, content } = saveTextFileSchema.parse(input);
   const options = {
-    defaultPath: join(app.getPath('documents'), defaultName),
+    defaultPath: join(app.getPath('documents'), redactLogMessage(defaultName)),
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   };
   const result = window
@@ -79,6 +80,6 @@ export const saveTextFile = async (
   const path = extname(result.filePath)
     ? result.filePath
     : `${result.filePath}.md`;
-  writeFileSync(path, content, 'utf8');
+  writeFileSync(path, redactLogMessage(content), 'utf8');
   return { saved: true, path };
 };

@@ -280,6 +280,7 @@ export const sessionStateSchema = z.enum([
   'interrupted',
 ]);
 export const sessionInterruptionSchema = z.strictObject({
+  recovery: z.enum(['coordinator', 'owner']).optional(),
   runId: z.uuid(),
   reason: z.enum(['host-shutdown', 'host-restart', 'provider-disconnected']),
   at: z.iso.datetime(),

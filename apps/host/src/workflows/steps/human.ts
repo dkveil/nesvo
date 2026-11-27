@@ -22,6 +22,7 @@ const DEFINITION_ROOTS = ['.agents/workflows/', '.agents/tasks/'] as const;
 const BINDABLE_REVIEWS: readonly Review['status'][] = ['pending', 'accepted'];
 
 export type GateReviews = {
+  requireOperator?: boolean;
   latest: (sessionId: string) => Review | undefined;
   recommend?: (
     execution: StepExecution,
@@ -73,6 +74,8 @@ export const createHumanExecutor =
   async execution => {
     const { run, step, now, definition } = execution;
     const at = now().toISOString();
+    if ((!run.sessionId || run.manual) && reviews.requireOperator)
+      return blocked(step, 'A human gate needs a task session in work laptop mode.', at);
     if (!run.sessionId || run.manual)
       return Promise.resolve(
         definition.decision ||

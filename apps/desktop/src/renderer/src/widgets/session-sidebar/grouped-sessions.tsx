@@ -320,7 +320,7 @@ export function GroupedSessions({
         onSelect: () => onRenamingChange(`g:${group.id}`),
       },
       {
-        label: 'Edit defaults…',
+        label: 'Group settings…',
         icon: <SlidersHorizontal />,
         onSelect: () => setDefaultsGroup(group),
       },
@@ -631,9 +631,14 @@ export function GroupedSessions({
         onOpenChange={open => {
           if (!open) setDefaultsGroup(null);
         }}
-        onSave={defaults =>
+        onSave={(defaults, notes) =>
           defaultsGroup
-            ? housekeeping.updateDefaults(hostId, defaultsGroup.id, defaults)
+            ? housekeeping.updateDefaults(
+                hostId,
+                defaultsGroup.id,
+                defaults,
+                notes,
+              )
             : Promise.resolve(false)
         }
       />
