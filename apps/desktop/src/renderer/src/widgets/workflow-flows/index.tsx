@@ -68,6 +68,7 @@ const COLUMN_SPACING = 72;
 const GRAPH_GUTTER = 8;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
+const MIN_AUTO_ZOOM = 0.8;
 const ZOOM_STEP = 1.2;
 
 const clampZoom = (zoom: number) =>
@@ -248,12 +249,14 @@ function layoutGraph(flow: WorkflowFlow) {
 function FlowGraph({
   flow,
   layout,
+  availableWidth,
   zoom,
   onSession,
   orchestrationKeys,
 }: RowActions & {
   flow: WorkflowFlow;
   layout: ReturnType<typeof layoutGraph>;
+  availableWidth: number;
   zoom: number;
 }) {
   const nodes: FlowStepNode[] = layout.steps.map((editor, index) => {
@@ -301,10 +304,14 @@ function FlowGraph({
     [flow.run.workflow],
   );
   const between = flow.rows.get(null);
+  const graphWidth = layout.width * zoom;
+  const left = layout.steps.length
+    ? Math.max(GRAPH_GUTTER, (availableWidth - graphWidth) / 2)
+    : GRAPH_GUTTER;
   return (
     <div className="overflow-x-auto">
       {between && (
-        <div className="ml-2 max-w-sm pb-1">
+        <div className="max-w-sm pb-1" style={{ marginLeft: left }}>
           <p className="py-1 text-ui text-muted-foreground">Between steps</p>
           <SessionRows
             rows={between}
@@ -316,7 +323,7 @@ function FlowGraph({
       {layout.steps.length > 0 && (
         <div
           style={{
-            minWidth: Math.ceil(layout.width * zoom) + 2 * GRAPH_GUTTER,
+            minWidth: Math.ceil(graphWidth) + 2 * GRAPH_GUTTER,
             height: Math.ceil(layout.height * zoom) + 2 * GRAPH_GUTTER,
           }}
         >
@@ -337,7 +344,7 @@ function FlowGraph({
             zoomOnPinch={false}
             zoomOnDoubleClick={false}
             preventScrolling={false}
-            viewport={{ x: GRAPH_GUTTER, y: GRAPH_GUTTER, zoom }}
+            viewport={{ x: left, y: GRAPH_GUTTER, zoom }}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
             proOptions={{ hideAttribution: true }}
@@ -373,7 +380,7 @@ export default function WorkflowFlows({
     [flows],
   );
   const [width, setWidth] = useState(0);
-  const [manualZoom, setManualZoom] = useState<number | null>(null);
+  const [manualZoom, setManualZoom] = useState<number | 'fit' | null>(null);
   const measureGraphs = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const measure = () => setWidth(element.clientWidth);
@@ -387,7 +394,10 @@ export default function WorkflowFlows({
     widest && width
       ? clampZoom(Math.min(1, (width - 2 * GRAPH_GUTTER) / widest))
       : 1;
-  const zoom = manualZoom ?? fitZoom;
+  const zoom =
+    manualZoom === 'fit'
+      ? fitZoom
+      : (manualZoom ?? Math.max(MIN_AUTO_ZOOM, fitZoom));
   const workflowSessions = new Set(
     flows.flatMap(flow =>
       [...flow.rows.values()].flat().map(row => entityKey(row.session)),
@@ -474,6 +484,7 @@ export default function WorkflowFlows({
                               key={flow.id}
                               flow={flow}
                               layout={layouts.get(flow.id)!}
+                              availableWidth={width}
                               zoom={zoom}
                               onSession={onSession}
                               orchestrationKeys={orchestrationKeys}
@@ -507,7 +518,7 @@ export default function WorkflowFlows({
               zoom={zoom}
               onZoomOut={() => setManualZoom(clampZoom(zoom / ZOOM_STEP))}
               onZoomIn={() => setManualZoom(clampZoom(zoom * ZOOM_STEP))}
-              onFit={() => setManualZoom(null)}
+              onFit={() => setManualZoom('fit')}
               fitLabel="Fit graphs"
             />
           </Toolbar>

@@ -234,6 +234,7 @@ async function verifyWorkflowLayout(flows) {
         nodes.map(node => node.getBoundingClientRect().width),
       );
   const initial = await graphWidths();
+  assert.ok(initial.every(width => width >= 223));
   await toolbar.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await waitFor(
     'shared graph zoom',
@@ -250,7 +251,7 @@ async function verifyWorkflowLayout(flows) {
     graphWidths,
     widths =>
       widths.length === initial.length &&
-      widths.every((width, index) => Math.abs(width - initial[index]) < 1),
+      widths.every((width, index) => width <= initial[index] + 1),
   );
   const left = async locator => (await locator.boundingBox()).x;
   assert.ok(Math.abs((await left(between)) - (await left(firstStep))) < 1);
