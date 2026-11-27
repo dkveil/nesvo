@@ -44,6 +44,9 @@ export default defineConfig({
       {
         name: 'renderer-dev-csp',
         apply: 'serve',
+        configureServer() {
+          delete process.env.ELECTRON_RUN_AS_NODE;
+        },
         transformIndexHtml: html =>
           html.replace(
             "connect-src 'self';",

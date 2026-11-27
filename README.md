@@ -80,6 +80,8 @@ curl -fsSL https://nesvo.dev/install.sh | sh
 
 ## Development
 
+Use Node.js 24.20.0 and Bun 1.4.0 from the repository root.
+
 ```sh
 bun install --frozen-lockfile
 bun run dev
