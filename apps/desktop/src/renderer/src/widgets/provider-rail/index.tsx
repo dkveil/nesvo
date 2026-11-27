@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { ChevronLeft, UserRound } from 'lucide-react';
+import { ChevronLeft, HardDrive, UserRound } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { providers, type Provider } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
@@ -38,6 +38,10 @@ export function ProviderUsage({
   const contentId = useId();
   const triggers = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const disk = providers.map(provider => states[provider]).filter(state => !state.error)
+    .map(state => state.data).filter(data => data?.hostDiskFreeMiB !== undefined)
+    .sort((a, b) => (b?.checkedAt ?? '').localeCompare(a?.checkedAt ?? ''))[0];
+  const freeGiB = disk?.hostDiskFreeMiB == null ? null : (disk.hostDiskFreeMiB / 1024).toLocaleString('en', {maximumFractionDigits: 1});
   const toggleFrom = (trigger: HTMLButtonElement, view: Provider | 'all') => {
     returnFocus.current = trigger;
     setOpen(!open || selected !== view);
@@ -71,6 +75,14 @@ export function ProviderUsage({
                 onToggle={trigger => toggleFrom(trigger, provider)}
               />
             ))}
+          {layout !== 'account' && disk && (
+            <span className="inline-flex items-center gap-1 px-1 text-xs text-muted-foreground"
+              title={`${computerName} · Host data volume · ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}>
+              <HardDrive className="size-3" aria-hidden="true" />
+              {connected && freeGiB !== null ? freeGiB + ' GiB' : '—'}
+              <span className="sr-only"> free on host data volume</span>
+            </span>
+          )}
           {layout !== 'row' && (
             <IconButton
               label="Account and limits"

@@ -1,5 +1,33 @@
 import { statfs } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
+
+export async function availableDiskMiB(path: string) {
+  const { bavail, bsize } = await statfs(path, { bigint: true });
+  return Number((bavail * bsize) / 1048576n);
+}
+
+export async function waitForDiskSpace(
+  data: string,
+  workspace: string,
+  deadline: number,
+  signal: AbortSignal,
+  report: (detail: string) => void,
+): Promise<string | null> {
+  let reported = false;
+  for (;;) {
+    signal.throwIfAborted();
+    const hold = await diskSpaceHold(data, workspace);
+    if (!hold) return null;
+    if (!reported) {
+      report(hold);
+      reported = true;
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || !Number.isFinite(remaining)) return hold;
+    await delay(Math.min(5000, remaining), undefined, { signal });
+  }
+}
 
 export async function diskSpaceHold(
   data: string,
@@ -20,10 +48,9 @@ export async function diskSpaceHold(
   }
   for (const [path, label] of roots) {
     try {
-      const { bavail, bsize } = await statfs(path, { bigint: true });
-      const free = (bavail * bsize) / 1048576n;
-      if (free < BigInt(minimum))
-        return `Low disk space for ${label}: ${free} MiB free, ${minimum} MiB required (${BigInt(minimum) - free} MiB short).`;
+      const free = await availableDiskMiB(path);
+      if (free < minimum)
+        return `Low disk space for ${label}: ${free} MiB free, ${minimum} MiB required (${minimum - free} MiB short).`;
     } catch {
       return `Free disk space for ${label} could not be verified.`;
     }

@@ -2,12 +2,14 @@ import { z } from 'zod';
 import { providerSchema } from './sessions';
 
 export const providerUsageInputSchema = z.strictObject({
+  includeHostDisk: z.boolean().optional(),
   provider: providerSchema,
   profileId: z.uuid().nullable().optional(),
 });
 export type ProviderUsageInput = z.infer<typeof providerUsageInputSchema>;
 
 export const providerUsageSchema = z.strictObject({
+  hostDiskFreeMiB: z.number().int().nonnegative().nullable().optional(),
   provider: providerSchema,
   status: z.enum(['ready', 'unavailable', 'unauthenticated', 'error']),
   account: z
