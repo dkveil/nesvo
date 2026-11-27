@@ -4314,10 +4314,11 @@ async function smokeDesktop() {
     name: `Operation approval: ${codex.title}`,
     exact: true,
   });
-  await operationRow
-    .getByText('Wants to run fixture write', { exact: true })
-    .waitFor();
   await operationRow.getByText(/^fixture write approved marker/).waitFor();
+  await operationRow
+    .getByRole('button', { name: 'Details', exact: true })
+    .click();
+  await operationRow.getByLabel('Operation', { exact: true }).waitFor();
   await screenshot('-approval');
   await operationRow.getByRole('button', { name: 'Deny', exact: true }).click();
   const declinedOperation = await waitState(codex.id, 'completed');
