@@ -1,4 +1,5 @@
 import { interactiveMcpSession, McpPolicy } from './mcp/service';
+import { configurationRuntime } from './configuration-runtime';
 import { sweepClaudeRunConfigs } from './mcp/claude-config-file';
 import {
   HOST_CONTRACT_REVISION,
@@ -2451,6 +2452,15 @@ export const serveHost = ({
       if (!workLaptopMode)
         yield* Effect.promise(() =>
           setupProfile.recoverPendingReviews().catch(() => undefined),
+          configurationRuntime({
+            submit: loopback.submit,
+            sessions,
+            automation: scheduledJobs,
+            workflow: {
+              get: id => workflowRunStore.getRun(id),
+              stop: id => workflows.stop(id),
+            },
+          }),
         );
       yield* Effect.acquireRelease(
         Effect.sync(() => {

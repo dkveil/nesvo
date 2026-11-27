@@ -22,8 +22,10 @@ import {
   type ConfigurationPendingDecision,
   type ConfigurationResult,
   type ConfigurationTarget,
+  type RuntimeCommand,
 } from '@nesvo/contracts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { checkForSeam, runForSeam, type SeamDecision } from './autonomy/seam';
 import { lstatSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAbsolute } from 'node:path';
@@ -66,6 +68,11 @@ export type ConfigurationPendingDecisions = {
   ) => Promise<{ subject: string; answer: string }>;
 };
 
+type RuntimeControl = (
+  command: RuntimeCommand,
+  authorize: () => void,
+) => Promise<unknown>;
+
 function fromRow(row: Record<string, unknown>): ConfigurationDevice {
   return configurationDeviceSchema.parse({
     ...row,
@@ -88,7 +95,7 @@ function hasGrant(
   return device.grants.some(
     grant =>
       grant.verbs.includes(verb) &&
-      ((grant.area === 'all' && grant.global) ||
+      ((grant.area === 'all' && grant.global && area !== 'runtime') ||
         (grant.area === area &&
           (project === undefined
             ? grant.global
@@ -102,6 +109,7 @@ function grantRisk(grants: readonly ConfigurationGrant[]) {
       grant.direct ||
       grant.area === 'all' ||
       grant.area === 'decisions' ||
+      grant.area === 'runtime' ||
       grant.area === 'authority',
   )
     ? ('authority' as const)
@@ -142,6 +150,7 @@ export class ConfigurationDevices {
     private readonly authoritySubjects: readonly ConfigurationAuthoritySubject[],
     private readonly decisions?: ConfigurationPendingDecisions,
     private readonly dataDirectory?: string,
+    private readonly runtime?: RuntimeControl,
   ) {}
 
   list() {
@@ -169,29 +178,15 @@ export class ConfigurationDevices {
 
   private async checkedGrants(
     grants: ConfigurationEnroll['grants'],
-    confirmed: boolean,
     signal: AbortSignal,
   ) {
-    const risk = grantRisk(grants);
-    if (
-      risk === 'authority' &&
-      !confirmed &&
-      resolveConfigurationDecision({
-        category: 'device-grant',
-        scope: { area: 'all', grants: null },
-        risk,
-      }) === 'ask'
-    )
-      throw new ConfigurationRefusal(
-        'review-required',
-        'Confirm what this device will be able to do. Grants with direct apply, decisions or all areas need an explicit confirmation.',
-      );
     const checked = [];
     for (const grant of grants) {
       const projects = [];
       if (
         grant.area !== 'all' &&
         grant.area !== 'decisions' &&
+        grant.area !== 'runtime' &&
         !this.supported.includes(grant.area)
       )
         throw new ConfigurationRefusal(
@@ -202,6 +197,11 @@ export class ConfigurationDevices {
         throw new ConfigurationRefusal(
           'unsupported',
           'This computer does not offer pending decisions to devices.',
+        );
+      if (grant.area === 'runtime' && !this.runtime)
+        throw new ConfigurationRefusal(
+          'unsupported',
+          'This computer does not offer runtime control to devices.',
         );
       for (const project of grant.projects) {
         if (
@@ -223,17 +223,50 @@ export class ConfigurationDevices {
     return checked;
   }
 
+  private async writeGrants(
+    device: Pick<ConfigurationDevice, 'id' | 'name' | 'grants'>,
+    confirmed: boolean,
+    signal: AbortSignal,
+    write: () => void,
+  ) {
+    signal.throwIfAborted();
+    if (confirmed || grantRisk(device.grants) !== 'authority') {
+      write();
+      return;
+    }
+    let failure: unknown;
+    const result = await runForSeam(
+      {
+        category: 'device-grant',
+        key: `device-grant/${device.id}/${randomUUID()}`,
+        summary: `Approved grants for ${device.name}`,
+        risk: 'escalated',
+      },
+      async () => {
+        try {
+          write();
+          return null;
+        } catch (error) {
+          failure = error;
+          throw error;
+        }
+      },
+    );
+    if (result === 'failed') throw failure;
+    if (result === 'ask')
+      throw new ConfigurationRefusal(
+        'review-required',
+        'Confirm what this device will be able to do. Grants with direct apply, decisions, runtime or all areas need confirmation.',
+      );
+  }
+
   async enroll(input: ConfigurationEnroll, signal: AbortSignal) {
     if (configurationText(input.name) !== input.name)
       throw new ConfigurationRefusal(
         'invalid-request',
         'Choose a device name without credential-like text.',
       );
-    const grants = await this.checkedGrants(
-      input.grants,
-      input.confirmed,
-      signal,
-    );
+    const grants = await this.checkedGrants(input.grants, signal);
     if (this.list().length >= externalInboxLimits.devices)
       throw new ConfigurationRefusal(
         'pending-limit',
@@ -246,19 +279,21 @@ export class ConfigurationDevices {
       grants,
     };
     const token = `${this.instanceId}.${randomBytes(32).toString('base64url')}`;
-    this.database
-      .prepare(
-        `
+    await this.writeGrants(device, input.confirmed, signal, () =>
+      this.database
+        .prepare(
+          `
       INSERT INTO configuration_devices (id, name, created_at, token_hash, grants) VALUES (?, ?, ?, ?, ?)
     `,
-      )
-      .run(
-        device.id,
-        device.name,
-        device.createdAt,
-        configurationHash(token),
-        JSON.stringify(grants),
-      );
+        )
+        .run(
+          device.id,
+          device.name,
+          device.createdAt,
+          configurationHash(token),
+          JSON.stringify(grants),
+        ),
+    );
     return { device, token };
   }
 
@@ -270,19 +305,28 @@ export class ConfigurationDevices {
     },
     signal: AbortSignal,
   ) {
-    if (!this.device(input.deviceId))
+    const device = this.device(input.deviceId);
+    if (!device)
       throw new ConfigurationRefusal(
         'unavailable',
         'The configuration device is unavailable.',
       );
-    const grants = await this.checkedGrants(
-      input.grants,
+    const grants = await this.checkedGrants(input.grants, signal);
+    await this.writeGrants(
+      { ...device, grants },
       input.confirmed,
       signal,
+      () => {
+        if (!this.device(device.id))
+          throw new ConfigurationRefusal(
+            'unavailable',
+            'The configuration device is unavailable.',
+          );
+        this.database
+          .prepare('UPDATE configuration_devices SET grants = ? WHERE id = ?')
+          .run(JSON.stringify(grants), input.deviceId);
+      },
     );
-    this.database
-      .prepare('UPDATE configuration_devices SET grants = ? WHERE id = ?')
-      .run(JSON.stringify(grants), input.deviceId);
     return this.list();
   }
 
@@ -343,6 +387,7 @@ export class ConfigurationDevices {
       ) => {
         if (
           area !== 'decisions' &&
+          area !== 'runtime' &&
           area !== 'all' &&
           !this.supported.includes(area)
         )
@@ -378,7 +423,8 @@ export class ConfigurationDevices {
         command.operation === 'propose' ||
           command.operation === 'apply' ||
           command.operation === 'undo' ||
-          command.operation === 'decide',
+          command.operation === 'decide' ||
+          (command.operation === 'runtime' && 'actionId' in command.command),
       );
       switch (command.operation) {
         case 'capabilities':
@@ -475,10 +521,83 @@ export class ConfigurationDevices {
             kind: 'decision',
             receipt: await this.decide(lookup, command.answer),
           };
+        case 'runtime':
+          return await this.controlRuntime(lookup, command.command);
       }
     } catch (error) {
       return configurationFailure(error);
     }
+  }
+
+  private async controlRuntime(
+    lookup: () => ConfigurationDevice,
+    command: RuntimeCommand,
+  ): Promise<ConfigurationResult> {
+    if (!this.runtime)
+      throw new ConfigurationRefusal(
+        'unsupported',
+        'Runtime control is unavailable.',
+      );
+    const actionId = 'actionId' in command ? command.actionId : undefined;
+    const verb = actionId ? 'apply' : 'read';
+    const authorize = () => {
+      const device = lookup();
+      if (!hasGrant(device, verb, 'runtime'))
+        throw new ConfigurationRefusal(
+          'unauthorized',
+          `The device needs an explicit ${verb} grant for runtime control.`,
+        );
+      return device.id;
+    };
+    const deviceId = authorize();
+    if (!actionId)
+      return {
+        ok: true,
+        kind: 'runtime',
+        result: await this.runtime(command, authorize),
+      };
+
+    const fingerprint = configurationHash(JSON.stringify(command));
+    const prior = this.database
+      .prepare(
+        'SELECT fingerprint, receipt FROM configuration_device_runtime_actions WHERE device_id = ? AND action_id = ?',
+      )
+      .get(deviceId, actionId);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint)
+        throw new ConfigurationRefusal(
+          'conflict',
+          'This action ID belongs to a different runtime request.',
+        );
+      if (!prior.receipt)
+        throw new ConfigurationRefusal(
+          'busy',
+          'This action has no receipt yet. Check the run or pending decision before trying another action.',
+        );
+      return JSON.parse(String(prior.receipt)) as ConfigurationResult;
+    }
+    this.database
+      .prepare(
+        'INSERT INTO configuration_device_runtime_actions (device_id, action_id, fingerprint) VALUES (?, ?, ?)',
+      )
+      .run(deviceId, actionId, fingerprint);
+    let receipt: ConfigurationResult;
+    try {
+      receipt = {
+        ok: true,
+        kind: 'runtime',
+        actionId,
+        result: await this.runtime(command, authorize),
+      };
+    } catch (error) {
+      receipt = configurationFailure(error);
+    }
+    this.database
+      .prepare(
+        'UPDATE configuration_device_runtime_actions SET receipt = ? WHERE device_id = ? AND action_id = ?',
+      )
+      .run(JSON.stringify(receipt), deviceId, actionId);
+    return receipt;
   }
 
   private requireDecisions() {
@@ -541,7 +660,42 @@ export class ConfigurationDevices {
           .replace('Saved as a preview for the owner. ', '')
           .replace('this change', 'this decision'),
       );
-    const result = await decisions.answer(answer, lookup());
+    const policy: SeamDecision = {
+      category: 'pending-decision',
+      key: `pending-decision/${device.id}/${answer.actionId}`,
+      summary: `Accepted a pending decision from ${device.name}`,
+      scope:
+        'sessionId' in answer ? { sessionId: answer.sessionId } : undefined,
+    };
+    const apply = () =>
+      this.writeDecisionReceipt(answer, lookup(), decisions, fingerprint);
+    if (checkForSeam(policy) !== 'allow') return apply();
+    let receipt: ConfigurationDecisionReceipt | undefined;
+    let failure: unknown;
+    const outcome = await runForSeam(policy, async () => {
+      try {
+        receipt = await apply();
+        return null;
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    });
+    if (receipt) return receipt;
+    if (outcome === 'failed') throw failure;
+    throw new ConfigurationRefusal(
+      'busy',
+      'This device answer has no receipt yet. Check the pending decision.',
+    );
+  }
+
+  private async writeDecisionReceipt(
+    answer: ConfigurationDecisionAnswer,
+    device: ConfigurationDevice,
+    decisions: ConfigurationPendingDecisions,
+    fingerprint: string,
+  ): Promise<ConfigurationDecisionReceipt> {
+    const result = await decisions.answer(answer, device);
     const receipt: ConfigurationDecisionReceipt = {
       actionId: answer.actionId,
       kind: answer.kind,

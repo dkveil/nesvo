@@ -85,6 +85,20 @@ Read the current step and content hash with `nesvo config get steps implement --
 
 The computer-wide Ask, Auto and Full levels govern how Nesvo answers decisions. Set those through `nesvo autonomy` or the `autonomy_*` tools.
 
+## Running workflows and automations
+
+Give a configuration device the explicit `runtime=read` grant to inspect runs and pending plans, or `runtime=read,apply` to act. Set this in Settings › Devices or use `nesvo config device grant <device-id> --grant runtime=read,apply --yes` on the owning computer. The command replaces the listed device grants, so include any existing grants the device should retain. An existing `all` grant does not grant runtime access.
+
+| Operations | CLI operation names | MCP tool names |
+| --- | --- | --- |
+| Inspect workflows | `workflow-list`, `workflow-get` | `runtime_workflow_list`, `runtime_workflow_get` |
+| Start and stop workflows, answer gates | `workflow-start`, `workflow-stop`, `workflow-gate` | `runtime_workflow_start`, `runtime_workflow_stop`, `runtime_workflow_gate` |
+| Inspect automations and their runs | `automation-list`, `automation-history` | `runtime_automation_list`, `runtime_automation_history` |
+| Run an automation or answer a pending start | `automation-run`, `automation-decision` | `runtime_automation_run`, `runtime_automation_decision` |
+| Inspect and answer session plans and worker requests | `session-decisions`, `session-plan`, `worker-request`, `worker-plan` | `runtime_session_decisions`, `runtime_session_plan`, `runtime_worker_request`, `runtime_worker_plan` |
+
+Use `nesvo config runtime <operation> --input-file <request.json> --json` or send the same JSON as the corresponding MCP tool arguments. For example, `automation-list` takes `{ "input": {} }`. To run a saved automation, pass its ID in `input.id`, the observed `revision`, and a fresh UUID in `actionId`. Reuse that action ID and the same payload to recover the first receipt. Workflow gates bind to the step and saved review version, and plan decisions bind to the observed plan round. The host retains its normal checks for permissions, approved definitions and forms that need operator input. Run and plan excerpts are bounded. Pass `nextOffset` returned by `workflow-get` as `input.offset` to read more steps.
+
 ## Not settings
 
 These pages hold actions or provider state rather than configuration: keyboard shortcuts (fixed), MCP authorization and provider sign-in (owned by the provider CLI), backup, purge and erase in Data, share links in Sharing, update check and install in About, and the components catalog in development builds. Per-session MCP server and hook selection is managed in the provider configuration on master; the host refuses that request, so there is no Nesvo value to cover.
@@ -94,4 +108,4 @@ These pages hold actions or provider state rather than configuration: keyboard s
 - Import from other session managers is an explicit desktop action in Settings › Import. It has no CLI or MCP operation.
 - A setup profile is applied with `nesvo profile apply` on its computer. MCP clients review the resulting setup review but cannot apply a profile file.
 - The running apps switch in Settings › General is a renderer preference in browser storage. It is not yet mirrored into the Local profile, so the CLI and MCP cannot change it.
-- Pending decisions cover Inbox items and operation approvals. Workflow gates, worker and delegation approvals and session plans are answered in the desktop.
+- Runtime control currently covers the operations listed above. Host lifecycle, releases, imports and workspace operations outside those listed still use their existing entry points.

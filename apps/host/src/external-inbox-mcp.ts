@@ -8,6 +8,8 @@ import {
   configurationListInputSchema,
   configurationMutationSchema,
   configurationTargetSchema,
+  runtimeCommandSchema,
+  runtimeOperationSchemas,
   externalInboxMcpLookupSchema,
   externalInboxMcpPostSchema,
   externalSessionMessageSchema,
@@ -40,6 +42,44 @@ const requestSchema = z.strictObject({
 const sessionSendSchema = externalSessionMessageSchema.omit({ kind: true });
 
 const computer = z.union([z.literal('local'), z.uuid()]).optional();
+const runtimeDescriptions: Record<
+  keyof typeof runtimeOperationSchemas,
+  string
+> = {
+  'workflow-list': 'List recent workflow runs.',
+  'workflow-get': 'Read a workflow run, step results and pending gates.',
+  'workflow-start':
+    'Start a workflow from a task spec using the host workflow checks.',
+  'workflow-stop': 'Stop a workflow at the observed run revision.',
+  'workflow-gate':
+    'Answer an exact workflow gate, including its review version and required form input.',
+  'automation-list': 'List automations and their revisions and pending starts.',
+  'automation-history': 'List recorded runs of one automation.',
+  'automation-run':
+    'Run a saved automation at the observed definition revision.',
+  'automation-decision': 'Answer an exact pending automation start.',
+  'session-decisions':
+    'Read sessions and workers currently waiting for a plan or worker decision.',
+  'session-plan': 'Accept, correct or decline an exact session plan.',
+  'worker-request': 'Accept or decline an exact worker request.',
+  'worker-plan':
+    'Accept, correct or decline a worker plan at the observed plan round.',
+};
+const runtimeTools = new Map(
+  Object.entries(runtimeOperationSchemas).map(([operation, input]) => {
+    const fields = Object.fromEntries(
+      Object.entries(input.shape).filter(([name]) => name !== 'kind'),
+    );
+    return [
+      'runtime_' + operation.replaceAll('-', '_'),
+      {
+        operation,
+        schema: z.strictObject({ ...fields, computer }),
+        readOnly: !Object.hasOwn(fields, 'actionId'),
+      },
+    ];
+  }),
+);
 const configurationTools = {
   config_capabilities: z.strictObject({ computer }),
   config_list: configurationListInputSchema.extend({ computer }),
@@ -85,6 +125,14 @@ const configurationDescriptions: Record<ConfigTool, string> = {
 };
 
 const tools = [
+  ...[...runtimeTools].map(([name, tool]) => ({
+    name,
+    description:
+      runtimeDescriptions[tool.operation as keyof typeof runtimeDescriptions] +
+      ` Requires the runtime ${tool.readOnly ? 'read' : 'apply'} grant.`,
+    inputSchema: z.toJSONSchema(tool.schema, { io: 'input' }),
+    annotations: { readOnlyHint: tool.readOnly, idempotentHint: true },
+  })),
   {
     name: 'inbox_post',
     description:
@@ -156,6 +204,16 @@ async function callConfiguration(
 
 async function callTool(name: string, args: unknown, signal: AbortSignal) {
   if (autonomyToolNames.has(name)) return callAutonomyTool(name, args);
+  const runtime = runtimeTools.get(name);
+  if (runtime) {
+    const { computer, ...input } = runtime.schema.parse(args ?? {});
+    const client = await createConfigurationClient(process.env, computer);
+    const command = runtimeCommandSchema.parse({
+      ...input,
+      kind: runtime.operation,
+    });
+    return client({ operation: 'runtime', command }, signal);
+  }
   if (Object.hasOwn(configurationTools, name))
     return callConfiguration(name as ConfigTool, args, signal);
   if (name === 'session_send' || name === 'session_notify') {

@@ -724,6 +724,7 @@ export * from './attention';
 export * from './diagnostics';
 export * from './desktop-updates';
 export * from './workflows';
+export * from './runtime-control';
 export * from './session-resume';
 export * from './merged-worktree-cleanup';
 export * from './rule-entries';

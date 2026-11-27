@@ -10,6 +10,7 @@ import {
 import {
   accessLabels,
   decisionLabels,
+  runtimeLabels,
   grantAreaLabels,
   grantGroups,
   levelOf,
@@ -27,7 +28,12 @@ function AccessPicker({
   grants: EditableGrant[];
   onChange: (grants: EditableGrant[]) => void;
 }) {
-  const labels = area === 'decisions' ? decisionLabels : accessLabels;
+  const labels =
+    area === 'runtime'
+      ? runtimeLabels
+      : area === 'decisions'
+        ? decisionLabels
+        : accessLabels;
   const level = levelOf(grants.find(grant => grant.area === area));
   return (
     <div className="flex h-8 items-center justify-between gap-3">
@@ -81,11 +87,16 @@ export function DeviceGrantsEditor({
         onChange={next =>
           onChange(
             next.some(grant => grant.area === 'all')
-              ? next.filter(grant => grant.area === 'all')
+              ? next.filter(
+                  grant => grant.area === 'all' || grant.area === 'runtime',
+                )
               : next,
           )
         }
       />
+      {decisionsAvailable && (
+        <AccessPicker area="runtime" grants={grants} onChange={onChange} />
+      )}
       {!all &&
         grantGroups.map(group => {
           const shown = group.areas.filter(area => offered.has(area));

@@ -4999,6 +4999,8 @@ export class SessionService {
       parent.status !== 'running' ||
       proposal?.runId !== input.runId ||
       proposal.status !== 'plan-ready' ||
+      (input.expectedPlanRound !== undefined &&
+        proposal.planRound !== input.expectedPlanRound) ||
       !this.waiters.has(proposal.id) ||
       !child ||
       child.parentId !== parent.id ||

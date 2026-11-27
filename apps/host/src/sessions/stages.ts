@@ -72,7 +72,7 @@ export const decisionMessageId = (decisionId: string) =>
   derivedUuid(decisionId, 'message');
 
 export const ownerActor = (
-  via: 'desktop' | 'mobile' | 'parent',
+  via: 'desktop' | 'mobile' | 'parent' | 'configuration-device',
 ): StageActor => ({
   kind: 'owner',
   via,

@@ -5,6 +5,8 @@ import { parseArgs } from 'node:util';
 import {
   configurationAreaSchema,
   configurationCommandSchema,
+  runtimeCommandSchema,
+  runtimeOperationSchemas,
   configurationFileAreaSchema,
   configurationFrameLimit,
   configurationGrantAreaSchema,
@@ -40,6 +42,7 @@ export const configurationUsage = `Configuration (device token in NESVO_CONFIG_T
   nesvo config history [--area <area>] [--status <status>] [--after <cursor>]
   nesvo config undo <change id> --revision <number> [--action-id <uuid>]
   nesvo config decisions
+  nesvo config runtime <operation> [--input-file <path>]
   nesvo config decide inbox <item id> --decision <approve|decline|answer|dismiss>
     [--option <label>] [--action-id <uuid>]
   nesvo config decide approval <session id>/<run id>/<request id>
@@ -61,10 +64,11 @@ Local operator (run on the computer that owns the Nesvo data directory):
 
   A grant spec is <area>=<verbs>[+direct][@<project root>], for example
   all=read,propose,apply+direct or decisions=read,apply. Areas: ${configurationGrantAreaSchema.options.join(', ')}.
-  --yes confirms grants with direct apply, decisions, authority or all areas.
+  --yes confirms grants with direct apply, decisions, runtime, authority or all areas.
   Device commands accept --data-dir <host directory> (default NESVO_DATA_DIR).
 
 Configuration commands accept --computer <id> and --json.
+Runtime operations: ${Object.keys(runtimeOperationSchemas).join(', ')}.
 `;
 
 const options = {
@@ -94,6 +98,7 @@ const allowed: Record<string, string[]> = {
   coverage: [],
   status: [],
   decisions: [],
+  runtime: ['input-file'],
   list: ['project', 'cursor'],
   get: ['project'],
   propose: ['project', 'op', 'action-id', 'base', 'input-file'],
@@ -236,6 +241,18 @@ function commandFor(
   const [area, name] = rest;
   const actionId = (values['action-id'] as string | undefined) ?? randomUUID();
   switch (operation) {
+    case 'runtime':
+      if (rest.length !== 1) throw invalid('Name a runtime operation.');
+      return readDraft(values['input-file'] as string | undefined).then(
+        draft => {
+          if (typeof draft !== 'object' || !draft || Array.isArray(draft))
+            throw invalid('Enter a JSON object for the runtime request.');
+          return {
+            operation,
+            command: runtimeCommandSchema.parse({ ...draft, kind: area }),
+          };
+        },
+      );
     case 'capabilities':
     case 'decisions':
       if (rest.length) throw invalid();

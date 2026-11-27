@@ -38,6 +38,7 @@ export const configurationAreaLabels: Record<ConfigurationArea, string> = {
 export const grantAreaLabels: Record<ConfigurationGrantArea, string> = {
   ...configurationAreaLabels,
   decisions: 'Pending decisions',
+  runtime: 'Workflow and automation runs',
   all: 'All areas',
 };
 
@@ -53,6 +54,12 @@ export const decisionLabels: Partial<Record<AccessLevel, string>> = {
   none: 'No access',
   read: 'See',
   apply: 'Answer',
+};
+
+export const runtimeLabels: Partial<Record<AccessLevel, string>> = {
+  none: 'No access',
+  read: 'Read',
+  apply: 'Run and decide',
 };
 
 export const grantGroups: {
@@ -119,7 +126,7 @@ export const withLevel = (
       ? ['read']
       : level === 'propose'
         ? ['read', 'propose']
-        : area === 'decisions'
+        : area === 'decisions' || area === 'runtime'
           ? ['read', 'apply']
           : ['read', 'propose', 'apply'];
   return [
@@ -140,6 +147,7 @@ export const grantNeedsConfirmation = (grants: readonly EditableGrant[]) =>
       grant.direct ||
       grant.area === 'all' ||
       grant.area === 'decisions' ||
+      grant.area === 'runtime' ||
       grant.area === 'authority',
   );
 
@@ -150,46 +158,65 @@ const listed = (areas: string[]) =>
 
 const byLevel = (grants: readonly EditableGrant[], level: AccessLevel) =>
   grants
-    .filter(grant => grant.area !== 'decisions' && levelOf(grant) === level)
+    .filter(
+      grant =>
+        grant.area !== 'decisions' &&
+        grant.area !== 'runtime' &&
+        levelOf(grant) === level,
+    )
     .map(grant => grantAreaLabels[grant.area].toLowerCase());
 
 export const grantSummary = (grants: readonly EditableGrant[]) => {
   const all = grants.find(grant => grant.area === 'all');
-  if (all)
-    return levelOf(all) === 'direct'
-      ? 'All areas without asking'
-      : `All areas · ${accessLabels[levelOf(all)].toLowerCase()}`;
-  const parts = (['direct', 'apply', 'propose', 'read'] as const).flatMap(
-    level => {
-      const areas = byLevel(grants, level);
-      if (!areas.length) return [];
-      const head = accessLabels[level];
-      return [
-        `${head}: ${areas.slice(0, 3).join(', ')}${areas.length > 3 ? ` +${areas.length - 3}` : ''}`,
-      ];
-    },
-  );
+  const parts = all
+    ? [
+        levelOf(all) === 'direct'
+          ? 'All configuration areas without asking'
+          : `All configuration areas · ${accessLabels[levelOf(all)].toLowerCase()}`,
+      ]
+    : (['direct', 'apply', 'propose', 'read'] as const).flatMap(level => {
+        const areas = byLevel(grants, level);
+        if (!areas.length) return [];
+        const head = accessLabels[level];
+        return [
+          `${head}: ${areas.slice(0, 3).join(', ')}${areas.length > 3 ? ` +${areas.length - 3}` : ''}`,
+        ];
+      });
   const decisions = grants.find(grant => grant.area === 'decisions');
   if (decisions)
     parts.push(
       levelOf(decisions) === 'apply' ? 'Answers decisions' : 'Sees decisions',
+    );
+  const runtime = grants.find(grant => grant.area === 'runtime');
+  if (runtime)
+    parts.push(
+      levelOf(runtime) === 'apply'
+        ? 'Runs workflows and automations'
+        : 'Reads runs',
     );
   return parts.join(' · ') || 'No access';
 };
 
 export const grantStatement = (grants: readonly EditableGrant[]) => {
   const all = grants.find(grant => grant.area === 'all');
+  const runtime = grants.find(grant => grant.area === 'runtime');
+  const runtimeClause =
+    runtime && levelOf(runtime) === 'apply'
+      ? 'start and stop workflow runs, start automations and answer runtime decisions'
+      : 'read workflow runs, automations and runtime decisions';
   if (all)
-    return {
-      direct:
-        'This device can change every setting on this computer and answer pending decisions without asking you.',
-      apply:
-        'This device can read every setting, apply low-risk changes at once and propose everything else for your confirmation.',
-      propose:
-        'This device can read every setting and propose changes for your confirmation.',
-      read: 'This device can read every setting on this computer.',
-      none: '',
-    }[levelOf(all)];
+    return (
+      {
+        direct:
+          'This device can change every setting on this computer and answer pending decisions without asking you.',
+        apply:
+          'This device can read every setting, apply low-risk changes at once and propose everything else for your confirmation.',
+        propose:
+          'This device can read every setting and propose changes for your confirmation.',
+        read: 'This device can read every setting on this computer.',
+        none: '',
+      }[levelOf(all)] + (runtime ? ` It can also ${runtimeClause}.` : '')
+    );
   const phrases: { verb: string; level: AccessLevel; tail: string }[] = [
     { verb: 'change', level: 'direct', tail: ' without asking you' },
     {
@@ -211,6 +238,7 @@ export const grantStatement = (grants: readonly EditableGrant[]) => {
         ? 'answer pending decisions for you'
         : 'see pending decisions',
     );
+  if (runtime) clauses.push(runtimeClause);
   return clauses.length
     ? `This device can ${listed(clauses)}.`
     : 'Choose what this device may do.';

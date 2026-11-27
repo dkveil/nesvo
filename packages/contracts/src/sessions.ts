@@ -520,6 +520,7 @@ export const decideWorkerPlanSchema = z
     sessionId: z.uuid(),
     runId: z.uuid(),
     delegationId: z.uuid(),
+    expectedPlanRound: z.number().int().nonnegative().optional(),
     decision: z.enum(['accept', 'correct', 'decline']),
     correction: z.string().trim().min(1).max(4000).optional(),
   })

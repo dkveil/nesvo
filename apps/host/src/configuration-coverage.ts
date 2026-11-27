@@ -1,4 +1,7 @@
-import type { ConfigurationArea } from '@nesvo/contracts';
+import {
+  runtimeOperationSchemas,
+  type ConfigurationArea,
+} from '@nesvo/contracts';
 
 export type ConfigurationCoverage = {
   area: ConfigurationArea;
@@ -85,6 +88,9 @@ export const configurationCoverageCommands = {
     'config decisions',
     'config decide',
     'config device',
+    ...Object.keys(runtimeOperationSchemas).map(
+      name => 'config runtime ' + name,
+    ),
     'autonomy get',
     'autonomy set',
     'autonomy override',
@@ -100,6 +106,9 @@ export const configurationCoverageCommands = {
     'config_history',
     'config_decisions',
     'config_decide',
+    ...Object.keys(runtimeOperationSchemas).map(
+      name => 'runtime_' + name.replaceAll('-', '_'),
+    ),
     'autonomy_get',
     'autonomy_set',
     'autonomy_override',

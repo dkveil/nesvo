@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { runtimeCommandSchema } from './runtime-control';
 import { decisionRouteSchema } from './decision-route';
 import { colorSchemeSchema, interfaceZoomSchema } from './appearance';
 import { providerSchema, sessionModeSchema } from './sessions';
@@ -604,6 +605,7 @@ export const configurationListInputSchema = z.strictObject({
 export const configurationGrantAreaSchema = z.enum([
   ...configurationAreaSchema.options,
   'decisions',
+  'runtime',
   'all',
 ]);
 export type ConfigurationGrantArea = z.infer<
@@ -623,7 +625,10 @@ export const configurationGrantSchema = z
   )
   .refine(
     grant =>
-      grant.global || (grant.area !== 'all' && grant.area !== 'decisions'),
+      grant.global ||
+      (grant.area !== 'all' &&
+        grant.area !== 'decisions' &&
+        grant.area !== 'runtime'),
     'This grant applies to the whole computer.',
   );
 export const configurationGrantHintSchema = z.strictObject({
@@ -738,6 +743,10 @@ export const configurationCommandSchema = z.discriminatedUnion('operation', [
     operation: z.literal('decide'),
     answer: configurationDecisionAnswerSchema,
   }),
+  z.strictObject({
+    operation: z.literal('runtime'),
+    command: runtimeCommandSchema,
+  }),
 ]);
 export const configurationRequestSchema = z.strictObject({
   token: externalInboxTokenSchema,
@@ -770,6 +779,12 @@ export const configurationOperatorRequestSchema = z.strictObject({
 });
 export const configurationResultSchema = z.union([
   configurationErrorSchema,
+  z.strictObject({
+    ok: z.literal(true),
+    kind: z.literal('runtime'),
+    actionId: z.uuid().optional(),
+    result: z.unknown(),
+  }),
   z.strictObject({
     ok: z.literal(true),
     kind: z.literal('owner-flow'),

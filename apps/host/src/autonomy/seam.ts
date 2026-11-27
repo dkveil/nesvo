@@ -30,3 +30,31 @@ export function decideForSeam(decision: SeamDecision): 'ask' | 'allow' {
     }) ?? 'ask'
   );
 }
+
+export function checkForSeam(decision: SeamDecision): 'ask' | 'allow' {
+  return (
+    bound?.check({
+      category: decision.category,
+      subject: decision.scope,
+      risk: decision.risk,
+    }).outcome ?? 'ask'
+  );
+}
+
+export function runForSeam(
+  decision: SeamDecision,
+  action: () => Promise<string | null>,
+) {
+  return (
+    bound?.run(
+      {
+        category: decision.category,
+        key: decision.key,
+        summary: decision.summary,
+        subject: decision.scope,
+        risk: decision.risk,
+      },
+      action,
+    ) ?? Promise.resolve('ask' as const)
+  );
+}
