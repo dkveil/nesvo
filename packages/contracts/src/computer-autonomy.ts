@@ -211,7 +211,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'full',
     answer: 'Apply the change',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'launch-limit-change',
@@ -220,7 +220,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'full',
     answer: 'Apply the change',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'pending-decision',

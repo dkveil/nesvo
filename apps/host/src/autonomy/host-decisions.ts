@@ -35,10 +35,17 @@ export function configurationDecision(
       ? profileLayer(change.target.id)
       : undefined;
   const authority = change.classification === 'authority';
+  const category =
+    authority && change.target.area === 'launch-policy'
+      ? change.target.key === 'workflows'
+        ? 'launch-policy-change'
+        : 'launch-limit-change'
+      : review === undefined
+        ? 'configuration-change'
+        : 'profile-authority';
   return [
     {
-      category:
-        review === undefined ? 'configuration-change' : 'profile-authority',
+      category,
       key,
       summary:
         review === undefined

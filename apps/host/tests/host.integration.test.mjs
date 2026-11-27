@@ -42322,6 +42322,8 @@ test('D100 every wired category takes its manual path at the level that resolves
       'pendingStart',
       'change',
       'authority',
+      'launchPolicy',
+      'launchLimits',
       'ownerEffect',
       'machineEntry',
       'sharedEntry',
@@ -42542,6 +42544,18 @@ test('D100 every wired category takes its manual path at the level that resolves
           classification: 'authority',
           label: 'Phone access',
           ownerEffect: { kind: 'devices' },
+        }),
+        change({
+          id: ids.launchPolicy,
+          revision: 3,
+          classification: 'authority',
+          target: { area: 'launch-policy', key: 'workflows' },
+        }),
+        change({
+          id: ids.launchLimits,
+          revision: 2,
+          classification: 'authority',
+          target: { area: 'launch-policy', key: 'limits' },
         }),
         change({
           id: ids.machineEntry,
@@ -42793,13 +42807,15 @@ test('D100 every wired category takes its manual path at the level that resolves
   );
   assert.equal(await resolve(), 0);
 
-  assert.equal(await resolve('full'), 9);
+  assert.equal(await resolve('full'), 11);
   assert.deepEqual(
     sent(),
     [
       'continue-coordinator',
       'continue-coordinator-delivery',
       'continue-worker',
+      'decide-config-proposal',
+      'decide-config-proposal',
       'decide-config-proposal',
       'decide-config-proposal',
       'decide-session-worktree-recipe',
@@ -42839,6 +42855,23 @@ test('D100 every wired category takes its manual path at the level that resolves
   assert.equal(find('gate-rules').input.decision.proposalId, ids.mapping);
   assert.equal(find('decide-workflow-gate').input.stepId, ids.escalatedGate);
 
+  const history = () => autonomy.service.history({ limit: 200 });
+  for (const [id, revision, category] of [
+    [ids.launchPolicy, 3, 'launch-policy-change'],
+    [ids.launchLimits, 2, 'launch-limit-change'],
+  ]) {
+    const request = submitted.find(
+      request =>
+        request.method === 'decide-config-proposal' && request.input.id === id,
+    );
+    assert.equal(request.input.revision, revision);
+    assert.equal(request.input.confirmAuthority, true);
+    const resolution = history().find(
+      item => item.key === `configuration/${id}/${revision}`,
+    );
+    assert.equal(resolution.category, category);
+  }
+
   submitted.length = 0;
   autonomy.observeSession(sessions.get(ids.planned));
   await delay(100);
@@ -42850,7 +42883,6 @@ test('D100 every wired category takes its manual path at the level that resolves
   assert.equal(submitted[2].input.rawReviewToken, 'e'.repeat(64));
   assert.equal(submitted[2].input.decision.action, 'approve');
 
-  const history = () => autonomy.service.history({ limit: 200 });
   const waitingKeys = () => new Set(history().map(item => item.key));
   for (const open of [
     ids.typedGate,

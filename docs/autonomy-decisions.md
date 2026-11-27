@@ -45,6 +45,8 @@ Paths are relative to `apps/host/src` unless they start with `desktop:`, which m
 
 A recovery decision found when the host starts at Full is answered then. Its key is the interrupted run, so a second restart cannot send a second message.
 
+Pending changes that widen the workflow launch policy or coordinator limits use `launch-policy-change` and `launch-limit-change`, respectively. Both require Full and use the configuration change service to apply the exact pending revision. Changes that reduce authority use the ordinary configuration-change category.
+
 ## Holding unless the category is overridden
 
 | Decision point                                | Manual path                          | Category        | Answer with an override                  |
@@ -73,8 +75,6 @@ These categories exist in `autonomyCategories` with their answers. Nothing raise
 
 | Category                   | Seam                           | From | Answer                       |
 | -------------------------- | ------------------------------ | ---- | ---------------------------- |
-| `launch-policy-change`     | `resolveLaunchDecision`        | Full | Apply the change             |
-| `launch-limit-change`      | `resolveLaunchDecision`        | Full | Apply the change             |
 | `configuration-change`     | `resolveConfigurationDecision` | Auto | Apply the previewed change   |
 | `pending-decision`         | `resolveConfigurationDecision` | Auto | Accept the answer            |
 | `device-grant`             | `resolveConfigurationDecision` | Full | Grant                        |
