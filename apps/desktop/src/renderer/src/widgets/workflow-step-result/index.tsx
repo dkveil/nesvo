@@ -101,6 +101,14 @@ function EvidencePreview({ state }: { state: PreviewState }) {
       </StatusMessage>
     );
   const { evidence } = state;
+  if (evidence.image)
+    return (
+      <img
+        alt="Browser screenshot"
+        src={`data:${evidence.image.mime};base64,${evidence.image.data}`}
+        className="max-w-full object-contain"
+      />
+    );
   if (evidence.status !== 'text' || evidence.text === null)
     return (
       <p className="px-1 py-1 text-2xs text-muted-foreground">

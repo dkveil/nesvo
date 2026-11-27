@@ -21,10 +21,17 @@ import { hostResult } from './steps/host-result';
 import { parseStepOutputs } from './steps/outputs';
 
 type Adapter = Awaited<ReturnType<typeof loadExternalAdapter>>;
-const readQuestion=(raw:unknown):ExternalTaskQuestion=>{
-  const q=externalTaskQuestionSchema.parse(raw);
-  if([...q.actions,q.id,q.revision].some(s=>redactLogMessage(s)!==s)) throw Error('The adapter returned a credential in a question identifier or action.');
-  return {...q,title:redactLogMessage(q.title),body:redactLogMessage(q.body)};
+const readQuestion = (raw: unknown): ExternalTaskQuestion => {
+  const q = externalTaskQuestionSchema.parse(raw);
+  if ([...q.actions, q.id, q.revision].some(s => redactLogMessage(s) !== s))
+    throw Error(
+      'The adapter returned a credential in a question identifier or action.',
+    );
+  return {
+    ...q,
+    title: redactLogMessage(q.title),
+    body: redactLogMessage(q.body),
+  };
 };
 type Row = {
   step_id: string;
@@ -75,14 +82,16 @@ export class ExternalTasks {
       sequence INTEGER PRIMARY KEY,step_id TEXT NOT NULL REFERENCES workflow_steps(id) ON DELETE CASCADE,at TEXT NOT NULL,actor TEXT NOT NULL,detail TEXT NOT NULL
     ); CREATE INDEX IF NOT EXISTS external_task_step_history ON external_task_history(step_id,sequence);`);
   }
-  private transact<T>(write:()=>T):T {
+  private transact<T>(write: () => T): T {
     this.db.exec('SAVEPOINT external_task_update');
     try {
-      const value=write();
+      const value = write();
       this.db.exec('RELEASE external_task_update');
       return value;
-    } catch(error) {
-      this.db.exec('ROLLBACK TO external_task_update; RELEASE external_task_update');
+    } catch (error) {
+      this.db.exec(
+        'ROLLBACK TO external_task_update; RELEASE external_task_update',
+      );
       throw error;
     }
   }
@@ -103,17 +112,53 @@ export class ExternalTasks {
         redactLogMessage(detail).slice(0, 8192),
       );
   }
-  private load(stepId:string,name:string,signal:AbortSignal) {
-    return loadExternalAdapter(this.root,name,signal,(operation,code,stderr)=>{
-      if(stderr || code!==0 || ['start','cancel','result'].includes(operation) || operation.startsWith('answer:'))
-        this.log(stepId,'adapter',operation+' exited '+String(code)+(stderr?': '+stderr:''));
-    });
+  private load(stepId: string, name: string, signal: AbortSignal) {
+    return loadExternalAdapter(
+      this.root,
+      name,
+      signal,
+      (operation, code, stderr) => {
+        if (
+          stderr ||
+          code !== 0 ||
+          ['start', 'cancel', 'result'].includes(operation) ||
+          operation.startsWith('answer:')
+        )
+          this.log(
+            stepId,
+            'adapter',
+            operation +
+              ' exited ' +
+              String(code) +
+              (stderr ? ': ' + stderr : ''),
+          );
+      },
+    );
   }
-  private async evidence(execution:StepExecution) {
-    const rows=this.db.prepare('SELECT at,actor,detail FROM external_task_history WHERE step_id=? ORDER BY sequence DESC LIMIT 128').all(execution.step.id);
-    const path='external-task.log';
-    await execution.evidence.write(execution.step,path,rows.reverse().map(row=>row.at+' '+row.actor+': '+row.detail).join('\n'));
-    return [{kind:'log' as const,label:'Adapter history',path,text:null,url:null}];
+  private async evidence(execution: StepExecution) {
+    const rows = this.db
+      .prepare(
+        'SELECT at,actor,detail FROM external_task_history WHERE step_id=? ORDER BY sequence DESC LIMIT 128',
+      )
+      .all(execution.step.id);
+    const path = 'external-task.log';
+    await execution.evidence.write(
+      execution.step,
+      path,
+      rows
+        .reverse()
+        .map(row => row.at + ' ' + row.actor + ': ' + row.detail)
+        .join('\n'),
+    );
+    return [
+      {
+        kind: 'log' as const,
+        label: 'Adapter history',
+        path,
+        text: null,
+        url: null,
+      },
+    ];
   }
   private bindings(row: Row) {
     return {
@@ -132,7 +177,9 @@ export class ExternalTasks {
       await adapter.invoke('markUnattended', bindings, signal);
     return adapter.invoke(operation, bindings, signal);
   }
-  started(stepId:string) {return !!this.row(stepId);}
+  started(stepId: string) {
+    return !!this.row(stepId);
+  }
   owns(itemId: string) {
     return !!this.db
       .prepare(
@@ -148,17 +195,27 @@ export class ExternalTasks {
       .all(runId) as Row[];
     for (const row of rows) {
       if (!row.task_id)
-        throw new SessionError('invalid-request', 'Inspect the uncertain external start before cancelling.');
-      const adapter = await this.load(row.step_id,row.adapter,signal);
+        throw new SessionError(
+          'invalid-request',
+          'Inspect the uncertain external start before cancelling.',
+        );
+      const adapter = await this.load(row.step_id, row.adapter, signal);
       if (adapter.digest !== row.digest)
-        throw new SessionError('invalid-request', 'Review the changed adapter before cancelling.');
+        throw new SessionError(
+          'invalid-request',
+          'Review the changed adapter before cancelling.',
+        );
       if (!adapter.adapter.cancel)
-        throw new SessionError('invalid-request',
+        throw new SessionError(
+          'invalid-request',
           'This adapter has no cancel command. Cancel the task in the source system.',
         );
       if (!operator) {
         this.log(row.step_id, 'host', 'Denied human-only cancellation.');
-        throw new SessionError('invalid-request', 'human-only: Cancel this external task from the desktop.');
+        throw new SessionError(
+          'invalid-request',
+          'human-only: Cancel this external task from the desktop.',
+        );
       }
       const claimed = this.db
         .prepare(
@@ -166,7 +223,8 @@ export class ExternalTasks {
         )
         .run(row.step_id, row.state);
       if (!claimed.changes)
-        throw new SessionError('invalid-request',
+        throw new SessionError(
+          'invalid-request',
           'An external action is in progress or needs reconciliation. Check the source system before cancelling.',
         );
       this.log(
@@ -181,7 +239,8 @@ export class ExternalTasks {
         true,
       );
       if (field(reply, 'cancelled') !== true)
-        throw new SessionError('invalid-request',
+        throw new SessionError(
+          'invalid-request',
           'External cancellation is unconfirmed. Review the source system.',
         );
       this.db
@@ -227,7 +286,8 @@ export class ExternalTasks {
     }
     if (['passed', 'failed', 'cancelled', 'cancelling'].includes(row.state))
       throw Error('The external task is no longer awaiting this response.');
-    if (!row.question) throw Error('Review the external task before continuing.');
+    if (!row.question)
+      throw Error('Review the external task before continuing.');
     const q = externalTaskQuestionSchema.parse(JSON.parse(row.question));
     if (!q.actions.includes(option))
       throw Error('Choose a currently offered action.');
@@ -239,30 +299,71 @@ export class ExternalTasks {
       this.log(row.step_id, 'operator', 'Acknowledged unknown state.');
       return;
     }
-    if (!row.task_id && row.state === 'uncertain' && q.id === 'unconfirmed-start') {
+    if (
+      !row.task_id &&
+      row.state === 'uncertain' &&
+      q.id === 'unconfirmed-start'
+    ) {
       if (option === 'Attach existing task') {
         const taskId = simple(note);
-        const approved = await loadExternalAdapter(this.root,row.adapter,signal);
-        if(approved.digest!==row.digest) throw Error('The approved adapter has changed.');
-        this.db.prepare("UPDATE external_workflow_tasks SET task_id=?,state='running' WHERE step_id=? AND state='uncertain' AND task_id IS NULL").run(taskId,row.step_id);
-        this.log(row.step_id,'operator','Linked inspected external task '+taskId);
-      } else if(option==='Confirm no task exists') {
-        this.db.prepare("UPDATE external_workflow_tasks SET state='failed',result=? WHERE step_id=? AND state='uncertain' AND task_id IS NULL").run(JSON.stringify({summary:'The operator confirmed that no external task exists.',outputs:{}}),row.step_id);
-        new BranchLeaseStore(this.db).releaseOwner({kind:'external-task',id:row.step_id});
-        this.log(row.step_id,'operator','Confirmed that no external task was started.');
+        const approved = await loadExternalAdapter(
+          this.root,
+          row.adapter,
+          signal,
+        );
+        if (approved.digest !== row.digest)
+          throw Error('The approved adapter has changed.');
+        this.db
+          .prepare(
+            "UPDATE external_workflow_tasks SET task_id=?,state='running' WHERE step_id=? AND state='uncertain' AND task_id IS NULL",
+          )
+          .run(taskId, row.step_id);
+        this.log(
+          row.step_id,
+          'operator',
+          'Linked inspected external task ' + taskId,
+        );
+      } else if (option === 'Confirm no task exists') {
+        this.db
+          .prepare(
+            "UPDATE external_workflow_tasks SET state='failed',result=? WHERE step_id=? AND state='uncertain' AND task_id IS NULL",
+          )
+          .run(
+            JSON.stringify({
+              summary: 'The operator confirmed that no external task exists.',
+              outputs: {},
+            }),
+            row.step_id,
+          );
+        new BranchLeaseStore(this.db).releaseOwner({
+          kind: 'external-task',
+          id: row.step_id,
+        });
+        this.log(
+          row.step_id,
+          'operator',
+          'Confirmed that no external task was started.',
+        );
       }
       return;
     }
-    if(!row.task_id) throw Error('Review the external task before continuing.');
+    if (!row.task_id)
+      throw Error('Review the external task before continuing.');
     const receipt = JSON.stringify([q.id, q.revision, option, note]);
     if (row.delivery === 'sent' && row.result === receipt) return;
-    const adapter = await this.load(row.step_id,row.adapter,signal);
+    const adapter = await this.load(row.step_id, row.adapter, signal);
     if (
       adapter.digest !== row.digest ||
       !Object.hasOwn(adapter.adapter.answers, option)
     )
       throw Error('The adapter or permitted action changed.');
-    if(note.length && !adapter.adapter.answers[option]!.argv.some(arg=>arg.includes('<answer>') || arg.includes('<answerJson>'))) throw Error('This response command does not accept a comment.');
+    if (
+      note.length &&
+      !adapter.adapter.answers[option]!.argv.some(
+        arg => arg.includes('<answer>') || arg.includes('<answerJson>'),
+      )
+    )
+      throw Error('This response command does not accept a comment.');
     const bindings = this.bindings(row);
     const live = readQuestion(
       await this.unattended(adapter, 'question', bindings, signal),
@@ -326,7 +427,9 @@ export class ExternalTasks {
       this.inbox.externalFailure(itemId, detail);
       this.log(row.step_id, 'operator', detail);
       throw Error(detail);
-    } finally {this.pendingAnswers.delete(row.step_id);}
+    } finally {
+      this.pendingAnswers.delete(row.step_id);
+    }
   }
   private async post(
     row: Row,
@@ -401,7 +504,7 @@ export class ExternalTasks {
         },
       );
     try {
-      const loaded = await this.load(step.id,mapping.adapter,signal);
+      const loaded = await this.load(step.id, mapping.adapter, signal);
       const a = loaded.adapter;
       if (a.effect !== 'local' && definition.effect !== 'external')
         throw Error(
@@ -435,7 +538,12 @@ export class ExternalTasks {
         const inputs = Object.fromEntries(
           Object.entries(mapping.inputs).map(([k, v]) => [k, resolveInput(v)]),
         );
-        if(Object.values(inputs).some(value=>redactLogMessage(value)!==value)) throw Error('Adapter inputs must not contain inline credentials. Configure credential access in the approved external tool.');
+        if (
+          Object.values(inputs).some(value => redactLogMessage(value) !== value)
+        )
+          throw Error(
+            'Adapter inputs must not contain inline credentials. Configure credential access in the approved external tool.',
+          );
         const branch = mapping.branch ? resolveInput(mapping.branch) : '';
         const bindings = {
           ...inputs,
@@ -456,49 +564,70 @@ export class ExternalTasks {
             throw Error('The external task capacity wait timed out.');
           await delay(1000, undefined, { signal });
         }
-        this.transact(()=>{
-        if (branch)
-          leases.acquire(targetForBranch(run.directory, branch), owner);
-        this.db
-          .prepare(
-            "INSERT INTO external_workflow_tasks(step_id,logical_key,run_id,adapter,digest,inputs,state) VALUES(?,?,?,?,?,?,'starting')",
-          )
-          .run(
-            step.id,
-            logicalKey,
-            run.id,
-            mapping.adapter,
-            loaded.digest,
-            JSON.stringify(bindings),
-          );
-        this.log(step.id, 'host', 'Starting task with the approved adapter.');
+        this.transact(() => {
+          if (branch)
+            leases.acquire(targetForBranch(run.directory, branch), owner);
+          this.db
+            .prepare(
+              "INSERT INTO external_workflow_tasks(step_id,logical_key,run_id,adapter,digest,inputs,state) VALUES(?,?,?,?,?,?,'starting')",
+            )
+            .run(
+              step.id,
+              logicalKey,
+              run.id,
+              mapping.adapter,
+              loaded.digest,
+              JSON.stringify(bindings),
+            );
+          this.log(step.id, 'host', 'Starting task with the approved adapter.');
         });
         try {
-        const response = await this.unattended(
-          loaded,
-          'start',
-          bindings,
-          signal,
-        );
-        const id = simple(field(response, a.taskId));
-        this.db
-          .prepare(
-            "UPDATE external_workflow_tasks SET task_id=?,state='running' WHERE step_id=?",
-          )
-          .run(id, step.id);
-        } catch(error) {
-          if(signal.aborted) throw error;
-          this.log(step.id,'host',error instanceof Error?error.message:'Start result is uncertain.');
+          const response = await this.unattended(
+            loaded,
+            'start',
+            bindings,
+            signal,
+          );
+          const id = simple(field(response, a.taskId));
+          this.db
+            .prepare(
+              "UPDATE external_workflow_tasks SET task_id=?,state='running' WHERE step_id=?",
+            )
+            .run(id, step.id);
+        } catch (error) {
+          if (signal.aborted) throw error;
+          this.log(
+            step.id,
+            'host',
+            error instanceof Error
+              ? error.message
+              : 'Start result is uncertain.',
+          );
         }
         row = this.row(step.id)!;
       }
       if (!row.task_id && !row.result) {
-        this.db.prepare("UPDATE external_workflow_tasks SET state='uncertain' WHERE step_id=?").run(step.id);
-        await this.post(row,{id:'unconfirmed-start',revision:row.digest,title:'Reconcile external task start',body:'Check the source system. To attach an existing task, enter its exact ID in the comment.',actions:['Attach existing task','Confirm no task exists']},run.sessionId,signal);
+        this.db
+          .prepare(
+            "UPDATE external_workflow_tasks SET state='uncertain' WHERE step_id=?",
+          )
+          .run(step.id);
+        await this.post(
+          row,
+          {
+            id: 'unconfirmed-start',
+            revision: row.digest,
+            title: 'Reconcile external task start',
+            body: 'Check the source system. To attach an existing task, enter its exact ID in the comment.',
+            actions: ['Attach existing task', 'Confirm no task exists'],
+          },
+          run.sessionId,
+          signal,
+        );
         do {
-          await delay(1000,undefined,{signal});
-          row=this.row(step.id)!;
-        } while(!row.task_id && !row.result && !signal.aborted);
+          await delay(1000, undefined, { signal });
+          row = this.row(step.id)!;
+        } while (!row.task_id && !row.result && !signal.aborted);
       }
       if (row.result && ['passed', 'failed', 'cancelled'].includes(row.state)) {
         const saved = JSON.parse(row.result);
@@ -523,7 +652,10 @@ export class ExternalTasks {
           signal,
         );
         const saved = this.row(step.id)!;
-        if(this.pendingAnswers.has(step.id)) {await delay(a.pollMs,undefined,{signal});continue;}
+        if (this.pendingAnswers.has(step.id)) {
+          await delay(a.pollMs, undefined, { signal });
+          continue;
+        }
         if (saved.state === 'cancelling' || saved.state === 'cancelled') {
           await delay(1000, undefined, { signal });
           continue;
@@ -538,7 +670,8 @@ export class ExternalTasks {
           const mapped = Object.fromEntries(
             Object.entries(a.outputs).map(([k, path]) => {
               const value = field(result, path);
-              if(value===undefined) throw Error('Missing adapter output '+k+'.');
+              if (value === undefined)
+                throw Error('Missing adapter output ' + k + '.');
               return [
                 k,
                 typeof value === 'string' ? value : JSON.stringify(value),
@@ -548,21 +681,24 @@ export class ExternalTasks {
           const parsed = parseStepOutputs(JSON.stringify(mapped), []);
           if (parsed.note) throw Error(parsed.note);
           const summary = 'External task ' + row.task_id + ' ' + state + '.';
-          this.transact(()=>{
-          this.db
-            .prepare(
-              'UPDATE external_workflow_tasks SET state=?,result=? WHERE step_id=?',
-            )
-            .run(
-              state,
-              JSON.stringify({ summary, outputs: parsed.outputs }),
-              step.id,
-            );
-          leases.releaseOwner(owner);
+          this.transact(() => {
+            this.db
+              .prepare(
+                'UPDATE external_workflow_tasks SET state=?,result=? WHERE step_id=?',
+              )
+              .run(
+                state,
+                JSON.stringify({ summary, outputs: parsed.outputs }),
+                step.id,
+              );
+            leases.releaseOwner(owner);
           });
-          if(saved.inbox_id && saved.delivery!=='sent') {
-            const item=this.inbox.externalItem(deterministicId('workflow-adapter:'+saved.adapter),saved.inbox_id);
-            if(item) this.inbox.cancelExternal(item);
+          if (saved.inbox_id && saved.delivery !== 'sent') {
+            const item = this.inbox.externalItem(
+              deterministicId('workflow-adapter:' + saved.adapter),
+              saved.inbox_id,
+            );
+            if (item) this.inbox.cancelExternal(item);
           }
           this.log(step.id, 'adapter', summary);
           return hostResult(
@@ -634,7 +770,13 @@ export class ExternalTasks {
         error instanceof Error ? error.message : 'External task failed.',
       ).slice(0, 1000);
       this.log(step.id, 'host', detail);
-      return hostResult(execution, 'blocked', detail,{},await this.evidence(execution));
+      return hostResult(
+        execution,
+        'blocked',
+        detail,
+        {},
+        await this.evidence(execution),
+      );
     }
   }
 }

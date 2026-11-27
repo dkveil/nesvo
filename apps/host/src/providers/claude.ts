@@ -1,6 +1,11 @@
 import type { CommandRules } from '../workflows/agent-commands';
 import type { ProviderToolSubject, TurnGate } from '../inbox-rules/turn-gate';
 import {
+  browserScreenshot,
+  screenshotRequest,
+  type BrowserScreenshot,
+} from './browser-screenshot';
+import {
   claudeEffortDocumentedUnsupported,
   fallbackClaudeEffort,
 } from './claude-effort-defaults';
@@ -1641,6 +1646,7 @@ export function startClaude(options: {
   planHooks?: () => Promise<{ groups: ClaudePlanHookGroup[]; held: string[] }>;
   compact?: { instructions: string | null };
   control?: SessionControlTurn;
+  onBrowserScreenshot?: (image: BrowserScreenshot) => void;
   planTurn?: boolean;
   questions?: boolean;
   browser?: boolean;
@@ -1989,7 +1995,8 @@ export function startClaude(options: {
         options.control?.tools.some(
           tool =>
             tool.name === 'session_create' ||
-            tool.name === 'session_start_workflow',
+            tool.name === 'session_start_workflow' ||
+            tool.name === 'workflow_start',
         )
           ? 'Claude Code Plan mode keeps the workspace read-only. The operator separately enabled Nesvo session control for this coordinator. The available mcp__nesvo__ tools are authorized for coordinating child sessions, including starting allowed child sessions and workflows in Plan mode. Call the appropriate Nesvo tool when asked to coordinate work. Nesvo enforces the host policy and child permissions for each call. Keep the workspace read-only and stay in Plan mode.'
           : undefined;
@@ -2032,6 +2039,7 @@ export function startClaude(options: {
         string,
         { text: string; blocks: Map<number, string> }
       >();
+      const screenshotCalls = new Set<string>();
       const toolActivities = new Map<string, ProviderActivity>();
       let currentMessage: string | null = null;
       let sequence = 0;
@@ -2244,7 +2252,12 @@ export function startClaude(options: {
         if (
           options.planTurn &&
           isBrowserTool(String(request.tool_name)) &&
-          !unattendedBrowserTools.includes(String(request.tool_name))
+          !unattendedBrowserTools.includes(String(request.tool_name)) &&
+          !(
+            options.browser &&
+            options.onBrowserScreenshot &&
+            screenshotRequest(request.tool_name, ask.input)
+          )
         ) {
           deny(ask.requestId, PLAN_BROWSER_MESSAGE);
           return;
@@ -2297,6 +2310,23 @@ export function startClaude(options: {
             timer: setTimeout(() => undefined, 0),
           });
           emit({ type: 'approval', approval: ask.approval, subject });
+          return;
+        }
+        if (
+          options.browser &&
+          options.onBrowserScreenshot &&
+          screenshotRequest(request.tool_name, ask.input)
+        ) {
+          try {
+            writeFrame(
+              claudePermissionAnswer(ask.requestId, {
+                behavior: 'allow',
+                input: ask.input,
+              }),
+            );
+          } catch {
+            fail('Browser screenshot permission could not be delivered.');
+          }
           return;
         }
         if (readOnly && options.readonlyMcpGrant) {
@@ -2427,6 +2457,14 @@ export function startClaude(options: {
       };
       const mcpActivity = (block: RecordValue) => {
         const name = String(block.name);
+        if (
+          options.browser &&
+          options.onBrowserScreenshot &&
+          typeof block.id === 'string' &&
+          screenshotCalls.size < 16 &&
+          screenshotRequest(name, block.input)
+        )
+          screenshotCalls.add(block.id);
         const [server = '', ...tool] = name.slice('mcp__'.length).split('__');
         if (server === SESSION_CONTROL_NAMESPACE && control)
           return controlActivity(block, tool.join('__'));
@@ -2768,6 +2806,19 @@ export function startClaude(options: {
               typeof block.tool_use_id !== 'string'
             )
               continue;
+            if (
+              screenshotCalls.delete(block.tool_use_id) &&
+              block.is_error !== true
+            ) {
+              const image = browserScreenshot(block.content);
+              if (image) {
+                try {
+                  options.onBrowserScreenshot?.(image);
+                } catch {
+                  fail('Could not save browser screenshot evidence.');
+                }
+              }
+            }
             if (block.is_error !== true) control?.accepted(block.tool_use_id);
             const previous = toolActivities.get(block.tool_use_id);
             if (!previous || previous.status !== 'running') continue;

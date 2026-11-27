@@ -96,7 +96,7 @@ export async function loadExternalAdapter(
   root: string,
   name: string,
   signal: AbortSignal,
-  diagnostic?: (operation:string,code:number|null,stderr:string)=>void,
+  diagnostic?: (operation: string, code: number | null, stderr: string) => void,
 ) {
   const reviewed = await inspectExternalAdapter(root, name, signal);
   const expected = await readFile(
@@ -142,7 +142,11 @@ export async function loadExternalAdapter(
       { NESVO_INVOCATION_SOURCE: human ? 'operator' : 'unattended' },
       new Set(Object.keys(inputs).map(name => '<' + name + '>')),
     );
-    diagnostic?.(operation,result.code,redactLogMessage(result.stderr).slice(0,1000));
+    diagnostic?.(
+      operation,
+      result.code,
+      redactLogMessage(result.stderr).slice(0, 1000),
+    );
     if (result.code !== 0 || result.timedOut || result.outputTruncated)
       throw Error(
         redactLogMessage(

@@ -4,7 +4,10 @@ import {
   type WorkflowEvidence,
   type WorkflowStepRecord,
 } from '@nesvo/contracts';
-import { constants } from 'node:fs';
+import { constants, mkdirSync, realpathSync, writeFileSync, linkSync, unlinkSync } from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import { redactSecretBlocks } from '../log-redaction';
+import { screenshotFormat, type BrowserScreenshot } from '../providers/browser-screenshot';
 import {
   lstat,
   mkdir,
@@ -57,13 +60,13 @@ export function filterResultText(
   for (const secret of secrets)
     if (secret.length >= MIN_SECRET_VALUE_LENGTH)
       text = text.split(secret).join('[redacted]');
-  return text
+  return redactSecretBlocks(text
     .replace(SECRET_PREFIX, '[redacted]')
     .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]')
     .replace(
       /((?:[\w-]*(?:api[_-]?key|token|password|secret)[\w-]*)["']?[ \t]*[:=][ \t]*["']?)[^\s,"';]+/gi,
       '$1[redacted]',
-    );
+    ));
 }
 
 export class EvidenceError extends Error {
@@ -131,6 +134,46 @@ export class EvidenceStore {
       await handle.close();
     }
     return file;
+  }
+
+  saveBrowserScreenshot(step: WorkflowStepRecord, image: BrowserScreenshot) {
+    const directory = this.stepDirectory(step);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    if (
+      realpathSync(directory) !==
+      join(realpathSync(this.root), step.runId, `${step.index}-${step.name}`)
+    )
+      throw new EvidenceError(
+        'invalid-request',
+        'Invalid browser evidence directory.',
+      );
+    const file = `browser-${step.attempt}.${image.extension}`;
+    const temp = join(directory, `capture-${randomUUID()}`);
+    writeFileSync(temp, image.bytes, { flag: 'wx', mode: 0o600 });
+    try {
+      linkSync(temp, join(directory, file));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    } finally {
+      unlinkSync(temp);
+    }
+  }
+
+  async browserEvidence(step: WorkflowStepRecord) {
+    const files = await readdir(this.stepDirectory(step)).catch(() => []);
+    return files
+      .filter(
+        file =>
+          file === `browser-${step.attempt}.png` ||
+          file === `browser-${step.attempt}.jpg`,
+      )
+      .map(path => ({
+        kind: 'screenshot' as const,
+        label: 'Browser screenshot',
+        path,
+        text: null,
+        url: null,
+      }));
   }
 
   async recordProcess(
@@ -207,7 +250,11 @@ export class EvidenceStore {
         'invalid-request',
         'Use the evidence file name recorded in the step result.',
       );
-    const missing: WorkflowEvidence = { status: 'missing', text: null, bytes: 0 };
+    const missing: WorkflowEvidence = {
+      status: 'missing',
+      text: null,
+      bytes: 0,
+    };
     let directory: string;
     try {
       const root = await realpath(this.root);
@@ -246,6 +293,27 @@ export class EvidenceStore {
     }
     try {
       const size = (await handle.stat()).size;
+      if (
+        /^browser-\d+\.(png|jpg)$/.test(path) &&
+        size <= 700_000 &&
+        step.result?.evidence.some(
+          e => e.kind === 'screenshot' && e.path === path,
+        )
+      ) {
+        const bytes = Buffer.alloc(size);
+        const { bytesRead } = await handle.read(bytes, 0, size, 0);
+        const format = bytesRead === size && screenshotFormat(bytes);
+        if (format)
+          return {
+            status: 'binary',
+            text: null,
+            bytes: size,
+            image: {
+              mime: format === 'png' ? 'image/png' : 'image/jpeg',
+              data: bytes.toString('base64'),
+            },
+          };
+      }
       const limit = workflowCommandLimits.evidencePreviewBytes;
       const length = Math.min(size, limit);
       const buffer = Buffer.alloc(length);
@@ -261,7 +329,8 @@ export class EvidenceStore {
         offset += bytesRead;
       }
       const content = buffer.subarray(0, offset);
-      if (content.includes(0)) return { status: 'binary', text: null, bytes: size };
+      if (content.includes(0))
+        return { status: 'binary', text: null, bytes: size };
       const text = content.toString('utf8').slice(-limit);
       return {
         status: size > limit ? 'too-large' : 'text',
