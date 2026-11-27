@@ -395,11 +395,19 @@ export class SessionLauncher implements ScheduledJobLauncher {
         signal,
         {
           previousReport,
-          origin: { kind: 'scheduled-job', scheduledJobId: scheduledJob.id, runId: run.id },
           browser: scheduledJob.browser,
           prompt: scheduledJob.browser ? scheduledJob.prompt : undefined,
           promptSkill: scheduledJob.promptSkill,
-          ...(!workflow ? { promptTask: scheduledJob } : {}),
+          ...(!workflow
+            ? {
+                promptTask: scheduledJob,
+                origin: {
+                  kind: 'scheduled-job',
+                  scheduledJobId: scheduledJob.id,
+                  runId: run.id,
+                },
+              }
+            : {}),
           profileWorkflowIdentity: workflowIdentity,
           ...(scheduledJob.mode === 'full-access'
             ? {
