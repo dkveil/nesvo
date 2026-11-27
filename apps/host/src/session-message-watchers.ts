@@ -47,6 +47,7 @@ type Stored = {
   definition: string;
   revision: string;
   state: Watcher['state'];
+  event_cursor: string | null;
   invalid_lines: number;
   delivered: number;
   detail: string | null;
@@ -477,6 +478,7 @@ export class SessionMessageWatchers {
       ON CONFLICT(id) DO UPDATE SET definition = excluded.definition,
         revision = excluded.revision, state = 'idle', detail = NULL, exit_code = NULL,
         issue = NULL, restarts = 0, runner = NULL,
+        event_cursor = CASE WHEN revision = excluded.revision THEN event_cursor ELSE NULL END,
         config_revision = COALESCE(?, session_message_watchers.config_revision + 1)
     `,
       )
@@ -595,11 +597,13 @@ export class SessionMessageWatchers {
     if (
       definition.command.argv.some(argument =>
         /(?:--?(?:token|password|api[-_]?key|secret|authorization)\b|:\/\/[^/\s]+@|<[a-zA-Z][a-zA-Z0-9]*>)/i.test(
-          argument,
+          argument.replaceAll('<cursor>', ''),
         ),
       )
     )
-      return refuse('Use fixed arguments without credentials or placeholders.');
+      return refuse(
+        'Use arguments without credentials. The only supported placeholder is <cursor>.',
+      );
     const verified = await inspectDirectCommand(
       definition.command,
       definition.directory,
@@ -886,11 +890,23 @@ export class SessionMessageWatchers {
     verified: Verified,
     live: Live,
   ) {
+    const cursorEnabled = definition.command.argv.some(arg =>
+      arg.includes('<cursor>'),
+    );
+    let acknowledges = Promise.resolve();
+    let sequence = 0;
+    let firstGap = Infinity;
     let partial = '';
     let skipping = false;
     let bytes = 0;
     const started = Date.now();
-    const count = (column: 'invalid_lines' | 'delivered', issue?: string) => {
+    const count = (
+      column: 'invalid_lines' | 'delivered',
+      issue?: string,
+      position = sequence,
+    ) => {
+      if (cursorEnabled && column === 'invalid_lines')
+        firstGap = Math.min(firstGap, position);
       this.database
         .prepare(
           `UPDATE session_message_watchers SET ${column} = ${column} + 1${issue ? ', issue = ?' : ''} WHERE id = ?`,
@@ -905,6 +921,7 @@ export class SessionMessageWatchers {
     const routing = this.routing(row);
     const post = (line: string) => {
       if (!line.trim() || !active()) return;
+      const position = ++sequence;
       if (Buffer.byteLength(line) > limits.eventBytes)
         return count(
           'invalid_lines',
@@ -940,7 +957,7 @@ export class SessionMessageWatchers {
           `This watcher does not allow ${value.data.kind} events.`,
         );
       const { target, reason } = this.target(definition, value.data);
-      const delivery = this.ingress
+      const received = this.ingress
         .watcher(
           { kind: 'watcher', id: row.id, label: definition.name },
           {
@@ -960,11 +977,35 @@ export class SessionMessageWatchers {
               count('delivered');
               if (reply.receipt.status === 'queued' && reply.receipt.sessionId)
                 this.ports.delivered?.(reply.receipt.sessionId);
-            } else count('invalid_lines', reply.message);
+            } else count('invalid_lines', reply.message, position);
+            return reply.ok;
           },
-          () => count('invalid_lines', 'An event could not be delivered.'),
-        )
-        .catch(() => undefined)
+          () => {
+            count(
+              'invalid_lines',
+              'An event could not be delivered.',
+              position,
+            );
+            return false;
+          },
+        );
+      if (cursorEnabled) {
+        acknowledges = acknowledges
+          .then(async () => {
+            if ((await received) && position < firstGap) {
+              this.database
+                .prepare(
+                  'UPDATE session_message_watchers SET event_cursor = ? WHERE id = ? AND revision = ?',
+                )
+                .run(value.data.eventId, row.id, row.revision);
+            }
+          })
+          .catch(() => {
+            firstGap = Math.min(firstGap, position);
+          });
+      }
+      const delivery = (cursorEnabled ? acknowledges : received)
+        .then(() => undefined)
         .finally(() => {
           live.pending.delete(delivery);
         });
@@ -983,6 +1024,7 @@ export class SessionMessageWatchers {
         if (Buffer.byteLength(partial) > limits.eventBytes) {
           partial = '';
           skipping = true;
+          sequence++;
           count(
             'invalid_lines',
             `An event exceeded ${limits.eventBytes / 1024} KB and was ignored.`,
@@ -1002,7 +1044,7 @@ export class SessionMessageWatchers {
         runDirectCommand(
           definition.command,
           verified,
-          {},
+          { cursor: this.row(row.id)?.event_cursor ?? '' },
           live.controller.signal,
           onStdout,
         ),
@@ -1016,6 +1058,14 @@ export class SessionMessageWatchers {
         () => ({ code: null, timedOut: false, stderr: '' }),
       )
       .then(async result => {
+        if (
+          result.code === 0 &&
+          !result.timedOut &&
+          !skipping &&
+          partial &&
+          active()
+        )
+          post(partial);
         await Promise.allSettled(live.pending);
         if (
           !live.stopped &&
