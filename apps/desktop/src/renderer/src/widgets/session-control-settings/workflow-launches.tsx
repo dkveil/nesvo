@@ -114,7 +114,7 @@ export function WorkflowLaunchSettings({
   return (
     <SettingsSection
       title="Workflow launches"
-      description="A coordinating session starts these workflows without asking. Any other launch waits for you in the Inbox, where Always allow adds it here."
+      description="Coordinators can start workflows covered by these rules. Other launches follow this computer’s autonomy level."
       action={
         state && (
           <Dialog
@@ -223,8 +223,8 @@ export function WorkflowLaunchSettings({
         </StatusMessage>
       ) : entries.length === 0 ? (
         <SettingsRow
-          title="Every launch asks first"
-          description="No workflow starts without your decision in the Inbox."
+          title="No workflow launch rules"
+          description="Add a rule here or choose Always allow on a launch request in the Inbox."
         />
       ) : (
         entries.map((entry, index) => (
