@@ -68,7 +68,11 @@ Local operator (run on the computer that owns the Nesvo data directory):
   Device commands accept --data-dir <host directory> (default NESVO_DATA_DIR).
 
 Configuration commands accept --computer <id> and --json.
-Runtime operations: ${Object.keys(runtimeOperationSchemas).join(', ')}.
+
+Runtime operations:
+  ${Object.keys(runtimeOperationSchemas)
+    .map(name => `nesvo config runtime ${name}`)
+    .join('\n  ')}
 `;
 
 const options = {
