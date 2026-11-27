@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import {
   chmod,
   mkdir,
@@ -20977,6 +20978,7 @@ test(
       acceptance: ['accepted-in-session'],
       ownacceptance: ['accepted-own-session'],
       turnmodes: ['edit-in-turn', 'verify-no-skills'],
+      configuredmodes: ['configured-work', 'configured-check'],
       unknownmode: ['unknown-mode'],
       namedskill: ['verify-named-skill'],
       noskills: ['verify-no-skills'],
@@ -21322,6 +21324,149 @@ test(
         assert.equal(
           stepNamed(refused, 'unknown-mode').result.summary,
           'Claude Code does not report the permission mode "supervised". Change mode on the step to a mode this provider reports.',
+        );
+      },
+    );
+
+    await t.test(
+      'CLI and MCP configure distinct modes for steps in the same workflow session',
+      async () => {
+        const enrolled = await host.request('enroll-config-device', {
+          name: 'Step editor fixture',
+          confirmed: true,
+          grants: [
+            {
+              area: 'steps',
+              verbs: ['read', 'propose', 'apply'],
+              global: true,
+              projects: [],
+              direct: true,
+            },
+          ],
+        });
+        assert.equal(
+          enrolled.type,
+          'config-enrollment',
+          JSON.stringify(enrolled),
+        );
+        const env = {
+          ...process.env,
+          NESVO_DATA_DIR: dataDirectory,
+          NESVO_CONFIG_TOKEN: enrolled.enrollment.token,
+          NESVO_CONFIG_CONFIG: '',
+          NESVO_CONFIG_SSH: '',
+          NESVO_CONFIG_COMPUTER: '',
+        };
+        const draft = (name, mode) => ({
+          kind: 'markdown',
+          document: stepFile({
+            name,
+            type: 'agent',
+            phase: 'pre-done',
+            mode,
+            skills: '[]',
+            body: 'fixture:verdict-pass\nCheck the change.',
+          }),
+        });
+        const inputFile = join(directory, 'step-draft.json');
+        await writeFile(
+          inputFile,
+          JSON.stringify(draft('configured-work', 'auto')),
+        );
+        const cli = await promisify(execFile)(
+          process.execPath,
+          [
+            'apps/host/dist/cli.js',
+            'config',
+            'apply',
+            'steps',
+            'configured-work',
+            '--op',
+            'create',
+            '--base',
+            'absent',
+            '--input-file',
+            inputFile,
+            '--json',
+          ],
+          { env },
+        );
+        const submitted = JSON.parse(cli.stdout);
+        assert.equal(
+          submitted.receipt.status,
+          'applied',
+          JSON.stringify(submitted),
+        );
+
+        const mcp = spawn(process.execPath, ['apps/host/dist/cli.js', 'mcp'], {
+          env,
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+        });
+        const exited = once(mcp, 'exit');
+        const output = createInterface({ input: mcp.stdout });
+        const responses = output[Symbol.asyncIterator]();
+        const writeRequest = value =>
+          mcp.stdin.write(JSON.stringify(value) + '\n');
+        const rpc = async (id, method, params) => {
+          writeRequest({ jsonrpc: '2.0', id, method, params });
+          const reply = JSON.parse(
+            (await bounded(responses.next(), method)).value,
+          );
+          assert.equal(reply.id, id);
+          assert.equal(reply.error, undefined, JSON.stringify(reply));
+          return reply.result;
+        };
+        try {
+          await rpc(1, 'initialize', { protocolVersion: '2025-11-25' });
+          writeRequest({ jsonrpc: '2.0', method: 'notifications/initialized' });
+          const configured = await rpc(2, 'tools/call', {
+            name: 'config_apply',
+            arguments: {
+              target: {
+                area: 'steps',
+                name: 'configured-check',
+                scope: { kind: 'global' },
+              },
+              actionId: randomUUID(),
+              operation: 'create',
+              baseVersion: { type: 'absent' },
+              draft: draft('configured-check', 'read-only'),
+            },
+          });
+          assert.equal(
+            configured.structuredContent.receipt.status,
+            'applied',
+            JSON.stringify(configured),
+          );
+        } finally {
+          mcp.stdin.end();
+          output.close();
+          assert.deepEqual(await bounded(exited, 'MCP did not exit'), [
+            0,
+            null,
+          ]);
+        }
+
+        const run = await started('configuredmodes');
+        const finished = await settled(run.id);
+        assert.equal(finished.run.status, 'passed', JSON.stringify(finished));
+        assert.deepEqual(
+          finished.steps.map(step => step.sessionId),
+          [run.sessionId, run.sessionId],
+        );
+        const session = await sessionOf(run.sessionId);
+        assert.equal(session.mode, 'read-only');
+        assert.deepEqual(
+          operatorMessages(session)
+            .slice(-2)
+            .map(message => message.mode),
+          ['auto', 'read-only'],
+        );
+        assert.ok(
+          (await launchesFor(run)).some(
+            entry => claudeArgs(entry).get('--permission-mode') === 'auto',
+          ),
         );
       },
     );

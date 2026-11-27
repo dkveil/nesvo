@@ -176,7 +176,7 @@ D92 approves composer interruption, command and history search shortcuts, first-
 
 ## D99: Every setting reachable by an agent
 
-Every owner-facing setting is covered by the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. The owner can grant a configuration device direct apply per area, for pending decisions or for all areas, in Settings › Devices or with `nesvo config device` on that computer. Without a grant a device change stays a preview and the response names the grant. One host function decides whether a change needs the owner, so the computer autonomy level can answer it later. See [Configuration coverage](configuration-coverage.md) and [Configuring Nesvo with an agent](agent-configuration.md).
+D99 targets every owner-facing setting in the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. The owner can grant a configuration device direct apply per area, for eligible pending decisions or for all areas, in Settings › Devices or with `nesvo config device` on that computer. Without a grant a device change stays a preview and the response names the grant. One host function decides whether a change needs the owner. The [configuration coverage reference](configuration-coverage.md) tracks the implemented settings and open operations. See [Configuring Nesvo with an agent](agent-configuration.md).
 
 ## D94: Owner-managed authority for automations
 

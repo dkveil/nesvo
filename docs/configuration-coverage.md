@@ -27,7 +27,7 @@ How to read the table:
 | Workflow learning                                                         | Host          | Workflows        | Yes      | Yes                   | Yes      | Yes            | `settings/workflow-learning`                                               |
 | Browser in project workflows                                             | Host          | Workflows        | Yes      | Yes                   | Yes      | Yes            | `settings/workflow-project-browser` (authority when enabled)               |
 | Workflow definitions                                                      | Host files    | Workflows        | Yes      | Yes                   | Yes      | Yes            | `workflows/<name>`                                                         |
-| Workflow steps                                                            | Host files    | Workflows        | Yes      | Yes                   | Yes      | Yes            | `steps/<name>`                                                             |
+| Workflow steps and per-step permission mode                               | Host files    | Step inspector   | Yes      | Yes                   | Yes      | Yes            | `steps/<name>`                                                             |
 | Gate rules                                                                | Host files    | Workflows        | Yes      | Yes                   | Yes      | Yes            | `gate-rules/<id>`                                                          |
 | Gate autonomy levels, trust records, decision memory                      | Host          | Workflows drawer | Yes      | Yes                   | Yes      | Yes            | `operations/gate-autonomy`                                                 |
 | Lessons                                                                   | Host files    | Lessons          | Yes      | Yes                   | Yes      | Yes            | `lessons/<id>`                                                             |
@@ -77,11 +77,13 @@ How to read the table:
 
 Configuration devices are managed only by the owner: in Settings › Devices or with the local operator commands. A device never manages devices, so a remote device cannot grant itself or another device anything. Adding an SSH computer and Phone access stay with the desktop because the desktop owns the computer list and the phone gateway, and pairing shows a one-time secret. A device can propose both, and the owner completes them in the desktop flow linked from Change history.
 
-## Settings owned by other alpha.5 packages
+## Editing a workflow step's mode
 
-| Setting              | Package |
-| -------------------- | ------- |
-| Workflow step fields | C       |
+The step definition carries the provider's permission mode for its turn. Use `mode: auto` for Claude Code or `mode: supervised` for Codex Workspace edits. The host checks that the provider reports the chosen mode. A step without a mode uses read-only, and the following step resolves its own mode from its own definition.
+
+Read the current step and content hash with `nesvo config get steps implement --project <checkout> --json` or `config_get` with a `steps` target. Edit `mode` in the returned Markdown. Submit the complete document as `{ "kind": "markdown", "document": "…" }` with `nesvo config apply steps implement --project <checkout> --op update --base <hash> --input-file <draft.json>` or with `config_apply` and the same target and base hash. Omit `--project` for a global step. The matching direct-apply grant for `steps` lets the device save the revision. Otherwise a device with proposal access can leave a change for review with `config propose` or `config_propose`.
+
+The computer-wide Ask, Auto and Full levels govern how Nesvo answers decisions. Set those through `nesvo autonomy` or the `autonomy_*` tools.
 
 ## Not settings
 
