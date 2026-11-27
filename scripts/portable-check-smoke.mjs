@@ -204,9 +204,13 @@ export async function smokePortableCheck({
   await editor.getByLabel('Intent').waitFor();
   await editor.getByLabel('Acceptance criteria').waitFor();
   const inspector = editor.getByRole('complementary', { name: 'Inspector' });
+  const storage = inspector.getByRole('button', { name: /^Saved in\b/ });
+  assert.equal(await storage.getAttribute('aria-expanded'), 'false');
+  await storage.click();
   const savedIn = inspector.getByRole('combobox', { name: 'Saved in' });
   assert.equal(await savedIn.innerText(), 'Global');
   assert.ok(await savedIn.isDisabled());
+  await storage.click();
   const preferencesSection = inspector.getByRole('region', {
     name: 'Preferred commands',
     exact: true,
