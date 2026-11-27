@@ -66,6 +66,7 @@ export type AutomationRule = {
   tool: string;
   pattern: string;
   binding?: string;
+  deny?: true;
 };
 
 export const RULE_TOOLS = ['Bash', 'Edit', 'Write', 'WebFetch'] as const;
@@ -223,6 +224,7 @@ export const automationValues = (job: ScheduledJob): AutomationValues => ({
   workspace: job.workspace,
   rules: job.rules.map(rule => ({
     ...newRule(rule.tool, ruleBody(rule.tool, rule.pattern)),
+    ...(rule.deny ? { deny: true as const } : {}),
     ...(rule.binding ? { binding: rule.binding } : {}),
   })),
   permissions: job.permissions,
@@ -403,7 +405,8 @@ export const toSaveInput = (
     mode: writes ? providerMode(values.provider, values.mode) : 'read-only',
     workspace: values.redCi ? 'worktree' : values.workspace,
     rules: writes
-      ? values.rules.map(({ tool, pattern, binding }) => ({
+      ? values.rules.map(({ tool, pattern, binding, deny }) => ({
+          ...(deny ? { deny: true as const } : {}),
           tool,
           pattern: pattern.trim(),
           ...(binding ? { binding } : {}),

@@ -65,6 +65,7 @@ const workspaceOptions: Record<
 const permissionHints: Record<ScheduledJobPermissionName, string> = {
   pushBranches: 'A push that matches a rule runs without asking.',
   forcePush: 'Force pushes too.',
+  publishExternally: 'Publish approved comments or reviews.',
   pushDefaultBranch: 'Pushes to the default branch too.',
   anyGitCommand:
     'Any Git command includes aliases, plumbing commands and config changes, which can run other programs.',
@@ -73,6 +74,7 @@ const permissionHints: Record<ScheduledJobPermissionName, string> = {
 const pushLabels: Record<ScheduledJobPermissionName, string> = {
   pushBranches: 'Branches',
   forcePush: 'Force',
+  publishExternally: 'Publication',
   pushDefaultBranch: 'Default',
   anyGitCommand: 'Any Git',
 };
@@ -86,7 +88,15 @@ export function AutomationModeField({ editor }: SectionProps) {
   const { values, pending, change, mode, modes, fullAccess, openPermissions } =
     editor;
   if (values.reviewMode || values.browser) return null;
-  const offered = modes.includes(mode) ? modes : [mode, ...modes];
+  const modeRefusals =
+    editor.providerStates[values.provider].status?.modeRefusals;
+  const offered = [
+    ...new Set([
+      mode,
+      ...modes,
+      ...(Object.keys(modeRefusals ?? {}) as SessionMode[]),
+    ]),
+  ];
   const fullAccessOff = fullAccess === 'off' && modes.includes('full-access');
   return (
     <Field
@@ -136,7 +146,8 @@ export function AutomationModeField({ editor }: SectionProps) {
             >
               <span className="flex items-center gap-2">
                 <ModeIcon mode={candidate} aria-hidden="true" />
-                {modeLabel(values.provider, candidate)}
+                {modeRefusals?.[candidate] ??
+                  modeLabel(values.provider, candidate)}
                 {candidate === 'full-access' && (
                   <Badge size="sm" tone="warning">
                     {fullAccess === 'on' ? 'No prompts' : 'Off'}
@@ -245,6 +256,9 @@ export function AutomationRuleFields({ editor }: SectionProps) {
                 pushDefaultBranch:
                   branches && next.includes('pushDefaultBranch'),
                 anyGitCommand: next.includes('anyGitCommand'),
+                ...(next.includes('publishExternally')
+                  ? { publishExternally: true }
+                  : {}),
               },
             });
           }}

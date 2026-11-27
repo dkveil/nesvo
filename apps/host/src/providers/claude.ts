@@ -390,10 +390,7 @@ function browserConnected(servers: unknown): boolean {
   const server = servers
     .map(object)
     .find(entry => entry?.name === claudeBrowserServerName);
-  return (
-    !!server &&
-    !['failed', 'needs-auth', 'disabled'].includes(String(server.status))
-  );
+  return server?.status === 'connected';
 }
 
 function supportedModes(choices: string[]): ClaudeMode[] {
@@ -864,6 +861,7 @@ export async function inspectClaudeMcp(
   signal: AbortSignal,
   environment?: Readonly<Record<string, string>>,
   reconnect?: string,
+  browser = false,
 ) {
   const executable = await executablePath();
   if (!executable) throw new Error('Claude Code is unavailable.');
@@ -891,6 +889,7 @@ export async function inspectClaudeMcp(
         '',
         '--setting-sources',
         '',
+        ...(browser ? ['--chrome'] : []),
         '--strict-mcp-config',
         '--mcp-config',
         config.mcpPath,
@@ -965,7 +964,7 @@ export async function inspectClaudeMcp(
           const mapped = mcpStatusMap(status?.mcpServers, claudeMcpStatus);
           if (
             Date.now() >= deadline ||
-            !Object.keys(servers).some(
+            !(browser ? [claudeBrowserServerName] : Object.keys(servers)).some(
               name => !mapped.has(name) || mapped.get(name)?.waiting,
             )
           )
@@ -1629,6 +1628,7 @@ export function startClaude(options: {
   readDirectories?: readonly string[];
   approvals?: boolean;
   assertFullAccess?: () => void;
+  toolRefusal?: (tool: string, input: Record<string, unknown>) => string | null;
   permissionRules?: {
     allows: (candidate: AllowCandidate) => boolean;
     lifts?: () => BashLifts;
@@ -1825,6 +1825,12 @@ export function startClaude(options: {
         gate?.askRules.length && !canAsk && !readOnly
           ? gate.withoutHostPrompts.warning
           : null;
+      if (!canAsk && options.permissionRules?.askPatterns?.includes('Bash'))
+        return {
+          status: 'failed',
+          error:
+            'This automation requires host command approval support from the provider.',
+        };
       const canAskQuestion = canAsk && options.questions === true;
       let askedQuestion = false;
       const webFetch = !!options.permissionRules && canAsk && !readOnly;
@@ -2241,6 +2247,14 @@ export function startClaude(options: {
           !unattendedBrowserTools.includes(String(request.tool_name))
         ) {
           deny(ask.requestId, PLAN_BROWSER_MESSAGE);
+          return;
+        }
+        const refusal = options.toolRefusal?.(
+          String(request.tool_name),
+          ask.input,
+        );
+        if (refusal) {
+          deny(ask.requestId, refusal);
           return;
         }
         if (commandTurn && request.tool_name === 'Bash') {
@@ -2928,6 +2942,7 @@ export function startClaude(options: {
         return {
           status: 'failed',
           error: providerFailure ?? rateLimitFailure,
+          processClosureConfirmed: true,
           ...reported,
           ...(rateLimitFailure
             ? { limit: { resetsAt: rateLimitResetsAt } }

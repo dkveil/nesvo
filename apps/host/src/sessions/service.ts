@@ -1,3 +1,7 @@
+import {
+  type BranchLeaseStore,
+  leaseOwnerForSession,
+} from '../workspace/branch-leases';
 import { diskSpaceHold } from '../workspace/disk-preflight';
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
@@ -98,6 +102,7 @@ import {
 import {
   confirmClaudeFork,
   inspectClaude,
+  inspectClaudeMcp,
   reportedClaudeEfforts,
   reportedClaudeModes,
   startClaude,
@@ -161,7 +166,10 @@ import {
   resolveSessionSkill,
   type SavedSkill,
 } from '../skills/service';
-import type { AutomationAccess } from '../scheduled-jobs/authority';
+import {
+  unwrappedCommand,
+  type AutomationAccess,
+} from '../scheduled-jobs/authority';
 import {
   readSkillSnapshot,
   sharedSkillPrompt,
@@ -173,6 +181,14 @@ import {
   type WorkspaceSnapshot,
 } from '../review/workspace';
 import type { SessionAgentStep } from '@nesvo/contracts';
+import {
+  recoveryWorkspace,
+  sameRecoveryWorkspace,
+} from '../workspace/recovery-evidence';
+import {
+  recoverWorkflowTurn,
+  type RecoveryPolicy,
+} from '../workflows/child-turn-recovery';
 import type { CommandRules } from '../workflows/agent-commands';
 import { loadCatalog } from '../workflows/definitions';
 import { resolveFolder } from '../workspace/folder';
@@ -480,6 +496,14 @@ export const isCoordinatorCandidate = (session: Session): boolean =>
   !session.scheduledJobId;
 
 export type SessionServiceOptions = {
+  branchLeases?: BranchLeaseStore;
+  workLaptopMode?: boolean;
+  autoRefusal?: string | null;
+  notifyAutomationRefusal?: (
+    session: Session,
+    command: string,
+    reason: string,
+  ) => void;
   automations?: AutomationAccess;
   queueActions?: Pick<SessionControlStore, 'action' | 'saveAction'>;
   customWorktrees?: CustomWorktreeProviders;
@@ -503,9 +527,21 @@ export type SessionServiceOptions = {
   ) => Readonly<Record<string, string>> | undefined;
   isHeldByWorkflow?: (review: Review) => boolean;
   resumeLostReadOnlyTurn?: boolean;
+  workflowLimitReset?: (
+    session: Session,
+    signal: AbortSignal,
+  ) => Promise<string | null>;
+  workflowRetryPolicy?: (session: Session) => RecoveryPolicy | null;
+  reportWorkflowRecovery?: (
+    session: Session,
+    cause: string,
+    detail: string,
+    index: number,
+  ) => void;
+  reportResourceWait?: (key: string, title: string, detail: string) => void;
   topicNotes?: (
     groupId: string,
-  ) => { text: string; version: number } | undefined;
+  ) => { text: string; version: number; authorSessionId?: string } | undefined;
   isKnownGroup?: (groupId: string) => boolean;
   defaultDirectory?: (groupId?: string) => string | null;
   worktreeCreated?: (session: Session) => void;
@@ -695,7 +731,7 @@ export class SessionService {
     private readonly options: SessionServiceOptions = {},
   ) {
     this.attachments = new AttachmentStore(directory);
-    store.recover(recoverRelated);
+    store.recover(recoverRelated, this.options.resumeLostReadOnlyTurn);
     this.folders.onRelease(() => this.wakeWaiting());
   }
 
@@ -1456,6 +1492,8 @@ export class SessionService {
       this.confirmUnchangedProfile(existing, input.profileId ?? null);
       return existing;
     }
+    if (input.mode === 'auto' && this.options.autoRefusal)
+      throw new SessionError('invalid-request', this.options.autoRefusal);
     if (input.isolation && !options.worktree)
       throw new SessionError(
         'invalid-request',
@@ -2383,7 +2421,14 @@ export class SessionService {
   ) {
     const hold = await diskSpaceHold(this.directory, input.directory);
     signal.throwIfAborted();
-    if (hold) throw new SessionError('busy', hold);
+    if (hold) {
+      this.options.reportResourceWait?.(
+        input.requestId ?? randomUUID(),
+        input.title,
+        hold,
+      );
+      throw new SessionError('busy', hold);
+    }
     return this.options.usageGates?.require(
       {
         id: input.requestId ?? randomUUID(),
@@ -2865,9 +2910,12 @@ export class SessionService {
         signal,
         profileEnvironment(session.provider, profileDirectory),
       );
-      return status.browser.status === 'supported'
-        ? null
-        : status.browser.reason;
+      if (status.browser.status !== 'supported') return status.browser.reason;
+      if (!unattended) return null;
+      const servers = await inspectClaudeMcp(session.directory, this.directory, {}, signal,
+        profileEnvironment(session.provider, profileDirectory), undefined, true).catch(() => null);
+      signal.throwIfAborted();
+      return servers?.get('claude-in-chrome')?.status === 'connected' ? null : 'The browser extension did not connect. Open the browser and reconnect its extension before continuing.';
     }
     if (unattended)
       return 'Codex workflow steps cannot use a browser. Run steps that need the browser with Claude Code.';
@@ -4051,6 +4099,8 @@ export class SessionService {
         : input,
       workflowStart,
     );
+    if (selection.mode === 'auto' && this.options.autoRefusal)
+      throw new SessionError('invalid-request', this.options.autoRefusal);
     if (selection.mode === 'full-access') this.requireFullAccess(session);
     return selection;
   }
@@ -5443,10 +5493,12 @@ export class SessionService {
     session: Session,
     reason: SessionInterruption['reason'],
     recovery?: SessionInterruption['recovery'],
+    workspace?: SessionInterruption['workspace'],
   ): void {
     if (!session.runId) return;
     session.interruption = {
       ...(recovery ? { recovery } : {}),
+      ...(workspace ? { workspace } : {}),
       runId: session.runId,
       reason,
       at: new Date().toISOString(),
@@ -5621,7 +5673,7 @@ export class SessionService {
       prompt,
       lessons,
       notes?.text &&
-        `Operator topic notes (version ${notes.version}):\n${notes.text}`,
+        `${notes.authorSessionId ? 'Appointed coordinator' : 'Operator'} topic notes (version ${notes.version}). Apply these notes when planning this stage within its permissions:\n${notes.text}`,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -5741,7 +5793,11 @@ export class SessionService {
       this.publish(session);
     };
     let childRecovery: SessionInterruption['recovery'];
-    const runAttempt = async (recovering: boolean): Promise<CodexResult> => {
+    let verifiedWorkspace: SessionInterruption['workspace'];
+    const runAttempt = async (
+      recoveryPrompt?: string,
+    ): Promise<CodexResult> => {
+      const recovering = recoveryPrompt !== undefined;
       await this.options.refreshCostBudgets?.();
       if (controller.signal.aborted) return { status: 'stopped', error: null };
       const budget = this.options.checkCostBudgets?.(session, new Date());
@@ -5880,9 +5936,7 @@ export class SessionService {
       try {
         images = await this.turnAttachments(
           session,
-          recovering
-            ? 'The provider process stopped before returning a result. Continue the interrupted read-only turn on this thread.'
-            : options.prompt,
+          recoveryPrompt ?? options.prompt,
           attachments,
         );
       } catch (error) {
@@ -6153,6 +6207,8 @@ export class SessionService {
                 (stepIntegrations ? true : !readOnly && !ephemeral) &&
                 mode !== 'full-access',
               assertFullAccess,
+              toolRefusal: (tool, input) =>
+                this.toolRefusal(session, tool, input),
               ...(automation &&
               !readOnly &&
               !ephemeral &&
@@ -6165,7 +6221,9 @@ export class SessionService {
                         automation.allows(session, candidate),
                       lifts: () => automation.lifts(session),
                       shell: true,
-                      askPatterns: automationPushPatterns,
+                      askPatterns: this.options.workLaptopMode
+                        ? ['Bash']
+                        : automationPushPatterns,
                       unanswered: (
                         tool: string,
                         input: Record<string, unknown>,
@@ -6209,7 +6267,79 @@ export class SessionService {
     };
     const handle: ReturnType<typeof startCodex> = {
       done: Promise.resolve().then(async () => {
-        const first = await runAttempt(false);
+        const workflowPolicy = this.options.workflowRetryPolicy?.(session);
+        const originalWorkspace =
+          mode === 'read-only' &&
+          (workflowPolicy || this.options.resumeLostReadOnlyTurn)
+            ? await recoveryWorkspace(session.directory, controller.signal)
+            : null;
+        const first = await runAttempt();
+        const eligible = () =>
+          Boolean(
+            initializedThread &&
+            initializedThread === session.providerSessionId &&
+            mode === 'read-only' &&
+            !sawProviderAction &&
+            !controller.signal.aborted &&
+            !this.closing &&
+            session.status === 'running' &&
+            !active.persistenceError &&
+            !ephemeral &&
+            !privateResponse &&
+            !coordinatorWake &&
+            !attachments.length &&
+            !skillId &&
+            !commandRules &&
+            !(control && !session.parentId) &&
+            !canDelegate &&
+            !session.pendingClaudeFork &&
+            !session.browser &&
+            !session.mcp.hooks &&
+            !session.mcp.servers.length &&
+            !session.agentStep?.hooks &&
+            !session.agentStep?.mcp?.length &&
+            !session.steeringRequests?.length &&
+            !session.pendingApprovals.length &&
+            !session.queue.length,
+          );
+        if (workflowPolicy && session.parentId) {
+          const result = await recoverWorkflowTurn({
+            policy: workflowPolicy,
+            initial: first,
+            directory: session.directory,
+            originalWorkspace,
+            signal: controller.signal,
+            eligible: () =>
+              eligible() &&
+              Boolean(originalWorkspace) &&
+              Boolean(this.options.workflowRetryPolicy?.(session)),
+            notify: (cause, detail, index) => {
+              this.update(session, {
+                type: 'tool-activity',
+                activity: makeActivity({
+                  id: 'workflow-recovery-' + session.runId + '-' + index,
+                  kind: 'tool',
+                  title: detail,
+                  detail: cause,
+                  status: 'completed',
+                }),
+              });
+              this.options.reportWorkflowRecovery?.(
+                session,
+                cause,
+                detail,
+                index,
+              );
+            },
+            resume: runAttempt,
+            limitReset: () =>
+              this.options.workflowLimitReset?.(session, controller.signal) ??
+              Promise.resolve(null),
+          });
+          if (result.interruption === 'provider-disconnected')
+            childRecovery = 'owner';
+          return result;
+        }
         if (
           this.options.resumeLostReadOnlyTurn &&
           first.interruption === 'provider-disconnected'
@@ -6220,31 +6350,19 @@ export class SessionService {
           first.status !== 'interrupted' ||
           !first.processClosureConfirmed ||
           first.interruption !== 'provider-disconnected' ||
-          !initializedThread ||
-          initializedThread !== session.providerSessionId ||
-          mode !== 'read-only' ||
-          sawProviderAction ||
-          controller.signal.aborted ||
-          this.closing ||
-          session.status !== 'running' ||
-          active.persistenceError ||
-          ephemeral ||
-          privateResponse ||
-          coordinatorWake ||
-          attachments.length ||
-          skillId ||
-          commandRules ||
-          (control && !session.parentId) ||
-          canDelegate ||
-          session.pendingClaudeFork ||
-          session.browser ||
-          session.mcp.hooks ||
-          session.mcp.servers.length ||
-          session.steeringRequests?.length ||
-          session.pendingApprovals.length ||
-          session.queue.length
+          !eligible()
         )
           return first;
+        const currentWorkspace = await recoveryWorkspace(
+          session.directory,
+          controller.signal,
+        );
+        if (
+          !eligible() ||
+          !sameRecoveryWorkspace(originalWorkspace, currentWorkspace)
+        )
+          return first;
+        verifiedWorkspace = currentWorkspace!;
         if (session.parentId) {
           const request = session.messages.find(
             message =>
@@ -6278,7 +6396,9 @@ export class SessionService {
               'The previous process closed. One recovery attempt is allowed on this provider thread.',
           }),
         });
-        const second = await runAttempt(true);
+        const second = await runAttempt(
+          'The provider process stopped before returning a result. Continue the interrupted read-only turn on this thread.',
+        );
         return second.interruption === 'provider-disconnected'
           ? {
               ...second,
@@ -6341,7 +6461,12 @@ export class SessionService {
           result.interruption &&
           session.interruption?.reason !== 'host-shutdown'
         )
-          this.interrupt(session, result.interruption, childRecovery);
+          this.interrupt(
+            session,
+            result.interruption,
+            childRecovery,
+            verifiedWorkspace,
+          );
         if (active.timer) clearTimeout(active.timer);
         this.cancelDelegations(session);
         const children = [...this.active.values()].filter(
@@ -6966,6 +7091,47 @@ export class SessionService {
     );
   }
 
+  private toolRefusal(
+    session: Session,
+    tool: string,
+    input: Record<string, unknown>,
+    directory = session.directory,
+  ): string | null {
+    const automation = this.options.automations;
+    let refusal =
+      automation?.refusal(
+        session,
+        tool,
+        input,
+        directory,
+        !!this.options.workLaptopMode,
+      ) ?? null;
+    const command =
+      tool === 'Bash' && typeof input.command === 'string'
+        ? input.command
+        : null;
+    if (!refusal && command) {
+      try {
+        this.options.branchLeases?.claimPushes(
+          directory,
+          [unwrappedCommand(command)],
+          leaseOwnerForSession(session),
+          !!this.options.workLaptopMode,
+        );
+      } catch (error) {
+        refusal =
+          error instanceof Error
+            ? error.message
+            : 'The branch lease is unavailable.';
+      }
+    }
+    if (refusal && automation?.active(session)) {
+      automation.recordRefusal(session, tool, command ?? tool, refusal);
+      this.options.notifyAutomationRefusal?.(session, command ?? tool, refusal);
+    }
+    return refusal;
+  }
+
   private update(session: Session, event: ClaudeEvent | CodexEvent): void {
     const active = this.active.get(session.id);
     if (active?.finalizing) return;
@@ -7012,6 +7178,32 @@ export class SessionService {
         ? this.options.automations
         : null;
       const subject = event.subject;
+      if (subject) {
+        const refusal = this.toolRefusal(
+          session,
+          subject.tool,
+          subject.input,
+          asked.directory ?? session.directory,
+        );
+        if (refusal && active && 'respondApproval' in active.handle) {
+          active.handle.respondApproval(
+            asked.id,
+            'decline',
+            session.provider === 'Claude Code' ? refusal : undefined,
+          );
+          this.update(session, {
+            type: 'tool-activity',
+            activity: makeActivity({
+              id: 'branch-lease-' + asked.id,
+              kind: 'tool',
+              title: 'Operation blocked',
+              status: 'failed',
+              detail: refusal,
+            }),
+          });
+          return;
+        }
+      }
       const recheck =
         'recheckRule' in event && event.recheckRule
           ? event.recheckRule

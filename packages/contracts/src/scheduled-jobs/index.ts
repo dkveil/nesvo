@@ -101,6 +101,7 @@ export const scheduledJobConcurrencySchema = z.enum(['skip', 'queue']);
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 export const scheduledJobRuleSchema = allowPatternSchema.extend({
   binding: sha256Schema.optional(),
+  deny: z.literal(true).optional(),
 });
 export const scheduledJobPermissionNames = automationPermissionNames;
 export const scheduledJobPermissionLabels = {
@@ -108,6 +109,7 @@ export const scheduledJobPermissionLabels = {
   forcePush: 'Can force push',
   pushDefaultBranch: 'Can push to the default branch',
   anyGitCommand: 'Any Git command',
+  publishExternally: 'Can publish comments and reviews',
 } as const satisfies Record<
   (typeof scheduledJobPermissionNames)[number],
   string
@@ -117,6 +119,7 @@ export const scheduledJobPermissionsSchema = z.strictObject({
   forcePush: z.boolean().default(false),
   pushDefaultBranch: z.boolean().default(false),
   anyGitCommand: z.boolean().default(false),
+  publishExternally: z.boolean().optional(),
 });
 export const scheduledJobTimeZoneSchema = z
   .string()

@@ -143,8 +143,9 @@ export function runDirectCommand(
   signal: AbortSignal,
   onStdout?: (chunk: string) => void,
   extraEnvironment?: Readonly<Record<string, string>>,
+  literalPayloads?: ReadonlySet<string>,
 ) {
-  const argv = definition.argv.map(template => {
+  const argv = definition.argv.map((template, index) => {
     const value = template.replace(
       /<([a-zA-Z][a-zA-Z0-9]*)>/g,
       (_, name: string) => {
@@ -153,6 +154,11 @@ export function runDirectCommand(
         return bindings[name]!;
       },
     );
+    const literal =
+      literalPayloads?.has(template) &&
+      definition.argv.indexOf('--') >= 0 &&
+      index > definition.argv.indexOf('--');
+    if (literal && !value.includes('\0') && value.length <= 8192) return value;
     if (
       value.length > 8192 ||
       /[\u0000-\u001f\u007f]/u.test(value) ||

@@ -74,6 +74,12 @@ export function configurationRuntime(ports: RuntimePorts) {
   const call = async (request: LoopbackRequest) => {
     const reply = await ports.submit(request);
     switch (reply.type) {
+      case 'branch-leases':
+        return reply.leases.map(({ repository, branch, owner }) => ({
+          repository,
+          branch,
+          owner,
+        }));
       case 'workflow-runs':
         return { ...reply.page, runs: reply.page.runs.map(workflowSummary) };
       case 'scheduled-job-runs':
@@ -99,6 +105,8 @@ export function configurationRuntime(ports: RuntimePorts) {
 
   const execute = async (command: RuntimeCommand) => {
     switch (command.kind) {
+      case 'branch-lease-list':
+        return call({ method: 'branch-leases', input: { action: 'list' } });
       case 'workflow-list':
         return call({ method: 'list-workflow-runs', input: command.input });
       case 'workflow-get': {

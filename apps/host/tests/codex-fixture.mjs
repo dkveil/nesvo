@@ -179,7 +179,10 @@ if (args.length === 1 && args[0] === '--version') {
         call.id ?? randomUUID(),
         call.arguments ?? {},
       );
-      const result = JSON.parse(reply.contentItems[0].text);
+      const result =
+        reply.success || reply.contentItems[0].text.startsWith('{')
+          ? JSON.parse(reply.contentItems[0].text)
+          : { error: reply.contentItems[0].text };
       if (typeof result.cursor === 'number') lastCursor = result.cursor;
       results.push({ tool: call.tool, success: reply.success, result });
     }

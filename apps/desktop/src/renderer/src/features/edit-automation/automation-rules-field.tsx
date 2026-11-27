@@ -95,9 +95,9 @@ export function AutomationRulesField({
   return (
     <Field
       id="automation-rules"
-      label="Allow rules"
+      label="Tool rules"
       as="span"
-      hint="Calls that match a rule run without asking. Anything else waits in the Inbox with Allow once and Always allow."
+      hint="Deny rules take precedence. Allow rules can approve a matching call automatically."
       messages={messages}
     >
       <div className="space-y-1.5" data-field="rules" tabIndex={-1}>
@@ -107,6 +107,27 @@ export function AutomationRulesField({
           return (
             <div key={rule.key} className="space-y-1">
               <div className="flex items-center gap-1.5">
+                <Select
+                  value={rule.deny ? 'deny' : 'allow'}
+                  disabled={disabled}
+                  onValueChange={value =>
+                    update(rule.key, {
+                      deny: value === 'deny' ? true : undefined,
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    size="md"
+                    className="w-24 shrink-0"
+                    aria-label={`Rule ${index + 1} decision`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="allow">Allow</SelectItem>
+                    <SelectItem value="deny">Deny</SelectItem>
+                  </SelectContent>
+                </Select>
                 {mcp ? (
                   <span className="w-28 shrink-0 truncate text-xs text-muted-foreground">
                     MCP

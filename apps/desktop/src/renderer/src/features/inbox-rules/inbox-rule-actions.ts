@@ -70,5 +70,5 @@ export const inboxRuleDecision = (
 ): InboxItemDecision => ({
   ...action.decision,
   via,
-  ...(action.takesNote && note?.trim() ? { note: note.trim() } : {}),
+  ...(action.takesNote && note?.length ? { note } : {}),
 });

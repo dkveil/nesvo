@@ -19,6 +19,7 @@ import {
   type CreateSessionInput,
   type DefinitionCatalog,
   type WorkflowRun,
+  parseDurationMs,
   type WorkflowStepRecord,
   type DefinitionWriteResult,
   type DesktopEvent,
@@ -75,6 +76,7 @@ import {
   discoverDirectorySkills,
   discoverSessionSkills,
 } from './skills/service';
+import { exhaustedUntil } from './scheduled-jobs/limit-gate';
 import { ProviderUsageService } from './providers/usage-service';
 import { ProviderUsageGates, ProviderUsageHeld } from './providers/usage-gates';
 import { ReadonlyMcpGrants } from './mcp/readonly-grants';
@@ -155,6 +157,13 @@ import {
 } from './workflows/assistant';
 import { EvidenceError, EvidenceStore } from './workflows/evidence';
 import { probeExecutor } from './workflows/steps/probe';
+import {
+  BranchLeaseError,
+  BranchLeaseStore,
+  targetForBranch,
+  leaseOwnerForSession,
+  type BranchLeaseOwner,
+} from './workspace/branch-leases';
 import { createChildExecutor } from './workflows/steps/children';
 import { createAgentTaskExecutor } from './workflows/steps/agent-task';
 import { prepareAgentSkills } from './workflows/agent-skills';
@@ -194,8 +203,13 @@ import {
   type AgentStepPorts,
 } from './workflows/steps/agent';
 import { createCheckExecutor } from './workflows/steps/check';
+import { SigningPreflight } from './workflows/signing-preflight';
 import { commandExecutor } from './workflows/steps/command';
-import { diskSpaceHold } from './workspace/disk-preflight';
+import {
+  availableDiskMiB,
+  diskSpaceHold,
+  waitForDiskSpace,
+} from './workspace/disk-preflight';
 import { hostResult } from './workflows/steps/host-result';
 import { createHumanExecutor } from './workflows/steps/human';
 import {
@@ -255,7 +269,8 @@ import { ownerActor } from './sessions/stages';
 import { resumeSession } from './sessions/resume';
 import { MergedWorktreeCleanups } from './sessions/merged-cleanup';
 import { LessonError, LessonService } from './lessons/service';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { ExternalTasks } from './workflows/external-tasks';
 import { GateRuleService } from './workflows/gate-rule-service';
 import { GateRuleStore } from './workflows/gate-rule-store';
 import { ruleEntryMetricKey } from './workflows/rule-entry-files';
@@ -431,22 +446,26 @@ const definitionErrorCode = (error: unknown) => {
 
 const inboxFailure = (error: unknown, message: string) => ({
   code:
-    error instanceof InboxRuleError || error instanceof InboxRuleFileError
-      ? error.code
-      : error instanceof SessionError
+    error instanceof BranchLeaseError
+      ? ('invalid-request' as const)
+      : error instanceof InboxRuleError || error instanceof InboxRuleFileError
         ? error.code
-        : error instanceof DefinitionError
-          ? definitionErrorCode(error)
-          : ('unavailable' as const),
+        : error instanceof SessionError || error instanceof WorkflowRunError
+          ? error.code
+          : error instanceof DefinitionError
+            ? definitionErrorCode(error)
+            : ('unavailable' as const),
   message:
     error instanceof InboxRuleFileError && error.issues.length
       ? `${error.message} ${error.issues
           .map(issue => issue.message)
           .slice(0, 5)
           .join(' ')}`.slice(0, 2000)
-      : error instanceof InboxRuleError ||
+      : error instanceof BranchLeaseError ||
+          error instanceof InboxRuleError ||
           error instanceof InboxRuleFileError ||
           error instanceof SessionError ||
+          error instanceof WorkflowRunError ||
           error instanceof DefinitionError
         ? error.message
         : message,
@@ -487,6 +506,10 @@ export const serveHost = ({
     Effect.gen(function* () {
       const loopback = createLoopback(external, transport);
       const { incoming, deliver } = loopback;
+      const autoRefusal =
+        workLaptopMode && process.env.NESVO_WORK_LAPTOP_DENY_AUTO === '1'
+          ? 'Auto is disabled by the work laptop policy on this computer.'
+          : null;
       const autonomy: { current?: Autonomy } = {};
       let windowOf = (session: Session) => toSessionWindow(session);
       const send = (message: HostReply | DesktopEvent) =>
@@ -520,6 +543,7 @@ export const serveHost = ({
         database,
         session => autonomy.current?.fullAccess(session) ?? false,
       );
+      const branchLeases = new BranchLeaseStore(database);
       const automationAccess = new AutomationAccess();
       const workflowStepSettings = new WorkflowStepSettings(database);
       const costs = yield* Effect.acquireRelease(
@@ -539,11 +563,15 @@ export const serveHost = ({
       const ruleMetrics = new LessonStore(database);
       const gateRuleStore = new GateRuleStore(database);
       const gateRules: { current?: GateRuleService } = {};
+      let observeBranchOwners: (message: DesktopEvent) => void = () => {};
+      let releaseChildResources: (run: WorkflowRun) => void = () => {};
       const emit = (message: DesktopEvent) => {
+        observeBranchOwners(message);
         outgoing = outgoing.then(() => send(message)).catch(() => undefined);
         autonomy.current?.observe(message);
         if (message.type === 'workflow-run-changed') {
           gateRules.current?.settled(message.run);
+          releaseChildResources(message.run);
           control.current?.workflowRunChanged(message.run);
         }
         if (message.type === 'workflow-step-changed') {
@@ -662,6 +690,11 @@ export const serveHost = ({
               {
                 autonomy: claudeAutonomy,
                 automations: automationAccess,
+                branchLeases,
+                workLaptopMode,
+                autoRefusal,
+                notifyAutomationRefusal: (session, command, reason) =>
+                  inbox.current?.automationRefused(session, command, reason),
                 control: {
                   captureTerminal: session => {
                     control.current?.captureTerminal(session);
@@ -758,6 +791,80 @@ export const serveHost = ({
                   recipes.current?.finishing(sessionId, signal) ??
                   Promise.resolve(),
                 resumeLostReadOnlyTurn: workLaptopMode,
+                workflowLimitReset: async (session, signal) => {
+                  const home = await profiles.directory(
+                    session.provider,
+                    session.profileId,
+                    signal,
+                  );
+                  const observation = await usage.read(
+                    session,
+                    profileEnvironment(session.provider, home),
+                    true,
+                  );
+                  return exhaustedUntil(observation, new Date());
+                },
+                workflowRetryPolicy: session => {
+                  if (!session.workflowRunId || !session.parentId) return null;
+                  const run = workflowRunStore.getRun(session.workflowRunId);
+                  const link = run?.parent;
+                  if (!run || !link?.stepId || run.sessionId !== session.id)
+                    return null;
+                  const parent = workflowRunStore.getRun(link.runId);
+                  const step = workflowRunStore.getStep(link.stepId);
+                  if (
+                    parent?.sessionId !== session.parentId ||
+                    parent.status !== 'checking' ||
+                    step?.state !== 'running' ||
+                    step.runId !== parent.id
+                  )
+                    return null;
+                  const definition = parent.workflow.steps[step.index];
+                  if (
+                    definition?.type !== 'session' &&
+                    definition?.type !== 'fan-out'
+                  )
+                    return null;
+                  return workLaptopMode ||
+                    definition.retry_on ||
+                    definition.retries
+                    ? definition
+                    : null;
+                },
+                reportWorkflowRecovery: (session, _cause, detail, index) => {
+                  const key =
+                    'workflow-recovery:' + session.runId + ':' + index;
+                  inbox.current?.resourceWait(
+                    key,
+                    session.title,
+                    detail,
+                    session.id,
+                  );
+                  const run = session.workflowRunId
+                    ? workflowRunStore.getRun(session.workflowRunId)
+                    : null;
+                  if (session.parentId && run)
+                    control.current?.workflowEvent(
+                      session.parentId,
+                      {
+                        key,
+                        type: 'workflow-step',
+                        sessionId: session.id,
+                        summary: detail,
+                        detail: null,
+                        workflow: {
+                          runId: run.id,
+                          name: run.workflow.name,
+                          status: run.status,
+                          step: null,
+                          state: null,
+                        },
+                      },
+                      true,
+                    );
+                },
+                reportResourceWait: (key, title, detail) =>
+                  inbox.current?.resourceWait(key, title, detail),
                 topicNotes: groupId => groupStore.get(groupId)?.notes,
                 isKnownGroup: groupId => !!groupStore.get(groupId),
                 defaultDirectory: groupId =>
@@ -805,6 +912,15 @@ export const serveHost = ({
         service => Effect.promise(() => service.close()),
       );
       recipes.current = worktreeRecipes;
+      releaseChildResources = run => {
+        if (!run.parent || !run.sessionId || !run.finishedAt ||
+          !['passed', 'failed', 'rejected', 'stopped'].includes(run.status)) return;
+        const session = store.get(run.sessionId);
+        if (session?.workflowRunId !== run.id || !session.worktree || !worktreeRecipes.read(session.id)?.resources) return;
+        void worktreeRecipes.finishing(session.id, probes.controller.signal).catch(() =>
+          inbox.current?.resourceWait(run.id + ':cleanup', run.specTitle,
+            'Workspace cleanup could not finish. Inspect the session resources.', session.id));
+      };
       let orchestrator: WorkflowOrchestrator;
       const childRuns: { current?: ChildRuns } = {};
       const stopRun: { current?: (id: string) => void } = {};
@@ -813,6 +929,13 @@ export const serveHost = ({
         current?: (run: WorkflowRun) => Promise<void>;
       } = {};
       const sessionControl = new SessionControl({
+        topicNotes: id => groupStore.get(id)?.notes,
+        writeTopicNotes: (groupId, caller, expectedVersion, text) => {
+          housekeeping.updateGroup(
+            { groupId, notes: { expectedVersion, text } },
+            caller,
+          );
+        },
         store: controlStore,
         reviews: reviewStore,
         sessions,
@@ -970,6 +1093,86 @@ export const serveHost = ({
         service => Effect.sync(() => service.close()),
       );
       inbox.current = inboxRules;
+      if (workLaptopMode) {
+        for (const session of store.list()) {
+          if (
+            session.status !== 'interrupted' ||
+            session.interruption?.recovery !== 'owner' ||
+            session.interruption.reason !== 'host-restart'
+          )
+            continue;
+          sessionControl.captureTerminal(session, false);
+          inboxRules.childRecovery(session);
+        }
+      }
+      const finishLeases = (
+        owner: Pick<BranchLeaseOwner, 'kind' | 'id'>,
+        state: string | undefined,
+        sessionId?: string | null,
+      ) => {
+        if (
+          state &&
+          ![
+            'passed',
+            'completed',
+            'failed',
+            'rejected',
+            'stopped',
+            'interrupted',
+            'skipped',
+            'unavailable',
+          ].includes(state)
+        )
+          return;
+        database.exec('SAVEPOINT finish_branch_leases');
+        try {
+          const released = branchLeases.releaseOwner(owner);
+          if (state !== 'passed' && state !== 'completed')
+            for (const lease of released)
+              inboxRules.branchLeaseExpired(
+                sessionId ? (store.get(sessionId) ?? null) : null,
+                lease.token,
+                lease.branch,
+                lease.owner.label,
+              );
+          database.exec('RELEASE finish_branch_leases');
+        } catch (error) {
+          database.exec(
+            'ROLLBACK TO finish_branch_leases; RELEASE finish_branch_leases',
+          );
+          throw error;
+        }
+      };
+      observeBranchOwners = message => {
+        if (message.type === 'workflow-run-changed')
+          finishLeases(
+            { kind: 'workflow', id: message.run.id },
+            message.run.status,
+            message.run.sessionId,
+          );
+        if (message.type === 'scheduled-job-run-changed')
+          finishLeases(
+            { kind: 'automation', id: message.run.id },
+            message.run.status,
+            message.run.sessionId,
+          );
+        if (message.type === 'session-changed')
+          finishLeases(
+            { kind: 'session', id: message.session.id },
+            message.session.status,
+            message.session.id,
+          );
+      };
+      for (const { owner } of branchLeases.list()) {
+        if (owner.kind === 'workflow') {
+          const run = workflowRunStore.getRun(owner.id);
+          finishLeases(owner, run?.status, run?.sessionId);
+        } else if (owner.kind === 'automation') {
+          const run = scheduledJobStore.run(owner.id);
+          finishLeases(owner, run?.status, run?.sessionId);
+        } else if (owner.kind === 'session')
+          finishLeases(owner, store.get(owner.id)?.status, owner.id);
+      }
       const recipeRuns = new WorktreeRecipeStore(database);
       autonomy.current = installAutonomy({
         workLaptopMode,
@@ -1083,6 +1286,15 @@ export const serveHost = ({
             await close?.();
           }),
       );
+      const externalTasks = new ExternalTasks(
+        database,
+        join(directory, 'external-task-adapters'),
+        inboxRules,
+        id => {
+          const group = id ? sessions.snapshot(id)?.groupId : null;
+          return group ? (groupStore.get(group)?.notes?.text ?? '') : '';
+        },
+      );
       const externalInbox = new ExternalInbox(database, inboxRules, computerId);
       const externalMessages = new ExternalSessionIngress(
         database,
@@ -1115,6 +1327,8 @@ export const serveHost = ({
               },
               groupExists: group => externalMessages.groupExists(group),
               delivered: sessionId => externalWake.signal(sessionId),
+              failed: (episode, name, detail) =>
+                inboxRules.watcherFailed(episode, name, detail),
               wake: {
                 list: () => externalWake.list(),
                 set: input => setExternalWake(input),
@@ -1163,10 +1377,56 @@ export const serveHost = ({
         ),
         release => Effect.sync(() => release()),
       );
+      const signingPreflight = new SigningPreflight((execution, episode) =>
+        inboxRules.signingBlocked(execution, episode),
+      );
       const gated = (executor: StepExecutor) =>
         inboxRules.wrapStepExecutor(async execution => {
-          const hold = await diskSpaceHold(directory, execution.run.directory);
+          const deadline =
+            Date.parse(
+              execution.step.startedAt ?? execution.now().toISOString(),
+            ) + (parseDurationMs(execution.definition.timeout) ?? 0);
+          const hold = await waitForDiskSpace(
+            directory,
+            execution.run.directory,
+            deadline,
+            execution.signal,
+            detail =>
+              inboxRules.resourceWait(
+                execution.step.id,
+                execution.step.name,
+                detail,
+                execution.run.sessionId,
+              ),
+          );
           if (hold) return hostResult(execution, 'blocked', hold);
+          await signingPreflight.wait(execution);
+          execution.signal.throwIfAborted();
+          if (
+            execution.definition.type === 'command' ||
+            execution.definition.type === 'action'
+          ) {
+            try {
+              branchLeases.claimStep(
+                execution.run.directory,
+                execution.definition.body,
+                !!execution.definition.explicitLocalEffect,
+                {
+                  kind: 'workflow',
+                  id: execution.run.id,
+                  label: execution.run.specTitle,
+                },
+              );
+            } catch (error) {
+              return hostResult(
+                execution,
+                'blocked',
+                error instanceof Error
+                  ? error.message
+                  : 'Could not acquire the branch lease.',
+              );
+            }
+          }
           return executor(execution);
         });
       const mergedCleanups = new MergedWorktreeCleanups({
@@ -1297,6 +1557,10 @@ export const serveHost = ({
           childRuns.current = children;
           orchestrator = new WorkflowOrchestrator({
             children,
+            workLaptopMode,
+            modeRefusal: mode => (mode === 'auto' ? autoRefusal : null),
+            withSlot: (session, start) =>
+              sessionControl.withWorkflowSlot(session, start),
             runs: workflowRunStore,
             inbox: inboxStore,
             policy: () => sessionControl.policy(),
@@ -1323,8 +1587,17 @@ export const serveHost = ({
             emit,
             signal: probes.controller.signal,
           });
-          const childExecutor = createChildExecutor(children, provider =>
-            usage.read({ provider }),
+          const childExecutor = createChildExecutor(
+            children,
+            provider => usage.read({ provider }),
+            (execution, item, detail) =>
+              inboxRules.resourceWait(
+                execution.step.id + ':browser:' + item,
+                execution.step.name,
+                detail,
+                execution.run.sessionId,
+              ),
+            workLaptopMode,
           );
           const agentTaskExecutor: StepExecutor = execution =>
             createAgentTaskExecutor({
@@ -1393,7 +1666,7 @@ export const serveHost = ({
             ruleMetrics,
             review: id => reviewStore.latest(id),
             autoDecide: async (execution, run, step) => {
-              if (workLaptopMode || !step.reviewId || !step.reviewVersion)
+              if (workLaptopMode || run.launch || !step.reviewId || !step.reviewVersion)
                 return;
               const review = reviewStore.get(step.reviewId);
               if (!review) return;
@@ -1487,6 +1760,10 @@ export const serveHost = ({
                 { origin: { kind: 'workflow', runId: run.id } },
               ).id,
             stepExecutors: {
+              'external-task': execution =>
+                externalTasks.started(execution.step.id)
+                  ? externalTasks.execute(execution)
+                  : gated(e => externalTasks.execute(e))(execution),
               command: gated(commandExecutor),
               probe: gated(probeExecutor),
               action: gated(actionExecutor),
@@ -1610,6 +1887,8 @@ export const serveHost = ({
               dataDirectory: directory,
               emit,
               beforeCreate: async (input, id, title, signal) => {
+                if (input.mode === 'auto' && autoRefusal)
+                  throw new SessionError('invalid-request', autoRefusal);
                 if (input.mode === 'full-access') {
                   if (!claudeAutonomy.epoch())
                     throw new SessionError(
@@ -1707,7 +1986,24 @@ export const serveHost = ({
             ),
             profileAutomations,
             {
-              diskSpaceHold: workspace => diskSpaceHold(directory, workspace),
+              resourceHold: async (job, workspace, signal) => {
+                const disk = await diskSpaceHold(directory, workspace);
+                if (disk || !job.browser) return disk;
+                return sessions.browserUnavailable(
+                  {
+                    provider:
+                      job.workflow || job.provider === 'claude'
+                        ? 'Claude Code'
+                        : 'Codex',
+                    directory: workspace || defaultFolder.get() || directory,
+                    profileId: null,
+                  },
+                  { unattended: !!job.workflow },
+                  signal,
+                );
+              },
+              reportResourceWait: (key, title, detail) =>
+                inboxRules.resourceWait(key, title, detail),
               epoch: () => claudeAutonomy.epoch(),
               approveDefinition: async (job, runId, hash, approve) => {
                 const service = autonomy.current?.service;
@@ -1721,6 +2017,7 @@ export const serveHost = ({
                 );
               },
               modeRefusal: ({ provider, mode, permissions }) => {
+                if (mode === 'auto' && autoRefusal) return autoRefusal;
                 if (
                   workLaptopMode &&
                   (permissions.forcePush || mode === 'full-access')
@@ -2902,7 +3199,12 @@ export const serveHost = ({
                   ? {
                       type: 'claude-status',
                       id: request.id,
-                      status: claudeStatusSchema.parse(status),
+                      status: claudeStatusSchema.parse({
+                        ...status,
+                        ...(autoRefusal
+                          ? { modeRefusals: { auto: autoRefusal } }
+                          : {}),
+                      }),
                     }
                   : {
                       type: 'codex-status',
@@ -2969,7 +3271,16 @@ export const serveHost = ({
               return send({
                 type: 'provider-usage',
                 id: request.id,
-                usage: withProfileUsageWarning(database, usage, profileId),
+                usage: {
+                  ...withProfileUsageWarning(database, usage, profileId),
+                  ...(request.input.includeHostDisk
+                    ? {
+                        hostDiskFreeMiB: await availableDiskMiB(
+                          directory,
+                        ).catch(() => null),
+                      }
+                    : {}),
+                },
               });
             })
             .catch(error =>
@@ -3397,6 +3708,7 @@ export const serveHost = ({
         }
 
         if (
+          request.method === 'branch-leases' ||
           request.method === 'list-inbox-rules' ||
           request.method === 'validate-inbox-rule' ||
           request.method === 'save-inbox-rule' ||
@@ -3407,6 +3719,7 @@ export const serveHost = ({
           request.method === 'decide-inbox-item' ||
           request.method === 'read-inbox-settings' ||
           request.method === 'save-inbox-settings' ||
+          request.method === 'stop-workflow-run' ||
           request.method === 'list-external-inbox-devices' ||
           request.method === 'enroll-external-inbox-device' ||
           request.method === 'revoke-external-inbox-device' ||
@@ -3416,6 +3729,48 @@ export const serveHost = ({
           const signal = probes.controller.signal;
           const operation = async (): Promise<HostReply> => {
             switch (request.method) {
+              case 'branch-leases': {
+                const input = request.input;
+                if (input.action !== 'list' && loopback.internal(id))
+                  throw new BranchLeaseError(
+                    'human-only: Manage branch leases in Settings on the trusted desktop.',
+                  );
+                const owner = {
+                  kind: 'manual' as const,
+                  id: 'manual',
+                  label: 'Manual',
+                };
+                if (input.action === 'acquire') {
+                  const session = input.sessionId
+                    ? sessions.snapshot(input.sessionId)
+                    : undefined;
+                  if (
+                    input.sessionId &&
+                    (!session ||
+                      session.directory !== input.directory ||
+                      session.archivedAt)
+                  )
+                    throw new BranchLeaseError(
+                      'Choose an active session in this repository.',
+                    );
+                  branchLeases.acquire(
+                    targetForBranch(
+                      input.directory,
+                      input.branch,
+                      input.remote,
+                    ),
+                    session ? leaseOwnerForSession(session) : owner,
+                  );
+                } else if (input.action === 'takeover')
+                  branchLeases.takeOver(input, input.token, owner);
+                else if (input.action === 'release')
+                  branchLeases.release(input, input.token);
+                return {
+                  type: 'branch-leases',
+                  id,
+                  leases: branchLeases.list(),
+                };
+              }
               case 'list-inbox-rules':
                 return {
                   type: 'inbox-rules',
@@ -3463,6 +3818,17 @@ export const serveHost = ({
               case 'list-inbox-items':
                 return { type: 'inbox-items', id, items: inboxRules.items() };
               case 'decide-inbox-item': {
+                if (externalTasks.owns(request.input.itemId)) {
+                  await externalTasks.answer(
+                    request.input.itemId,
+                    request.input.option ?? '',
+                    request.input.note ?? '',
+                    request.input.decision === 'answer' &&
+                      request.input.via === 'desktop' &&
+                      !loopback.internal(request.id),
+                    signal,
+                  );
+                }
                 const item = await inboxRules.decide(request.input);
                 if (item.binding === 'external' && item.answer)
                   externalMessages.decideInbox(item.id, item.answer);
@@ -3491,6 +3857,17 @@ export const serveHost = ({
                   type: 'inbox-settings',
                   id,
                   settings: inboxRules.saveSettings(request.input),
+                };
+              case 'stop-workflow-run':
+                await externalTasks.cancelRun(
+                  request.input.runId,
+                  !loopback.internal(request.id),
+                  signal,
+                );
+                return {
+                  type: 'workflow-run',
+                  id,
+                  run: workflows.stop(request.input.runId),
                 };
               case 'list-external-inbox-devices':
                 return {
@@ -4063,7 +4440,7 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'decide-workflow-gate') {
-          if (workLaptopMode && loopback.internal(request.id)) {
+          if (loopback.internal(request.id) && (workLaptopMode || workflowRunStore.getRun(request.input.runId)?.launch)) {
             yield* Effect.tryPromise(() =>
               send({
                 type: 'error',
@@ -6003,12 +6380,6 @@ export const serveHost = ({
                 type: 'workflow-run',
                 id: request.id,
                 run: gates.resolve(request.input),
-              };
-            if (request.method === 'stop-workflow-run')
-              return {
-                type: 'workflow-run',
-                id: request.id,
-                run: workflows.stop(request.input.runId),
               };
             const row = database
               .prepare('SELECT value FROM metadata WHERE key = ?')

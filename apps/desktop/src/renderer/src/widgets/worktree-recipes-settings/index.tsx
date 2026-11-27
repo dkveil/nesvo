@@ -1,3 +1,4 @@
+import { BranchLeaseSettings } from './branch-leases';
 import { useEffect, useState } from 'react';
 import type { Computer, DesktopApi, WorktreeRecipe } from '@nesvo/contracts';
 import { FlaskConical, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -20,7 +21,7 @@ import { RecipeTrialDialog } from './recipe-trial-dialog';
 
 type WorktreeRecipesSettingsProps = {
   computer: Computer | undefined;
-  api: WorktreeRecipeApi & Pick<DesktopApi, 'chooseDirectory'>;
+  api: WorktreeRecipeApi & Pick<DesktopApi, 'chooseDirectory' | 'branchLeases'>;
 };
 
 type Editing = { recipe: WorktreeRecipe | null } | null;
@@ -140,6 +141,9 @@ export function WorktreeRecipesSettings({
           ))
         )}
       </SettingsSection>
+      {computer?.capabilities.includes('branch-leases') && (
+        <BranchLeaseSettings api={api} />
+      )}
       {editing && (
         <RecipeEditorDialog
           api={api}

@@ -1,4 +1,6 @@
 import {
+  branchLeaseInputSchema,
+  branchLeaseSchema,
   desktopUpdateStatusSchema,
   retentionDaysSchema,
   transcriptRetentionSchema,
@@ -1803,6 +1805,16 @@ const api: DesktopApi = {
         route(hostId),
       ),
     ),
+  branchLeases: async (input, hostId) =>
+    branchLeaseSchema
+      .array()
+      .parse(
+        await ipcRenderer.invoke(
+          'nesvo:branch-leases',
+          branchLeaseInputSchema.parse(input),
+          route(hostId),
+        ),
+      ),
   readInboxSettings: async hostId =>
     inboxSettingsSchema.parse(
       await ipcRenderer.invoke('nesvo:read-inbox-settings', route(hostId)),

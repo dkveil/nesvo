@@ -319,7 +319,7 @@ export function StepInspectorForm({
         </Field>
         <Field
           id={fieldId('retries')}
-          label="Retries"
+          label={isChildWorkflowStep(step.type) ? 'Failure retries' : 'Retries'}
           layout="inline"
           className={inlineFieldClass}
           tip={
@@ -389,7 +389,60 @@ export function StepInspectorForm({
             onChange={on_fail => update({ on_fail })}
           />
         </Field>
-        {canRetry && step.retries > 0 && (
+        {isChildWorkflowStep(step.type) && (
+          <>
+            <Field
+              id={fieldId('retry_on')}
+              label="Custom recovery"
+              layout="switch"
+              messages={notesOf('retry_on')}
+            >
+              <Switch
+                id={fieldId('retry_on')}
+                checked={step.retry_on !== undefined}
+                onCheckedChange={enabled =>
+                  update({
+                    retry_on: enabled
+                      ? [
+                          'lost',
+                          'limit',
+                          ...(step.retries ? ['failed' as const] : []),
+                        ]
+                      : undefined,
+                  })
+                }
+              />
+            </Field>
+            {step.retry_on &&
+              (['lost', 'limit', 'failed'] as const).map(reason => (
+                <Field
+                  key={reason}
+                  id={fieldId('retry_on') + '-' + reason}
+                  label={
+                    {
+                      lost: 'Resume after process loss',
+                      limit: 'Wait for quota reset',
+                      failed: 'Retry reported failures',
+                    }[reason]
+                  }
+                  layout="switch"
+                >
+                  <Switch
+                    id={fieldId('retry_on') + '-' + reason}
+                    checked={step.retry_on?.includes(reason)}
+                    onCheckedChange={enabled =>
+                      update({
+                        retry_on: enabled
+                          ? [...(step.retry_on ?? []), reason]
+                          : step.retry_on?.filter(item => item !== reason),
+                      })
+                    }
+                  />
+                </Field>
+              ))}
+          </>
+        )}
+        {canRetry && (step.retries > 0 || isChildWorkflowStep(step.type)) && (
           <>
             <Field
               id={fieldId('retry_backoff')}
@@ -410,19 +463,21 @@ export function StepInspectorForm({
                 }
               />
             </Field>
-            <Field
-              id={fieldId('idempotent')}
-              label="Safe to repeat"
-              layout="switch"
-              tip="Enable only if repeating the step cannot duplicate its effects."
-              messages={notesOf('idempotent')}
-            >
-              <Switch
+            {!isChildWorkflowStep(step.type) && (
+              <Field
                 id={fieldId('idempotent')}
-                checked={step.idempotent ?? false}
-                onCheckedChange={idempotent => update({ idempotent })}
-              />
-            </Field>
+                label="Safe to repeat"
+                layout="switch"
+                tip="Enable only if repeating the step cannot duplicate its effects."
+                messages={notesOf('idempotent')}
+              >
+                <Switch
+                  id={fieldId('idempotent')}
+                  checked={step.idempotent ?? false}
+                  onCheckedChange={idempotent => update({ idempotent })}
+                />
+              </Field>
+            )}
           </>
         )}
         <Field
@@ -752,6 +807,51 @@ export function StepInspectorForm({
                     max_iterations: event.target.value
                       ? Number(event.target.value)
                       : undefined,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )}
+        {step.type === 'external-task' && (
+          <>
+            <Field
+              id={fieldId('adapter')}
+              label="Approved adapter"
+              messages={notesOf('external_task')}
+            >
+              <Input
+                id={fieldId('adapter')}
+                size="sm"
+                value={step.external_task?.adapter ?? ''}
+                onChange={event =>
+                  update({
+                    external_task: {
+                      inputs: {},
+                      ...step.external_task,
+                      adapter: event.target.value,
+                    },
+                  })
+                }
+              />
+            </Field>
+            <Field
+              id={fieldId('branch')}
+              label="Destination branch"
+              tip="Required for adapters that push."
+            >
+              <Input
+                id={fieldId('branch')}
+                size="sm"
+                value={step.external_task?.branch ?? ''}
+                onChange={event =>
+                  update({
+                    external_task: {
+                      adapter: '',
+                      inputs: {},
+                      ...step.external_task,
+                      branch: event.target.value || undefined,
+                    },
                   })
                 }
               />

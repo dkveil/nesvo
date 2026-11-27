@@ -16,10 +16,18 @@ const toGroup = (row: Record<string, SQLOutputValue>): SessionGroup =>
     order: Number(row.sortOrder),
     defaults: JSON.parse(String(row.defaults)),
     ...(row.notesVersion
-      ? { notes: { version: row.notesVersion, text: row.notesText,
-          ...(row.editor_session_id ? { editorSessionId: row.editor_session_id } : {}),
-          ...(row.author_session_id ? { authorSessionId: row.author_session_id } : {}),
-        } }
+      ? {
+          notes: {
+            version: row.notesVersion,
+            text: row.notesText,
+            ...(row.editor_session_id
+              ? { editorSessionId: row.editor_session_id }
+              : {}),
+            ...(row.author_session_id
+              ? { authorSessionId: row.author_session_id }
+              : {}),
+          },
+        }
       : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -43,13 +51,19 @@ export class SessionGroupStore {
     return this.list().groups.find(group => group.id === id);
   }
 
-  saveNotes(id: string, expected: number, text: string, editor: string | null, author: string | null): boolean {
+  saveNotes(
+    id: string,
+    expected: number,
+    text: string,
+    editor: string | null,
+    author: string | null,
+  ): boolean {
     return (
       this.database
         .prepare(
           'INSERT INTO session_group_notes (group_id, version, text, editor_session_id, author_session_id) SELECT ?, ?, ?, ?, ? WHERE COALESCE((SELECT MAX(version) FROM session_group_notes WHERE group_id = ?), 0) = ?',
         )
-          .run(id, expected + 1, text, editor, author, id, expected).changes === 1
+        .run(id, expected + 1, text, editor, author, id, expected).changes === 1
     );
   }
 

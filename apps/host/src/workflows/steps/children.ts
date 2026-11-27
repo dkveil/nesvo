@@ -12,7 +12,7 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 import { loadChildItems, renderChildTemplate } from '../child-items';
 import { childStartWait } from '../child-resources';
-import { childReport, type ChildRuns } from '../child-runs';
+import { ChildBrowserUnavailable, ChildSlotUnavailable, childReport, type ChildRuns } from '../child-runs';
 import { filterResultText } from '../evidence';
 import type { StepExecution, StepExecutor } from '../runner';
 import { hostResult } from './host-result';
@@ -37,6 +37,7 @@ function prepare(
   session: WorkflowChildSession,
   source: WorkflowItem,
   index: number,
+  workLaptopMode: boolean,
 ): Work {
   const work: Work = {
     source,
@@ -57,6 +58,10 @@ function prepare(
         : renderChildTemplate(value, execution, source, index, limit);
     if (session.mode.includes('{{') && !session.max_mode && !execution.run.workflow.child_limits?.modes?.length)
       throw new Error('A templated child mode needs a declared session.max_mode or child_limits.modes.');
+    if (workLaptopMode && session.model.includes('{{') && !execution.run.workflow.child_limits?.models?.length)
+      throw new Error('A templated child model on a work laptop needs child_limits.models.');
+    if (workLaptopMode && session.repository?.includes('{{') && !execution.run.workflow.child_limits?.repositories?.length)
+      throw new Error('A templated child repository on a work laptop needs child_limits.repositories.');
     const rendered = {
       ...session,
       provider: expand(session.provider, 200),
@@ -167,6 +172,8 @@ export function createChildExecutor(
   readUsage: (
     provider: ResolvedWorkflowChildSession['provider'],
   ) => Promise<ProviderUsage>,
+  reportBrowserWait?: (execution: StepExecution, item: number, detail: string) => void,
+  workLaptopMode = false,
 ): StepExecutor {
   return async input => {
     const { definition, step } = input;
@@ -250,7 +257,7 @@ export function createChildExecutor(
           : [''];
         work.push(
           ...items.map((item, index) =>
-            prepare(execution, session, item, index),
+            prepare(execution, session, item, index, workLaptopMode),
           ),
         );
         save();
@@ -320,8 +327,6 @@ export function createChildExecutor(
               entry.item = { ...entry.item, reason: wait };
             save();
           } else {
-            next.item = { ...next.item, state: 'starting', reason: null };
-            save();
             try {
               const { run: child, warning } = await children.start(
                 execution,
@@ -332,6 +337,10 @@ export function createChildExecutor(
                   prompt: next.prompt,
                   directoryTemplated: next.directoryTemplated ?? false,
                 },
+                () => {
+                  next.item = { ...next.item, state: 'starting', reason: null };
+                  save();
+                },
               );
               next.item = { ...next.item, reason: warning };
               if (child.sessionId && definition.type === 'session')
@@ -340,6 +349,14 @@ export function createChildExecutor(
               save();
             } catch (error) {
               if (execution.signal.aborted) throw error;
+              if (error instanceof ChildBrowserUnavailable || error instanceof ChildSlotUnavailable) {
+                if (next.item.reason !== error.message)
+                  reportBrowserWait?.(execution, next.item.index, error.message);
+                next.item = { ...next.item, state: 'waiting', reason: error.message };
+                save();
+                await delay(1000, undefined, { signal: execution.signal });
+                continue;
+              }
               finished(
                 next,
                 childReport(

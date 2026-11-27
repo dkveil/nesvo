@@ -25,6 +25,9 @@ const operation = <
 ) => z.strictObject({ ...shape, kind: z.literal(kind) });
 
 export const runtimeOperationSchemas = {
+  'branch-lease-list': operation('branch-lease-list', {
+    input: z.strictObject({}),
+  }),
   'workflow-list': operation('workflow-list', {
     input: listWorkflowRunsSchema,
   }),
@@ -84,6 +87,7 @@ export const runtimeOperationSchemas = {
 };
 
 export const runtimeCommandSchema = z.discriminatedUnion('kind', [
+  runtimeOperationSchemas['branch-lease-list'],
   runtimeOperationSchemas['workflow-list'],
   runtimeOperationSchemas['workflow-get'],
   runtimeOperationSchemas['workflow-start'],

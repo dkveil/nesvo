@@ -281,6 +281,19 @@ export const sessionStateSchema = z.enum([
 ]);
 export const sessionInterruptionSchema = z.strictObject({
   recovery: z.enum(['coordinator', 'owner']).optional(),
+  workspace: z
+    .strictObject({
+      identity: z.string().length(64),
+      head: z
+        .string()
+        .regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/)
+        .nullable(),
+      upstream: z
+        .string()
+        .regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/)
+        .nullable(),
+    })
+    .optional(),
   runId: z.uuid(),
   reason: z.enum(['host-shutdown', 'host-restart', 'provider-disconnected']),
   at: z.iso.datetime(),
@@ -788,6 +801,9 @@ export const claudeStatusSchema = z.strictObject({
       'This computer runs an older Nesvo host that does not report reasoning effort support. Update the host to choose an effort.',
   }),
   modes: z.array(sessionModeSchema).default([]),
+  modeRefusals: z
+    .partialRecord(sessionModeSchema, z.string().min(1).max(500))
+    .optional(),
   images: imageInputSupportSchema.default({
     status: 'unsupported',
     reason:

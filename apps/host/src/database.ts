@@ -1,4 +1,5 @@
 import { installExternalWakeTable } from './external-session-wake';
+import { installBranchLeases } from './workspace/branch-leases';
 import { installInboxTables } from './inbox-rules/store';
 import { hostDiagnostic } from './log-redaction';
 import { randomUUID } from 'node:crypto';
@@ -20,7 +21,7 @@ import { installConfigurationTables } from './workflows/assistant-change-store';
 import { installSetupProfile } from './setup-profile-service';
 import { installConfigurationDecisionTables } from './configuration-decision-store';
 
-const DATABASE_VERSION = 46;
+const DATABASE_VERSION = 47;
 class NewerDatabaseError extends Error {}
 class DatabaseIntegrityError extends Error {}
 const BACKUP_LIMIT = 3;
@@ -403,6 +404,11 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
       database.exec(
         'CREATE TABLE IF NOT EXISTS session_group_notes (group_id TEXT NOT NULL REFERENCES session_groups(id) ON DELETE CASCADE, version INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(group_id, version))',
       );
+      for (const column of ['editor_session_id', 'author_session_id'])
+        if (!columnNames(database, 'session_group_notes').has(column))
+          database.exec(
+            'ALTER TABLE session_group_notes ADD COLUMN ' + column + ' TEXT',
+          );
       database.exec(
         'CREATE INDEX IF NOT EXISTS session_groups_parent ON session_groups (parent_id, sort_order)',
       );
@@ -423,6 +429,7 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
       if (version < 28) migrateTranscriptCosts(database);
       installTranscriptIndex(database);
       installInboxTables(database);
+      installBranchLeases(database);
       if (version < 34)
         database.exec(`UPDATE reviews AS review
           SET document = json_set(document, '$.status', 'done', '$.revision', coalesce(json_extract(document, '$.revision'), 1) + 1)
@@ -557,6 +564,8 @@ export const openDatabaseSync = (directory: string): DatabaseSync => {
           restarts INTEGER NOT NULL DEFAULT 0,
           runner TEXT
         );
+        CREATE TABLE IF NOT EXISTS session_watcher_lines (watcher_id TEXT NOT NULL REFERENCES session_message_watchers(id) ON DELETE CASCADE, revision TEXT NOT NULL, line_hash TEXT NOT NULL, event_key TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(watcher_id, revision, line_hash));
+        CREATE INDEX IF NOT EXISTS session_watcher_lines_expiry ON session_watcher_lines(expires);
         CREATE TABLE IF NOT EXISTS session_message_watcher_actions (
           id TEXT PRIMARY KEY,
           payload TEXT NOT NULL,

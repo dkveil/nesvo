@@ -65,6 +65,9 @@ type Draft = {
   directory: string;
   target: string;
   kinds: 'notify' | 'both';
+  format: 'json' | 'text';
+  onSuccess: 'once' | 'restart';
+  maxFailures: string;
 };
 
 const emptyDraft = (directory = ''): Draft => ({
@@ -75,6 +78,9 @@ const emptyDraft = (directory = ''): Draft => ({
   directory,
   target: '',
   kinds: 'notify',
+  format: 'json',
+  onSuccess: 'restart',
+  maxFailures: '8',
 });
 
 const sentence = (value: string) =>
@@ -179,6 +185,12 @@ export function SessionWatcherSettings({
       : (groups.find(item => item.id === group.id)?.name ?? 'a group');
   };
   const targetLabel = (definition: SessionMessageWatcherDefinition) => {
+    if (
+      definition.destination === 'inbox' &&
+      !definition.allowedSessionIds.length &&
+      !definition.titleGroup
+    )
+      return 'Inbox';
     const group = groupName(definition);
     if (group) return `sessions in ${group}`;
     const first = sessions.find(
@@ -220,7 +232,10 @@ export function SessionWatcherSettings({
           .filter(Boolean),
         timeoutMs: 300_000,
       },
-      destination: 'session',
+      destination: kind === 'inbox' ? 'inbox' : 'session',
+      format: value.format,
+      onSuccess: value.onSuccess,
+      maxFailures: Number(value.maxFailures),
       ...(session ? { defaultSessionId: session } : {}),
       allowedSessionIds: session ? [session] : [],
       ...(group ? { titleGroup: { kind: 'id', id: group } } : {}),
@@ -474,6 +489,19 @@ export function SessionWatcherSettings({
                   label: 'Starts',
                   value: 'When you start it',
                 },
+                {
+                  key: 'on-success',
+                  label: 'On success',
+                  value:
+                    review.definition.onSuccess === 'once'
+                      ? 'Finish'
+                      : 'Restart',
+                },
+                {
+                  key: 'failure-limit',
+                  label: 'Failures before Inbox',
+                  value: String(review.definition.maxFailures ?? 8),
+                },
               ]}
             />
           ) : (
@@ -547,6 +575,7 @@ export function SessionWatcherSettings({
                       <SelectValue placeholder="Choose" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="inbox">Inbox</SelectItem>
                       {groups.map(group => (
                         <SelectItem key={group.id} value={`group:${group.id}`}>
                           Sessions in {group.name}
@@ -566,6 +595,7 @@ export function SessionWatcherSettings({
                 <Field id={field('kinds')} label="Events may">
                   <Select
                     value={draft.kinds}
+                    disabled={draft.format === 'text'}
                     onValueChange={kinds =>
                       setDraft({ ...draft, kinds: kinds as Draft['kinds'] })
                     }
@@ -580,6 +610,59 @@ export function SessionWatcherSettings({
                       </SelectItem>
                     </SelectContent>
                   </Select>
+                </Field>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field id={field('format')} label="Command output">
+                  <Select
+                    value={draft.format}
+                    onValueChange={value =>
+                      setDraft({
+                        ...draft,
+                        format: value as Draft['format'],
+                        kinds: value === 'text' ? 'notify' : draft.kinds,
+                      })
+                    }
+                  >
+                    <SelectTrigger id={field('format')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="json">JSON events</SelectItem>
+                      <SelectItem value="text">Text lines</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field id={field('onSuccess')} label="On success">
+                  <Select
+                    value={draft.onSuccess}
+                    onValueChange={value =>
+                      setDraft({
+                        ...draft,
+                        onSuccess: value as Draft['onSuccess'],
+                      })
+                    }
+                  >
+                    <SelectTrigger id={field('onSuccess')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="restart">Restart</SelectItem>
+                      <SelectItem value="once">Finish</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field id={field('maxFailures')} label="Failures before Inbox">
+                  <Input
+                    id={field('maxFailures')}
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={draft.maxFailures}
+                    onChange={event =>
+                      setDraft({ ...draft, maxFailures: event.target.value })
+                    }
+                  />
                 </Field>
               </div>
             </div>

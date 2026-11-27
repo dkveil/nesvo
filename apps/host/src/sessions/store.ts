@@ -575,7 +575,7 @@ export class SessionStore {
     };
   }
 
-  recover(writeRelated?: () => void): void {
+  recover(writeRelated?: () => void, reportInterrupted = false): void {
     const sessions = this.list();
     const byId = new Map(sessions.map(session => [session.id, session]));
     const updates = new Map<string, Session>();
@@ -589,6 +589,8 @@ export class SessionStore {
             session.interruption?.runId === session.runId
               ? session.interruption
               : { runId: session.runId, reason: 'host-restart', at };
+        if (reportInterrupted && session.interruption)
+          session.interruption.recovery = 'owner';
         session.error =
           'The previous run ended before its outcome was confirmed. Inspect the workspace before continuing; no task was replayed.';
         session.activity = null;
@@ -599,6 +601,9 @@ export class SessionStore {
             message.interruption = {
               runId: message.runId,
               reason: session.interruption?.reason ?? 'host-restart',
+              ...(session.interruption?.recovery
+                ? { recovery: session.interruption.recovery }
+                : {}),
               at,
             };
           }

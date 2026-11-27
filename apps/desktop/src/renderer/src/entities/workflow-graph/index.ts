@@ -109,6 +109,7 @@ export const stepTypeLabels: Record<StepType, string> = {
   agent: 'Agent',
   human: 'Human',
   action: 'Action',
+  'external-task': 'External task',
   'wait-ci': 'Wait for PR checks',
   until: 'Loop until',
   probe: 'Diff probe',
@@ -123,6 +124,7 @@ export const stepTypeOrder: StepType[] = [
   'human',
   'action',
   'wait-ci',
+  'external-task',
   'until',
   'probe',
   'session',
@@ -239,6 +241,7 @@ export const stepDefinitionOf = (
   timeout: step.timeout,
   retries: step.retries,
   retry_backoff: step.retry_backoff,
+  retry_on: step.retry_on,
   idempotent: step.idempotent,
   pr: step.pr,
   poll_interval: step.poll_interval,
@@ -252,6 +255,7 @@ export const stepDefinitionOf = (
   probe: step.probe,
   intent: step.intent,
   preferred: step.preferred,
+  external_task: step.external_task,
   session: step.session,
   items: step.items,
   policy: step.policy,
@@ -604,6 +608,7 @@ export const stepFileText = (step: StepDefinition): string => {
   lines.push(`timeout: ${step.timeout}`);
   if (step.retries) lines.push(`retries: ${step.retries}`);
   if (step.retry_backoff) lines.push(`retry_backoff: ${step.retry_backoff}`);
+  if (step.retry_on) lines.push('retry_on: ' + JSON.stringify(step.retry_on));
   if (step.idempotent) lines.push('idempotent: true');
   if (step.pr) lines.push(`pr: ${yamlText(step.pr)}`);
   if (step.poll_interval) lines.push(`poll_interval: ${step.poll_interval}`);
@@ -634,6 +639,8 @@ export const stepFileText = (step: StepDefinition): string => {
   if (step.effect === 'external' || step.explicitLocalEffect)
     lines.push(`effect: ${step.effect}`);
   if (step.needs.length) lines.push(`needs: [${step.needs.join(', ')}]`);
+  if (step.external_task)
+    lines.push('external_task: ' + JSON.stringify(step.external_task));
   if (step.session) lines.push(`session: ${JSON.stringify(step.session)}`);
   if (step.items) lines.push(`items: ${JSON.stringify(step.items)}`);
   if (step.policy) lines.push(`policy: ${JSON.stringify(step.policy)}`);

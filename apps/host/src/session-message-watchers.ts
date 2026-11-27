@@ -67,6 +67,7 @@ type Live = {
   stopped?: string;
   pending: Set<Promise<void>>;
   failures: number;
+  startId: string;
   waiting?: boolean;
 };
 type Verified = Awaited<ReturnType<SessionMessageWatchers['inspect']>>;
@@ -77,6 +78,7 @@ export type SessionMessageWatcherPorts = {
     group: NonNullable<SessionMessageWatcherDefinition['titleGroup']>,
   ) => boolean;
   delivered?: (sessionId: string) => void;
+  failed?: (startId: string, name: string, detail: string) => void;
   wake?: {
     list: () => Watchers['wake'];
     set: (
@@ -458,6 +460,9 @@ export class SessionMessageWatchers {
         eventsPerMinute:
           definition.eventsPerMinute ?? limits.defaultEventsPerMinute,
         startWithApp: definition.startWithApp === true,
+        format: definition.format ?? 'json',
+        onSuccess: definition.onSuccess ?? 'restart',
+        maxFailures: definition.maxFailures ?? limits.restartAttempts,
       },
       null,
       2,
@@ -584,6 +589,12 @@ export class SessionMessageWatchers {
       return refuse(
         'Use absolute paths for the watcher directory and artifacts.',
       );
+    if (
+      definition.format === 'text' &&
+      (definition.command.argv.some(arg => arg.includes('<cursor>')) ||
+        !definition.kinds.includes('notify'))
+    )
+      return refuse('Plain text sources send notifications without a cursor.');
     if (definition.allowedSessionIds.some(id => !this.ports.activeSession(id)))
       return refuse('Select active sessions on this computer.');
     if (
@@ -864,6 +875,7 @@ export class SessionMessageWatchers {
       ends: Infinity,
       pending: new Set(),
       failures: 0,
+      startId: actionId,
     };
     this.transaction(() => {
       this.database
@@ -884,6 +896,33 @@ export class SessionMessageWatchers {
     };
   }
 
+  private lineKey(row: Stored, line: string) {
+    const now = Date.now();
+    this.database
+      .prepare('DELETE FROM session_watcher_lines WHERE expires<=?')
+      .run(now);
+    const fingerprint = this.sign(line);
+    const seen = this.database
+      .prepare(
+        'SELECT event_key FROM session_watcher_lines WHERE watcher_id=? AND revision=? AND line_hash=?',
+      )
+      .get(row.id, row.revision, fingerprint);
+    if (seen) return String(seen.event_key);
+    const room = this.database
+      .prepare(
+        'SELECT count(*) AS n FROM session_watcher_lines WHERE watcher_id=?',
+      )
+      .get(row.id);
+    if (Number(room?.n) >= 2048) return null;
+    const key = randomUUID();
+    this.database
+      .prepare(
+        'INSERT INTO session_watcher_lines(watcher_id,revision,line_hash,event_key,expires) VALUES(?,?,?,?,?)',
+      )
+      .run(row.id, row.revision, fingerprint, key, now + 10 * 60_000);
+    return key;
+  }
+
   private run(
     row: Stored,
     definition: SessionMessageWatcherDefinition,
@@ -899,7 +938,7 @@ export class SessionMessageWatchers {
     let partial = '';
     let skipping = false;
     let bytes = 0;
-    const started = Date.now();
+    const failureLimit = definition.maxFailures ?? limits.restartAttempts;
     const count = (
       column: 'invalid_lines' | 'delivered',
       issue?: string,
@@ -934,7 +973,10 @@ export class SessionMessageWatchers {
         );
       let raw: unknown;
       try {
-        raw = JSON.parse(line);
+        raw =
+          definition.format === 'text'
+            ? { kind: 'notify', text: line }
+            : JSON.parse(line);
       } catch {
         return count(
           'invalid_lines',
@@ -956,12 +998,25 @@ export class SessionMessageWatchers {
           'invalid_lines',
           `This watcher does not allow ${value.data.kind} events.`,
         );
+      if (cursorEnabled && !value.data.eventId)
+        return count(
+          'invalid_lines',
+          'A cursor-enabled watcher requires eventId on every line.',
+          position,
+        );
+      const eventKey = value.data.eventId ?? this.lineKey(row, line);
+      if (!eventKey)
+        return count(
+          'invalid_lines',
+          'The watcher exceeded its ten-minute deduplication window capacity.',
+          position,
+        );
       const { target, reason } = this.target(definition, value.data);
       const received = this.ingress
         .watcher(
           { kind: 'watcher', id: row.id, label: definition.name },
           {
-            idempotencyKey: value.data.eventId,
+            idempotencyKey: eventKey,
             kind: value.data.kind,
             source: definition.source,
             text: value.data.text,
@@ -997,7 +1052,7 @@ export class SessionMessageWatchers {
                 .prepare(
                   'UPDATE session_message_watchers SET event_cursor = ? WHERE id = ? AND revision = ?',
                 )
-                .run(value.data.eventId, row.id, row.revision);
+                .run(eventKey, row.id, row.revision);
             }
           })
           .catch(() => {
@@ -1072,14 +1127,15 @@ export class SessionMessageWatchers {
           !this.closing &&
           (outputLimit() || !live.controller.signal.aborted)
         ) {
-          const stable =
-            outputLimit() ||
-            result.timedOut ||
-            result.code === 0 ||
-            Date.now() - started >= limits.stableRunMs;
-          live.failures = stable ? 0 : live.failures + 1;
+          const completed =
+            result.code === 0 && !result.timedOut && !outputLimit();
+          if (completed && definition.onSuccess === 'once') {
+            this.finish(row, live, 0, 'Watcher finished.', true);
+            return;
+          }
+          live.failures = completed || outputLimit() ? 0 : live.failures + 1;
           if (
-            live.failures < limits.restartAttempts &&
+            live.failures < failureLimit &&
             this.row(row.id)?.revision === row.revision
           ) {
             this.restart(row, definition, live, result.code);
@@ -1088,9 +1144,11 @@ export class SessionMessageWatchers {
         }
         const reason =
           live.stopped ??
-          (live.failures >= limits.restartAttempts
-            ? `The watcher failed ${limits.restartAttempts} times in a row. Start it again after checking the command.`
+          (live.failures >= failureLimit
+            ? `The watcher failed ${failureLimit} times in a row. Start it again after checking the command.`
             : 'The watcher process could not be confirmed.');
+        if (live.failures >= failureLimit && !this.closing && !live.stopped)
+          this.ports.failed?.(live.startId, definition.name, reason);
         this.finish(
           row,
           live,
@@ -1200,7 +1258,13 @@ export class SessionMessageWatchers {
     return { target: { kind: 'id', sessionId }, reason: '' };
   }
 
-  private finish(row: Stored, live: Live, code: number | null, detail: string) {
+  private finish(
+    row: Stored,
+    live: Live,
+    code: number | null,
+    detail: string,
+    completed = false,
+  ) {
     clearTimeout(live.expiry);
     clearTimeout(live.retry);
     if (this.live.get(row.id) === live) this.live.delete(row.id);
@@ -1208,14 +1272,18 @@ export class SessionMessageWatchers {
     const reason = detail.slice(0, 1024);
     this.database
       .prepare(
-        "UPDATE session_message_watchers SET state = 'held', runner = NULL, detail = ?, exit_code = ? WHERE id = ?",
+        'UPDATE session_message_watchers SET state = ?, runner = NULL, detail = ?, exit_code = ? WHERE id = ?',
       )
-      .run(reason, code, row.id);
-    this.log(randomUUID(), row.id, row.revision, 'held', reason, 'system', [
-      row.id,
-      code,
+      .run(completed ? 'idle' : 'held', reason, code, row.id);
+    this.log(
       randomUUID(),
-    ]);
+      row.id,
+      row.revision,
+      completed ? 'stop' : 'held',
+      reason,
+      'system',
+      [row.id, code, randomUUID()],
+    );
   }
 
   async close() {

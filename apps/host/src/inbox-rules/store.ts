@@ -49,6 +49,7 @@ export const inboxBindingSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('external'),
     deviceId: z.uuid(),
+    owner: z.literal('workflow-adapter').optional(),
     payloadHash: z.string().length(64),
   }),
 ]);

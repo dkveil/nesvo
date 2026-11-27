@@ -20,8 +20,10 @@ export const stepFields = [
   'timeout',
   'retries',
   'retry_backoff',
+  'retry_on',
   'idempotent',
   'pr',
+  'external_task',
   'poll_interval',
   'repeat',
   'condition',
@@ -69,6 +71,7 @@ export const bodyLabels: Record<StepType, string> = {
   action: 'Command',
   agent: 'Instructions',
   human: 'Description',
+  'external-task': 'Notes',
   'wait-ci': 'Notes',
   until: 'Notes',
   probe: 'Notes',
@@ -82,6 +85,7 @@ export const bodyPlaceholders: Record<StepType, string> = {
   action: 'gh release create "$VERSION"',
   agent: 'What the agent checks and how it reports the verdict.',
   human: 'What the reviewer looks at before deciding.',
+  'external-task': '',
   'wait-ci': '',
   until: '',
   probe: '',
@@ -90,14 +94,18 @@ export const bodyPlaceholders: Record<StepType, string> = {
 };
 
 export const declaresEffect = (type: StepType) =>
-  type === 'command' || type === 'action';
+  type === 'command' || type === 'action' || type === 'external-task';
 
 export const allowsRetries = (type: StepType) =>
-  type !== 'human' && type !== 'until' && !isChildWorkflowStep(type);
+  type !== 'external-task' && type !== 'human' && type !== 'until';
 
 export const withType = (step: StepDraft, type: StepType): StepDraft => ({
   ...step,
   type,
+  external_task:
+    type === 'external-task'
+      ? (step.external_task ?? { adapter: '', inputs: {} })
+      : undefined,
   probe: type === 'probe' ? step.probe : undefined,
   intent: type === 'check' ? (step.intent ?? 'tests') : undefined,
   preferred: type === 'check' ? step.preferred : undefined,
@@ -113,7 +121,11 @@ export const withType = (step: StepDraft, type: StepType): StepDraft => ({
       : undefined,
   retries: allowsRetries(type) ? step.retries : 0,
   retry_backoff: allowsRetries(type) ? step.retry_backoff : undefined,
-  idempotent: allowsRetries(type) ? step.idempotent : undefined,
+  retry_on: isChildWorkflowStep(type) ? step.retry_on : undefined,
+  idempotent:
+    allowsRetries(type) && !isChildWorkflowStep(type)
+      ? step.idempotent
+      : undefined,
   session: isChildWorkflowStep(type)
     ? (step.session ?? {
         workflow: '',
@@ -171,6 +183,7 @@ export const stepNotes = (step: StepDraft): NotesByField => ({
       timeout: step.timeout,
       retries: step.retries,
       retry_backoff: step.retry_backoff,
+      retry_on: step.retry_on,
       idempotent: step.idempotent,
       pr: step.pr,
       poll_interval: step.poll_interval,

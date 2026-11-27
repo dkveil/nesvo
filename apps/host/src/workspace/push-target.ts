@@ -94,7 +94,10 @@ export const pushDestinations = (
   return [null];
 };
 
-export const pushRemote = (directory: string, push: PushShape): string | null => {
+export const pushRemote = (
+  directory: string,
+  push: PushShape,
+): string | null => {
   if (push.remote) return remoteName.test(push.remote) ? push.remote : null;
   const branch = gitRead(directory, ['symbolic-ref', '--short', '-q', 'HEAD']);
   return (
@@ -129,4 +132,3 @@ export const pushesProtectedBranch = (
     destination => !destination || names.includes(destination.toLowerCase()),
   );
 };
-

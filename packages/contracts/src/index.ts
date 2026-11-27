@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  branchLeaseSchema,
+  branchLeaseInputSchema,
+  type BranchLeaseInput,
+  type BranchLease,
+} from './branch-leases';
+export * from './branch-leases';
 import type { DesktopUpdatesApi } from './desktop-updates';
 import {
   sessionMessageWatcherInputSchema,
@@ -710,6 +717,7 @@ export * from './computers';
 export * from './provider-usage';
 export * from './repository-trust';
 export * from './direct-command';
+export * from './workflows/external-task';
 export * from './worktree-providers';
 export * from './usage-gates';
 export * from './readonly-integrations';
@@ -1322,6 +1330,11 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
     id: z.uuid(),
     method: z.literal('decide-inbox-item'),
     input: decideInboxItemSchema,
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('branch-leases'),
+    input: branchLeaseInputSchema,
   }),
   z.strictObject({ id: z.uuid(), method: z.literal('read-inbox-settings') }),
   z.strictObject({
@@ -2212,6 +2225,11 @@ export const hostResponseSchema = z.discriminatedUnion('type', [
     proposal: inboxRuleProposalSchema,
   }),
   z.strictObject({
+    type: z.literal('branch-leases'),
+    id: z.uuid(),
+    leases: z.array(branchLeaseSchema),
+  }),
+  z.strictObject({
     type: z.literal('inbox-items'),
     id: z.uuid(),
     items: z.array(inboxItemSchema).max(500),
@@ -3007,6 +3025,10 @@ export type DesktopApi = {
     input: DecideInboxItemInput,
     hostId?: HostId,
   ) => Promise<InboxItem>;
+  branchLeases: (
+    input: BranchLeaseInput,
+    hostId?: HostId,
+  ) => Promise<BranchLease[]>;
   readInboxSettings: (hostId?: HostId) => Promise<InboxSettings>;
   saveInboxSettings: (
     settings: InboxSettings,

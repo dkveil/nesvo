@@ -41,6 +41,13 @@ export function WorkflowStepRow({
 }: Props) {
   const duration = stepDuration(step, now);
   const iteration = step.record?.iteration;
+  const signing = step.state === 'running' && step.record?.signingBlocked;
+  const external =
+    step.state === 'running' ? step.record?.externalTask?.state : null;
+  const externalLabel =
+    external === 'human' || external === 'unknown'
+      ? 'Waiting for your review'
+      : null;
   const queued =
     step.state === 'running'
       ? (step.record?.children?.filter(item => item.state === 'waiting')
@@ -49,7 +56,9 @@ export function WorkflowStepRow({
   const attempt = step.attempts > 1 ? `Attempt ${step.attempts}` : '';
   const label = [
     step.definition.name,
-    stepStateLabels[step.state],
+    signing
+      ? 'Signing blocked'
+      : (externalLabel ?? stepStateLabels[step.state]),
     iteration ? `Iteration ${iteration}` : '',
     attempt,
     queued ? `${queued} queued` : '',
@@ -67,7 +76,11 @@ export function WorkflowStepRow({
             title={step.definition.name}
             trailing={
               <>
-                {queued > 0 ? (
+                {signing ? (
+                  <span className="text-muted-foreground">Signing blocked</span>
+                ) : externalLabel ? (
+                  <span className="text-muted-foreground">{externalLabel}</span>
+                ) : queued > 0 ? (
                   <span className="text-muted-foreground">{queued} queued</span>
                 ) : iteration ? (
                   <span className="text-muted-foreground">

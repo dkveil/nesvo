@@ -201,7 +201,32 @@ const longestMatch = (table: Subcommands, args: readonly string[]) => {
   return found;
 };
 
+function readGraphQuery(args: readonly string[]): boolean {
+  if (args[0] !== 'graphql') return false;
+  let query: string | null = null;
+  for (let index = 1; index < args.length; index++) {
+    const option = args[index];
+    if (option === '--paginate' || option === '--slurp') continue;
+    if (!['-f', '-F', '--raw-field', '--field'].includes(option ?? ''))
+      return false;
+    const field = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]+)$/.exec(
+      args[++index] ?? '',
+    );
+    if (!field || field[2]!.startsWith('@')) return false;
+    if (field[1] === 'query') {
+      if (query !== null) return false;
+      query = field[2]!;
+    } else if (!/^[A-Za-z0-9._:/-]+$/.test(field[2]!)) return false;
+  }
+  return (
+    query !== null &&
+    /^(?:query\b|\{)/.test(query.trim()) &&
+    !/\b(?:mutation|subscription)\b/i.test(query)
+  );
+}
+
 function ghApiEffect(args: readonly string[]): CommandEffect {
+  if (readGraphQuery(args)) return 'read';
   let method: string | null = null;
   let body = false;
   let endpoint: string | null = null;
@@ -250,6 +275,14 @@ export function classifyCommandPrefix(prefix: readonly string[]): CommandClass {
   const table = TABLES[name];
   if (!table) return 'unclassified';
   const args = subcommandArgs(name, prefix);
+  if (
+    name === 'gh' &&
+    args.length === 3 &&
+    args[0] === 'api' &&
+    args[1] === 'graphql' &&
+    args[2] === '-f'
+  )
+    return 'read';
   if (name === 'gh' && args[0] === 'api')
     return args.some(argument => GH_API_METHOD.test(argument))
       ? ghApiEffect([...args.slice(1), 'endpoint'])

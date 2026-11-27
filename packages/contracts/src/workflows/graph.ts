@@ -98,7 +98,9 @@ export const looksExternal = (body: string) => hasRemoteCommand(body);
 export const hasExternalEffect = (
   step: Pick<GraphStep, 'type' | 'effect' | 'explicitLocalEffect' | 'body'>,
 ) =>
-  (step.type === 'command' || step.type === 'action') &&
+  (step.type === 'command' ||
+    step.type === 'action' ||
+    step.type === 'external-task') &&
   (step.effect === 'external' ||
     (!step.explicitLocalEffect && looksExternal(step.body)));
 

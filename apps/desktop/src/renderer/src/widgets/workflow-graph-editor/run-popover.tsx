@@ -106,9 +106,14 @@ export function RunPopover({
       : undefined;
   const current =
     pick ?? (existing ? { ...existing, effort: '' } : initialPick(statuses));
-  const modes = (statuses[current.provider].status?.modes ?? []).filter(
-    mode => mode !== 'full-access' || fullAccessEnabled,
-  );
+  const status = statuses[current.provider].status;
+  const refusal = (mode: SessionMode) =>
+    status?.modeRefusals?.[mode] ??
+    (mode === 'full-access' && !fullAccessEnabled
+      ? 'Full access is off on this computer.'
+      : null);
+  const offered = status?.modes ?? [];
+  const modes = offered.filter(mode => !refusal(mode));
   const preferred =
     defaultMode ??
     (currentSession?.provider === current.provider
@@ -246,9 +251,9 @@ export function RunPopover({
               <SelectValue placeholder="No reported modes" />
             </SelectTrigger>
             <SelectContent>
-              {modes.map(mode => (
-                <SelectItem key={mode} value={mode}>
-                  {modeLabel(current.provider, mode)}
+              {offered.map(mode => (
+                <SelectItem key={mode} value={mode} disabled={!!refusal(mode)}>
+                  {refusal(mode) ?? modeLabel(current.provider, mode)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -21,6 +21,7 @@ import { profileUsage, runSetupProfileCli } from './setup-profile-cli';
 import { autonomyUsage, runAutonomyCli } from './autonomy/cli';
 
 const usage = `Usage:
+  nesvo adapter inspect|approve <host-data-directory> <name> [reviewed-sha256]
   nesvo inbox post --title <text> [--body <text> | --body-file <path>]
     [--actions approve,reject] [--source <label>] [--session <id>]
     [--wait [--timeout <seconds>]] [--idempotency-key <key>]
@@ -73,6 +74,46 @@ async function main(args: string[]) {
   if (args.length === 1 && args[0] === 'mcp') {
     serveInboxMcp();
     return 0;
+  }
+  if (args[0] === 'adapter') {
+    const [, action, directory, name, expected, ...extra] = args;
+    if (
+      !name ||
+      !directory ||
+      extra.length ||
+      (action !== 'inspect' && action !== 'approve')
+    )
+      return 3;
+    const { join } = await import('node:path');
+    const { inspectExternalAdapter, approveExternalAdapter } =
+      await import('./workflows/external-adapter');
+    const root = join(directory, 'external-task-adapters');
+    try {
+      const signal = AbortSignal.timeout(120000);
+      if (action === 'approve') {
+        if (!expected) return 3;
+        await approveExternalAdapter(root, name, expected, signal);
+      } else if (expected) return 3;
+      const { digest, adapter, pins } = await inspectExternalAdapter(
+        root,
+        name,
+        signal,
+      );
+      process.stdout.write(
+        JSON.stringify(
+          { name, digest, adapter, pins: Object.fromEntries(pins) },
+          null,
+          2,
+        ) + '\n',
+      );
+      return 0;
+    } catch (error) {
+      process.stderr.write(
+        (error instanceof Error ? error.message : 'Cannot review adapter.') +
+          '\n',
+      );
+      return 3;
+    }
   }
   if (args[0] === 'config') return runConfigurationCli(args.slice(1));
   if (args[0] === 'profile') return runSetupProfileCli(args.slice(1));

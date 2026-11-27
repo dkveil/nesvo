@@ -8,6 +8,7 @@ import {
   type ExternalTaskQuestion,
 } from '@nesvo/contracts';
 import type { InboxRules } from '../inbox-rules/service';
+import { SessionError } from '../sessions/session-error';
 import { redactLogMessage } from '../log-redaction';
 import { BranchLeaseStore, targetForBranch } from '../workspace/branch-leases';
 import { loadExternalAdapter } from './external-adapter';
@@ -147,26 +148,26 @@ export class ExternalTasks {
       .all(runId) as Row[];
     for (const row of rows) {
       if (!row.task_id)
-        throw Error('Inspect the uncertain external start before cancelling.');
+        throw new SessionError('invalid-request', 'Inspect the uncertain external start before cancelling.');
       const adapter = await this.load(row.step_id,row.adapter,signal);
       if (adapter.digest !== row.digest)
-        throw Error('Review the changed adapter before cancelling.');
+        throw new SessionError('invalid-request', 'Review the changed adapter before cancelling.');
       if (!adapter.adapter.cancel)
-        throw Error(
+        throw new SessionError('invalid-request',
           'This adapter has no cancel command. Cancel the task in the source system.',
         );
       if (!operator) {
         this.log(row.step_id, 'host', 'Denied human-only cancellation.');
-        throw Error('human-only: Cancel this external task from the desktop.');
+        throw new SessionError('invalid-request', 'human-only: Cancel this external task from the desktop.');
       }
       const claimed = this.db
         .prepare(
-          "UPDATE external_workflow_tasks SET state='cancelling' WHERE step_id=? AND state=? AND state<>'cancelling'",
+          "UPDATE external_workflow_tasks SET state='cancelling' WHERE step_id=? AND state=? AND state<>'cancelling' AND delivery NOT IN ('sending','uncertain')",
         )
         .run(row.step_id, row.state);
       if (!claimed.changes)
-        throw Error(
-          'Cancellation already started. Check the external system before continuing.',
+        throw new SessionError('invalid-request',
+          'An external action is in progress or needs reconciliation. Check the source system before cancelling.',
         );
       this.log(
         row.step_id,
@@ -180,7 +181,7 @@ export class ExternalTasks {
         true,
       );
       if (field(reply, 'cancelled') !== true)
-        throw Error(
+        throw new SessionError('invalid-request',
           'External cancellation is unconfirmed. Review the source system.',
         );
       this.db
@@ -272,7 +273,7 @@ export class ExternalTasks {
       );
     const locked = this.db
       .prepare(
-        "UPDATE external_workflow_tasks SET delivery='sending' WHERE step_id=? AND inbox_id=? AND delivery='pending'",
+        "UPDATE external_workflow_tasks SET delivery='sending' WHERE step_id=? AND inbox_id=? AND delivery='pending' AND state NOT IN ('cancelling','cancelled','passed','failed')",
       )
       .run(row.step_id, itemId);
     if (!locked.changes)

@@ -1,3 +1,4 @@
+import { externalTaskStepSchema } from './external-task';
 import { z } from 'zod';
 import { workflowLanesSchema } from './lanes';
 import { humanDecisionFormSchema } from './human-decisions';
@@ -61,7 +62,8 @@ export const STEP_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STEP_SKILL_PATTERN =
   /^(?:[a-z0-9]+(?:-[a-z0-9]+)*:)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STEP_DURATION_PATTERN = /^([1-9]\d*)(ms|s|m|h)$/;
-export const STEP_NEED_PATTERN = /^(?:env:[A-Z_][A-Z0-9_]*|browser)$/;
+export const STEP_NEED_PATTERN =
+  /^(?:env:[A-Z_][A-Z0-9_]*|browser|git-signing)$/;
 
 const DURATION_UNIT_MS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 } as const;
 
@@ -84,6 +86,7 @@ export const stepTypeSchema = z.enum([
   'human',
   'action',
   'wait-ci',
+  'external-task',
   'until',
   'probe',
   'session',
@@ -137,7 +140,7 @@ export const durationSchema = z
   );
 export const stepNeedSchema = z
   .string()
-  .regex(STEP_NEED_PATTERN, 'Use browser or env:NAME.');
+  .regex(STEP_NEED_PATTERN, 'Use browser, git-signing or env:NAME.');
 
 const hasDuplicates = (values: readonly string[]) =>
   new Set(values).size !== values.length;
@@ -157,6 +160,7 @@ export const stepCommandPrefixSchema = z
   );
 
 const stepDefinitionShape = {
+  external_task: externalTaskStepSchema.optional(),
   delegate: stepNameSchema.optional(),
   decision: humanDecisionFormSchema.optional(),
   join: z.enum(['all', 'reached']).optional(),
@@ -202,6 +206,10 @@ const stepDefinitionShape = {
     )
     .optional(),
   retry_backoff: durationSchema.optional(),
+  retry_on: z
+    .array(z.enum(['lost', 'failed', 'limit']))
+    .max(3)
+    .optional(),
   idempotent: z.boolean().optional(),
   retries: z
     .number()
@@ -232,6 +240,7 @@ const stepDefinitionShape = {
 type StepRuleSubject = Partial<
   z.infer<z.ZodObject<typeof agentTaskSettingsShape>>
 > & {
+  external_task?: z.infer<typeof externalTaskStepSchema>;
   delegate?: string;
   decision?: z.infer<typeof humanDecisionFormSchema>;
   type: z.infer<typeof stepTypeSchema>;
@@ -251,6 +260,7 @@ type StepRuleSubject = Partial<
   max_iterations?: number;
   poll_interval?: string;
   retry_backoff?: string;
+  retry_on?: ('lost' | 'failed' | 'limit')[];
   idempotent?: boolean;
   effect: z.infer<typeof stepEffectSchema>;
   requires_gates?: string[];
@@ -260,8 +270,25 @@ type StepRuleSubject = Partial<
 };
 
 const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
+  if ((value.type === 'external-task') !== !!value.external_task)
+    context.addIssue({
+      code: 'custom',
+      path: ['external_task'],
+      message: 'An external task requires an adapter mapping.',
+    });
+  if (
+    value.type === 'external-task' &&
+    (value.retries || value.idempotent || value.retry_backoff)
+  )
+    context.addIssue({
+      code: 'custom',
+      path: ['retries'],
+      message:
+        'External tasks reconcile an existing task without repeating start.',
+    });
   if (
     value.requires_gates &&
+    value.type !== 'external-task' &&
     value.type !== 'command' &&
     value.type !== 'action'
   )
@@ -272,6 +299,7 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
     });
   if (
     value.waive_human_gate &&
+    value.type !== 'external-task' &&
     value.type !== 'command' &&
     value.type !== 'action'
   )
@@ -350,11 +378,12 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
       path: ['max_depth'],
       message: 'This field belongs to a child workflow step.',
     });
-  if (child && (value.retries !== 0 || value.retry_backoff || value.idempotent))
+  if ((!child && value.retry_on) || (child && value.idempotent))
     context.addIssue({
       code: 'custom',
-      path: ['retries'],
-      message: 'Child workflow steps do not retry automatically.',
+      path: [child ? 'idempotent' : 'retry_on'],
+      message:
+        'Child sessions resume by failure class. Use retry_on only on session and fan-out steps and omit idempotent.',
     });
   if (value.probe !== undefined && value.type !== 'probe')
     context.addIssue({
@@ -396,6 +425,7 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
     });
   if (
     value.effect === 'external' &&
+    value.type !== 'external-task' &&
     value.type !== 'command' &&
     value.type !== 'action'
   )
@@ -421,6 +451,7 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
     });
   if (
     !value.body.trim() &&
+    value.type !== 'external-task' &&
     value.type !== 'wait-ci' &&
     value.type !== 'until' &&
     value.type !== 'probe' &&

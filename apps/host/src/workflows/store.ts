@@ -176,6 +176,12 @@ export class WorkflowRunStore {
       .map(toRun);
   }
 
+  activeChildRunIds(): string[] {
+    return this.database.prepare(
+      `SELECT id FROM workflow_runs WHERE status IN (${IN_PROGRESS_SQL}) AND (json_type(document, '$.parent') = 'object' OR json_type(document, '$.launch') = 'object')`
+    ).all().map(row => String(row.id));
+  }
+
   activeRunForDirectory(projectRoot: string): WorkflowRun | undefined {
     const row = this.database
       .prepare(
@@ -311,7 +317,7 @@ export class WorkflowRunStore {
     this.transact(() => {
       const readOnlyWaitRunIds = this.database
         .prepare(
-          "SELECT DISTINCT wait.run_id FROM workflow_steps AS wait JOIN workflow_runs AS run ON run.id = wait.run_id WHERE run.status = 'checking' AND wait.state = 'running' AND (wait.type IN ('session', 'fan-out') OR (wait.type = 'wait-ci' AND NOT EXISTS (SELECT 1 FROM workflow_steps AS other WHERE other.run_id = wait.run_id AND other.state = 'running' AND other.type <> 'wait-ci')))",
+          "SELECT DISTINCT wait.run_id FROM workflow_steps AS wait JOIN workflow_runs AS run ON run.id = wait.run_id WHERE run.status = 'checking' AND wait.state = 'running' AND (wait.type IN ('session', 'fan-out') OR (wait.type IN ('wait-ci', 'external-task') AND NOT EXISTS (SELECT 1 FROM workflow_steps AS other WHERE other.run_id = wait.run_id AND other.state = 'running' AND other.type NOT IN ('wait-ci', 'external-task'))))",
         )
         .all()
         .map(row => String(row.run_id));
@@ -323,7 +329,7 @@ export class WorkflowRunStore {
         .map(row => String(row.run_id));
       this.database
         .prepare(
-          "UPDATE workflow_steps SET document = json_set(document, '$.state', CASE WHEN type = 'action' THEN 'uncertain' ELSE 'interrupted' END, '$.revision', revision + 1, '$.updatedAt', ?), state = CASE WHEN type = 'action' THEN 'uncertain' ELSE 'interrupted' END, revision = revision + 1, updated_at = ? WHERE state = 'running' AND type <> 'wait-ci' AND (type NOT IN ('session', 'fan-out') OR run_id IN (SELECT id FROM workflow_runs WHERE status = 'stopped'))",
+          "UPDATE workflow_steps SET document = json_set(document, '$.state', CASE WHEN type = 'action' THEN 'uncertain' ELSE 'interrupted' END, '$.revision', revision + 1, '$.updatedAt', ?), state = CASE WHEN type = 'action' THEN 'uncertain' ELSE 'interrupted' END, revision = revision + 1, updated_at = ? WHERE state = 'running' AND type NOT IN ('wait-ci', 'external-task') AND (type NOT IN ('session', 'fan-out') OR run_id IN (SELECT id FROM workflow_runs WHERE status = 'stopped'))",
         )
         .run(at, at);
       const interrupt = this.database.prepare(

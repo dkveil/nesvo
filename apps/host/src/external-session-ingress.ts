@@ -466,9 +466,43 @@ export class ExternalSessionIngress {
       .get(issuer.id, dedupe);
     if (before) {
       if (before.rule_id !== approved) return failure('unauthorized');
-      return before.payload === payload
-        ? success(parse(before).receipt)
-        : failure('conflict');
+      if (before.payload !== payload) return failure('conflict');
+      const entry = parse(before);
+      if (
+        issuer.kind === 'watcher' &&
+        entry.receipt.destination === 'inbox' &&
+        !entry.receipt.inboxId &&
+        ['uncertain', 'routing', 'rejected'].includes(entry.receipt.status)
+      ) {
+        const existing = this.inbox.externalByReceipt(
+          issuer.id,
+          entry.receipt.id,
+        );
+        if (existing)
+          return success(
+            this.change(
+              entry,
+              'inbox',
+              'host',
+              'Restored the recorded Inbox delivery.',
+              null,
+              existing.id,
+            ),
+          );
+        const target = entry.receipt.sessionId
+          ? this.session(entry.receipt.sessionId)
+          : undefined;
+        return this.postInbox(
+          issuer,
+          entry,
+          target && !target.archivedAt ? target : undefined,
+          entry.receipt.sessionId
+            ? null
+            : (unrouted ?? 'The event target could not be resolved.'),
+          active,
+        );
+      }
+      return success(entry.receipt);
     }
     const target =
       rule.destination === 'reject' || unrouted
@@ -553,6 +587,17 @@ export class ExternalSessionIngress {
         JSON.stringify(entry),
       );
     if (status !== 'routing') return success(receipt);
+    return this.postInbox(issuer, entry, target, fallback, active);
+  }
+
+  private async postInbox(
+    issuer: Issuer,
+    entry: ExternalSessionMessageEntry,
+    target: Target | undefined,
+    fallback: string | null,
+    active: () => boolean,
+  ) {
+    const { receipt, text } = entry;
     try {
       const posted = await this.inbox.postExternal(
         issuer.id,
@@ -560,9 +605,9 @@ export class ExternalSessionIngress {
         {
           title: fallback
             ? fallback.slice(0, 160)
-            : `Message from ${message.source}`,
-          body: message.text,
-          source: message.source,
+            : `Message from ${receipt.source}`,
+          body: text,
+          source: receipt.source,
           ...(target ? { sessionId: target.id } : {}),
           actions: target ? ['Deliver', 'Dismiss'] : ['Dismiss'],
           idempotencyKey: receipt.id,

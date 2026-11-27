@@ -624,7 +624,16 @@ export function GroupedSessions({
         }
       />
       <GroupDefaultsDialog
-        editors={allRoots.filter(session => session.groupId === defaultsGroup?.id && !session.parentId && !session.archivedAt && !session.workflowRunId && !session.workflowStepId && !session.scheduledJobId && session.role !== 'worker')}
+        editors={allRoots.filter(
+          session =>
+            session.groupId === defaultsGroup?.id &&
+            !session.parentId &&
+            !session.archivedAt &&
+            !session.workflowRunId &&
+            !session.workflowStepId &&
+            !session.scheduledJobId &&
+            session.role !== 'worker',
+        )}
         key={defaultsGroup?.id ?? 'defaults-closed'}
         group={defaultsGroup}
         hostId={hostId}

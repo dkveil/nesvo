@@ -177,6 +177,14 @@ export const workflowStepRecordSchema = z.strictObject({
     .optional(),
   retryAt: z.iso.datetime().optional(),
   ciWait: ciWaitSchema.optional(),
+  externalTask: z
+    .strictObject({
+      taskId: z.string().max(512),
+      state: z.string().max(128),
+      updatedAt: z.iso.datetime(),
+    })
+    .optional(),
+  signingBlocked: z.boolean().optional(),
   deliveredRules: z
     .array(
       z.strictObject({

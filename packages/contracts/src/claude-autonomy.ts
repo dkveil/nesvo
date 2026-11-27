@@ -11,6 +11,7 @@ export const automationPermissionNames = [
   'forcePush',
   'pushDefaultBranch',
   'anyGitCommand',
+  'publishExternally',
 ] as const;
 export const automationApprovalNoteSchema = z.strictObject({
   scheduledJobId: z.uuid(),

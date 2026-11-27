@@ -27,7 +27,10 @@ export function JobAccess({ job }: { job: ScheduledJob }) {
       {job.mode !== 'full-access' && job.rules.length > 0 && (
         <p className="flex flex-wrap gap-1" aria-label="Allow rules">
           {job.rules.map(rule => (
-            <Rule key={rule.tool + rule.pattern} pattern={rule.pattern} />
+            <Rule
+              key={rule.tool + rule.pattern}
+              pattern={rule.deny ? 'Deny ' + rule.pattern : rule.pattern}
+            />
           ))}
         </p>
       )}

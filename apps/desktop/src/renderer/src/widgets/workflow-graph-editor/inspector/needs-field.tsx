@@ -53,7 +53,7 @@ export function NeedsField({
   const inputId = `${id}-env`;
   const need = `${ENV_PREFIX}${name.trim()}`;
   const pending = draftNotes(need, needs);
-  const variables = needs.filter(item => item !== BROWSER_NEED);
+  const variables = needs.filter(item => item.startsWith(ENV_PREFIX));
   const browser = needs.includes(BROWSER_NEED);
   const canAdd = !!name.trim() && pending.length === 0;
   const add = () => {
@@ -92,6 +92,28 @@ export function NeedsField({
             }
           />
         </div>
+      </Field>
+      <Field
+        id={id + '-signing'}
+        label="Git signing"
+        layout="inline"
+        className={fieldClassName}
+      >
+        <Switch
+          id={id + '-signing'}
+          checked={needs.includes('git-signing')}
+          disabled={
+            !needs.includes('git-signing') &&
+            needs.length >= workflowDefinitionLimits.needs
+          }
+          onCheckedChange={checked =>
+            onChange(
+              checked
+                ? [...needs, 'git-signing']
+                : needs.filter(item => item !== 'git-signing'),
+            )
+          }
+        />
       </Field>
       {variables.length > 0 && (
         <ul aria-label="Environment variables" className="flex flex-wrap gap-1">

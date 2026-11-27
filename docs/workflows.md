@@ -2,6 +2,16 @@
 
 A workflow runs a task through checks you define in files. This guide is for the operator: what the files contain, how a run moves through them, and how to edit them in the graph editor, with the assistant dock or from a terminal. How the host implements this is in [architecture.md](architecture.md#workflows).
 
+## Child turn recovery
+
+Session and fan-out steps can set `retry_on: [lost, limit, failed]` and `retry_backoff: 5s`. The work laptop default resumes one lost process and waits for a reported quota reset. Set `retries` to enable a bounded number of retries after a reported failure. A quota wait uses no failure retry. An empty `retry_on` list disables automatic recovery. The workflow coordinator resumes the existing provider thread only after confirmed process closure in a read-only turn with no observed tool calls, enabled external integrations, outstanding decisions or queued work. It verifies the directory identity, Git HEAD and local upstream tracking ref. Recovery appears in the session history and Inbox. A host restart leaves an uncertain turn for operator review.
+
+## Signing readiness
+
+A command or action that invokes `git commit` or `git push` checks the configured signer before executing. Add `needs: [git-signing]` to steps that sign through an agent, a script or an alias. The default probe signs an empty commit in a disposable repository with the project's signing key. An unsigned repository only needs a probe when the step explicitly requests signing. A blocked step shows **Signing blocked**. Unlock the signer once. The host posts one Inbox notice for the waiting group and releases each step when its probe succeeds.
+
+To use an organization-specific check, set `NESVO_SIGNING_PROBE_ARGV` on the host to a JSON array containing an absolute executable path and literal arguments. The check runs in the step directory and returns zero when signing is ready. Set `NESVO_SIGNING_RETRY_SECONDS` to an interval from 1 to 3600 seconds. The default is 15 seconds.
+
 ## Files and roots
 
 Everything lives in plain Markdown files on the computer that runs the task. A remote computer reads its own files.
@@ -105,11 +115,30 @@ When `effect` is omitted, Nesvo classifies the Git and `gh` commands in the body
 
 On a conditional graph an external step needs a human step upstream on every route that can start it. Other human or CI gates of the same phase do not have to come first. A step that waits for all of its inputs is covered when one of them passes through a human step; a step with `join: reached` needs a human step on each incoming route. When a route can start the step without a human step, validation names the ways to allow it: add the human step, name gates in `requires_gates`, set `waive_human_gate: true` on the step or `waive_human_gates: true` on the workflow, or declare `effect: local`. At run time the host checks that the human steps and required checks upstream of the step passed.
 
+### Step outputs
+
+Read an earlier value as `steps.<step>.outputs.<key>`. Outputs are bounded strings. A step publishes the following values when applicable.
+
+| Step type | Output keys and source |
+| --- | --- |
+| `command`, `action` | Keys from the last single-line JSON object on standard output. Each value must be a string. The two types use the same validator. |
+| `agent` | Validated verdict outputs and the fields declared under `outputs`. Lists become JSON text. |
+| `human` | No step outputs. The host stores the decision, comment and typed answers on the gate record. |
+| `check` | No step outputs. Read the selected check, command result and evidence on the step result. |
+| `probe` | `finding_count`, `files`, `changed_lines`, `complete`. |
+| `wait-ci` | `status`, `failing_checks`, and `head_sha` after the host resolves the head. |
+| `until` | `iteration` and `matched` after evaluating the condition. |
+| `session` | Child report outputs, `status`, `summary`, and, when available, `sessionId` and `pr`. |
+| `fan-out` | `total`, `passed`, and `items` when the JSON fits. An empty list passes with zero counts and an empty item array. |
+| `external-task` | Fields declared in the approved adapter's output mapping, validated against the same bounds as command outputs. |
+
 ### Review flags
 
 Anything in a definition that lowers a guard is reported as a `Review:` warning wherever the definition is checked: `workflows validate`, the catalog issues, the step inspector and the Run menu. Flags are information for the owner and never stop a run. They cover an explicit `effect: local` on a body that looks external, a waived human gate, an agent command prefix that can change state or names a shell, and a child provider or mode taken from a template.
 
 ### Agent steps
+
+To count unresolved review threads, approve the narrow command prefix `gh api graphql -f` for one agent step and declare its result as an output. The agent can pass a literal GraphQL query requesting `repository.pullRequest.reviewThreads.nodes.isResolved` and the page cursor for each pull request. This prefix accepts queries and literal variables. A mutation, subscription, file input or custom hostname falls outside the read grant.
 
 An agent step is an agent with an instruction. The body is the instruction, and it can ask for anything you would ask in a conversation: implement a change, run the project's lint, type checks and tests and fix what fails, or start a subagent for an independent review when the diff touches certain files. Agent steps do not use the stack detectors of `check` steps and work in a repository of any language.
 
@@ -350,7 +379,7 @@ child_limits:
   modes: [read-only, accept-edits]
 ```
 
-The root workflow may declare `max_child_sessions: 3` to limit its active child runs across all branches and depths. Each fan-out also applies its own `max_parallel`. Active ancestor children occupy slots while they wait for descendants, so size the tree limit for its nesting and parallel branches.
+The root workflow may declare `max_child_sessions: 3` to limit its active child runs across all branches and depths. Each fan-out also applies its own `max_parallel`. The host also limits active child workflows across unrelated root runs. The default is 32. Set the positive integer `NESVO_MAX_CHILD_SESSIONS` in the host environment to choose a different limit. External tasks have their own adapter slots. Active ancestor children occupy slots while they wait for descendants, so size the tree limit for its nesting and parallel branches.
 
 #### Example orchestrator
 
@@ -747,3 +776,57 @@ Gate rules use the shared rule entry format in `gate-rules/rule-NNNN.md` under t
 Accepted files include the run, source step and decision, date and an excerpt of at most 400 characters from the owner comment. Use Undo in the save notification, the Gate rules section of the step inspector, or the source run details. Undo uses the saved file hash and refuses to overwrite a newer edit.
 
 The inspector shows delivery and citation counts and the last citation date. An instruction cited as broken at least twice suggests considering a deterministic check. An entry without a delivery in 60 days is flagged as unused. The owner controls retirement.
+
+## External workflow tasks
+
+Create `<host data directory>/external-task-adapters/<name>.json` on the computer that owns the workflow. Keep the executable and any required scripts in operator-controlled locations. Inspect the configuration and the hashes of its command artifacts, then approve the displayed digest.
+
+```sh
+nesvo adapter inspect <host-data-directory> <name>
+nesvo adapter approve <host-data-directory> <name> <reviewed-sha256>
+```
+
+The adapter is a version 1 JSON object. Each command uses an absolute executable path, a literal argv array and optional extra files to fingerprint. The host checks the approval before each invocation. Declare the adapter effect as `local`, `push` or `publication`. Both write effects require a workflow step with `effect: external`. A push also requires a known destination branch before start. It keeps the lease until the external task reaches a terminal state or the operator confirms cancellation.
+
+```json
+{
+  "version": 1,
+  "effect": "local",
+  "start": {"executable": "/opt/task/bin/task", "argv": ["start", "--", "<description>"]},
+  "status": {"executable": "/opt/task/bin/task", "argv": ["status", "--", "<taskId>", "<cursor>"]},
+  "question": {"executable": "/opt/task/bin/task", "argv": ["question", "--", "<taskId>"]},
+  "answers": {"Accept": {"executable": "/opt/task/bin/task", "argv": ["answer", "--", "<taskId>", "<questionId>", "<revision>", "<option>", "<answer>"]}},
+  "cancel": {"executable": "/opt/task/bin/task", "argv": ["cancel", "--", "<taskId>"]},
+  "taskId": "task.id",
+  "cursor": "cursor",
+  "state": "state",
+  "states": {"building":"running", "review":"human", "ready":"passed", "error":"failed", "cancelled":"cancelled"},
+  "outputs": {"pr_url":"url"}
+}
+```
+
+An external workflow step can use inputs from the current repository, the spec, the session group's notes and preceding step outputs.
+
+```yaml
+---
+name: external-build
+type: external-task
+phase: pre-done
+external_task:
+  adapter: build
+  inputs:
+    description: "{{ topic.notes }}"
+---
+```
+
+Other available expressions are `{{ repo.directory }}`, `{{ spec.path }}` and `{{ steps.prepare.outputs.task }}`. Supply `external_task.branch` to reserve a destination branch. Consumers can address the example output as `steps.external-build.outputs.pr_url`.
+
+The host commits the start intent before invoking the command. It records the returned ID and resumes observation of that ID after restarting. When the start result is uncertain, inspect the source system and use the Inbox to attach the existing ID or confirm that no external task exists. Four external tasks can be active on one host at a time. Waiting uses a host process and timer independently of provider sessions.
+
+Commands write a single JSON value on stdout. Supply `wait` for long polling or `status` for periodic checks. Each read receives the last recorded cursor. Set `pollMs` to adjust the minimum interval. Each command may specify `timeoutMs` and `maxOutputBytes`. An optional `result` command produces the final output document. Dot-separated paths select fields. Structured output values are serialized to JSON strings for subsequent steps.
+
+For a state mapped to `human`, the `question` command returns an object with `id`, `revision`, `title`, `body` and one to three distinct action labels in `actions`. Each label names an approved response command. In the trusted desktop Inbox the operator chooses an option and can supply a comment. Before delivery the host rereads the question and checks its revision, text and actions. Use an exact argument after a literal `--` for multiline text or values beginning with a dash. `<answerJson>` provides the same response as a JSON string.
+
+Return `{"accepted":false,"reason":"..."}` for a confirmed rejection without side effects. This keeps the question open for another operator action. A lost response requires inspection at the source. Stop from the desktop calls the optional cancel command. Returning `{"cancelled":true}` confirms cancellation. An unrecognized status produces an Inbox item and monitoring continues. The coordinator can follow progress through `events_wait`. Its attempts to answer are recorded as `human-only`.
+
+Commands receive `NESVO_INVOCATION_SOURCE` set to `unattended` or `operator`. An optional `markUnattended` command executes before unattended commands. The source system is responsible for authenticating its user and enforcing any additional confirmation. The step's adapter history records state changes, operator responses and redacted command diagnostics.

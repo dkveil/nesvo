@@ -409,6 +409,10 @@ export function useEditorState({
       ...draft,
       type: options.type ?? draft.type,
       intent: options.type === 'check' ? 'tests' : undefined,
+      external_task:
+        options.type === 'external-task'
+          ? { adapter: '', inputs: {} }
+          : undefined,
       mode: options.type === 'agent' ? documentRef.current.mode : undefined,
       phase: options.phase ?? draft.phase,
       skill: null,

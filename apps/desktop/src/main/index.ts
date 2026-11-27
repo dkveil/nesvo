@@ -2,6 +2,7 @@ import { installTestCommandAudit } from '@nesvo/host';
 import { deleteLocalData } from './delete-local-data';
 import { desktopUpdates } from './desktop-updates';
 import {
+  branchLeaseInputSchema,
   deleteLocalDataPhrase,
   retentionDaysSchema,
   runningAppQuerySchema,
@@ -1623,6 +1624,14 @@ void app.whenReady().then(async () => {
   handle('nesvo:read-inbox-cli-installation', event => {
     authorize(event);
     return inboxCliInstallation();
+  });
+  handle('nesvo:branch-leases', (event, input: unknown, hostId: unknown) => {
+    authorize(event);
+    return computers.execute(
+      'branch-leases',
+      branchLeaseInputSchema.parse(input),
+      route(hostId),
+    );
   });
   handle('nesvo:read-inbox-settings', (event, hostId: unknown) => {
     authorize(event);

@@ -46,6 +46,8 @@ const runtimeDescriptions: Record<
   keyof typeof runtimeOperationSchemas,
   string
 > = {
+  'branch-lease-list':
+    'List destination branches reserved on this computer and their owners.',
   'workflow-list': 'List recent workflow runs.',
   'workflow-get': 'Read a workflow run, step results and pending gates.',
   'workflow-start':

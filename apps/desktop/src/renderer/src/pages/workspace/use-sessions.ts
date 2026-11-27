@@ -40,6 +40,7 @@ export function desktopApi(hostId = 'local'): DesktopApi {
   if (existing) return existing;
   const bound: DesktopApi = {
     ...api,
+    branchLeases: input => api.branchLeases(input, hostId),
     health: () => api.health(hostId),
     claudeStatus: (_hostId, input) => api.claudeStatus(hostId, input),
     codexStatus: (_hostId, input) => api.codexStatus(hostId, input),

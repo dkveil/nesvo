@@ -17,6 +17,7 @@ const glyphs: Record<StepType, LucideIcon> = {
   agent: Bot,
   human: Hand,
   action: Zap,
+  'external-task': Clock,
   'wait-ci': Clock,
   until: Repeat,
   probe: ScanSearch,

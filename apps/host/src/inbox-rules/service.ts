@@ -1,3 +1,4 @@
+import { redactLogMessage } from '../log-redaction';
 import {
   ALLOW_WORKFLOW_LAUNCH_ALWAYS,
   actOnPullRequestSchema,
@@ -469,6 +470,18 @@ export class InboxRules {
     return stored.item;
   }
 
+  externalByReceipt(deviceId:string,key:string) {
+    const stored=this.ports.store.findByDedupe('external:'+deviceId+':'+createHash('sha256').update(key).digest('hex'));
+    return stored?.binding.kind==='external' && stored.binding.deviceId===deviceId && stored.item.binding==='external' ? stored.item : null;
+  }
+
+  externalFailure(itemId: string, message:string) {
+    const stored=this.ports.store.get(itemId);
+    if(stored?.item.binding!=='external' || stored.item.status!=='pending') return;
+    const item={...stored.item,outcome:message.slice(0,400)};
+    if(this.ports.store.update(item,'pending')) this.ports.emit({type:'inbox-item-changed',item});
+  }
+
   cancelExternal(item: ExternalInboxItem): ExternalInboxItem {
     if (item.status !== 'pending') return item;
     return this.settle(item, 'pending', {
@@ -484,6 +497,7 @@ export class InboxRules {
     input: ExternalInboxPost,
     active: () => boolean,
     routeOverride?: DecisionRoute,
+    owner?: 'workflow-adapter',
   ) {
     const digest = (value: string) =>
       createHash('sha256').update(value).digest('hex');
@@ -575,7 +589,7 @@ export class InboxRules {
     };
     if (
       !this.ports.store.insert(
-        { item, binding: { kind: 'external', deviceId, payloadHash } },
+        { item, binding: { kind: 'external', deviceId, payloadHash, ...(owner ? {owner} : {}) } },
         dedupe,
       )
     )
@@ -1209,6 +1223,45 @@ export class InboxRules {
     }
   }
 
+  resourceWait(key: string, title: string, detail: string, sessionId?: string | null) {
+    const session = sessionId ? this.ports.sessions.snapshot(sessionId) : null;
+    const subject = `${title}: ${detail}`.slice(0, 500);
+    const rule = inboxRuleFieldsSchema.parse({
+      name: 'resource-wait', trigger: 'session-finished', action: 'notify', route: 'inbox', body: '{{subject}}',
+    });
+    this.create({ rule, scope: 'global', contentHash: null }, session ?? null, {
+      subject, trigger: 'session-finished', binding: { kind: 'session', runId: session?.runId ?? null },
+      dedupe: 'resource-wait:' + key,
+    });
+  }
+
+  watcherFailed(episode:string,name:string,detail:string) {
+    const subject=(name+': '+detail).slice(0,500);
+    const rule=inboxRuleFieldsSchema.parse({name:'watcher-failed',trigger:'session-finished',action:'notify',route:'inbox',body:'{{subject}}'});
+    this.create({rule,scope:'global',contentHash:null},null,{subject,trigger:'session-finished',binding:{kind:'session',runId:null},dedupe:'watcher-failed:'+episode});
+  }
+
+  signingBlocked(execution: StepExecution, episode: string) {
+    const { run, step } = execution;
+    const session = run.sessionId ? this.ports.sessions.snapshot(run.sessionId) : null;
+    const subject = 'Signing blocked. Unlock the signing agent to continue waiting steps.';
+    const rule = inboxRuleFieldsSchema.parse({ name: 'signing-blocked', trigger: 'workflow-step', step: step.name, action: 'notify', route: 'inbox', body: subject });
+    this.create({ rule, scope: 'global', contentHash: null }, session ?? null, { subject, trigger: 'workflow-step', binding: { kind: 'workflow-step', runId: run.id, stepName: step.name, attempt: step.attempt }, dedupe: 'signing-blocked:' + episode });
+  }
+
+  automationRefused(session: Session, command:string, reason:string) {
+    const subject=redactLogMessage(reason).slice(0,480);
+    const rule=inboxRuleFieldsSchema.parse({name:'automation-command-refused', trigger:'session-finished', action:'notify',route:'inbox',body:'{{subject}}',show:['command']});
+    const digest=createHash('sha256').update(command).update(reason).digest('hex');
+    this.create({rule,scope:'global',contentHash:null},session,{subject,trigger:'session-finished',command:redactLogMessage(command).slice(0,500),binding:{kind:'session',runId:session.runId},dedupe:'automation-denied:'+session.runId+':'+digest});
+  }
+
+  branchLeaseExpired(session: Session | null, token: string, branch: string, label: string) {
+    const subject = `Released ${branch} because its owner ${label} stopped or disappeared.`.slice(0,500);
+    const rule = inboxRuleFieldsSchema.parse({name:'branch-lease-released', trigger:'session-finished', action:'notify', route:'inbox', body:'{{subject}}'});
+    this.create({ rule, scope:'global', contentHash:null }, session, {subject, trigger:'session-finished', binding:{kind:'session', runId:session?.runId ?? null}, dedupe:'branch-lease-released:'+token});
+  }
+
   childRecovery(session: Session) {
     const recovery = session.interruption?.recovery;
     if (!recovery || !session.runId) return;
@@ -1497,9 +1550,10 @@ export class InboxRules {
   ): RuleInboxItem | null {
     const { rule } = entry;
     const { route, ...routing } = this.resolveRoute(entry, session);
+    const sessionTitle = session?.title ?? (input.binding.kind === 'pull-request' ? 'Pull request' : 'Computer');
     const values: Record<string, string> = {
       'rule.name': rule.name,
-      'session.title': session?.title ?? 'A pull request',
+      'session.title': sessionTitle,
       'session.id': session?.id ?? '',
       trigger: input.trigger,
       subject: input.subject,
@@ -1518,7 +1572,7 @@ export class InboxRules {
       subject: input.subject.slice(0, 500),
       binding: input.binding.kind,
       sessionId: session?.id ?? null,
-      sessionTitle: (session?.title ?? 'Pull request').slice(0, 200),
+      sessionTitle: sessionTitle.slice(0, 200),
       parentId: session?.parentId ?? null,
       route,
       routing,

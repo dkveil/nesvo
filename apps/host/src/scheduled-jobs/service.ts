@@ -73,7 +73,8 @@ const AUTHORITY_DEFAULTS = {
 export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
 
 export type AutomationAuthorityPort = {
-  diskSpaceHold?: (directory: string | null) => Promise<string | null>;
+  resourceHold?: (job: ScheduledJob, directory: string | null, signal: AbortSignal) => Promise<string | null>;
+  reportResourceWait?: (key: string, title: string, detail: string) => void;
   modeRefusal: (
     definition: Pick<ScheduledJobDefinition, 'provider' | 'mode' | 'permissions'>,
   ) => string | null;
@@ -962,12 +963,12 @@ export class ScheduledJobService {
     );
   }
 
-  private async waitForDisk(job: ScheduledJob, run: StoredRun, workspace: string | null) {
-    if (!this.authority?.diskSpaceHold) return;
+  private async waitForResources(job: ScheduledJob, run: StoredRun, workspace: string | null) {
+    if (!this.authority?.resourceHold) return;
     const deadline = Date.parse(run.recordedAt) + job.timeoutMinutes * MINUTE_MS;
     for (;;) {
       this.controller.signal.throwIfAborted();
-      const hold = await this.authority.diskSpaceHold(workspace);
+      const hold = await this.authority.resourceHold(job, workspace, this.controller.signal);
       if (!hold) {
         if (run.detail) {
           delete run.detail;
@@ -977,6 +978,7 @@ export class ScheduledJobService {
         return;
       }
       if (hold !== run.detail) {
+        this.authority.reportResourceWait?.(run.id, job.name, hold);
         run.detail = hold;
         this.store.updateRun(run);
         this.emitRun(run);
@@ -1058,7 +1060,7 @@ export class ScheduledJobService {
       .then(async () => {
         await this.turn(scheduledJob, run);
         this.controller.signal.throwIfAborted();
-        await this.waitForDisk(scheduledJob, run, ciHead?.directory ?? scheduledJob.directory);
+        await this.waitForResources(scheduledJob, run, ciHead?.directory ?? scheduledJob.directory);
         run = await this.authorize(scheduledJob, run);
         this.controller.signal.throwIfAborted();
         const reviewed = await this.profile?.verify(scheduledJob, this.controller.signal).catch(error => {

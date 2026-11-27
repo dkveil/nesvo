@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -93,6 +93,7 @@ const READ_TOOLS = 'Read,Glob,Grep';
 const EDIT_TOOLS = `${READ_TOOLS},Edit,Write,MultiEdit,NotebookEdit`;
 const WORK_TOOLS = 'TodoWrite,Agent,Skill';
 const MODE_TOOLS = new Map([
+  ['manual', `${READ_TOOLS},Bash`],
   ['plan', READ_TOOLS],
   ['dontAsk', READ_TOOLS],
   ['acceptEdits', `${EDIT_TOOLS},${WORK_TOOLS}`],
@@ -100,6 +101,7 @@ const MODE_TOOLS = new Map([
   ['bypassPermissions', `${EDIT_TOOLS},Bash,${WORK_TOOLS}`],
 ]);
 const MODE_ALLOWED = new Map([
+  ['manual', READ_TOOLS],
   ['plan', READ_TOOLS],
   ['dontAsk', READ_TOOLS],
   ['acceptEdits', `${READ_TOOLS},TodoWrite`],
@@ -224,7 +226,7 @@ if (args.length === 1 && args[0] === '--version') {
   writeFileSync(join(process.env.NESVO_TEST_MCP_AUTH, 'claude-authorized'), '');
   console.log('fixture-private-oauth-output');
 } else if (
-  (process.env.NESVO_TEST_MCP_AUTH || process.env.NESVO_FIXTURE_PLAN_GRANTS) &&
+  (process.env.NESVO_TEST_MCP_AUTH || process.env.NESVO_FIXTURE_PLAN_GRANTS || args.includes('--chrome')) &&
   args.includes('--strict-mcp-config') &&
   args.includes('--no-session-persistence') &&
   args[args.indexOf('--setting-sources') + 1] === '' &&
@@ -268,6 +270,7 @@ if (args.length === 1 && args[0] === '--version') {
           error: 'fixture-private-oauth-output',
         })),
       };
+      if (args.includes('--chrome')) response.mcpServers = process.env.NESVO_FIXTURE_BROWSER_STATUS === 'absent' ? [] : [{ name: 'claude-in-chrome', status: process.env.NESVO_FIXTURE_BROWSER_STATUS ?? 'connected' }];
     } else if (subtype === 'mcp_reconnect') {
       assert.equal(frame.request.serverName, 'fixture-failed');
       writeFileSync(join(root, 'claude-reconnected'), '');
@@ -552,7 +555,7 @@ if (args.length === 1 && args[0] === '--version') {
   const streamInput = inputFormat === 'stream-json';
   if (hostPrompts) {
     assert.ok(streamInput);
-    assert.ok(['plan', 'acceptEdits', 'auto'].includes(permissionMode));
+    assert.ok(['manual', 'plan', 'acceptEdits', 'auto'].includes(permissionMode));
   } else assert.equal(values.has('--permission-prompt-tool'), false);
   const offersQuestion = values
     .get('--tools')
@@ -1516,6 +1519,25 @@ if (args.length === 1 && args[0] === '--version') {
         note: 'Justified: fixture evidence was synthetic for person@example.invalid.',
       })),
     });
+  } else if (command === 'fixture:count-threads') {
+    assert.equal(permissionMode, 'manual');
+    assert.ok(hostPrompts && values.has('--json-schema'));
+    const list = JSON.parse(readFileSync('pull-requests.json', 'utf8'));
+    const counts = {};
+    for (const number of list) {
+      const query = 'query{repository(owner:"test",name:"api"){pullRequest(number:'+number+'){reviewThreads(first:100){nodes{isResolved}}}}}';
+      const requestId = randomUUID();
+      emit({type:'control_request', request_id:requestId, request:{
+        subtype:'can_use_tool', tool_name:'Bash', tool_use_id:randomUUID(),
+        input:{command:"gh api graphql -f 'query="+query+"'"},
+      }});
+      const frame = await nextFrame();
+      assert.equal(frame.response.request_id,requestId);
+      assert.equal(frame.response.response.behavior,'allow');
+      const reply = JSON.parse(execFileSync(process.execPath,['gh-fixture.mjs','api','graphql','-f','query='+query],{encoding:'utf8'}));
+      counts[number] = reply.data.repository.pullRequest.reviewThreads.nodes.filter(thread=>!thread.isResolved).length;
+    }
+    verdict('Review thread counts.', {...passVerdict,outputs:{unresolved:JSON.stringify(counts)}});
   } else if (command === 'fixture:verdict-pass') {
     verdict('Verdict recorded.', passVerdict);
   } else if (command === 'fixture:verdict-fail-no-evidence') {
@@ -1801,13 +1823,20 @@ if (args.length === 1 && args[0] === '--version') {
       is_error: true,
       result: 'Fixture account limit reached.',
     });
-  } else if (command === 'fixture:limit' || command === 'fixture:rate-limit') {
+  } else if (
+    command === 'fixture:limit' ||
+    command === 'fixture:rate-limit' ||
+    command === 'fixture:short-limit'
+  ) {
     emit({
       type: 'rate_limit_event',
       rate_limit_info: {
         status: 'rejected',
         rateLimitType: 'five_hour',
-        resetsAt: Date.parse('2099-01-02T03:04:05.000Z') / 1000,
+        resetsAt:
+          (command === 'fixture:short-limit'
+            ? Date.now() + 2500
+            : Date.parse('2099-01-02T03:04:05.000Z')) / 1000,
       },
     });
     emit({
@@ -1824,6 +1853,11 @@ if (args.length === 1 && args[0] === '--version') {
       is_error: true,
       result: 'Fixture account limit reached.',
     });
+  } else if (prompt.includes('fixture:write-auto-author') && !verdictMode) {
+    if (values.get('--permission-mode') !== 'auto') throw Error('Expected Auto author mode');
+    writeFileSync(join(process.cwd(), 'auto-author.txt'), 'written by auto author\n');
+    start('Applied worktree change.');
+    finish('Applied worktree change.');
   } else if (command.startsWith('fixture:write-hold ')) {
     const name = command.slice('fixture:write-hold '.length);
     writeFileSync(join(process.cwd(), `${name}.txt`), `${name}\n`);

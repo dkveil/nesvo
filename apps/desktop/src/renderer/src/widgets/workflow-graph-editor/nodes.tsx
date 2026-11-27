@@ -152,6 +152,7 @@ const typeTileTone: Record<StepType, string> = {
   agent: 'text-info-foreground',
   human: 'text-warning-foreground',
   action: 'text-error-foreground',
+  'external-task': 'text-info-foreground',
   'wait-ci': 'text-info-foreground',
   until: 'text-info-foreground',
   probe: 'text-info-foreground',

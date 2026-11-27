@@ -18,6 +18,7 @@ const pushPhrases: Record<ScheduledJobPermissionName, string> = {
   forcePush: 'force pushes',
   pushDefaultBranch: 'pushes the default branch',
   anyGitCommand: 'runs any Git command',
+  publishExternally: 'publishes comments and reviews',
 };
 
 const providerOf = (job: Pick<ScheduledJob, 'provider'>) =>

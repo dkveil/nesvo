@@ -13,7 +13,6 @@ export const sessionMessageWatcherLimits = {
   restartAttempts: 8,
   restartDelayMs: 1_000,
   maximumRestartDelayMs: 300_000,
-  stableRunMs: 60_000,
 } as const;
 
 const name = z
@@ -42,6 +41,14 @@ export const sessionMessageWatcherDefinitionSchema = z
     kinds: z.array(externalSessionKindSchema).min(1).max(2),
     titleGroup: externalSessionGroupSchema.optional(),
     startWithApp: z.boolean().optional(),
+    format: z.enum(['json', 'text']).optional(),
+    onSuccess: z.enum(['once', 'restart']).optional(),
+    maxFailures: z
+      .number()
+      .int()
+      .min(1)
+      .max(sessionMessageWatcherLimits.restartAttempts)
+      .optional(),
     eventsPerMinute: z
       .number()
       .int()
@@ -57,7 +64,9 @@ export const sessionMessageWatcherDefinitionSchema = z
   )
   .refine(
     definition =>
-      definition.allowedSessionIds.length > 0 || !!definition.titleGroup,
+      definition.destination === 'inbox' ||
+      definition.allowedSessionIds.length > 0 ||
+      !!definition.titleGroup,
     'Allow at least one session or choose a group for title routing.',
   );
 
@@ -67,7 +76,8 @@ export const sessionMessageWatcherLineSchema = z
       .string()
       .min(1)
       .max(128)
-      .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+      .regex(/^[^\p{Cc}\p{Cf}]+$/u)
+      .optional(),
     kind: externalSessionKindSchema,
     text: externalSessionTextSchema,
     sessionId: z.uuid().optional(),

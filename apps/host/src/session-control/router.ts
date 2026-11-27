@@ -1,3 +1,7 @@
+import {
+  recoveryWorkspace,
+  sameRecoveryWorkspace,
+} from '../workspace/recovery-evidence';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -82,6 +86,17 @@ type SessionControlParams = {
   workflowGate: (runId: string) => string | null;
   workflowReport: (run: WorkflowRun) => WorkflowChildReport | null;
   stopWorkflow: (runId: string) => void;
+  topicNotes: (
+    id: string,
+  ) =>
+    | { version: number; text: string; editorSessionId?: string | null }
+    | undefined;
+  writeTopicNotes: (
+    groupId: string,
+    caller: string,
+    expectedVersion: number,
+    text: string,
+  ) => void;
 };
 
 const ACTIVE_WORKFLOW_STATUSES: ReadonlySet<WorkflowRun['status']> = new Set([
@@ -644,9 +659,9 @@ export class SessionControl {
       this.capture(child, 'question', record.id);
   }
 
-  captureTerminal(child: Session) {
+  captureTerminal(child: Session, enqueue = true) {
     if (child.status === 'interrupted' && child.interruption?.recovery) {
-      this.capture(child, 'failed');
+      this.capture(child, 'failed', undefined, enqueue);
       return;
     }
     if (child.status !== 'completed' && child.status !== 'failed') return;
@@ -946,7 +961,11 @@ export class SessionControl {
   ): void {
     if (!run) return;
     const gate = step.state === 'awaiting-human';
-    if (!gate && !SETTLED_STEP_STATES.has(step.state)) return;
+    const external =
+      step.type === 'external-task' && step.state === 'running'
+        ? step.externalTask
+        : undefined;
+    if (!external && !gate && !SETTLED_STEP_STATES.has(step.state)) return;
     const target = this.launchTargets(run);
     if (!target) return;
     for (const parentId of target.ids)
@@ -955,9 +974,11 @@ export class SessionControl {
         {
           sessionId: target.author.id,
           type: gate ? 'workflow-gate' : 'workflow-step',
-          summary: gate
-            ? `Workflow ${run.workflow.name} (${target.author.title}) waits at the human gate ${step.name}. Only the computer owner decides it, in the Inbox.`
-            : `Step ${step.name} of workflow ${run.workflow.name} (${target.author.title}) settled as ${step.state}.`,
+          summary: external
+            ? `External task ${step.name} reported ${external.state}.`
+            : gate
+              ? `Workflow ${run.workflow.name} (${target.author.title}) waits at the human gate ${step.name}. Only the computer owner decides it, in the Inbox.`
+              : `Step ${step.name} of workflow ${run.workflow.name} (${target.author.title}) settled as ${step.state}.`,
           detail: gate
             ? null
             : (step.result?.summary ?? step.skip?.reason ?? null),
@@ -968,7 +989,7 @@ export class SessionControl {
             step: step.name,
             state: step.state,
           },
-          key: `workflow:${run.id}:step:${step.id}:${step.state}:${step.attempt}:${step.iteration ?? 0}:${parentId}`,
+          key: `workflow:${run.id}:step:${step.id}:${step.state}:${step.attempt}:${step.iteration ?? 0}:${parentId}${external ? ':' + external.updatedAt : ''}`,
         },
         false,
       );
@@ -1136,12 +1157,27 @@ export class SessionControl {
       );
     const full = this.refuseFullGroup(coordinator, policy);
     if (full) return full;
+    return success(
+      await this.params.launchWorkflow(coordinator, input, actionId, signal),
+    );
+  }
+
+  async withWorkflowSlot(
+    coordinator: Session,
+    start: () => Promise<WorkflowRun>,
+  ): Promise<WorkflowRun> {
+    const policy = this.policy();
+    if (this.refuseFullGroup(coordinator, policy))
+      throw new ChildRefusal(
+        'busy',
+        'The coordinator group is limited to ' +
+          policy.groupSize +
+          ' sessions.',
+      );
     const root = this.groupRoot(coordinator);
     this.creating.set(root.id, (this.creating.get(root.id) ?? 0) + 1);
     try {
-      return success(
-        await this.params.launchWorkflow(coordinator, input, actionId, signal),
-      );
+      return await start();
     } finally {
       const remaining = (this.creating.get(root.id) ?? 1) - 1;
       if (remaining) this.creating.set(root.id, remaining);
@@ -1607,12 +1643,57 @@ export class SessionControl {
         else this.creating.delete(root.id);
       }
     },
-    session_resume: ({ coordinator, input, policy }) => {
+    external_task_answer: () =>
+      refusal(
+        'human-only',
+        'Only the operator can answer an external task question in the Inbox.',
+      ),
+    topic_notes: ({ coordinator, input }) => {
+      const group =
+        coordinator.groupId ??
+        (coordinator.parentId
+          ? this.params.sessions.snapshot(coordinator.parentId)?.groupId
+          : null);
+      if (!group) return refusal('invalid', 'This session has no topic group.');
+      const notes = this.params.topicNotes(group);
+      if (input.action === 'read')
+        return success({
+          version: notes?.version ?? 0,
+          text: notes?.text ?? '',
+        });
+      if (
+        !isCoordinatorCandidate(coordinator) ||
+        coordinator.archivedAt ||
+        notes?.editorSessionId !== coordinator.id
+      )
+        return refusal(
+          'forbidden-by-policy',
+          'Only the appointed topic coordinator may edit these notes.',
+        );
+      if (notes.version !== input.expectedVersion || input.text === undefined)
+        return refusal(
+          'stale-decision',
+          'Read the latest topic notes before editing.',
+        );
+      this.params.writeTopicNotes(
+        group,
+        coordinator.id,
+        input.expectedVersion,
+        input.text,
+      );
+      return success({ version: input.expectedVersion + 1 });
+    },
+    session_resume: async ({ coordinator, input, policy, signal }) => {
+      const previous = this.child(coordinator, input.sessionId);
+      if (previous.status !== 'interrupted' || previous.runId !== input.runId)
+        return refusal('stale-decision', 'The child run has changed.');
+      const workspace = await recoveryWorkspace(previous.directory, signal);
       const child = this.child(coordinator, input.sessionId);
       if (child.runId !== input.runId || child.status !== 'interrupted')
         return refusal('stale-decision', 'The child run has changed.');
       if (
         child.interruption?.recovery !== 'coordinator' ||
+        !sameRecoveryWorkspace(child.interruption.workspace, workspace) ||
         child.mode !== 'read-only' ||
         !child.providerInitialized ||
         !child.providerSessionId ||
@@ -1647,7 +1728,13 @@ export class SessionControl {
       const session = this.params.sessions.send({
         sessionId: child.id,
         messageId: derivedUuid(input.runId, 'recover-child'),
-        text: 'Continue the interrupted read-only assignment on this thread. The coordinator requested the single recovery attempt.',
+        text:
+          'Continue the interrupted read-only assignment on this thread. The coordinator requested the single recovery attempt. Verified workspace facts: ' +
+          JSON.stringify({
+            head: workspace!.head,
+            upstreamTrackingCommit: workspace!.upstream,
+            externalOperationsObserved: false,
+          }),
       });
       return success({ sessionId: session.id, runId: session.runId });
     },

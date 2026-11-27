@@ -121,6 +121,8 @@ const formatBytes = (bytes: number) =>
 export class WorktreeRecipes {
   private readonly live = new Map<string, Live>();
   private readonly trials = new Map<string, Live>();
+  private readonly finishingSessions = new Map<string, Promise<void>>();
+  private readonly shutdown = new AbortController();
   private allocation: Promise<unknown> = Promise.resolve();
   private closing = false;
 
@@ -480,6 +482,18 @@ export class WorktreeRecipes {
   }
 
   async finishing(sessionId: string, signal: AbortSignal): Promise<void> {
+    const pending = this.finishingSessions.get(sessionId);
+    if (pending) return pending;
+    const operation = this.finishResources(sessionId, AbortSignal.any([signal, this.shutdown.signal]));
+    this.finishingSessions.set(sessionId, operation);
+    try {
+      await operation;
+    } finally {
+      this.finishingSessions.delete(sessionId);
+    }
+  }
+
+  private async finishResources(sessionId: string, signal: AbortSignal): Promise<void> {
     const live = this.liveRun(sessionId);
     if (!live || live.run.released) return;
     if (live.run.status === 'running') {
@@ -494,6 +508,7 @@ export class WorktreeRecipes {
       const checkout = this.checkout(sessionId);
       if (
         checkout &&
+        !run.steps.some(step => step.kind === 'cleanup' && step.startedAt) &&
         hasRecipeCommand(run.recipe.cleanup.command) &&
         this.params.store.isApproved(
           run.recipe.sha256,
@@ -504,7 +519,7 @@ export class WorktreeRecipes {
         const step = emptyStep('cleanup');
         run.steps = [...run.steps.filter(item => item.kind !== 'cleanup'), step];
         startStep(step);
-        this.persist(live);
+        this.params.store.saveRun(run);
         endStep(
           step,
           await this.runStage(live, step, 'cleanup', checkout.projectDirectory, signal),
@@ -598,9 +613,11 @@ export class WorktreeRecipes {
 
   async close(): Promise<void> {
     this.closing = true;
+    this.shutdown.abort();
     const running = [...this.live.values(), ...this.trials.values()];
     for (const live of running) live.controller.abort();
     await Promise.all(running.map(live => live.done));
+    await Promise.allSettled(this.finishingSessions.values());
   }
 
   private async inspect(directory: string, signal: AbortSignal) {

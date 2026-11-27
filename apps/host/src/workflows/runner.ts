@@ -108,6 +108,8 @@ export type StepExecution = {
   saveDeliveredRules?: (
     entries: NonNullable<WorkflowStepRecord['deliveredRules']>,
   ) => void;
+  setSigningBlocked?: (blocked: boolean) => boolean;
+  saveExternalTask?: (progress: NonNullable<WorkflowStepRecord['externalTask']>) => boolean;
   saveCiWait?: (checkpoint: WorkflowCiWait) => boolean;
   saveChildren?: (items: WorkflowChildItem[]) => boolean;
   recovering?: boolean;
@@ -593,6 +595,7 @@ const EXCLUSIVE_STEP_TYPES = {
   action: ['human'],
   agent: [],
   human: ['action'],
+  'external-task': [],
   'wait-ci': [],
   until: [],
   probe: [],
@@ -1215,7 +1218,7 @@ export class WorkflowRunner {
       )
         for (const step of steps)
           if (
-            step.type === 'wait-ci' &&
+            (step.type === 'wait-ci' || step.type === 'external-task') &&
             step.state === 'running' &&
             !this.active.has(step.id)
           )
@@ -1667,6 +1670,15 @@ export class WorkflowRunner {
           current?.state === 'running' && this.writeStep(current, { children })
         );
       },
+      setSigningBlocked: signingBlocked => {
+        const current = this.store.getStep(running.id);
+        return current?.state === 'running' && current.attempt === running.attempt &&
+          this.writeStep(current, { signingBlocked });
+      },
+      saveExternalTask: progress => {
+        const current = this.store.getStep(running.id);
+        return current?.state === 'running' && this.writeStep(current,{externalTask:progress});
+      },
       saveCiWait: ciWait => {
         const current = this.store.getStep(running.id);
         return (
@@ -1929,6 +1941,7 @@ export class WorkflowRunner {
     workflowScope: WorkflowRun['workflow']['source']['scope'],
   ): string | null {
     for (const need of definition.needs) {
+      if (need === 'git-signing') continue;
       if (need === 'browser') {
         if (!this.browserSteps)
           return 'Browser steps are not available on this host';
@@ -2008,7 +2021,7 @@ export class WorkflowRunner {
     changes: Partial<
       Pick<
         WorkflowStepRecord,
-        'state' | 'result' | 'skip' | 'sessionId' | 'ciWait' | 'children'
+        'state' | 'result' | 'skip' | 'sessionId' | 'ciWait' | 'externalTask' | 'children' | 'signingBlocked'
       >
     >,
   ): boolean {
@@ -2100,6 +2113,7 @@ function nextAttempt(
     retry: undefined,
     retryAt: undefined,
     ciWait: undefined,
+    signingBlocked: undefined,
     deliveredRules: undefined,
     children: undefined,
     id: randomUUID(),
@@ -2119,7 +2133,7 @@ function nextAttempt(
 }
 
 function mayRetry(run: WorkflowRun, step: ResolvedStep): boolean {
-  if (step.type === 'human') return false;
+  if (step.type === 'human' || step.type === 'session' || step.type === 'fan-out' || step.type === 'external-task') return false;
   if (step.idempotent || step.type === 'wait-ci' || step.type === 'probe')
     return true;
   if (step.type !== 'command' || hasExternalEffect(step)) return false;

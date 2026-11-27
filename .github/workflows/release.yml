@@ -54,7 +54,7 @@ jobs:
         run: |
           export NESVO_TEST_MODE=1
           export NESVO_TEST_COMMAND_LOG="$RUNNER_TEMP/release-host-commands.jsonl"
-          node --test --test-name-pattern='Nesvo sources do not register persistence|D97|automations run with owner-approved modes|external task adapter' apps/host/tests/host.integration.test.mjs
+          node --test --test-name-pattern='Nesvo sources do not register persistence|D97|automations run with owner-approved modes|external adapter steps survive' apps/host/tests/host.integration.test.mjs
           node scripts/check-command-audit.mjs "$NESVO_TEST_COMMAND_LOG"
       - name: Load macOS packaging hook from the dispatch workflow revision
         if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch'

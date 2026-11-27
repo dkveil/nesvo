@@ -7,7 +7,13 @@ const target = z.strictObject({
 export const branchLeaseSchema = target.extend({
   token: z.uuid(),
   owner: z.strictObject({
-    kind: z.enum(['workflow', 'session', 'automation', 'external-task', 'manual']),
+    kind: z.enum([
+      'workflow',
+      'session',
+      'automation',
+      'external-task',
+      'manual',
+    ]),
     id: z.string().min(1).max(200),
     label: z.string().min(1).max(200),
   }),
@@ -21,8 +27,8 @@ export const branchLeaseInputSchema = z.discriminatedUnion('action', [
     remote: z.string().min(1).max(200).default('origin'),
     sessionId: z.uuid().optional(),
   }),
-  target.extend({action:z.literal('release'), token:z.uuid()}),
-  target.extend({action:z.literal('takeover'), token:z.uuid()}),
+  target.extend({ action: z.literal('release'), token: z.uuid() }),
+  target.extend({ action: z.literal('takeover'), token: z.uuid() }),
 ]);
 export type BranchLease = z.infer<typeof branchLeaseSchema>;
 export type BranchLeaseInput = z.infer<typeof branchLeaseInputSchema>;

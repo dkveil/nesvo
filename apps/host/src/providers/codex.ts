@@ -92,6 +92,7 @@ export type CodexResult = {
   error: string | null;
   interruption?: 'provider-disconnected';
   processClosureConfirmed?: true;
+  limit?: { resetsAt: string | null };
   usage?: TurnUsage;
   structured?: unknown;
   context?: ContextFill;
@@ -2353,6 +2354,9 @@ export function startCodex(options: CodexRunOptions): {
         confirmTurn({
           usage,
           status: 'failed',
+          ...(error?.codexErrorInfo === 'usageLimitExceeded'
+            ? { limit: { resetsAt: null } }
+            : {}),
           error: safeMessage(
             typeof error?.message === 'string'
               ? error.message
@@ -2955,12 +2959,17 @@ export function startCodex(options: CodexRunOptions): {
       ? { status: 'failed', error: failure }
       : outcome.confirmed?.status === 'completed' ||
           outcome.confirmed?.status === 'failed'
-        ? outcome.confirmed
+        ? {
+            ...outcome.confirmed,
+            ...(processClosureConfirmed && outcome.confirmed.status === 'failed'
+              ? { processClosureConfirmed: true as const }
+              : {}),
+          }
         : stopped
           ? { status: 'stopped', error: null }
           : {
               ...result,
-              ...(processClosureConfirmed && result.interruption
+              ...(processClosureConfirmed && result.status !== 'completed'
                 ? { processClosureConfirmed: true as const }
                 : {}),
             };

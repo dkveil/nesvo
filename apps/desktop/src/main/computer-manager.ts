@@ -286,6 +286,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to see running apps.',
   'default-session-folder':
     'Update this computer’s Nesvo host and reconnect to set a default session folder.',
+  'branch-leases': 'Update this computer to manage branch leases.',
+  'host-disk-space': 'Update this computer to see available disk space.',
   'worktree-recipes':
     'Update this computer’s Nesvo host and reconnect to use worktree recipes.',
   'session-control':
@@ -578,6 +580,7 @@ function requiredCapability(
     return 'session-groups';
   if (method === 'assign-session-workflow') return 'session-workflow';
   if (method === 'resume-session') return 'session-resume';
+  if (method === 'branch-leases') return 'branch-leases';
   if (method === 'read-inbox-settings' || method === 'save-inbox-settings')
     return 'decision-routing';
   if (
@@ -1180,7 +1183,14 @@ export class ComputerManager {
     if (capability && !entry.computer.capabilities.includes(capability))
       throw new Error(capabilityUpdates[capability]);
     const generation = entry.generation;
-    const response = await entry.connection.request(method, input);
+    const requestInput =
+      method === 'provider-usage' &&
+      input &&
+      typeof input === 'object' &&
+      entry.computer.capabilities.includes('host-disk-space')
+        ? { ...input, includeHostDisk: true }
+        : input;
+    const response = await entry.connection.request(method, requestInput);
     if (
       !this.current(entry, generation) ||
       entry.computer.status !== 'connected'
@@ -1501,6 +1511,7 @@ export class ComputerManager {
       'propose-inbox-rule': 'inbox-rule-proposal',
       'list-inbox-items': 'inbox-items',
       'decide-inbox-item': 'inbox-item',
+      'branch-leases': 'branch-leases',
       'read-inbox-settings': 'inbox-settings',
       'save-inbox-settings': 'inbox-settings',
       'list-external-inbox-devices': 'external-inbox-devices',
@@ -1627,6 +1638,8 @@ export class ComputerManager {
       case 'inbox-item':
         this.apply(entry, { type: 'inbox-item-changed', item: response.item });
         return response.item;
+      case 'branch-leases':
+        return response.leases;
       case 'inbox-settings':
         return response.settings;
       case 'claude-autonomy':

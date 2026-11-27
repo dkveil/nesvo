@@ -113,6 +113,9 @@ export function childReport(
   };
 }
 
+export class ChildBrowserUnavailable extends Error {}
+export class ChildSlotUnavailable extends Error {}
+
 export class ChildRuns {
   private readonly starting = new Map<string, string>();
 
@@ -157,11 +160,20 @@ export class ChildRuns {
     return path;
   }
 
+  private hostCapacity(depth: number): string | null {
+    const setting = Number(process.env.NESVO_MAX_CHILD_SESSIONS ?? 32);
+    const ceiling = Number.isSafeInteger(setting) && setting >= 1 ? setting : 32;
+    if (depth > ceiling) throw new Error('The computer child session limit is too low for this nesting depth.');
+    const occupied = new Set([...this.ports.workflows.activeChildRunIds(), ...this.starting.keys()]);
+    return occupied.size >= ceiling ? 'Waiting for a child session slot on this computer.' : null;
+  }
+
   capacityWait(run: WorkflowRun): string | null {
     const path = this.tree(run);
     const root = path.at(-1)!;
     const limit = root.workflow.max_child_sessions;
-    if (!limit) return null;
+    const host = this.hostCapacity(path.length);
+    if (host || !limit) return host;
     if (path.length > limit)
       throw new Error(
         'The run tree child limit is too low for this nesting depth.',
@@ -243,20 +255,40 @@ export class ChildRuns {
       prompt: string;
       directoryTemplated: boolean;
     },
+    onStarting: () => void,
   ) {
     const runId = runIdOf(execution, item.index);
     const existing = this.ports.workflows.getRun(runId);
     if (existing) return { run: existing, warning: null };
     const { run, signal, step } = execution;
+    const directory = await this.directory(
+      run,
+      definition,
+      item.directoryTemplated,
+    );
+    if (definition.browser) {
+      if (
+        !this.ports.projectBrowser?.() &&
+        (execution.definition.source.scope !== 'global' ||
+          run.workflow.source.scope !== 'global')
+      )
+        throw new Error(`${PROJECT_BROWSER_REFUSAL} No child session was started.`);
+      const unavailable = this.ports.browser
+        ? await this.ports
+            .browser(definition.provider, directory, signal)
+            .catch(
+              () => 'Browser access could not be checked on this computer.',
+            )
+        : 'Browser access is not available on this host.';
+      signal.throwIfAborted();
+      if (unavailable)
+        throw new ChildBrowserUnavailable(unavailable);
+    }
     return this.withSlot(run, runId, async () => {
+      onStarting();
       const issues = await childModelIssues(definition, step.id, signal, true);
       const invalid = issues.find(issue => issue.severity === 'error');
       if (invalid) throw new Error(invalid.message);
-      const directory = await this.directory(
-        run,
-        definition,
-        item.directoryTemplated,
-      );
       const workflow = definition.workflow
         ? resolveWorkflow(
             definition.workflow,
@@ -265,24 +297,6 @@ export class ChildRuns {
         : promptWorkflow();
       if (definition.session_control && !this.ports.sessionControl?.())
         throw new Error(SESSION_CONTROL_REFUSAL);
-      if (definition.browser) {
-        if (
-          !this.ports.projectBrowser?.() &&
-          (execution.definition.source.scope !== 'global' ||
-            run.workflow.source.scope !== 'global')
-        )
-          throw new Error(`${PROJECT_BROWSER_REFUSAL} No child session was started.`);
-        const unavailable = this.ports.browser
-          ? await this.ports
-              .browser(definition.provider, directory, signal)
-              .catch(
-                () => 'Browser access could not be checked on this computer.',
-              )
-          : 'Browser access is not available on this host.';
-        signal.throwIfAborted();
-        if (unavailable)
-          throw new Error(`${unavailable} No child session was started.`);
-      }
       if (definition.mode === 'full-access' && !this.ports.fullAccess?.enabled())
         throw new Error(
           `${FULL_ACCESS_SWITCH_REFUSAL} No child session was started.`,
@@ -318,7 +332,7 @@ export class ChildRuns {
     start: () => Promise<T>,
   ): Promise<T> {
     const reason = this.capacityWait(run);
-    if (reason) throw new Error(reason);
+    if (reason) throw new ChildSlotUnavailable(reason);
     this.starting.set(runId, this.tree(run).at(-1)!.id);
     try {
       return await start();
@@ -395,7 +409,7 @@ export class ChildRuns {
     });
   }
 
-  startLaunched({
+  async startLaunched({
     launcher,
     signal,
     definition,
@@ -421,8 +435,12 @@ export class ChildRuns {
     now: () => Date;
   } & Omit<LaunchOptions, 'launch'>): Promise<WorkflowRun> {
     const existing = this.ports.workflows.getRun(runId);
-    if (existing) return Promise.resolve(existing);
-    return this.createRun({
+    if (existing) return existing;
+    const reason = this.hostCapacity(1);
+    if (reason) throw new ChildSlotUnavailable(reason);
+    this.starting.set(runId, runId);
+    try {
+      return await this.createRun({
       runId,
       parent: launcher,
       signal,
@@ -440,6 +458,7 @@ export class ChildRuns {
       specPath: directory,
       gate: { provider: definition.provider, model: definition.model },
     });
+    } finally { this.starting.delete(runId); }
   }
 
   private async createRun({

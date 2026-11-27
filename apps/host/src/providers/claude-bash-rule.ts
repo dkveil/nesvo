@@ -1,3 +1,4 @@
+import { classifyCommand } from '@nesvo/contracts';
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 
@@ -285,6 +286,62 @@ export function unverifiableGit(command: string): boolean {
     }
     return !verifiableGitCommands.has(git.command);
   });
+}
+
+export function needsGitSigning(command: string): boolean {
+  return (parse(command.trim()) ?? []).some(part => {
+    const args = gitArguments(part.words);
+    const operation = args && gitCommand(args)?.command;
+    return operation === 'commit' || operation === 'push';
+  });
+}
+
+export function workAutomationCommand(
+  command: string,
+  publication: boolean,
+): string | null {
+  const parts = parse(command.trim());
+  if (!parts) return opaque;
+  for (const part of parts) {
+    const argv = part.words.map(word => word.text);
+    const [name, ...args] = argv;
+    if (name === 'git') {
+      if (args[0]?.startsWith('-'))
+        return 'Work automations require git followed directly by a supported subcommand.';
+      const risk = gitRisk(args, {});
+      if (risk) return risk;
+      if (
+        unverifiableGit(part.words.map(word => word.raw).join(' ')) ||
+        classifyCommand(argv) === 'unclassified'
+      )
+        return 'Work automations cannot run an unverified Git command or change repository configuration.';
+      if (args[0] === 'push' && pushOf(args.slice(1)).all)
+        return 'Choose one destination branch.';
+    } else if (name === 'gh') {
+      if (classifyCommand(argv) === 'read') continue;
+      if (
+        (args[0] === 'pr' && ['comment', 'review'].includes(args[1] ?? '')) ||
+        (args[0] === 'issue' && args[1] === 'comment')
+      ) {
+        if (
+          args.some(
+            flag =>
+              flag === '--approve' ||
+              flag === '-a' ||
+              flag === '--request-changes' ||
+              flag === '-r',
+          )
+        )
+          return 'Work automations cannot submit a review decision for the operator.';
+        if (!publication)
+          return 'Publishing comments or reviews requires the separate publication grant.';
+        continue;
+      }
+      return 'Work automations cannot merge pull requests or make unverified remote changes.';
+    } else if (!['echo', 'printf', 'pwd', 'true', 'false'].includes(name ?? ''))
+      return opaque;
+  }
+  return null;
 }
 
 export function gitPushes(command: string): GitPush[] {

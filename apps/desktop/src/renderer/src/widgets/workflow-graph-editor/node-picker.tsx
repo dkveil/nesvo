@@ -61,6 +61,13 @@ const categories: Category[] = [
     description: 'Selects and verifies a test suite from the project',
   },
   {
+    type: 'external-task',
+    label: 'Actions',
+    icon: CalendarClock,
+    newLabel: 'New external task',
+    description: 'Waits for a task on an approved external adapter',
+  },
+  {
     type: 'agent',
     label: 'Agents',
     icon: Bot,

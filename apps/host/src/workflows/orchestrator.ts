@@ -110,6 +110,9 @@ export class WorkflowOrchestrator {
       runs: WorkflowRunStore;
       inbox: InboxItemStore;
       policy: () => CoordinatorPolicy;
+      workLaptopMode: boolean;
+      modeRefusal: (mode: WorkflowLaunchRequest['mode']) => string | null;
+      withSlot: (session: Session, start: () => Promise<WorkflowRun>) => Promise<WorkflowRun>;
       launchPolicy: () => WorkflowLaunchPolicy;
       decide: LaunchDecisionResolver;
       admit: (itemId: string, note: string) => Promise<RuleInboxItem>;
@@ -237,6 +240,7 @@ export class WorkflowOrchestrator {
       ? recorded
       : { ...recorded, mode: workflow.mode ?? 'read-only' };
     const launch = this.launchRequest(binding);
+    this.requireLaunchPolicy(binding, parent);
     this.requireIsolation(session, binding);
     const task = await this.task(binding.input, binding.directory, signal);
     if ((task.spec?.hash ?? null) !== (binding.specHash ?? null))
@@ -431,10 +435,26 @@ export class WorkflowOrchestrator {
       ...(task.spec ? { specHash: task.spec.hash } : {}),
       input,
     };
+    this.requireLaunchPolicy(binding, parent);
     this.requireIsolation(session, binding);
     this.definition(binding, task.title);
     if (mode === 'full-access') await this.requireFullAccess(binding);
     return { binding, workflow, catalog, task };
+  }
+
+  private requireLaunchPolicy(binding: Launch, parent: WorkflowRun | null) {
+    const policy = this.requireEnabled();
+    const mode = binding.mode ?? 'read-only';
+    const reason = this.ports.modeRefusal(mode);
+    if (reason) throw forbidden(reason);
+    if (!policy.providers.includes(binding.provider))
+      throw forbidden('The coordinator policy does not allow this provider.');
+    if (policy.models.length && !policy.models.includes(binding.model))
+      throw forbidden('The coordinator policy does not allow this model.');
+    if ((mode !== 'full-access' || this.ports.workLaptopMode) && !policy.childModes.includes(mode))
+      throw forbidden('The coordinator policy does not allow the ' + mode + ' mode for child sessions.');
+    if (parent?.launch && (!policy.nested || (parent.parent?.depth ?? 0) >= 1))
+      throw forbidden('The coordinator policy does not allow another nested workflow.');
   }
 
   private requireIsolation(session: Session, binding: Launch) {
@@ -579,6 +599,9 @@ export class WorkflowOrchestrator {
     task: Awaited<ReturnType<WorkflowOrchestrator['task']>>,
     signal: AbortSignal,
   ): Promise<WorkflowRun> {
+    const existing = this.ports.runs.getRun(id);
+    if (existing) return existing;
+    this.requireLaunchPolicy(binding, parent);
     const definition = this.definition(binding, task.title);
     const options = {
       signal,
@@ -597,7 +620,7 @@ export class WorkflowOrchestrator {
         const current = parent.sessionId && this.ports.session(parent.sessionId);
         if (!current) throw invalid('The requesting session is unavailable.');
         this.authorRun(current, parent.id);
-        run = await this.ports.children.withSlot(parent, id, () =>
+        run = await this.ports.withSlot(session, () => this.ports.children.withSlot(parent, id, () =>
           this.ports.children.startPinned({
             ...options,
             run: parent,
@@ -605,14 +628,14 @@ export class WorkflowOrchestrator {
             stepId: null,
             launch: { sessionId: session.id },
           }),
-        );
+        ));
       } else
-        run = await this.ports.children.startLaunched({
+        run = await this.ports.withSlot(session, () => this.ports.children.startLaunched({
           ...options,
           launcher: session,
           title: task.title,
           prompt: task.prompt,
-        });
+        }));
     } catch (error) {
       if (error instanceof SessionError) throw error;
       throw invalid(

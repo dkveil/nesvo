@@ -5,6 +5,7 @@ import {
   claudeModelSchema,
   isProviderSessionMode,
   providerSchema,
+  providerSessionModes,
   sessionModeSchema,
 } from '../sessions';
 import { STEP_OUTPUT_REFERENCE } from './expressions';
@@ -105,14 +106,28 @@ const childSessionShape = {
   hooks: z.boolean().optional(),
 };
 
+function withinChildModeCeiling(
+  provider: z.infer<typeof providerSchema>,
+  mode: z.infer<typeof sessionModeSchema>,
+  maximum: z.infer<typeof sessionModeSchema>,
+): boolean {
+  const ordered: readonly z.infer<typeof sessionModeSchema>[] = [
+    ...providerSessionModes[provider],
+    'full-access',
+  ];
+  return (
+    ordered.includes(mode) &&
+    ordered.includes(maximum) &&
+    ordered.indexOf(mode) <= ordered.indexOf(maximum)
+  );
+}
+
 export const resolvedWorkflowChildSessionSchema = z
   .strictObject(childSessionShape)
   .refine(
     value =>
       !value.max_mode ||
-      (isStepSessionMode(value.provider, value.max_mode) &&
-        sessionModeSchema.options.indexOf(value.mode) <=
-          sessionModeSchema.options.indexOf(value.max_mode)),
+      withinChildModeCeiling(value.provider, value.mode, value.max_mode),
     {
       path: ['mode'],
       message:
@@ -141,6 +156,23 @@ export const workflowChildSessionSchema = z
     mode: z.union([sessionModeSchema, templated(200)]),
     effort: z.union([reasoningEffortSchema, templated(200)]).optional(),
   })
+  .refine(
+    value => {
+      const provider = providerSchema.safeParse(value.provider).data;
+      const mode = sessionModeSchema.safeParse(value.mode).data;
+      return (
+        !provider ||
+        !value.max_mode ||
+        (isStepSessionMode(provider, value.max_mode) &&
+          (!mode || withinChildModeCeiling(provider, mode, value.max_mode)))
+      );
+    },
+    {
+      path: ['max_mode'],
+      message:
+        'The maximum must be supported by the child provider and include the declared mode.',
+    },
+  )
   .refine(
     value => {
       const provider = providerSchema.safeParse(value.provider);

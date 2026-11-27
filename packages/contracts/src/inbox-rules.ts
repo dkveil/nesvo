@@ -434,7 +434,7 @@ export const decideInboxItemSchema = z
       .min(1)
       .max(inboxRuleLimits.optionLabel)
       .optional(),
-    note: z.string().trim().min(1).max(inboxRuleLimits.note).optional(),
+    note: z.string().min(1).max(inboxRuleLimits.note).optional(),
     via: inboxDecisionChannelSchema.default('desktop'),
   })
   .refine(value => value.decision !== 'answer' || !!value.option, {

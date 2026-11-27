@@ -144,7 +144,9 @@ export function providerModes(
   status: ClaudeStatus | CodexStatus | null | undefined,
   fullAccessEnabled = false,
 ) {
-  const modes = status?.modes.length ? status.modes : legacyModes[provider];
+  const modes = (
+    status?.modes.length ? status.modes : legacyModes[provider]
+  ).filter(mode => !status?.modeRefusals?.[mode]);
   return fullAccessEnabled
     ? modes
     : modes.filter(mode => mode !== 'full-access');
