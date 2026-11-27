@@ -9,6 +9,7 @@ import {
 } from '@nesvo/contracts';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
@@ -34,6 +35,7 @@ export function DevicesSettings({ computer, api }: Props) {
   }>();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [setupCopied, setSetupCopied] = useState<'cli' | 'claude' | 'codex'>();
   const [error, setError] = useState('');
   const [cli, setCli] = useState<InboxCliInstallation | null>();
   const available =
@@ -41,6 +43,12 @@ export function DevicesSettings({ computer, api }: Props) {
     computer.capabilities.includes('external-inbox');
   const hostId = computer?.id;
   const instanceId = computer?.instanceId;
+  const copySetup = (kind: 'cli' | 'claude' | 'codex', text: string) => {
+    void navigator.clipboard.writeText(text).then(
+      () => setSetupCopied(kind),
+      () => setError('Could not copy the setup command.'),
+    );
+  };
   const {
     listExternalInboxDevices,
     readInboxCliInstallation,
@@ -223,31 +231,83 @@ export function DevicesSettings({ computer, api }: Props) {
           </div>
         )}
       </SettingsSection>
-      <SettingsSection title="Install the Nesvo CLI">
+      <SettingsSection title="CLI and MCP">
         {cli ? (
-          <div className="space-y-2 px-3 py-2">
-            <Field
-              id="bundled-inbox-cli"
-              label="Bundled CLI"
-              as="span"
-              layout="inline"
+          <>
+            <SettingsRow
+              className="items-start gap-x-2"
+              title={
+                <Disclosure
+                  title="Install the Nesvo CLI"
+                  meta="Add to PATH"
+                  contentClassName="space-y-2"
+                >
+                  <MiddleTruncatedText
+                    path
+                    className="font-mono text-xs"
+                    value={cli.entryPath}
+                  />
+                  <CodeBlock
+                    variant="flat"
+                    maxHeightClassName={null}
+                    copyable={false}
+                    code={cli.addToPathCommand}
+                  />
+                  <p>
+                    Run this in the shell where you want to use{' '}
+                    <code>nesvo</code>.
+                  </p>
+                </Disclosure>
+              }
             >
-              <MiddleTruncatedText
-                path
-                className="py-1.5 font-mono text-xs"
-                value={cli.entryPath}
-              />
-            </Field>
-            <CodeBlock
-              variant="flat"
-              label="Add to PATH"
-              maxHeightClassName={null}
-              code={cli.addToPathCommand}
-            />
-            <p className="text-2xs leading-4 text-muted-foreground">
-              Run this in your terminal to use <code>nesvo</code> in that shell.
-            </p>
-          </div>
+              <Button
+                variant="ghost"
+                onClick={() => copySetup('cli', cli.addToPathCommand)}
+              >
+                {setupCopied === 'cli' ? 'Copied' : 'Copy command'}
+              </Button>
+            </SettingsRow>
+            <SettingsRow
+              className="items-start gap-x-2"
+              title={
+                <Disclosure
+                  title="Connect an MCP client"
+                  meta="Claude Code and Codex"
+                  contentClassName="space-y-2"
+                >
+                  <p>
+                    Add the snippet to your client configuration. Supply the
+                    token through <code>NESVO_INBOX_TOKEN</code> or an
+                    owner-only file selected by <code>NESVO_INBOX_CONFIG</code>.
+                  </p>
+                  <CodeBlock
+                    variant="flat"
+                    label="Claude Code · JSON"
+                    maxHeightClassName={null}
+                    copyable={false}
+                    code={claude}
+                  />
+                  <CodeBlock
+                    variant="flat"
+                    label="Codex · TOML"
+                    maxHeightClassName={null}
+                    copyable={false}
+                    code={codex}
+                  />
+                </Disclosure>
+              }
+            >
+              <Button
+                variant="ghost"
+                onClick={() => copySetup('claude', claude)}
+              >
+                {setupCopied === 'claude' ? 'Copied' : 'Copy Claude'}
+              </Button>
+              <Button variant="ghost" onClick={() => copySetup('codex', codex)}>
+                {setupCopied === 'codex' ? 'Copied' : 'Copy Codex'}
+              </Button>
+            </SettingsRow>
+          </>
         ) : (
           <div className="px-3 py-2">
             <StatusMessage tone={cli === null ? 'error' : 'loading'}>
@@ -258,29 +318,6 @@ export function DevicesSettings({ computer, api }: Props) {
           </div>
         )}
       </SettingsSection>
-      {cli && (
-        <SettingsSection title="Connect an MCP client">
-          <div className="space-y-2 px-3 py-2">
-            <p className="text-2xs leading-4 text-muted-foreground">
-              Add the snippet to your client configuration. Supply the token
-              through <code>NESVO_INBOX_TOKEN</code> or an owner-only file
-              selected by <code>NESVO_INBOX_CONFIG</code>.
-            </p>
-            <CodeBlock
-              variant="flat"
-              label="Claude Code · JSON"
-              maxHeightClassName={null}
-              code={claude}
-            />
-            <CodeBlock
-              variant="flat"
-              label="Codex · TOML"
-              maxHeightClassName={null}
-              code={codex}
-            />
-          </div>
-        </SettingsSection>
-      )}
     </>
   );
 }

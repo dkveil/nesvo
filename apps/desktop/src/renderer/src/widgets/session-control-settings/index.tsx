@@ -8,6 +8,13 @@ import {
   type SessionMode,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Field } from '@/shared/ui/field';
 import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
@@ -123,14 +130,11 @@ export function SessionControlSettings({
   );
   return (
     <div className="space-y-6">
-      <p className="text-xs leading-5 text-muted-foreground">
-        A top-level session on {computer?.name ?? 'this computer'} can create,
-        message, wait for and stop its own child sessions through Nesvo tools.
-        Merging, budgets, operation approvals and worker approvals always stay
-        with you.
-      </p>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      <SettingsSection title="Coordinating sessions">
+      <SettingsSection
+        title="Coordination"
+        description={`Set how sessions on ${computer?.name ?? 'this computer'} coordinate their children.`}
+      >
         <SettingsRow
           title={
             <label htmlFor="session-control-enabled">
@@ -204,6 +208,8 @@ export function SessionControlSettings({
             </SettingsRow>
           </>
         )}
+      </SettingsSection>
+      <SettingsSection title="Child sessions">
         <SettingsRow
           title="Providers"
           description="Child sessions can use these providers."
@@ -252,28 +258,35 @@ export function SessionControlSettings({
         </SettingsRow>
         <SettingsRow
           title="Child permission modes"
-          description="The most a coordinating session can give a child. It can never turn on permission bypass."
+          description="Choose which permission modes a coordinator may assign."
         >
-          <div className="w-52">
-            {CHILD_MODES.map(({ mode, label }) => {
-              const id = 'coordinator-mode-' + mode;
-              return (
-                <Field key={mode} id={id} layout="switch" label={label}>
-                  <Switch
-                    id={id}
-                    checked={policy.childModes.includes(mode)}
-                    disabled={locked}
-                    onCheckedChange={on =>
-                      void save({
-                        ...policy,
-                        childModes: toggled(policy.childModes, mode, on),
-                      })
-                    }
-                  />
-                </Field>
-              );
-            })}
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                aria-label="Child permission modes"
+                disabled={locked}
+              >
+                {policy.childModes.length} selected
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {CHILD_MODES.map(({ mode, label }) => (
+                <DropdownMenuCheckboxItem
+                  key={mode}
+                  checked={policy.childModes.includes(mode)}
+                  onCheckedChange={on =>
+                    void save({
+                      ...policy,
+                      childModes: toggled(policy.childModes, mode, on),
+                    })
+                  }
+                >
+                  {label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </SettingsRow>
         <SettingsRow
           title={

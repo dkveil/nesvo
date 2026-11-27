@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import {
   WORKFLOW_LAUNCH_ANY,
   workflowLaunchEntrySchema,
@@ -23,8 +24,10 @@ import {
   DialogTrigger,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 
@@ -232,19 +235,27 @@ export function WorkflowLaunchSettings({
                 ? 'Any workflow'
                 : entry.workflow
             }
-            description={`${entry.folder === WORKFLOW_LAUNCH_ANY ? 'Any folder' : entry.folder} · ${modeLabels(entry.modes)}`}
+            description={
+              <span className="flex min-w-0 items-center gap-1.5">
+                {entry.folder === WORKFLOW_LAUNCH_ANY ? (
+                  'Any folder'
+                ) : (
+                  <MiddleTruncatedText path value={entry.folder} />
+                )}
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{modeLabels(entry.modes)}</span>
+              </span>
+            }
           >
-            <Button
-              variant="ghost"
-              size="xs"
+            <IconButton
+              label={`Remove launch ${entry.workflow} in ${entry.folder}`}
               disabled={busy}
-              aria-label={`Remove launch ${entry.workflow} in ${entry.folder}`}
               onClick={() =>
                 void save(entries.filter((_, position) => position !== index))
               }
             >
-              Remove
-            </Button>
+              <Trash2 />
+            </IconButton>
           </SettingsRow>
         ))
       )}
