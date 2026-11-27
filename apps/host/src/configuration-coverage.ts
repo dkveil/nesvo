@@ -28,7 +28,7 @@ const entry = (
 export const configurationCoverage: readonly ConfigurationCoverage[] = [
   entry(
     'settings',
-    'Inbox routing, workflow learning, notifications, keep running, automatic update downloads',
+    'Inbox routing, workflow learning, browser in project workflows, notifications, keep running, automatic update downloads',
   ),
   entry(
     'computer',
