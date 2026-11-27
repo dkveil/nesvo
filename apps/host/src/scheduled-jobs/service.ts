@@ -977,8 +977,8 @@ export class ScheduledJobService {
   }
 
   private queues(job: ScheduledJob): boolean {
+    if (this.store.activeRuns(job.id) > 1 && !this.authority?.workLaptopMode) return false;
     if (job.concurrency === 'queue') return true;
-    if (this.store.activeRuns(job.id) > 1) return false;
     return (
       this.decision({
         category: 'concurrent-run',
