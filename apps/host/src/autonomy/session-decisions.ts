@@ -51,14 +51,26 @@ export function sessionDecisions(
   const decisions: PendingDecision[] = [];
   const { id: sessionId, runId } = session;
   if (session.status === 'running' && runId && !held) {
-    for (const approval of session.pendingApprovals)
+    for (const approval of session.pendingApprovals) {
+      const automation = approval.automation;
+      const risk = approvalRisk(
+        approval,
+        approval.directory ?? session.directory,
+      );
       decisions.push({
-        category: 'operation-approval',
+        category: automation
+          ? 'automation-outside-rules'
+          : 'operation-approval',
         key: `approval/${sessionId}/${runId}/${approval.id}`,
         summary: approvalSummary[approval.kind],
         more: `${approval.title}\n${approval.label ?? approval.detail}`,
         subject,
-        risk: approvalRisk(approval, approval.directory ?? session.directory),
+        risk:
+          risk === 'normal' &&
+          automation &&
+          (!automation.rule || automation.settings.length)
+            ? 'escalated'
+            : risk,
         request: {
           method: 'respond-approval',
           input: {
@@ -72,6 +84,7 @@ export function sessionDecisions(
           },
         },
       });
+    }
     for (const delegation of session.delegations) {
       if (delegation.runId !== runId) continue;
       const input = { sessionId, runId, delegationId: delegation.id };

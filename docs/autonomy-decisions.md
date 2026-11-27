@@ -30,6 +30,8 @@ Paths are relative to `apps/host/src` unless they start with `desktop:`, which m
 | Pull request checkout confirmation (D68)                     | `desktop:widgets/pull-request/checkout-control.tsx`       | `import-checkout-merge` | Confirm                                                                          |
 | Pull request merge confirmation (D68)                        | `desktop:widgets/pull-request/merge-control.tsx`          | `import-checkout-merge` | Confirm for the head commit shown when the owner clicked                         |
 
+An automation tool request outside its allow rules uses `automation-outside-rules`. Auto can allow it once when the host can suggest a matching rule and the call needs no extra permission setting. Requests without a usable rule or with additional permission settings require Full. The answer uses the pending provider request and does not save a rule.
+
 ## Answered from Full only
 
 | Decision point                                               | Manual path                                    | Category               | Answer                                                               |
@@ -73,21 +75,20 @@ Imports (D73, D86) have no separate confirmation on this version: the owner's se
 
 These categories exist in `autonomyCategories` with their answers. Nothing raises them on this branch; each is connected by one call in the seam function of the package that owns it.
 
-| Category                   | Seam                           | From | Answer                       |
-| -------------------------- | ------------------------------ | ---- | ---------------------------- |
-| `configuration-change`     | `resolveConfigurationDecision` | Auto | Apply the previewed change   |
-| `pending-decision`         | `resolveConfigurationDecision` | Auto | Accept the answer            |
-| `device-grant`             | `resolveConfigurationDecision` | Full | Grant                        |
-| `watcher-command`          | `resolveSurroundingsDecision`  | Auto | Approve the exact command    |
-| `watcher-start`            | `resolveSurroundingsDecision`  | Auto | Start                        |
-| `watcher-start-with-app`   | `resolveSurroundingsDecision`  | Auto | Start                        |
-| `watcher-write-wake`       | `resolveSurroundingsDecision`  | Full | Allow                        |
-| `watcher-routing`          | `resolveSurroundingsDecision`  | Auto | Apply the route              |
-| `profile-repository`       | `resolveSurroundingsDecision`  | Full | Approve the section          |
-| `automation-definition`    | automations seam               | Auto | Approve the exact definition |
-| `automation-outside-rules` | automations seam               | Auto | Allow once                   |
-| `automation-full-access`   | automations seam               | Full | Confirm                      |
-| `step-full-access`         | workflow steps seam            | Full | Confirm                      |
+| Category                 | Seam                           | From | Answer                       |
+| ------------------------ | ------------------------------ | ---- | ---------------------------- |
+| `configuration-change`   | `resolveConfigurationDecision` | Auto | Apply the previewed change   |
+| `pending-decision`       | `resolveConfigurationDecision` | Auto | Accept the answer            |
+| `device-grant`           | `resolveConfigurationDecision` | Full | Grant                        |
+| `watcher-command`        | `resolveSurroundingsDecision`  | Auto | Approve the exact command    |
+| `watcher-start`          | `resolveSurroundingsDecision`  | Auto | Start                        |
+| `watcher-start-with-app` | `resolveSurroundingsDecision`  | Auto | Start                        |
+| `watcher-write-wake`     | `resolveSurroundingsDecision`  | Full | Allow                        |
+| `watcher-routing`        | `resolveSurroundingsDecision`  | Auto | Apply the route              |
+| `profile-repository`     | `resolveSurroundingsDecision`  | Full | Approve the section          |
+| `automation-definition`  | automations seam               | Auto | Approve the exact definition |
+| `automation-full-access` | automations seam               | Full | Confirm                      |
+| `step-full-access`       | workflow steps seam            | Full | Confirm                      |
 
 ## Connecting a decision point
 

@@ -42272,6 +42272,7 @@ const bundleAutonomy = async directory => {
     [
       `export * from ${source('autonomy/index.ts')};`,
       `export * from ${source('autonomy/host-decisions.ts')};`,
+      `export { sessionDecisions } from ${source('autonomy/session-decisions.ts')};`,
       `export { openDatabaseSync } from ${source('database.ts')};`,
     ].join('\n'),
   );
@@ -42453,6 +42454,47 @@ test('D100 every wired category takes its manual path at the level that resolves
       }),
     ].map(item => [item.id, item]),
   );
+  const automationApproval = {
+    id: randomUUID(),
+    kind: 'command',
+    title: 'Run command',
+    detail: 'npm test',
+    directory: project,
+    automation: {
+      scheduledJobId: ids.job,
+      settings: [],
+      rule: { tool: 'Bash', pattern: 'npm test' },
+    },
+  };
+  const automationDecision = (approval = automationApproval) =>
+    autonomyModule.sessionDecisions(
+      session({
+        id: ids.child,
+        status: 'running',
+        runId: ids.childRun,
+        scheduledJobId: ids.job,
+        pendingApprovals: [approval],
+      }),
+      { project, scheduledJobId: ids.job, sessionId: ids.child },
+      false,
+    )[0];
+  const routine = automationDecision();
+  assert.equal(routine.category, 'automation-outside-rules');
+  assert.equal(routine.risk, 'normal');
+  assert.deepEqual(routine.request.input, {
+    sessionId: ids.child,
+    runId: ids.childRun,
+    requestId: automationApproval.id,
+    decision: 'accept',
+  });
+  const requiresPermission = automationDecision({
+    ...automationApproval,
+    automation: {
+      ...automationApproval.automation,
+      settings: ['pushDefaultBranch'],
+    },
+  });
+  assert.equal(requiresPermission.risk, 'escalated');
   const insertSession = database.prepare(
     'INSERT INTO sessions (id, document, updated_at) VALUES (?, ?, ?)',
   );
@@ -42750,6 +42792,8 @@ test('D100 every wired category takes its manual path at the level that resolves
   };
 
   assert.equal(await resolve('auto'), 15);
+  assert.equal(autonomy.service.check(routine).outcome, 'allow');
+  assert.equal(autonomy.service.check(requiresPermission).outcome, 'ask');
   assert.deepEqual(
     sent(),
     [

@@ -310,7 +310,7 @@ export const autonomyCategories = [
     policy: 'level',
     from: 'auto',
     answer: 'Allow once',
-    stage: 'integration',
+    stage: 'connected',
   },
   {
     id: 'automation-full-access',
