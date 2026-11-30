@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   environmentRemovalPatternSchema,
+  environmentShellSchema,
   environmentToolNameSchema,
   environmentVariableNameSchema,
   type Computer,
@@ -18,7 +19,6 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { KeyValueList } from '@/shared/ui/key-value-list';
-import { ListRow } from '@/shared/ui/list-row';
 import { SettingsRow } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SelectField } from '@/shared/ui/select-field';
@@ -116,7 +116,7 @@ function EnvironmentNotices({
           tone="warning"
           title="Using known folders"
         >
-          {`The shell did not report its environment${failed?.detail ? `: ${failed.detail}` : '.'} Sessions get ${sourceLabels[diagnostics.source].toLowerCase()} until the shell answers.`}
+          {`${failed?.detail ?? 'The shell did not report its environment.'} Sessions get ${sourceLabels[diagnostics.source].toLowerCase()} until the shell answers.`}
         </StatusMessage>
       )}
       {diagnostics.source === 'registry' && failed?.step === 'login-shell' && (
@@ -125,7 +125,7 @@ function EnvironmentNotices({
           tone="warning"
           title="Using the registry environment"
         >
-          {`${failed.program ?? 'The shell'} did not report its environment${failed.detail ? `: ${failed.detail}` : '.'} Sessions get the Windows registry environment without your shell profile.`}
+          {`${failed.program ?? 'The shell'}: ${failed.detail ?? 'no answer.'} Sessions get the Windows registry environment without your shell profile.`}
         </StatusMessage>
       )}
       {diagnostics.refresh.state === 'failed' && (
@@ -290,27 +290,22 @@ function EnvironmentDetails({
             )}. Sessions run with Nesvo's permissions, not your terminal's. Allow Nesvo in System Settings › Privacy & Security › Files and Folders, or Full Disk Access.`}
         </StatusMessage>
       )}
-      <ul aria-label="Tool visibility" className="space-y-0.5">
-        {diagnostics.tools.map(tool => (
-          <li key={tool.name}>
-            <ListRow
-              density="compact"
-              title={<code className="font-mono">{tool.name}</code>}
-              trailing={
-                tool.path ? (
-                  <span className="truncate font-mono text-xs text-muted-foreground">
-                    {tool.path}
-                  </span>
-                ) : (
-                  <Badge size="xs" tone="warning">
-                    Not found
-                  </Badge>
-                )
-              }
-            />
-          </li>
-        ))}
-      </ul>
+      <KeyValueList
+        aria-label="Tool visibility"
+        entries={diagnostics.tools.map(tool => ({
+          key: tool.name,
+          label: <code className="font-mono">{tool.name}</code>,
+          value: tool.path ? (
+            <span className="font-mono [overflow-wrap:anywhere]">
+              {tool.path}
+            </span>
+          ) : (
+            <Badge size="xs" tone="warning">
+              Not found
+            </Badge>
+          ),
+        }))}
+      />
       <KeyValueList
         aria-label="Environment by source"
         entries={diagnostics.sources.map(entry => ({
@@ -443,7 +438,11 @@ export function TerminalEnvironmentSetting({
         },
         id,
       );
-      if (!proposal.ok) return setError(proposal.message);
+      if (!proposal.ok) {
+        setError(proposal.message);
+        setReload(value => value + 1);
+        return;
+      }
       if (proposal.kind !== 'submission') return;
       const pending = {
         id: proposal.receipt.id,
@@ -455,7 +454,6 @@ export function TerminalEnvironmentSetting({
       setError(errorDetail(reason));
     } finally {
       setSaving(false);
-      setReload(value => value + 1);
     }
   };
 
@@ -476,8 +474,9 @@ export function TerminalEnvironmentSetting({
     }
   };
 
-  const disabled = !connected || !supported || !current || saving;
+  const disabled = !connected || !supported || !current || saving || !!confirm;
   const setting = current?.setting;
+  const shellValid = environmentShellSchema.safeParse(shell.trim()).success;
   const removalLines = linesOf(removals);
   const toolLines = linesOf(tools);
   const removalsValid = removalLines.every(
@@ -527,12 +526,18 @@ export function TerminalEnvironmentSetting({
           placeholder="Automatic"
           spellCheck={false}
           disabled={disabled}
+          aria-invalid={!shellValid || undefined}
           value={shell}
           onChange={event => setShell(event.target.value)}
         />
         <Button
           variant="outline"
-          disabled={disabled || !setting || shell.trim() === setting.shell}
+          disabled={
+            disabled ||
+            !setting ||
+            !shellValid ||
+            shell.trim() === setting.shell
+          }
           onClick={() =>
             setting && void apply({ ...setting, shell: shell.trim() })
           }
@@ -590,34 +595,29 @@ export function TerminalEnvironmentSetting({
       />
       <ul aria-label="Additional variables" className="px-3">
         {setting?.variables.map(variable => (
-          <li key={variable.name}>
-            <ListRow
-              density="compact"
-              title={<code className="font-mono">{variable.name}</code>}
-              trailing={
-                <span className="font-mono text-xs text-muted-foreground">
-                  ••••••
-                </span>
+          <li
+            key={variable.name}
+            className="flex min-h-7 items-center gap-3 text-xs"
+          >
+            <code className="min-w-0 flex-1 truncate font-mono text-foreground">
+              {variable.name}
+            </code>
+            <span className="font-mono text-muted-foreground">••••••</span>
+            <IconButton
+              label={`Remove ${variable.name}`}
+              size={24}
+              disabled={disabled}
+              onClick={() =>
+                void apply({
+                  ...setting,
+                  variables: setting.variables.filter(
+                    item => item.name !== variable.name,
+                  ),
+                })
               }
-              actionsPlacement="visible"
-              actions={
-                <IconButton
-                  label={`Remove ${variable.name}`}
-                  size={24}
-                  disabled={disabled}
-                  onClick={() =>
-                    void apply({
-                      ...setting,
-                      variables: setting.variables.filter(
-                        item => item.name !== variable.name,
-                      ),
-                    })
-                  }
-                >
-                  <Trash2 />
-                </IconButton>
-              }
-            />
+            >
+              <Trash2 />
+            </IconButton>
           </li>
         ))}
       </ul>

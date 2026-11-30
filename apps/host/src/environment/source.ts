@@ -823,6 +823,7 @@ export class TerminalEnvironment {
 
   handover(launch: Launch): Environment {
     const environment = this.host();
+    if (this.gitBashAdded) delete environment.CLAUDE_CODE_GIT_BASH_PATH;
     const captured = this.captured;
     const handover: Handover = {
       source: captured?.source ?? 'terminal',
