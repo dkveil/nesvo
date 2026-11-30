@@ -2,7 +2,7 @@ import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import type { PullRequestThread } from '@nesvo/contracts';
 import { MessageSquareShare } from 'lucide-react';
-import { RelativeTime } from '@/entities/pull-request';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';

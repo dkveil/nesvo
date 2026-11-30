@@ -1,70 +1,61 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { WrapText } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { CopyButton } from '@/shared/ui/copy-button';
 import { IconButton } from '@/shared/ui/icon-button';
-
-const COPIED_FEEDBACK_MS = 1500;
 
 type CodeBlockProps = Omit<ComponentProps<'pre'>, 'children'> & {
   code: string;
+  children?: ReactNode;
   label?: string;
+  language?: string;
   copyable?: boolean;
   wrap?: boolean;
+  wrapToggle?: boolean;
   maxHeightClassName?: string | null;
   variant?: 'panel' | 'flat';
 };
 
 export function CodeBlock({
   code,
+  children,
   label,
+  language,
   copyable = true,
-  wrap = false,
+  wrap: initialWrap = false,
+  wrapToggle = false,
   maxHeightClassName = 'max-h-80',
   variant = 'panel',
   className,
   ...props
 }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-  const copy = () => {
-    void navigator.clipboard.writeText(code).then(() => {
-      setCopied(true);
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(
-        () => setCopied(false),
-        COPIED_FEEDBACK_MS,
-      );
-    });
-  };
+  const [wrap, setWrap] = useState(initialWrap);
+  const figure = language != null;
+  const heading = label ?? (figure ? language || 'text' : undefined);
   const copyButton = copyable && (
-    <IconButton
-      label={copied ? 'Copied' : 'Copy code'}
-      size={24}
-      onClick={copy}
-      className={cn(!label && 'absolute top-1.5 right-1.5')}
-    >
-      {copied ? <Check className="text-success-foreground" /> : <Copy />}
-    </IconButton>
+    <CopyButton
+      text={code}
+      label="Copy code"
+      className={cn(!heading && 'absolute top-1.5 right-1.5')}
+    />
   );
   return (
     <div
       data-slot="code-block"
+      role={figure ? 'figure' : undefined}
+      aria-label={
+        figure ? (language ? `Code: ${language}` : 'Code') : undefined
+      }
       className={cn(
         'group/code relative min-w-0 overflow-hidden bg-code-background',
         variant === 'panel' ? 'rounded-surface border' : 'rounded-control',
       )}
     >
-      {label && (
+      {heading && (
         <div
           className={cn(
             'flex h-8 items-center justify-between gap-2 pr-1 pl-3',
-            variant === 'panel' && 'border-b',
+            variant === 'panel' && !figure && 'border-b',
           )}
         >
           <span
@@ -73,23 +64,39 @@ export function CodeBlock({
               variant === 'panel' ? 'font-mono' : 'font-medium',
             )}
           >
-            {label}
+            {heading}
           </span>
-          {copyButton}
+          <span className="flex items-center gap-0.5">
+            {copyButton}
+            {wrapToggle && (
+              <IconButton
+                label="Wrap code lines"
+                size={24}
+                pressed={wrap}
+                onClick={() => setWrap(value => !value)}
+              >
+                <WrapText />
+              </IconButton>
+            )}
+          </span>
         </div>
       )}
       <pre
         className={cn(
           'overflow-x-auto px-3 py-2 font-mono text-xs leading-5 text-foreground',
-          wrap ? 'break-words whitespace-pre-wrap' : 'whitespace-pre',
+          figure && 'pt-0 pb-3',
+          wrap
+            ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
+            : 'whitespace-pre [overflow-wrap:normal]',
           maxHeightClassName ?? 'overflow-y-hidden pb-3',
+          maxHeightClassName && 'overflow-y-auto',
           className,
         )}
         {...props}
       >
-        <code>{code}</code>
+        {children ?? <code>{code}</code>}
       </pre>
-      {!label && copyButton}
+      {!heading && copyButton}
     </div>
   );
 }

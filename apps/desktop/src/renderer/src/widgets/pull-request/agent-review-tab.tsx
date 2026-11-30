@@ -16,7 +16,7 @@ import {
   eventLabels,
   useReviewDrafts,
 } from '@/features/code-review';
-import { RelativeTime } from '@/entities/pull-request';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { errorDetail } from '@/entities/session';
 import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge } from '@/shared/ui/badge';

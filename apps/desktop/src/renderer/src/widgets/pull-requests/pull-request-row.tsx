@@ -1,9 +1,9 @@
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { CheckRow } from '@/shared/ui/check-row';
 import type { PullRequestSummary } from '@nesvo/contracts';
 import {
   ChecksIcon,
   PullRequestStateIcon,
-  RelativeTime,
   visualState,
   visualStateLabels,
 } from '@/entities/pull-request';

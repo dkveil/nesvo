@@ -1,3 +1,4 @@
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PullRequestThread } from '@nesvo/contracts';
@@ -13,7 +14,6 @@ import {
 import { cn } from '@/shared/lib/cn';
 import {
   PullRequestStateIcon,
-  RelativeTime,
   primePullRequestDetails,
   pullRequestUrl,
   visualState,

@@ -1,3 +1,4 @@
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { PanelStrip } from '@/shared/ui/panel';
 import { InlineCode } from '@/shared/ui/inline-code';
 import type { Tone } from '@/entities/status/tone';
@@ -9,7 +10,7 @@ import {
   MessageSquareShare,
   Reply,
 } from 'lucide-react';
-import { RelativeTime, shortSha } from '@/entities/pull-request';
+import { shortSha } from '@/entities/pull-request';
 import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
