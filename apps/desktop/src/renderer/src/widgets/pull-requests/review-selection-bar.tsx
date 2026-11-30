@@ -1,3 +1,4 @@
+import { Toolbar } from '@/shared/ui/panel';
 import { useState } from 'react';
 import {
   codeReviewLimits,
@@ -31,10 +32,12 @@ export function ReviewSelectionBar({
   const [starting, setStarting] = useState(false);
   const [started, setStarted] = useState(0);
   return (
-    <div
+    <Toolbar
+      label="Review selection"
+      edge="top"
       role="toolbar"
       aria-label="Selected pull requests"
-      className="flex flex-wrap items-center gap-2 rounded-surface border bg-card px-3 py-1.5"
+      className="flex-wrap gap-2 px-3 py-1.5"
     >
       <span className="text-xs tabular-nums">
         {selected.length
@@ -81,6 +84,6 @@ export function ReviewSelectionBar({
           onOpenSettings={onOpenSettings}
         />
       )}
-    </div>
+    </Toolbar>
   );
 }

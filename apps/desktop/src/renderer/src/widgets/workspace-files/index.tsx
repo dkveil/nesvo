@@ -36,7 +36,7 @@ import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
-import { PanelAction, Toolbar } from '@/shared/ui/panel';
+import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { TabPanel, Tabs } from '@/shared/ui/tabs';
@@ -475,7 +475,7 @@ export default function WorkspaceFiles({
           : 'min-w-0 flex-1',
       )}
     >
-      <Toolbar label="File tools" bordered={false}>
+      <Toolbar label="File tools" edge="none">
         <PanelAction
           label="Refresh files"
           onClick={() => setRefresh(value => value + 1)}
@@ -584,9 +584,10 @@ export default function WorkspaceFiles({
               closable: true,
             }))}
           />
-          <nav
+          <PanelStrip
+            as="nav"
             aria-label="File path"
-            className="flex h-7 shrink-0 items-center gap-1.5 overflow-hidden border-b px-3 text-2xs whitespace-nowrap text-muted-foreground"
+            className="flex h-7 items-center gap-1.5 overflow-hidden text-2xs whitespace-nowrap text-muted-foreground"
           >
             <span>Current workspace</span>
             <ChevronRight
@@ -611,7 +612,7 @@ export default function WorkspaceFiles({
                 </span>
               </Fragment>
             ))}
-          </nav>
+          </PanelStrip>
         </>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">

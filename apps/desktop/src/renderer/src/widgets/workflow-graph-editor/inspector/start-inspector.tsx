@@ -128,7 +128,6 @@ export function StartInspectorForm({
           leading={<MessageSquarePlus aria-hidden="true" />}
           title="New thread"
           description="Choose this workflow when you start a thread."
-          className="rounded-surface border bg-card"
         />
       </section>
       <section aria-label="Automations" className="space-y-1.5">
@@ -153,7 +152,7 @@ export function StartInspectorForm({
           </StatusMessage>
         )}
         {starting.length > 0 ? (
-          <ListGroup variant="bordered">
+          <ListGroup>
             {starting.map(job => (
               <AutomationRow
                 key={job.id}

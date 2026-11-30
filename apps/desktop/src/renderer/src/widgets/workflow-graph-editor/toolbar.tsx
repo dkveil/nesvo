@@ -42,7 +42,7 @@ type Props = {
 
 const scopeLabels = { global: 'Global', project: 'Project' } as const;
 
-export function Toolbar({
+export function EditorToolbar({
   state,
   directory,
   statuses,

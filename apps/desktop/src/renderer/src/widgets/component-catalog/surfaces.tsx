@@ -261,7 +261,7 @@ export function SurfacesSection() {
               ),
             )}
           </PanelBody>
-          <Toolbar label="Footer" bordered={false} className="border-t">
+          <Toolbar label="Footer" edge="top">
             <span className="text-2xs text-muted-foreground">
               4 sample files
             </span>

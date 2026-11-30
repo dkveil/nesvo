@@ -1,3 +1,4 @@
+import { Panel } from '@/shared/ui/panel';
 import { useEffect, useState } from 'react';
 import type {
   DefinitionCatalog,
@@ -321,151 +322,152 @@ export function ProposalCard({
   };
   const label = baseLabel(change, base);
   return (
-    <article
-      aria-label={`${kindLabels[change.kind]} ${change.name}`}
-      data-proposal-change={change.name}
-      data-proposal-state={decision ?? 'open'}
-      className="min-w-0 space-y-2 rounded-surface border bg-card/60 p-2.5"
-    >
-      <header className="flex min-w-0 items-center gap-1.5">
-        <Badge appearance="outline" size="xs">
-          {kindLabels[change.kind]}
-        </Badge>
-        <Badge appearance="outline" size="xs">
-          {scopeLabels[change.scope]}
-        </Badge>
-        <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">
-          {change.name}
-        </span>
-        {decision === 'applied' && (
-          <span className="flex shrink-0 items-center gap-1 text-2xs text-success-foreground">
-            <StatusIcon status="success" />
-            Applied
+    <Panel asChild surface="raised" className="space-y-2 p-2.5">
+      <article
+        aria-label={`${kindLabels[change.kind]} ${change.name}`}
+        data-proposal-change={change.name}
+        data-proposal-state={decision ?? 'open'}
+      >
+        <header className="flex min-w-0 items-center gap-1.5">
+          <Badge appearance="outline" size="xs">
+            {kindLabels[change.kind]}
+          </Badge>
+          <Badge appearance="outline" size="xs">
+            {scopeLabels[change.scope]}
+          </Badge>
+          <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">
+            {change.name}
           </span>
+          {decision === 'applied' && (
+            <span className="flex shrink-0 items-center gap-1 text-2xs text-success-foreground">
+              <StatusIcon status="success" />
+              Applied
+            </span>
+          )}
+          {decision === 'discarded' && (
+            <span className="shrink-0 text-2xs text-muted-foreground">
+              Discarded
+            </span>
+          )}
+        </header>
+        {change.summary && (
+          <p className="text-xs leading-5 [overflow-wrap:anywhere]">
+            {change.summary}
+          </p>
         )}
-        {decision === 'discarded' && (
-          <span className="shrink-0 text-2xs text-muted-foreground">
-            Discarded
-          </span>
+        {!decision && (
+          <>
+            {base.status === 'loading' && (
+              <StatusMessage tone="loading">
+                Reading the current file…
+              </StatusMessage>
+            )}
+            {base.status === 'error' && (
+              <StatusMessage
+                variant="notice"
+                tone="error"
+                actions={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setBase({ status: 'loading' });
+                      setAttempt(value => value + 1);
+                    }}
+                  >
+                    <RefreshCw />
+                    Retry
+                  </Button>
+                }
+              >
+                {base.message}
+              </StatusMessage>
+            )}
+            {base.status === 'ready' && (
+              <>
+                <p className="helper-text">{label}</p>
+                {unchanged ? (
+                  <p className="helper-text">
+                    The proposed text matches the current file.
+                  </p>
+                ) : (
+                  <ProposalDiff
+                    name={`${change.name}.md`}
+                    before={base.text}
+                    after={change.document}
+                  />
+                )}
+              </>
+            )}
+            {issues.length > 0 && <IssueList issues={issues} />}
+            {errors.length > 0 && (
+              <p className="helper-text">
+                Errors block Apply. Ask the assistant to fix them.
+              </p>
+            )}
+            {outcome.status === 'conflict' && (
+              <StatusMessage
+                variant="notice"
+                tone="warning"
+                announce="assertive"
+                actions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={reload}
+                  >
+                    <RefreshCw />
+                    Reload
+                  </Button>
+                }
+              >
+                The file changed since the assistant read it. Reload to compare
+                with the current file.
+              </StatusMessage>
+            )}
+            {outcome.status === 'refused' && (
+              <StatusMessage
+                variant="notice"
+                tone="error"
+                title="The change was refused."
+              >
+                <IssueList issues={outcome.issues} />
+              </StatusMessage>
+            )}
+            {outcome.status === 'error' && (
+              <StatusMessage tone="error">{outcome.message}</StatusMessage>
+            )}
+            <div className="flex justify-end gap-1.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={outcome.status === 'applying'}
+                onClick={() => onDecision('discarded')}
+              >
+                Discard
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                disabled={
+                  !connected ||
+                  base.status !== 'ready' ||
+                  errors.length > 0 ||
+                  unchanged ||
+                  outcome.status === 'applying' ||
+                  outcome.status === 'conflict'
+                }
+                onClick={() => void apply()}
+              >
+                {outcome.status === 'applying' ? 'Applying…' : 'Apply'}
+              </Button>
+            </div>
+          </>
         )}
-      </header>
-      {change.summary && (
-        <p className="text-xs leading-5 [overflow-wrap:anywhere]">
-          {change.summary}
-        </p>
-      )}
-      {!decision && (
-        <>
-          {base.status === 'loading' && (
-            <StatusMessage tone="loading">
-              Reading the current file…
-            </StatusMessage>
-          )}
-          {base.status === 'error' && (
-            <StatusMessage
-              variant="notice"
-              tone="error"
-              actions={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => {
-                    setBase({ status: 'loading' });
-                    setAttempt(value => value + 1);
-                  }}
-                >
-                  <RefreshCw />
-                  Retry
-                </Button>
-              }
-            >
-              {base.message}
-            </StatusMessage>
-          )}
-          {base.status === 'ready' && (
-            <>
-              <p className="helper-text">{label}</p>
-              {unchanged ? (
-                <p className="helper-text">
-                  The proposed text matches the current file.
-                </p>
-              ) : (
-                <ProposalDiff
-                  name={`${change.name}.md`}
-                  before={base.text}
-                  after={change.document}
-                />
-              )}
-            </>
-          )}
-          {issues.length > 0 && <IssueList issues={issues} />}
-          {errors.length > 0 && (
-            <p className="helper-text">
-              Errors block Apply. Ask the assistant to fix them.
-            </p>
-          )}
-          {outcome.status === 'conflict' && (
-            <StatusMessage
-              variant="notice"
-              tone="warning"
-              announce="assertive"
-              actions={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={reload}
-                >
-                  <RefreshCw />
-                  Reload
-                </Button>
-              }
-            >
-              The file changed since the assistant read it. Reload to compare
-              with the current file.
-            </StatusMessage>
-          )}
-          {outcome.status === 'refused' && (
-            <StatusMessage
-              variant="notice"
-              tone="error"
-              title="The change was refused."
-            >
-              <IssueList issues={outcome.issues} />
-            </StatusMessage>
-          )}
-          {outcome.status === 'error' && (
-            <StatusMessage tone="error">{outcome.message}</StatusMessage>
-          )}
-          <div className="flex justify-end gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={outcome.status === 'applying'}
-              onClick={() => onDecision('discarded')}
-            >
-              Discard
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              disabled={
-                !connected ||
-                base.status !== 'ready' ||
-                errors.length > 0 ||
-                unchanged ||
-                outcome.status === 'applying' ||
-                outcome.status === 'conflict'
-              }
-              onClick={() => void apply()}
-            >
-              {outcome.status === 'applying' ? 'Applying…' : 'Apply'}
-            </Button>
-          </div>
-        </>
-      )}
-    </article>
+      </article>
+    </Panel>
   );
 }

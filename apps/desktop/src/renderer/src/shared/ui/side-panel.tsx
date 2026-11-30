@@ -146,7 +146,7 @@ export function SidePanelFooter({
   return (
     <Toolbar
       {...props}
-      bordered={false}
+      edge="none"
       className={cn('h-10 border-t px-3', className)}
     />
   );

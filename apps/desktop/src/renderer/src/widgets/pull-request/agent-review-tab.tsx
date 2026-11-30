@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import type {
@@ -298,7 +299,7 @@ export function AgentReviewTab({
               </StatusMessage>
             )}
             {draft.summary && (
-              <div className="rounded-surface border bg-card px-3 py-2">
+              <div className="px-3 py-2">
                 <p className="helper-text mb-1 font-medium">Summary</p>
                 <MessageBody
                   body={draft.summary}
@@ -321,7 +322,7 @@ export function AgentReviewTab({
               </p>
             )}
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
-            <div className="space-y-2">
+            <ListGroup as="div">
               {draft.findings.map(finding => (
                 <ReviewFindingCard
                   key={`${finding.id}:${draft.revision}`}
@@ -332,7 +333,7 @@ export function AgentReviewTab({
                   onSaveRule={setRule}
                 />
               ))}
-            </div>
+            </ListGroup>
           </>
         )}
       </div>

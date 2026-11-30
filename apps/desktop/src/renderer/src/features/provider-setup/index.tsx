@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw, TerminalSquare } from 'lucide-react';
 import {
@@ -48,7 +49,7 @@ export function ProviderSetup({
           </Button>
         }
       />
-      <ul className="grid gap-3">
+      <ListGroup>
         {providers.map(provider => {
           const state = statuses[provider];
           const summary = providerSummary(provider, state);
@@ -58,7 +59,7 @@ export function ProviderSetup({
               key={provider}
               aria-label={providerLabels[provider]}
               data-provider-setup-item={provider}
-              className="min-w-0 space-y-2.5 rounded-surface border bg-card p-3"
+              className="min-w-0 space-y-2.5 p-3"
             >
               <div className="flex items-center gap-2">
                 <ProviderGlyph
@@ -91,7 +92,7 @@ export function ProviderSetup({
             </li>
           );
         })}
-      </ul>
+      </ListGroup>
     </section>
   );
 }

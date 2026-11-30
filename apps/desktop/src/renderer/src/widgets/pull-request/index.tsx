@@ -33,7 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { PanelAction, Toolbar } from '@/shared/ui/panel';
+import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -548,10 +548,10 @@ export default function PullRequestPanel({
             aria-label="Loading pull request"
             aria-busy="true"
           >
-            <div className="space-y-2 border-b px-3 py-3">
+            <PanelStrip className="space-y-2 py-3">
               <Skeleton className="h-3 w-3/4" />
               <Skeleton className="w-1/2" />
-            </div>
+            </PanelStrip>
             <div className="flex h-9 items-center gap-4 border-b px-3">
               <Skeleton className="w-14" />
               <Skeleton className="w-14" />
@@ -567,7 +567,7 @@ export default function PullRequestPanel({
         )
       ) : (
         <>
-          <div className="shrink-0 border-b px-3 py-2.5">
+          <PanelStrip className="py-2.5">
             <p className="line-clamp-2 text-ui font-medium">{data.title}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground">
               <span>{data.author?.login ?? 'unknown'}</span>
@@ -602,7 +602,7 @@ export default function PullRequestPanel({
                 </StatusMessage>
               )}
             </div>
-          </div>
+          </PanelStrip>
           <div className="@container shrink-0 border-b">
             <div className="flex flex-col @min-[28rem]:flex-row @min-[28rem]:items-center">
               <Tabs
@@ -773,11 +773,11 @@ export default function PullRequestPanel({
             )}
           </TabPanel>
           {sendTargetTitle && tab !== 'summary' && tab !== 'agent-review' && (
-            <p className="helper-text shrink-0 truncate border-t px-3 py-1">
+            <PanelStrip as="p" edge="top" className="helper-text truncate py-1">
               Comments go to the composer of{' '}
               <span className="text-foreground">{sendTargetTitle}</span>.
               Nothing is sent until you press Send.
-            </p>
+            </PanelStrip>
           )}
         </>
       )}

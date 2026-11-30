@@ -1,3 +1,4 @@
+import { Panel } from '@/shared/ui/panel';
 import '@xyflow/react/dist/base.css';
 import {
   useCallback,
@@ -33,7 +34,7 @@ import { InspectorPanel } from './inspector-panel';
 import { IssuesStrip } from './issues-strip';
 import { NodePicker, type AddRequest } from './node-picker';
 import type { RunBadge } from './nodes';
-import { Toolbar } from './toolbar';
+import { EditorToolbar } from './toolbar';
 import type { RunPermissions } from './run-popover';
 import {
   useEditorState,
@@ -295,7 +296,7 @@ export default function WorkflowGraphEditor({
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <ReactFlowProvider>
-        <Toolbar
+        <EditorToolbar
           state={editorState}
           directory={directory}
           statuses={statuses}
@@ -331,14 +332,18 @@ export default function WorkflowGraphEditor({
                 onRequestAdd={requestAdd}
               />
               {state.notice && (
-                <StatusMessage
-                  variant="notice"
-                  announce="assertive"
-                  data-editor-notice
-                  className="pointer-events-none absolute top-3 left-1/2 z-10 max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-surface border bg-card text-card-foreground shadow-(--popover-shadow) [overflow-wrap:anywhere]"
+                <Panel
+                  surface="floating"
+                  className="pointer-events-none absolute top-3 left-1/2 z-10 max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2"
                 >
-                  {state.notice}
-                </StatusMessage>
+                  <StatusMessage
+                    variant="notice"
+                    announce="assertive"
+                    data-editor-notice
+                  >
+                    {state.notice}
+                  </StatusMessage>
+                </Panel>
               )}
             </div>
             <div

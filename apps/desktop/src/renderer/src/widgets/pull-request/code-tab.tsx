@@ -16,7 +16,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Label } from '@/shared/ui/label';
 import { ListRow } from '@/shared/ui/list-row';
-import { Toolbar, ToolbarSpacer } from '@/shared/ui/panel';
+import { PanelStrip, Toolbar, ToolbarSpacer } from '@/shared/ui/panel';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -434,7 +434,10 @@ export function CodeTab({
                 aria-label={`Changes in ${file.path}`}
                 className="scroll-mt-0 border-b"
               >
-                <header className="sticky top-0 z-[1] flex h-9 items-center gap-2 border-b bg-background pr-2 pl-1">
+                <PanelStrip
+                  as="header"
+                  className="sticky top-0 z-[1] flex h-9 items-center gap-2 bg-background py-0 pr-2 pl-1"
+                >
                   <ListRow
                     onClick={() =>
                       setExpanded(previous => ({
@@ -498,7 +501,7 @@ export function CodeTab({
                       Viewed
                     </Label>
                   </span>
-                </header>
+                </PanelStrip>
                 {open && (
                   <div className="animate-in duration-base ease-out fade-in-0">
                     {file.patchTruncated && (

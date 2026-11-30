@@ -186,9 +186,9 @@ function FlowStep({ data, selected }: NodeProps<FlowStepNode>) {
     <div data-flow-step={data.editor.id} style={{ width: NODE_WIDTH }}>
       <StepNodeView selected={selected} data={data} />
       {data.rows.length > 0 && (
-        <div className="mt-1 rounded-surface border border-info-panel-border bg-info-panel">
+        <Panel surface="raised" className="mt-1 p-0">
           <SessionRows {...data} />
-        </div>
+        </Panel>
       )}
     </div>
   );
@@ -511,7 +511,7 @@ export default function WorkflowFlows({
         >
           <Toolbar
             label="Flows zoom controls"
-            bordered={false}
+            edge="none"
             className="pointer-events-auto h-auto w-fit gap-0.5 rounded-surface border bg-background p-0.5"
           >
             <ZoomControls

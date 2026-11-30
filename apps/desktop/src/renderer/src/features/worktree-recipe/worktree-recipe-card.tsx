@@ -1,3 +1,4 @@
+import { Panel } from '@/shared/ui/panel';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
@@ -33,9 +34,10 @@ function ApprovalCard({
   decide,
 }: WorktreeRecipeCardProps) {
   return (
-    <section
+    <Panel
+      surface="raised"
       aria-label="Worktree recipe approval"
-      className="space-y-3 rounded-surface border bg-card p-4"
+      className="space-y-3 p-4"
     >
       <p className="helper-text">Worktree recipe</p>
       <SectionLabel as="h2" emphasis>
@@ -69,7 +71,7 @@ function ApprovalCard({
         </Button>
       </div>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-    </section>
+    </Panel>
   );
 }
 
@@ -85,9 +87,10 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
       run.status === 'interrupted');
   const ports = run.resources?.ports ?? [];
   return (
-    <section
+    <Panel
+      surface="raised"
       aria-label="Worktree recipe"
-      className="space-y-2 rounded-surface border bg-card px-3 py-2.5"
+      className="space-y-2 px-3 py-2.5"
     >
       <StatusMessage
         variant="notice"
@@ -150,6 +153,6 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
         </StatusMessage>
       )}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-    </section>
+    </Panel>
   );
 }

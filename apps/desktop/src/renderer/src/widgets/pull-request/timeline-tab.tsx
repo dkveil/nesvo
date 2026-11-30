@@ -1,3 +1,4 @@
+import { PanelStrip } from '@/shared/ui/panel';
 import { InlineCode } from '@/shared/ui/inline-code';
 import type { Tone } from '@/entities/status/tone';
 import { useRef, useState } from 'react';
@@ -96,7 +97,7 @@ function TimelineEntry({
   const author = item.author?.login ?? 'unknown';
   return (
     <li className="border-b border-border">
-      <div className="flex h-8 items-center gap-2 border-b px-3 text-xs">
+      <PanelStrip className="flex h-8 items-center gap-2 text-xs">
         <MessageSquare
           aria-hidden="true"
           className="size-3.5 shrink-0 text-muted-foreground"
@@ -118,7 +119,7 @@ function TimelineEntry({
           now={now}
           className="shrink-0 text-2xs text-muted-foreground tabular-nums"
         />
-      </div>
+      </PanelStrip>
       {item.body.trim() ? (
         <>
           <MessageBody

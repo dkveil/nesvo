@@ -9,7 +9,7 @@ import { FileDiff, GitCompareArrows, RefreshCw, WrapText } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
-import { PanelAction, Toolbar } from '@/shared/ui/panel';
+import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { SkeletonList } from '@/shared/ui/skeleton';
@@ -357,7 +357,10 @@ export default function SessionChangesPanel({
                 aria-label={`Changes in ${file.path}`}
                 className="border-b"
               >
-                <header className="sticky top-0 z-[1] flex h-9 items-center gap-1 border-b bg-background pr-1.5 pl-1">
+                <PanelStrip
+                  as="header"
+                  className="sticky top-0 z-[1] flex h-9 items-center gap-1 bg-background py-0 pr-1.5 pl-1"
+                >
                   <Hint
                     label={
                       file.previousPath
@@ -402,7 +405,7 @@ export default function SessionChangesPanel({
                     path={file.path}
                     onOpen={() => setFullscreen(file.path)}
                   />
-                </header>
+                </PanelStrip>
                 {open && fullscreen !== file.path && (
                   <div className="animate-in bg-code-background duration-base ease-out fade-in-0">
                     {renderDiff(file, false)}

@@ -304,7 +304,7 @@ import {
   McpRepositoryNotice,
   RepositoryDecision,
 } from '@/features/session-mcp/mcp-repository-notice';
-import { PanelBody } from '@/shared/ui/panel';
+import { PanelStrip, PanelBody } from '@/shared/ui/panel';
 import { useMcpConfiguration } from '@/features/session-mcp/use-mcp-configuration';
 import { SetupProfileSettings } from '@/widgets/settings/setup-profile-settings';
 import { useSetupDrift } from '@/widgets/settings/use-setup-drift';
@@ -5136,12 +5136,12 @@ ${text}`
           )}
         </header>
         {store.error && (
-          <div className="flex max-h-32 shrink-0 flex-wrap items-center gap-3 overflow-y-auto border-b px-5 py-2.5">
+          <PanelStrip className="flex max-h-32 flex-wrap items-center gap-3 overflow-y-auto px-5 py-2.5">
             <StatusMessage tone="error">{store.error}</StatusMessage>
             <Button variant="ghost" onClick={() => window.location.reload()}>
               Reload window
             </Button>
-          </div>
+          </PanelStrip>
         )}
         {providerIssue && selected && (
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-2">
@@ -5160,7 +5160,7 @@ ${text}`
           </div>
         )}
         {setupChangedHere && (
-          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-5 py-2">
+          <PanelStrip className="flex flex-wrap items-center gap-3 px-5">
             <StatusMessage>
               Setup changed on {setupComputer?.name ?? 'this computer'}.
               {setupDrift.count > 0 &&
@@ -5180,7 +5180,7 @@ ${text}`
             >
               Review setup changes
             </Button>
-          </div>
+          </PanelStrip>
         )}
         <main className="relative flex min-h-0 min-w-0 flex-1">
           {showingNewThread ? (

@@ -1,7 +1,7 @@
 import { useReactFlow, useViewport } from '@xyflow/react';
 import { LayoutGrid, Map } from 'lucide-react';
 import { IconButton } from '@/shared/ui/icon-button';
-import { ToolbarSeparator } from '@/shared/ui/panel';
+import { Toolbar, ToolbarSeparator } from '@/shared/ui/panel';
 import { ZoomControls } from '@/shared/ui/zoom-controls';
 
 type Props = {
@@ -22,10 +22,11 @@ export function CanvasControls({
   const { zoomIn, zoomOut } = useReactFlow();
   const { zoom } = useViewport();
   return (
-    <div
-      role="toolbar"
-      aria-label="Canvas controls"
-      className="glass-popover absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-surface border p-0.5"
+    <Toolbar
+      surface="floating"
+      label="Canvas controls"
+
+      className="absolute bottom-3 left-3 z-10"
     >
       <ZoomControls
         zoom={zoom}
@@ -44,6 +45,6 @@ export function CanvasControls({
           <LayoutGrid />
         </IconButton>
       )}
-    </div>
+    </Toolbar>
   );
 }

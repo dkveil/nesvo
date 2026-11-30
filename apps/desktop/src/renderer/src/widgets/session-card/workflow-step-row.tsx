@@ -1,3 +1,4 @@
+import { PanelStrip } from '@/shared/ui/panel';
 import type { WorkflowsApi } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -116,7 +117,10 @@ export function WorkflowStepRow({
           data-step-result={step.index}
           className="flex max-h-[min(36rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"
         >
-          <header className="flex h-9 shrink-0 items-center gap-2.5 border-b px-3">
+          <PanelStrip
+            as="header"
+            className="flex h-9 items-center gap-2.5 py-0"
+          >
             <StepStateIcon state={step.state} className="size-4" />
             <h3 className="min-w-0 flex-1 truncate text-ui font-medium">
               {step.definition.name}
@@ -124,7 +128,7 @@ export function WorkflowStepRow({
             <span className="shrink-0 text-2xs text-muted-foreground">
               {phaseLabels[step.definition.phase]}
             </span>
-          </header>
+          </PanelStrip>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             <StepResult
               run={run}

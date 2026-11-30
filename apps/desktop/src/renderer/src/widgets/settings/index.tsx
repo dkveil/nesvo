@@ -1,3 +1,4 @@
+import { PanelStrip } from '@/shared/ui/panel';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronRight, Search, X } from 'lucide-react';
@@ -166,7 +167,10 @@ export function Settings({
               </NavList>
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
-              <header className="flex h-10 shrink-0 items-center gap-2 border-b pr-2 pl-4">
+              <PanelStrip
+                as="header"
+                className="flex h-10 items-center gap-2 py-0 pr-2 pl-4"
+              >
                 <nav
                   aria-label="Settings breadcrumb"
                   className="min-w-0 flex-1"
@@ -190,7 +194,7 @@ export function Settings({
                     <X />
                   </IconButton>
                 </DialogClose>
-              </header>
+              </PanelStrip>
               <div
                 hidden={searching}
                 key={page}

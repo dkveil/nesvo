@@ -1,16 +1,58 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, HTMLAttributes, ReactNode } from 'react';
+import { Slot } from 'radix-ui';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
 
-export function Panel({ className, ...props }: ComponentProps<'section'>) {
+const floatingSurface =
+  'glass-popover rounded-surface border border-border shadow-(--popover-shadow)';
+
+const panelSurfaces = {
+  canvas: 'bg-background',
+  raised: 'rounded-surface border border-info-panel-border bg-info-panel p-3',
+  floating: floatingSurface,
+} as const;
+
+export function Panel({
+  asChild,
+  surface = 'canvas',
+  className,
+  ...props
+}: ComponentProps<'section'> & {
+  asChild?: boolean;
+  surface?: keyof typeof panelSurfaces;
+}) {
+  const Element = asChild ? Slot.Root : 'section';
   return (
-    <section
+    <Element
       data-slot="panel"
       className={cn(
-        'flex min-h-0 min-w-0 flex-col bg-background text-foreground',
+        'flex min-h-0 min-w-0 flex-col text-foreground',
+        surface === 'floating' && 'overflow-hidden',
+        panelSurfaces[surface],
         className,
       )}
+      {...props}
+    />
+  );
+}
+
+const stripEdges = { bottom: 'border-b', top: 'border-t', none: '' } as const;
+type StripEdge = keyof typeof stripEdges;
+
+export function PanelStrip({
+  as: Element = 'div',
+  edge = 'bottom',
+  className,
+  ...props
+}: HTMLAttributes<HTMLElement> & {
+  as?: 'div' | 'header' | 'footer' | 'nav' | 'p';
+  edge?: StripEdge;
+}) {
+  return (
+    <Element
+      data-slot="panel-strip"
+      className={cn('shrink-0 px-3 py-2', stripEdges[edge], className)}
       {...props}
     />
   );
@@ -97,12 +139,14 @@ export function PanelAction({
 
 type ToolbarProps = ComponentProps<'div'> & {
   label: string;
-  bordered?: boolean;
+  edge?: StripEdge;
+  surface?: 'flat' | 'floating';
 };
 
 export function Toolbar({
   label,
-  bordered = true,
+  surface = 'flat',
+  edge = surface === 'floating' ? 'none' : 'bottom',
   className,
   ...props
 }: ToolbarProps) {
@@ -112,8 +156,9 @@ export function Toolbar({
       aria-label={label}
       data-slot="toolbar"
       className={cn(
-        'flex h-9 shrink-0 items-center gap-1 px-1.5',
-        bordered && 'border-b',
+        'flex min-h-9 shrink-0 items-center gap-1 px-1.5',
+        surface === 'floating' && floatingSurface,
+        stripEdges[edge],
         className,
       )}
       {...props}

@@ -1,3 +1,4 @@
+import { PanelStrip } from '@/shared/ui/panel';
 import { useState } from 'react';
 import {
   REVIEW_SEVERITY_ORDER,
@@ -79,11 +80,14 @@ export function ReviewFindingCard({
       data-finding-id={finding.id}
       data-finding-state={finding.state}
       className={cn(
-        'rounded-surface border bg-card text-foreground transition-opacity duration-base',
+        'text-foreground transition-opacity duration-base',
         discarded && 'opacity-60',
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-1.5 border-b px-3 py-1.5">
+      <PanelStrip
+        as="header"
+        className="flex min-w-0 flex-wrap items-center gap-1.5"
+      >
         <Badge size="xs" tone={severityTones[finding.severity]}>
           {severityLabels[finding.severity]}
         </Badge>
@@ -104,7 +108,7 @@ export function ReviewFindingCard({
         >
           {stateLabels[finding.state]}
         </Badge>
-      </header>
+      </PanelStrip>
       {editing ? (
         <div className="grid gap-2 p-3">
           <div className="grid grid-cols-2 gap-2">
@@ -199,7 +203,11 @@ export function ReviewFindingCard({
         </div>
       )}
       {editable && !editing && (
-        <footer className="flex flex-wrap items-center gap-1 border-t px-2 py-1.5">
+        <PanelStrip
+          as="footer"
+          edge="top"
+          className="flex flex-wrap items-center gap-1"
+        >
           <Button
             type="button"
             variant="ghost"
@@ -253,7 +261,7 @@ export function ReviewFindingCard({
               Save as rule
             </Button>
           )}
-        </footer>
+        </PanelStrip>
       )}
     </article>
   );

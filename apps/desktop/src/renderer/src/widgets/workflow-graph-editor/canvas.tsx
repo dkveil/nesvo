@@ -1,3 +1,4 @@
+import { Panel } from '@/shared/ui/panel';
 import {
   useCallback,
   useEffect,
@@ -359,17 +360,21 @@ export function EditorCanvas({
       />
       <PhaseFrames nodes={document.nodes} />
       {minimap && (
-        <MiniMap
-          pannable
-          zoomable
-          position="bottom-right"
-          className="!m-3 !mb-16 rounded-surface border shadow-(--popover-shadow)"
-          nodeColor={node =>
-            node.type === 'start' ? 'var(--primary)' : 'var(--muted-foreground)'
-          }
-          nodeBorderRadius={8}
-          aria-label="Minimap"
-        />
+        <Panel asChild surface="floating">
+          <MiniMap
+            pannable
+            zoomable
+            position="bottom-right"
+            className="m-3! mb-16!"
+            nodeColor={node =>
+              node.type === 'start'
+                ? 'var(--primary)'
+                : 'var(--muted-foreground)'
+            }
+            nodeBorderRadius={8}
+            aria-label="Minimap"
+          />
+        </Panel>
       )}
       <CanvasControls
         onFit={fitGraph}

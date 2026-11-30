@@ -1,3 +1,4 @@
+import { Panel } from '@/shared/ui/panel';
 import { InlineCode } from '@/shared/ui/inline-code';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -49,7 +50,7 @@ export function Specimen({
   className,
 }: SpecimenProps) {
   return (
-    <div className="overflow-hidden rounded-surface border bg-card">
+    <Panel surface="raised" className="overflow-hidden p-0">
       <div className="flex h-8 items-center justify-between gap-3 border-b px-3">
         <h3 className="truncate text-ui font-medium">{title}</h3>
         {source && (
@@ -61,7 +62,7 @@ export function Specimen({
       <div className={cn('space-y-3 bg-background p-4', className)}>
         {children}
       </div>
-    </div>
+    </Panel>
   );
 }
 
