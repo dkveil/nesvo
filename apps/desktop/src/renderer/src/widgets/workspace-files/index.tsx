@@ -39,7 +39,7 @@ import { ListRow } from '@/shared/ui/list-row';
 import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { TabPanel, Tabs } from '@/shared/ui/tabs';
+import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { SearchField } from '@/shared/ui/search-field';
 import { FileGlyph } from './file-glyph';
 
@@ -62,7 +62,6 @@ type DirectoryState = {
 };
 
 const MAX_TREE_LEVEL = 12;
-const TABS_ID = 'workspace-files';
 
 const fileName = (path: string) => path.split('/').at(-1) ?? path;
 
@@ -568,72 +567,69 @@ export default function WorkspaceFiles({
           </PanelAction>
         )}
       </SidePanelHeader>
-      {editing && (
-        <>
-          <Tabs
-            variant="editor"
-            label="Open files"
-            idPrefix={TABS_ID}
-            value={path}
-            onChange={setPath}
-            onClose={closeTab}
-            options={tabs.map(tab => ({
-              value: tab,
-              label: fileName(tab),
-              icon: <FileGlyph name={fileName(tab)} />,
-              closable: true,
-            }))}
-          />
-          <PanelStrip
-            as="nav"
-            aria-label="File path"
-            className="flex h-7 items-center gap-1.5 overflow-hidden py-0 text-2xs whitespace-nowrap text-muted-foreground"
-          >
-            <span>Current workspace</span>
-            <ChevronRight
-              className="size-3 shrink-0 opacity-60"
-              aria-hidden="true"
-            />
-            <span>{name}</span>
-            {segments.map((segment, index) => (
-              <Fragment key={`${index}:${segment}`}>
-                <ChevronRight
-                  className="size-3 shrink-0 opacity-60"
-                  aria-hidden="true"
-                />
-                <span
-                  className={cn(
-                    'truncate',
-                    index === segments.length - 1 &&
-                      'font-medium text-foreground',
-                  )}
-                >
-                  {segment}
-                </span>
-              </Fragment>
-            ))}
-          </PanelStrip>
-        </>
-      )}
-      <div className="flex min-h-0 min-w-0 flex-1">
+      <TabsRoot value={path} onChange={setPath}>
         {editing && (
-          <TabPanel
-            idPrefix={TABS_ID}
-            value={path}
-            className="min-h-0 min-w-0 flex-1"
-          >
-            <FilePreview
-              key={`${path}:${refresh}`}
-              path={path}
-              line={path === initialFile?.path ? initialFile.line : undefined}
-              sessionId={session.id}
-              api={api}
-              wrap={wrap}
+          <>
+            <Tabs
+              variant="editor"
+              label="Open files"
+              value={path}
+
+              onClose={closeTab}
+              options={tabs.map(tab => ({
+                value: tab,
+                label: fileName(tab),
+                icon: <FileGlyph name={fileName(tab)} />,
+                closable: true,
+              }))}
             />
-          </TabPanel>
+            <PanelStrip
+              as="nav"
+              aria-label="File path"
+              className="flex h-7 items-center gap-1.5 overflow-hidden py-0 text-2xs whitespace-nowrap text-muted-foreground"
+            >
+              <span>Current workspace</span>
+              <ChevronRight
+                className="size-3 shrink-0 opacity-60"
+                aria-hidden="true"
+              />
+              <span>{name}</span>
+              {segments.map((segment, index) => (
+                <Fragment key={`${index}:${segment}`}>
+                  <ChevronRight
+                    className="size-3 shrink-0 opacity-60"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={cn(
+                      'truncate',
+                      index === segments.length - 1 &&
+                        'font-medium text-foreground',
+                    )}
+                  >
+                    {segment}
+                  </span>
+                </Fragment>
+              ))}
+            </PanelStrip>
+          </>
         )}
-        {tree}
-      </div>
+        <div className="flex min-h-0 min-w-0 flex-1">
+          {editing && (
+            <TabPanel value={path} className="min-h-0 min-w-0 flex-1">
+              <FilePreview
+                key={`${path}:${refresh}`}
+                path={path}
+                line={path === initialFile?.path ? initialFile.line : undefined}
+                sessionId={session.id}
+                api={api}
+                wrap={wrap}
+              />
+            </TabPanel>
+          )}
+          {tree}
+        </div>
+      </TabsRoot>
     </SidePanel>
   );
 }

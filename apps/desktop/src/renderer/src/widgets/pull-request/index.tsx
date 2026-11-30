@@ -37,7 +37,7 @@ import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { TabPanel, Tabs } from '@/shared/ui/tabs';
+import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { Hint } from '@/shared/ui/tooltip';
 import { AgentReviewTab, type AgentReviewApi } from './agent-review-tab';
 import { CheckoutControl } from './checkout-control';
@@ -64,8 +64,6 @@ import { useResource } from './use-resource';
 const RELATIVE_TIME_REFRESH_MS = 60_000;
 const STALE_REVISION_REASON =
   'The pull request changed. Refresh to review the latest commit.';
-
-const PANEL_ID_PREFIX = 'pull-request';
 
 const EMPTY_REVIEW_DRAFT: ReviewDraft = { event: 'comment', body: '' };
 
@@ -603,175 +601,175 @@ export default function PullRequestPanel({
               )}
             </div>
           </PanelStrip>
-          <div className="@container shrink-0 border-b">
-            <div className="flex flex-col @min-[28rem]:flex-row @min-[28rem]:items-center">
-              <Tabs
-                label="Pull request sections"
-                idPrefix={PANEL_ID_PREFIX}
-                value={tab}
-                onChange={changeTab}
-                keepLabelsVisible
-                options={
-                  inSession
-                    ? [
-                        { value: 'summary', label: 'Summary' },
-                        {
-                          value: 'code',
-                          label: 'Code',
-                          count: data.changedFiles,
-                        },
-                        {
-                          value: 'threads',
-                          label: 'Threads',
-                          count: threads.data?.threads.filter(
-                            thread => !thread.isResolved,
-                          ).length,
-                        },
-                      ]
-                    : [
-                        { value: 'summary', label: 'Summary' },
-                        {
-                          value: 'timeline',
-                          label: 'Timeline',
-                          count: data.timeline.length,
-                        },
-                        {
-                          value: 'code',
-                          label: 'Code',
-                          count: data.changedFiles,
-                        },
-                        { value: 'agent-review', label: 'Agent review' },
-                      ]
-                }
-                className="min-w-0 border-b-0 @min-[28rem]:flex-1"
-              />
-              <div className="flex shrink-0 items-center justify-end gap-2 pr-2 not-empty:pb-1 @min-[28rem]:not-empty:pb-0">
-                {!inSession && tab === 'code' && files.data && (
-                  <span
-                    className="text-2xs text-muted-foreground tabular-nums"
-                    aria-live="polite"
-                  >
-                    {viewedCount} / {changedPaths.length} viewed
-                  </span>
-                )}
-                {!inSession && data.state === 'open' && (
-                  <ReviewControl
-                    events={allowedReviewEvents}
-                    draft={reviewDraft}
-                    blockedReason={blockedReason}
-                    state={actions.states.review}
-                    onDraftChange={editReview}
-                    onSubmit={submitReview}
-                  />
-                )}
+          <TabsRoot value={tab} onChange={changeTab}>
+            <div className="@container shrink-0 border-b">
+              <div className="flex flex-col @min-[28rem]:flex-row @min-[28rem]:items-center">
+                <Tabs
+                  label="Pull request sections"
+                  value={tab}
+
+                  keepLabelsVisible
+                  options={
+                    inSession
+                      ? [
+                          { value: 'summary', label: 'Summary' },
+                          {
+                            value: 'code',
+                            label: 'Code',
+                            count: data.changedFiles,
+                          },
+                          {
+                            value: 'threads',
+                            label: 'Threads',
+                            count: threads.data?.threads.filter(
+                              thread => !thread.isResolved,
+                            ).length,
+                          },
+                        ]
+                      : [
+                          { value: 'summary', label: 'Summary' },
+                          {
+                            value: 'timeline',
+                            label: 'Timeline',
+                            count: data.timeline.length,
+                          },
+                          {
+                            value: 'code',
+                            label: 'Code',
+                            count: data.changedFiles,
+                          },
+                          { value: 'agent-review', label: 'Agent review' },
+                        ]
+                  }
+                  className="min-w-0 border-b-0 @min-[28rem]:flex-1"
+                />
+                <div className="flex shrink-0 items-center justify-end gap-2 pr-2 not-empty:pb-1 @min-[28rem]:not-empty:pb-0">
+                  {!inSession && tab === 'code' && files.data && (
+                    <span
+                      className="text-2xs text-muted-foreground tabular-nums"
+                      aria-live="polite"
+                    >
+                      {viewedCount} / {changedPaths.length} viewed
+                    </span>
+                  )}
+                  {!inSession && data.state === 'open' && (
+                    <ReviewControl
+                      events={allowedReviewEvents}
+                      draft={reviewDraft}
+                      blockedReason={blockedReason}
+                      state={actions.states.review}
+                      onDraftChange={editReview}
+                      onSubmit={submitReview}
+                    />
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-          <TabPanel
-            idPrefix={PANEL_ID_PREFIX}
-            value={tab}
-            className={cn(
-              'flex min-h-0 flex-1 flex-col',
-              tab !== 'code' &&
-                tab !== 'threads' &&
-                tab !== 'agent-review' &&
-                'overflow-y-auto',
-            )}
-          >
-            {tab === 'summary' && (
-              <SummaryTab
-                pullRequest={data}
-                blockedReason={blockedReason}
-                reviewEvents={allowedReviewEvents}
-                reviewDraft={reviewDraft}
-                reviewState={actions.states.review}
-                onReviewDraftChange={editReview}
-                onReview={() => void submitReview()}
-              />
-            )}
-            {tab === 'timeline' && (
-              <TimelineTab
-                pullRequest={data}
-                now={now}
-                blockedReason={blockedReason}
-                sendReason={sendReason}
-                onSend={sendDiscussion}
-                commentState={actions.states.comment}
-                onCommentEdit={() => actions.clear('comment')}
-                onComment={async body => {
-                  const done = await actions.run(
-                    'comment',
-                    { action: 'comment', body },
-                    'Comment posted.',
-                  );
-                  if (done) bump('pullRequest');
-                  return done;
-                }}
-              />
-            )}
-            {tab === 'threads' && (
-              <ThreadsTab
-                threads={threads}
-                sendReason={sendReason}
-                onSendAll={sendThreads}
-                onRetry={() => bump('threads')}
-                renderThread={renderThread}
-              />
-            )}
-            {tab === 'code' && (
-              <CodeTab
-                files={files}
-                threads={threads}
-                viewed={viewedPaths}
-                sendReason={sendReason}
-                commentReason={commentReason}
-                staleReason={staleReason}
-                lineCommentState={actions.states['line-comment']}
-                agentComments={agentComments}
-                onRefresh={refreshAll}
-                onLineCommentEdit={() => actions.clear('line-comment')}
-                onLineComment={async draft => {
-                  if (!files.data) return false;
-                  const done = await actions.run(
-                    'line-comment',
-                    {
-                      action: 'line-comment',
-                      commitId: files.data.headSha,
-                      path: draft.path,
-                      side: draft.side,
-                      line: draft.line,
-                      startLine: draft.startLine,
-                      body: draft.body,
-                    },
-                    'Comment posted.',
-                  );
-                  if (done) bump('threads');
-                  return done;
-                }}
-                onToggleViewed={toggleViewed}
-                onSendAll={sendThreads}
-                onRetry={() => {
-                  bump('files');
-                  bump('threads');
-                }}
-                renderThread={renderThread}
-              />
-            )}
-            {tab === 'agent-review' && (
-              <AgentReviewTab
-                api={api}
-                hostId={target.hostId}
-                reference={reference}
-                currentHeadSha={headSha}
-                defaultDirectory={reviewDirectory}
-                blockedReason={blockedReason || reviewBlockedReason}
-                now={now}
-                startRequest={reviewRequest}
-                onOpenSession={sessionId => onOpenSession?.(sessionId)}
-                onOpenSettings={onOpenCodeReviewSettings}
-              />
-            )}
-          </TabPanel>
+            <TabPanel
+              value={tab}
+              className={cn(
+                'flex min-h-0 flex-1 flex-col',
+                tab !== 'code' &&
+                  tab !== 'threads' &&
+                  tab !== 'agent-review' &&
+                  'overflow-y-auto',
+              )}
+            >
+              {tab === 'summary' && (
+                <SummaryTab
+                  pullRequest={data}
+                  blockedReason={blockedReason}
+                  reviewEvents={allowedReviewEvents}
+                  reviewDraft={reviewDraft}
+                  reviewState={actions.states.review}
+                  onReviewDraftChange={editReview}
+                  onReview={() => void submitReview()}
+                />
+              )}
+              {tab === 'timeline' && (
+                <TimelineTab
+                  pullRequest={data}
+                  now={now}
+                  blockedReason={blockedReason}
+                  sendReason={sendReason}
+                  onSend={sendDiscussion}
+                  commentState={actions.states.comment}
+                  onCommentEdit={() => actions.clear('comment')}
+                  onComment={async body => {
+                    const done = await actions.run(
+                      'comment',
+                      { action: 'comment', body },
+                      'Comment posted.',
+                    );
+                    if (done) bump('pullRequest');
+                    return done;
+                  }}
+                />
+              )}
+              {tab === 'threads' && (
+                <ThreadsTab
+                  threads={threads}
+                  sendReason={sendReason}
+                  onSendAll={sendThreads}
+                  onRetry={() => bump('threads')}
+                  renderThread={renderThread}
+                />
+              )}
+              {tab === 'code' && (
+                <CodeTab
+                  files={files}
+                  threads={threads}
+                  viewed={viewedPaths}
+                  sendReason={sendReason}
+                  commentReason={commentReason}
+                  staleReason={staleReason}
+                  lineCommentState={actions.states['line-comment']}
+                  agentComments={agentComments}
+                  onRefresh={refreshAll}
+                  onLineCommentEdit={() => actions.clear('line-comment')}
+                  onLineComment={async draft => {
+                    if (!files.data) return false;
+                    const done = await actions.run(
+                      'line-comment',
+                      {
+                        action: 'line-comment',
+                        commitId: files.data.headSha,
+                        path: draft.path,
+                        side: draft.side,
+                        line: draft.line,
+                        startLine: draft.startLine,
+                        body: draft.body,
+                      },
+                      'Comment posted.',
+                    );
+                    if (done) bump('threads');
+                    return done;
+                  }}
+                  onToggleViewed={toggleViewed}
+                  onSendAll={sendThreads}
+                  onRetry={() => {
+                    bump('files');
+                    bump('threads');
+                  }}
+                  renderThread={renderThread}
+                />
+              )}
+              {tab === 'agent-review' && (
+                <AgentReviewTab
+                  api={api}
+                  hostId={target.hostId}
+                  reference={reference}
+                  currentHeadSha={headSha}
+                  defaultDirectory={reviewDirectory}
+                  blockedReason={blockedReason || reviewBlockedReason}
+                  now={now}
+                  startRequest={reviewRequest}
+                  onOpenSession={sessionId => onOpenSession?.(sessionId)}
+                  onOpenSettings={onOpenCodeReviewSettings}
+                />
+              )}
+            </TabPanel>
+          </TabsRoot>
           {sendTargetTitle && tab !== 'summary' && tab !== 'agent-review' && (
             <PanelStrip as="p" edge="top" className="helper-text truncate py-1">
               Comments go to the composer of{' '}

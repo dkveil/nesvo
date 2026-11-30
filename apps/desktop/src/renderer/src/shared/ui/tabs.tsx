@@ -3,9 +3,9 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { Tabs as TabsPrimitive } from 'radix-ui';
 import { X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -20,10 +20,8 @@ type TabOption<T extends string> = {
 
 type TabsProps<T extends string> = {
   label: string;
-  idPrefix: string;
   value: T;
   options: TabOption<T>[];
-  onChange: (value: T) => void;
   onClose?: (value: T) => void;
   variant?: 'underline' | 'editor';
   keepLabelsVisible?: boolean;
@@ -32,8 +30,30 @@ type TabsProps<T extends string> = {
 
 type Indicator = { left: number; width: number };
 
-const tabId = (prefix: string, value: string) => `${prefix}-tab-${value}`;
-const panelId = (prefix: string, value: string) => `${prefix}-panel-${value}`;
+type TabsRootProps<T extends string> = Omit<
+  ComponentProps<typeof TabsPrimitive.Root>,
+  'value' | 'defaultValue' | 'onValueChange' | 'onChange'
+> & {
+  value: T;
+  onChange: (value: T) => void;
+};
+
+export function TabsRoot<T extends string>({
+  value,
+  onChange,
+  className,
+  ...props
+}: TabsRootProps<T>) {
+  return (
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      value={value}
+      onValueChange={next => onChange(next as T)}
+      className={cn('contents', className)}
+      {...props}
+    />
+  );
+}
 
 function useIndicator(active: string, layoutKey: string) {
   const list = useRef<HTMLDivElement>(null);
@@ -53,7 +73,10 @@ function useIndicator(active: string, layoutKey: string) {
     };
     measure();
     const observer = new ResizeObserver(measure);
-    if (list.current) observer.observe(list.current);
+    if (list.current) {
+      observer.observe(list.current);
+      for (const tab of list.current.children) observer.observe(tab);
+    }
     return () => observer.disconnect();
   }, [active, layoutKey]);
   return { list, indicator };
@@ -61,10 +84,8 @@ function useIndicator(active: string, layoutKey: string) {
 
 export function Tabs<T extends string>({
   label,
-  idPrefix,
   value,
   options,
-  onChange,
   onClose,
   variant = 'underline',
   keepLabelsVisible = false,
@@ -74,49 +95,25 @@ export function Tabs<T extends string>({
     .map(option => `${option.value}:${option.label}:${option.count ?? ''}`)
     .join('|');
   const { list, indicator } = useIndicator(value, layoutKey);
-  const focusTab = (next: T) =>
-    requestAnimationFrame(() =>
-      list.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus(),
-    );
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = options.findIndex(option => option.value === value);
-    const target =
-      event.key === 'ArrowRight'
-        ? index + 1
-        : event.key === 'ArrowLeft'
-          ? index - 1
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? options.length - 1
-              : null;
-    if (target === null) {
-      const current = options[index];
-      if (
-        event.key === 'Delete' &&
-        onClose &&
-        current?.closable &&
-        event.target instanceof HTMLElement &&
-        event.target.getAttribute('role') === 'tab'
-      ) {
-        event.preventDefault();
-        onClose(current.value);
-      }
-      return;
+  const close = (option: T) => {
+    const focused = list.current?.contains(document.activeElement);
+    onClose?.(option);
+    if (focused) {
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        list.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus();
+      });
     }
-    const next = options[(target + options.length) % options.length];
-    if (!next) return;
-    event.preventDefault();
-    onChange(next.value);
-    focusTab(next.value);
   };
   return (
-    <div
+    <TabsPrimitive.List
       ref={list}
-      role="tablist"
+      data-slot="tabs-list"
+      loop
       aria-label={label}
       data-variant={variant}
-      onKeyDown={move}
       className={cn(
         'relative flex shrink-0 items-stretch',
         variant === 'underline' && 'h-8 gap-1 border-b px-2',
@@ -139,17 +136,21 @@ export function Tabs<T extends string>({
                 'max-w-48 border-r text-muted-foreground transition-colors duration-fast hover:text-foreground data-selected:bg-background data-selected:text-foreground',
             )}
           >
-            <button
-              type="button"
-              role="tab"
+            <TabsPrimitive.Trigger
+              data-slot="tabs-trigger"
               data-tab={option.value}
-              id={tabId(idPrefix, option.value)}
-              aria-selected={selected}
-              aria-controls={panelId(idPrefix, option.value)}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(option.value)}
+              value={option.value}
+              onKeyDown={event => {
+                if (event.key === 'Delete' && closable) {
+                  event.preventDefault();
+                  close(option.value);
+                }
+              }}
               onAuxClick={event => {
-                if (event.button === 1 && closable) onClose?.(option.value);
+                if (event.button === 1 && closable) {
+                  event.preventDefault();
+                  close(option.value);
+                }
               }}
               className={cn(
                 'focus-ring flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap transition-colors duration-fast ease-out [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
@@ -167,7 +168,7 @@ export function Tabs<T extends string>({
                   {option.count}
                 </span>
               )}
-            </button>
+            </TabsPrimitive.Trigger>
             {closable && (
               <span className="flex items-center pr-1.5">
                 <IconButton
@@ -175,7 +176,7 @@ export function Tabs<T extends string>({
                   tabIndex={-1}
                   label={`Close ${option.label}`}
                   tooltip={false}
-                  onClick={() => onClose?.(option.value)}
+                  onClick={() => close(option.value)}
                   className="opacity-0 group-hover/tab:opacity-100 group-data-selected/tab:opacity-100"
                 >
                   <X aria-hidden="true" />
@@ -201,24 +202,19 @@ export function Tabs<T extends string>({
           className="pointer-events-none absolute bottom-0 left-0 h-px bg-foreground transition-[transform,width] duration-base ease-out"
         />
       )}
-    </div>
+    </TabsPrimitive.List>
   );
 }
 
-type TabPanelProps = ComponentProps<'div'> & {
-  idPrefix: string;
-  value: string;
-};
-
-export function TabPanel({ idPrefix, value, ...props }: TabPanelProps) {
+export function TabPanel({
+  className,
+  ...props
+}: ComponentProps<typeof TabsPrimitive.Content>) {
   return (
-    <div
-      role="tabpanel"
-      id={panelId(idPrefix, value)}
-      aria-labelledby={tabId(idPrefix, value)}
+    <TabsPrimitive.Content
+      data-slot="tabs-content"
+      className={cn('focus-ring', className)}
       {...props}
     />
   );
 }
-
-export type { TabOption };

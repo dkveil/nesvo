@@ -29,7 +29,7 @@ import { ListRow } from '@/shared/ui/list-row';
 import { NavItem, NavList } from '@/shared/ui/nav-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
-import { TabPanel, Tabs } from '@/shared/ui/tabs';
+import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { CatalogSection, Specimen, StateCaption } from './specimen';
 
 function TabSpecimens() {
@@ -40,53 +40,53 @@ function TabSpecimens() {
     <div className="grid gap-3 lg:grid-cols-2">
       <StateCaption label="underline · sliding indicator">
         <div className="w-full rounded-control border bg-card">
-          <Tabs
-            label="Sample sections"
-            idPrefix="catalog-tabs"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'summary', label: 'Summary' },
-              { value: 'timeline', label: 'Timeline', count: 12 },
-              { value: 'code', label: 'Code', count: 4 },
-            ]}
-          />
-          <TabPanel
-            idPrefix="catalog-tabs"
-            value={tab}
-            className="px-3 py-3 text-xs text-muted-foreground"
-          >
-            Sample {tab} panel.
-          </TabPanel>
+          <TabsRoot value={tab} onChange={setTab}>
+            <Tabs
+              label="Sample sections"
+              value={tab}
+
+              options={[
+                { value: 'summary', label: 'Summary' },
+                { value: 'timeline', label: 'Timeline', count: 12 },
+                { value: 'code', label: 'Code', count: 4 },
+              ]}
+            />
+            <TabPanel
+              value={tab}
+              className="px-3 py-3 text-xs text-muted-foreground"
+            >
+              Sample {tab} panel.
+            </TabPanel>
+          </TabsRoot>
         </div>
       </StateCaption>
       <StateCaption label="editor · closable">
         <div className="w-full overflow-hidden rounded-control border">
-          <Tabs
-            label="Open files"
-            idPrefix="catalog-editor-tabs"
-            variant="editor"
-            value={file}
-            onChange={setFile}
-            onClose={value => {
-              const next = files.filter(entry => entry !== value);
-              setFiles(next.length ? next : ['app.tsx']);
-              if (value === file) setFile(next[0] ?? 'app.tsx');
-            }}
-            options={files.map(name => ({
-              value: name,
-              label: name,
-              icon: <FileGlyph name={name} />,
-              closable: true,
-            }))}
-          />
-          <TabPanel
-            idPrefix="catalog-editor-tabs"
-            value={file}
-            className="bg-background px-3 py-3 font-mono text-xs text-muted-foreground"
-          >
-            {file}
-          </TabPanel>
+          <TabsRoot value={file} onChange={setFile}>
+            <Tabs
+              label="Open files"
+              variant="editor"
+              value={file}
+
+              onClose={value => {
+                const next = files.filter(entry => entry !== value);
+                setFiles(next.length ? next : ['app.tsx']);
+                if (value === file) setFile(next[0] ?? 'app.tsx');
+              }}
+              options={files.map(name => ({
+                value: name,
+                label: name,
+                icon: <FileGlyph name={name} />,
+                closable: true,
+              }))}
+            />
+            <TabPanel
+              value={file}
+              className="bg-background px-3 py-3 font-mono text-xs text-muted-foreground"
+            >
+              {file}
+            </TabPanel>
+          </TabsRoot>
         </div>
       </StateCaption>
     </div>

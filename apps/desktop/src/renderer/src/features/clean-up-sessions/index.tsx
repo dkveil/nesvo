@@ -25,7 +25,7 @@ import {
 } from '@/shared/ui/dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import { TabPanel, Tabs } from '@/shared/ui/tabs';
+import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { MergedWorktreeBatch } from '@/features/merged-worktree-cleanup/merged-worktree-batch';
 import { Toast, ToastRegion } from '@/shared/ui/toast';
 import {
@@ -52,8 +52,6 @@ type Props = {
 };
 
 type CleanupTab = 'inactive' | 'merged';
-
-const CLEANUP_TABS_ID = 'session-cleanup';
 
 type ArchivedBatch = {
   sessions: Session[];
@@ -207,130 +205,140 @@ export function SessionCleanup({
                 : 'Archive sessions without activity. Archived sessions keep their history and can be restored. Running, pinned and sessions that need you are not listed.'}
             </DialogDescription>
           </DialogHeader>
-          {merged && (
-            <Tabs
-              label="Clean-up kind"
-              idPrefix={CLEANUP_TABS_ID}
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'inactive', label: 'Inactive' },
-                {
-                  value: 'merged',
-                  label: 'Merged pull requests',
-                  count: merged.candidates.length || undefined,
-                },
-              ]}
-            />
-          )}
-          {tab === 'merged' && merged ? (
-            <TabPanel
-              idPrefix={CLEANUP_TABS_ID}
-              value="merged"
-              className="space-y-4"
-            >
-              <MergedWorktreeBatch
-                candidates={merged.candidates}
-                computerName={computerName}
-                read={merged.read}
-                finish={merged.finish}
-                onCancel={() => close(false)}
-                onDone={count => {
-                  close(false);
-                  clearTimeout(finishedTimer.current);
-                  setFinishedCount(count);
-                  finishedTimer.current = setTimeout(
-                    () => setFinishedCount(null),
-                    UNDO_VISIBLE_MS,
-                  );
-                }}
+          <TabsRoot value={tab} onChange={setTab}>
+            {merged && (
+              <Tabs
+                label="Clean-up kind"
+                value={tab}
+
+                options={[
+                  { value: 'inactive', label: 'Inactive' },
+                  {
+                    value: 'merged',
+                    label: 'Merged pull requests',
+                    count: merged.candidates.length || undefined,
+                  },
+                ]}
               />
-            </TabPanel>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">
-                  Inactive for at least
-                </span>
-                <SegmentedControl
-                  label="Inactive for at least"
-                  value={presetValue(days)}
-                  onChange={value => {
-                    setDays(
-                      cleanupPresets.find(
-                        preset => presetValue(preset) === value,
-                      ) ?? DEFAULT_CLEANUP_DAYS,
+            )}
+            {tab === 'merged' && merged ? (
+              <TabPanel value="merged" className="space-y-4">
+                <MergedWorktreeBatch
+                  candidates={merged.candidates}
+                  computerName={computerName}
+                  read={merged.read}
+                  finish={merged.finish}
+                  onCancel={() => close(false)}
+                  onDone={count => {
+                    close(false);
+                    clearTimeout(finishedTimer.current);
+                    setFinishedCount(count);
+                    finishedTimer.current = setTimeout(
+                      () => setFinishedCount(null),
+                      UNDO_VISIBLE_MS,
                     );
-                    setDeselected(new Set());
                   }}
-                  options={cleanupPresets.map(preset => ({
-                    value: presetValue(preset),
-                    label: `${preset} days`,
-                  }))}
                 />
-              </div>
-              {candidates.length > 0 ? (
-                <div className="space-y-1">
-                  <CheckRow
-                    title="Select all"
-                    checkboxProps={{ 'aria-label': 'Select all sessions' }}
-                    checked={
-                      allSelected
-                        ? true
-                        : selected.length
-                          ? 'indeterminate'
-                          : false
-                    }
-                    onCheckedChange={value => toggleAll(value === true)}
-                    trailing={
-                      <span data-cleanup-count="">
-                        {selected.length} of {candidates.length} selected
-                      </span>
-                    }
+              </TabPanel>
+            ) : (
+              <TabPanel
+                value="inactive"
+                className={merged ? 'grid gap-4' : 'contents'}
+                {...(!merged && {
+                  role: 'presentation',
+                  tabIndex: -1,
+                  'aria-labelledby': undefined,
+                })}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">
+                    Inactive for at least
+                  </span>
+                  <SegmentedControl
+                    label="Inactive for at least"
+                    value={presetValue(days)}
+                    onChange={value => {
+                      setDays(
+                        cleanupPresets.find(
+                          preset => presetValue(preset) === value,
+                        ) ?? DEFAULT_CLEANUP_DAYS,
+                      );
+                      setDeselected(new Set());
+                    }}
+                    options={cleanupPresets.map(preset => ({
+                      value: presetValue(preset),
+                      label: `${preset} days`,
+                    }))}
                   />
-                  <ListGroup
-                    variant="bordered"
-                    aria-label="Inactive sessions"
-                    className="max-h-72 overflow-y-auto p-1"
-                  >
-                    {candidates.map(candidate => (
-                      <CandidateRow
-                        key={entityKey(candidate.session)}
-                        candidate={candidate}
-                        checked={!deselected.has(entityKey(candidate.session))}
-                        computerName={computerName(candidate.session.hostId)}
-                        now={now}
-                        onCheckedChange={checked =>
-                          toggle(candidate.session, checked)
-                        }
-                      />
-                    ))}
-                  </ListGroup>
                 </div>
-              ) : (
-                <EmptyState
-                  size="sm"
-                  title={`No sessions inactive for ${days} days or more.`}
-                  className="rounded-surface border"
-                />
-              )}
-              <DialogFooter>
-                <DialogCancel onClick={() => close(false)} disabled={pending} />
-                <Button
-                  size="lg"
-                  disabled={pending || selected.length === 0}
-                  aria-busy={pending || undefined}
-                  onClick={() => void archive()}
-                >
-                  {pending
-                    ? 'Archiving…'
-                    : selected.length > 0
-                      ? `Archive ${sessionCount(selected.length)}`
-                      : 'Archive selected'}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+                {candidates.length > 0 ? (
+                  <div className="space-y-1">
+                    <CheckRow
+                      title="Select all"
+                      checkboxProps={{ 'aria-label': 'Select all sessions' }}
+                      checked={
+                        allSelected
+                          ? true
+                          : selected.length
+                            ? 'indeterminate'
+                            : false
+                      }
+                      onCheckedChange={value => toggleAll(value === true)}
+                      trailing={
+                        <span data-cleanup-count="">
+                          {selected.length} of {candidates.length} selected
+                        </span>
+                      }
+                    />
+                    <ListGroup
+                      variant="bordered"
+                      aria-label="Inactive sessions"
+                      className="max-h-72 overflow-y-auto p-1"
+                    >
+                      {candidates.map(candidate => (
+                        <CandidateRow
+                          key={entityKey(candidate.session)}
+                          candidate={candidate}
+                          checked={
+                            !deselected.has(entityKey(candidate.session))
+                          }
+                          computerName={computerName(candidate.session.hostId)}
+                          now={now}
+                          onCheckedChange={checked =>
+                            toggle(candidate.session, checked)
+                          }
+                        />
+                      ))}
+                    </ListGroup>
+                  </div>
+                ) : (
+                  <EmptyState
+                    size="sm"
+                    title={`No sessions inactive for ${days} days or more.`}
+                    className="rounded-surface border"
+                  />
+                )}
+                <DialogFooter>
+                  <DialogCancel
+                    onClick={() => close(false)}
+                    disabled={pending}
+                  />
+                  <Button
+                    size="lg"
+                    disabled={pending || selected.length === 0}
+                    aria-busy={pending || undefined}
+                    onClick={() => void archive()}
+                  >
+                    {pending
+                      ? 'Archiving…'
+                      : selected.length > 0
+                        ? `Archive ${sessionCount(selected.length)}`
+                        : 'Archive selected'}
+                  </Button>
+                </DialogFooter>
+              </TabPanel>
+            )}
+          </TabsRoot>
         </DialogContent>
       </Dialog>
       {finishedCount !== null && finishedCount > 0 && (
