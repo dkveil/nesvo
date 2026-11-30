@@ -18,6 +18,14 @@ How to read the table:
 | Color scheme                                                              | Local profile | Appearance       | Yes      | Yes                   | Yes      | Yes            | `appearance/color-scheme` (direct)                                         |
 | Interface size                                                            | Local profile | Appearance       | Yes      | Yes                   | Yes      | Yes            | `appearance/interface-size` (direct)                                       |
 | Notifications                                                             | Local profile | Notifications    | Yes      | Yes                   | Yes      | Yes            | `settings/notifications` (direct)                                          |
+| Show running apps | Local profile | General | Yes | Yes | Yes | Yes | `settings/running-apps` (direct) |
+| Phone access allowed | Local | General › Restrictions | Yes | Yes | Yes | Yes | `phone-access-allowed/value` |
+| Remote computers allowed | Local | General › Restrictions | Yes | Yes | Yes | Yes | `remote-computers-allowed/value` |
+| Notification content | Local | General › Restrictions | Yes | Yes | Yes | Yes | `notification-content/value` |
+| Auto mode available | Host | General › Restrictions | Yes | Yes | Yes | Yes | `auto-mode-available/value` |
+| Full access mode available | Host | General › Restrictions | Yes | Yes | Yes | Yes | `full-permission-mode-available/value` |
+| Verify branch leases | Host | General › Restrictions | Yes | Yes | Yes | Yes | `verify-branch-leases/value` |
+| Require declared limits for templated values | Host | General › Restrictions | Yes | Yes | Yes | Yes | `require-template-limits/value` |
 | Keep running in the background                                            | Local profile | General          | Yes      | Yes                   | Yes      | Yes            | `settings/keep-running`                                                    |
 | Automatic update downloads                                                | Local profile | About            | Yes      | Yes                   | Yes      | Yes            | `settings/automatic-updates`                                               |
 | New-session defaults                                                      | Local profile | Defaults         | Yes      | Yes                   | Yes      | Yes            | `defaults/new-session`                                                     |
@@ -65,7 +73,7 @@ How to read the table:
 | Provider accounts                                                         | Host          | Account          | Yes      | Yes                   | Yes      | Yes            | `operations/provider-profiles`                                             |
 | Setup profile selection and held denials                                  | Host          | Your setup       | Yes      | Yes                   | Yes      | Yes            | `setup-profile/<key>`                                                      |
 | Setup profile routing, recipes and fragments                              | Host files    | Your setup       | Yes      | Yes                   | Yes      | Yes            | `setup-profile-file/<key>`                                                 |
-| Setup profile repository entries                                          | Host files    | Your setup       | Yes      | `nesvo profile apply` | Yes      | Review         | `setup-review/<id>` after `nesvo profile apply`                            |
+| Setup profile repository entries | Host files | Your setup | Yes | `nesvo profile apply` | Yes | `runtime_profile_apply` | Withheld entries appear in `setup-review/<id>` |
 | Setup profile reviews                                                     | Host          | Your setup       | Yes      | Yes                   | Yes      | Yes            | `setup-review/<id>`                                                        |
 | Computer autonomy level Ask, Auto or Full                                 | Host          | Autonomy         | Yes      | Yes                   | Yes      | Yes            | `nesvo autonomy get\|set`, `autonomy_get`, `autonomy_set`                  |
 | Autonomy overrides per category, project, session, automation or workflow | Host          | Autonomy         | Yes      | Yes                   | Yes      | Yes            | `nesvo autonomy override`, `autonomy_override`, `autonomy_override_remove` |
@@ -92,20 +100,21 @@ Give a configuration device the explicit `runtime=read` grant to inspect runs an
 | Operations | CLI operation names | MCP tool names |
 | --- | --- | --- |
 | Inspect workflows | `workflow-list`, `workflow-get` | `runtime_workflow_list`, `runtime_workflow_get` |
-| Start and stop workflows, answer gates | `workflow-start`, `workflow-stop`, `workflow-gate` | `runtime_workflow_start`, `runtime_workflow_stop`, `runtime_workflow_gate` |
+| Start and stop workflows | `workflow-start`, `workflow-stop` | `runtime_workflow_start`, `runtime_workflow_stop` |
+| Import other session managers | `manager-import-sources`, `manager-import-list`, `manager-import-adopt` | `runtime_manager_import_sources`, `runtime_manager_import_list`, `runtime_manager_import_adopt` |
+| Inspect and apply a setup profile | `profile-inspect`, `profile-apply` | `runtime_profile_inspect`, `runtime_profile_apply` |
 | Inspect automations and their runs | `automation-list`, `automation-history` | `runtime_automation_list`, `runtime_automation_history` |
 | Run an automation or answer a pending start | `automation-run`, `automation-decision` | `runtime_automation_run`, `runtime_automation_decision` |
 | Inspect and answer session plans and worker requests | `session-decisions`, `session-plan`, `worker-request`, `worker-plan` | `runtime_session_decisions`, `runtime_session_plan`, `runtime_worker_request`, `runtime_worker_plan` |
 
-Use `nesvo config runtime <operation> --input-file <request.json> --json` or send the same JSON as the corresponding MCP tool arguments. For example, `automation-list` takes `{ "input": {} }`. To run a saved automation, pass its ID in `input.id`, the observed `revision`, and a fresh UUID in `actionId`. Reuse that action ID and the same payload to recover the first receipt. Workflow gates bind to the step and saved review version, and plan decisions bind to the observed plan round. The host retains its normal checks for permissions, approved definitions and forms that need operator input. Work laptop mode reserves human gate decisions for the Inbox, including on computers with an existing runtime grant. Run and plan excerpts are bounded. Pass `nextOffset` returned by `workflow-get` as `input.offset` to read more steps.
+Use `nesvo config runtime <operation> --input-file <request.json> --json` or send the same JSON as the corresponding MCP tool arguments. For example, `automation-list` takes `{ "input": {} }`. To run a saved automation, pass its ID in `input.id`, the observed `revision`, and a fresh UUID in `actionId`. Reuse that action ID and the same payload to recover the first receipt. Workflow gates bind to the step and saved review version, and plan decisions bind to the observed plan round. The host retains its normal checks for permissions, approved definitions and forms that need operator input. Human gates are owner decisions in the desktop Inbox or workflow view. The legacy `workflow-gate` runtime operation and `config_decide` return `human-only` for gate decisions even with grants. Run and plan excerpts are bounded. Pass `nextOffset` returned by `workflow-get` as `input.offset` to read more steps.
 
 ## Not settings
 
 These pages hold actions or provider state rather than configuration: keyboard shortcuts (fixed), MCP authorization and provider sign-in (owned by the provider CLI), backup, purge and erase in Data, share links in Sharing, update check and install in About, and the components catalog in development builds. Per-session MCP server and hook selection is managed in the provider configuration on master; the host refuses that request, so there is no Nesvo value to cover.
 
-## Open items
+## Imports and setup profiles
 
-- Import from other session managers is an explicit desktop action in Settings › Import. It has no CLI or MCP operation.
-- A setup profile is applied with `nesvo profile apply` on its computer. MCP clients review the resulting setup review but cannot apply a profile file.
-- The running apps switch in Settings › General is a renderer preference in browser storage. It is not yet mirrored into the Local profile, so the CLI and MCP cannot change it.
-- Runtime control currently covers the operations listed above. Host lifecycle, releases, imports and workspace operations outside those listed still use their existing entry points.
+For manager import, list the available source types and then list the source's catalog on the owning computer. Pass only the reviewed row keys and revisions in `input.selected`, with a fresh top-level `actionId`. Imported sessions start paused and read-only. The receipt includes the selection summary and what could not be transferred.
+
+Inspect a setup profile to obtain its file path, computer instance ID, revision and effective revision. Pass these values in `input` with a fresh top-level `actionId` to apply it. The device needs both runtime and `setup-profile` grants. Authority entries still go through setup review.

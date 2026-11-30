@@ -4,7 +4,7 @@ A workflow runs a task through checks you define in files. This guide is for the
 
 ## Child turn recovery
 
-Session and fan-out steps can set `retry_on: [lost, limit, failed]` and `retry_backoff: 5s`. The work laptop default resumes one lost process and waits for a reported quota reset. Set `retries` to enable a bounded number of retries after a reported failure. A quota wait uses no failure retry. An empty `retry_on` list disables automatic recovery. The workflow coordinator resumes the existing provider thread only after confirmed process closure in a read-only turn with no observed tool calls, enabled external integrations, outstanding decisions or queued work. It verifies the directory identity, Git HEAD and local upstream tracking ref. Recovery appears in the session history and Inbox. A host restart leaves an uncertain turn for operator review.
+Session and fan-out steps can set `retry_on: [lost, limit, failed]` and `retry_backoff: 5s`. By default the host resumes one lost process and waits for a reported quota reset. Set `retries` to enable a bounded number of retries after a reported failure. A quota wait uses no failure retry. An empty `retry_on` list disables automatic recovery. The workflow coordinator resumes the existing provider thread only after confirmed process closure in a read-only turn with no observed tool calls, enabled external integrations, outstanding decisions or queued work. It verifies the directory identity, Git HEAD and local upstream tracking ref. Recovery appears in the session history and Inbox. A host restart leaves an uncertain turn for operator review.
 
 ## Signing readiness
 
@@ -372,7 +372,7 @@ A templated permission mode requires a literal `session.max_mode` or a workflow 
 
 In a child mapping, provider, model, effort, mode, directory and repository may use `{{ item.* }}` and `{{ steps.<step>.outputs.<key> }}`. For example, set `model: "{{ item.model }}"`, `mode: "{{ item.mode }}"` and `repository: "{{ item.repo }}"`. The host expands the values when the step starts and validates them like literal values on the computer that runs the child. A refused value fails that item with the reason and the field to change; nothing falls back to a default. `repository` resolves against the computer's tracked repositories, and the entry needs a local Git checkout that still matches its remote. Use `directory` to choose a subfolder inside that checkout or the run folder. A child mapping cannot start in Full access, which stays a confirmation on the session itself.
 
-A workflow may declare `child_limits` with any of `folders`, `repositories`, `providers`, `models` and `modes`. Children of its `session` and `fan-out` steps must stay inside them, and a value outside names the list to extend. On work laptops, a templated model needs `child_limits.models` and a templated repository needs `child_limits.repositories`. A templated folder defaults to the run directory or tracked checkout as its root. The host resolves symlinks before applying folder limits. The editor flags a templated provider or mode without its corresponding allowlist.
+A workflow may declare `child_limits` with any of `folders`, `repositories`, `providers`, `models` and `modes`. Children of its `session` and `fan-out` steps must stay inside them, and a value outside names the list to extend. Enable **Require declared limits for templated values** to require `child_limits.providers`, `child_limits.models` and `child_limits.repositories` for the corresponding templated fields. A templated folder defaults to the run directory or tracked checkout as its root. The host resolves symlinks before applying folder limits. The editor flags a templated provider or mode without its corresponding allowlist.
 
 ```yaml
 child_limits:
@@ -591,6 +591,8 @@ A human step can set `decision: { kind: binary }`, `kind: choice` with an array 
 
 ### Gate recommendations
 
+The body of a `human` step is its instruction. A non-empty body starts a read-only preparation turn in the workflow's author session. The Inbox shows the question and a recommendation, with the summary, evidence and reason under **Preparation**. Choose **Prepare for review** in the step inspector or set `prepare: false` to turn preparation off. A failed preparation leaves the decision open. The computer autonomy level, coordinators, automations and configuration devices cannot decide a human gate.
+
 A human step can reference a Global owner policy with `delegate: low-risk-pr`. The host reads `policies/low-risk-pr.md` from the Global workflows root. Set version 1, exact repository, workflow, gate, lanes and target branches, required green CI and named checks, protected path globs and file and line limits. The default mode is observe. A read-only recommendation appears as Would approve or Needs approval in the gate.
 
 To authorize automatic acceptance of the bound saved result at a terminal gate, use `mode: enabled`, allow `accept-result` and place a host-local `workflow-policy-activations/low-risk-pr.json` file in the host data directory. It names the reviewed `policyHash`, `repository`, `workflow` and `gate`. Removing the activation or changing the policy revokes automatic acceptance. GitHub actions still require their existing operator flow.
@@ -607,7 +609,7 @@ An accepted precedent lives in `decisions/` under the workflow's Project or Glob
 
 ### Gate autonomy
 
-Select a human step and open the workflow assistant to review its autonomy. Level 0 asks for a decision. Level 1 adds a read-only recommendation with applicable precedents. Level 2 can focus a file selection on the uncertain paths, with the complete changed files list available. Level 3 shows the agreement between valid recommendations and owner decisions. Level 4 requires an enabled hash-bound owner policy and can accept an eligible terminal saved result.
+Select a human step and open the workflow assistant to review its autonomy. Level 0 leaves the decision with the owner. Level 1 records a recommendation with applicable precedents. Level 2 can focus a file selection on the uncertain paths, with the complete changed files list available. Level 3 shows the agreement between valid recommendations and owner decisions. Level 4 requires an enabled hash-bound owner policy and can accept an eligible terminal saved result under that standing decision.
 
 Open **Review level change** to see whether the agreed decisions in the configured window support the next level. Accept each increase explicitly. A dismissal hides that suggestion until the decision evidence changes. If you override a policy approval, the current bound result is rejected, the previous decision remains in its audit record, and the gate drops one level with your reason.
 
