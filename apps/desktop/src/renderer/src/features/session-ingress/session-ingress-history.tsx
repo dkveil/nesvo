@@ -8,7 +8,10 @@ import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { errorDetail } from '@/entities/session';
 
-import { ingressStatus } from './use-session-ingress-history';
+import {
+  ingressStatus,
+  type ExternalMessageDecision,
+} from './use-session-ingress-history';
 
 export function SessionIngressItems({
   entries,
@@ -43,19 +46,21 @@ export function SessionIngressItems({
   );
 }
 
-export function SessionIngressDetails({
-  hostId,
-  entries,
-  selectedId,
-  onOpen,
-  onClose,
-}: {
-  hostId: string;
+export type SessionIngressDetailsProps = {
   entries: ExternalSessionMessageEntry[];
   selectedId: string;
   onOpen: (id: string) => void;
   onClose: () => void;
-}) {
+  onDecide: (decision: ExternalMessageDecision) => Promise<unknown>;
+};
+
+export function SessionIngressDetails({
+  entries,
+  selectedId,
+  onOpen,
+  onClose,
+  onDecide,
+}: SessionIngressDetailsProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const selected = entries.find(entry => entry.receipt.id === selectedId);
@@ -65,10 +70,7 @@ export function SessionIngressDetails({
     setBusy(true);
     setError('');
     try {
-      await window.nesvo.externalSessionMessages(
-        { action, actionId: crypto.randomUUID(), receiptId: receipt.id },
-        hostId,
-      );
+      await onDecide({ action, receiptId: receipt.id });
     } catch (reason) {
       setError(errorDetail(reason));
     } finally {

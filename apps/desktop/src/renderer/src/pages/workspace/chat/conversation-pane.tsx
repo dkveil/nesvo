@@ -40,7 +40,10 @@ import {
   WorktreeRecipeCard,
 } from '@/features/worktree-recipe';
 import { SubsessionBar } from '@/widgets/session-subsessions';
-import type { useSessionIngressHistory } from '@/features/session-ingress/use-session-ingress-history';
+import {
+  decideExternalMessage,
+  type useSessionIngressHistory,
+} from '@/features/session-ingress/use-session-ingress-history';
 import {
   SessionIngressDetails,
   SessionIngressItems,
@@ -941,11 +944,11 @@ export function ConversationDetails({
         )}
       {selectedKey && externalReceipt?.key === selectedKey && !creating && (
         <SessionIngressDetails
-          hostId={selectedHostId}
           entries={externalEntries}
           selectedId={externalReceipt.id}
           onOpen={id => setExternalReceipt({ key: selectedKey, id })}
           onClose={() => setExternalReceipt(null)}
+          onDecide={decision => decideExternalMessage(selectedHostId, decision)}
         />
       )}
     </>

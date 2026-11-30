@@ -55,3 +55,18 @@ export function useSessionIngressHistory(
   }, [enabled, hostId, key, sessionId]);
   return enabled && state?.key === key ? state.entries : [];
 }
+
+export type ExternalMessageDecision = {
+  action: 'continue' | 'dismiss';
+  receiptId: string;
+};
+
+export function decideExternalMessage(
+  hostId: string,
+  { action, receiptId }: ExternalMessageDecision,
+) {
+  return window.nesvo.externalSessionMessages(
+    { action, actionId: crypto.randomUUID(), receiptId },
+    hostId,
+  );
+}
