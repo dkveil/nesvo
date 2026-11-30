@@ -48751,3 +48751,43 @@ for (const [label, shell, variable, prepare] of [
       );
     },
   );
+
+test(
+  'a project folder environment follows its files and the GitHub CLI sign-in is reported',
+  { ...posixShellFixture, timeout: 180_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-folder-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    await fixture.executable(
+      join(fixture.tools, 'direnv'),
+      '#!/bin/sh\n[ "$1" = export ] && [ -f .envrc ] && cat .envrc\nexit 0\n',
+    );
+    await writeFile(join(fixture.repo, '.envrc'), 'export FOLDER_VALUE=one\n');
+    const host = environmentHost(t, fixture, 'data');
+    await whenEnvironmentReady(host);
+    const report = async () =>
+      (
+        await reportCommands(host, fixture.repo, [
+          'echo "${FOLDER_VALUE:-none}"',
+        ])
+      ).outputs[0];
+    assert.equal(await report(), 'one\n');
+    await writeFile(join(fixture.repo, '.envrc'), 'export FOLDER_VALUE=two\n');
+    assert.equal(await report(), 'two\n');
+    const { diagnostics } = await host.request('read-terminal-environment');
+    assert.ok(diagnostics.directoryEnvironments >= 1);
+    assert.ok(!diagnostics.variableNames.includes('FOLDER_VALUE'));
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const current = (await host.request('read-terminal-environment'))
+        .diagnostics;
+      if (current.credentials.checkedAt) {
+        assert.equal(current.credentials.gh, 'signed-in');
+        return;
+      }
+      await delay(100);
+    }
+    assert.fail('The GitHub CLI sign-in was not checked.');
+  },
+);

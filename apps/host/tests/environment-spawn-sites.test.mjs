@@ -25,6 +25,8 @@ const viaCaller = {
     'Runs worktree provider commands through runDirectCommand.',
   'apps/host/src/worktree-recipes/service.ts':
     'Runs recipe commands through runDirectCommand.',
+  'apps/host/src/environment/source.ts':
+    'The source itself reads limits and checks credentials with the environment it composed.',
   'apps/host/src/environment/capture.ts':
     'Starts the source shell itself with the launch environment.',
   'apps/host/src/process/test-command-audit.ts':

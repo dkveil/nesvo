@@ -575,6 +575,7 @@ export const serveHost = ({
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
       const diskSpace = new DiskSpaceSetting(database);
+      let sessionFolders = (): string[] => [];
       const toolPath = yield* Effect.acquireRelease(
         Effect.sync(() => new ToolPath(database)),
         value => Effect.sync(() => value.close()),
@@ -591,6 +592,7 @@ export const serveHost = ({
         additions: () => environmentSettings.additions(),
         removals: () => environmentSettings.removals(),
         stepShell: () => environmentSettings.setting().stepShell,
+        folders: () => sessionFolders(),
         tools: () => environmentSettings.tools(),
       });
       toolPath.onChange(() => terminalEnvironment.invalidate());
@@ -609,6 +611,13 @@ export const serveHost = ({
         void terminalEnvironment.refresh('setting');
       });
       toolPath.initialize();
+      void terminalEnvironment
+        .whenReady()
+        .then(() => terminalEnvironment.checkCredentials());
+      terminalEnvironment.onRefresh(trigger => {
+        if (trigger === 'owner' || trigger === 'system-broadcast')
+          void terminalEnvironment.checkCredentials(true);
+      });
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session =>
@@ -1032,6 +1041,15 @@ export const serveHost = ({
             await outgoing;
           }),
       );
+      sessionFolders = () =>
+        [
+          ...new Set(
+            sessions
+              .list()
+              .filter(session => !session.archivedAt)
+              .map(session => session.directory),
+          ),
+        ].slice(0, 10);
       const probes = yield* Effect.acquireRelease(
         Effect.sync(() => ({
           controller: new AbortController(),

@@ -41,6 +41,8 @@ const {
 } = await load('shell-syntax');
 const {
   captureLoginShell,
+  CAPTURE_NEUTRALIZERS,
+  stopProfileAgent,
   CAPTURE_TIMEOUT_MS,
   listShellCandidates,
   SLOW_CAPTURE_TIMEOUT_MS,
@@ -747,3 +749,102 @@ test(
     assert.equal(await sshAgentPipeAnswers(pipe), true);
   },
 );
+
+test('a capture in a project folder runs the folder hooks after changing into it', () => {
+  const zsh = captureArguments('zsh', markers, {
+    loadProfile: true,
+    folder: '/work/project',
+  })[3];
+  assert.match(zsh, /cd -- '\/work\/project' 2>\/dev\/null; /);
+  assert.match(zsh, /direnv export zsh/);
+  assert.match(zsh, /mise hook-env -s zsh/);
+  assert.match(zsh, /\[ -f \.nvmrc \] && command -v nvm/);
+  assert.ok(zsh.indexOf('direnv') < zsh.indexOf(markers.start));
+  const fish = captureArguments('fish', markers, {
+    loadProfile: true,
+    folder: '/work/project',
+  }).at(-1);
+  assert.match(fish, /direnv export fish 2>\/dev\/null \| source/);
+  assert.doesNotMatch(
+    captureArguments('bash', markers, { loadProfile: true }).at(-1),
+    /direnv/,
+  );
+});
+
+test('switches that silence profile side effects never reach sessions', () => {
+  assert.equal(CAPTURE_NEUTRALIZERS.TMUX, 'nesvo-environment-read');
+  const { environment } = composeEnvironment({
+    platform: 'linux',
+    inherited: { PATH: '/usr/bin', TMUX: '/tmp/tmux-1/default,1,0' },
+    captured: { PATH: '/usr/bin', ...CAPTURE_NEUTRALIZERS, KEEP: '1' },
+    injected: CAPTURE_NEUTRALIZERS,
+    pathLayers: { setting: [], profile: [], fallback: [] },
+    removals: [],
+    additions: {},
+    home: '/home/me',
+  });
+  assert.equal(environment.TMUX, '/tmp/tmux-1/default,1,0');
+  assert.equal(environment.DISABLE_AUTO_UPDATE, undefined);
+  assert.equal(environment.KEEP, '1');
+});
+
+test('an ssh-agent started by the profile during the read is stopped', posixOnly, async t => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-agent-')));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const agent = join(directory, 'ssh-agent');
+  const { copyFile } = await import('node:fs/promises');
+  const { spawn } = await import('node:child_process');
+  await copyFile('/bin/sleep', agent);
+  await chmod(agent, 0o755);
+  const child = spawn(agent, ['60'], { stdio: 'ignore' });
+  t.after(() => child.kill('SIGKILL'));
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  const variables = {
+    SSH_AGENT_PID: String(child.pid),
+    SSH_AUTH_SOCK: '/tmp/ssh-new/agent.1',
+    OTHER: 'kept',
+  };
+  assert.equal(
+    await stopProfileAgent(variables, { SSH_AUTH_SOCK: '/private/launchd/Listeners' }),
+    true,
+  );
+  await exited;
+  assert.deepEqual(variables, {
+    SSH_AUTH_SOCK: '/private/launchd/Listeners',
+    OTHER: 'kept',
+  });
+  assert.equal(
+    await stopProfileAgent({ SSH_AGENT_PID: '42' }, { SSH_AGENT_PID: '42' }),
+    false,
+  );
+});
+
+test('children start with the open file limit and umask of the shell', posixOnly, async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-limits-')));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const shell = join(home, 'fake-zsh');
+  await writeFile(shell, '#!/bin/sh\n');
+  const mask = process.umask() === 0o027 ? '0077' : '0027';
+  const run = async (_command, args) => {
+    const local = captureMarkers(/__NESVO_ENV_([0-9a-f]+)_START__/.exec(args.at(-1))[1]);
+    return {
+      state: 'exited',
+      code: 0,
+      durationMs: 3,
+      stdout: local.start + 'PATH=/usr/bin\0' + local.end + local.limits + `256 ${mask}`,
+    };
+  };
+  const source = new TerminalEnvironment().reset(
+    { HOME: home, PATH: '/usr/bin', SHELL: shell },
+    'linux',
+    { run },
+  );
+  await source.initialize();
+  assert.deepEqual(source.limits(), { openFiles: 256, umask: mask });
+  const launch = source.launchWithLimits('/usr/bin/env', ['true']);
+  assert.equal(launch.command, '/bin/sh');
+  assert.match(launch.args[1], new RegExp(`umask ${mask}`));
+  assert.deepEqual(launch.args.slice(2), ['/usr/bin/env', 'true']);
+  assert.equal(source.diagnostics().limits.umask, mask);
+});

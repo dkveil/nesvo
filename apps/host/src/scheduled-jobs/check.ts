@@ -15,8 +15,8 @@ export async function checkForChange(
   );
   if (!directory) return { failure: 'The automation folder is unavailable.' };
   const [command, ...args] = job.changeTrigger!.argv;
-  await terminalEnvironment.ensureFresh();
-  const env = terminalEnvironment.childEnvironment();
+  await terminalEnvironment.prepareFolder(directory);
+  const env = terminalEnvironment.childEnvironment({ folder: directory });
   try {
     const result = await runOwnedProcess({
       command,

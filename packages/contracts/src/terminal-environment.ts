@@ -236,6 +236,24 @@ export const terminalEnvironmentDiagnosticsSchema = z.strictObject({
       }),
     )
     .max(16),
+  limits: z.strictObject({
+    openFiles: z.number().int().nonnegative().nullable(),
+    umask: z.string().max(8).nullable(),
+  }),
+  folders: z
+    .array(
+      z.strictObject({
+        path: z.string().max(4096),
+        state: z.enum(['readable', 'denied', 'missing']),
+      }),
+    )
+    .max(32),
+  directoryEnvironments: z.number().int().nonnegative(),
+  credentials: z.strictObject({
+    gh: z.enum(['signed-in', 'signed-out', 'waiting', 'missing', 'unknown']),
+    git: z.enum(['available', 'none', 'waiting', 'unknown']),
+    checkedAt: z.iso.datetime().nullable(),
+  }),
   launch: z.strictObject({
     state: z.enum(['installed', 'disk-image', 'read-only', 'not-applicable']),
     location: z.string().max(4096).nullable(),

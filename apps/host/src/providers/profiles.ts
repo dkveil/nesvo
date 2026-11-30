@@ -66,10 +66,12 @@ export const profileEnvironment = (provider: Provider, directory?: string) =>
 
 export function providerEnvironment(
   overrides?: Readonly<Record<string, string>>,
+  folder?: string,
 ) {
   return terminalEnvironment.childEnvironment({
     keepNesvo: ['NESVO_DATA_DIR'],
     set: overrides,
+    folder,
   });
 }
 

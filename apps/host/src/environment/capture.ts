@@ -29,6 +29,7 @@ export const CAPTURE_NEUTRALIZERS: Readonly<Environment> = {
   DISABLE_UPDATE_PROMPT: 'true',
   ZSH_TMUX_AUTOSTART: 'false',
   ZSH_TMUX_AUTOSTARTED: 'true',
+  TMUX: 'nesvo-environment-read',
   HOMEBREW_NO_AUTO_UPDATE: '1',
 };
 
@@ -168,6 +169,40 @@ export type ShellCapture = {
   origin: ShellOrigin;
   parsed: ParsedCapture;
   durationMs: number;
+  startedAgent?: boolean;
+};
+
+const processName = async (pid: number) => {
+  const result = await runCaptureProcess('/bin/ps', ['-p', String(pid), '-o', 'comm='], {
+    env: { PATH: '/usr/bin:/bin' },
+    cwd: '/',
+    timeoutMs: 2000,
+  });
+  return result.state === 'exited' ? result.stdout.trim() : '';
+};
+
+export const stopProfileAgent = async (
+  variables: Environment,
+  start: Readonly<Environment>,
+) => {
+  const pid = Number(variables.SSH_AGENT_PID);
+  if (
+    !variables.SSH_AGENT_PID ||
+    variables.SSH_AGENT_PID === start.SSH_AGENT_PID ||
+    !Number.isInteger(pid) ||
+    pid <= 1
+  )
+    return false;
+  if ((await processName(pid)).endsWith('ssh-agent'))
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      return false;
+    }
+  delete variables.SSH_AGENT_PID;
+  if (start.SSH_AUTH_SOCK) variables.SSH_AUTH_SOCK = start.SSH_AUTH_SOCK;
+  else delete variables.SSH_AUTH_SOCK;
+  return true;
 };
 
 export type CaptureOutcome = {
@@ -245,6 +280,9 @@ export const captureLoginShell = async (
       result.state === 'exited'
         ? parseCaptureOutput(kind, result.stdout, markers)
         : null;
+    const startedAgent = parsed
+      ? await stopProfileAgent(parsed.variables, request.start)
+      : false;
     attempts.push(attemptOf(candidate.shell, result, parsed));
     if (parsed && Object.keys(parsed.variables).length > 0)
       return {
@@ -254,6 +292,7 @@ export const captureLoginShell = async (
           origin: candidate.origin,
           parsed,
           durationMs: result.durationMs,
+          startedAgent,
         },
         attempts,
         launchctlPath: null,

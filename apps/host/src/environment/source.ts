@@ -1,6 +1,7 @@
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type {
   StepShell,
   TerminalEnvironmentProbe,
@@ -53,6 +54,17 @@ import { fallbackDirectories, profileFilesFor } from './known-locations';
 export const HANDOVER_VARIABLE = 'NESVO_ENVIRONMENT_HANDOVER';
 const FRESHNESS_CHECK_MS = 1000;
 export const SLOW_CAPTURE_WARNING_MS = 2000;
+export const DIRECTORY_MARKERS = [
+  '.envrc',
+  '.tool-versions',
+  '.nvmrc',
+  '.node-version',
+  'mise.toml',
+  '.mise.toml',
+] as const;
+const MAX_FOLDER_ENVIRONMENTS = 64;
+const FOLDER_CHECK_MS = 60_000;
+const CREDENTIAL_CHECK_MS = 10_000;
 
 export type EnvironmentConfiguration = {
   shell: () => ShellCandidate | null;
@@ -61,6 +73,7 @@ export type EnvironmentConfiguration = {
   additions: () => Readonly<Environment>;
   removals: () => readonly string[];
   stepShell: () => StepShell;
+  folders: () => readonly string[];
   tools: () => readonly { name: string; origin: 'setting' | 'worktree-provider' | 'recipe' }[];
 };
 
@@ -97,6 +110,14 @@ type Captured = {
   capturedBy: 'desktop' | 'host';
   openFiles: number | null;
   umask: string | null;
+  startedAgent?: boolean;
+};
+
+type FolderEnvironment = {
+  stamps: string;
+  basis: string;
+  variables: Environment;
+  composed: ReturnType<typeof composeEnvironment> | null;
 };
 
 type FileStamp = { path: string; exists: boolean; stamp: string; hash: string };
@@ -108,6 +129,7 @@ const emptyConfiguration: EnvironmentConfiguration = {
   additions: () => ({}),
   removals: () => [],
   stepShell: () => 'cmd',
+  folders: () => [],
   tools: () => [],
 };
 
@@ -161,6 +183,15 @@ export class TerminalEnvironment {
   };
   private previousMultishell: string | undefined;
   private captureOptions: CaptureOptions = {};
+  private folders = new Map<string, FolderEnvironment>();
+  private folderLoads = new Map<string, Promise<void>>();
+  private folderChecks = new Map<string, { at: number; state: 'readable' | 'denied' | 'missing' }>();
+  private credentialState: TerminalEnvironmentDiagnostics['credentials'] = {
+    gh: 'unknown',
+    git: 'unknown',
+    checkedAt: null,
+  };
+  private credentialCheck: Promise<void> | null = null;
   private sshPipe = false;
   private gitBashAdded = false;
   private listeners = new Set<(trigger: EnvironmentRefreshTrigger) => void>();
@@ -356,6 +387,7 @@ export class TerminalEnvironment {
         attempts: outcome.attempts,
         openFiles: outcome.capture.parsed.openFiles,
         umask: outcome.capture.parsed.umask,
+        startedAgent: outcome.capture.startedAgent ?? false,
       };
     return {
       ...base,
@@ -568,6 +600,150 @@ export class TerminalEnvironment {
 
   invalidate() {
     this.composed = null;
+    for (const folder of this.folders.values()) folder.composed = null;
+  }
+
+  private folderMarkers(folder: string) {
+    const found: string[] = [];
+    let current = folder;
+    for (let depth = 0; depth < 32; depth++) {
+      for (const name of DIRECTORY_MARKERS) {
+        const path = join(current, name);
+        try {
+          const stat = statSync(path);
+          found.push(`${path}:${stat.mtimeMs}:${stat.size}`);
+        } catch {
+          continue;
+        }
+      }
+      const parent = dirname(current);
+      if (parent === current || current === this.home()) break;
+      current = parent;
+    }
+    return found;
+  }
+
+  async prepareFolder(folder: string | undefined) {
+    if (
+      !folder ||
+      this.platform === 'win32' ||
+      this.captureDisabled() ||
+      this.captured?.source !== 'login-shell' ||
+      !this.captured.shell
+    )
+      return;
+    await this.ensureFresh();
+    const markers = this.folderMarkers(folder);
+    if (markers.length === 0) {
+      this.folders.delete(folder);
+      return;
+    }
+    const stamps = createHash('sha256')
+      .update(
+        markers
+          .map(marker => {
+            const path = marker.slice(0, marker.indexOf(':', 2));
+            try {
+              return (
+                marker +
+                createHash('sha256').update(readFileSync(path)).digest('hex')
+              );
+            } catch {
+              return marker;
+            }
+          })
+          .join('\n'),
+      )
+      .digest('hex');
+    const basis = this.captured.capturedAt;
+    const cached = this.folders.get(folder);
+    if (cached?.stamps === stamps && cached.basis === basis) return;
+    const pending = this.folderLoads.get(folder);
+    if (pending) return pending;
+    const load = captureLoginShell({
+      platform: this.platform,
+      candidates: [
+        {
+          shell: this.captured.shell,
+          origin: this.captured.shellOrigin,
+        },
+      ],
+      start: this.inherited,
+      loadProfile: this.captured.loadProfile,
+      folder,
+      allowSlowRetry: false,
+      ...this.captureOptions,
+      readLaunchctlPath: async () => null,
+    })
+      .then(outcome => {
+        if (!outcome.capture) return;
+        if (this.folders.size >= MAX_FOLDER_ENVIRONMENTS)
+          this.folders.delete(this.folders.keys().next().value!);
+        this.folders.set(folder, {
+          stamps,
+          basis,
+          variables: outcome.capture.parsed.variables,
+          composed: null,
+        });
+      })
+      .finally(() => this.folderLoads.delete(folder));
+    this.folderLoads.set(folder, load);
+    return load;
+  }
+
+  private composeFolder(folder: string | undefined) {
+    const cached = folder ? this.folders.get(folder) : undefined;
+    if (!cached || cached.basis !== this.captured?.capturedAt)
+      return this.compose();
+    cached.composed ??= this.composeWith(cached.variables);
+    return cached.composed;
+  }
+
+  limits() {
+    return {
+      openFiles: this.captured?.openFiles ?? null,
+      umask: this.captured?.umask ?? null,
+    };
+  }
+
+  launchWithLimits(command: string, args: readonly string[]) {
+    const { openFiles, umask } = this.limits();
+    if (this.platform === 'win32' || (openFiles === null && umask === null))
+      return { command, args: [...args] };
+    const current = process.umask();
+    const wantedMask = umask === null ? null : parseInt(umask, 8);
+    if (
+      (openFiles === null || openFiles <= this.processOpenFiles()) &&
+      (wantedMask === null || wantedMask === current)
+    )
+      return { command, args: [...args] };
+    const script = [
+      openFiles === null ? null : `ulimit -S -n ${openFiles} 2>/dev/null`,
+      wantedMask === null ? null : `umask ${umask}`,
+      'exec "$0" "$@"',
+    ]
+      .filter(Boolean)
+      .join('; ');
+    return { command: '/bin/sh', args: ['-c', script, command, ...args] };
+  }
+
+  private openFilesBaseline: number | null = null;
+
+  private processOpenFiles() {
+    if (this.openFilesBaseline !== null) return this.openFilesBaseline;
+    try {
+      const output = execFileSync('/bin/sh', ['-c', 'ulimit -S -n'], {
+        encoding: 'utf8',
+        timeout: 2000,
+        env: { PATH: '/usr/bin:/bin' },
+      }).trim();
+      this.openFilesBaseline = /^\d+$/.test(output)
+        ? Number(output)
+        : Number.MAX_SAFE_INTEGER;
+    } catch {
+      this.openFilesBaseline = Number.MAX_SAFE_INTEGER;
+    }
+    return this.openFilesBaseline;
   }
 
   private gitBash(
@@ -600,14 +776,19 @@ export class TerminalEnvironment {
 
   private compose() {
     if (this.composed) return this.composed;
+    this.composed = this.composeWith(this.captured?.variables ?? null);
+    return this.composed;
+  }
+
+  private composeWith(variables: Environment | null) {
     const captured = this.captured;
     const { setting, profile } = this.configuration.pathDirectories();
     const fallbackPath = captured?.fallbackPath ?? '';
     const useFallback = !captured || captured.source !== 'login-shell';
-    this.composed = composeEnvironment({
+    const composed = composeEnvironment({
       platform: this.platform,
       inherited: this.inherited,
-      captured: captured?.variables ?? null,
+      captured: variables,
       injected: CAPTURE_NEUTRALIZERS,
       pathLayers: {
         setting,
@@ -629,15 +810,15 @@ export class TerminalEnvironment {
     this.gitBashAdded = false;
     if (
       this.platform === 'win32' &&
-      !this.composed.environment.CLAUDE_CODE_GIT_BASH_PATH
+      !composed.environment.CLAUDE_CODE_GIT_BASH_PATH
     ) {
-      const bash = findGitBash(this.composed.environment);
+      const bash = findGitBash(composed.environment);
       if (bash) {
-        this.composed.environment.CLAUDE_CODE_GIT_BASH_PATH = bash;
+        composed.environment.CLAUDE_CODE_GIT_BASH_PATH = bash;
         this.gitBashAdded = true;
       }
     }
-    return this.composed;
+    return composed;
   }
 
   handover(launch: Launch): Environment {
@@ -663,8 +844,8 @@ export class TerminalEnvironment {
     return environment;
   }
 
-  host(): Environment {
-    return { ...this.compose().environment };
+  host(folder?: string): Environment {
+    return { ...this.composeFolder(folder).environment };
   }
 
   path(): string {
@@ -680,11 +861,16 @@ export class TerminalEnvironment {
     return this.compose().ignored;
   }
 
-  child(options: ChildOptions = {}) {
-    return childEnvironment(this.compose().environment, this.platform, options);
+  child(options: ChildOptions & { folder?: string } = {}) {
+    const { folder, ...rest } = options;
+    return childEnvironment(
+      this.composeFolder(folder).environment,
+      this.platform,
+      rest,
+    );
   }
 
-  childEnvironment(options: ChildOptions = {}): Environment {
+  childEnvironment(options: ChildOptions & { folder?: string } = {}): Environment {
     return this.child(options).environment;
   }
 
@@ -700,12 +886,6 @@ export class TerminalEnvironment {
     );
   }
 
-  limits() {
-    return {
-      openFiles: this.captured?.openFiles ?? null,
-      umask: this.captured?.umask ?? null,
-    };
-  }
 
   resolve(name: string) {
     const environment = this.compose().environment;
@@ -721,6 +901,95 @@ export class TerminalEnvironment {
     } catch {
       return [];
     }
+  }
+
+  private folderAccess(): TerminalEnvironmentDiagnostics['folders'] {
+    if (this.platform !== 'darwin') return [];
+    const home = this.home();
+    const folders = [
+      ...this.configuration.folders(),
+      join(home, 'Documents'),
+      join(home, 'Desktop'),
+      join(home, 'Downloads'),
+    ];
+    return [...new Set(folders)].slice(0, 32).map(path => {
+      const cached = this.folderChecks.get(path);
+      if (cached && Date.now() - cached.at < FOLDER_CHECK_MS)
+        return { path, state: cached.state };
+      let state: 'readable' | 'denied' | 'missing' = 'readable';
+      try {
+        readdirSync(path);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        state = code === 'ENOENT' ? 'missing' : 'denied';
+      }
+      this.folderChecks.set(path, { at: Date.now(), state });
+      return { path, state };
+    });
+  }
+
+  checkCredentials(force = false) {
+    if (this.credentialCheck && !force) return this.credentialCheck;
+    this.credentialCheck = (async () => {
+      const environment = {
+        ...this.childEnvironment(),
+        GH_PROMPT_DISABLED: '1',
+        GIT_TERMINAL_PROMPT: '0',
+        GCM_INTERACTIVE: 'never',
+      };
+      const gh = this.resolve('gh');
+      const git = this.resolve('git');
+      const run = (command: string, args: string[], input?: string) =>
+        new Promise<'ok' | 'failed' | 'waiting'>(resolve => {
+          const child = spawn(command, args, {
+            env: environment,
+            stdio: [input === undefined ? 'ignore' : 'pipe', 'ignore', 'ignore'],
+            windowsHide: true,
+            detached: this.platform !== 'win32',
+          });
+          const timer = setTimeout(() => {
+            try {
+              process.kill(this.platform === 'win32' ? child.pid! : -child.pid!, 'SIGKILL');
+            } catch {
+              child.kill('SIGKILL');
+            }
+            resolve('waiting');
+          }, CREDENTIAL_CHECK_MS);
+          child.once('error', () => {
+            clearTimeout(timer);
+            resolve('failed');
+          });
+          child.once('close', code => {
+            clearTimeout(timer);
+            resolve(code === 0 ? 'ok' : 'failed');
+          });
+          if (input !== undefined) child.stdin?.end(input);
+        });
+      const ghState = gh ? await run(gh, ['auth', 'status']) : null;
+      const gitState = git
+        ? await run(git, ['credential', 'fill'], 'protocol=https\nhost=github.com\n\n')
+        : null;
+      this.credentialState = {
+        gh:
+          ghState === null
+            ? 'missing'
+            : ghState === 'ok'
+              ? 'signed-in'
+              : ghState === 'waiting'
+                ? 'waiting'
+                : 'signed-out',
+        git:
+          gitState === null
+            ? 'unknown'
+            : gitState === 'ok'
+              ? 'available'
+              : gitState === 'waiting'
+                ? 'waiting'
+                : 'none',
+        checkedAt: new Date().toISOString(),
+      };
+    })().catch(() => undefined);
+    return this.credentialCheck;
   }
 
   knownShells(): string[] {
@@ -908,6 +1177,10 @@ export class TerminalEnvironment {
         { source: 'worktree-providers', environment: 'full' },
         { source: 'recipes', environment: 'full' },
       ],
+      limits: this.limits(),
+      folders: this.folderAccess(),
+      directoryEnvironments: this.folders.size,
+      credentials: this.credentialState,
       launch: this.launch,
     };
   }

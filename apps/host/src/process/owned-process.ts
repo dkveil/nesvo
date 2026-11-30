@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
+import { terminalEnvironment } from '../environment/source';
 import { terminateGraceMs, trackProcessTree, wait } from './terminate-tree';
 
 export type OwnedProcessOptions = {
@@ -86,14 +87,17 @@ export function runOwnedProcess(
     windowsHide: true,
     detached: process.platform !== 'win32',
   };
-  const args = [...options.args];
+  const launch = terminalEnvironment.launchWithLimits(
+    options.command,
+    options.args,
+  );
   const child =
     options.stdin === undefined
-      ? spawn(options.command, args, {
+      ? spawn(launch.command, launch.args, {
           ...spawnOptions,
           stdio: ['ignore', 'pipe', 'pipe'],
         })
-      : spawn(options.command, args, { ...spawnOptions, stdio: 'pipe' });
+      : spawn(launch.command, launch.args, { ...spawnOptions, stdio: 'pipe' });
   const stdout = boundedOutput();
   const stderr = boundedOutput();
   const decoder = new StringDecoder('utf8');

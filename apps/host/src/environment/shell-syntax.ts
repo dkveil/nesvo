@@ -33,11 +33,27 @@ export const captureMarkers = (nonce: string): CaptureMarkers => ({
 
 const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
+export const DIRECTORY_HOOKS = {
+  posix: [
+    'command -v direnv >/dev/null 2>&1 && eval "$(direnv export SHELL_NAME 2>/dev/null)"',
+    'command -v mise >/dev/null 2>&1 && eval "$(mise hook-env -s SHELL_NAME 2>/dev/null)"',
+    '[ -f .nvmrc ] && command -v nvm >/dev/null 2>&1 && nvm use >/dev/null 2>&1',
+  ],
+  fish: [
+    'type -q direnv; and direnv export fish 2>/dev/null | source',
+    'type -q mise; and mise hook-env -s fish 2>/dev/null | source',
+  ],
+} as const;
+
 const changeDirectory = (kind: ShellKind, folder: string | undefined) => {
   if (!folder) return '';
-  if (kind === 'fish') return `cd ${quote(folder)} 2>/dev/null; `;
+  if (kind === 'fish')
+    return `cd ${quote(folder)} 2>/dev/null; ${DIRECTORY_HOOKS.fish.join('; ')}; `;
   if (kind === 'nushell') return `cd ${JSON.stringify(folder)}; `;
-  return `cd -- ${quote(folder)} 2>/dev/null; `;
+  const name = kind === 'zsh' ? 'zsh' : 'bash';
+  return `cd -- ${quote(folder)} 2>/dev/null; ${DIRECTORY_HOOKS.posix
+    .map(hook => hook.replaceAll('SHELL_NAME', name) + ' || true')
+    .join('; ')}; `;
 };
 
 export const captureArguments = (

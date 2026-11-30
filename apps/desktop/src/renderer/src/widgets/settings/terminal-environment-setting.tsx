@@ -139,6 +139,17 @@ function EnvironmentNotices({
             add CLAUDE_CODE_GIT_BASH_PATH below, then refresh the environment.
           </StatusMessage>
         )}
+      {(diagnostics.credentials.gh === 'waiting' ||
+        diagnostics.credentials.git === 'waiting') && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="The system is asking for permission"
+        >
+          A keychain or sign-in dialog may be waiting for you. Answer it so
+          sessions that use gh or Git do not wait.
+        </StatusMessage>
+      )}
       {diagnostics.slow && (
         <StatusMessage
           variant="notice"
@@ -196,6 +207,55 @@ function EnvironmentDetails({
               ]
             : []),
           {
+            key: 'limits',
+            label: 'Open files and umask',
+            value:
+              diagnostics.limits.openFiles === null &&
+              diagnostics.limits.umask === null
+                ? 'As inherited'
+                : [
+                    diagnostics.limits.openFiles === null
+                      ? null
+                      : `${diagnostics.limits.openFiles} open files`,
+                    diagnostics.limits.umask === null
+                      ? null
+                      : `umask ${diagnostics.limits.umask}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+          },
+          {
+            key: 'directories',
+            label: 'Project environments',
+            value:
+              diagnostics.directoryEnvironments === 0
+                ? 'None read yet'
+                : `${diagnostics.directoryEnvironments} folders with .envrc, .tool-versions, .nvmrc or mise.toml`,
+          },
+          {
+            key: 'gh',
+            label: 'GitHub CLI sign-in',
+            value: {
+              'signed-in': 'Signed in',
+              'signed-out': 'Not signed in. Run gh auth login in a terminal.',
+              waiting:
+                'Waiting for the system. Allow access in the keychain or sign-in dialog.',
+              missing: 'gh not found',
+              unknown: 'Not checked yet',
+            }[diagnostics.credentials.gh],
+          },
+          {
+            key: 'git-credentials',
+            label: 'Git credentials',
+            value: {
+              available: 'A credential helper answers',
+              none: 'No stored credential for github.com',
+              waiting:
+                'Waiting for the system. Allow access in the keychain dialog.',
+              unknown: 'Not checked yet',
+            }[diagnostics.credentials.git],
+          },
+          {
             key: 'ssh',
             label: 'SSH agent',
             value:
@@ -207,6 +267,20 @@ function EnvironmentDetails({
           },
         ]}
       />
+      {diagnostics.folders.some(folder => folder.state === 'denied') && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="macOS blocks some folders"
+        >
+          {`Nesvo cannot read ${diagnostics.folders
+            .filter(folder => folder.state === 'denied')
+            .map(folder => folder.path)
+            .join(
+              ', ',
+            )}. Sessions run with Nesvo's permissions, not your terminal's. Allow Nesvo in System Settings › Privacy & Security › Files and Folders, or Full Disk Access.`}
+        </StatusMessage>
+      )}
       <ul aria-label="Tool visibility" className="space-y-0.5">
         {diagnostics.tools.map(tool => (
           <li key={tool.name}>

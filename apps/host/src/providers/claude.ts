@@ -506,10 +506,14 @@ function ownProcess(
   cwd?: string,
   environment?: Readonly<Record<string, string>>,
 ): OwnedProcess {
-  const child = spawn(executable.command, [...executable.prefix, ...args], {
+  const launch = terminalEnvironment.launchWithLimits(executable.command, [
+    ...executable.prefix,
+    ...args,
+  ]);
+  const child = spawn(launch.command, launch.args, {
     cwd,
     env: {
-      ...providerEnvironment(environment),
+      ...providerEnvironment(environment, cwd),
       ...(executable.prefix.length > 0 ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
     },
     shell: false,
@@ -1719,6 +1723,7 @@ export function startClaude(options: {
         throw new Error(
           'Claude Code does not support this permission mode. Choose Plan, Accept edits or Auto.',
         );
+      await terminalEnvironment.prepareFolder(options.directory);
       const inspection = await inspect(() => stopped, options.environment);
       if (stopped) return { status: 'stopped', error: null };
       if (inspection.status.status === 'unauthenticated')

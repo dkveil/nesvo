@@ -1703,10 +1703,14 @@ export class WorkflowRunner {
         : (this.executors[definition.type] ?? unavailableExecutor);
     const done = Promise.resolve()
       .then(() =>
-        this.environmentPort ? undefined : terminalEnvironment.ensureFresh(),
+        this.environmentPort
+          ? undefined
+          : terminalEnvironment.prepareFolder(execution.run.directory),
       )
       .then(async () => {
-        execution.environment = this.environment;
+        execution.environment =
+          this.environmentPort ??
+          terminalEnvironment.host(execution.run.directory);
         execution.environmentTrust =
           run.workflow.source.scope === 'global'
             ? 'full'

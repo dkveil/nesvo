@@ -176,10 +176,14 @@ function ownProcess(
   cwd?: string,
   environment?: Readonly<Record<string, string>>,
 ): OwnedProcess {
-  const child = spawn(executable.command, [...executable.prefix, ...args], {
+  const launch = terminalEnvironment.launchWithLimits(executable.command, [
+    ...executable.prefix,
+    ...args,
+  ]);
+  const child = spawn(launch.command, launch.args, {
     cwd,
     env: {
-      ...providerEnvironment(environment),
+      ...providerEnvironment(environment, cwd),
       ...(executable.prefix.length > 0 ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
     },
     shell: false,
@@ -2616,6 +2620,7 @@ export function startCodex(options: CodexRunOptions): {
         (!options.sessionId || options.sessionId.length > 200)
       )
         throw new Error('A valid Codex provider thread ID is required.');
+      await terminalEnvironment.prepareFolder(options.directory);
       const executable = await executablePath();
       if (stopped) return { status: 'stopped', error: null };
       if (!executable)
