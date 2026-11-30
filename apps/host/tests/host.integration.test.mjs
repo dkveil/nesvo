@@ -692,7 +692,7 @@ test(
       [
         "import {readFileSync,writeFileSync,appendFileSync,existsSync} from 'node:fs';",
         'const [op,id,revision,...args]=process.argv.slice(2); const note=args.at(-1);',
-        "if(op==='start'){appendFileSync('starts.log','start\\n');console.log(JSON.stringify({id:'job-1'}));}",
+        "if(op==='start'){appendFileSync('starts.log',JSON.stringify(process.argv.slice(3))+'\\n');console.log(JSON.stringify({id:'job-1'}));}",
         "if(op==='status') console.log(JSON.stringify({state:existsSync('answer.json')?'complete':'question',cursor:'c1',pr:'https://example.test/review/42'}));",
         "if(op==='lost-start'){appendFileSync('uncertain.log','attempt\\n');console.log('{}');}",
         "if(op==='next'){if(id!=='https://example.test/review/42')process.exit(3);console.log(JSON.stringify({id:'followup'}));}",
@@ -710,7 +710,7 @@ test(
       JSON.stringify({
         version: 1,
         effect: 'local',
-        start: command('start'),
+        start: command('start', '--', '<description>'),
         status: command('status', '<taskId>'),
         question: command('question', '<taskId>'),
         answers: {
@@ -789,9 +789,22 @@ test(
       'check',
       (await cli(['inspect', data, 'check'])).digest,
     ]);
+    const literal = 'Ship $(echo literal); then review';
     await writeFile(
       join(stepRoot, 'external.md'),
-      '---\nname: external\ntype: external-task\nphase: pre-done\nexternal_task: {adapter: demo}\n---\n',
+      `---\nname: external\ntype: external-task\nphase: pre-done\nexternal_task: {adapter: demo, item: {text: "${literal}"}, inputs: {description: "{{ item.text }}"}}\n---\n`,
+    );
+    await writeFile(
+      join(stepRoot, 'missing.md'),
+      '---\nname: missing\ntype: external-task\nphase: pre-done\nexternal_task: {adapter: demo, inputs: {description: "{{ item.missing }}"}}\n---\n',
+    );
+    await writeFile(
+      join(flows, 'missing.md'),
+      '---\nname: missing\nsteps: [missing]\n---\n',
+    );
+    await writeFile(
+      join(project, 'missing.md'),
+      '---\nworkflow: missing\n---\nMissing input.',
     );
     await writeFile(
       join(stepRoot, 'followup.md'),
@@ -909,9 +922,23 @@ test(
       JSON.parse(await readFile(join(adapters, 'answer.json'), 'utf8')),
       note,
     );
+    const missing = await host.request('run-workflow-steps', {
+      directory: project,
+      specPath: 'missing.md',
+    });
+    assert.equal(missing.type, 'workflow-run', JSON.stringify(missing));
+    const invalid = await poll(async () =>
+      (
+        await host.request('get-workflow-run', { runId: missing.run.id })
+      ).detail?.steps.find(step => step.state === 'blocked'),
+    );
+    assert.match(
+      invalid.result.summary,
+      /external_task\.inputs\.description.*item\.missing/,
+    );
     assert.equal(
       (await readFile(join(adapters, 'starts.log'), 'utf8')).trim(),
-      'start',
+      JSON.stringify(['--', literal]),
     );
     const second = await host.request('run-workflow-steps', {
       directory: project,

@@ -823,7 +823,7 @@ external_task:
 ---
 ```
 
-Other available expressions are `{{ repo.directory }}`, `{{ spec.path }}` and `{{ steps.prepare.outputs.task }}`. Supply `external_task.branch` to reserve a destination branch. Consumers can address the example output as `steps.external-build.outputs.pr_url`.
+Other available expressions are `{{ repo.directory }}`, `{{ spec.path }}` and `{{ steps.prepare.outputs.task }}`. Define an `external_task.item` mapping to use expressions such as `{{ item.description }}`. Missing values fail the named field before the adapter starts. Each expanded value is passed as data in the adapter's argv. Supply `external_task.branch` to reserve a destination branch. Consumers can address the example output as `steps.external-build.outputs.pr_url`.
 
 The host commits the start intent before invoking the command. It records the returned ID and resumes observation of that ID after restarting. When the start result is uncertain, inspect the source system and use the Inbox to attach the existing ID or confirm that no external task exists. Four external tasks can be active on one host at a time. Waiting uses a host process and timer independently of provider sessions.
 
