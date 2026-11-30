@@ -1,5 +1,6 @@
 import { interactiveMcpSession, McpPolicy } from './mcp/service';
 import { configurationRuntime } from './configuration-runtime';
+import { createHash } from 'node:crypto';
 import { sweepClaudeRunConfigs } from './mcp/claude-config-file';
 import {
   HOST_CONTRACT_REVISION,
@@ -19,6 +20,7 @@ import {
   type CreateSessionInput,
   type DefinitionCatalog,
   type WorkflowRun,
+  type WorkflowDecisionRefusal,
   parseDurationMs,
   type WorkflowStepRecord,
   type DefinitionWriteResult,
@@ -585,6 +587,54 @@ export const serveHost = ({
       };
       let observeAssistant: (session: Session) => void = () => {};
       const control: { current?: SessionControl } = {};
+      const recordWorkflowDecisionRefusal = (input: {
+        actor: WorkflowDecisionRefusal['actor'];
+        actionId: string;
+        runId?: string;
+        stepId?: string;
+        itemId?: string;
+      }) => {
+        const external = input.itemId
+          ? database
+              .prepare(
+                'SELECT run_id, step_id FROM external_workflow_tasks WHERE inbox_id = ?',
+              )
+              .get(input.itemId)
+          : undefined;
+        const runId = input.runId ?? external?.run_id;
+        if (typeof runId !== 'string') return;
+        const run = workflowRunStore.getRun(runId);
+        if (!run) return;
+        const stepId = input.stepId ?? external?.step_id;
+        const step =
+          typeof stepId === 'string'
+            ? workflowRunStore.getStep(stepId)
+            : workflowRunStore
+                .stepsForRun(runId)
+                .find(
+                  step =>
+                    step.type === 'human' && step.state === 'awaiting-human',
+                );
+        if (!step || step.runId !== runId) return;
+        const action = input.itemId ? 'external-task-answer' : 'workflow-gate';
+        const record: WorkflowDecisionRefusal = {
+          id: createHash('sha256')
+            .update(
+              JSON.stringify([input.actor, input.actionId, action, step.id]),
+            )
+            .digest('hex'),
+          at: new Date().toISOString(),
+          actor: input.actor,
+          stepId: step.id,
+          step: step.name,
+          action,
+          reason: 'human-only',
+        };
+        workflowRunStore.transact(() => {
+          if (workflowRunStore.recordDecisionRefusal(runId, record))
+            control.current?.workflowDecisionRefused(run, record);
+        });
+      };
       const controlStore = new SessionControlStore(database);
       const inboxStore = new InboxItemStore(database);
       const mcpPolicy = new McpPolicy(database);
@@ -1007,6 +1057,7 @@ export const serveHost = ({
           workflowRunStore
             .stepsForRun(id)
             .find(step => step.state === 'awaiting-human')?.name ?? null,
+        refuseWorkflowDecision: recordWorkflowDecisionRefusal,
         workflowReport: run => childRuns.current?.report(run) ?? null,
         stopWorkflow: id => {
           stopRun.current?.(id);
@@ -2830,7 +2881,23 @@ export const serveHost = ({
                 'devices',
                 'full-access-switch',
               ],
-          configurationPendingDecisions(sessions, inboxRules, externalMessages),
+          configurationPendingDecisions(
+            sessions,
+            inboxRules,
+            externalMessages,
+            (itemId, deviceId, actionId) => {
+              if (!externalTasks.owns(itemId)) return;
+              recordWorkflowDecisionRefusal({
+                itemId,
+                actionId,
+                actor: { kind: 'configuration-device', id: deviceId },
+              });
+              throw new ConfigurationRefusal(
+                'invalid-request',
+                'human-only: Answer this external question from the desktop Inbox.',
+              );
+            },
+          ),
           directory,
           configurationRuntime({
             submit: loopback.submit,
@@ -3882,13 +3949,28 @@ export const serveHost = ({
                 return { type: 'inbox-items', id, items: inboxRules.items() };
               case 'decide-inbox-item': {
                 if (externalTasks.owns(request.input.itemId)) {
+                  const internal = loopback.internal(request.id);
+                  const operator =
+                    request.input.decision === 'answer' &&
+                    request.input.via === 'desktop' &&
+                    !internal;
+                  if (!operator)
+                    recordWorkflowDecisionRefusal({
+                      itemId: request.input.itemId,
+                      actionId: request.id,
+                      actor: {
+                        kind: internal
+                          ? 'host'
+                          : request.input.via === 'parent'
+                            ? 'coordinator'
+                            : request.input.via,
+                      },
+                    });
                   await externalTasks.answer(
                     request.input.itemId,
                     request.input.option ?? '',
                     request.input.note ?? '',
-                    request.input.decision === 'answer' &&
-                      request.input.via === 'desktop' &&
-                      !loopback.internal(request.id),
+                    operator,
                     signal,
                   );
                 }
@@ -4508,6 +4590,19 @@ export const serveHost = ({
             (workLaptopMode ||
               workflowRunStore.getRun(request.input.runId)?.launch)
           ) {
+            const attempt = loopback.decisionAttempt(request.id);
+            const run = workflowRunStore.getRun(request.input.runId);
+            const jobId = run?.sessionId
+              ? store.get(run.sessionId)?.scheduledJobId
+              : undefined;
+            recordWorkflowDecisionRefusal({
+              runId: request.input.runId,
+              stepId: request.input.stepId,
+              actionId: attempt?.id ?? request.input.decisionId,
+              actor:
+                attempt?.actor ??
+                (jobId ? { kind: 'automation', id: jobId } : { kind: 'host' }),
+            });
             yield* Effect.tryPromise(() =>
               send({
                 type: 'error',
@@ -6415,6 +6510,7 @@ export const serveHost = ({
                 detail: {
                   run,
                   steps: workflowRunStore.stepsForRun(run.id),
+                  decisionRefusals: workflowRunStore.decisionRefusals(run.id),
                 },
               };
             }

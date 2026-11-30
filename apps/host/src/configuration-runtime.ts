@@ -4,7 +4,11 @@ import type {
   WorkflowRun,
   WorkflowStepRecord,
 } from '@nesvo/contracts';
-import type { LoopbackRequest, LoopbackSubmit } from './autonomy/loopback';
+import type {
+  DecisionAttempt,
+  LoopbackRequest,
+  LoopbackSubmit,
+} from './autonomy/loopback';
 import {
   ScheduledJobError,
   type ScheduledJobService,
@@ -71,8 +75,8 @@ const stepSummary = (step: WorkflowStepRecord) => ({
 });
 
 export function configurationRuntime(ports: RuntimePorts) {
-  const call = async (request: LoopbackRequest) => {
-    const reply = await ports.submit(request);
+  const call = async (request: LoopbackRequest, attempt?: DecisionAttempt) => {
+    const reply = await ports.submit(request, attempt);
     switch (reply.type) {
       case 'branch-leases':
         return reply.leases.map(({ repository, branch, owner }) => ({
@@ -103,7 +107,7 @@ export function configurationRuntime(ports: RuntimePorts) {
     }
   };
 
-  const execute = async (command: RuntimeCommand) => {
+  const execute = async (command: RuntimeCommand, deviceId: string) => {
     switch (command.kind) {
       case 'branch-lease-list':
         return call({ method: 'branch-leases', input: { action: 'list' } });
@@ -120,10 +124,11 @@ export function configurationRuntime(ports: RuntimePorts) {
             'invalid-request',
             'The workflow run is unavailable.',
           );
-        const { run, steps } = reply.detail;
+        const { run, steps, decisionRefusals } = reply.detail;
         return {
           run: workflowSummary(run),
           steps: steps.slice(offset, offset + limit).map(stepSummary),
+          decisionRefusals,
           nextOffset: offset + limit < steps.length ? offset + limit : null,
         };
       }
@@ -139,7 +144,13 @@ export function configurationRuntime(ports: RuntimePorts) {
         return workflowSummary(ports.workflow.stop(run.id));
       }
       case 'workflow-gate':
-        return call({ method: 'decide-workflow-gate', input: command.input });
+        return call(
+          { method: 'decide-workflow-gate', input: command.input },
+          {
+            id: command.actionId,
+            actor: { kind: 'configuration-device', id: deviceId },
+          },
+        );
       case 'automation-list':
         return ports.automation.list().map(scheduledJobSummary);
       case 'automation-history':
@@ -231,10 +242,10 @@ export function configurationRuntime(ports: RuntimePorts) {
         return call({ method: 'decide-worker-plan', input: command.input });
     }
   };
-  return async (command: RuntimeCommand, authorize: () => void) => {
-    authorize();
+  return async (command: RuntimeCommand, authorize: () => string) => {
+    const deviceId = authorize();
     try {
-      return await execute(command);
+      return await execute(command, deviceId);
     } catch (error) {
       if (
         error instanceof SessionError ||

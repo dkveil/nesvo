@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { WorkflowsApi } from '@nesvo/contracts';
+import type { WorkflowDecisionRefusal, WorkflowsApi } from '@nesvo/contracts';
 import {
   ExternalLink,
   FileText,
@@ -26,6 +26,7 @@ import {
 import { StepStateIcon } from '@/entities/workflow/step-state-icon';
 import { stepTypeLabels } from '@/entities/workflow-graph';
 import { hostKey } from '@/shared/lib/host-key';
+import { formatDateTime } from '@/shared/lib/format-date';
 import { insideFolder } from '@/shared/lib/inside-folder';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
@@ -72,6 +73,59 @@ const evidenceIcons: Record<Evidence['kind'], LucideIcon> = {
 };
 
 const SECOND_MS = 1000;
+
+function DecisionHistory({
+  hostId,
+  runId,
+  stepId,
+}: {
+  hostId: string;
+  runId: string;
+  stepId: string;
+}) {
+  const [history, setHistory] = useState<WorkflowDecisionRefusal[]>([]);
+  useEffect(() => {
+    let active = true;
+    void window.nesvo.workflows
+      .getRun(hostId, runId)
+      .then(detail => {
+        if (active)
+          setHistory(
+            detail.decisionRefusals?.filter(entry => entry.stepId === stepId) ??
+              [],
+          );
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [hostId, runId, stepId]);
+  if (!history.length) return null;
+  return (
+    <section className="space-y-1.5" aria-label="Decision history">
+      <SectionLabel>Decision history</SectionLabel>
+      <ul className="space-y-1.5">
+        {history.map(entry => (
+          <li key={entry.id} className="leading-5">
+            <span className="capitalize">
+              {entry.actor.kind.replaceAll('-', ' ')}
+            </span>
+            {entry.actor.id && (
+              <span className="text-muted-foreground">
+                {' '}
+                · {entry.actor.id.slice(0, 8)}
+              </span>
+            )}
+            {' · Answer refused (human-only)'}
+            <div className="text-muted-foreground">
+              {formatDateTime(entry.at)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 const stateNotes: Partial<Record<WorkflowStepRecord['state'], string>> = {
   pending: 'This step has not started.',
@@ -305,6 +359,16 @@ export function StepResult({
           </SelectContent>
         </Select>
       )}
+      {record &&
+        (definition.type === 'human' ||
+          definition.type === 'external-task') && (
+          <DecisionHistory
+            key={record.id}
+            hostId={run.hostId}
+            runId={run.id}
+            stepId={record.id}
+          />
+        )}
       {record?.skip ? (
         <p className="leading-5 text-muted-foreground [overflow-wrap:anywhere]">
           {record.state === 'unreached'

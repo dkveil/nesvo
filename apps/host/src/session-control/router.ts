@@ -35,6 +35,7 @@ import {
   type StageToolInput,
   type StageToolName,
   type WorkflowChildReport,
+  type WorkflowDecisionRefusal,
   type WorkflowRun,
   type WorkflowStepRecord,
 } from '@nesvo/contracts';
@@ -84,6 +85,12 @@ type SessionControlParams = {
   ) => Promise<Record<string, unknown>>;
   workflowRun: (runId: string) => WorkflowRun | undefined;
   workflowGate: (runId: string) => string | null;
+  refuseWorkflowDecision: (input: {
+    actionId: string;
+    actor: WorkflowDecisionRefusal['actor'];
+    itemId?: string;
+    runId?: string;
+  }) => void;
   workflowReport: (run: WorkflowRun) => WorkflowChildReport | null;
   stopWorkflow: (runId: string) => void;
   topicNotes: (
@@ -956,6 +963,42 @@ export class SessionControl {
       );
   }
 
+  workflowDecisionRefused(
+    run: WorkflowRun,
+    record: WorkflowDecisionRefusal,
+  ): void {
+    const target = this.launchTargets(run);
+    const recipients = new Set(target?.ids);
+    if (run.sessionId) recipients.add(run.sessionId);
+    const caller =
+      record.actor.kind === 'coordinator' ? record.actor.id : undefined;
+    if (caller) recipients.add(caller);
+    for (const id of recipients) {
+      const canRead = id === run.sessionId || target?.ids.includes(id);
+      this.workflowEvent(
+        id,
+        {
+          key: `workflow:${run.id}:refusal:${record.id}:${id}`,
+          sessionId: canRead ? (run.sessionId ?? id) : id,
+          type: 'workflow-step',
+          summary: `Decision refused (human-only). ${record.actor.kind} attempted ${record.action === 'workflow-gate' ? 'to answer a workflow gate' : 'to answer an external task question'}.`,
+          ...(canRead
+            ? {
+                workflow: {
+                  runId: run.id,
+                  name: run.workflow.name,
+                  status: run.status,
+                  step: record.step,
+                  state: null,
+                },
+              }
+            : {}),
+        },
+        false,
+      );
+    }
+  }
+
   workflowStepChanged(
     run: WorkflowRun | undefined,
     step: WorkflowStepRecord,
@@ -1204,10 +1247,21 @@ export class SessionControl {
       .filter((session): session is Session => !!session);
   }
 
-  private steerableChild(coordinator: Session, sessionId: string): Session {
+  private steerableChild(
+    coordinator: Session,
+    sessionId: string,
+    decisionAttemptId?: string,
+  ): Session {
     const child = this.child(coordinator, sessionId);
-    if (child.workflowRunId)
+    if (child.workflowRunId) {
+      if (decisionAttemptId)
+        this.params.refuseWorkflowDecision({
+          runId: child.workflowRunId,
+          actor: { kind: 'coordinator', id: coordinator.id },
+          actionId: decisionAttemptId,
+        });
       throw new ChildRefusal('human-only', WORKFLOW_CHILD_MESSAGE);
+    }
     if (child.role === 'worker')
       throw new ChildRefusal(
         'human-only',
@@ -1646,11 +1700,17 @@ export class SessionControl {
         else this.creating.delete(root.id);
       }
     },
-    external_task_answer: () =>
-      refusal(
+    external_task_answer: ({ coordinator, input, actionId }) => {
+      this.params.refuseWorkflowDecision({
+        itemId: input.itemId,
+        actor: { kind: 'coordinator', id: coordinator.id },
+        actionId,
+      });
+      return refusal(
         'human-only',
         'Only the operator can answer an external task question in the Inbox.',
-      ),
+      );
+    },
     topic_notes: ({ coordinator, input }) => {
       const group =
         coordinator.groupId ??
@@ -1871,8 +1931,14 @@ export class SessionControl {
     },
     session_decide: ({ coordinator, input, actionId, policy }) => {
       const child = this.child(coordinator, input.sessionId);
-      if (child.workflowRunId)
+      if (child.workflowRunId) {
+        this.params.refuseWorkflowDecision({
+          runId: child.workflowRunId,
+          actor: { kind: 'coordinator', id: coordinator.id },
+          actionId,
+        });
         return refusal('human-only', WORKFLOW_CHILD_MESSAGE);
+      }
       if (input.kind !== 'plan')
         return refusal(
           'human-only',
@@ -2142,7 +2208,7 @@ export class SessionControl {
         : refusal('invalid', 'Only acknowledge events returned to this turn.');
     },
     session_answer: ({ coordinator, input, actionId }) => {
-      const child = this.steerableChild(coordinator, input.sessionId);
+      const child = this.steerableChild(coordinator, input.sessionId, actionId);
       const question = pendingStageQuestion(child);
       if (this.staleDecision(coordinator, input, child.runId, question?.id))
         return refusal(

@@ -70,7 +70,7 @@ export type ConfigurationPendingDecisions = {
 
 type RuntimeControl = (
   command: RuntimeCommand,
-  authorize: () => void,
+  authorize: () => string,
 ) => Promise<unknown>;
 
 function fromRow(row: Record<string, unknown>): ConfigurationDevice {

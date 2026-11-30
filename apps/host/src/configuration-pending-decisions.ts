@@ -36,6 +36,11 @@ export function configurationPendingDecisions(
   sessions: SessionService,
   inbox: InboxRules,
   external: ExternalSessionIngress,
+  checkExternalAnswer: (
+    itemId: string,
+    deviceId: string,
+    actionId: string,
+  ) => void,
 ): ConfigurationPendingDecisions {
   return {
     list() {
@@ -75,7 +80,7 @@ export function configurationPendingDecisions(
         );
       return [...approvals, ...items];
     },
-    async answer(answer) {
+    async answer(answer, device) {
       if (answer.kind === 'operation-approval') {
         const session = sessions.snapshot(answer.sessionId);
         const approval = session?.pendingApprovals.find(
@@ -113,6 +118,7 @@ export function configurationPendingDecisions(
           'conflict',
           'This Inbox item is no longer pending.',
         );
+      checkExternalAnswer(answer.itemId, device.id, answer.actionId);
       const item = await inbox
         .decide({
           itemId: answer.itemId,

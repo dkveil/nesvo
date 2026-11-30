@@ -1358,6 +1358,7 @@ export class ComputerManager {
         return {
           run: { ...response.detail.run, hostId },
           steps: response.detail.steps.map(step => ({ ...step, hostId })),
+          decisionRefusals: response.detail.decisionRefusals,
         };
       case 'workflow-evidence':
         return response.evidence;

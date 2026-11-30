@@ -236,9 +236,35 @@ export const workflowRunPageSchema = z.strictObject({
   nextCursor: z.string().min(1).max(workflowLimits.cursor).nullable(),
 });
 
+export const workflowDecisionRefusalSchema = z.strictObject({
+  id: z.string().min(1).max(128),
+  at: z.iso.datetime(),
+  actor: z.strictObject({
+    kind: z.enum([
+      'coordinator',
+      'configuration-device',
+      'automation',
+      'host',
+      'desktop',
+      'mobile',
+      'cli',
+      'mcp',
+    ]),
+    id: z.uuid().optional(),
+  }),
+  stepId: z.uuid(),
+  step: z.string().min(1).max(200),
+  action: z.enum(['workflow-gate', 'external-task-answer']),
+  reason: z.literal('human-only'),
+});
+export type WorkflowDecisionRefusal = z.infer<
+  typeof workflowDecisionRefusalSchema
+>;
+
 export const workflowRunDetailSchema = z.strictObject({
   run: workflowRunSchema,
   steps: z.array(workflowStepRecordSchema),
+  decisionRefusals: z.array(workflowDecisionRefusalSchema).max(128).optional(),
 });
 
 export type WorkflowRunStatus = z.infer<typeof workflowRunStatusSchema>;
