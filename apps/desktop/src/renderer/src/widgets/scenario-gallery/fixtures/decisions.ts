@@ -1,6 +1,8 @@
 import type { Session } from '@/entities/session';
 import { PROJECT_DIRECTORY, type SessionFactory } from './sessions';
 
+export const APPROVAL_FINGERPRINT = 'c'.repeat(64);
+
 export type Approval = Session['pendingApprovals'][number];
 export type Delegation = Session['delegations'][number];
 export type StageRecord = Session['stageRecords'][number];
@@ -26,6 +28,7 @@ export const fileChangeApproval = (
   detail:
     '--- a/src/login/login-form.tsx\n+++ b/src/login/login-form.tsx\n@@ -38,7 +38,9 @@\n-  <p id="email-error" hidden>\n+  <p id="email-error" hidden={!error}>\n     Enter a valid email address.\n   </p>',
   directory: PROJECT_DIRECTORY,
+  fingerprint: APPROVAL_FINGERPRINT,
   allowPattern: { tool: 'Edit', pattern: 'src/login/**' },
   ...overrides,
 });
@@ -40,6 +43,7 @@ export const toolApproval = (overrides: Partial<Approval> = {}): Approval => ({
     2,
   ),
   directory: PROJECT_DIRECTORY,
+  fingerprint: APPROVAL_FINGERPRINT,
   allowPattern: { tool: 'mcp__github__create_pull_request', pattern: '*' },
   ...overrides,
 });

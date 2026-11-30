@@ -6,7 +6,7 @@ export const LOGIN_PATCH = `diff --git a/src/login/login-form.tsx b/src/login/lo
 index 3f9c2e1..8a7b6c5 100644
 --- a/src/login/login-form.tsx
 +++ b/src/login/login-form.tsx
-@@ -36,9 +36,12 @@ export const LoginForm = () => {
+@@ -36,9 +36,10 @@ export const LoginForm = () => {
    const [email, setEmail] = useState('');
 +  const [touched, setTouched] = useState(false);
    const valid = isEmail(email);
