@@ -170,7 +170,9 @@ export class McpPolicy {
     const policy: TurnPolicy = {
       servers: Object.fromEntries(
         userEntries.flatMap(entry =>
-          claude && entry.problem ? [] : [[entry.name, userServers[entry.name]]],
+          claude && entry.problem
+            ? []
+            : [[entry.name, userServers[entry.name]]],
         ),
       ),
       projectServers: {},
@@ -517,7 +519,11 @@ export class McpPolicy {
                     entry.hash === definition.hash,
                 ),
             )),
-        deferred: this.repositoryTrust.deferred(identity, provider, fingerprint),
+        deferred: this.repositoryTrust.deferred(
+          identity,
+          provider,
+          fingerprint,
+        ),
         identity,
         identityRule: identityPolicy.state,
         safeLoading: Object.keys(eligibleServers).length

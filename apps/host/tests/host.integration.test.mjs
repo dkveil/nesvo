@@ -47752,9 +47752,7 @@ test(
       'applied',
       JSON.stringify(accepted),
     );
-    const granted = (await entries()).find(
-      entry => entry.directory === extra,
-    );
+    const granted = (await entries()).find(entry => entry.directory === extra);
     assert.deepEqual(granted?.sources, ['profile']);
   },
 );
