@@ -98,9 +98,13 @@ function CandidateRow({
               {preview}
             </span>
           )}
-          {error && <StatusMessage tone="error">{error}</StatusMessage>}
         </span>
       </Label>
+      {error && (
+        <div className="space-y-0.5 pb-1.5 pl-8 pr-2.5">
+          <StatusMessage tone="error">{error}</StatusMessage>
+        </div>
+      )}
     </li>
   );
 }

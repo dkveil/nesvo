@@ -123,6 +123,10 @@ function MergedRow({
           <span className="block truncate text-2xs leading-4 text-muted-foreground">
             {details.join(' · ')}
           </span>
+        </span>
+      </Label>
+      {(finished || blocked || error) && (
+        <div className="space-y-0.5 pb-1.5 pl-8 pr-2.5">
           {finished && (
             <StatusMessage tone="success">
               Worktree removed and session archived.
@@ -134,8 +138,8 @@ function MergedRow({
             </StatusMessage>
           )}
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
-        </span>
-      </Label>
+        </div>
+      )}
     </li>
   );
 }
