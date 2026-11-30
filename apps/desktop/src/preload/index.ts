@@ -16,6 +16,7 @@ import {
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
+  diskSpaceSettingInputSchema,
   configurationInboxLookupResultSchema,
   configurationInboxLookupSchema,
   configurationInboxSendResultSchema,
@@ -708,6 +709,14 @@ const api: DesktopApi = {
         await ipcRenderer.invoke(
           'nesvo:workflow-project-browser',
           projectBrowserSettingInputSchema.parse(input),
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    diskSpace: async (input, hostId) =>
+      configurationResultSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:minimum-free-space',
+          diskSpaceSettingInputSchema.parse(input),
           hostIdSchema.parse(hostId),
         ),
       ),

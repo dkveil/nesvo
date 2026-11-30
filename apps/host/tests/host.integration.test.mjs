@@ -514,14 +514,11 @@ test('topic erasure and scheduled retention preserve active sessions, pending re
 const currentDatabaseVersion = 47;
 const newerDatabaseVersion = currentDatabaseVersion + 1;
 
-test('a disk shortage reaches the Inbox once before session creation', async t => {
+test('a disk shortage reaches the Inbox and a host setting releases session creation', async t => {
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-disk-hold-')),
   );
-  const host = launch(directory, join(directory, 'pids.json'), {
-    NESVO_MIN_FREE_MIB: '999999999',
-    NESVO_SESSION_DISK_WAIT_SECONDS: '0',
-  });
+  const host = launch(directory, join(directory, 'pids.json'));
   t.after(async () => {
     await host.stop();
     await rm(directory, { recursive: true, force: true, maxRetries: 5 });
@@ -533,17 +530,55 @@ test('a disk shortage reaches the Inbox once before session creation', async t =
     provider: 'Codex',
     model: 'fixture-codex',
   };
-  for (let i = 0; i < 2; i++) {
-    const result = await host.request('create-session', input);
-    assert.equal(result.code, 'busy', JSON.stringify(result));
-    assert.match(result.message, /\d+ MiB short/);
-  }
-  const inbox = (await host.request('list-inbox-items')).items.filter(
-    item => item.rule?.name === 'resource-wait',
-  );
+  const target = { area: 'settings', key: 'minimum-free-space' };
+  const read = async () => {
+    const { result } = await host.request('read-config-target', target);
+    assert.ok(result.ok, JSON.stringify(result));
+    return result.target;
+  };
+  const set = async gb => {
+    const { result } = await host.request('propose-config-change', {
+      target,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: (await read()).version,
+      draft: { kind: 'minimum-free-space', value: gb },
+    });
+    assert.ok(result.ok, JSON.stringify(result));
+    const decided = await host.request('decide-config-proposal', {
+      id: result.receipt.id,
+      revision: result.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+    });
+    assert.equal(
+      decided.result?.receipt?.status,
+      'applied',
+      JSON.stringify(decided),
+    );
+  };
+  assert.equal((await read()).value.value, 5);
+  await set(1_000_000);
+  const pending = host.request('create-session', input);
+  const deadline = Date.now() + 5000;
+  let inbox;
+  do {
+    inbox = (await host.request('list-inbox-items')).items.filter(
+      item => item.rule?.name === 'resource-wait',
+    );
+    if (inbox.length) break;
+    await delay(50);
+  } while (Date.now() < deadline);
   assert.equal(inbox.length, 1);
   assert.match(inbox[0].subject, /Disk test:.*MiB short/);
   assert.equal(inbox[0].sessionId, null);
+  assert.ok(
+    !(await host.request('list-sessions')).sessions.some(
+      session => session.title === input.title,
+    ),
+  );
+  await set(0);
+  assert.equal((await pending).session?.title, input.title);
   const { usage } = await host.request('provider-usage', {
     provider: 'Codex',
     includeHostDisk: true,

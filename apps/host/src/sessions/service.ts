@@ -541,6 +541,7 @@ export type SessionServiceOptions = {
     signal: AbortSignal,
   ) => Promise<string | null>;
   workflowRetryPolicy?: (session: Session) => RecoveryPolicy | null;
+  minimumFreeGb?: () => number;
   reportWorkflowRecovery?: (
     session: Session,
     cause: string,
@@ -2443,6 +2444,7 @@ export class SessionService {
       Date.now() + waitSeconds * 1000,
       signal,
       detail => this.options.reportResourceWait?.(key, input.title, detail),
+      this.options.minimumFreeGb,
     );
     signal.throwIfAborted();
     if (hold) throw new SessionError('busy', hold);

@@ -148,6 +148,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'inbox-routing',
       'workflow-learning',
       'workflow-project-browser',
+      'minimum-free-space',
       'notifications',
       'keep-running',
       'automatic-updates',
@@ -233,7 +234,14 @@ export const configurationProfileInputSchema = z.strictObject({
 });
 export type ConfigurationProfile = z.infer<typeof configurationProfileSchema>;
 
+export const DEFAULT_MINIMUM_FREE_GB = 5;
+export const minimumFreeGbSchema = z.number().min(0).max(1_000_000);
+
 export const configurationValueSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('minimum-free-space'),
+    value: minimumFreeGbSchema,
+  }),
   z.strictObject({ kind: z.literal('authority'), value: authorityValue }),
   z.strictObject({
     kind: z.literal('computer'),
@@ -377,7 +385,8 @@ export const configurationMutationSchema = z
                       : 'launch-limits'
                     : target.area === 'appearance'
                       ? target.key
-                      : target.area === 'defaults'
+                      : target.area === 'defaults' ||
+                          target.key === 'minimum-free-space'
                         ? target.key
                         : target.key === 'inbox-routing'
                           ? 'route'
@@ -471,6 +480,15 @@ export const projectBrowserSettingInputSchema = z.discriminatedUnion('action', [
 export type ProjectBrowserSettingInput = z.infer<
   typeof projectBrowserSettingInputSchema
 >;
+export const diskSpaceSettingInputSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('read') }),
+  z.strictObject({
+    action: z.literal('propose'),
+    gb: minimumFreeGbSchema,
+    baseVersion: configurationVersionSchema,
+    actionId: z.uuid(),
+  }),
+]);
 export const configurationInspectDraftSchema = configurationDecisionSchema.pick(
   { id: true, revision: true },
 );

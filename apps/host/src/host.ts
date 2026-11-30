@@ -208,6 +208,7 @@ import { commandExecutor } from './workflows/steps/command';
 import {
   availableDiskMiB,
   diskSpaceHold,
+  DiskSpaceSetting,
   waitForDiskSpace,
 } from './workspace/disk-preflight';
 import { hostResult } from './workflows/steps/host-result';
@@ -539,6 +540,7 @@ export const serveHost = ({
       const store = new SessionStore(database);
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
+      const diskSpace = new DiskSpaceSetting(database);
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session => autonomy.current?.fullAccess(session) ?? false,
@@ -892,6 +894,7 @@ export const serveHost = ({
                 },
                 reportResourceWait: (key, title, detail) =>
                   inbox.current?.resourceWait(key, title, detail),
+                minimumFreeGb: () => diskSpace.minimumGb(),
                 topicNotes: groupId => groupStore.get(groupId)?.notes,
                 isKnownGroup: groupId => !!groupStore.get(groupId),
                 defaultDirectory: groupId =>
@@ -1443,6 +1446,7 @@ export const serveHost = ({
                 detail,
                 execution.run.sessionId,
               ),
+            () => diskSpace.minimumGb(),
           );
           if (hold) return hostResult(execution, 'blocked', hold);
           await signingPreflight.wait(execution);
@@ -2039,7 +2043,11 @@ export const serveHost = ({
             {
               workLaptopMode,
               resourceHold: async (job, workspace, signal) => {
-                const disk = await diskSpaceHold(directory, workspace);
+                const disk = await diskSpaceHold(
+                  directory,
+                  workspace,
+                  diskSpace.minimumGb(),
+                );
                 if (disk || !job.browser) return disk;
                 return sessions.browserUnavailable(
                   {
@@ -2206,6 +2214,8 @@ export const serveHost = ({
       configuration.register('settings', {
         kind: 'database',
         open: target => {
+          if (target.area === 'settings' && target.key === 'minimum-free-space')
+            return diskSpace.configuration();
           if (
             target.area === 'settings' &&
             target.key === 'workflow-project-browser'
@@ -2720,6 +2730,7 @@ export const serveHost = ({
                 { area, key: 'inbox-routing' },
                 { area, key: 'workflow-learning' },
                 { area, key: 'workflow-project-browser' },
+                { area, key: 'minimum-free-space' },
                 ...(desktop?.keepRunning !== undefined
                   ? [{ area, key: 'keep-running' as const }]
                   : []),
