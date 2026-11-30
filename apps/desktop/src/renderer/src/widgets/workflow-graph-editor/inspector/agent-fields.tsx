@@ -408,13 +408,13 @@ export function AgentFields({
                   value: 'browser',
                   label: 'Browser',
                   disabled: !working,
-                  title: working ? undefined : OWN_SESSION_NOTE,
+                  tooltip: working ? undefined : OWN_SESSION_NOTE,
                 },
                 {
                   value: 'session_control',
                   label: 'Session control',
                   disabled: !working,
-                  title: working ? undefined : OWN_SESSION_NOTE,
+                  tooltip: working ? undefined : OWN_SESSION_NOTE,
                 },
                 { value: 'hooks', label: 'Hooks' },
               ]}

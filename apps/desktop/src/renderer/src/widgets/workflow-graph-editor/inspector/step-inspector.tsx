@@ -359,12 +359,12 @@ export function StepInspectorForm({
               {
                 value: 'stop',
                 label: 'Stop',
-                title: 'The run fails when this step fails.',
+                tooltip: 'The run fails when this step fails.',
               },
               {
                 value: 'fix',
                 label: 'Fix',
-                title: 'The failure goes back to the author for a fix.',
+                tooltip: 'The failure goes back to the author for a fix.',
               },
             ]}
             describedBy={describedBy(fieldId('on_fail'), notesOf('on_fail'))}

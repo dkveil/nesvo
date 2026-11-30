@@ -21,18 +21,18 @@ const whenOptions = (human: boolean): SegmentedOption<EdgeWhen>[] => [
   {
     value: 'success',
     label: edgeWhenLabels.success,
-    title: 'Runs when the source step passes.',
+    tooltip: 'Runs when the source step passes.',
   },
   {
     value: 'failure',
     label: edgeWhenLabels.failure,
     disabled: human,
-    title: human ? HUMAN_ROUTING_REASON : 'Runs when the source step fails.',
+    tooltip: human ? HUMAN_ROUTING_REASON : 'Runs when the source step fails.',
   },
   {
     value: 'any',
     label: edgeWhenLabels.any,
-    title: 'Runs after the source step ends.',
+    tooltip: 'Runs after the source step ends.',
   },
 ];
 
