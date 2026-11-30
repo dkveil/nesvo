@@ -67,10 +67,24 @@ export function SelectSpecimens() {
           computers={[
             { id: 'local', name: 'Local', status: 'connected' },
             { id: 'build', name: 'Build Server', status: 'disconnected' },
+            { id: 'worker', name: 'Worker', status: 'connecting' },
+            { id: 'docs', name: 'Docs Server', status: 'syncing' },
+            { id: 'tests', name: 'Test Runner', status: 'error' },
           ]}
           value={computer}
           onChange={setComputer}
         />
+      </SpecimenRow>
+      <SpecimenRow label="Single computer">
+        <ComputerSelect
+          computers={[{ id: 'local', name: 'Local', status: 'connected' }]}
+          value="local"
+          onChange={setComputer}
+          hideSingle
+        />
+        <span className="helper-text">
+          The picker is hidden when only Local is available.
+        </span>
       </SpecimenRow>
       <SpecimenRow label="ProviderSelect">
         <ProviderSelect
@@ -78,6 +92,12 @@ export function SelectSpecimens() {
           onChange={setProvider}
           aria-label="Sample provider"
           leadingOptions={[{ value: 'last-used', label: 'Last used' }]}
+        />
+        <ProviderSelect
+          aria-label="Restricted provider"
+          value="Codex"
+          providers={['Codex']}
+          onChange={setProvider}
         />
       </SpecimenRow>
       <SelectField

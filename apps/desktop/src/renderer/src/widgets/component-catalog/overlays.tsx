@@ -61,6 +61,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/shared/ui/popover';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { PanelBody } from '@/shared/ui/panel';
 import {
   SidePanel,
@@ -257,6 +258,7 @@ const SAMPLE_CONFIRM_DELAY_MS = 900;
 
 function ConfirmSpecimens() {
   const [open, setOpen] = useState<'destructive' | 'default' | null>(null);
+  const [failed, setFailed] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -288,13 +290,26 @@ function ConfirmSpecimens() {
       />
       <ConfirmDialog
         open={open === 'default'}
-        onOpenChange={next => setOpen(next ? 'default' : null)}
+        onOpenChange={next => {
+          if (!next) setFailed(false);
+          setOpen(next ? 'default' : null);
+        }}
         tone="default"
         title="Start the sample run now?"
         description="The run starts outside its schedule."
-        confirmLabel="Run now"
-        onConfirm={() => undefined}
-      />
+        confirmLabel={failed ? 'Try again' : 'Run now'}
+        onConfirm={() => {
+          if (failed) return true;
+          setFailed(true);
+          return false;
+        }}
+      >
+        {failed && (
+          <StatusMessage tone="error">
+            The sample run failed to start.
+          </StatusMessage>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }
@@ -360,7 +375,7 @@ function PopoverSpecimens() {
             Anchored
           </Button>
         </PopoverAnchor>
-        <PopoverContent surface="solid" size="auto">
+        <PopoverContent surface="solid">
           Positioned at the anchor.
         </PopoverContent>
       </Popover>

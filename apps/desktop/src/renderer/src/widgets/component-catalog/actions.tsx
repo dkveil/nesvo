@@ -96,13 +96,19 @@ export function ActionsSection() {
         <Button asChild variant="link">
           <a href="#catalog-foundations">View foundations</a>
         </Button>
-        <IconButton
-          label="Copy sample path"
-          shortcut="Ctrl C"
-          tooltipSide="right"
-        >
-          <Copy />
-        </IconButton>
+        <SpecimenRow label="Tooltip side">
+          {(['top', 'right', 'bottom', 'left'] as const).map(tooltipSide => (
+            <StateCaption key={tooltipSide} label={tooltipSide}>
+              <IconButton
+                label="Copy sample path"
+                shortcut="Ctrl C"
+                tooltipSide={tooltipSide}
+              >
+                <Copy />
+              </IconButton>
+            </StateCaption>
+          ))}
+        </SpecimenRow>
       </Specimen>
       <Specimen title="Button · sizes" source="xs 24 · sm 28 · md 32 · lg 36">
         {SIZES.map(size => (
