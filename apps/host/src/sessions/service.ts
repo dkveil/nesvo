@@ -3,7 +3,7 @@ import {
   leaseOwnerForSession,
 } from '../workspace/branch-leases';
 import { waitForDiskSpace } from '../workspace/disk-preflight';
-import { gitPushes } from '../providers/claude-bash-rule';
+import { gitPushes, wrappedShellScript } from '../providers/claude-bash-rule';
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
 import {
@@ -5756,7 +5756,9 @@ export class SessionService {
           event.activity.kind === 'command' &&
           event.activity.status === 'completed' &&
           event.activity.detail &&
-          gitPushes(event.activity.detail).length
+          gitPushes(
+            wrappedShellScript(event.activity.detail) ?? event.activity.detail,
+          ).length
         )
           pushRecorded = true;
         if (!privateResponse || event.type === 'init')
