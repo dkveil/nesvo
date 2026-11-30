@@ -1,4 +1,12 @@
 import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
 import { Badge } from '@/shared/ui/badge';
 import {
   lazy,
@@ -4734,22 +4742,22 @@ ${text}`
               <ArrowLeft />
             </IconButton>
           )}
-          <nav
+          <Breadcrumb
             aria-label="Breadcrumb"
             className={cn(
               '@container/breadcrumb flex-1 px-1',
               panelBesideSession ? 'min-w-48' : 'min-w-24',
             )}
           >
-            <ol className="flex min-w-0 items-center gap-2 text-ui">
+            <BreadcrumbList>
               {creating && branch && (
-                <li className="min-w-0 shrink-0">
+                <BreadcrumbItem className="min-w-0 shrink-0">
                   <BranchChip branch={branch} worktree={headerWorktree} />
-                </li>
+                </BreadcrumbItem>
               )}
               {breadcrumbDirectory !== null && !creating && (
                 <>
-                  <li
+                  <BreadcrumbItem
                     className={cn(
                       'hidden min-w-0 max-w-[min(20rem,50%)] shrink-0 items-center gap-1.5 text-muted-foreground',
                       panelBesideSession
@@ -4780,87 +4788,85 @@ ${text}`
                         local={selected.hostId === 'local'}
                       />
                     )}
-                  </li>
-                  <li
-                    aria-hidden="true"
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator
                     className={cn(
-                      'hidden text-muted-foreground/60',
+                      'hidden',
                       panelBesideSession
                         ? '@min-[28rem]/breadcrumb:block'
                         : '@min-[10rem]/breadcrumb:block',
                     )}
-                  >
-                    /
-                  </li>
+                  />
                 </>
               )}
               {automationView === 'detail' && (
                 <>
-                  <li className="shrink-0">
-                    <Button
-                      type="button"
-                      variant="quiet"
+                  <BreadcrumbItem className="shrink-0">
+                    <BreadcrumbLink asChild>
+                      <Button
+                        type="button"
+                        variant="quiet"
 
-                      onClick={() => openAutomations()}
-                    >
-                      Automations
-                    </Button>
-                  </li>
-                  <li aria-hidden="true" className="text-muted-foreground/60">
-                    /
-                  </li>
+                        onClick={() => openAutomations()}
+                      >
+                        Automations
+                      </Button>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
                 </>
               )}
               {workflowPage === 'flows' && (
                 <>
-                  <li>
-                    <Button
-                      type="button"
-                      variant="quiet"
+                  <BreadcrumbItem>
+                    <BreadcrumbLink asChild>
+                      <Button
+                        type="button"
+                        variant="quiet"
 
-                      onClick={() => setWorkflowPage('workflows')}
-                    >
-                      Workflows
-                    </Button>
-                  </li>
-                  <li aria-hidden="true" className="text-muted-foreground/60">
-                    /
-                  </li>
+                        onClick={() => setWorkflowPage('workflows')}
+                      >
+                        Workflows
+                      </Button>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
                 </>
               )}
-              <li
-                aria-current="page"
-                className="flex min-w-0 flex-1 items-center gap-3"
-              >
-                <h1
-                  title={!browsing && !creating ? selected?.title : undefined}
-                  className={cn(
-                    'truncate text-ui font-semibold',
-                    panelBesideSession ? 'min-w-[min(10rem,100%)]' : 'min-w-12',
-                  )}
-                >
-                  {costsView
-                    ? 'Costs'
-                    : creating
-                      ? creationGroupName
-                        ? `New thread · ${creationGroupName}`
-                        : 'New thread'
-                      : workflowsView
-                        ? workflowsEditor
-                          ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
-                          : workflowPage === 'flows'
-                            ? 'Flows'
-                            : 'Workflows'
-                        : pullRequestsView
-                          ? 'Pull requests'
-                          : inbox
-                            ? 'Inbox'
-                            : automationView === 'detail'
-                              ? automationJob?.name
-                              : automationView === 'list'
-                                ? 'Automations'
-                                : (selected?.title ?? 'New thread')}
-                </h1>
+              <BreadcrumbItem className="flex min-w-0 flex-1 items-center gap-3">
+                <BreadcrumbPage asChild>
+                  <h1
+                    title={!browsing && !creating ? selected?.title : undefined}
+                    className={cn(
+                      'truncate text-ui font-semibold',
+                      panelBesideSession
+                        ? 'min-w-[min(10rem,100%)]'
+                        : 'min-w-12',
+                    )}
+                  >
+                    {costsView
+                      ? 'Costs'
+                      : creating
+                        ? creationGroupName
+                          ? `New thread · ${creationGroupName}`
+                          : 'New thread'
+                        : workflowsView
+                          ? workflowsEditor
+                            ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
+                            : workflowPage === 'flows'
+                              ? 'Flows'
+                              : 'Workflows'
+                          : pullRequestsView
+                            ? 'Pull requests'
+                            : inbox
+                              ? 'Inbox'
+                              : automationView === 'detail'
+                                ? automationJob?.name
+                                : automationView === 'list'
+                                  ? 'Automations'
+                                  : (selected?.title ?? 'New thread')}
+                  </h1>
+                </BreadcrumbPage>
                 {selected && forkSource && (
                   <Button
                     asChild
@@ -4923,9 +4929,9 @@ ${text}`
                     }
                   />
                 )}
-              </li>
-            </ol>
-          </nav>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           {!browsing && !creating && selectedAccount && (
             <Hint label={`Account: ${selectedAccount}`}>
               <Badge className={cn('max-w-28', panelBesideSession && 'shrink')}>

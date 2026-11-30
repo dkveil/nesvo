@@ -1,3 +1,10 @@
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
 import { PanelStrip } from '@/shared/ui/panel';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -171,20 +178,22 @@ export function Settings({
                 as="header"
                 className="flex h-10 items-center gap-2 py-0 pr-2 pl-4"
               >
-                <nav
+                <Breadcrumb
                   aria-label="Settings breadcrumb"
                   className="min-w-0 flex-1"
                 >
-                  <ol className="flex min-w-0 items-center gap-2 text-ui">
-                    <li className="text-muted-foreground">Settings</li>
-                    <li aria-hidden="true" className="text-muted-foreground/60">
-                      /
-                    </li>
-                    <li aria-current="page" className="truncate font-medium">
-                      {searching ? 'Search results' : current.label}
-                    </li>
-                  </ol>
-                </nav>
+                  <BreadcrumbList>
+                    <BreadcrumbItem className="text-muted-foreground">
+                      Settings
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      <BreadcrumbPage>
+                        {searching ? 'Search results' : current.label}
+                      </BreadcrumbPage>
+                    </BreadcrumbItem>
+                  </BreadcrumbList>
+                </Breadcrumb>
                 <DialogClose asChild>
                   <IconButton
                     label="Close settings"
