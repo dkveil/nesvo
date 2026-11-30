@@ -87,55 +87,58 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
       aria-label="Worktree recipe"
       className="space-y-2 rounded-surface border bg-card px-3 py-2.5"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusMessage tone={runTone(run)} layout="fill">
-          {recipeRunStatusLabels[run.status]} · {run.recipe.name}
-          {ports.length > 0 && !run.released && (
-            <span className="font-mono text-muted-foreground">
-              {' '}
-              {ports.map(port => `:${port}`).join(' ')}
-            </span>
-          )}
-          {run.released && (
-            <span className="text-muted-foreground"> · resources released</span>
-          )}
-        </StatusMessage>
-        <div className="flex shrink-0 items-center gap-1">
-          {run.status === 'running' && (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={!enabled || pending}
-              onClick={() => decide('stop')}
-            >
-              Stop setup
-            </Button>
-          )}
-          {retry && (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={!enabled || pending}
-              onClick={() => decide('approve')}
-            >
-              Run again
-            </Button>
-          )}
-          {run.steps.length > 0 && (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              aria-expanded={showOutput}
-              onClick={() => setShowOutput(value => !value)}
-            >
-              {showOutput ? 'Hide details' : 'Details'}
-            </Button>
-          )}
-        </div>
-      </div>
+      <StatusMessage
+        variant="notice"
+        tone={runTone(run)}
+        actions={
+          <>
+            {run.status === 'running' && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!enabled || pending}
+                onClick={() => decide('stop')}
+              >
+                Stop setup
+              </Button>
+            )}
+            {retry && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={!enabled || pending}
+                onClick={() => decide('approve')}
+              >
+                Run again
+              </Button>
+            )}
+            {run.steps.length > 0 && (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                aria-expanded={showOutput}
+                onClick={() => setShowOutput(value => !value)}
+              >
+                {showOutput ? 'Hide details' : 'Details'}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {recipeRunStatusLabels[run.status]} · {run.recipe.name}
+        {ports.length > 0 && !run.released && (
+          <span className="font-mono text-muted-foreground">
+            {' '}
+            {ports.map(port => `:${port}`).join(' ')}
+          </span>
+        )}
+        {run.released && (
+          <span className="text-muted-foreground"> · resources released</span>
+        )}
+      </StatusMessage>
       {(showOutput || run.status === 'running') && (
         <RecipeSteps run={run} showOutput={showOutput} />
       )}

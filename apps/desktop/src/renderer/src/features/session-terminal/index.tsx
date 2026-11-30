@@ -25,12 +25,12 @@ export function TerminalHandoffNotice({
 }: NoticeProps) {
   const now = useNow(60_000);
   return (
-    <div
+    <StatusMessage
       data-slot="terminal-handoff"
-      className="mx-auto flex max-w-(--composer-max-width) flex-wrap items-start justify-between gap-3 rounded-surface border bg-card px-3.5 py-3"
-    >
-      <div className="min-w-0 flex-1 basis-72 space-y-0.5">
-        <p className="text-ui font-medium">
+      variant="notice"
+      className="mx-auto max-w-(--composer-max-width)"
+      title={
+        <>
           Open in {terminal ?? 'a terminal'}
           <span className="font-normal text-muted-foreground">
             {' · '}
@@ -38,22 +38,23 @@ export function TerminalHandoffNotice({
               {formatRelativeTime(attachedAt, now)}
             </time>
           </span>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Nesvo will not start turns here while you work in the terminal. Turns
-          made there are not shown in this history; {provider} resumes from the
-          latest state of the conversation on the next turn.
-        </p>
-      </div>
-      <Button
-        size="sm"
-        disabled={pending || disabled}
-        aria-busy={pending || undefined}
-        onClick={onReturn}
-      >
-        {pending ? 'Returning…' : 'Return to Nesvo'}
-      </Button>
-    </div>
+        </>
+      }
+      actions={
+        <Button
+          size="sm"
+          disabled={pending || disabled}
+          aria-busy={pending || undefined}
+          onClick={onReturn}
+        >
+          {pending ? 'Returning…' : 'Return to Nesvo'}
+        </Button>
+      }
+    >
+      Nesvo will not start turns here while you work in the terminal. Turns made
+      there are not shown in this history; {provider} resumes from the latest
+      state of the conversation on the next turn.
+    </StatusMessage>
   );
 }
 

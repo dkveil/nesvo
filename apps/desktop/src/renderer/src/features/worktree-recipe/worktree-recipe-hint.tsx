@@ -69,10 +69,10 @@ export function WorktreeRecipeHint({
   const { recipe } = match;
   if (!recipe)
     return files.length ? (
-      <p className="px-2 text-2xs leading-4 text-muted-foreground">
+      <StatusMessage variant="notice" aria-label="Worktree recipe">
         The repository prepares worktrees with {files.join(' and ')}. No
         worktree recipe is stored for {match.repository.label}.
-      </p>
+      </StatusMessage>
     ) : null;
   return (
     <StatusMessage

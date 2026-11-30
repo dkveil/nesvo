@@ -13,15 +13,19 @@ export function AutomationEditorMessages({
   return (
     <>
       {stale && (
-        <div className="flex w-full items-center justify-between gap-2">
-          <StatusMessage tone="error">
-            This automation changed on {computer?.name ?? 'its computer'}.
-            Reload to edit the latest version.
-          </StatusMessage>
-          <Button type="button" size="xs" variant="outline" onClick={reload}>
-            Reload
-          </Button>
-        </div>
+        <StatusMessage
+          variant="notice"
+          tone="error"
+          className="w-full"
+          actions={
+            <Button type="button" size="xs" variant="outline" onClick={reload}>
+              Reload
+            </Button>
+          }
+        >
+          This automation changed on {computer?.name ?? 'its computer'}. Reload
+          to edit the latest version.
+        </StatusMessage>
       )}
       {(error || blockedReason) && (
         <StatusMessage tone="error" className="w-full">

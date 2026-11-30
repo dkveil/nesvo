@@ -95,7 +95,36 @@ export function SessionIngressDetails({
               description={`${receipt.provenance.label} · ${ingressStatus[receipt.status]}`}
             />
             <CodeBlock code={selected.text} wrap copyable={false} />
-            {receipt.reason && <StatusMessage>{receipt.reason}</StatusMessage>}
+            {receipt.status === 'held' || receipt.status === 'uncertain' ? (
+              <StatusMessage
+                variant="notice"
+                tone="warning"
+                title={ingressStatus[receipt.status]}
+                actions={
+                  <>
+                    <Button
+                      disabled={busy || receipt.kind !== 'send'}
+                      onClick={() => void decide('continue')}
+                    >
+                      Queue for next turn
+                    </Button>
+                    <Button
+                      disabled={busy}
+                      variant="ghost"
+                      onClick={() => void decide('dismiss')}
+                    >
+                      Dismiss
+                    </Button>
+                  </>
+                }
+              >
+                {receipt.reason}
+              </StatusMessage>
+            ) : (
+              receipt.reason && (
+                <StatusMessage variant="notice">{receipt.reason}</StatusMessage>
+              )
+            )}
             <SettingsRow title="Receipt" description={receipt.id} />
             {selected.changes.map((change, index) => (
               <SettingsRow
@@ -104,23 +133,6 @@ export function SessionIngressDetails({
                 description={`${change.actor} · ${new Date(change.at).toLocaleString()}`}
               />
             ))}
-            {(receipt.status === 'held' || receipt.status === 'uncertain') && (
-              <div className="flex gap-1">
-                <Button
-                  disabled={busy || receipt.kind !== 'send'}
-                  onClick={() => void decide('continue')}
-                >
-                  Queue for next turn
-                </Button>
-                <Button
-                  disabled={busy}
-                  variant="ghost"
-                  onClick={() => void decide('dismiss')}
-                >
-                  Dismiss
-                </Button>
-              </div>
-            )}
           </>
         )}
         {error && <StatusMessage tone="error">{error}</StatusMessage>}

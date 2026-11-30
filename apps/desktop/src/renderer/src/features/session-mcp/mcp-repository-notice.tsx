@@ -76,17 +76,18 @@ export function McpRepositoryNotice({
   if (!repository || !configuration.showDecision) return null;
   if (repository.identity && repository.identity.status !== 'unverified')
     return (
-      <StatusMessage variant="notice" tone="warning">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {repository.changed
-              ? 'Repository definitions changed.'
-              : 'Review the repository definitions before enabling them.'}
-          </span>
+      <StatusMessage
+        variant="notice"
+        tone="warning"
+        actions={
           <Button type="button" variant="outline" size="sm" onClick={onReview}>
             Review repository
           </Button>
-        </div>
+        }
+      >
+        {repository.changed
+          ? 'Repository definitions changed.'
+          : 'Review the repository definitions before enabling them.'}
       </StatusMessage>
     );
   return (
@@ -144,21 +145,22 @@ export function RepositoryDecision({
   };
   return (
     <div className="space-y-2">
-      <StatusMessage variant="notice" tone="warning">
-        <strong className="block text-foreground">
-          {unavailable
+      <StatusMessage
+        variant="notice"
+        tone="warning"
+        title={
+          unavailable
             ? 'Repository configuration is paused'
-            : 'Trust this repository’s configuration?'}
-        </strong>
-        <span className="block">
-          {unavailable
-            ? configuration.list?.provider === 'Claude Code'
-              ? 'Project instructions and settings will not load until the repository can be reviewed.'
-              : 'Repository MCP servers and hooks are paused until the repository can be reviewed.'
-            : repository.changed
-              ? 'Repository definitions changed and are paused until you trust them again.'
-              : 'Repository definitions stay paused until you trust them.'}
-        </span>
+            : 'Trust this repository’s configuration?'
+        }
+      >
+        {unavailable
+          ? configuration.list?.provider === 'Claude Code'
+            ? 'Project instructions and settings will not load until the repository can be reviewed.'
+            : 'Repository MCP servers and hooks are paused until the repository can be reviewed.'
+          : repository.changed
+            ? 'Repository definitions changed and are paused until you trust them again.'
+            : 'Repository definitions stay paused until you trust them.'}
       </StatusMessage>
       <div
         className="max-h-64 space-y-2 overflow-auto px-3 text-xs"

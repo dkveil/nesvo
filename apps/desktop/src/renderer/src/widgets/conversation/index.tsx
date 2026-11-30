@@ -1415,66 +1415,76 @@ export function Conversation({
               session.status !== 'completed' && (
                 <section aria-label="Failed run" className="space-y-2">
                   <StatusMessage
+                    variant="notice"
                     tone="error"
-                    className="whitespace-pre-wrap text-ui"
+                    className="whitespace-pre-wrap"
+                    actions={
+                      canResend && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!canSend || sending}
+                          onClick={onResend}
+                        >
+                          Resend last message
+                        </Button>
+                      )
+                    }
                   >
                     {session.error}
                   </StatusMessage>
-                  {canResend && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={!canSend || sending}
-                      onClick={onResend}
-                    >
-                      Resend last message
-                    </Button>
-                  )}
                 </section>
               )}
             {session.status === 'interrupted' && (
               <section aria-label="Interrupted run" className="space-y-2">
-                <StatusMessage tone="warning" variant="notice">
-                  <span className="block font-medium text-foreground">
-                    {session.interruption
+                <StatusMessage
+                  variant="notice"
+                  tone="warning"
+                  title={
+                    session.interruption
                       ? interruptionLabels[session.interruption.reason]
-                      : 'This run was interrupted'}
-                  </span>
+                      : 'This run was interrupted'
+                  }
+                  actions={
+                    !coordinatorRecovery &&
+                    !session.coordinatorWait && (
+                      <>
+                        {canResend && (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={!canSend || sending}
+                            onClick={onResend}
+                          >
+                            Resend last message
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          disabled={!canSend || sending}
+                          onClick={() => messageInput.current?.focus()}
+                        >
+                          Write a follow-up
+                        </Button>
+                      </>
+                    )
+                  }
+                >
                   {session.interruption?.reason === 'provider-disconnected'
                     ? 'The provider disconnected before confirming the outcome. Review the workspace before continuing.'
                     : session.error ||
                       'The last outcome is unconfirmed. Review the current state before continuing.'}
+                  {!coordinatorRecovery && session.coordinatorWait && (
+                    <div>
+                      Use Continue coordinator in the session header. Resume
+                      interrupted workers from their rows.
+                    </div>
+                  )}
                 </StatusMessage>
-                {coordinatorRecovery ? null : session.coordinatorWait ? (
-                  <p className="text-xs text-muted-foreground">
-                    Use Continue coordinator in the session header. Resume
-                    interrupted workers from their rows.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {canResend && (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={!canSend || sending}
-                        onClick={onResend}
-                      >
-                        Resend last message
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={!canSend || sending}
-                      onClick={() => messageInput.current?.focus()}
-                    >
-                      Write a follow-up
-                    </Button>
-                  </div>
-                )}
               </section>
             )}
             {delegations}
@@ -1624,20 +1634,24 @@ export function Conversation({
             })}
             {preparation}
             {error && (
-              <div className="space-y-2">
-                <StatusMessage
-                  tone="error"
-                  variant="notice"
-                  className="whitespace-pre-wrap"
-                >
-                  {error}
-                </StatusMessage>
-                {isCostBudgetRefusal(error) && (
-                  <Button size="sm" variant="outline" onClick={onManageBudget}>
-                    Manage budgets
-                  </Button>
-                )}
-              </div>
+              <StatusMessage
+                tone="error"
+                variant="notice"
+                className="whitespace-pre-wrap"
+                actions={
+                  isCostBudgetRefusal(error) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={onManageBudget}
+                    >
+                      Manage budgets
+                    </Button>
+                  )
+                }
+              >
+                {error}
+              </StatusMessage>
             )}
             <div ref={bottom} />
           </div>
@@ -1668,7 +1682,7 @@ export function Conversation({
           )}
           {finishedWorktree ? (
             <StatusMessage
-              tone="info"
+              variant="notice"
               className="mx-auto max-w-(--composer-max-width)"
             >
               This worktree session is finished.
