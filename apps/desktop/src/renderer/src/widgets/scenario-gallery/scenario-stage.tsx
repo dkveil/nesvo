@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { InlineCode } from '@/shared/ui/inline-code';
+import { Panel } from '@/shared/ui/panel';
+import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import {
   isBlockedScenario,
@@ -17,11 +18,11 @@ const frameHeight = (height: number) =>
   `min(${height}px, calc(100vh - ${VIEWPORT_RESERVED_REM}rem))`;
 
 const frameWidths: Record<ScenarioFrame, string> = {
-  sidebar: 'w-64',
-  rail: 'w-fit',
-  chat: 'w-full max-w-3xl',
-  panel: 'w-full max-w-md',
-  wide: 'w-full',
+  sidebar: '16rem',
+  rail: 'fit-content',
+  chat: 'min(100%, 48rem)',
+  panel: 'min(100%, 28rem)',
+  wide: '100%',
 };
 
 type ScenarioStageProps = {
@@ -31,7 +32,7 @@ type ScenarioStageProps = {
 };
 
 const ScenarioBody = ({ scenario, context, stacked }: ScenarioStageProps) => {
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
   const [overlayOpen, setOverlayOpen] = useState(!stacked);
   const rendered = useMemo(
     () => (isBlockedScenario(scenario) ? null : scenario.render(context)),
@@ -51,7 +52,7 @@ const ScenarioBody = ({ scenario, context, stacked }: ScenarioStageProps) => {
       <StatusMessage
         variant="notice"
         tone="warning"
-        title="Blocked by host coupling"
+        title="Not rendered"
         data-scenario-blocked={scenario.id}
       >
         {scenario.blocked}
@@ -65,21 +66,21 @@ const ScenarioBody = ({ scenario, context, stacked }: ScenarioStageProps) => {
     );
   const frame = scenario.frame ?? 'chat';
   return (
-    <div
+    <Panel
       ref={root}
+      aria-label={`${scenario.id} preview`}
       data-scenario-frame={scenario.id}
-      className={cn(
-        'relative flex min-h-0 flex-col overflow-hidden border bg-background',
-        frameWidths[frame],
-      )}
-      style={
-        frame === 'rail' && !scenario.height
-          ? undefined
-          : { height: frameHeight(scenario.height ?? DEFAULT_FRAME_HEIGHT_PX) }
-      }
+      className="relative overflow-hidden"
+      style={{
+        width: frameWidths[frame],
+        height:
+          frame === 'rail' && !scenario.height
+            ? undefined
+            : frameHeight(scenario.height ?? DEFAULT_FRAME_HEIGHT_PX),
+      }}
     >
       {rendered}
-    </div>
+    </Panel>
   );
 };
 
@@ -91,14 +92,12 @@ export const ScenarioStage = ({
   <section
     aria-label={`${scenario.id} ${scenario.name}`}
     data-scenario-stage={scenario.id}
+    data-scenario-name={scenario.name}
     className="min-w-0 space-y-2"
   >
-    <header className="flex min-w-0 items-center gap-2">
-      <InlineCode className="shrink-0 text-muted-foreground">
-        {scenario.id}
-      </InlineCode>
-      <h3 className="truncate text-ui font-medium">{scenario.name}</h3>
-    </header>
+    <SectionLabel as="h3" emphasis>
+      <InlineCode>{scenario.id}</InlineCode> {scenario.name}
+    </SectionLabel>
     <ScenarioBody
       key={scenario.id}
       scenario={scenario}

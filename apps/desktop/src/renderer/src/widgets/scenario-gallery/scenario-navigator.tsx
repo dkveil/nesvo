@@ -70,28 +70,27 @@ export const ScenarioNavigator = ({
             >
               {area.title}
             </SectionLabel>
-            <ul className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-0.5">
               {scenarios.map(scenario => (
-                <li key={scenario.id}>
-                  <ListRow
-                    density="two-line"
-                    title={scenario.name}
-                    description={
-                      isBlockedScenario(scenario)
-                        ? `${scenario.id} · Blocked by host coupling`
-                        : scenario.id
-                    }
-                    selected={scenario.id === selectedId}
-                    mainProps={{
-                      'data-scenario': scenario.id,
-                      'aria-current':
-                        scenario.id === selectedId ? 'true' : undefined,
-                    }}
-                    onClick={() => onSelect(scenario, area)}
-                  />
-                </li>
+                <ListRow
+                  key={scenario.id}
+                  density="two-line"
+                  title={scenario.name}
+                  description={
+                    isBlockedScenario(scenario)
+                      ? `${scenario.id} · Blocked`
+                      : scenario.id
+                  }
+                  selected={scenario.id === selectedId}
+                  mainProps={{
+                    'data-scenario': scenario.id,
+                    'aria-current':
+                      scenario.id === selectedId ? 'true' : undefined,
+                  }}
+                  onClick={() => onSelect(scenario, area)}
+                />
               ))}
-            </ul>
+            </div>
           </section>
         ))}
         {visible.length === 0 && (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import { Tabs } from '@/shared/ui/tabs';
+import { Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { createFixtureClock } from './fixtures/fixture-clock';
 import { chatScenarioSet } from './chat';
 import { sessionListScenarioSet } from './session-list';
@@ -11,6 +11,9 @@ import { ScenarioStage } from './scenario-stage';
 import { usePreviewScheme } from './use-preview-scheme';
 
 type Selection = { set: ScenarioGallerySet['id']; areaId: string; id: string };
+
+const NAVIGATOR_COLUMNS = '15rem minmax(0, 1fr)';
+const NAVIGATOR_MAX_HEIGHT = 'calc(100vh - 8rem)';
 
 const sets: ScenarioGallerySet[] = [sessionListScenarioSet, chatScenarioSet];
 
@@ -53,16 +56,7 @@ export default function ScenarioGallery() {
   return (
     <div className="space-y-4" data-testid="scenario-gallery">
       <header className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <h1 className="text-title font-semibold tracking-tight">
-              Scenarios
-            </h1>
-            <p className="helper-text">
-              Production components with typed fixture data. Development builds
-              only.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-2">
             <SegmentedControl
               label="Layout"
@@ -86,26 +80,35 @@ export default function ScenarioGallery() {
             />
           </div>
         </div>
-        <Tabs
-          label="Gallery"
-          idPrefix="scenario-gallery"
+        <TabsRoot
           value={set.id}
           onChange={id => {
             setStacked(false);
             setSelection(firstSelection(setById(id)));
           }}
-          options={sets.map(item => ({
-            value: item.id,
-            label: item.label,
-            count: item.areas.reduce(
-              (total, entry) => total + entry.scenarios.length,
-              0,
-            ),
-          }))}
-        />
+        >
+          <Tabs
+            label="Gallery"
+            value={set.id}
+            options={sets.map(item => ({
+              value: item.id,
+              label: item.label,
+              count: item.areas.reduce(
+                (total, entry) => total + entry.scenarios.length,
+                0,
+              ),
+            }))}
+          />
+        </TabsRoot>
       </header>
-      <div className="grid grid-cols-[15rem_minmax(0,1fr)] items-start gap-4">
-        <div className="sticky top-0 flex max-h-[calc(100vh-8rem)] min-h-0 flex-col">
+      <div
+        className="grid items-start gap-4"
+        style={{ gridTemplateColumns: NAVIGATOR_COLUMNS }}
+      >
+        <div
+          className="sticky top-0 flex min-h-0 flex-col"
+          style={{ maxHeight: NAVIGATOR_MAX_HEIGHT }}
+        >
           <ScenarioNavigator
             areas={set.areas}
             selectedId={stacked ? '' : (scenario?.id ?? '')}
