@@ -121,7 +121,7 @@ export function NewWorkflowDialog({
   return (
     <Dialog open onOpenChange={open => !open && !pending && onClose()}>
       <DialogContent
-        scroll
+        scroll="body"
         className="flex flex-col gap-3 p-4"
         showCloseButton={!pending}
       >

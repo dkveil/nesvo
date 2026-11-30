@@ -32,7 +32,7 @@ All colours are CSS variables defined for light on `:root` and for dark on `:roo
 | Token                                              | Dark                  | Light                 | Use                                            |
 | -------------------------------------------------- | --------------------- | --------------------- | ---------------------------------------------- |
 | `background`                                       | `#000000`             | `#fcfcfc`             | Canvas, panel bodies                           |
-| `card`                                             | `#111111`             | `#ffffff`             | Cards, dialogs and sheets                      |
+| `card`                                             | `#111111`             | `#ffffff`             | Cards and dialogs                      |
 | `popover`                                          | `#111111`             | `#ffffff`             | Menus, solid popovers                          |
 | `info-panel` / `-border` / `-divider`              | `#0a0a0a` / white 12% / white 8% | `#ffffff` / `#d4d4d8` / `#e4e4e7` | Dedicated panels and focused forms |
 | `accent`                                           | white 4%              | `#f4f4f5`             | **Hover** and highlighted menu items           |
@@ -49,7 +49,7 @@ All colours are CSS variables defined for light on `:root` and for dark on `:roo
 | `info-foreground`                                  | `#4fd1c5`             | `#0d7f75`             | Working, informational                         |
 | `warning-foreground`                               | `#f2b94b`             | `#b4690e`             | Needs attention, stale                         |
 | `error-foreground`                                 | `#f0707a`             | `#c2343d`             | Failures, invalid fields, deletions            |
-| `--overlay`                                        | black 60%             | black 24%             | Dialog and sheet backdrop                      |
+| `--overlay`                                        | black 60%             | black 24%             | Dialog backdrop                      |
 | `track` (`--usage-ring-track`)                     | white 12%             | black 10%             | Meter and progress track                       |
 | `skeleton`                                         | white 7%              | black 6%              | Skeleton placeholders                          |
 | `send-idle` / `send-idle-foreground`               | `#292929` / `#929393` | `#e4e4e7` / `#71717b` | Disabled send button                           |
@@ -104,7 +104,7 @@ Status text uses `text-success-foreground`, `text-info-foreground`, `text-warnin
 | ---------------- | ----- | ----------------------------------------------- |
 | `duration-fast`  | 100ms | Colour and background changes                   |
 | `duration-base`  | 150ms | Transform and opacity, popovers, tooltips       |
-| `duration-slow`  | 200ms | Panels, dialogs, sheets, meter fills            |
+| `duration-slow`  | 200ms | Panels, dialogs, meter fills            |
 | `ease-out`       |       | Every transition                                |
 | `press`          |       | `scale: 0.97` while pressed, buttons and chips only |
 
@@ -128,7 +128,7 @@ Windows, Linux and macOS full screen share the same header. The sidebar toggle s
 
 **Tooltips.** One `TooltipProvider` is mounted in `app.tsx`. A tooltip opens on pointer hover, or on focus only when the focus came from keyboard navigation (Tab, arrows, Home, End, F6). Focus restored by closing a dialog does not open one. Prefer IconButton's built-in tooltip, `Hint` or `DisabledHint` over `title=`; a native `title` stays only where it reveals the full text of a truncated label, a link target or a file status letter.
 
-**Overlays.** Dialog and Sheet share the `--overlay` backdrop with a 2 px blur.
+**Overlays.** Dialog and ConfirmDialog share the `--overlay` backdrop with a 2 px blur.
 
 **Live regions.** The conversation transcript is a `role="log"` (`aria-live="polite"`, `aria-relevant="additions"`); the streaming message carries `aria-busy` so tokens are not read one by one. A visually hidden `role="status"` announces approval requests and the finished reply (an excerpt), remounted per session so opening a session announces nothing. Errors use StatusMessage `error` (`role="alert"`).
 
@@ -158,7 +158,11 @@ Supply `onOpen` for a lightbox trigger or `menu` for file actions. `onRemove` ad
 
 **SearchField** — `shared/ui/search-field.tsx`. Variants `panel` (panel headers and toolbars), `sidebar`, `underline` (top of a picker or popover), `palette` (command palette, history search). `onClear` adds a clear button while there is a value; `shortcut` shows a key hint while empty. `icon` replaces the search glyph for lookup fields (a repository, a link) and `trailing` holds an inline action such as an xs ghost Open button. Use `containerClassName` to size the field within a toolbar.
 
-**Select** — `shared/ui/select.tsx`. Native-like single choice from a short fixed list. Trigger sizes `sm` `md` `lg` (defaults to `sm`), `variant="ghost"` for toolbar pickers. Items use the shared menu item spec. For searchable or rich options use Combobox.
+**SelectField** — `shared/ui/select-field.tsx`. A single choice from an option array. Each option supplies `value`, `label`, and optional `description`, `disabled` and `icon`. Use `label` and optional `field` props to render a Field with an associated control. A SelectField can also sit inside an existing Field or SettingsRow. It fills the form control column by default. Set `fullWidth={false}` in compact toolbars. Sizes are `sm`, `md` and `lg`. Use `variant="ghost"` for toolbar pickers. The popup is confined to available height and capped at 18rem. `valueLabel` can display a resolved model alias. Raw Select primitives support the automation permission option with its warning badge, and workflow import's folder command with a separator and full path hints. Use Combobox for searchable choices.
+
+**ComputerSelect** — `entities/computer/computer-select.tsx`. Pass `computers`, the selected computer ID as `value` and `onChange`. `hideSingle` omits the control with one or zero choices. Disconnected computers and computers reporting an error show Offline. Connecting and synchronizing computers keep their name while their status resolves.
+
+**ProviderSelect** — `entities/session/provider-select.tsx`. Pass `value` and `onChange`, optionally restrict `providers`, or add a choice such as Last used via `leadingOptions`. Use `providerLabels` in `entities/session/provider-labels.ts` for provider names in status lists and multiple-choice controls.
 
 **Switch** and **Checkbox** — `shared/ui/switch.tsx`, `shared/ui/checkbox.tsx`. Switch for settings that apply immediately; Checkbox for selections inside forms and lists (viewed files, task lists), including `indeterminate`. Pair both with `Label`.
 
@@ -178,9 +182,9 @@ Supply `onOpen` for a lightbox trigger or `menu` for file actions. `onRemove` ad
 
 **Listbox / Combobox** — `shared/ui/listbox.tsx`. Pickers with search, groups, descriptions, disabled options and full keyboard handling (arrows, Home, End, Enter; the search field keeps focus and drives `aria-activedescendant`). Options take an `ariaLabel` when the visible label is not the accessible name, and `description` accepts rich content such as a highlighted snippet (only string descriptions are searched). `onActiveChange` reports the highlighted option (for a preview beside the list). An input outside the list can drive it: pass `id` and `active`, and point `aria-activedescendant` at `listboxOptionId(id, value)` from `shared/ui/listbox-option-id.ts` (the skill picker keeps focus in the message field this way). Combobox puts a Listbox in a solid popover behind any trigger, usually a Chip. Replaces hand-written option lists in model, folder, branch and workflow pickers. `query` and `onQueryChange` control the search text when the caller needs it, for example to offer a "create" option for an unmatched name. `searchLabel` names the search field when the default `Search <label>` reads badly; an option's `attributes` carries `data-*` hooks for tests and drivers. A Listbox can also sit in a Popover anchored to a point (the graph editor's node picker).
 
-**Dialog / left navigation sheet** — `shared/ui/dialog.tsx`, `shared/ui/sheet.tsx`. Creation of a new top-level object, such as a workflow or automation, uses the compact, centred shared Dialog with Cancel and Create in the footer. Dialog titles are `text-base` semibold by default, with `size="sm"` for compact titles. Keep descriptions at the shared muted `text-xs` size. `placement="top"` anchors the dialog 12vh from the top to keep the command palette and history search stable as results change. `placement="fullscreen"` fills the window with a 12 px inset, zero padding, and a column layout for a focused view such as a diff file. It keeps Escape and the overlay. `surface` is `card` by default, with the darker `panel` option for mostly read-only content such as reviewing a shared workflow. Use `border-info-panel-divider` for its bordered header and footer. Settings, onboarding and budget dialogs use the default surface. Dialog footers put a ghost `lg` `DialogCancel` before an `lg` action. Other secondary actions also use ghost `lg` buttons. `DialogFooter showCloseButton` renders a DialogCancel labelled Close. `LeftSheetContent` is reserved for left navigation and uses the dialog backdrop. Both close with a 28 px IconButton.
+**Dialog** — `shared/ui/dialog.tsx`. Use a centered Dialog to create or edit an object. `DialogContent size` sets the maximum width: `sm` 24rem, `md` 32rem (default), `lg` 36rem and `xl` 44rem. `scroll` bounds content to the window and scrolls vertically. Use `scroll="body"` when the form already scrolls between a fixed header and footer. `placement="top"` anchors palettes at 12vh, `placement="fullscreen"` uses a 12 px inset, and `placement="left"` opens the narrow-window navigation against the left edge. All placements share the backdrop and the Close IconButton. `surface="panel"` uses the information panel token. `DialogTitle` and `DialogDescription` accept `visuallyHidden` to preserve their accessible text. `DialogTitle size="sm"` sets the compact title size. `DialogFooter` uses a ghost `lg` DialogCancel before the `lg` action. `showCloseButton` on the footer renders a close action labelled Close.
 
-**ConfirmDialog** — `shared/ui/confirm-dialog.tsx`. Confirmation before an action that cannot be undone from the same place: removing a computer, revoking a device, deleting an automation. An `alertdialog` with `title`, `description`, optional `children` for extra context, a ghost Cancel that takes the initial focus and a `confirmLabel` button (`tone` `destructive` default, or `default`). `onConfirm` may return a promise; while it runs both buttons are disabled, `pendingLabel` replaces the label, Escape and the backdrop do nothing, and the dialog closes when it settles, unless `onConfirm` resolves to `false`: then it stays open so `children` can show the error. Reversible actions (archive, move) do not ask. Name the confirm button with the verb and object, not "OK". Triggers carry `aria-haspopup="dialog"`. Confirmations use the default card surface.
+**ConfirmDialog** — `shared/ui/confirm-dialog.tsx`. Confirmation before an action that cannot be undone from the same place: removing a computer, revoking a device, deleting an automation. Uses the shadcn AlertDialog primitive with `title`, `description`, optional `children` for extra context, a ghost Cancel that takes the initial focus and a `confirmLabel` button (`tone` `destructive` default, or `default`). `onConfirm` may return a promise; while it runs both buttons are disabled, `pendingLabel` replaces the label, Escape and the backdrop do nothing, and the dialog closes when it settles, unless `onConfirm` resolves to `false`: then it stays open so `children` can show the error. Reversible actions (archive, move) do not ask. Name the confirm button with the verb and object, not "OK". Triggers carry `aria-haspopup="dialog"`. Confirmations use the default card surface.
 
 **Badge** — `shared/ui/badge.tsx`. The static pill for short labels and counts. Labels accept a `tone` from `Tone` (default `neutral`), `appearance="soft" | "outline"` and `size="xs" | "sm"` (default `sm`). Pass a numeric `count` for navigation or action totals. Counts default to `xs`, display values above 99 as `99+` and support `emphasis="strong" | "muted"` (default `strong`). Use Chip for a filter or toggle.
 
@@ -237,7 +241,7 @@ Omit `layout` for the variant’s spacing. Use `full-row` to span a grid, `fill`
 
 **SectionLabel** — `shared/ui/section-label.tsx`. 24 px group heading with optional `count` and `action`.
 
-**Field / FieldMessages** — `shared/ui/field.tsx`. Label, control, hint and error or warning messages (`${id}-messages` for `aria-describedby`); `layout` `stacked`, `inline` or `switch` (label on the left, a Switch on the right edge, hint and messages below across the row). `tip` puts the explanation in a panel tooltip behind a 16 px help button beside the label and keeps it available to assistive technology under `${id}-hint`; use it in dense inspectors where a sentence under every field would bury the controls, and keep `hint` for forms with room. A field takes one of the two, and neither carries information the operator needs to complete the field. A Select inside a form renders Radix's hidden native `<select>` after its trigger; Field drops the trigger's trailing spacing in that case, so put the Select directly in the Field without a wrapper `<div>`.
+**Field / FieldMessages** — `shared/ui/field.tsx`. Label, control, hint and error or warning messages (`${id}-messages` for `aria-describedby`); `layout` `stacked`, `inline` or `switch` (label on the left, a Switch or Checkbox on the right edge, hint and messages below across the row). `tip` puts the explanation in a panel tooltip behind a 16 px help button beside the label and keeps it available to assistive technology under `${id}-hint`; use it in dense inspectors where a sentence under every field would bury the controls, and keep `hint` for forms with room. A field takes one of the two, and neither carries information the operator needs to complete the field. A Select inside a form renders Radix's hidden native `<select>` after its trigger; Field drops the trigger's trailing spacing in that case, so place SelectField directly in Field or use its built-in label.
 
 **KeyValueList** — `shared/ui/key-value-list.tsx`. Two-column `dl` for details and metadata.
 
@@ -249,7 +253,7 @@ Omit `layout` for the variant’s spacing. Use `full-row` to span a grid, `fill`
 
 **AddTile** — `shared/ui/add-tile.tsx`. A dashed tile that starts something new in an empty space: a dashed icon square (`icon`, default Plus), a `text-ui` title and an optional `text-2xs` description. Size it from the caller (the graph editor's empty canvas gives it the step node size). Not for regular commands (use Button) or list rows.
 
-**SettingsSection / SettingsRow** — `shared/ui/settings-section.tsx`. Settings pages. SettingsSection heads flat rows with a SectionLabel (`action` sits on its right). Subtle dividers separate rows on the canvas. The page title lives in the Settings header. SettingsRow aligns the title and controls on one line and puts the `text-xs` description below them. SettingsRows provides the same flat dividers for rows under an existing heading, such as Starter routines. Put status lines in the description as StatusMessage. Use Field for stacked settings inputs, with a muted label and subtle hint below the input. Set `resize="none"` on settings textareas to keep content-driven height without a resize handle.
+**SettingsSection / SettingsRow** — `shared/ui/settings-section.tsx`. Settings pages. SettingsSection heads flat rows with a SectionLabel (`action` sits on its right). Subtle dividers separate rows on the canvas. The page title lives in the Settings header. SettingsRow aligns the title and controls on one line and puts the `text-xs` description below them. Pass `htmlFor` with the ID of an editable control to associate the title with it. SettingsRows provides the same flat dividers for rows under an existing heading, such as Starter routines. Put status lines in the description as StatusMessage. Use Field for stacked settings inputs, with a muted label and subtle hint below the input. Set `resize="none"` on settings textareas to keep content-driven height without a resize handle.
 
 The composer MCP chip opens an inventory Popover with ListRow for server names, scopes and transports, and StatusMessage for availability and configuration errors. Show the hook policy in a separate row. Place the repository trust StatusMessage above the session composer. Its Review repository action opens the definition review with Trust and Not now. The MCP popover can reopen a dismissed notice. The new-session form omits the MCP field.
 
@@ -297,10 +301,15 @@ Use the shared components for these patterns.
 | Custom option-list popovers (model, folder, branch, workflow pickers)    | `<Combobox trigger={<Chip …/>}>` or `<Listbox>`                    |
 | `PopoverContent className="w-[min(20rem,calc(100vw-1rem))] max-h-…"`          | `<PopoverContent size="md" scroll>`                                |
 | `DialogTitle className="text-base"`, `DialogDescription className="text-xs"`  | Drop the override                                                  |
-| `SheetHeader className="border-b px-5 py-4"`, `SheetTitle className="text-sm"` | Drop the override                                                 |
+| Left navigation Sheet | `<DialogContent placement="left">` |
+| Dialog width and scrolling overrides | `<DialogContent size="lg" scroll>` |
+| Visually hidden Dialog title or description | `visuallyHidden` on DialogTitle or DialogDescription |
 | Glass composer shells with their own textarea and send button                 | `<Composer>` + `<ComposerInput>` + `<ComposerToolbar>` + `<ComposerSend>` |
 | Inspector `Field` / `FieldNotes`                                              | `<Field messages={…}>` / `<FieldMessages>`                         |
-| `<Field><div><Select …/></div></Field>`                                       | `<Field><Select …/></Field>`                                       |
+| List-built Select with trigger and popup overrides | `<SelectField label="…" options={…} />` |
+| Computer and provider Select options built locally | `<ComputerSelect>` and `<ProviderSelect>` |
+| Raw label wrapping a switch, checkbox or select | `<Field layout="switch">` or `<SettingsRow htmlFor={id}>` |
+| Input for a folder or file path | `<PathInput>` |
 | `text-[13px]` / `text-[11px]` / `text-[10px]` / `text-[15px]`                 | `text-ui` / `text-2xs` / `text-micro` / `text-title`               |
 | `text-2xl` / `text-3xl` headings, large totals in `text-base`                 | `text-display` / `text-display-lg`                                 |
 | `focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset` and variants | `focus-ring`                                                |

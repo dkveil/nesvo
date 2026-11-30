@@ -7,6 +7,7 @@ import {
   dialogBackdrop,
   dialogDescriptionStyle,
   dialogFrame,
+  dialogHeight,
   dialogScroll,
   dialogTitleStyle,
   dialogWidths,
@@ -25,10 +26,14 @@ export function AlertDialogContent(
       />
       <AlertDialogPrimitive.Content
         data-slot="confirm-dialog"
+        data-placement="center"
+        data-surface="card"
+        data-size="sm"
         className={cn(
           dialogFrame,
           centeredDialog,
           dialogWidths.sm,
+          dialogHeight,
           dialogScroll,
         )}
         {...props}
@@ -40,7 +45,13 @@ export function AlertDialogContent(
 export function AlertDialogTitle(
   props: ComponentProps<typeof AlertDialogPrimitive.Title>,
 ) {
-  return <AlertDialogPrimitive.Title className={dialogTitleStyle} {...props} />;
+  return (
+    <AlertDialogPrimitive.Title
+      data-slot="dialog-title"
+      className={dialogTitleStyle}
+      {...props}
+    />
+  );
 }
 
 export function AlertDialogDescription(
@@ -48,6 +59,7 @@ export function AlertDialogDescription(
 ) {
   return (
     <AlertDialogPrimitive.Description
+      data-slot="dialog-description"
       className={dialogDescriptionStyle}
       {...props}
     />

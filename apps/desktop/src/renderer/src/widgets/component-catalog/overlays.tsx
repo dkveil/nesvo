@@ -255,7 +255,7 @@ export function OverlaysSection() {
     <CatalogSection
       id="overlays"
       title="Overlays"
-      description="Tooltips, popovers, menus, pickers, dialogs and sheets. Menus, Select and Listbox share one item spec: 28px, 13px text, control radius, accent highlight."
+      description="Tooltips, popovers, menus, pickers, and dialogs. Menus, Select and Listbox share one item spec: 28px, 13px text, control radius, accent highlight."
     >
       <Specimen title="Tooltip" source="shared/ui/tooltip.tsx">
         <div className="flex flex-wrap items-center gap-x-24 gap-y-6 pt-9 pb-9">
@@ -387,27 +387,40 @@ export function OverlaysSection() {
               </DialogContent>
             </Dialog>
           ))}
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Open scrolling dialog</Button>
-            </DialogTrigger>
-            <DialogContent scroll>
-              <DialogHeader>
-                <DialogTitle>Sample activity</DialogTitle>
-                <DialogDescription>
-                  Review the recent activity.
-                </DialogDescription>
-              </DialogHeader>
-              <ol className="divide-y">
-                {Array.from({ length: 36 }, (_, index) => (
-                  <li key={index} className="py-2 text-ui">
-                    Completed step {index + 1}
-                  </li>
-                ))}
-              </ol>
-              <DialogFooter showCloseButton />
-            </DialogContent>
-          </Dialog>
+          {([true, 'body'] as const).map(scroll => (
+            <Dialog key={String(scroll)}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  {scroll === 'body'
+                    ? 'Open scrolling body'
+                    : 'Open scrolling dialog'}
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                scroll={scroll}
+                className={scroll === 'body' ? 'flex flex-col' : undefined}
+              >
+                <DialogHeader>
+                  <DialogTitle>Sample activity</DialogTitle>
+                  <DialogDescription>
+                    Review the recent activity.
+                  </DialogDescription>
+                </DialogHeader>
+                <PanelBody
+                  className={scroll === true ? 'overflow-visible' : undefined}
+                >
+                  <ol className="divide-y">
+                    {Array.from({ length: 36 }, (_, index) => (
+                      <li key={index} className="py-2 text-ui">
+                        Completed step {index + 1}
+                      </li>
+                    ))}
+                  </ol>
+                </PanelBody>
+                <DialogFooter showCloseButton />
+              </DialogContent>
+            </Dialog>
+          ))}
         </div>
       </Specimen>
       <Specimen title="SidePanel" source="shared/ui/side-panel.tsx">

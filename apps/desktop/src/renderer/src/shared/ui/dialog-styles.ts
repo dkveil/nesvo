@@ -7,8 +7,9 @@ export const dialogFrame =
 export const centeredDialog =
   'grid left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-overlay border p-6 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]';
 
-export const dialogScroll =
-  'max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain';
+export const dialogHeight = 'max-h-[calc(100dvh-2rem)]';
+
+export const dialogScroll = 'overflow-y-auto overscroll-contain';
 
 export const dialogWidths = {
   sm: 'max-w-sm',

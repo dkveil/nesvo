@@ -13,15 +13,20 @@ type ImageLightboxProps = {
 export function ImageLightbox({ image, onClose }: ImageLightboxProps) {
   return (
     <Dialog open={!!image} onOpenChange={open => !open && onClose()}>
-      <DialogContent size="xl" className="p-3 pt-12">
+      <DialogContent placement="fullscreen">
         <DialogTitle visuallyHidden>{image?.name}</DialogTitle>
         <DialogDescription visuallyHidden>{image?.detail}</DialogDescription>
         {image && (
-          <img
-            src={image.src}
-            alt={image.name}
-            className="max-h-[80vh] max-w-full rounded-control object-contain"
-          />
+          <figure className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-2 p-3">
+            <figcaption className="truncate pr-10 text-ui font-medium">
+              {image.name}
+            </figcaption>
+            <img
+              src={image.src}
+              alt={image.name}
+              className="m-auto max-h-full max-w-full rounded-control object-contain"
+            />
+          </figure>
         )}
       </DialogContent>
     </Dialog>

@@ -10,6 +10,7 @@ import {
   dialogBackdrop,
   dialogDescriptionStyle,
   dialogFrame,
+  dialogHeight,
   dialogScroll,
   dialogTitleStyle,
   dialogWidths,
@@ -65,7 +66,7 @@ function DialogContent({
   showCloseButton?: boolean;
   placement?: 'center' | 'top' | 'fullscreen' | 'left';
   size?: keyof typeof dialogWidths;
-  scroll?: boolean;
+  scroll?: boolean | 'body';
   surface?: 'card' | 'panel';
 }) {
   return (
@@ -88,7 +89,9 @@ function DialogContent({
             'inset-y-0 left-0 flex w-72 max-w-[calc(100%-2rem)] flex-col border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
           surface === 'panel' &&
             'border-info-panel-border bg-info-panel text-card-foreground',
-          scroll && dialogScroll,
+          scroll && dialogHeight,
+          scroll === true && dialogScroll,
+          scroll === 'body' && 'overflow-hidden',
           className,
         )}
         {...props}
