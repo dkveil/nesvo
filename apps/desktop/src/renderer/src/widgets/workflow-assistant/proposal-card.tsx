@@ -1,3 +1,4 @@
+import { IssueList } from '@/shared/ui/issue-list';
 import { Panel } from '@/shared/ui/panel';
 import { useEffect, useState } from 'react';
 import type {
@@ -168,32 +169,6 @@ async function loadBase(
     hash,
     source: 'catalog',
   };
-}
-
-function IssueList({ issues }: { issues: DefinitionIssue[] }) {
-  return (
-    <ul className="space-y-1">
-      {issues.map((issue, index) => {
-        const error = issue.severity === 'error';
-        return (
-          <li
-            key={index}
-            className="flex min-w-0 items-start gap-1.5 text-2xs leading-4"
-          >
-            <StatusIcon
-              status={error ? 'error' : 'warning'}
-              label={error ? 'Error' : 'Warning'}
-              className="mt-0.5"
-            />
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-              {issue.message}
-              {issue.line ? ` · line ${issue.line}` : ''}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 function baseLabel(change: WorkflowAssistantChange, base: Base) {
@@ -400,7 +375,9 @@ export function ProposalCard({
                 )}
               </>
             )}
-            {issues.length > 0 && <IssueList issues={issues} />}
+            {issues.length > 0 && (
+              <IssueList label="Validation issues" issues={issues} />
+            )}
             {errors.length > 0 && (
               <p className="helper-text">
                 Errors block Apply. Ask the assistant to fix them.
@@ -433,7 +410,7 @@ export function ProposalCard({
                 tone="error"
                 title="The change was refused."
               >
-                <IssueList issues={outcome.issues} />
+                <IssueList label="Validation issues" issues={outcome.issues} />
               </StatusMessage>
             )}
             {outcome.status === 'error' && (
