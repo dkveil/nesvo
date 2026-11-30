@@ -1,4 +1,4 @@
-import type { ScenarioGallerySet } from '../scenario';
+import type { ScenarioSet } from '../scenario';
 import { activityScenarios } from './activity-scenarios';
 import { approvalScenarios } from './approval-scenarios';
 import { messageScenarios } from './message-scenarios';
@@ -9,7 +9,7 @@ import { workerScenarios } from './worker-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { gapScenarios } from './gap-scenarios';
 
-export const chatScenarioSet: ScenarioGallerySet = {
+export const chatScenarioSet: ScenarioSet = {
   id: 'chat',
   label: 'Chat',
   areas: [

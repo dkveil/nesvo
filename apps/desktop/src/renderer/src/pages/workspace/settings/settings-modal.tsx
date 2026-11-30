@@ -231,12 +231,6 @@ export function SettingsModal({
                 <ComponentCatalog />
               </Suspense>
             )
-          ) : page === 'scenarios' ? (
-            ScenarioGallery && (
-              <Suspense fallback={null}>
-                <ScenarioGallery />
-              </Suspense>
-            )
           ) : (
             <div className="space-y-4">
               {settingsComputerSelect}
@@ -260,8 +254,4 @@ export function SettingsModal({
 
 const ComponentCatalog = import.meta.env.DEV
   ? lazy(() => import('@/widgets/component-catalog'))
-  : null;
-
-const ScenarioGallery = import.meta.env.DEV
-  ? lazy(() => import('@/widgets/scenario-gallery'))
   : null;

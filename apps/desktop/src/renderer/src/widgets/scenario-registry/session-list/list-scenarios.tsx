@@ -55,19 +55,19 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-30',
     name: 'Empty list',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: () => <SidebarHarness sessions={[]} />,
   },
   {
     id: 'SL-31',
     name: 'First load skeleton',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: () => <SidebarHarness sessions={[]} loading />,
   },
   {
     id: 'SL-32',
     name: 'Search with results, children expanded',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 232);
       const parent = finishedSession(factory, 'Coordinate login fixes', {
@@ -91,14 +91,14 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-33',
     name: 'Search without results and Search all history',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => <SidebarHarness sessions={statusMix(context, 233)} />,
     play: search('kubernetes'),
   },
   {
     id: 'SL-34a',
     name: 'Filter with counts',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const sessions = statusMix(context, 234);
       return (
@@ -113,7 +113,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-34b',
     name: 'No sessions match the filter',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const sessions = statusMix(context, 235);
       return (
@@ -128,7 +128,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-35',
     name: 'Resume sessions row with count',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const sessions = statusMix(context, 236);
       return (
@@ -145,7 +145,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-36',
     name: 'Housekeeping error banner',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 237, {
         error: 'Could not move the session. The host refused the change.',
@@ -156,7 +156,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-37',
     name: 'Computers connecting, syncing, offline and failing',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 238);
       const computers = [
@@ -179,7 +179,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-38',
     name: 'Very long title, folder, branch and machine name',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 239);
       return (
@@ -206,7 +206,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-39a',
     name: '500 sessions, flat',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => (
       <SidebarHarness
         sessions={manySessions(sidebarFactory(context, 240), { count: 500 })}
@@ -216,7 +216,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-39b',
     name: '500 sessions in groups',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 241);
       const groups = manyGroups(factory, 12);
@@ -231,7 +231,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-39c',
     name: '500 sessions with children',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => (
       <SidebarHarness
         sessions={manySessions(sidebarFactory(context, 242), {
@@ -244,7 +244,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-40',
     name: 'Status tooltip with lifecycle lines',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 243);
       return (
@@ -263,14 +263,14 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-41a',
     name: 'Navigation rail with the sidebar collapsed',
-    frame: 'rail',
+    width: 'rail',
     height: 640,
     render: context => <RailHarness context={context} sidebarOpen={false} />,
   },
   {
     id: 'SL-41b',
     name: 'Navigation rail with the sidebar open',
-    frame: 'rail',
+    width: 'rail',
     height: 640,
     render: context => <RailHarness context={context} sidebarOpen />,
   },
@@ -283,14 +283,14 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-42',
     name: 'Provider usage: every state in row, column and account layouts',
-    frame: 'wide',
+    width: 'wide',
     height: 760,
     render: context => <UsageGrid context={context} />,
   },
   {
     id: 'SL-42b',
     name: 'Provider usage popover open',
-    frame: 'panel',
+    width: 'panel',
     height: 520,
     render: context => (
       <div className="p-4">
@@ -309,7 +309,7 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-43',
     name: 'Sidebar width resize handle',
-    frame: 'wide',
+    width: 'wide',
     height: 240,
     render: () => <ResizerHarness />,
     play: root => focusVisible(query(root, '[role="separator"]')),
@@ -318,6 +318,6 @@ export const listScenarios: Scenario[] = [
     id: 'SL-44',
     name: 'Narrow window navigation sheet',
     blocked:
-      'The narrow-window navigation dialog is inline JSX in the Workspace page (pages/workspace/index.tsx:4710). Extract a ShellNavigationSheet({ sidebar, footer }) to gallery it.',
+      'MobileNavigation (pages/workspace/shell/mobile-navigation.tsx:29) always renders UpdateRailItem, which reads window.nesvo.updates (features/desktop-updates/update-rail-item.tsx:12). Pass the update item as a slot or split an UpdateRailItemView.',
   },
 ];

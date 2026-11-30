@@ -548,7 +548,7 @@ export const approvalScenarios: Scenario[] = [
   {
     id: 'P19',
     name: 'Accept or request changes for a saved result',
-    frame: 'chat',
+    width: 'chat',
     height: 760,
     render: context => <ReviewsHarness context={context} variant="pending" />,
   },

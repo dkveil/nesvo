@@ -280,7 +280,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-49a',
     name: 'Computers settings: every connection status',
-    frame: 'chat',
+    width: 'chat',
     height: 760,
     render: () => (
       <div className="overflow-y-auto p-4">
@@ -324,7 +324,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-49b',
     name: 'Computers step during onboarding',
-    frame: 'chat',
+    width: 'chat',
     height: 640,
     render: () => (
       <div className="overflow-y-auto p-4">
@@ -386,7 +386,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-50c',
     name: 'Import from another manager: loading and error',
-    frame: 'chat',
+    width: 'chat',
     render: () => (
       <div className="space-y-6 overflow-y-auto p-4">
         <ManagerImportPicker api={stubApi()} computer={localComputer()} />
@@ -400,14 +400,14 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-51a',
     name: 'Session details dock: ready with sections',
-    frame: 'panel',
+    width: 'panel',
     height: 760,
     render: context => <CardHarness context={context} connection="ready" />,
   },
   {
     id: 'SL-51b',
     name: 'Session details dock: computer offline, detached checkout',
-    frame: 'panel',
+    width: 'panel',
     height: 760,
     render: context => (
       <CardHarness context={context} connection="unavailable" offline />
@@ -416,7 +416,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-51c',
     name: 'Session details dock: connecting',
-    frame: 'panel',
+    width: 'panel',
     render: context => (
       <CardHarness context={context} connection="connecting" />
     ),
@@ -424,7 +424,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-51d',
     name: 'Session details dock: no session',
-    frame: 'panel',
+    width: 'panel',
     render: context => (
       <CardHarness context={context} connection="ready" empty />
     ),
@@ -432,7 +432,7 @@ export const dialogScenarios: Scenario[] = [
   {
     id: 'SL-52',
     name: 'App error boundary',
-    frame: 'chat',
+    width: 'chat',
     render: () => (
       <AppErrorBoundary>
         <ThrowingChild />
@@ -511,12 +511,12 @@ export const dialogScenarios: Scenario[] = [
   blocked(
     'GA-19',
     'Automation busy banner and assistant dock launcher',
-    'automationBusy and the assistant dock are built inside the Workspace page (pages/workspace/index.tsx:5543 notice, assistantDock). Extract an AutomationBusyNotice({ session, stopping, onStop }) to gallery it.',
+    'automationBusy is a closure over Workspace state (pages/workspace/operations/automations/automations-page.tsx:99) and the assistant dock is built from host state (pages/workspace/workflows/workflow-assistant-dock.tsx:185). Extract an AutomationBusyNotice({ session, stopping, onStop }) to render it with fixtures.',
   ),
   {
     id: 'SL-37b',
     name: 'All rows offline after the host stops',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 363);
       return (

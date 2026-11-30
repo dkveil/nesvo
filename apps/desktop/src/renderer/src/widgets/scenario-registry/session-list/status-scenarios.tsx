@@ -23,7 +23,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-01',
     name: 'Running turn with elapsed time',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 101);
       return (
@@ -39,7 +39,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-02',
     name: 'Stopping',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 102);
       return (
@@ -54,7 +54,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-03',
     name: 'Workflow running: queued, planning, implementing, checking, fixing',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 103);
       const entries = (
@@ -77,7 +77,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-04',
     name: 'Needs you: approval waiting',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 104);
       return (
@@ -94,7 +94,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-05',
     name: 'Needs you: question, plan, session link, coordinator wait',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 105);
       const questionRun = factory.runId();
@@ -147,7 +147,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-06',
     name: 'Needs you: worker approval and worker plan review',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 106);
       const pendingRun = factory.runId();
@@ -185,7 +185,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-07',
     name: 'Needs you: result to review and decision needed',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 107);
       const review = finishedSession(factory, 'Review the saved login fix');
@@ -206,7 +206,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-08',
     name: 'Needs you: workflow awaiting you and needing attention',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 108);
       const entries = [
@@ -224,7 +224,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-09',
     name: 'Failed: short error, long error, no message',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 109);
       return (
@@ -245,7 +245,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-10',
     name: 'Failed: interrupted, workflow failed, rejected, interrupted run',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 110);
       const entries = [
@@ -271,7 +271,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-11',
     name: 'Done and checks passed',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 111);
       const passed = workflowSession(
@@ -293,7 +293,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-12',
     name: 'Idle: ready, stopped, workflow stopped',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 112);
       const stopped = workflowSession(factory, 'stopped', 'Stopped workflow');
@@ -312,7 +312,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-13',
     name: 'Offline computer',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 113);
       return (
@@ -329,7 +329,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-14',
     name: 'Unread marker',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 114);
       const unread = finishedSession(factory, 'Reply arrived while away');
@@ -344,7 +344,7 @@ export const statusScenarios: Scenario[] = [
   {
     id: 'SL-15',
     name: 'Selected row',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 115);
       const selected = finishedSession(factory, 'Currently open session');

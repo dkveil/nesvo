@@ -1,10 +1,10 @@
-import type { ScenarioGallerySet } from '../scenario';
+import type { ScenarioSet } from '../scenario';
 import { dialogScenarios } from './dialog-scenarios';
 import { listScenarios } from './list-scenarios';
 import { rowScenarios } from './row-scenarios';
 import { statusScenarios } from './status-scenarios';
 
-export const sessionListScenarioSet: ScenarioGallerySet = {
+export const sessionListScenarioSet: ScenarioSet = {
   id: 'sessions',
   label: 'Session list',
   areas: [

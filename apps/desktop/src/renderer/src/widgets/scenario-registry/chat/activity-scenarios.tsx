@@ -203,7 +203,7 @@ export const activityScenarios: Scenario[] = [
   blocked(
     'R11',
     'Tool call visibility: Compact or All',
-    'Not present in the current renderer: no setting or prop switches the activity list between compact and full. Listed so the gap stays visible.',
+    'Not implemented: no setting or prop switches the activity list between compact and full rows (widgets/session-activity/index.tsx:236 always groups rows). Listed so the gap stays visible.',
   ),
   conversationScenario(
     'C01',

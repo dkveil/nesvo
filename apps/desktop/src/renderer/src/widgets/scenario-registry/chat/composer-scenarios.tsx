@@ -228,7 +228,7 @@ export const composerScenarios: Scenario[] = [
   {
     id: 'MN4a',
     name: 'Skills panel: loading',
-    frame: 'panel',
+    width: 'panel',
     render: context => (
       <SessionSkillsHarness context={context} state="loading" />
     ),
@@ -236,7 +236,7 @@ export const composerScenarios: Scenario[] = [
   {
     id: 'MN4b',
     name: 'Skills panel: error',
-    frame: 'panel',
+    width: 'panel',
     render: context => <SessionSkillsHarness context={context} state="error" />,
   },
 ];

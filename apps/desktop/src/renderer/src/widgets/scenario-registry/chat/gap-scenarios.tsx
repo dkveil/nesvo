@@ -15,7 +15,7 @@ import { buildProviderStates } from '../fixtures/provider-states';
 import { buildReview } from '../fixtures/reviews';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
 import { stubApi } from '../fixtures/stub-api';
-import { press, query, waitFor } from '../scenario-play';
+import { press, pressKey, query, waitFor } from '../scenario-play';
 import { ScenarioPadding } from '../scenario-padding';
 import { DialogHarness } from '../session-list/dialog-harness';
 import { dialogScenarios } from '../session-list/dialog-scenarios';
@@ -24,12 +24,16 @@ import { approvalScenarios } from './approval-scenarios';
 import { chatFactory, completedConversation } from './chat-sessions';
 import { composerScenarios } from './composer-scenarios';
 import { conversationScenario } from './conversation-scenario';
+import { ConversationActionsMenu } from './conversation-actions-menu';
 import { failureScenarios } from './failure-scenarios';
 import { messageScenarios } from './message-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { workerScenarios } from './worker-scenarios';
 
 const noop = () => undefined;
+
+const openSessionActions = (root: HTMLElement) =>
+  pressKey(query(root, '[aria-label="Session actions"]'), 'Enter');
 
 const all = [
   ...messageScenarios,
@@ -136,16 +140,27 @@ export const gapScenarios: Scenario[] = [
     }),
   ),
   alias('U12', 'GA-05', 'Sent code comment cards'),
-  blocked(
-    'GA-06',
-    'Conversation action menu: Resume, Compact, Restart',
-    'The actions are built by sessionConversationActions and rendered in the session header inside the Workspace page (pages/workspace/index.tsx, conversationActions and threadActions). Extract the header menu with an actions prop to gallery it.',
-  ),
+  {
+    id: 'GA-06a',
+    name: 'Conversation action menu: Resume, Compact, Restart',
+    width: 'chat',
+    height: 320,
+    render: context => <ConversationActionsMenu context={context} />,
+    play: openSessionActions,
+  },
+  {
+    id: 'GA-06b',
+    name: 'Conversation action menu while busy',
+    width: 'chat',
+    height: 320,
+    render: context => <ConversationActionsMenu context={context} busy />,
+    play: openSessionActions,
+  },
   alias('RV3a', 'GA-07', 'Commentable diff lines in the saved diff'),
   {
     id: 'GA-08',
     name: 'Diff falls back to the raw patch',
-    frame: 'wide',
+    width: 'wide',
     render: context => (
       <ReviewDiff
         review={rawFallbackReview(context)}
@@ -164,7 +179,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-09',
     name: 'Location popover with default folder',
-    frame: 'chat',
+    width: 'chat',
     height: 420,
     render: () => (
       <ScenarioPadding>
@@ -182,7 +197,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-12',
     name: 'Running apps: servers, other ports, local and remote',
-    frame: 'panel',
+    width: 'panel',
     height: 420,
     render: () => (
       <ScenarioPadding>
@@ -219,12 +234,12 @@ export const gapScenarios: Scenario[] = [
   blocked(
     'GA-17',
     'Workflow chip popover: loading, error, catalog, missing',
-    'SessionWorkflowChip loads definitions with window.nesvo.workflows.listDefinitions when it opens (features/session-workflow/index.tsx:82). Pass loadDefinitions as a prop.',
+    'SessionWorkflowChip loads definitions with window.nesvo.workflows.listDefinitions when it opens (features/session-workflow/index.tsx:84). Pass loadDefinitions as a prop.',
   ),
   {
     id: 'GA-18',
     name: 'Worktree cleanup per computer',
-    frame: 'chat',
+    width: 'chat',
     render: () => (
       <div className="overflow-y-auto p-4">
         <OrphanedWorktrees
@@ -282,7 +297,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-32',
     name: 'Branch chips: branch, detached, worktree',
-    frame: 'chat',
+    width: 'chat',
     height: 200,
     render: () => (
       <ScenarioPadding>
@@ -317,7 +332,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-36',
     name: 'Reasoning column: efforts, default badge, unsupported',
-    frame: 'chat',
+    width: 'chat',
     height: 420,
     render: context => {
       const states = buildProviderStates(context.clock);
@@ -382,7 +397,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-38',
     name: 'Worktree setup script: loading and error',
-    frame: 'chat',
+    width: 'chat',
     height: 320,
     render: () => (
       <ScenarioPadding>
@@ -404,7 +419,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-39',
     name: 'Permission rules: session and project scopes',
-    frame: 'chat',
+    width: 'chat',
     height: 360,
     render: context => (
       <ScenarioPadding>
@@ -439,7 +454,7 @@ export const gapScenarios: Scenario[] = [
   {
     id: 'GA-40',
     name: 'Worktree default switch row',
-    frame: 'chat',
+    width: 'chat',
     height: 200,
     render: () => (
       <ScenarioPadding>

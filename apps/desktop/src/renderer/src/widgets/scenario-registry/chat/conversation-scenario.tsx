@@ -13,7 +13,7 @@ type HarnessProps = Omit<ComponentProps<typeof ConversationHarness>, 'context'>;
 type ConversationScenarioOptions = {
   height?: number;
   play?: ScenarioPlay;
-  frame?: RenderedScenario['frame'];
+  width?: RenderedScenario['width'];
 };
 
 export const conversationScenario = (
@@ -21,11 +21,11 @@ export const conversationScenario = (
   name: string,
   namespace: number,
   build: (factory: SessionFactory, context: ScenarioContext) => HarnessProps,
-  { height, play, frame = 'chat' }: ConversationScenarioOptions = {},
+  { height, play, width = 'chat' }: ConversationScenarioOptions = {},
 ): RenderedScenario => ({
   id,
   name,
-  frame,
+  width,
   height,
   play,
   render: context => (

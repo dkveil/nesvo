@@ -5,14 +5,14 @@ export type ScenarioContext = {
   clock: FixtureClock;
 };
 
-export type ScenarioFrame = 'sidebar' | 'rail' | 'chat' | 'panel' | 'wide';
+export type ScenarioWidth = 'sidebar' | 'rail' | 'chat' | 'panel' | 'wide';
 
 export type ScenarioPlay = (root: HTMLElement) => void | Promise<void>;
 
 type ScenarioBase = {
   id: string;
   name: string;
-  frame?: ScenarioFrame;
+  width?: ScenarioWidth;
   height?: number;
   overlay?: boolean;
   play?: ScenarioPlay;
@@ -34,10 +34,18 @@ export type ScenarioArea = {
   scenarios: Scenario[];
 };
 
-export type ScenarioGallerySet = {
-  id: 'sessions' | 'chat';
+export type ScenarioSetId = 'sessions' | 'chat';
+
+export type ScenarioSet = {
+  id: ScenarioSetId;
   label: string;
   areas: ScenarioArea[];
+};
+
+export type ScenarioEntry = Scenario & {
+  set: ScenarioSetId;
+  area: string;
+  areaTitle: string;
 };
 
 export const isBlockedScenario = (

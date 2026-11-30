@@ -74,7 +74,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-16',
     name: 'Focus reveals the actions overlay',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 116);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -84,7 +84,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-17',
     name: 'Row menu open, Archive disabled while running',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 117);
       return (
@@ -100,7 +100,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-18a',
     name: 'Context menu on a session',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 118);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -110,7 +110,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-18b',
     name: 'Context menu on a group',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 119);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -120,7 +120,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-19a',
     name: 'Renaming a session inline',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 120);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -130,7 +130,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-19b',
     name: 'Renaming a group inline',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 121);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -140,7 +140,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-20a',
     name: 'Pinned session block at the top',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 122);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -149,7 +149,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-20b',
     name: 'Filtered by status hides the pinned block',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 123);
       return (
@@ -165,7 +165,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-21a',
     name: 'Archived section collapsed',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 124);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -174,7 +174,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-21b',
     name: 'Archived section expanded with dimmed rows',
-    frame: 'sidebar',
+    width: 'sidebar',
     height: 760,
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 125);
@@ -185,7 +185,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-21c',
     name: 'No matching archived sessions',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 126);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -198,7 +198,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-22a',
     name: 'Dragging a session: drop before or after',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 127);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -212,7 +212,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-22b',
     name: 'Dragging a session into a group, Ungrouped label shown',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 128);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -224,7 +224,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-23a',
     name: 'Nested group tree expanded',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 129);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -233,7 +233,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-23b',
     name: 'Group collapsed with count',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 130);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -243,7 +243,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-23c',
     name: 'Groups by topic with counts while filtering',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 131);
       return (
@@ -259,7 +259,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-24',
     name: 'Group row focus: New session and actions',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 132);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
@@ -269,7 +269,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-25',
     name: 'Worker and workflow step children, nested depth cap',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 133);
       const parent = finishedSession(factory, 'Coordinate login fixes', {
@@ -311,7 +311,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-26a',
     name: 'Automation group collapsed, Working label',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 134);
       const jobId = factory.id();
@@ -340,7 +340,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-26b',
     name: 'Automation group expanded with child runs',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 135);
       const jobId = factory.id();
@@ -374,7 +374,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-27a',
     name: 'Multiple computers with section heads and Offline label',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 136);
       return (
@@ -394,7 +394,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-27b',
     name: 'Collapsed computer head with count',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 137);
       return (
@@ -424,7 +424,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-28',
     name: 'Single remote computer: machine name in row meta',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 138);
       return (
@@ -443,7 +443,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'SL-29',
     name: 'Branch, detached SHA, pull request, full access, running apps, account',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const factory = sidebarFactory(context, 139);
       const withApps = finishedSession(factory, 'Dev server running');
@@ -484,7 +484,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'GA-28',
     name: 'Grouped rows across computers: local and remote heads',
-    frame: 'sidebar',
+    width: 'sidebar',
     height: 760,
     render: context => {
       const { sessions, housekeeping, factory } = groupedSidebar(context, 140);
@@ -506,7 +506,7 @@ export const rowScenarios: Scenario[] = [
   {
     id: 'GA-20',
     name: 'Row actions: rename, move, pin, archive, delete',
-    frame: 'sidebar',
+    width: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 141);
       return (
@@ -523,6 +523,6 @@ export const rowScenarios: Scenario[] = [
     id: 'GA-20b',
     name: 'Row actions from the workspace: fork, terminal, export, finish worktree',
     blocked:
-      'threadActions, terminalAction and exportAction are built inside the Workspace page (pages/workspace/index.tsx:3459, :3578, :3602) from host state. Move them into a pure builder that takes the session, capabilities and callbacks to gallery them.',
+      'threadActions, terminalAction and exportAction are closures inside createSessionActions over Workspace stores and host calls (pages/workspace/shell/session-actions.tsx:67, :118, :237, :256). Split a pure builder that takes the session, capabilities and callbacks.',
   },
 ];

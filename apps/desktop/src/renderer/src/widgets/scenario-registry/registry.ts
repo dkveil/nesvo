@@ -1,0 +1,24 @@
+import { chatScenarioSet } from './chat';
+import { createFixtureClock } from './fixtures/fixture-clock';
+import type { ScenarioContext, ScenarioEntry, ScenarioSet } from './scenario';
+import { sessionListScenarioSet } from './session-list';
+
+export const scenarioSets: ScenarioSet[] = [
+  sessionListScenarioSet,
+  chatScenarioSet,
+];
+
+export const scenarioRegistry: ScenarioEntry[] = scenarioSets.flatMap(set =>
+  set.areas.flatMap(area =>
+    area.scenarios.map(scenario => ({
+      ...scenario,
+      set: set.id,
+      area: area.id,
+      areaTitle: area.title,
+    })),
+  ),
+);
+
+export const createScenarioContext = (now: number): ScenarioContext => ({
+  clock: createFixtureClock(now),
+});

@@ -313,7 +313,7 @@ export const workerScenarios: Scenario[] = [
   {
     id: 'W12a',
     name: 'Child work drawer loading',
-    frame: 'panel',
+    width: 'panel',
     render: context => {
       const factory = chatFactory(context, 912);
       const base = coordinator(factory, [
@@ -337,7 +337,7 @@ export const workerScenarios: Scenario[] = [
   {
     id: 'W12b',
     name: 'Child work drawer error',
-    frame: 'panel',
+    width: 'panel',
     render: context => {
       const factory = chatFactory(context, 913);
       const base = coordinator(factory, [
@@ -435,7 +435,7 @@ export const workerScenarios: Scenario[] = [
   {
     id: 'WF2',
     name: 'Workflow status chip for each run status',
-    frame: 'chat',
+    width: 'chat',
     height: 260,
     render: context => {
       const factory = chatFactory(context, 922);
@@ -489,7 +489,7 @@ export const workerScenarios: Scenario[] = [
   {
     id: 'WF4',
     name: 'Workflow gate decision: Accept, Fix or Reject',
-    frame: 'chat',
+    width: 'chat',
     height: 360,
     render: context => {
       const factory = chatFactory(context, 924);
@@ -533,7 +533,7 @@ export const workerScenarios: Scenario[] = [
   {
     id: 'AU1',
     name: 'Autonomy indicator: Auto, Full and last known',
-    frame: 'rail',
+    width: 'rail',
     height: 200,
     render: () => (
       <div className="flex flex-col gap-2 p-3">

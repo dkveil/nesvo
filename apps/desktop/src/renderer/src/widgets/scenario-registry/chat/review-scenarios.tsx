@@ -63,13 +63,13 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'RV1',
     name: 'Saved results: pending, corrections, rejected, superseded',
-    frame: 'chat',
+    width: 'chat',
     render: context => <ReviewsHarness context={context} variant="versions" />,
   },
   {
     id: 'RV2',
     name: 'Saved diff unavailable or not applicable',
-    frame: 'chat',
+    width: 'chat',
     render: context => (
       <ReviewsHarness context={context} variant="diff-states" />
     ),
@@ -77,7 +77,7 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'RV3a',
     name: 'Saved diff panel with files',
-    frame: 'wide',
+    width: 'wide',
     render: context => (
       <ReviewDiff
         review={reviewOf(context, 1001)}
@@ -91,7 +91,7 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'RV3b',
     name: 'Saved diff panel without a complete diff',
-    frame: 'wide',
+    width: 'wide',
     render: context => (
       <ReviewDiff
         review={reviewOf(context, 1002, {
@@ -113,31 +113,31 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'RV4a',
     name: 'Live changes panel loading',
-    frame: 'wide',
+    width: 'wide',
     ...changesPanel(1003, 'pending'),
   },
   {
     id: 'RV4b',
     name: 'Live changes panel error',
-    frame: 'wide',
+    width: 'wide',
     ...changesPanel(1004, 'reject'),
   },
   {
     id: 'RV5a',
     name: 'File explorer loading',
-    frame: 'wide',
+    width: 'wide',
     ...filesPanel(1005, 'pending'),
   },
   {
     id: 'RV5b',
     name: 'File explorer error',
-    frame: 'wide',
+    width: 'wide',
     ...filesPanel(1006, 'reject'),
   },
   {
     id: 'RV6a',
     name: 'Pull request chip in the session header',
-    frame: 'chat',
+    width: 'chat',
     height: 200,
     render: context => {
       const session = completedConversation(chatFactory(context, 1007), {
@@ -160,7 +160,7 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'RV6b',
     name: 'Pull request card loading and unavailable',
-    frame: 'panel',
+    width: 'panel',
     height: 360,
     render: () => (
       <div className="space-y-4 p-4">
@@ -186,7 +186,7 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'CC1',
     name: 'Comment draft on a diff line',
-    frame: 'chat',
+    width: 'chat',
     height: 280,
     render: () => (
       <div className="p-4">
@@ -209,13 +209,13 @@ export const reviewScenarios: Scenario[] = [
   {
     id: 'CC2',
     name: 'Code comment tokens in the composer',
-    frame: 'chat',
+    width: 'chat',
     render: context => <CodeCommentHarness context={context} />,
   },
   {
     id: 'CC3',
     name: 'Comment destination: agent or review, review blocked',
-    frame: 'chat',
+    width: 'chat',
     height: 280,
     render: () => (
       <div className="p-4">
@@ -245,7 +245,7 @@ export const emptyScenarios: Scenario[] = [
   blocked(
     'S01',
     'New session screen with pickers',
-    'NewThread calls window.nesvo while it renders: custom worktree providers (features/new-thread/index.tsx:584), MCP servers (:633), the workspace file search (:408) and repository trust (:287). Split a NewThreadForm that takes these as props.',
+    'NewThread calls window.nesvo while it renders: custom worktree providers (features/new-thread/index.tsx:586), MCP servers (:635), the workspace file search (:410) and repository trust (:289). Split a NewThreadForm that takes these as props.',
   ),
   conversationScenario(
     'S02',
@@ -266,12 +266,12 @@ export const emptyScenarios: Scenario[] = [
   blocked(
     'S03',
     'New session options: worktree, plan first, browser, task fields',
-    'Rendered by NewThread (features/new-thread/index.tsx), blocked by the same host calls as S01.',
+    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635).',
   ),
   blocked(
     'S04',
     'Remembered folder, provider and model',
-    'Rendered by NewThread, blocked by the same host calls as S01; the remembered values come from localStorage in the Workspace page.',
+    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635); the remembered values come from localStorage in the Workspace page.',
   ),
   blocked(
     'S05',
@@ -281,7 +281,7 @@ export const emptyScenarios: Scenario[] = [
   blocked(
     'S06',
     'Startup error when the provider is not ready',
-    'Rendered by NewThread, blocked by the same host calls as S01.',
+    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635).',
   ),
   conversationScenario(
     'S07',

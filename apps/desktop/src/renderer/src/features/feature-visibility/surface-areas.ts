@@ -19,7 +19,7 @@ export const widgetAreas = {
   'pull-requests': 'pull-requests',
   'review-diff': 'saved-results',
   'review-inbox': 'inbox-decisions',
-  'scenario-gallery': 'component-catalog',
+  'scenario-registry': 'component-catalog',
   'session-activity': 'session-chat',
   'session-card': 'session-list',
   'session-changes': 'saved-results',

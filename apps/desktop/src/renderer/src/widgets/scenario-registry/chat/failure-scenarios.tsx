@@ -353,7 +353,7 @@ export const failureScenarios: Scenario[] = [
   {
     id: 'LM1',
     name: 'Provider usage limit with reset time',
-    frame: 'panel',
+    width: 'panel',
     height: 360,
     render: context => (
       <div className="p-4">
@@ -466,12 +466,12 @@ export const failureScenarios: Scenario[] = [
     'Narrow window reflow',
     853,
     factory => ({ session: completedConversation(factory) }),
-    { frame: 'panel' },
+    { width: 'panel' },
   ),
   {
     id: 'W13b',
     name: 'Coordinator waiting while you are away',
-    frame: 'chat',
+    width: 'chat',
     height: 320,
     render: context => {
       const factory = chatFactory(context, 860);
