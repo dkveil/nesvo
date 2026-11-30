@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { unverifiableGit } from './claude-bash-rule';
 
 type ShellWord = {
   raw: string;
@@ -128,6 +129,33 @@ const stateBuiltins = new Set([
   'cd',
   'pushd',
   'popd',
+]);
+const fileRunners = new Set([
+  ...shells,
+  ...packageRunners,
+  'make',
+  'gmake',
+  'just',
+  'task',
+  'cargo',
+  'go',
+  'gradle',
+  'gradlew',
+  'mvn',
+  'mvnw',
+  'dotnet',
+  'java',
+  'rake',
+  'bundle',
+  'composer',
+  'pip',
+  'pip3',
+  'pipx',
+  'uv',
+  'uvx',
+  'poetry',
+  'docker',
+  'podman',
 ]);
 const interpreters =
   /^(?:node|nodejs|bun|deno|ruby|perl|python\d*(?:\.\d+)?|php|lua|tclsh|rscript)$/;
@@ -455,6 +483,10 @@ const mentions = (text: string, program: string) =>
     'i',
   ).test(text);
 
+const readsStandardInput = (args: readonly ShellWord[]) =>
+  args.every(arg => arg.text.startsWith('-')) ||
+  args.some(arg => arg.text === '-');
+
 const containsStems = (text: string, stems: string[]) => {
   const lowered = text.toLowerCase();
   return stems.every(stem => lowered.includes(stem));
@@ -480,10 +512,23 @@ function reaches(
     const argumentText = args.map(arg => arg.text).join(' ');
     const dynamicArgument = args.some(arg => arg.dynamic);
     if (target.program === null || name === target.program) {
-      if (dynamicArgument || containsStems(argumentText, target.stems))
+      if (
+        dynamicArgument ||
+        containsStems(argumentText, target.stems) ||
+        (name === 'git' &&
+          unverifiableGit(['git', ...args.map(shellWord)].join(' ')))
+      )
         return true;
       continue;
     }
+    if (
+      interpreters.test(name) &&
+      (readsStandardInput(args) ||
+        command.redirects.some(redirect =>
+          ['<<', '<<-', '<<<'].includes(redirect.operator),
+        ))
+    )
+      return true;
     if (shells.has(name)) {
       const flag = args.findIndex(arg => shellScriptFlag.test(arg.text));
       const script = flag < 0 ? undefined : args[flag + 1];
@@ -510,10 +555,11 @@ function reaches(
         (name === 'find' && args.some(arg => findExecution.test(arg.text))))
     )
       return true;
+    const commandText = head.text + ' ' + argumentText;
     if (
       target.program &&
-      mentions(argumentText, target.program) &&
-      containsStems(argumentText, target.stems)
+      mentions(commandText, target.program) &&
+      containsStems(commandText, target.stems)
     )
       return true;
   }
@@ -579,7 +625,13 @@ export function routineBashCommand(
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic || head.tilde || /[\\/]/.test(head.text)) return null;
     const name = commandName(head.text);
-    if (stateBuiltins.has(name) || args.some(arg => arg.tilde)) return null;
+    if (
+      stateBuiltins.has(name) ||
+      fileRunners.has(name) ||
+      interpreters.test(name) ||
+      args.some(arg => arg.tilde)
+    )
+      return null;
     if (args.some(arg => arg.dynamic) && argumentSensitive.has(name))
       return null;
     const kept = entry.redirects.filter(

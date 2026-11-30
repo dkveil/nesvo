@@ -47372,6 +47372,10 @@ test(
       'timeout 5 git push --force',
       'alias p="git push --force"',
       'git -c alias.p="push --force" p',
+      'git config alias.x push',
+      'echo x | python3',
+      'python3 <<< "print(1)"',
+      "ls *(e:'git push --force':)",
     ];
     const job = await save({
       ...denyForcePush,
@@ -47384,10 +47388,11 @@ test(
       results.map(result => result.allowed),
       commands.map((_, index) => index < 3),
     );
-    for (const result of results.slice(3)) {
+    for (const result of results.slice(3))
       assert.match(result.output, /deny rule Bash\(git push --force\*\)/);
-      assert.match(result.output, /"Can force push" is off/, result.output);
-    }
+    assert.equal(finished.refusals.length, commands.length - 3);
+    for (const refusal of finished.refusals)
+      assert.match(refusal.allowedBy, /"Can force push" is off/);
     assert.ok(
       finished.ruleUses.some(
         use =>
