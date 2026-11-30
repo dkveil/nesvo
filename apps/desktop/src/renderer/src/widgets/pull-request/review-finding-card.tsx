@@ -21,13 +21,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { Field } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Textarea } from '@/shared/ui/textarea';
 
 type FindingChanges = Omit<
@@ -115,48 +109,30 @@ export function ReviewFindingCard({
         <div className="grid gap-2 p-3">
           <div className="grid grid-cols-2 gap-2">
             <Field id={`finding-${finding.id}-type`} label="Type">
-              <Select
+              <SelectField
                 value={type}
                 onValueChange={value => setType(value as ReviewFindingType)}
                 disabled={pending}
-              >
-                <SelectTrigger
-                  id={`finding-${finding.id}-type`}
-                  size="sm"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {reviewFindingTypeSchema.options.map(option => (
-                    <SelectItem key={option} value={option}>
-                      {findingTypeLabels[option]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id={`finding-${finding.id}-type`}
+                size="sm"
+                options={reviewFindingTypeSchema.options.map(option => ({
+                  value: option,
+                  label: findingTypeLabels[option],
+                }))}
+              />
             </Field>
             <Field id={`finding-${finding.id}-severity`} label="Severity">
-              <Select
+              <SelectField
                 value={severity}
                 onValueChange={value => setSeverity(value as ReviewSeverity)}
                 disabled={pending}
-              >
-                <SelectTrigger
-                  id={`finding-${finding.id}-severity`}
-                  size="sm"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {REVIEW_SEVERITY_ORDER.map(option => (
-                    <SelectItem key={option} value={option}>
-                      {severityLabels[option]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id={`finding-${finding.id}-severity`}
+                size="sm"
+                options={REVIEW_SEVERITY_ORDER.map(option => ({
+                  value: option,
+                  label: severityLabels[option],
+                }))}
+              />
             </Field>
           </div>
           <Field id={`finding-${finding.id}-body`} label="Comment">

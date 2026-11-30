@@ -26,13 +26,7 @@ import { Field } from '@/shared/ui/field';
 import { FolderPicker } from '@/shared/ui/folder-picker';
 import { Input } from '@/shared/ui/input';
 import { PathInput } from '@/shared/ui/path-input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 
 type Target = { id: string; label: string };
 type ScopeKind = AutonomyScope['kind'];
@@ -98,23 +92,17 @@ function OverrideForm({
     scope.success && (!!editing || kind !== 'computer' || category !== every);
   const levelField = (
     <Field id="autonomy-level" label="Level">
-      <Select
+      <SelectField
         value={level}
         onValueChange={value =>
           setLevel(computerAutonomyLevelSchema.parse(value))
         }
-      >
-        <SelectTrigger id="autonomy-level">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {computerAutonomyLevelSchema.options.map(item => (
-            <SelectItem key={item} value={item}>
-              {computerAutonomyLevelLabels[item]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        id="autonomy-level"
+        options={computerAutonomyLevelSchema.options.map(item => ({
+          value: item,
+          label: computerAutonomyLevelLabels[item],
+        }))}
+      />
     </Field>
   );
   return (
@@ -135,24 +123,18 @@ function OverrideForm({
         <>
           <div className="grid grid-cols-2 gap-3">
             <Field id="autonomy-scope" label="Applies to">
-              <Select
+              <SelectField
                 value={kind}
                 onValueChange={value => {
                   setKind(value as ScopeKind);
                   setTarget('');
                 }}
-              >
-                <SelectTrigger id="autonomy-scope">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {kinds.map(item => (
-                    <SelectItem key={item} value={item}>
-                      {autonomyScopeLabels[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id="autonomy-scope"
+                options={kinds.map(item => ({
+                  value: item,
+                  label: autonomyScopeLabels[item],
+                }))}
+              />
             </Field>
             {levelField}
           </div>
@@ -169,24 +151,20 @@ function OverrideForm({
               }
             >
               {choices ? (
-                <Select value={target} onValueChange={setTarget}>
-                  <SelectTrigger id="autonomy-target">
-                    <SelectValue
-                      placeholder={
-                        choices.length
-                          ? `Choose ${kind === 'session' ? 'a session' : 'an automation'}`
-                          : `No ${kind === 'session' ? 'sessions' : 'automations'} on this computer`
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {choices.map(item => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SelectField
+                  value={target}
+                  onValueChange={setTarget}
+                  id="autonomy-target"
+                  placeholder={
+                    choices.length
+                      ? `Choose ${kind === 'session' ? 'a session' : 'an automation'}`
+                      : `No ${kind === 'session' ? 'sessions' : 'automations'} on this computer`
+                  }
+                  options={choices.map(item => ({
+                    value: item.id,
+                    label: item.label,
+                  }))}
+                />
               ) : kind === 'project' ? (
                 local ? (
                   <FolderPicker
@@ -221,21 +199,17 @@ function OverrideForm({
                 : undefined
             }
           >
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger id="autonomy-category">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={every}>Every decision</SelectItem>
-                {autonomyCategories
+            <SelectField
+              value={category}
+              onValueChange={setCategory}
+              id="autonomy-category"
+              options={[
+                { value: every, label: 'Every decision' },
+                ...autonomyCategories
                   .filter(item => item.stage === 'connected')
-                  .map(item => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+                  .map(item => ({ value: item.id, label: item.label })),
+              ]}
+            />
           </Field>
         </>
       )}

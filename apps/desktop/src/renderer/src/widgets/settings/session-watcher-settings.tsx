@@ -34,13 +34,7 @@ import { KeyValueList } from '@/shared/ui/key-value-list';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PanelBody } from '@/shared/ui/panel';
 import { PathInput } from '@/shared/ui/path-input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
@@ -567,54 +561,42 @@ export function SessionWatcherSettings({
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field id={field('target')} label="Deliver to">
-                  <Select
+                  <SelectField
                     value={draft.target}
                     onValueChange={target => setDraft({ ...draft, target })}
-                  >
-                    <SelectTrigger id={field('target')}>
-                      <SelectValue placeholder="Choose" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="inbox">Inbox</SelectItem>
-                      {groups.map(group => (
-                        <SelectItem key={group.id} value={`group:${group.id}`}>
-                          Sessions in {group.name}
-                        </SelectItem>
-                      ))}
-                      {sessions.map(session => (
-                        <SelectItem
-                          key={session.id}
-                          value={`session:${session.id}`}
-                        >
-                          {session.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    id={field('target')}
+                    placeholder="Choose"
+                    options={[
+                      { value: 'inbox', label: 'Inbox' },
+                      ...groups.map(group => ({
+                        value: `group:${group.id}`,
+                        label: `Sessions in ${group.name}`,
+                      })),
+                      ...sessions.map(session => ({
+                        value: `session:${session.id}`,
+                        label: session.title,
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field id={field('kinds')} label="Events may">
-                  <Select
+                  <SelectField
                     value={draft.kinds}
                     disabled={draft.format === 'text'}
                     onValueChange={kinds =>
                       setDraft({ ...draft, kinds: kinds as Draft['kinds'] })
                     }
-                  >
-                    <SelectTrigger id={field('kinds')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="notify">Add to history</SelectItem>
-                      <SelectItem value="both">
-                        Also feed the next turn
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                    id={field('kinds')}
+                    options={[
+                      { value: 'notify', label: 'Add to history' },
+                      { value: 'both', label: 'Also feed the next turn' },
+                    ]}
+                  />
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field id={field('format')} label="Command output">
-                  <Select
+                  <SelectField
                     value={draft.format}
                     onValueChange={value =>
                       setDraft({
@@ -623,18 +605,15 @@ export function SessionWatcherSettings({
                         kinds: value === 'text' ? 'notify' : draft.kinds,
                       })
                     }
-                  >
-                    <SelectTrigger id={field('format')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="json">JSON events</SelectItem>
-                      <SelectItem value="text">Text lines</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    id={field('format')}
+                    options={[
+                      { value: 'json', label: 'JSON events' },
+                      { value: 'text', label: 'Text lines' },
+                    ]}
+                  />
                 </Field>
                 <Field id={field('onSuccess')} label="On success">
-                  <Select
+                  <SelectField
                     value={draft.onSuccess}
                     onValueChange={value =>
                       setDraft({
@@ -642,15 +621,12 @@ export function SessionWatcherSettings({
                         onSuccess: value as Draft['onSuccess'],
                       })
                     }
-                  >
-                    <SelectTrigger id={field('onSuccess')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="restart">Restart</SelectItem>
-                      <SelectItem value="once">Finish</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    id={field('onSuccess')}
+                    options={[
+                      { value: 'restart', label: 'Restart' },
+                      { value: 'once', label: 'Finish' },
+                    ]}
+                  />
                 </Field>
                 <Field id={field('maxFailures')} label="Failures before Inbox">
                   <Input

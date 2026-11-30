@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useState } from 'react';
 import type {
   DesktopApi,
@@ -16,14 +17,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { useCodeReviewSettings } from './use-code-review-settings';
 
@@ -140,34 +134,24 @@ export function StartReviewDialog({
         ) : (
           <div className="grid gap-3">
             <Field id="start-review-profile" label="Reviewer profile">
-              <Select
+              <SelectField
                 value={selectedProfile?.id ?? ''}
                 onValueChange={setProfileId}
                 disabled={pending}
-              >
-                <SelectTrigger
-                  id="start-review-profile"
-                  size="md"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {profiles.map(profile => (
-                    <SelectItem key={profile.id} value={profile.id}>
-                      {profile.name} · {profile.provider}
-                      {profile.model === 'default' ? '' : ` ${profile.model}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id="start-review-profile"
+                size="md"
+                options={profiles.map(profile => ({
+                  value: profile.id,
+                  label: `${profile.name} · ${profile.provider}${profile.model === 'default' ? '' : ` ${profile.model}`}`,
+                }))}
+              />
             </Field>
             <Field
               id="start-review-directory"
               label="Repository checkout"
               hint="A local clone of the repository on this computer. Each review gets its own worktree."
             >
-              <Input
+              <PathInput
                 id="start-review-directory"
                 size="md"
                 value={directory}

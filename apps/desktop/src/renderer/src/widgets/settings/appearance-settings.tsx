@@ -16,13 +16,7 @@ import {
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Button } from '@/shared/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 
 type Props = {
   api: Pick<
@@ -63,28 +57,22 @@ function InterfaceSizeRow({ api }: Props) {
       title="Interface size"
       description={error && <StatusMessage tone="error">{error}</StatusMessage>}
     >
-      <Select
+      <SelectField
         value={zoom === undefined ? '' : String(zoom)}
         disabled={zoom === undefined}
         onValueChange={value =>
           void choose(interfaceZoomSchema.parse(Number(value)))
         }
-      >
-        <SelectTrigger
-          aria-label="Interface size"
-          size="md"
-          className="tabular-nums"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" align="end">
-          {interfaceZoomSteps.map(step => (
-            <SelectItem key={step} value={String(step)}>
-              {step}%
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label="Interface size"
+        size="md"
+        align="end"
+        className="tabular-nums"
+        fullWidth={false}
+        options={interfaceZoomSteps.map(step => ({
+          value: String(step),
+          label: `${step}%`,
+        }))}
+      />
       <Button
         variant="ghost"
         size="md"

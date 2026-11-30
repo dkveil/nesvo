@@ -20,13 +20,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PathInput } from '@/shared/ui/path-input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import {
   SettingsRow,
   SettingsRows,
@@ -521,7 +515,7 @@ export function SetupProfileSettings({
         >
           <PanelBody className="space-y-3 p-3">
             <Field id={id + '-fragment-layer'} label="Profile layer">
-              <Select
+              <SelectField
                 value={fragment.layer}
                 onValueChange={value => {
                   const requested = review.files.find(
@@ -529,18 +523,13 @@ export function SetupProfileSettings({
                   );
                   if (requested) openFragment(requested.layer);
                 }}
-              >
-                <SelectTrigger id={id + '-fragment-layer'} disabled={busy}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {review.files.map(file => (
-                    <SelectItem key={file.layer} value={file.layer}>
-                      {layerLabels[file.layer]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id={id + '-fragment-layer'}
+                disabled={busy}
+                options={review.files.map(file => ({
+                  value: file.layer,
+                  label: layerLabels[file.layer],
+                }))}
+              />
             </Field>
             <MiddleTruncatedText
               path
@@ -601,42 +590,31 @@ export function SetupProfileSettings({
         >
           <PanelBody className="space-y-3 p-3">
             <Field id={id + '-route'} label="Default Inbox route">
-              <Select
+              <SelectField
                 value={route}
                 onValueChange={value =>
                   setRoute(value as keyof typeof routeLabels)
                 }
-              >
-                <SelectTrigger id={id + '-route'}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(routeLabels).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id={id + '-route'}
+                options={Object.entries(routeLabels).map(([value, label]) => ({
+                  value: value,
+                  label: label,
+                }))}
+              />
             </Field>
             {shared && (
               <Field id={id + '-layer'} label="Write to">
-                <Select
+                <SelectField
                   value={layer}
                   onValueChange={value =>
                     setLayer(value as 'machine' | 'shared')
                   }
-                >
-                  <SelectTrigger id={id + '-layer'}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="machine">
-                      This computer’s layer
-                    </SelectItem>
-                    <SelectItem value="shared">Shared fragment</SelectItem>
-                  </SelectContent>
-                </Select>
+                  id={id + '-layer'}
+                  options={[
+                    { value: 'machine', label: 'This computer’s layer' },
+                    { value: 'shared', label: 'Shared fragment' },
+                  ]}
+                />
               </Field>
             )}
             {destination && (

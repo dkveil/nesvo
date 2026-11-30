@@ -1,12 +1,6 @@
 import type { TrackedRepository } from '@nesvo/contracts';
 import { Field } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 
 type TrackedCheckoutFieldProps = {
   repositories: TrackedRepository[];
@@ -33,29 +27,21 @@ export function TrackedCheckoutField({
       label="Tracked repository"
       hint="Fills in the folder with the repository’s local checkout."
     >
-      <Select
+      <SelectField
         value={selected?.id ?? ''}
         disabled={disabled}
         onValueChange={id => {
           const choice = checkouts.find(item => item.id === id);
           if (choice) onChange(choice.directory);
         }}
-      >
-        <SelectTrigger
-          id="automation-tracked-repository"
-          size="md"
-          className="w-full"
-        >
-          <SelectValue placeholder="Choose a tracked repository" />
-        </SelectTrigger>
-        <SelectContent position="popper">
-          {checkouts.map(item => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.repository}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        id="automation-tracked-repository"
+        size="md"
+        placeholder="Choose a tracked repository"
+        options={checkouts.map(item => ({
+          value: item.id,
+          label: item.repository,
+        }))}
+      />
     </Field>
   );
 }

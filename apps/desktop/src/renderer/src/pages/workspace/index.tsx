@@ -255,13 +255,7 @@ import {
   routesToInbox,
 } from '@nesvo/contracts';
 import { Hint } from '@/shared/ui/tooltip';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { ComputerSelect } from '@/entities/computer/computer-select';
 import {
   AboutSettings,
   AppearanceSettings,
@@ -1349,19 +1343,15 @@ export function Workspace({
         computer.id === (creating ? threadSetup.hostId : selectedHostId),
     );
   const settingsHostId = settingsComputer?.id ?? 'local';
-  const settingsComputerSelect = store.computers.length > 1 && (
-    <Select value={settingsHostId} onValueChange={setAccountSettingsHostId}>
-      <SelectTrigger aria-label="Account computer" className="w-52">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {store.computers.map(computer => (
-          <SelectItem key={computer.id} value={computer.id}>
-            {computer.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+  const settingsComputerSelect = (
+    <ComputerSelect
+      computers={store.computers}
+      value={settingsHostId}
+      onChange={setAccountSettingsHostId}
+      aria-label="Account computer"
+      className="w-52"
+      hideSingle
+    />
   );
   const selectedComputer = store.computers.find(
     computer => computer.id === selectedHostId,

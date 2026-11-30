@@ -1,3 +1,4 @@
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { useState } from 'react';
 import type { DesktopApi, ProviderProfile } from '@nesvo/contracts';
 import { DefaultFolderField } from '@/features/default-session-folder';
@@ -6,8 +7,6 @@ import { useProfileStatus } from '@/features/provider-profiles/use-profile-statu
 import {
   modeLabel,
   providerModes,
-  providers,
-  type Provider,
   type ProviderStates,
 } from '@/entities/session';
 import {
@@ -21,14 +20,7 @@ import {
   selectedOption,
   type ProviderOption,
 } from '@/features/new-thread/provider-options';
-import { Badge } from '@/shared/ui/badge';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { WorktreeDefaultRow } from '@/features/new-thread/worktree-default-row';
 
@@ -64,28 +56,30 @@ function DefaultSelect({
   const selected = value ? selectedOption(options, value) : undefined;
   const selection = selected?.resolvedId ? value : (selected?.id ?? value);
   return (
-    <Select
+    <SelectField
       value={selection ?? LAST_USED}
       disabled={disabled}
       onValueChange={next => onChange(next === LAST_USED ? null : next)}
-    >
-      <SelectTrigger id={id} aria-label={label} size="md" className="w-52">
-        <SelectValue>
-          {selected?.resolvedId && selected.id !== value
-            ? selected.label
-            : undefined}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent position="popper" align="end" className="max-h-72">
-        <SelectItem value={LAST_USED}>Last used</SelectItem>
-        {options.map(option => (
-          <SelectItem key={option.id} value={option.id}>
-            {option.label}
-            {option.resolvedId && <Badge size="xs">Default</Badge>}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      id={id}
+      aria-label={label}
+      size="md"
+      align="end"
+      className="w-52"
+      valueLabel={
+        selected?.resolvedId && selected.id !== value
+          ? selected.label
+          : undefined
+      }
+      fullWidth={false}
+      options={[
+        { value: LAST_USED, label: 'Last used' },
+        ...options.map(option => ({
+          value: option.id,
+          label: option.label,
+          description: option.resolvedId ? 'Default' : undefined,
+        })),
+      ]}
+    />
   );
 }
 
@@ -147,17 +141,21 @@ export function DefaultsSettings({
     <div className="space-y-8">
       <SettingsSection title="New sessions">
         <SettingsRow
-          title={<label htmlFor="defaults-provider">Provider</label>}
+          title="Provider"
+          htmlFor="defaults-provider"
           description={providerHint}
         >
-          <DefaultSelect
+          <ProviderSelect
             id="defaults-provider"
-            label="Default provider"
-            value={provider}
-            options={providers.map(item => ({ id: item, label: item }))}
+            aria-label="Default provider"
+            size="md"
+            className="w-52"
+            align="end"
+            value={provider ?? LAST_USED}
+            leadingOptions={[{ value: LAST_USED, label: 'Last used' }]}
             onChange={next =>
               update({
-                provider: next as Provider | null,
+                provider: next === LAST_USED ? null : next,
                 model: null,
                 mode: null,
               })
@@ -165,7 +163,8 @@ export function DefaultsSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="defaults-profile">Provider account</label>}
+          title="Provider account"
+          htmlFor="defaults-profile"
           description={`Applies to new sessions on ${computerName}.`}
         >
           <ProfileSelect
@@ -174,6 +173,7 @@ export function DefaultsSettings({
             provider={provider}
             value={profileId}
             className="w-52"
+            fullWidth={false}
             onChange={id =>
               update({
                 profileIds: {
@@ -185,7 +185,8 @@ export function DefaultsSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="defaults-model">Model</label>}
+          title="Model"
+          htmlFor="defaults-model"
           description="Falls back to the provider default when unavailable."
         >
           <DefaultSelect
@@ -198,7 +199,8 @@ export function DefaultsSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="defaults-mode">Permission mode</label>}
+          title="Permission mode"
+          htmlFor="defaults-mode"
           description="Only modes this provider supports are offered."
         >
           <DefaultSelect

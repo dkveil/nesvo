@@ -1,3 +1,4 @@
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { useEffect, useId, useState } from 'react';
 import { MessageSquareText, Square } from 'lucide-react';
 import {
@@ -14,7 +15,6 @@ import {
   providerModels,
   selectedOption,
 } from '@/features/new-thread/provider-options';
-import { Badge } from '@/shared/ui/badge';
 import {
   Composer,
   ComposerInput,
@@ -24,13 +24,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { PanelBody } from '@/shared/ui/panel';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsDrawer } from './settings-drawer';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { MessageBody } from '@/widgets/conversation/message-body';
@@ -214,29 +208,20 @@ export function SetupAssistant({
       >
         <div className="grid grid-cols-2 gap-2">
           <Field id={id + '-provider'} label="Provider">
-            <Select
+            <ProviderSelect
               value={provider ?? ''}
               disabled={!ready || running || pending}
-              onValueChange={value => {
+              onChange={value => {
                 setProvider(providerSchema.parse(value));
                 setModel('');
                 setSessionId(null);
               }}
-            >
-              <SelectTrigger id={id + '-provider'}>
-                <SelectValue placeholder="Choose provider" />
-              </SelectTrigger>
-              <SelectContent>
-                {providerSchema.options.map(choice => (
-                  <SelectItem key={choice} value={choice}>
-                    {choice}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id={id + '-provider'}
+              placeholder="Choose provider"
+            />
           </Field>
           <Field id={id + '-model'} label="Model">
-            <Select
+            <SelectField
               value={
                 selectedModel?.resolvedId ? model : (selectedModel?.id ?? model)
               }
@@ -245,23 +230,19 @@ export function SetupAssistant({
                 setModel(value);
                 setSessionId(null);
               }}
-            >
-              <SelectTrigger id={id + '-model'}>
-                <SelectValue placeholder="Choose model">
-                  {selectedModel?.resolvedId && selectedModel.id !== model
-                    ? selectedModel.label
-                    : undefined}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {models.map(item => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.label}
-                    {item.resolvedId && <Badge size="xs">Default</Badge>}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id={id + '-model'}
+              placeholder="Choose model"
+              valueLabel={
+                selectedModel?.resolvedId && selectedModel.id !== model
+                  ? selectedModel.label
+                  : undefined
+              }
+              options={models.map(item => ({
+                value: item.id,
+                label: item.label,
+                description: item.resolvedId ? 'Default' : undefined,
+              }))}
+            />
           </Field>
         </div>
         <Composer aria-label="Setup assistant composer">

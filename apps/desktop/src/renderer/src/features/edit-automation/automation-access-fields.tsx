@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/select-field';
 import {
   scheduledJobPermissionLabels,
   scheduledJobPermissionNames,
@@ -129,7 +130,7 @@ export function AutomationModeField({ editor }: SectionProps) {
         <SelectTrigger
           id="automation-mode"
           size="md"
-          className="w-full"
+          fullWidth
           data-field="mode"
         >
           <SelectValue />
@@ -171,24 +172,19 @@ export function AutomationWorkspaceField({ editor }: SectionProps) {
       label="Workspace"
       tip={workspaceOptions[values.workspace].hint}
     >
-      <Select
+      <SelectField
         value={values.workspace}
         disabled={pending}
         onValueChange={workspace =>
           change({ workspace: workspace as ScheduledJobWorkspace })
         }
-      >
-        <SelectTrigger id="automation-workspace" size="md" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" side="bottom" align="start">
-          {Object.entries(workspaceOptions).map(([value, option]) => (
-            <SelectItem key={value} value={value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        id="automation-workspace"
+        size="md"
+        options={Object.entries(workspaceOptions).map(([value, option]) => ({
+          value: value,
+          label: option.label,
+        }))}
+      />
     </Field>
   );
 }
@@ -281,24 +277,19 @@ export function AutomationConcurrencyField({ editor }: SectionProps) {
       id="automation-concurrency"
       label="If the previous run is still working"
     >
-      <Select
+      <SelectField
         value={values.concurrency}
         disabled={pending}
         onValueChange={concurrency =>
           change({ concurrency: concurrency as ScheduledJobConcurrency })
         }
-      >
-        <SelectTrigger id="automation-concurrency" size="md" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" side="bottom" align="start">
-          {Object.entries(concurrencyLabels).map(([value, label]) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        id="automation-concurrency"
+        size="md"
+        options={Object.entries(concurrencyLabels).map(([value, label]) => ({
+          value: value,
+          label: label,
+        }))}
+      />
     </Field>
   );
 }

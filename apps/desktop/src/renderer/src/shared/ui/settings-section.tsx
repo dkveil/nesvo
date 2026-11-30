@@ -1,3 +1,4 @@
+import { Label } from './label';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { SectionLabel } from '@/shared/ui/section-label';
@@ -60,6 +61,7 @@ export function SettingsRows({
 
 type RowProps = {
   title: ReactNode;
+  htmlFor?: string;
   description?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -67,6 +69,7 @@ type RowProps = {
 
 export function SettingsRow({
   title,
+  htmlFor,
   description,
   children,
   className,
@@ -85,7 +88,13 @@ export function SettingsRow({
           !children && 'col-span-2',
         )}
       >
-        {title}
+        {htmlFor ? (
+          <Label htmlFor={htmlFor} className="block text-ui leading-5">
+            {title}
+          </Label>
+        ) : (
+          title
+        )}
       </div>
       {children && (
         <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-1.5">

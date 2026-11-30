@@ -1,3 +1,4 @@
+import { providerLabels } from '@/entities/session/provider-labels';
 import { useState } from 'react';
 import {
   RULE_ENTRY_TRIGGER,
@@ -39,11 +40,6 @@ type LessonEditDialogProps = {
   error: string;
   onSubmit: (changes: LessonChanges) => void;
   onClose: () => void;
-};
-
-const PROVIDER_LABELS: Record<RuleEntryProvider, string> = {
-  claude: 'Claude Code',
-  codex: 'Codex',
 };
 
 const listText = (values: readonly string[] | undefined) =>
@@ -197,7 +193,7 @@ export function LessonEditDialog({
                       setProviders(toggled(providers, option, value === true))
                     }
                   />
-                  {PROVIDER_LABELS[option]}
+                  {providerLabels[option]}
                 </Label>
               ))}
             </div>

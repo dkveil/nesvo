@@ -685,15 +685,13 @@ export default function WorkflowAssistantDock({
             </StatusMessage>
           )}
           <Composer variant="compact">
-            <label htmlFor="workflow-assistant-input" className="sr-only">
-              Message the assistant
-            </label>
             <PromptTextarea
               inputRef={input}
               variant="ghost"
               rows={1}
               data-slot="composer-input"
               id="workflow-assistant-input"
+              aria-label="Message the assistant"
               value={draft}
               maxLength={textLimit}
               placeholder={

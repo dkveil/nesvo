@@ -21,13 +21,7 @@ import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { ReviewFindingCard } from './review-finding-card';
@@ -202,24 +196,19 @@ export function AgentReviewTab({
           <>
             <div className="flex flex-wrap items-center gap-2">
               {visible.length > 1 ? (
-                <Select value={draft.id} onValueChange={setSelectedId}>
-                  <SelectTrigger
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Agent review"
-                    className="max-w-64"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    {visible.map(item => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.profile.name} · {draftStatusLabels[item.status]} ·{' '}
-                        {shortSha(item.headSha)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SelectField
+                  value={draft.id}
+                  onValueChange={setSelectedId}
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Agent review"
+                  className="max-w-64"
+                  fullWidth={false}
+                  options={visible.map(item => ({
+                    value: item.id,
+                    label: `${item.profile.name} · ${draftStatusLabels[item.status]} ·${' '}${shortSha(item.headSha)}`,
+                  }))}
+                />
               ) : (
                 <span className="text-xs font-medium">
                   {draft.profile.name}

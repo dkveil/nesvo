@@ -52,7 +52,8 @@ export function DefaultFolderField({
   if (chooseDirectory)
     return (
       <SettingsRow
-        title={<label htmlFor={id}>{label}</label>}
+        title={label}
+        htmlFor={id}
         className={className}
         description={
           blocker ? <span id={id + '-hint'}>{blocker}</span> : undefined
@@ -71,7 +72,8 @@ export function DefaultFolderField({
     );
   return (
     <SettingsRow
-      title={<label htmlFor={id}>{label}</label>}
+      title={label}
+      htmlFor={id}
       className={className}
       description={
         <div className="space-y-1">

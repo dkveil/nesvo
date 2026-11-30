@@ -22,13 +22,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { formatSpend } from './format-spend';
 import { periodLabels, scopeLabels, actionLabels } from './labels';
 
@@ -62,24 +56,17 @@ function BudgetSelect<T extends string>({
 }) {
   return (
     <Field id={id} label={label} className="min-w-0">
-      <Select
+      <SelectField
         required
         value={value}
         onValueChange={next => onChange(next as T)}
-      >
-        <SelectTrigger size="md" id={id} className="w-full min-w-0">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {(Object.entries(options) as Array<[T, string]>).map(
-            ([option, text]) => (
-              <SelectItem key={option} value={option}>
-                {text}
-              </SelectItem>
-            ),
-          )}
-        </SelectContent>
-      </Select>
+        size="md"
+        id={id}
+        placeholder={placeholder}
+        options={(Object.entries(options) as Array<[T, string]>).map(
+          ([option, text]) => ({ value: option, label: text }),
+        )}
+      />
     </Field>
   );
 }

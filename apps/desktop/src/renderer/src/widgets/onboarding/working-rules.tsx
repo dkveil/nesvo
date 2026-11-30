@@ -9,13 +9,7 @@ import {
   type ProviderStates,
 } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
@@ -74,28 +68,18 @@ export function WorkingRules({
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {provider && (
-          <Select
+          <SelectField
             value={provider}
             onValueChange={value =>
               setSelected(providers.find(item => item === value))
             }
             disabled={pending}
-          >
-            <SelectTrigger
-              aria-label="Agent for working rules"
-              aria-describedby={pending ? 'working-rules-wait' : undefined}
-              size="sm"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ready.map(item => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-label="Agent for working rules"
+            aria-describedby={pending ? 'working-rules-wait' : undefined}
+            size="sm"
+            fullWidth={false}
+            options={ready.map(item => ({ value: item, label: item }))}
+          />
         )}
         {provider && model ? (
           <Button

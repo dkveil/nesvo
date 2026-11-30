@@ -1,7 +1,8 @@
-﻿import { useState } from 'react';
+import { ProviderSelect } from '@/entities/session/provider-select';
+import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { Computer, Provider, ProviderProfile } from '@nesvo/contracts';
-import { errorDetail, providers } from '@/entities/session';
+import { errorDetail } from '@/entities/session';
 import {
   McpConnectionFeedback,
   McpConnectionRows,
@@ -10,13 +11,7 @@ import { useMcpConnections } from '@/features/session-mcp/use-mcp-connections';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Button } from '@/shared/ui/button';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 export function McpSettings({
@@ -58,47 +53,37 @@ export function McpSettings({
     <>
       <SettingsSection title="Connection">
         <SettingsRow title="Provider">
-          <Select
+          <ProviderSelect
             value={provider}
-            onValueChange={value => {
-              setProvider(value as Provider);
+            onChange={value => {
+              setProvider(value);
               setSelection('default');
               setTerminalError('');
             }}
-          >
-            <SelectTrigger aria-label="MCP provider" variant="ghost">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {providers.map(item => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-label="MCP provider"
+            variant="ghost"
+            fullWidth={false}
+          />
         </SettingsRow>
         {available.length > 0 && (
           <SettingsRow title="Profile">
-            <Select
+            <SelectField
               value={profileId ?? 'default'}
               onValueChange={value => {
                 setSelection(value);
                 setTerminalError('');
               }}
-            >
-              <SelectTrigger aria-label="MCP provider profile" variant="ghost">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default profile</SelectItem>
-                {available.map(profile => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-label="MCP provider profile"
+              variant="ghost"
+              fullWidth={false}
+              options={[
+                { value: 'default', label: 'Default profile' },
+                ...available.map(profile => ({
+                  value: profile.id,
+                  label: profile.label,
+                })),
+              ]}
+            />
           </SettingsRow>
         )}
       </SettingsSection>

@@ -1,3 +1,4 @@
+import { providerLabels } from '@/entities/session/provider-labels';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import { RestrictionsSettings } from './restrictions-settings';
@@ -97,7 +98,7 @@ export function GeneralSettings({
           return (
             <SettingsRow
               key={provider}
-              title={provider}
+              title={providerLabels[provider]}
               description={
                 <div className="space-y-1">
                   <StatusMessage tone={providerTone(state)}>
@@ -134,9 +135,8 @@ export function GeneralSettings({
       </SettingsSection>
       <SettingsSection title="Running apps">
         <SettingsRow
-          title={
-            <label htmlFor="settings-running-apps">Show running apps</label>
-          }
+          title="Show running apps"
+          htmlFor="settings-running-apps"
           description="Shows the ports of apps that sessions started, such as development servers, next to each session. Every connected computer reads its own listening ports every few seconds; Nesvo never stops or restarts them."
         >
           <Switch

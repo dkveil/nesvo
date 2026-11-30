@@ -8,13 +8,7 @@ import {
 } from '@/entities/scheduled-job';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import {
   scheduleOf,
   type AutomationErrors,
@@ -89,25 +83,18 @@ export function ScheduleFields({
         <div className="flex flex-wrap items-start gap-3">
           {values.scheduleKind === 'weekly' && (
             <Field id="automation-weekday" label="Day">
-              <Select
+              <SelectField
                 value={String(values.weekday)}
                 onValueChange={value => onChange({ weekday: Number(value) })}
-              >
-                <SelectTrigger
-                  id="automation-weekday"
-                  size="md"
-                  className="w-36"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {weekdayOrder.map(day => (
-                    <SelectItem key={day} value={String(day)}>
-                      {weekdayNames[day]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id="automation-weekday"
+                size="md"
+                className="w-36"
+                fullWidth={false}
+                options={weekdayOrder.map(day => ({
+                  value: String(day),
+                  label: weekdayNames[day] ?? String(day),
+                }))}
+              />
             </Field>
           )}
           <Field
@@ -145,34 +132,20 @@ export function ScheduleFields({
           </>
         }
       >
-        <Select
+        <SelectField
           value={values.timeZone}
           onValueChange={value => {
             onChange({ timeZone: value });
             onBlur('timeZone');
           }}
-        >
-          <SelectTrigger
-            id="automation-time-zone"
-            data-field="timeZone"
-            aria-describedby={messagesId(
-              'automation-time-zone',
-              errors.timeZone,
-            )}
-            size="md"
-            aria-invalid={!!errors.timeZone}
-            className="w-full max-w-64"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-h-72">
-            {zones.map(zone => (
-              <SelectItem key={zone} value={zone}>
-                {zone}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          id="automation-time-zone"
+          data-field="timeZone"
+          aria-describedby={messagesId('automation-time-zone', errors.timeZone)}
+          size="md"
+          aria-invalid={!!errors.timeZone}
+          className="max-w-64"
+          options={zones.map(zone => ({ value: zone, label: zone }))}
+        />
       </Field>
     </fieldset>
   );

@@ -37,13 +37,7 @@ import { PageColumn } from '@/shared/ui/page-column';
 import { SearchField } from '@/shared/ui/search-field';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { ComputerSelect } from '@/entities/computer/computer-select';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { PullRequestListProblem } from './pull-request-list-problem';
@@ -289,24 +283,14 @@ export function PullRequestsView({
         className="space-y-2 py-5 lg:px-8"
       >
         <div className="flex flex-wrap items-center gap-2">
-          {capable.length > 1 && (
-            <Select value={hostId} onValueChange={chooseHost}>
-              <SelectTrigger
-                variant="ghost"
-                aria-label="Computer"
-                className="w-36"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {capable.map(item => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <ComputerSelect
+            computers={capable}
+            value={hostId}
+            onChange={chooseHost}
+            variant="ghost"
+            className="w-36"
+            hideSingle
+          />
           <div className="flex min-w-40 flex-1 flex-wrap items-center gap-1">
             <RepositorySourcePicker
               source={source}

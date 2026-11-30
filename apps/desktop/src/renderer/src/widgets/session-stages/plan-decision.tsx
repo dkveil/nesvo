@@ -9,13 +9,7 @@ import {
   ComposerSend,
   ComposerToolbar,
 } from '@/shared/ui/composer';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { stageKey, type StageActions } from './use-stage-decisions';
 
@@ -105,26 +99,19 @@ export function PlanDecision({ session, actions, compact = false }: Props) {
             />
             <ComposerToolbar
               start={
-                <Select
+                <SelectField
                   value={chosen}
                   disabled={!enabled}
                   onValueChange={value => setMode(value as SessionMode)}
-                >
-                  <SelectTrigger
-                    variant="ghost"
-                    aria-label="Mode after approval"
-                    className="w-auto"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.map(option => (
-                      <SelectItem key={option} value={option}>
-                        {modeLabel(session.provider, option)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  variant="ghost"
+                  aria-label="Mode after approval"
+                  className="w-auto"
+                  fullWidth={false}
+                  options={options.map(option => ({
+                    value: option,
+                    label: modeLabel(session.provider, option),
+                  }))}
+                />
               }
               end={<ComposerSend label="Approve and run" disabled={!enabled} />}
             />

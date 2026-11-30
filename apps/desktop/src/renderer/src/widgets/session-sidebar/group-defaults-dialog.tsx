@@ -1,3 +1,5 @@
+import { PathInput } from '@/shared/ui/path-input';
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { useEffect, useState } from 'react';
 import {
   providerSessionModes,
@@ -9,7 +11,7 @@ import {
   type SessionGroupDefaults,
   type SessionWorkflow,
 } from '@nesvo/contracts';
-import { modeLabel, providers, type Provider } from '@/entities/session';
+import { modeLabel, type Provider } from '@/entities/session';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
 import {
   defaultProfileKey,
@@ -19,7 +21,6 @@ import {
   providerModels,
   selectedOption,
 } from '@/features/new-thread/provider-options';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -33,13 +34,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { Textarea } from '@/shared/ui/textarea';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
@@ -198,7 +193,7 @@ export function GroupDefaultsDialog({
         </DialogHeader>
         <div className="grid gap-3">
           <Field id="group-default-directory" label="Folder">
-            <Input
+            <PathInput
               size="lg"
               id="group-default-directory"
               placeholder="Absolute path on this computer"
@@ -209,9 +204,9 @@ export function GroupDefaultsDialog({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field id="group-default-provider" label="Provider">
-              <Select
+              <ProviderSelect
                 value={draft.provider}
-                onValueChange={value => {
+                onChange={value => {
                   setModelReset(!!draft.model);
                   change({
                     provider: value as Draft['provider'],
@@ -220,53 +215,34 @@ export function GroupDefaultsDialog({
                     model: '',
                   });
                 }}
-              >
-                <SelectTrigger
-                  size="lg"
-                  id="group-default-provider"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ANY}>No default</SelectItem>
-                  {providers.map(provider => (
-                    <SelectItem key={provider} value={provider}>
-                      {provider}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                size="lg"
+                id="group-default-provider"
+                leadingOptions={[{ value: ANY, label: 'No default' }]}
+              />
             </Field>
             <Field id="group-default-mode" label="Permissions">
-              <Select
+              <SelectField
                 value={draft.mode}
                 disabled={draft.provider === ANY}
                 onValueChange={mode => change({ mode })}
-              >
-                <SelectTrigger
-                  size="lg"
-                  id="group-default-mode"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ANY}>No default</SelectItem>
-                  {draft.provider !== ANY &&
-                    modes.map(mode => (
-                      <SelectItem key={mode} value={mode}>
-                        {modeLabel(draft.provider as Provider, mode)}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                size="lg"
+                id="group-default-mode"
+                options={[
+                  { value: ANY, label: 'No default' },
+                  ...(draft.provider !== ANY
+                    ? modes.map(mode => ({
+                        value: mode,
+                        label: modeLabel(draft.provider as Provider, mode),
+                      }))
+                    : []),
+                ]}
+              />
             </Field>
           </div>
           <Field id="group-default-profile" label="Provider account">
             <ProfileSelect
               id="group-default-profile"
-              className="w-full"
+
               profiles={profiles}
               provider={draft.provider === ANY ? null : draft.provider}
               value={draft.profileId}
@@ -275,7 +251,7 @@ export function GroupDefaultsDialog({
             />
           </Field>
           <Field id="group-default-model" label="Model" hint={modelHint}>
-            <Select
+            <SelectField
               value={selection ? 'model:' + selection : INHERIT_MODEL}
               disabled={provider === ANY}
               onValueChange={value => {
@@ -285,38 +261,34 @@ export function GroupDefaultsDialog({
                     value === INHERIT_MODEL ? '' : value.slice('model:'.length),
                 });
               }}
-            >
-              <SelectTrigger
-                id="group-default-model"
-                size="lg"
-                className="w-full"
-                aria-describedby={
-                  modelHint ? 'group-default-model-hint' : undefined
-                }
-              >
-                <SelectValue>
-                  {selected?.resolvedId && selected.id !== draft.model
-                    ? selected.label
-                    : undefined}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value={INHERIT_MODEL}>
-                  Use desktop default
-                </SelectItem>
-                {models.map(model => (
-                  <SelectItem key={model.id} value={'model:' + model.id}>
-                    {model.label}
-                    {model.resolvedId && <Badge size="xs">Default</Badge>}
-                  </SelectItem>
-                ))}
-                {savedModel && (
-                  <SelectItem value={'model:' + draft.model} disabled>
-                    {draft.model} (saved)
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
+              id="group-default-model"
+              size="lg"
+              aria-describedby={
+                modelHint ? 'group-default-model-hint' : undefined
+              }
+              valueLabel={
+                selected?.resolvedId && selected.id !== draft.model
+                  ? selected.label
+                  : undefined
+              }
+              options={[
+                { value: INHERIT_MODEL, label: 'Use desktop default' },
+                ...models.map(model => ({
+                  value: 'model:' + model.id,
+                  label: model.label,
+                  description: model.resolvedId ? 'Default' : undefined,
+                })),
+                ...(savedModel
+                  ? [
+                      {
+                        value: 'model:' + draft.model,
+                        label: `${draft.model} (saved)`,
+                        disabled: true,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </Field>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <Field id="group-default-workflow" label="Workflow">
@@ -330,25 +302,21 @@ export function GroupDefaultsDialog({
               />
             </Field>
             <Field id="group-default-workflow-root" label="Source">
-              <Select
+              <SelectField
                 value={draft.workflowRoot}
                 disabled={!draft.workflowName.trim()}
                 onValueChange={value =>
                   change({ workflowRoot: value as SessionWorkflow['root'] })
                 }
-              >
-                <SelectTrigger
-                  size="lg"
-                  id="group-default-workflow-root"
-                  className="w-28"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="project">Project</SelectItem>
-                  <SelectItem value="global">Global</SelectItem>
-                </SelectContent>
-              </Select>
+                size="lg"
+                id="group-default-workflow-root"
+                className="w-28"
+                fullWidth={false}
+                options={[
+                  { value: 'project', label: 'Project' },
+                  { value: 'global', label: 'Global' },
+                ]}
+              />
             </Field>
           </div>
           <Field
@@ -364,25 +332,28 @@ export function GroupDefaultsDialog({
             />
           </Field>
           <Field id="group-note-editor" label="Who can edit topic notes?">
-            <Select value={editor} onValueChange={setEditor}>
-              <SelectTrigger id="group-note-editor">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="owner">Only me</SelectItem>
-                {editors.map(session => (
-                  <SelectItem key={session.id} value={session.id}>
-                    Me and {session.title}
-                  </SelectItem>
-                ))}
-                {editor !== 'owner' &&
-                  !editors.some(session => session.id === editor) && (
-                    <SelectItem value={editor} disabled>
-                      Previously selected session
-                    </SelectItem>
-                  )}
-              </SelectContent>
-            </Select>
+            <SelectField
+              value={editor}
+              onValueChange={setEditor}
+              id="group-note-editor"
+              options={[
+                { value: 'owner', label: 'Only me' },
+                ...editors.map(session => ({
+                  value: session.id,
+                  label: `Me and ${session.title}`,
+                })),
+                ...(editor !== 'owner' &&
+                !editors.some(session => session.id === editor)
+                  ? [
+                      {
+                        value: editor,
+                        label: 'Previously selected session',
+                        disabled: true,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </Field>
           {!parsed.success && (
             <StatusMessage tone="error">

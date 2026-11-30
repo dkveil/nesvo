@@ -1,3 +1,4 @@
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { useEffect, useState } from 'react';
 import {
   providerUsagePolicySchema,
@@ -24,13 +25,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { PanelBody } from '@/shared/ui/panel';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SettingsDrawer } from './settings-drawer';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -145,42 +140,30 @@ export function ProviderUsageGateSettings({
                   </DialogHeader>
                   <div className="grid grid-cols-2 gap-3">
                     <Field id="usage-provider" label="Provider">
-                      <Select
+                      <ProviderSelect
                         value={provider}
-                        onValueChange={value => {
-                          setProvider(value as Provider);
+                        onChange={value => {
+                          setProvider(value);
                           setProfileId('default');
                         }}
-                      >
-                        <SelectTrigger id="usage-provider">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Claude Code">
-                            Claude Code
-                          </SelectItem>
-                          <SelectItem value="Codex">Codex</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        id="usage-provider"
+                      />
                     </Field>
                     <Field id="usage-profile" label="Account">
-                      <Select value={profileId} onValueChange={setProfileId}>
-                        <SelectTrigger id="usage-profile">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">
-                            Default account
-                          </SelectItem>
-                          {profiles
+                      <SelectField
+                        value={profileId}
+                        onValueChange={setProfileId}
+                        id="usage-profile"
+                        options={[
+                          { value: 'default', label: 'Default account' },
+                          ...profiles
                             .filter(profile => profile.provider === provider)
-                            .map(profile => (
-                              <SelectItem key={profile.id} value={profile.id}>
-                                {profile.label}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
+                            .map(profile => ({
+                              value: profile.id,
+                              label: profile.label,
+                            })),
+                        ]}
+                      />
                     </Field>
                     <Field id="usage-threshold" label="Threshold (%)">
                       <Input
@@ -193,42 +176,36 @@ export function ProviderUsageGateSettings({
                       />
                     </Field>
                     <Field id="usage-action" label="At threshold">
-                      <Select
+                      <SelectField
                         value={policy}
                         onValueChange={value =>
                           setPolicy(value as ProviderUsagePolicy['policy'])
                         }
-                      >
-                        <SelectTrigger id="usage-action">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="warn">Warn</SelectItem>
-                          <SelectItem value="hold">Hold</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        id="usage-action"
+                        options={[
+                          { value: 'warn', label: 'Warn' },
+                          { value: 'hold', label: 'Hold' },
+                        ]}
+                      />
                     </Field>
                   </div>
                   <Field
                     id="usage-unavailable"
                     label="When usage is unavailable"
                   >
-                    <Select
+                    <SelectField
                       value={missing}
                       onValueChange={value =>
                         setMissing(
                           value as ProviderUsagePolicy['onUnavailable'],
                         )
                       }
-                    >
-                      <SelectTrigger id="usage-unavailable">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="warn">Warn and allow</SelectItem>
-                        <SelectItem value="hold">Hold</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      id="usage-unavailable"
+                      options={[
+                        { value: 'warn', label: 'Warn and allow' },
+                        { value: 'hold', label: 'Hold' },
+                      ]}
+                    />
                   </Field>
                   <Field
                     id="usage-windows"

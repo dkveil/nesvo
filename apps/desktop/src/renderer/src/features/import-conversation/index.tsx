@@ -30,13 +30,7 @@ import { SearchField } from '@/shared/ui/search-field';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Hint } from '@/shared/ui/tooltip';
 
 type Props = {
@@ -258,7 +252,7 @@ function ConversationPicker({
       ) : (
         <>
           {(profiles.length > 0 || accountMissing) && (
-            <Select
+            <SelectField
               value={profileId}
               disabled={pending}
               onValueChange={id => {
@@ -268,25 +262,18 @@ function ConversationPicker({
                 setListError('');
                 setAdoptError('');
               }}
-            >
-              <SelectTrigger
-                aria-label="Conversation account"
-                className="w-full"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">Default accounts</SelectItem>
-                {profiles.map(profile => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.label} · {profile.provider}
-                  </SelectItem>
-                ))}
-                {accountMissing && (
-                  <SelectItem value={profileId}>Account unavailable</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
+              aria-label="Conversation account"
+              options={[
+                { value: 'default', label: 'Default accounts' },
+                ...profiles.map(profile => ({
+                  value: profile.id,
+                  label: `${profile.label} · ${profile.provider}`,
+                })),
+                ...(accountMissing
+                  ? [{ value: profileId, label: 'Account unavailable' }]
+                  : []),
+              ]}
+            />
           )}
           <div className="flex flex-wrap items-center gap-2">
             <SearchField

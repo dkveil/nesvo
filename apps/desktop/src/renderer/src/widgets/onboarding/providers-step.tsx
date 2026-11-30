@@ -1,3 +1,4 @@
+import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw } from 'lucide-react';
 import {
   ProviderGlyph,
@@ -33,7 +34,7 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
           return (
             <li
               key={provider}
-              aria-label={provider}
+              aria-label={providerLabels[provider]}
               data-onboarding-provider={provider}
               className="space-y-2 px-3 py-2.5"
             >
@@ -43,7 +44,7 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
                   className="size-4 text-muted-foreground"
                 />
                 <p className="min-w-0 flex-1 truncate text-ui font-medium">
-                  {provider}
+                  {providerLabels[provider]}
                 </p>
                 <StatusMessage tone={summary.tone}>
                   {summary.label}

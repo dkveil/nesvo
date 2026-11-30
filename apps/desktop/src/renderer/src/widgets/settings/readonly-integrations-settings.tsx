@@ -21,13 +21,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { PanelBody } from '@/shared/ui/panel';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SettingsDrawer } from './settings-drawer';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -198,38 +192,33 @@ export function ReadonlyIntegrationsSettings({
                         ))}
                       </div>
                       <Field id="readonly-mcp-tool" label="Grant scope">
-                        <Select value={tool} onValueChange={setTool}>
-                          <SelectTrigger id="readonly-mcp-tool">
-                            <SelectValue placeholder="Choose a tool or reviewed set" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {observation.tools.map(entry => (
-                              <SelectItem key={entry.name} value={entry.name}>
-                                {entry.name}
-                              </SelectItem>
-                            ))}
-                            <SelectItem value="*">
-                              All reviewed tools
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <SelectField
+                          value={tool}
+                          onValueChange={setTool}
+                          id="readonly-mcp-tool"
+                          placeholder="Choose a tool or reviewed set"
+                          options={[
+                            ...observation.tools.map(entry => ({
+                              value: entry.name,
+                              label: entry.name,
+                            })),
+                            { value: '*', label: 'All reviewed tools' },
+                          ]}
+                        />
                       </Field>
                     </>
                   ) : (
                     <>
                       <Field id="readonly-mcp-session" label="Session">
-                        <Select value={sessionId} onValueChange={setSessionId}>
-                          <SelectTrigger id="readonly-mcp-session">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {candidates.map(session => (
-                              <SelectItem key={session.id} value={session.id}>
-                                {session.title}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SelectField
+                          value={sessionId}
+                          onValueChange={setSessionId}
+                          id="readonly-mcp-session"
+                          options={candidates.map(session => ({
+                            value: session.id,
+                            label: session.title,
+                          }))}
+                        />
                       </Field>
                       <Field
                         id="readonly-mcp-server"

@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Folder, RefreshCw } from 'lucide-react';
 import {
@@ -15,16 +16,9 @@ import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
-import { Input } from '@/shared/ui/input';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { managerImportSummary, managerLabels } from './summary';
@@ -157,7 +151,7 @@ export function ManagerImportPicker({
     <div className="space-y-4">
       {sources.length > 1 && (
         <Field id={sourceId} label="Source" layout="inline">
-          <Select
+          <SelectField
             value={active}
             disabled={busy}
             onValueChange={value => {
@@ -167,18 +161,14 @@ export function ManagerImportPicker({
               setPath('');
               setCustomRoot(false);
             }}
-          >
-            <SelectTrigger id={sourceId} className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {sources.map(value => (
-                <SelectItem key={value} value={value}>
-                  {managerLabels[value]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={sourceId}
+            className="w-44"
+            fullWidth={false}
+            options={sources.map(value => ({
+              value: value,
+              label: managerLabels[value],
+            }))}
+          />
         </Field>
       )}
       {!detected &&
@@ -195,7 +185,7 @@ export function ManagerImportPicker({
               label="Data directory on this computer"
               className="min-w-48 flex-1"
             >
-              <Input
+              <PathInput
                 id={rootId}
                 value={path}
                 maxLength={4096}

@@ -4,13 +4,7 @@ import { Button } from '@/shared/ui/button';
 import { Field, type FieldMessage } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { RULE_TOOLS, newRule, type AutomationRule } from './automation-form';
 
@@ -107,7 +101,7 @@ export function AutomationRulesField({
           return (
             <div key={rule.key} className="space-y-1">
               <div className="flex items-center gap-1.5">
-                <Select
+                <SelectField
                   value={rule.deny ? 'deny' : 'allow'}
                   disabled={disabled}
                   onValueChange={value =>
@@ -115,48 +109,33 @@ export function AutomationRulesField({
                       deny: value === 'deny' ? true : undefined,
                     })
                   }
-                >
-                  <SelectTrigger
-                    size="md"
-                    className="w-24 shrink-0"
-                    aria-label={`Rule ${index + 1} decision`}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="allow">Allow</SelectItem>
-                    <SelectItem value="deny">Deny</SelectItem>
-                  </SelectContent>
-                </Select>
+                  size="md"
+                  aria-label={`Rule ${index + 1} decision`}
+                  className="w-24 shrink-0"
+                  fullWidth={false}
+                  options={[
+                    { value: 'allow', label: 'Allow' },
+                    { value: 'deny', label: 'Deny' },
+                  ]}
+                />
                 {mcp ? (
                   <span className="w-28 shrink-0 truncate text-xs text-muted-foreground">
                     MCP
                   </span>
                 ) : (
-                  <Select
+                  <SelectField
                     value={rule.tool}
                     disabled={disabled}
                     onValueChange={tool => update(rule.key, { tool })}
-                  >
-                    <SelectTrigger
-                      size="md"
-                      className="w-28 shrink-0"
-                      aria-label={`Rule ${index + 1} tool`}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent
-                      position="popper"
-                      side="bottom"
-                      align="start"
-                    >
-                      {RULE_TOOLS.map(tool => (
-                        <SelectItem key={tool} value={tool}>
-                          {tool}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    size="md"
+                    aria-label={`Rule ${index + 1} tool`}
+                    className="w-28 shrink-0"
+                    fullWidth={false}
+                    options={RULE_TOOLS.map(tool => ({
+                      value: tool,
+                      label: tool,
+                    }))}
+                  />
                 )}
                 <Input
                   size="md"

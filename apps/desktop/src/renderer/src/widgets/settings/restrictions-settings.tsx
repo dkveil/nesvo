@@ -10,13 +10,7 @@ import {
 import { errorDetail } from '@/entities/session';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Disclosure } from '@/shared/ui/disclosure';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import {
   SettingsRow,
   SettingsRows,
@@ -190,21 +184,20 @@ export function RestrictionsSettings({
             }
           >
             {key === 'notification-content' ? (
-              <Select
+              <SelectField
                 value={typeof value === 'string' ? value : undefined}
                 disabled={disabled}
                 onValueChange={next =>
                   void change(key, next === 'generic' ? 'generic' : 'full')
                 }
-              >
-                <SelectTrigger aria-label={title} size="sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="full">Full</SelectItem>
-                  <SelectItem value="generic">Generic</SelectItem>
-                </SelectContent>
-              </Select>
+                aria-label={title}
+                size="sm"
+                fullWidth={false}
+                options={[
+                  { value: 'full', label: 'Full' },
+                  { value: 'generic', label: 'Generic' },
+                ]}
+              />
             ) : (
               <Switch
                 aria-label={title}

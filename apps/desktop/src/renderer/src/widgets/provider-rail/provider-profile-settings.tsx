@@ -1,3 +1,4 @@
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { FolderPicker } from '@/shared/ui/folder-picker';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PathInput } from '@/shared/ui/path-input';
@@ -8,19 +9,13 @@ import type {
   Provider,
   ProviderProfile,
 } from '@nesvo/contracts';
-import { errorDetail, providers } from '@/entities/session';
+import { errorDetail } from '@/entities/session';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { useProviderUsage } from '@/pages/workspace/use-provider-usage';
@@ -164,48 +159,28 @@ export function ProviderProfileSettings({
             }}
           >
             <Field id="provider-account-selection" label="Account">
-              <Select
+              <SelectField
                 value={selected?.id ?? NEW}
                 onValueChange={choose}
                 disabled={busy}
-              >
-                <SelectTrigger
-                  id="provider-account-selection"
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NEW}>Add an account</SelectItem>
-                  {profiles.map(profile => (
-                    <SelectItem key={profile.id} value={profile.id}>
-                      {profile.label} · {profile.provider}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                id="provider-account-selection"
+                options={[
+                  { value: NEW, label: 'Add an account' },
+                  ...profiles.map(profile => ({
+                    value: profile.id,
+                    label: `${profile.label} · ${profile.provider}`,
+                  })),
+                ]}
+              />
             </Field>
             {!selected && (
               <Field id="provider-account-provider" label="Provider">
-                <Select
+                <ProviderSelect
                   value={provider}
-                  onValueChange={value => setProvider(value as Provider)}
+                  onChange={value => setProvider(value)}
                   disabled={busy}
-                >
-                  <SelectTrigger
-                    id="provider-account-provider"
-                    className="w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {providers.map(item => (
-                      <SelectItem key={item} value={item}>
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  id="provider-account-provider"
+                />
               </Field>
             )}
             <Field id="provider-account-label" label="Label">

@@ -90,9 +90,8 @@ export function NotificationsSettings() {
   return (
     <SettingsSection title="Desktop notifications">
       <SettingsRow
-        title={
-          <label htmlFor="settings-notifications">Show notifications</label>
-        }
+        title="Show notifications"
+        htmlFor="settings-notifications"
         description="Approvals that need you and runs that finish or need attention while Nesvo is in the background."
       >
         <Switch
@@ -120,11 +119,8 @@ export function NotificationsSettings() {
         </Button>
       </SettingsRow>
       <SettingsRow
-        title={
-          <label htmlFor="settings-background">
-            Keep running in the background
-          </label>
-        }
+        title="Keep running in the background"
+        htmlFor="settings-background"
         description={
           backgroundError ? (
             <StatusMessage tone="error">{backgroundError}</StatusMessage>

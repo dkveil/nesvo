@@ -13,13 +13,7 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 export function DataPrivacySettings({
@@ -135,21 +129,17 @@ export function DataPrivacySettings({
           title="Delete topic history"
           description="Remove archived conversations in one group. Active sessions, pending decisions and the group itself are kept."
         >
-          <Select
+          <SelectField
             value={topicId}
             onValueChange={value => setTopicId(value ?? '')}
-          >
-            <SelectTrigger aria-label="Topic history to delete">
-              <SelectValue placeholder="Choose group" />
-            </SelectTrigger>
-            <SelectContent>
-              {groups.map(group => (
-                <SelectItem key={group.id} value={group.id}>
-                  {groupPath(group, groups)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-label="Topic history to delete"
+            placeholder="Choose group"
+            fullWidth={false}
+            options={groups.map(group => ({
+              value: group.id,
+              label: groupPath(group, groups),
+            }))}
+          />
           <Button
             variant="outline"
             disabled={!localConnected || !topic || pending}

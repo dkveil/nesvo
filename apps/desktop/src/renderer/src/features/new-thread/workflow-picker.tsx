@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useRef, useState } from 'react';
 import { RefreshCw, Workflow } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -10,21 +11,13 @@ import {
   type ProviderStates,
 } from '@/entities/session';
 import { Disclosure } from '@/shared/ui/disclosure';
-import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Listbox } from '@/shared/ui/listbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
@@ -306,10 +299,10 @@ export function WorkflowPicker({
                 <Label htmlFor="workflow-spec-path" className="text-2xs">
                   Spec path
                 </Label>
-                <Input
+                <PathInput
                   id="workflow-spec-path"
                   placeholder="Path to a Markdown spec in this project"
-                  value={value.specPath}
+                  value={value.specPath ?? ''}
                   maxLength={4096}
                   onChange={event =>
                     choose({ specPath: event.target.value, specTitle: null })
@@ -354,7 +347,7 @@ export function WorkflowPicker({
                     icon: <ProviderGlyph provider={provider} />,
                   }))}
                 />
-                <Select
+                <SelectField
                   value={
                     selectedGateModel?.resolvedId
                       ? gate.model
@@ -367,27 +360,21 @@ export function WorkflowPicker({
                       gateEdited: true,
                     })
                   }
-                >
-                  <SelectTrigger
-                    aria-label="Gate model"
-                    className="min-w-0 flex-1"
-                  >
-                    <SelectValue>
-                      {selectedGateModel?.resolvedId &&
-                      selectedGateModel.id !== gate.model
-                        ? selectedGateModel.label
-                        : undefined}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {models.map(model => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.label}
-                        {model.resolvedId && <Badge size="xs">Default</Badge>}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  aria-label="Gate model"
+                  className="min-w-0 flex-1"
+                  valueLabel={
+                    selectedGateModel?.resolvedId &&
+                    selectedGateModel.id !== gate.model
+                      ? selectedGateModel.label
+                      : undefined
+                  }
+                  fullWidth={false}
+                  options={models.map(model => ({
+                    value: model.id,
+                    label: model.label,
+                    description: model.resolvedId ? 'Default' : undefined,
+                  }))}
+                />
               </div>
               <p className="text-2xs text-muted-foreground">
                 Agent gates run read-only in a fresh session

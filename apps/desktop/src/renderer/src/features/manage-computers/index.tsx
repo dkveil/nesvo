@@ -543,15 +543,19 @@ export function ManageComputers({
                   : 'Enter the host entry and runtime paths on a Linux server with Node installed.'}
               </p>
               {activeReview && revoked && (
-                <label className="flex items-center gap-2 text-ui">
+                <Field
+                  layout="switch"
+                  id="computer-grant-reviewed"
+                  label="I reviewed the proposal after the device grant changed."
+                >
                   <Checkbox
+                    id="computer-grant-reviewed"
                     checked={reviewedAgain}
                     onCheckedChange={checked =>
                       setReviewedAgain(checked === true)
                     }
                   />
-                  I reviewed the proposal after the device grant changed.
-                </label>
+                </Field>
               )}
               {error && (
                 <StatusMessage variant="notice" tone="error">

@@ -1,8 +1,8 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { directoryLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
@@ -44,7 +44,7 @@ function LocationForm({
         <Label htmlFor="thread-directory" className="text-xs">
           Working directory
         </Label>
-        <Input
+        <PathInput
           size="md"
           id="thread-directory"
           aria-label="Working directory"

@@ -1,3 +1,7 @@
+import type { Provider } from '@nesvo/contracts';
+import { ComputerSelect } from '@/entities/computer/computer-select';
+import { ProviderSelect } from '@/entities/session/provider-select';
+import { PathInput } from '@/shared/ui/path-input';
 import { useState } from 'react';
 import { GitBranch, Link2, List, Rows3 } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
@@ -7,13 +11,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SearchField } from '@/shared/ui/search-field';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import {
@@ -267,6 +265,8 @@ function Selections() {
 }
 
 export function InputsSection() {
+  const [computer, setComputer] = useState('local');
+  const [provider, setProvider] = useState<Provider>('Codex');
   return (
     <CatalogSection
       id="inputs"
@@ -343,41 +343,45 @@ export function InputsSection() {
       <Specimen title="SearchField" source="shared/ui/search-field.tsx">
         <SearchFields />
       </Specimen>
-      <Specimen title="Select" source="shared/ui/select.tsx">
+      <Specimen title="SelectField" source="shared/ui/select-field.tsx">
         <SpecimenRow label="sm · md · ghost">
-          {(['sm', 'md'] as const).map(size => (
-            <Select key={size} defaultValue="main">
-              <SelectTrigger size={size} aria-label={`Branch ${size}`}>
-                <GitBranch />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="main">main</SelectItem>
-                <SelectItem value="feature">sample/feature</SelectItem>
-                <SelectItem value="fix" disabled>
-                  sample/fix (locked)
-                </SelectItem>
-              </SelectContent>
-            </Select>
+          {SIZES.map(size => (
+            <SelectField
+              key={size}
+              defaultValue="main"
+              size={size}
+              aria-label={`Branch ${size}`}
+              fullWidth={false}
+              options={[
+                {
+                  value: 'main',
+                  label: 'main',
+                  icon: <GitBranch />,
+                  description: 'Repository default',
+                },
+                { value: 'feature', label: 'sample/feature' },
+                { value: 'fix', label: 'sample/fix (locked)', disabled: true },
+              ]}
+            />
           ))}
-          <Select defaultValue="week">
-            <SelectTrigger variant="ghost" aria-label="Period">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Today</SelectItem>
-              <SelectItem value="week">This week</SelectItem>
-              <SelectItem value="month">This month</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select>
-            <SelectTrigger aria-label="Disabled select" disabled>
-              <SelectValue placeholder="Disabled" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-            </SelectContent>
-          </Select>
+          <SelectField
+            defaultValue="week"
+            variant="ghost"
+            aria-label="Period"
+            fullWidth={false}
+            options={[
+              { value: 'day', label: 'Today' },
+              { value: 'week', label: 'This week' },
+              { value: 'month', label: 'This month' },
+            ]}
+          />
+          <SelectField
+            aria-label="Disabled select"
+            disabled
+            placeholder="Disabled"
+            fullWidth={false}
+            options={[{ value: 'none', label: 'None' }]}
+          />
         </SpecimenRow>
       </Specimen>
       <Selections />
@@ -438,31 +442,42 @@ export function InputsSection() {
             />
           </Field>
         </div>
-        <SpecimenRow label="select in a form · bottom aligned">
+      </Specimen>
+      <Specimen
+        title="ComputerSelect and ProviderSelect"
+        source="entities/computer, entities/session"
+      >
+        <SpecimenRow label="form controls">
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={event => event.preventDefault()}
           >
-            <Field id="catalog-field-computer" label="Computer">
-              <Select defaultValue="local">
-                <SelectTrigger
-                  id="catalog-field-computer"
-                  size="md"
-                  className="w-44"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="local">Local</SelectItem>
-                  <SelectItem value="vps">Sample VPS · Offline</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
+            <ComputerSelect
+              id="catalog-field-computer"
+              label="Computer"
+              size="md"
+              className="w-44"
+              value={computer}
+              onChange={setComputer}
+              computers={[
+                { id: 'local', name: 'Local', status: 'connected' },
+                { id: 'vps', name: 'Sample VPS', status: 'disconnected' },
+              ]}
+            />
+            <ProviderSelect
+              id="catalog-field-provider"
+              label="Provider"
+              size="md"
+              className="w-36"
+              value={provider}
+              onChange={setProvider}
+            />
             <Field id="catalog-field-folder" label="Project folder">
-              <Input
+              <PathInput
                 id="catalog-field-folder"
                 size="md"
-                defaultValue="~/projects/sample"
+                value="~/projects/sample"
+                readOnly
               />
             </Field>
             <Button type="submit" variant="outline" size="md">

@@ -1,12 +1,6 @@
 import type { ConfigurationGrantArea } from '@nesvo/contracts';
 import { SectionLabel } from '@/shared/ui/section-label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import {
   accessLabels,
   decisionLabels,
@@ -38,27 +32,21 @@ function AccessPicker({
   return (
     <div className="flex h-8 items-center justify-between gap-3">
       <span className="truncate text-ui">{grantAreaLabels[area]}</span>
-      <Select
+      <SelectField
         value={level}
         onValueChange={value =>
           onChange(withLevel(grants, area, value as AccessLevel))
         }
-      >
-        <SelectTrigger
-          variant="ghost"
-          aria-label={`Access to ${grantAreaLabels[area]}`}
-          className="shrink-0"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent align="end">
-          {Object.entries(labels).map(([value, label]) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        variant="ghost"
+        aria-label={`Access to ${grantAreaLabels[area]}`}
+        align="end"
+        className="shrink-0"
+        fullWidth={false}
+        options={Object.entries(labels).map(([value, label]) => ({
+          value: value,
+          label: label,
+        }))}
+      />
     </div>
   );
 }

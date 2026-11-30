@@ -23,13 +23,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
@@ -196,26 +190,17 @@ export function ProfileForm({
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field id="reviewer-profile-severity" label="Minimum severity">
-          <Select
+          <SelectField
             value={severity}
             onValueChange={value => setSeverity(value as ReviewSeverity)}
             disabled={pending}
-          >
-            <SelectTrigger
-              id="reviewer-profile-severity"
-              size="md"
-              className="w-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {REVIEW_SEVERITY_ORDER.map(option => (
-                <SelectItem key={option} value={option}>
-                  {severityLabels[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id="reviewer-profile-severity"
+            size="md"
+            options={REVIEW_SEVERITY_ORDER.map(option => ({
+              value: option,
+              label: severityLabels[option],
+            }))}
+          />
         </Field>
         <Field
           id="reviewer-profile-limit"
@@ -243,26 +228,17 @@ export function ProfileForm({
           />
         </Field>
         <Field id="reviewer-profile-tone" label="Tone">
-          <Select
+          <SelectField
             value={tone}
             onValueChange={value => setTone(value as ReviewTone)}
             disabled={pending}
-          >
-            <SelectTrigger
-              id="reviewer-profile-tone"
-              size="md"
-              className="w-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {reviewToneSchema.options.map(option => (
-                <SelectItem key={option} value={option}>
-                  {toneLabels[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id="reviewer-profile-tone"
+            size="md"
+            options={reviewToneSchema.options.map(option => ({
+              value: option,
+              label: toneLabels[option],
+            }))}
+          />
         </Field>
       </div>
       <Field

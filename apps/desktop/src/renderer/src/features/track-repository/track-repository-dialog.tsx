@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   parseGitHubRepository,
@@ -171,7 +172,7 @@ export function TrackRepositoryDialog({
               label="Local checkout"
               hint={`Optional. A clone of this repository on ${computerName}, offered for reviews and automations.`}
             >
-              <Input
+              <PathInput
                 id="track-repository-directory"
                 size="md"
                 value={directory}

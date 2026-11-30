@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { cn } from '@/shared/lib/cn';
 import { HostPicker } from '@/features/new-thread/host-picker';
 import { LocationPicker } from '@/features/new-thread/location-picker';
@@ -190,7 +191,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
             label="Task spec path"
             hint="Path to a task spec in the selected folder."
           >
-            <Input
+            <PathInput
               id="automation-browser-spec"
               size="md"
               value={values.workflow?.specPath ?? ''}

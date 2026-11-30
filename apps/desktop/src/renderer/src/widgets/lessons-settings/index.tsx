@@ -26,13 +26,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import type { ProviderStates } from '@/entities/session';
 import { ModelPicker } from '@/features/new-thread/model-picker';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -128,9 +122,8 @@ export function LessonsSettings({
       )}
       <SettingsSection title="Learning schedule">
         <SettingsRow
-          title={
-            <label htmlFor="lessons-daily">Propose lessons every day</label>
-          }
+          title="Propose lessons every day"
+          htmlFor="lessons-daily"
           description="Review proposals from one read-only turn per day."
         >
           <Switch
@@ -165,7 +158,8 @@ export function LessonsSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="lessons-norm">Turn cost norm</label>}
+          title="Turn cost norm"
+          htmlFor="lessons-norm"
           description="A turn that reports a higher cost in USD becomes an incident. Leave empty to skip costs."
         >
           <Input
@@ -219,24 +213,21 @@ export function LessonsSettings({
       <SettingsSection
         title="Lessons"
         action={
-          <Select
+          <SelectField
             value={filter}
             onValueChange={value => {
               const next = scopeFilters.find(option => option === value);
               if (next) setFilter(next);
             }}
-          >
-            <SelectTrigger aria-label="Scope" variant="ghost" className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {scopeFilters.map(option => (
-                <SelectItem key={option} value={option}>
-                  {scopeFilterLabels[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-label="Scope"
+            variant="ghost"
+            className="w-40"
+            fullWidth={false}
+            options={scopeFilters.map(option => ({
+              value: option,
+              label: scopeFilterLabels[option],
+            }))}
+          />
         }
       >
         {visible.length === 0 && (

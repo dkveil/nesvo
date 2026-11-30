@@ -972,6 +972,7 @@ export function NewThread({
                     value={setup.profileId}
                     disabled={pending || !connected}
                     className="max-w-40"
+                    fullWidth={false}
                     onChange={profileId => {
                       setSkill(null);
                       setError('');

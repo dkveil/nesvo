@@ -21,13 +21,7 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import type { ProviderStates } from '@/entities/session';
 import { ModelPicker } from '@/features/new-thread/model-picker';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -335,7 +329,7 @@ export function InboxRulesSettings({
               Edit profile setting
             </Button>
           ) : (
-            <Select
+            <SelectField
               value={catalog?.defaultRoute ?? 'inbox'}
               disabled={!catalog || busy}
               onValueChange={value =>
@@ -347,21 +341,13 @@ export function InboxRulesSettings({
                   return api.listInboxRules({ directory }, hostId);
                 })
               }
-            >
-              <SelectTrigger
-                aria-label="Default decision route"
-                className="w-48"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(routeLabels) as DecisionRoute[]).map(route => (
-                  <SelectItem key={route} value={route}>
-                    {routeLabels[route]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-label="Default decision route"
+              className="w-48"
+              fullWidth={false}
+              options={(Object.keys(routeLabels) as DecisionRoute[]).map(
+                route => ({ value: route, label: routeLabels[route] }),
+              )}
+            />
           )}
         </SettingsRow>
       </SettingsSection>
@@ -382,9 +368,7 @@ export function InboxRulesSettings({
         }
       >
         {hostId === 'local' ? (
-          <SettingsRow
-            title={<label htmlFor="inbox-rules-folder">Project folder</label>}
-          >
+          <SettingsRow title="Project folder" htmlFor="inbox-rules-folder">
             <FolderPicker
               id="inbox-rules-folder"
               value={folder || null}
@@ -395,9 +379,7 @@ export function InboxRulesSettings({
             />
           </SettingsRow>
         ) : (
-          <SettingsRow
-            title={<label htmlFor="inbox-rules-folder">Project folder</label>}
-          >
+          <SettingsRow title="Project folder" htmlFor="inbox-rules-folder">
             <PathInput
               id="inbox-rules-folder"
               value={remoteFolder}

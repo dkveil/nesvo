@@ -1,3 +1,4 @@
+import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw, TerminalSquare } from 'lucide-react';
 import {
   ProviderGlyph,
@@ -55,7 +56,7 @@ export function ProviderSetup({
           return (
             <li
               key={provider}
-              aria-label={provider}
+              aria-label={providerLabels[provider]}
               data-provider-setup-item={provider}
               className="min-w-0 space-y-2.5 rounded-surface border bg-card p-3"
             >
@@ -65,7 +66,7 @@ export function ProviderSetup({
                   className="size-4 text-muted-foreground"
                 />
                 <p className="min-w-0 flex-1 truncate text-ui font-medium">
-                  {provider}
+                  {providerLabels[provider]}
                 </p>
               </div>
               <StatusMessage tone={summary.tone}>{summary.label}</StatusMessage>

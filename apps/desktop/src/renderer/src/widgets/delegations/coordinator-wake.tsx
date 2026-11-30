@@ -20,7 +20,8 @@ export function CoordinatorWakeSetting({
   const { state, pending, save, error } = control;
   return (
     <SettingsRow
-      title={<label htmlFor={id}>{label}</label>}
+      title={label}
+      htmlFor={id}
       description={
         error ? (
           <StatusMessage tone="error">{error}</StatusMessage>

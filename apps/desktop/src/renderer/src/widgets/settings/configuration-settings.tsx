@@ -38,13 +38,7 @@ import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { ListRow } from '@/shared/ui/list-row';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import {
@@ -76,18 +70,16 @@ function Options({
   options: { value: string; label: string }[];
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map(option => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SelectField
+      value={value}
+      onValueChange={onChange}
+      aria-label={label}
+      fullWidth={false}
+      options={options.map(option => ({
+        value: option.value,
+        label: option.label,
+      }))}
+    />
   );
 }
 
@@ -523,26 +515,34 @@ export function ConfigurationDevicesSettings({
                   {grantStatement(grants)}
                 </p>
                 {needsConfirmation && (
-                  <label className="flex items-center gap-2 text-ui">
+                  <Field
+                    layout="switch"
+                    id="configuration-grant-confirmed"
+                    label="I allow this"
+                  >
                     <Checkbox
+                      id="configuration-grant-confirmed"
                       checked={confirmed}
                       onCheckedChange={checked =>
                         setConfirmed(checked === true)
                       }
                     />
-                    I allow this
-                  </label>
+                  </Field>
                 )}
                 {activeReview && revoked && (
-                  <label className="flex items-center gap-2 text-ui">
+                  <Field
+                    layout="switch"
+                    id="configuration-grant-reviewed"
+                    label="I reviewed the proposal after the device grant changed."
+                  >
                     <Checkbox
+                      id="configuration-grant-reviewed"
                       checked={reviewedAgain}
                       onCheckedChange={checked =>
                         setReviewedAgain(checked === true)
                       }
                     />
-                    I reviewed the proposal after the device grant changed.
-                  </label>
+                  </Field>
                 )}
                 {error && <StatusMessage tone="error">{error}</StatusMessage>}
               </form>

@@ -1,8 +1,9 @@
-import type {
-  ClaudeStatus,
-  CodexStatus,
-  DesktopSession as Session,
-  SessionMode,
+import {
+  providerSchema,
+  type ClaudeStatus,
+  type CodexStatus,
+  type DesktopSession as Session,
+  type SessionMode,
 } from '@nesvo/contracts';
 
 export type { DesktopSession as Session } from '@nesvo/contracts';
@@ -76,7 +77,7 @@ export type ProviderState = {
 };
 export type ProviderStates = Record<Provider, ProviderState>;
 
-export const providers: Provider[] = ['Claude Code', 'Codex'];
+export const providers: Provider[] = [...providerSchema.options];
 export const providerCommands: Record<
   Provider,
   { install: string; signIn: string }

@@ -1,10 +1,11 @@
+import { providerLabels } from '@/entities/session/provider-labels';
+import { providers } from '@/entities/session';
 import { useEffect, useState } from 'react';
 import {
   sessionControlLimits,
   type Computer,
   type CoordinatorPolicy,
   type DesktopApi,
-  type Provider,
   type SessionMode,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
@@ -39,7 +40,6 @@ type SessionControlSettingsProps = {
   >;
 };
 
-const PROVIDERS: Provider[] = ['Claude Code', 'Codex'];
 const CHILD_MODES: { mode: SessionMode; label: string }[] = [
   { mode: 'read-only', label: 'Plan / Read-only' },
   { mode: 'accept-edits', label: 'Accept edits' },
@@ -136,11 +136,8 @@ export function SessionControlSettings({
         description={`Set how sessions on ${computer?.name ?? 'this computer'} coordinate their children.`}
       >
         <SettingsRow
-          title={
-            <label htmlFor="session-control-enabled">
-              Let sessions coordinate sessions
-            </label>
-          }
+          title="Let sessions coordinate sessions"
+          htmlFor="session-control-enabled"
           description="New Codex sessions get the tools when they start. Claude Code sessions get them on every turn."
         >
           <Switch
@@ -160,11 +157,8 @@ export function SessionControlSettings({
         {workersAvailable && (
           <>
             <SettingsRow
-              title={
-                <label htmlFor="coordinator-group-size">
-                  Maximum group size
-                </label>
-              }
+              title="Maximum group size"
+              htmlFor="coordinator-group-size"
               description="Includes the coordinator, its active workers and the workflows it started."
             >
               <Input
@@ -192,11 +186,8 @@ export function SessionControlSettings({
               />
             </SettingsRow>
             <SettingsRow
-              title={
-                <label htmlFor="coordinator-nested">
-                  One level of subdelegation
-                </label>
-              }
+              title="One level of subdelegation"
+              htmlFor="coordinator-nested"
               description="Allow a direct child to coordinate workers within the same group limit."
             >
               <Switch
@@ -215,13 +206,18 @@ export function SessionControlSettings({
           description="Child sessions can use these providers."
         >
           <div className="w-52">
-            {PROVIDERS.map(provider => {
+            {providers.map(provider => {
               const id =
                 provider === 'Claude Code'
                   ? 'coordinator-claude'
                   : 'coordinator-codex';
               return (
-                <Field key={provider} id={id} layout="switch" label={provider}>
+                <Field
+                  key={provider}
+                  id={id}
+                  layout="switch"
+                  label={providerLabels[provider]}
+                >
                   <Switch
                     id={id}
                     checked={policy.providers.includes(provider)}
@@ -239,7 +235,8 @@ export function SessionControlSettings({
           </div>
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="session-control-models">Models</label>}
+          title="Models"
+          htmlFor="session-control-models"
           description="Comma-separated model IDs. Leave empty to allow every model."
         >
           <Input
@@ -289,9 +286,8 @@ export function SessionControlSettings({
           </DropdownMenu>
         </SettingsRow>
         <SettingsRow
-          title={
-            <label htmlFor="session-control-worktrees">Create worktrees</label>
-          }
+          title="Create worktrees"
+          htmlFor="session-control-worktrees"
           description="Let a coordinating session start children in new Git worktrees."
         >
           <Switch
@@ -302,9 +298,8 @@ export function SessionControlSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={
-            <label htmlFor="session-control-browser">Browser access</label>
-          }
+          title="Browser access"
+          htmlFor="session-control-browser"
           description="Let a coordinating session start children that can open pages in your browser."
         >
           <Switch
@@ -315,7 +310,8 @@ export function SessionControlSettings({
           />
         </SettingsRow>
         <SettingsRow
-          title={<label htmlFor="session-control-plans">Decide plans</label>}
+          title="Decide plans"
+          htmlFor="session-control-plans"
           description="Let a coordinating session accept, correct or decline the plans of its plan-first children."
         >
           <Switch

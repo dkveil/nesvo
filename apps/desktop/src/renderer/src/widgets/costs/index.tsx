@@ -27,13 +27,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Meter } from '@/shared/ui/progress';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { ComputerSelect } from '@/entities/computer/computer-select';
 import { BudgetDialog } from './budget-dialog';
 import { CostAmount } from './cost-amount';
 import { formatSpend } from './format-spend';
@@ -191,23 +185,12 @@ export function CostsView({
             options={periods}
             onChange={setRange}
           />
-          {computers.length > 1 && (
-            <Select value={hostId} onValueChange={setSelected}>
-              <SelectTrigger aria-label="Computer">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {computers.map(item => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                    {item.status === 'disconnected' || item.status === 'error'
-                      ? ' · Offline'
-                      : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+          <ComputerSelect
+            computers={computers}
+            value={hostId}
+            onChange={setSelected}
+            hideSingle
+          />
         </div>
         {!computer ||
         computer.status === 'connecting' ||

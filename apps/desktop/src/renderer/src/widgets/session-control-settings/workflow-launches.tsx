@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
@@ -155,7 +156,7 @@ export function WorkflowLaunchSettings({
                 label="Folder"
                 hint="An absolute path. A trailing /* covers the folders below it."
               >
-                <Input
+                <PathInput
                   id="launch-folder"
                   value={folder}
                   placeholder="/work/project or *"

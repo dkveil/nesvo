@@ -16,13 +16,7 @@ import { Field } from '@/shared/ui/field';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import { Input } from '@/shared/ui/input';
 import { DecisionRow } from '@/entities/review/decision-row';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -327,21 +321,18 @@ function GateRuleEditor({
       </Field>
       <div className="flex flex-wrap gap-3">
         <Field label="Kind" id={`${id}-kind`}>
-          <Select
+          <SelectField
             value={edit.kind}
             onValueChange={kind => {
               if (kind === 'instruction' || kind === 'check')
                 setEdit({ ...edit, kind });
             }}
-          >
-            <SelectTrigger id={`${id}-kind`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="instruction">Instruction</SelectItem>
-              <SelectItem value="check">Check suggestion</SelectItem>
-            </SelectContent>
-          </Select>
+            id={`${id}-kind`}
+            options={[
+              { value: 'instruction', label: 'Instruction' },
+              { value: 'check', label: 'Check suggestion' },
+            ]}
+          />
         </Field>
         <SavedInField
           id={`${id}-scope`}

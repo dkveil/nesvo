@@ -20,13 +20,7 @@ import {
   DialogTrigger,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -145,18 +139,15 @@ export function ClaudePlanHookDialog({
         ) : (
           <>
             <Field id="plan-hook-session" label="Claude Code session">
-              <Select value={sessionId} onValueChange={setSessionId}>
-                <SelectTrigger id="plan-hook-session">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {sessions.map(session => (
-                    <SelectItem key={session.id} value={session.id}>
-                      {session.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SelectField
+                value={sessionId}
+                onValueChange={setSessionId}
+                id="plan-hook-session"
+                options={sessions.map(session => ({
+                  value: session.id,
+                  label: session.title,
+                }))}
+              />
             </Field>
             <Field
               id="plan-hook-definition"

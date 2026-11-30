@@ -1,3 +1,4 @@
+import { Field } from '@/shared/ui/field';
 import { useEffect, useRef, useState } from 'react';
 import type {
   DesktopApi,
@@ -121,13 +122,17 @@ export function MobileAccess({ api, review }: Props) {
             ? 'Review the proposal to enable Phone access.'
             : 'Review the proposal to create a one-time pairing link.'}
           {revoked && (
-            <label className="flex items-center gap-2 text-ui">
+            <Field
+              layout="switch"
+              id="mobile-grant-reviewed"
+              label="I reviewed the proposal after the device grant changed."
+            >
               <Checkbox
+                id="mobile-grant-reviewed"
                 checked={reviewedAgain}
                 onCheckedChange={checked => setReviewedAgain(checked === true)}
               />
-              I reviewed the proposal after the device grant changed.
-            </label>
+            </Field>
           )}
         </StatusMessage>
       )}

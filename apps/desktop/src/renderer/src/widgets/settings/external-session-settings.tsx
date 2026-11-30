@@ -22,13 +22,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { PanelBody } from '@/shared/ui/panel';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SettingsDrawer } from './settings-drawer';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -152,18 +146,15 @@ export function ExternalSessionSettings({
                     </DialogDescription>
                   </DialogHeader>
                   <Field id="ingress-device" label="Device">
-                    <Select value={deviceId} onValueChange={setDeviceId}>
-                      <SelectTrigger id="ingress-device">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {devices.map(device => (
-                          <SelectItem key={device.id} value={device.id}>
-                            {device.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SelectField
+                      value={deviceId}
+                      onValueChange={setDeviceId}
+                      id="ingress-device"
+                      options={devices.map(device => ({
+                        value: device.id,
+                        label: device.name,
+                      }))}
+                    />
                   </Field>
                   <Field id="ingress-source" label="Source label">
                     <Input
@@ -175,56 +166,46 @@ export function ExternalSessionSettings({
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field id="ingress-kind" label="Permission">
-                      <Select
+                      <SelectField
                         value={kind}
                         onValueChange={value =>
                           setKind(value as keyof typeof kinds)
                         }
-                      >
-                        <SelectTrigger id="ingress-kind">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="both">Send and notify</SelectItem>
-                          <SelectItem value="send">Send</SelectItem>
-                          <SelectItem value="notify">Notify</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        id="ingress-kind"
+                        options={[
+                          { value: 'both', label: 'Send and notify' },
+                          { value: 'send', label: 'Send' },
+                          { value: 'notify', label: 'Notify' },
+                        ]}
+                      />
                     </Field>
                     <Field id="ingress-route" label="Route">
-                      <Select
+                      <SelectField
                         value={destination}
                         onValueChange={value =>
                           setDestination(value as keyof typeof routes)
                         }
-                      >
-                        <SelectTrigger id="ingress-route">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(routes).map(([key, label]) => (
-                            <SelectItem key={key} value={key}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        id="ingress-route"
+                        options={Object.entries(routes).map(([key, label]) => ({
+                          value: key,
+                          label: label,
+                        }))}
+                      />
                     </Field>
                   </div>
                   <Field id="ingress-session" label="Target restriction">
-                    <Select value={sessionId} onValueChange={setSessionId}>
-                      <SelectTrigger id="ingress-session">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="any">Any active session</SelectItem>
-                        {sessions.slice(0, 80).map(session => (
-                          <SelectItem key={session.id} value={session.id}>
-                            {session.title}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SelectField
+                      value={sessionId}
+                      onValueChange={setSessionId}
+                      id="ingress-session"
+                      options={[
+                        { value: 'any', label: 'Any active session' },
+                        ...sessions.slice(0, 80).map(session => ({
+                          value: session.id,
+                          label: session.title,
+                        })),
+                      ]}
+                    />
                   </Field>
                   {error && <StatusMessage tone="error">{error}</StatusMessage>}
                   <DialogFooter>

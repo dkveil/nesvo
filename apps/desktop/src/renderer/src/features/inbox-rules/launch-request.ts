@@ -1,5 +1,10 @@
-import type { Provider, SessionMode } from '@nesvo/contracts';
-import { directoryLabel, modeLabel, modeLabels } from '@/entities/session';
+import type { SessionMode } from '@nesvo/contracts';
+import {
+  directoryLabel,
+  modeLabel,
+  modeLabels,
+  providers,
+} from '@/entities/session';
 import type { HostedInboxItem } from './use-inbox-items';
 
 export type LaunchRequest = {
@@ -15,7 +20,6 @@ export type LaunchRequest = {
 
 const SUBJECT = /^Start (?:child )?workflow (.+?)(?:: (.+))?$/su;
 const FOLDER_PREFIX = 'Folder · ';
-const PROVIDERS: Provider[] = ['Claude Code', 'Codex'];
 
 export const launchRequest = (
   item: Pick<HostedInboxItem, 'binding' | 'subject' | 'presentation'>,
@@ -27,7 +31,7 @@ export const launchRequest = (
   const [provider = '', model = '', mode = '', isolation] = access.split(' · ');
   if (!subject || !location.startsWith(FOLDER_PREFIX)) return null;
   const folder = location.slice(FOLDER_PREFIX.length);
-  const known = PROVIDERS.find(name => name === provider);
+  const known = providers.find(name => name === provider);
   return {
     workflow: subject[1]!,
     title: subject[2] ?? subject[1]!,

@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { Field } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { writableMode, type AutomationValues } from './automation-form';
 import type { AutomationEditorState } from './use-automation-editor';
 
@@ -64,7 +58,10 @@ export function RitualTemplates({ editor }: { editor: AutomationEditorState }) {
       label="Starter template"
       hint="Templates start paused."
     >
-      <Select
+      <SelectField
+        id="ritual-template"
+        size="md"
+        placeholder="Choose a template"
         value={selected}
         disabled={editor.pending}
         onValueChange={name => {
@@ -85,41 +82,26 @@ export function RitualTemplates({ editor }: { editor: AutomationEditorState }) {
             active: false,
           });
         }}
-      >
-        <SelectTrigger id="ritual-template" size="md" className="w-full">
-          <SelectValue placeholder="Choose a template" />
-        </SelectTrigger>
-        <SelectContent position="popper" side="bottom" align="start">
-          {templates.map(item => (
-            <SelectItem
-              key={item.name}
-              value={item.name}
-              textValue={item.name}
-              aria-label={item.name}
-            >
-              <span className="flex items-baseline gap-2">
-                <span>{item.name}</span>
-                <span
-                  aria-hidden="true"
-                  className="text-2xs text-muted-foreground"
-                >
-                  {item.time} ·{' '}
-                  {'scheduleKind' in item
-                    ? item.scheduleKind === 'daily'
-                      ? 'Daily'
-                      : 'Weekly'
-                    : 'Weekdays'}
-                  {'browser' in item
-                    ? ' · Browser'
-                    : 'mode' in item
-                      ? ' · Worktree'
-                      : ''}
-                </span>
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={templates.map(item => ({
+          value: item.name,
+          label: item.name,
+          description: [
+            item.time,
+            'scheduleKind' in item
+              ? item.scheduleKind === 'daily'
+                ? 'Daily'
+                : 'Weekly'
+              : 'Weekdays',
+            'browser' in item
+              ? 'Browser'
+              : 'mode' in item
+                ? 'Worktree'
+                : undefined,
+          ]
+            .filter(Boolean)
+            .join(' \u00b7 '),
+        }))}
+      />
     </Field>
   );
 }

@@ -15,7 +15,8 @@ export function WorktreeDefaultRow({
   return (
     <SettingsRow
       className={className}
-      title={<label htmlFor={id}>Start sessions in a worktree</label>}
+      title="Start sessions in a worktree"
+      htmlFor={id}
       description="Applies when the folder is a Git repository."
     >
       <Switch id={id} checked={checked} onCheckedChange={onChange} />

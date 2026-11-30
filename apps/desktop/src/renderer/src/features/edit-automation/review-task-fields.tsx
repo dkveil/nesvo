@@ -1,13 +1,7 @@
 import { modelLabel } from '@/entities/session';
 import { Field } from '@/shared/ui/field';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { REVIEW_CHECK_COMMAND, type AutomationValues } from './automation-form';
 import { errorMessages, messagesId } from './field-messages';
@@ -71,43 +65,31 @@ export function ReviewTaskFields({
           {profiles.status === 'error' ? (
             <StatusMessage tone="error">{profiles.error}</StatusMessage>
           ) : (
-            <Select
+            <SelectField
               value={values.reviewProfileId}
               onValueChange={reviewProfileId => onChange({ reviewProfileId })}
               disabled={disabled || !profiles.profiles.length}
-            >
-              <SelectTrigger
-                id="automation-review-profile"
-                data-field="review"
-                size="md"
-                className="w-full"
-                aria-invalid={!!error}
-                aria-describedby={messagesId(
-                  'automation-review-profile',
-                  error,
-                )}
-              >
-                <SelectValue
-                  placeholder={
-                    profiles.status === 'loading'
-                      ? 'Loading profiles…'
-                      : profiles.profiles.length
-                        ? 'Choose a profile'
-                        : 'Add a profile in Settings › Code review'
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {profiles.profiles.map(profile => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.name} · {profile.provider}{' '}
-                    {profile.provider === 'Claude Code'
-                      ? modelLabel(profile.model)
-                      : profile.model}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="automation-review-profile"
+              data-field="review"
+              size="md"
+              aria-invalid={!!error}
+              aria-describedby={messagesId('automation-review-profile', error)}
+              placeholder={
+                profiles.status === 'loading'
+                  ? 'Loading profiles…'
+                  : profiles.profiles.length
+                    ? 'Choose a profile'
+                    : 'Add a profile in Settings › Code review'
+              }
+              options={profiles.profiles.map(profile => ({
+                value: profile.id,
+                label: `${profile.name} · ${profile.provider}${' '}${
+                  profile.provider === 'Claude Code'
+                    ? modelLabel(profile.model)
+                    : profile.model
+                }`,
+              }))}
+            />
           )}
         </Field>
       )}
