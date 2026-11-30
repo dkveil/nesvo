@@ -699,6 +699,11 @@ export function ConversationPane({
             selectedProfileStatus.refresh();
           else void store.refreshProvider(provider, selectedHostId);
         }}
+        onOpenProviderSettings={() => setSettingsPage('general')}
+        computerName={
+          selectedComputer?.name ??
+          (selected.hostId === 'local' ? 'Local' : 'Remote computer')
+        }
         pendingSelection={modelSelections[selectedKey] ?? null}
         onSelectModel={selection =>
           setModelSelections(previous => ({

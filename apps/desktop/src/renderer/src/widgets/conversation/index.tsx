@@ -90,6 +90,8 @@ import { useFileMentionPicker } from '@/features/file-mentions/use-file-mention-
 import { MessageBody } from './message-body';
 import { MessageBubble } from '@/shared/ui/message-bubble';
 import { interruptionLabels } from './interruption-labels';
+import { failureTitle } from './failure-notice-copy';
+import { DisconnectDetails, FailureNotice } from './failure-notice';
 import { MessageArticle } from './message-article';
 import { isDelegationReply } from '@/entities/session/delegation-reply';
 import {
@@ -180,6 +182,8 @@ export type ConversationProps = {
   onQueuedEdit: (messageId: string, text: string) => void;
   statuses: ProviderStates;
   onRefreshProvider: (provider: Provider) => void;
+  onOpenProviderSettings?: () => void;
+  computerName: string;
   pendingSelection: ModelSelection | null;
   onSelectModel: (selection: ModelSelection | null) => void;
   modes: SessionMode[];
@@ -247,6 +251,8 @@ export function Conversation({
   onQueuedEdit,
   statuses,
   onRefreshProvider,
+  onOpenProviderSettings,
+  computerName,
   pendingSelection,
   onSelectModel,
   modes,
@@ -567,6 +573,15 @@ export function Conversation({
     !lastOperator.skillId &&
     lastMessage?.author === 'agent' &&
     (lastMessage.state === 'failed' || lastMessage.state === 'interrupted');
+  const failedCause =
+    session.failureCause?.kind === 'interrupted'
+      ? undefined
+      : session.failureCause;
+  const stoppedCause =
+    session.failureCause?.kind === 'interrupted' &&
+    session.failureCause.reason === 'stopped'
+      ? session.failureCause
+      : undefined;
   const queueStartError =
     session.status === 'completed' && session.queue.length > 0
       ? session.error
@@ -1416,29 +1431,81 @@ export function Conversation({
                 )}
               </div>
             </MessageLinkContext.Provider>
-            {session.error &&
+            {(session.error || failedCause) &&
               session.status !== 'interrupted' &&
-              session.status !== 'completed' && (
+              session.status !== 'completed' &&
+              !stoppedCause && (
                 <section aria-label="Failed run" className="space-y-2">
+                  {failedCause ? (
+                    <FailureNotice
+                      cause={failedCause}
+                      error={session.error ?? ''}
+                      computerName={computerName}
+                      resend={{
+                        visible: canResend,
+                        disabled: !canSend || sending,
+                        onResend,
+                      }}
+                      onCheckProvider={onRefreshProvider}
+                      onOpenProviderSettings={onOpenProviderSettings}
+                    />
+                  ) : (
+                    <StatusMessage
+                      variant="notice"
+                      tone="error"
+                      className="whitespace-pre-wrap"
+                      actions={
+                        canResend && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={!canSend || sending}
+                            onClick={onResend}
+                          >
+                            Resend last message
+                          </Button>
+                        )
+                      }
+                    >
+                      {session.error}
+                    </StatusMessage>
+                  )}
+                </section>
+              )}
+            {session.status === 'stopped' && stoppedCause && (
+              <section aria-label="Stopped run" className="space-y-2">
+                <StatusMessage
+                  variant="notice"
+                  title={failureTitle(stoppedCause)}
+                  actions={
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={!canSend || sending}
+                      onClick={() => messageInput.current?.focus()}
+                    >
+                      Write a follow-up
+                    </Button>
+                  }
+                >
+                  {session.error ||
+                    'You stopped this run before it finished. Review the current state before continuing.'}
+                </StatusMessage>
+              </section>
+            )}
+            {!connected &&
+              (session.status === 'running' ||
+                session.status === 'stopping') && (
+                <section aria-label="Host offline" className="space-y-2">
                   <StatusMessage
                     variant="notice"
-                    tone="error"
-                    className="whitespace-pre-wrap"
-                    actions={
-                      canResend && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={!canSend || sending}
-                          onClick={onResend}
-                        >
-                          Resend last message
-                        </Button>
-                      )
-                    }
+                    tone="warning"
+                    title={`${computerName} is offline`}
                   >
-                    {session.error}
+                    Work may still be running there. Its outcome appears when
+                    the computer reconnects.
                   </StatusMessage>
                 </section>
               )}
@@ -1448,9 +1515,11 @@ export function Conversation({
                   variant="notice"
                   tone="warning"
                   title={
-                    session.interruption
-                      ? interruptionLabels[session.interruption.reason]
-                      : 'This run was interrupted'
+                    session.failureCause
+                      ? failureTitle(session.failureCause)
+                      : session.interruption
+                        ? interruptionLabels[session.interruption.reason]
+                        : 'This run was interrupted'
                   }
                   actions={
                     !coordinatorRecovery &&
@@ -1480,10 +1549,14 @@ export function Conversation({
                     )
                   }
                 >
-                  {session.interruption?.reason === 'provider-disconnected'
+                  {session.interruption?.reason === 'provider-disconnected' ||
+                  session.failureCause?.kind === 'provider-disconnected'
                     ? 'The provider disconnected before confirming the outcome. Review the workspace before continuing.'
                     : session.error ||
                       'The last outcome is unconfirmed. Review the current state before continuing.'}
+                  {session.failureCause?.kind === 'provider-disconnected' && (
+                    <DisconnectDetails cause={session.failureCause} />
+                  )}
                   {!coordinatorRecovery && session.coordinatorWait && (
                     <div>
                       Use Continue coordinator in the session header. Resume

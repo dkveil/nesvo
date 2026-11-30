@@ -13,6 +13,7 @@ import { isShownInText } from './attachment-markers';
 import { MessageBubble } from '@/shared/ui/message-bubble';
 import { CopyMessageButton } from './copy-message-button';
 import { interruptionLabels } from './interruption-labels';
+import { failureTitle } from './failure-notice-copy';
 import { isLongPrompt } from './long-prompt';
 import { MessageBody } from './message-body';
 import {
@@ -47,6 +48,9 @@ type MessageArticleProps = {
   compacted: boolean;
 };
 
+const failureKey = (message: Message) =>
+  message.failureCause ? JSON.stringify(message.failureCause) : '';
+
 function sameRenderedMessage(previous: Message, next: Message) {
   return (
     previous === next ||
@@ -63,6 +67,7 @@ function sameRenderedMessage(previous: Message, next: Message) {
       attachmentsKey(previous) === attachmentsKey(next) &&
       codeCommentsKey(previous) === codeCommentsKey(next) &&
       previous.interruption?.reason === next.interruption?.reason &&
+      failureKey(previous) === failureKey(next) &&
       JSON.stringify(previous.skill) === JSON.stringify(next.skill))
   );
 }
@@ -257,11 +262,24 @@ export const MessageArticle = memo(function MessageArticle({
                   <CopyMessageButton body={displayBody ?? message.body} />
                 </div>
               )}
-            {message.interruption && showInterruption && (
-              <StatusMessage tone="warning">
-                {interruptionLabels[message.interruption.reason]}
-              </StatusMessage>
-            )}
+            {showInterruption &&
+              message.failureCause &&
+              message.failureCause.kind !== 'interrupted' && (
+                <StatusMessage
+                  tone="warning"
+                  data-failure-cause={message.failureCause.kind}
+                >
+                  {failureTitle(message.failureCause)}
+                </StatusMessage>
+              )}
+            {message.interruption &&
+              showInterruption &&
+              (!message.failureCause ||
+                message.failureCause.kind === 'interrupted') && (
+                <StatusMessage tone="warning">
+                  {interruptionLabels[message.interruption.reason]}
+                </StatusMessage>
+              )}
           </>
         ) : (
           <div aria-hidden="true" className="h-32" />
