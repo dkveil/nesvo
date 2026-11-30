@@ -1,12 +1,18 @@
 import {
   experimentalFeatureMarker,
   featureAreaOfConfigurationArea,
+  featureAreaOfConfigurationKey,
   featureAreaOfExternalTool,
   featureAreaOfRuntimeOperation,
   featureAreas,
   type ConfigurationCommand,
+  type ConfigurationTarget,
   type FeatureAreaId,
 } from '@nesvo/contracts';
+
+const targetFeatureArea = (target: ConfigurationTarget) =>
+  ('key' in target ? featureAreaOfConfigurationKey[target.key] : undefined) ??
+  featureAreaOfConfigurationArea[target.area];
 
 export function configurationCommandFeatureArea(
   command: ConfigurationCommand,
@@ -17,10 +23,10 @@ export function configurationCommandFeatureArea(
     case 'list':
       return featureAreaOfConfigurationArea[command.input.area];
     case 'get':
-      return featureAreaOfConfigurationArea[command.target.area];
+      return targetFeatureArea(command.target);
     case 'propose':
     case 'apply':
-      return featureAreaOfConfigurationArea[command.mutation.target.area];
+      return targetFeatureArea(command.mutation.target);
     default:
       return undefined;
   }

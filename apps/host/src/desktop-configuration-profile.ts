@@ -48,6 +48,15 @@ export class DesktopConfigurationProfile {
   }
 
   update(action: 'read' | 'seed' | 'save', profile: ConfigurationProfile) {
+    const unknown =
+      action !== 'read' && profile.experimentalFeatures
+        ? unknownExperimentalAreas(profile.experimentalFeatures)
+        : [];
+    if (unknown.length)
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        `These are not experimental feature areas: ${unknown.join(', ')}.`,
+      );
     for (const field of Object.values(fields)) {
       const value = profile[field];
       if (value === undefined || action === 'read') continue;

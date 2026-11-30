@@ -110,6 +110,7 @@ test(
     );
     const directory = join(root, 'host');
     const host = launch(directory);
+    let mcp;
     const baseEnv = {
       ...process.env,
       NESVO_DATA_DIR: directory,
@@ -183,7 +184,7 @@ test(
       assert.equal(core.ok, true, JSON.stringify(core));
       assert.equal(core.experimental, undefined);
 
-      const mcp = spawn(process.execPath, [cliPath, 'mcp'], {
+      mcp = spawn(process.execPath, [cliPath, 'mcp'], {
         env: { ...baseEnv, ...token },
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
@@ -236,6 +237,13 @@ test(
       assert.equal(disk.structuredContent.experimental, undefined);
       mcp.stdin.end();
     } finally {
+      if (mcp && mcp.exitCode === null) {
+        const exited = new Promise(resolve => mcp.once('exit', resolve));
+        mcp.stdin.end();
+        await bounded(exited, 'MCP shutdown timed out', 5_000).catch(() =>
+          mcp.kill(),
+        );
+      }
       await host.stop();
       await rm(root, { recursive: true, force: true });
     }

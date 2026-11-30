@@ -3608,20 +3608,35 @@ export const serveHost = ({
         }
         if (request.method === 'desktop-configuration-profile') {
           const { id, input } = request;
+          const updated = (() => {
+            try {
+              return profile?.update(input.action, input.values);
+            } catch (error) {
+              if (error instanceof ConfigurationRefusal) return error;
+              throw error;
+            }
+          })();
           yield* Effect.promise(() =>
             send(
-              profile
+              updated instanceof ConfigurationRefusal
                 ? {
-                    type: 'desktop-configuration-profile',
-                    id,
-                    profile: profile.update(input.action, input.values),
-                  }
-                : {
                     type: 'error',
                     id,
-                    code: 'unavailable',
-                    message: 'This computer has no desktop profile.',
-                  },
+                    code: 'invalid-request',
+                    message: updated.message,
+                  }
+                : updated
+                  ? {
+                      type: 'desktop-configuration-profile',
+                      id,
+                      profile: updated,
+                    }
+                  : {
+                      type: 'error',
+                      id,
+                      code: 'unavailable',
+                      message: 'This computer has no desktop profile.',
+                    },
             ),
           );
           continue;

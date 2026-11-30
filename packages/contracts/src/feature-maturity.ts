@@ -269,6 +269,26 @@ export const featureAreaOfConfigurationArea: Record<string, FeatureAreaId> = {
   'setup-review': 'agent-configuration',
 };
 
+export const featureAreaOfConfigurationKey: Record<string, FeatureAreaId> = {
+  'repository-trust': 'mcp-integrations',
+  'integration-grants': 'mcp-integrations',
+  'usage-holds': 'costs-usage',
+  'worktree-providers': 'worktree-providers',
+  'worktree-recipes': 'worktree-providers',
+  'external-session-routes': 'external-messages',
+  'tracked-repositories': 'pull-requests',
+  'code-review': 'pull-requests',
+  'gate-autonomy': 'workflows',
+  'workflow-learning': 'lessons-gate-rules',
+  'workflow-project-browser': 'workflows',
+  'lesson-settings': 'lessons-gate-rules',
+  'transcript-retention': 'data-privacy',
+  'coordinator-wake': 'subsessions',
+  'running-apps': 'running-apps',
+  workflow: 'workflows',
+  wake: 'subsessions',
+};
+
 export const featureAreaOfExternalTool: Record<string, FeatureAreaId> = {
   inbox_post: 'external-messages',
   inbox_status: 'external-messages',

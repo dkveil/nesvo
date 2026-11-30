@@ -392,18 +392,21 @@ export function serveInboxMcp() {
         },
         issue =>
           finish(
-            {
-              code:
-                issue instanceof InboxClientError ||
-                issue instanceof AutonomyClientError
-                  ? issue.code
-                  : 'invalid-request',
-              message:
-                issue instanceof InboxClientError ||
-                issue instanceof AutonomyClientError
-                  ? issue.message
-                  : 'The Inbox tool arguments are invalid.',
-            },
+            withExperimentalMarker(
+              {
+                code:
+                  issue instanceof InboxClientError ||
+                  issue instanceof AutonomyClientError
+                    ? issue.code
+                    : 'invalid-request',
+                message:
+                  issue instanceof InboxClientError ||
+                  issue instanceof AutonomyClientError
+                    ? issue.message
+                    : 'The Inbox tool arguments are invalid.',
+              },
+              externalToolFeatureArea(name),
+            ),
             true,
           ),
       );
