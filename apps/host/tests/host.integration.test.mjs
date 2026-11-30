@@ -7847,6 +7847,197 @@ async function processesGone(pids, tracked) {
 
 const agent = session => session.messages.at(-1);
 
+test(
+  'typed run failures reach session events and survive migration and restart',
+  { timeout: 90_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-run-failures-')),
+    );
+    const directory = join(root, 'project');
+    const data = join(root, 'data');
+    await mkdir(directory);
+    const open = () =>
+      launch(data, join(root, 'pids.json'), {
+        NESVO_FIXTURE_CHATTY_MS: '30000',
+      });
+    let host = open();
+    t.after(async () => {
+      if (host.child.exitCode === null && host.child.signalCode === null)
+        await host.stop().catch(() => {
+          host.child.stdin.end();
+          host.child.kill();
+        });
+      await host.exited;
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+
+    const create = async provider => {
+      const response = await host.request('create-session', {
+        title: provider + ' failure evidence',
+        provider,
+        model: provider === 'Codex' ? 'default' : 'sonnet',
+        mode: 'read-only',
+        directory,
+      });
+      assert.equal(response.type, 'session', JSON.stringify(response));
+      return response.session;
+    };
+    const send = async (sessionId, text) => {
+      const response = await host.request('send-message', {
+        sessionId,
+        messageId: randomUUID(),
+        text,
+      });
+      assert.equal(response.type, 'session', JSON.stringify(response));
+      assert.equal(response.session.failureCause, undefined);
+      return response.session;
+    };
+    const settled = run =>
+      host.event(
+        session =>
+          session.runId === run.runId &&
+          !['running', 'stopping'].includes(session.status),
+      );
+    const assertCause = (session, cause) => {
+      assert.deepEqual(session.failureCause, cause);
+      assert.deepEqual(agent(session).failureCause, cause);
+      assert.equal(agent(session).runId, session.runId);
+      assert.equal(session.error === null, session.status === 'stopped');
+    };
+    const expected = new Map();
+    for (const provider of ['Claude Code', 'Codex']) {
+      const cases = [
+        ['fixture:sign-in', { kind: 'sign-in-required' }],
+        [
+          'fixture:limit',
+          {
+            kind: 'usage-limit',
+            limitKind: 'account',
+            resetsAt: '2099-01-02T03:04:05.000Z',
+          },
+        ],
+        [
+          provider === 'Claude Code' ? 'fixture:fail' : 'fixture:rate-limit',
+          { kind: 'usage-limit', limitKind: 'rate' },
+        ],
+        [
+          'fixture:disconnect',
+          { kind: 'provider-disconnected', exitCode: 73 },
+          'interrupted',
+        ],
+        ...(provider === 'Claude Code'
+          ? [
+              [
+                'fixture:provider-error',
+                { kind: 'provider-error', category: 'server_error' },
+              ],
+            ]
+          : [
+              [
+                'fixture:fail',
+                { kind: 'provider-error', category: 'internalServerError' },
+              ],
+              ['fixture:http-auth', { kind: 'sign-in-required' }],
+              ['fixture:stream-disconnect', { kind: 'provider-disconnected' }],
+            ]),
+      ];
+      for (const [prompt, cause, state = 'failed'] of cases) {
+        const session = await create(provider);
+        const result = await settled(await send(session.id, prompt));
+        assert.equal(result.status, state, result.error);
+        assertCause(result, { ...cause, provider });
+        expected.set(session.id, result.failureCause);
+      }
+    }
+
+    const stopped = await send(
+      (await create('Claude Code')).id,
+      'fixture:chatty',
+    );
+    await host.event(
+      session => session.runId === stopped.runId && !!agent(session).body,
+    );
+    const stopping = await host.request('stop-run', {
+      sessionId: stopped.id,
+      runId: stopped.runId,
+    });
+    assert.equal(stopping.type, 'session', JSON.stringify(stopping));
+    const stoppedResult = await settled(stopped);
+    assert.equal(stoppedResult.status, 'stopped');
+    assertCause(stoppedResult, { kind: 'interrupted', reason: 'stopped' });
+    const resumed = await settled(await send(stopped.id, 'fixture:continue'));
+    assert.equal(resumed.status, 'completed', resumed.error);
+    assert.equal(resumed.failureCause, undefined);
+    assert.equal(agent(resumed).failureCause, undefined);
+    assert.deepEqual(
+      resumed.messages.find(
+        message =>
+          message.runId === stopped.runId && message.author === 'agent',
+      ).failureCause,
+      stoppedResult.failureCause,
+    );
+
+    const shutdown = await send(
+      (await create('Claude Code')).id,
+      'fixture:chatty',
+    );
+    await host.event(
+      session => session.runId === shutdown.runId && !!agent(session).body,
+    );
+    await host.stop();
+    expected.set(shutdown.id, { kind: 'interrupted', reason: 'host-shutdown' });
+
+    const path = join(data, 'nesvo.sqlite');
+    const sqlite = new DatabaseSync(path);
+    try {
+      const document = JSON.parse(
+        sqlite
+          .prepare('SELECT document FROM sessions WHERE id = ?')
+          .get(resumed.id).document,
+      );
+      document.status = 'running';
+      agent(document).state = 'running';
+      agent(document).completedAt = null;
+      sqlite
+        .prepare('UPDATE sessions SET document = ? WHERE id = ?')
+        .run(JSON.stringify(document), resumed.id);
+      sqlite.exec('PRAGMA user_version = 47');
+    } finally {
+      sqlite.close();
+    }
+    expected.set(resumed.id, { kind: 'interrupted', reason: 'host-restart' });
+    host = open();
+    const restored = await host.request('list-sessions');
+    assert.equal(restored.type, 'sessions', JSON.stringify(restored));
+    for (const session of restored.sessions)
+      assertCause(session, expected.get(session.id));
+    assert.equal(restored.sessions.length, expected.size);
+    const history = await host.request('get-session', {
+      sessionId: resumed.id,
+      limit: 10,
+    });
+    assert.equal(history.type, 'session', JSON.stringify(history));
+    assert.deepEqual(
+      history.session.messages.find(
+        message =>
+          message.runId === stopped.runId && message.author === 'agent',
+      ).failureCause,
+      stoppedResult.failureCause,
+    );
+    await host.stop();
+    const upgraded = new DatabaseSync(path, { readOnly: true });
+    try {
+      assert.equal(
+        upgraded.prepare('PRAGMA user_version').get().user_version,
+        currentDatabaseVersion,
+      );
+    } finally {
+      upgraded.close();
+    }
+  },
+);
+
 test('host shutdown cancels the usage probe awaited by a scheduled job', async t => {
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-usage-shutdown-')),
