@@ -47379,6 +47379,7 @@ test(
       'echo x | python3',
       'python3 <<< "print(1)"',
       "ls *(e:'git push --force':)",
+      'function f { git push --force; }; f',
     ];
     const job = await save({
       ...denyForcePush,

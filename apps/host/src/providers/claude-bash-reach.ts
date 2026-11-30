@@ -168,6 +168,23 @@ const routinePrograms = new Set([
   'rev',
   'seq',
 ]);
+const bodyOpeners = new Set(['{', 'do', 'then']);
+const simpleVariable =
+  /^"?\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})"?$/;
+const pathlessPrograms = new Set([
+  'echo',
+  'printf',
+  'test',
+  '[',
+  'true',
+  'false',
+  'sleep',
+  'which',
+  'date',
+  'seq',
+  'basename',
+  'dirname',
+]);
 const interpreters =
   /^(?:(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*|osa[a-z]+)$/;
 const standardInputPath = /^\/(?:dev\/(?:stdin|fd\/)|proc\/)/;
@@ -193,38 +210,6 @@ const findExecution = /^-(?:exec|execdir|ok|okdir)$/;
 const assignment = /^([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\+?=/;
 const influentialVariable =
   /^(?:PATH|IFS|ENV|BASH_ENV|CDPATH|PROMPT_COMMAND|SHELLOPTS|BASHOPTS|NODE_OPTIONS|RUBYOPT|PERL5OPT|PYTHONSTARTUP|(?:GIT|LD|DYLD|NPM_CONFIG|PYTHON)_\w*)$/i;
-const argumentSensitive = new Set([
-  ...shells,
-  ...textRunners,
-  ...argvRunners,
-  ...packageRunners,
-  ...awkFamily,
-  'find',
-  'git',
-  'cp',
-  'mv',
-  'tee',
-  'touch',
-  'mkdir',
-  'ln',
-  'install',
-  'rsync',
-  'scp',
-  'sed',
-  'dd',
-  'truncate',
-  'chmod',
-  'chown',
-  'chgrp',
-  'rm',
-  'rmdir',
-  'unlink',
-  'curl',
-  'wget',
-  'ssh',
-  'open',
-  'eval',
-]);
 
 const commandName = (value: string) =>
   basename(value.replaceAll('\\', '/'))
@@ -480,7 +465,15 @@ function effectiveWords(command: ShellCommand): ShellWord[] {
     else break;
   }
   const first = command.words[start];
-  if (first && !first.dynamic && headers.has(first.text)) return [];
+  if (first && !first.dynamic && headers.has(first.text)) {
+    const body = command.words.findIndex(
+      (word, index) =>
+        index > start && !word.dynamic && bodyOpeners.has(word.text),
+    );
+    return body < 0
+      ? []
+      : effectiveWords({ ...command, words: command.words.slice(body + 1) });
+  }
   return command.words.slice(start);
 }
 
@@ -668,8 +661,11 @@ export function routineBashCommand(
   )
     return null;
   const parts: string[] = [];
+  const literals = new Map<string, string>();
   for (const entry of scan.commands) {
     if (entry.separator === '&' || entry.separator === '|&') return null;
+    if (entry.words.some(word => !word.dynamic && headers.has(word.text)))
+      return null;
     const words = effectiveWords(entry);
     const prefix = entry.words.slice(0, entry.words.length - words.length);
     if (!words.length) {
@@ -678,19 +674,33 @@ export function routineBashCommand(
         !prefix.every(word => settable(word, environment))
       )
         return null;
+      for (const word of prefix) {
+        const [variable = '', ...value] = word.text.split('=');
+        const literal = value.join('=');
+        if (/^[A-Za-z0-9_./:,+@%-]*$/.test(literal))
+          literals.set(variable, literal);
+        else literals.delete(variable);
+      }
       continue;
     }
     if (prefix.some(word => assignment.test(word.raw))) return null;
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic || head.tilde || /[\\/]/.test(head.text)) return null;
     const name = commandName(head.text);
+    const resolved = args.map(arg => {
+      if (!arg.dynamic) return arg;
+      const variable = simpleVariable.exec(arg.raw)?.slice(1).find(Boolean);
+      const value = variable === undefined ? undefined : literals.get(variable);
+      return value === undefined
+        ? arg
+        : { ...arg, text: value, dynamic: false };
+    });
     if (
       !routinePrograms.has(name) ||
-      !routineArguments(name, args) ||
-      args.some(arg => arg.tilde)
+      !routineArguments(name, resolved) ||
+      resolved.some(arg => arg.tilde) ||
+      (resolved.some(arg => arg.dynamic) && !pathlessPrograms.has(name))
     )
-      return null;
-    if (args.some(arg => arg.dynamic) && argumentSensitive.has(name))
       return null;
     const kept = entry.redirects.filter(
       redirect => redirect.target && redirect.target.text !== '/dev/null',
@@ -706,7 +716,7 @@ export function routineBashCommand(
       return null;
     parts.push(
       [
-        ...words.map(shellWord),
+        ...[head, ...resolved].map(shellWord),
         ...kept.flatMap(redirect => [
           redirect.operator,
           shellWord(redirect.target!),
