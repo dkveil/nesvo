@@ -3277,6 +3277,8 @@ async function smokeDesktop() {
     'running-apps',
     'default-session-folder',
     'worktree-recipes',
+    'branch-leases',
+    'host-disk-space',
     'session-control',
     'workflow-sharing',
     'workflow-child-sessions',
