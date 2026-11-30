@@ -95,3 +95,7 @@ export function useRunningApps(
     return appsBySession;
   }, [hostIds, result, sessions, watchKey]);
 }
+
+export function openRunningApp(url: string) {
+  void window.nesvo.openExternal(url).catch(() => undefined);
+}

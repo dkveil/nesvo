@@ -9,13 +9,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
 import { runningAppsSummary } from './running-apps-summary';
 
-type Props = {
+export type RunningAppsProps = {
   apps: readonly RunningApp[];
   local: boolean;
   owner: (sessionId: string) => string;
+  onOpen: (url: string) => void;
 };
 
-function PortRows({ apps, local, owner }: Props) {
+function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
   if (!apps.length) return null;
   const showOwner = new Set(apps.map(app => app.sessionId)).size > 1;
   return (
@@ -53,11 +54,7 @@ function PortRows({ apps, local, owner }: Props) {
                     aria-label={'Open ' + label + ':' + app.port}
                     size="xs"
                     className="text-ui"
-                    onClick={() =>
-                      void window.nesvo
-                        .openExternal('http://' + host + ':' + app.port)
-                        .catch(() => undefined)
-                    }
+                    onClick={() => onOpen('http://' + host + ':' + app.port)}
                   >
                     Open
                     <ExternalLink />
@@ -72,7 +69,7 @@ function PortRows({ apps, local, owner }: Props) {
   );
 }
 
-function PortLists({ apps, ...props }: Props) {
+function PortLists({ apps, ...props }: RunningAppsProps) {
   const servers = apps.filter(app => app.web === true);
   const other = apps.filter(app => app.web !== true);
   return (
@@ -91,7 +88,7 @@ function PortLists({ apps, ...props }: Props) {
   );
 }
 
-export function RunningAppsSection(props: Props) {
+export function RunningAppsSection(props: RunningAppsProps) {
   if (!props.apps.length) return null;
   return (
     <section aria-label="Servers" className="space-y-2">
@@ -103,7 +100,7 @@ export function RunningAppsSection(props: Props) {
   );
 }
 
-export function RunningAppsChip(props: Props) {
+export function RunningAppsChip(props: RunningAppsProps) {
   if (!props.apps.length) return null;
   const servers = props.apps.filter(app => app.web === true);
   const label = servers.length

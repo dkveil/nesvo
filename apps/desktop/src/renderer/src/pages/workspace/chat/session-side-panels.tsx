@@ -22,6 +22,7 @@ import {
 import { entityKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { RunningAppsSection } from '@/features/running-apps/running-apps-chip';
+import { openRunningApp } from '@/features/running-apps/use-running-apps';
 import type { useGitBranch } from '@/features/git-branch/use-git-branch';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ScrollArea } from '@/shared/ui/scroll-area';
@@ -286,6 +287,7 @@ export function SessionSidePanels({
             selectedApps.length > 0 && (
               <RunningAppsSection
                 apps={selectedApps}
+                onOpen={openRunningApp}
                 owner={portOwner}
                 local={selectedHostId === 'local'}
               />
@@ -392,6 +394,7 @@ export function SessionSidePanels({
             >
               <RunningAppsSection
                 apps={selectedApps}
+                onOpen={openRunningApp}
                 owner={portOwner}
                 local={selected.hostId === 'local'}
               />

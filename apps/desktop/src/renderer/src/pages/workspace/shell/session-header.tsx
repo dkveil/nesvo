@@ -40,6 +40,7 @@ import { entityKey, hostKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { BranchChip } from '@/features/git-branch/branch-chip';
 import { RunningAppsChip } from '@/features/running-apps/running-apps-chip';
+import { openRunningApp } from '@/features/running-apps/use-running-apps';
 import type { useGitBranch } from '@/features/git-branch/use-git-branch';
 import { FinishWorktreeDialog } from '@/features/session-worktree/finish-worktree';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -366,6 +367,7 @@ export function SessionHeader({
                 {sessionPanels && selected && (
                   <RunningAppsChip
                     apps={selectedApps}
+                    onOpen={openRunningApp}
                     owner={portOwner}
                     local={selected.hostId === 'local'}
                   />
