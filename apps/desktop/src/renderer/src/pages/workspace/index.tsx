@@ -1,4 +1,3 @@
-import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -21,29 +20,14 @@ import {
 } from 'react';
 import {
   type ConversationIdentity,
-  type CreateSessionInput,
-  type DecideDelegationInput,
-  type DecideSessionParentInput,
-  type DecideWorkerPlanInput,
-  type DecideReviewInput,
   type DesktopReview as Review,
   type DesktopSession as Session,
   type ForkSessionInput,
-  type CodeComment,
-  type MessageAttachment,
   type PullRequestReference,
-  type RespondApprovalInput,
-  type SessionMode,
-  type StartWorkflowTaskInput,
   type WorkflowImportOffer,
   type WorkflowRun,
-  autonomyTargetModes,
-  providerModelMatches,
   isGroupableSession,
-  routesToParent,
   type AssistantChange,
-  listSubsessions,
-  subsessionOverview,
   terminalResume,
   type PromptSkill,
 } from '@nesvo/contracts';
@@ -52,7 +36,6 @@ import {
   ArchiveRestore,
   ArrowLeft,
   BookOpen,
-  FileCode2,
   FileDown,
   FolderCheck,
   ListChecks,
@@ -63,7 +46,6 @@ import {
   GitFork,
   GitMerge,
   GitPullRequest,
-  History,
   Menu,
   PanelLeft,
   PanelRight,
@@ -75,12 +57,10 @@ import {
   SquareDashed,
   SquareTerminal,
   Trash2,
-  WifiOff,
 } from 'lucide-react';
 import {
   directoryLabel,
   errorDetail,
-  folderBlocker,
   providerModes,
   providerStatusLabel,
   sessionMarkdown,
@@ -95,11 +75,6 @@ import {
   NewWorkflowDialog,
   type NewWorkflowDraft,
 } from '@/features/new-workflow/new-workflow-dialog';
-import { NewThread, type ThreadSetup } from '@/features/new-thread';
-import {
-  applyNewSessionDefaults,
-  readNewSessionDefaults,
-} from '@/features/new-thread/new-session-defaults';
 import { resolveGate } from '@/features/new-thread/workflow-choice';
 import {
   AutomationEditor,
@@ -128,18 +103,11 @@ import { RenameSessionDialog } from '@/features/rename-session';
 import { MoveToGroupDialog } from '@/widgets/session-sidebar/move-to-group-dialog';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
-import {
-  TerminalCommandDialog,
-  TerminalHandoffNotice,
-} from '@/features/session-terminal';
-import type { SelectedSkill } from '@/features/select-skill';
+import { TerminalCommandDialog } from '@/features/session-terminal';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { BranchChip } from '@/features/git-branch/branch-chip';
-import {
-  RunningAppsChip,
-  RunningAppsSection,
-} from '@/features/running-apps/running-apps-chip';
+import { RunningAppsChip } from '@/features/running-apps/running-apps-chip';
 import { useRunningApps } from '@/features/running-apps/use-running-apps';
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
 import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
@@ -147,10 +115,8 @@ import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-
 import { useGitBranch } from '@/features/git-branch/use-git-branch';
 import { FinishWorktreeDialog } from '@/features/session-worktree/finish-worktree';
 import { ForkWorktreeDialog } from '@/features/session-worktree/fork-worktree';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ProjectChip } from '@/shared/ui/project-chip';
-import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Separator } from '@/shared/ui/separator';
 import {
   Dialog,
@@ -160,40 +126,16 @@ import {
   DialogTrigger,
 } from '@/shared/ui/dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Conversation, type ModelSelection } from '@/widgets/conversation';
-import type { FileTarget } from '@/widgets/conversation/message-link-target';
-import { Delegations } from '@/widgets/delegations';
-import { ChildWorkDrawer } from '@/widgets/delegations/child-work-drawer';
-import {
-  CoordinatorWakeFooter,
-  CoordinatorWakeSetting,
-} from '@/widgets/delegations/coordinator-wake';
-import { useCoordinatorWake } from '@/widgets/delegations/use-coordinator-wake';
-import { useFlowWake } from '@/widgets/workflow-flows/use-flow-wake';
 import { CoordinatorWait } from '@/widgets/delegations/coordinator-wait';
 import { WorkflowStatus } from '@/widgets/workflow-status';
 import { ReviewInbox } from '@/widgets/review-inbox';
 import { useInboxGateRules } from '@/widgets/review-inbox/use-inbox-gate-rules';
-import { ChildDecisions } from '@/widgets/child-decisions';
 import { useInboxItems, type HostedInboxItem } from '@/features/inbox-rules';
-import { StageRecord, useStageDecisions } from '@/widgets/session-stages';
+import { useStageDecisions } from '@/widgets/session-stages';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { FullAccessDialog } from '@/features/session-mode/full-access-dialog';
-import { PermissionRules } from '@/features/session-mode/permission-rules';
 import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
-import { ClaudeTerminal } from '@/widgets/claude-terminal';
-import { SessionDetails } from '@/widgets/session-details';
-import {
-  useSessionWorktreeRecipe,
-  WorktreeRecipeCard,
-  WorktreeRecipeResources,
-} from '@/features/worktree-recipe';
-import {
-  isRecipeHolding,
-  supportsWorktreeRecipes,
-} from '@/entities/worktree-recipe';
 import { SessionReviews } from '@/widgets/session-reviews';
 import { NavigationRail } from '@/widgets/navigation-rail';
 import { CostsView } from '@/widgets/costs';
@@ -204,23 +146,8 @@ import {
 } from '@/widgets/session-sidebar/row-actions-menu';
 import { useHousekeeping } from './use-housekeeping';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
-import {
-  ContextSection,
-  WorkflowSection,
-  SessionCard,
-  UsageSection,
-  PullRequestSection,
-  SubsessionsSection,
-} from '@/widgets/session-card';
-import { SubsessionBar } from '@/widgets/session-subsessions';
 import { ProviderUsage } from '@/widgets/provider-rail';
-import { useSessionIngressHistory } from '@/features/session-ingress/use-session-ingress-history';
-import {
-  SessionIngressDetails,
-  SessionIngressItems,
-} from '@/features/session-ingress/session-ingress-history';
 import { LessonInbox } from '@/widgets/lesson-inbox';
-import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
 import { Hint } from '@/shared/ui/tooltip';
 import type { SettingsPage } from '@/widgets/settings';
 import { AutomationDetail, AutomationList } from '@/widgets/automations';
@@ -228,44 +155,13 @@ import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { cn } from '@/shared/lib/cn';
 import { desktopApi, useSessions } from './use-sessions';
 import { supportsScheduledJobs, useScheduledJobs } from './use-scheduled-jobs';
-import { readDrafts, writeDrafts } from './draft-store';
-import { SessionWorkflowChip } from '@/features/session-workflow';
-import { attachmentSupport } from '@/features/attach-files/attachment-support';
-import {
-  expandReferences,
-  useFileReferences,
-  type FileReference,
-} from '@/features/file-mentions/references';
-import {
-  useComposerAttachments,
-  type ComposerAttachments,
-} from '@/features/attach-files/use-composer-attachments';
-import {
-  clearCodeComments,
-  readyCodeComments,
-  restoreCodeComments,
-} from '@/features/code-comments/store';
-import { ChangesRow } from '@/features/session-changes/changes-row';
-import {
-  placeInText,
-  withoutPlacement,
-} from '@/features/attach-files/placement';
-import { McpChip } from '@/features/session-mcp/mcp-chip';
-import { useMcpConnections } from '@/features/session-mcp/use-mcp-connections';
-import {
-  McpRepositoryNotice,
-  RepositoryDecision,
-} from '@/features/session-mcp/mcp-repository-notice';
-import { PanelStrip, PanelBody } from '@/shared/ui/panel';
-import { useMcpConfiguration } from '@/features/session-mcp/use-mcp-configuration';
+import { PanelStrip } from '@/shared/ui/panel';
 import { useSetupDrift } from '@/widgets/settings/use-setup-drift';
-import { NewSessionSetupFinding } from '@/widgets/settings/setup-findings';
 import {
   AuthoritySettingsContext,
   type SettingsAuthorityReview,
 } from '@/features/configuration/authority-review';
 import { CompactInstructionsDialog } from '@/features/conversation-context/compact-instructions-dialog';
-import { ContextMeter } from '@/features/conversation-context/context-meter';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
 import { ResumeSessionDialog } from '@/features/resume-session/resume-session-dialog';
 import { ResumeSessionsDialog } from '@/features/resume-session/resume-sessions-dialog';
@@ -283,7 +179,6 @@ import {
   type PullRequestTarget,
 } from '@/entities/pull-request';
 import { SessionPullRequest } from '@/features/session-pull-request';
-import { PullRequestCard } from '@/features/session-pull-request/pull-request-card';
 import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import { useAttention } from './use-attention';
@@ -307,7 +202,6 @@ import {
   workspaceCommands,
 } from './workspace-commands';
 import { PanelPlaceholder } from './panel-placeholder';
-import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SidebarResizer } from './sidebar-resizer';
 import {
   clampSidebarWidth,
@@ -339,15 +233,45 @@ import {
 } from './model/use-pending-actions';
 import { SettingsModal } from './settings/settings-modal';
 import { SettingsComputerSelect } from './settings/settings-computer-select';
-
-const ReviewDiff = lazy(() => import('@/widgets/review-diff'));
-
-const WorkspaceFiles = lazy(() => import('@/widgets/workspace-files'));
-
-const SessionSkills = lazy(() => import('@/widgets/session-skills'));
+import { useDraftState, useComposerDrafts } from './chat/use-composer-drafts';
+import { useSendState, useSendMessage } from './chat/use-send-message';
+import {
+  useSessionStartState,
+  useSessionStart,
+} from './chat/use-session-start';
+import { useApprovals } from './chat/use-approvals';
+import {
+  useReviewDecisions,
+  useSelectedReviews,
+} from './chat/use-review-decisions';
+import {
+  useSessionPanelState,
+  useSessionPanels,
+  useVisibleSessionPanel,
+} from './chat/use-session-panels';
+import {
+  useConversationAutonomy,
+  useCoordinatorContext,
+  useConversationContext,
+} from './chat/use-conversation-context';
+import {
+  useConversationActionState,
+  useConversationActions,
+} from './chat/use-conversation-actions';
+import { useMessageFileLinks } from './chat/use-message-file-links';
+import { NewThreadPane } from './chat/new-thread-pane';
+import {
+  ConversationPane,
+  EmptyConversationPane,
+  ConversationDetails,
+} from './chat/conversation-pane';
+import {
+  SessionSidePanels,
+  SessionToolPanels,
+} from './chat/session-side-panels';
+import { FullAccessDialogs } from './chat/full-access-dialogs';
 
 const PullRequestPanel = lazy(() => import('@/widgets/pull-request'));
-const SessionChangesPanel = lazy(() => import('@/widgets/session-changes'));
 
 const WorkflowDefinitions = lazy(
   () => import('@/widgets/workflow-definitions'),
@@ -416,9 +340,6 @@ export function Workspace({
     hostId: string;
     id: string;
   } | null>(null);
-  const [fileLink, setFileLink] = useState<
-    (FileTarget & { sessionKey: string; request: string }) | null
-  >(null);
   const [assistantDrawerHost, setAssistantDrawerHost] =
     useState<HTMLDivElement | null>(null);
   const [automationPending, setAutomationPending] = useState<
@@ -450,15 +371,6 @@ export function Workspace({
   const [historySearch, setHistorySearch] = useState<{
     query: string;
     returnFocus: HTMLElement | null;
-  } | null>(null);
-  const [messageTarget, setMessageTarget] = useState<{ id: string } | null>(
-    null,
-  );
-  const [childWork, setChildWork] = useState<{
-    hostId: string;
-    coordinatorId: string;
-    childId: string;
-    runId: string | null;
   } | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<{
     key: string;
@@ -796,7 +708,6 @@ export function Workspace({
         ),
       }
     : undefined;
-  const cardTrigger = useRef<HTMLElement | null>(null);
   const [workflowPending, setWorkflowPending] = useState<
     Record<string, boolean>
   >({});
@@ -804,16 +715,6 @@ export function Workspace({
     {},
   );
   const workflowRequests = useRef(new Set<string>());
-  const diffTrigger = useRef<HTMLElement | null>(null);
-  const [reviewFeedbacks, setReviewFeedbacks] = useState<
-    Record<string, string>
-  >({});
-  const [reviewErrors, setReviewErrors] = useState<Record<string, string>>({});
-  const [reviewPending, setReviewPending] = useState<Record<string, boolean>>(
-    {},
-  );
-  const reviewRequests = useRef(new Set<string>());
-  const reviewAttempts = useRef<Record<string, DecideReviewInput>>({});
   const isFeatureVisible = useFeatureVisibility();
   const [runningAppsSetting] = useRunningAppsEnabled();
   const runningAppsEnabled =
@@ -838,39 +739,32 @@ export function Workspace({
   const headerRef = useRef<HTMLElement>(null);
   const headerActionsTrigger = useRef<HTMLButtonElement>(null);
   const [narrowHeader, setNarrowHeader] = useState(false);
-  const [resultsOpen, setResultsOpen] = useState(false);
-  const resultsTrigger = useRef<HTMLButtonElement>(null);
-  const contextTrigger = useRef<HTMLButtonElement>(null);
-  const cardOpen = panel === 'details';
-  const [creationGroup, setCreationGroup] = useState<{
-    hostId: string;
-    groupId: string;
-  } | null>(null);
-  const threadRequest = useRef(false);
-  const pendingCreation = useRef<{
-    fingerprint: string;
-    requestId: string;
-  } | null>(null);
-  const [threadSetup, setThreadSetup] = useState<ThreadSetup>(() =>
-    applyNewSessionDefaults({
-      hostId: 'local',
-      provider: initialSessionProvider ?? 'Claude Code',
-      model: initialSessionProvider === 'Codex' ? '' : 'default',
-      effort: '',
-      mode: 'read-only',
-      directory: '',
-    }),
-  );
-  const threadFolder = defaultFolders.folders[threadSetup.hostId];
-  const [filledFolderHost, setFilledFolderHost] = useState('');
-  if (
-    threadFolder &&
-    filledFolderHost !== threadSetup.hostId &&
-    !threadSetup.directory.trim()
-  ) {
-    setFilledFolderHost(threadSetup.hostId);
-    setThreadSetup({ ...threadSetup, directory: threadFolder });
-  }
+  const {
+    fileLink,
+    setFileLink,
+    messageTarget,
+    setMessageTarget,
+    childWork,
+    setChildWork,
+    cardTrigger,
+    diffTrigger,
+    resultsOpen,
+    setResultsOpen,
+    resultsTrigger,
+    contextTrigger,
+    cardOpen,
+    repositoryReviewKey,
+    setRepositoryReviewKey,
+    rememberDiffTrigger,
+  } = useSessionPanelState({ panel });
+  const {
+    creationGroup,
+    setCreationGroup,
+    threadRequest,
+    pendingCreation,
+    threadSetup,
+    setThreadSetup,
+  } = useSessionStartState({ initialSessionProvider, defaultFolders });
   const [accountSettingsHostId, setAccountSettingsHostId] = useState<string>();
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   const [changedSetupHosts, setChangedSetupHosts] = useState<string[]>([]);
@@ -895,26 +789,19 @@ export function Workspace({
   const [setupReviewDirectory, setSetupReviewDirectory] = useState<string>();
   const [authoritySettings, setAuthoritySettings] =
     useState<SettingsAuthorityReview | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>(readDrafts);
-  useEffect(() => writeDrafts(drafts), [drafts]);
+  const {
+    drafts,
+    setDrafts,
+    selectedSkills,
+    setSelectedSkills,
+    modelSelections,
+    setModelSelections,
+    clearModelSelection,
+    modeSelections,
+    setModeSelections,
+    clearModeSelection,
+  } = useDraftState();
   const { seen, setSeen } = useSeenSessions({ store });
-  const [selectedSkills, setSelectedSkills] = useState<
-    Record<string, SelectedSkill | null>
-  >({});
-  const [modelSelections, setModelSelections] = useState<
-    Record<string, ModelSelection | null>
-  >({});
-  const clearModelSelection = (key: string, sent: ModelSelection | null) =>
-    setModelSelections(previous =>
-      sent && previous[key] === sent ? { ...previous, [key]: null } : previous,
-    );
-  const [modeSelections, setModeSelections] = useState<
-    Record<string, SessionMode | null>
-  >({});
-  const clearModeSelection = (key: string, sent: SessionMode | null) =>
-    setModeSelections(previous =>
-      sent && previous[key] === sent ? { ...previous, [key]: null } : previous,
-    );
   const {
     supportsSessionWorkflow,
     supportsMcp,
@@ -929,13 +816,6 @@ export function Workspace({
     supportsAutonomy,
     hostOffline,
   } = useHostCapabilities({ store });
-  const pendingModeOf = (target: Session) => {
-    if (!supportsModes(target.hostId)) return null;
-    const mode = modeSelections[entityKey(target)] ?? null;
-    return mode === 'full-access' && !autonomy.data?.fullAccessEnabled
-      ? null
-      : mode;
-  };
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [restartTarget, setRestartTarget] = useState<Session | null>(null);
   const [resumeTarget, setResumeTarget] = useState<{
@@ -947,91 +827,34 @@ export function Workspace({
   const [mergeTarget, setMergeTarget] = useState<Session | null>(null);
   const [forkTarget, setForkTarget] = useState<Session | null>(null);
   const [restartError, setRestartError] = useState('');
-  const [compactTarget, setCompactTarget] = useState<Session | null>(null);
-  const clearAttempt = useRef<{
-    source: string;
-    revision: number;
-    id: string;
-  } | null>(null);
-  const clearing = useRef(false);
-  const [compactError, setCompactError] = useState('');
+  const {
+    compactTarget,
+    setCompactTarget,
+    clearAttempt,
+    clearing,
+    compactError,
+    setCompactError,
+  } = useConversationActionState();
   const [finishingWorktree, setFinishingWorktree] = useState(false);
   const [renameTarget, setRenameTarget] = useState<Session | null>(null);
   const [moveTarget, setMoveTarget] = useState<Session | null>(null);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Session | null>(null);
   const [threadActionPending, setThreadActionPending] = useState(false);
-  const [sending, setSending] = useState(false);
-  const sendingRef = useRef(false);
-  const [approvalPending, setApprovalPending] = useState<
-    Record<string, boolean>
-  >({});
-  const approvalRequests = useRef(new Set<string>());
-  const [delegationPending, setDelegationPending] = useState<
-    Record<string, boolean>
-  >({});
-  const delegationRequests = useRef(new Set<string>());
-  const [parentPending, setParentPending] = useState<Record<string, boolean>>(
-    {},
-  );
-  const stages = useStageDecisions({
-    api: desktopApi,
-    merge: sessions => store.merge(sessions),
-    isEnabled: session =>
-      !store.loading && !store.error && store.hostReady(session.hostId),
-    modesFor: session =>
-      providerModes(
-        session.provider,
-        store.providerStates(session.hostId)[session.provider].status,
-      ),
-  });
-  const draftVersions = useRef<Record<string, number>>({});
-  const sendAttempts = useRef<
-    Record<
-      string,
-      {
-        text: string;
-        skillId?: string;
-        skillHash?: string;
-        selection: ModelSelection | null;
-        mode: SessionMode | null;
-        attachmentIds: string;
-        messageId: string;
-      }
-    >
-  >({});
-  const composerAttachments = useComposerAttachments();
-  const newThreadDraftKey = 'new-thread';
-  const newThreadAttachmentKey = `new:${threadSetup.hostId}`;
-  const newThreadReferenceKey = `${newThreadAttachmentKey}:${threadSetup.directory.trim()}`;
-  const fileReferences = useFileReferences();
-  const referenceDraft = (key: string) => {
-    const draft = fileReferences(key);
-    return {
-      ...draft,
-      onChange: (items: FileReference[]) => {
-        draftVersions.current[key] = (draftVersions.current[key] ?? 0) + 1;
-        draft.onChange(items);
-      },
-    };
-  };
-  const attachmentDraft = (
-    key: string,
-    hostId: string,
-  ): ComposerAttachments => {
-    const api = desktopApi(hostId);
-    return {
-      items: composerAttachments.items(key),
-      notice: composerAttachments.notice(key),
-      api,
-      onAdd: (files, offset, support) =>
-        composerAttachments.add(key, api, support, files, offset),
-      onPlace: placement => composerAttachments.place(key, placement),
-      onRemove: id => composerAttachments.remove(key, id),
-      onNotice: notice => composerAttachments.notify(key, notice),
-    };
-  };
-  const stopping = useRef(new Set<string>());
+  const { sending, setSending, sendingRef, sendAttempts, stopping } =
+    useSendState();
+  const {
+    draftVersions,
+    composerAttachments,
+    newThreadDraftKey,
+    newThreadAttachmentKey,
+    newThreadReferenceKey,
+    fileReferences,
+    referenceDraft,
+    attachmentDraft,
+    changeDraft,
+    changeSkill,
+  } = useComposerDrafts({ threadSetup, setDrafts, setSelectedSkills });
   const automations = useScheduledJobs(store.computers);
   const computerAutonomy = useComputerAutonomy(store.computers);
   const inboxRules = useInboxItems(store.computers);
@@ -1172,18 +995,14 @@ export function Workspace({
     setShowBudgets,
   });
   useAttention(store.sessions, key => selectNow(key));
-  const autonomy = useClaudeAutonomy(
-    selectedHostId,
-    supportsAutonomy(selectedHostId),
-  );
-  const selectedAutonomyLevel =
-    computerAutonomy.view(selectedHostId)?.autonomy.level;
-  const refreshClaudeAutonomy = autonomy.execute;
-  const claudeAutonomyReady = supportsAutonomy(selectedHostId);
-  useEffect(() => {
-    if (claudeAutonomyReady && selectedAutonomyLevel)
-      void refreshClaudeAutonomy({ action: 'read' }).catch(() => undefined);
-  }, [claudeAutonomyReady, refreshClaudeAutonomy, selectedAutonomyLevel]);
+  const { pendingModeOf, autonomy, fullAccessTarget, setFullAccessTarget } =
+    useConversationAutonomy({
+      selectedHostId,
+      supportsAutonomy,
+      computerAutonomy,
+      supportsModes,
+      modeSelections,
+    });
   const workflowEditorHost = workflowsEditor?.hostId ?? selectedHostId;
   const workflowAutonomy = useClaudeAutonomy(
     workflowEditorHost,
@@ -1195,19 +1014,14 @@ export function Workspace({
     provider: Provider;
   } | null>(null);
   const confirmedWorkflow = useRef<string | null>(null);
-  const [fullAccessTarget, setFullAccessTarget] = useState<Session | null>(
-    null,
-  );
-  const selectedIdForReviews = selected?.id;
-  const hostReviews = useMemo(
-    () => store.reviews.filter(review => review.hostId === selectedHostId),
-    [store.reviews, selectedHostId],
-  );
-  const selectedReviews = useMemo(
-    () =>
-      hostReviews.filter(review => review.sessionId === selectedIdForReviews),
-    [hostReviews, selectedIdForReviews],
-  );
+  const rememberWorkflowConfirmation = (runId: string) => {
+    confirmedWorkflow.current = runId;
+  };
+  const { hostReviews, selectedReviews } = useSelectedReviews({
+    selected,
+    store,
+    selectedHostId,
+  });
   const profileCatalog = useProviderProfiles(store.computers);
   const profilesFor = (hostId: string) =>
     profileCatalog.catalogs[hostId]?.profiles ?? [];
@@ -1235,186 +1049,81 @@ export function Workspace({
       setAccountSettingsHostId={setAccountSettingsHostId}
     />
   );
-  const coordinatorChildren = selected
-    ? store.sessions.filter(
-        child =>
-          child.hostId === selected.hostId && child.parentId === selected.id,
-      )
-    : [];
-  const wakeControl = useCoordinatorWake(
-    orchestration &&
-      workflowPage !== 'flows' &&
-      selected &&
-      coordinatorChildren.length &&
-      store.hostReady(selectedHostId)
-      ? window.nesvo
-      : undefined,
+  const {
+    coordinatorChildren,
+    wakeControl,
+    flowWake,
+    inspectedChild,
+    inspectChild,
+  } = useCoordinatorContext({
+    selected,
+    store,
+    orchestration,
+    workflowPage,
     selectedHostId,
-    selected?.id ?? null,
-  );
-  const flowWake = useFlowWake(
-    store.computers,
-    store.sessions,
-    workflowPage === 'flows',
-  );
-  const inspectedChild =
-    childWork &&
-    store.sessions.find(
-      child =>
-        child.hostId === childWork.hostId &&
-        child.id === childWork.childId &&
-        child.parentId === childWork.coordinatorId,
-    );
-  const inspectChild = (
-    child: Session,
-    trigger: HTMLElement,
-    runId?: string,
-  ) => {
-    if (!selected || !orchestration || child.parentId !== selected.id) return;
-    diffTrigger.current = trigger;
-    setDiffTarget(null);
-    setChildWork({
-      hostId: selected.hostId,
-      coordinatorId: selected.id,
-      childId: child.id,
-      runId: runId ?? null,
-    });
-    setPanel('child-work');
-  };
+    childWork,
+    setDiffTarget,
+    setChildWork,
+    setPanel,
+    rememberDiffTrigger,
+  });
   const { usage, usageProps, connection } = useWorkspaceUsage({
     store,
     selectedHostId,
     selected,
     selectedComputer,
   });
-  const supportsMcpTrust = !!selectedComputer?.capabilities.includes(
-    'repository-mcp-trust',
-  );
-  const isolatedMcp = !!(
-    selected?.parentId ||
-    selected?.role === 'worker' ||
-    selected?.workflowRunId ||
-    selected?.workflowStepId ||
-    selected?.scheduledJobId
-  );
-  const mcpConfiguration = useMcpConfiguration(
+  const {
+    supportsMcpTrust,
+    isolatedMcp,
+    mcpConfiguration,
+    externalReceipt,
+    setExternalReceipt,
+    externalEntries,
+    reviewRepository,
+    mcpConnections,
+    parentSession,
+    workers,
+    hostSessions,
+    subsessions,
+    subsessionActivity,
+    selectedProfileStatus,
+    sessionStatuses,
+    selectedProviderState,
+    activeRun,
+    sessionRecipe,
+    folderBusy,
+    blockingSession,
+    selectedRun,
+    selectedRunSteps,
+    operationEnabled,
+  } = useConversationContext({
+    selectedComputer,
+    selected,
     selectedHostId,
-    selected?.id,
-    supportsMcpTrust && !isolatedMcp && selected
-      ? selected.runId + ':' + selected.status
-      : null,
-    connection === 'ready' && supportsMcp(selectedHostId),
-  );
-  const [externalReceipt, setExternalReceipt] = useState<{
-    key: string;
-    id: string;
-  } | null>(null);
-  const externalEntries = useSessionIngressHistory(
-    selectedHostId,
-    selected?.id,
-    connection === 'ready' &&
-      !!selectedComputer?.capabilities.includes('external-session-messages'),
-  );
-  const [repositoryReviewKey, setRepositoryReviewKey] = useState<string | null>(
-    null,
-  );
-  const reviewRepository = mcpConfiguration.list?.repository;
-  const mcpConnections = useMcpConnections(
-    selectedHostId,
-    selected ? { sessionId: selected.id } : undefined,
-    connection === 'ready' &&
-      !isolatedMcp &&
-      !!selectedComputer?.capabilities.includes('mcp-auth'),
-  );
-  const parentSession = store.sessions.find(
-    session =>
-      session.id === selected?.parentId && session.hostId === selected?.hostId,
-  );
-  const workers = store.sessions.filter(
-    session =>
-      session.parentId === selected?.id && session.hostId === selected?.hostId,
-  );
-  const hostSessions = store.sessions.filter(
-    session => session.hostId === selected?.hostId,
-  );
-  const subsessions = selected ? listSubsessions(selected, hostSessions) : [];
-  const subsessionActivity = selected
-    ? subsessionOverview(selected, hostSessions)
-    : null;
-  const selectedProfileStatus = useProfileStatus(
-    window.nesvo ? desktopApi(selectedHostId) : undefined,
-    selectedHostId,
-    selected?.provider ?? 'Claude Code',
-    selected?.profileId,
-    store.hostReady(selectedHostId),
-  );
-  const hostProviderStates = store.providerStates(selectedHostId);
-  const sessionStatuses = selected?.profileId
-    ? {
-        ...hostProviderStates,
-        [selected.provider]: selectedProfileStatus.state,
-      }
-    : hostProviderStates;
-  const selectedProviderState = selected
-    ? sessionStatuses[selected.provider]
-    : undefined;
-  const activeRun = !selected
-    ? undefined
-    : selected.status === 'running' || selected.status === 'stopping'
-      ? selected
-      : folderBlocker(selected, store.sessions);
-  const sessionRecipe = useSessionWorktreeRecipe(
-    selected?.worktree &&
-      supportsWorktreeRecipes(selectedComputer) &&
-      store.hostReady(selectedHostId)
-      ? desktopApi(selectedHostId)
-      : undefined,
-    selected?.worktree ? selected.id : undefined,
-    `${selected?.worktree?.state ?? ''}:${selected?.status ?? ''}`,
-  );
-  const folderBusy =
-    !!activeRun || !!selected?.waitingFor || isRecipeHolding(sessionRecipe.run);
-  const waitingSessionId = selected?.waitingFor
-    ? selected.waitingFor.sessionId
-    : activeRun?.id;
-  const blockingSession = store.sessions.find(
-    session =>
-      session.id === waitingSessionId &&
-      session.id !== selected?.id &&
-      session.hostId === selectedHostId,
-  );
-  const diffReview =
-    !browsing && diffTarget
-      ? store.reviews.find(
-          review =>
-            review.id === diffTarget.reviewId &&
-            review.sessionId === selected?.id &&
-            review.hostId === selectedHostId,
-        )
-      : undefined;
-  const selectedRun = selected?.workflowRunId
-    ? store.workflowRuns.find(
-        run =>
-          run.id === selected.workflowRunId && run.hostId === selectedHostId,
-      )
-    : undefined;
-  const selectedRunSteps = selectedRun
-    ? store.workflowSteps.filter(
-        step => step.runId === selectedRun.id && step.hostId === selectedHostId,
-      )
-    : [];
-  const visiblePanel =
-    !!editor?.jobKey ||
-    (automation && automation !== 'list') ||
-    (panel === 'diff' && !diffReview ? null : panel);
-  const cardSession = !browsing && !creating && selected ? selected : null;
+    connection,
+    supportsMcp,
+    store,
+  });
+  const { diffReview, visiblePanel, cardSession, cardRun } =
+    useVisibleSessionPanel({
+      browsing,
+      diffTarget,
+      store,
+      selected,
+      selectedHostId,
+      editor,
+      automation,
+      panel,
+      creating,
+      selectedRun,
+    });
   const panelBesideSession =
     !!cardSession &&
     !!visiblePanel &&
     (visiblePanel === 'pull-request' || viewportWidth >= 1200);
   const compactSessionHeader = panelBesideSession && narrowHeader;
   const headerIconSize = compactSessionHeader ? 24 : 32;
-  const cardRun = cardSession ? selectedRun : undefined;
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
@@ -1508,73 +1217,31 @@ export function Workspace({
   useBackgroundAttention(store.sessions, filterKeys['needs-me'], key =>
     select(key),
   );
-  const panelTrigger = () =>
-    cardOpen
-      ? cardTrigger.current
-      : document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-  const openDiff = (reviewId: string, path?: string) => {
-    diffTrigger.current = panelTrigger();
-    setDiffTarget({ reviewId, path });
-    setPanel('diff');
-  };
-  const openFiles = () => {
-    setFileLink(null);
-    diffTrigger.current = panelTrigger();
-    if (!diffReview) {
-      const latest = store.reviews
-        .filter(
-          review =>
-            review.sessionId === selected?.id &&
-            review.hostId === selectedHostId,
-        )
-        .sort((a, b) => b.version - a.version)[0];
-      setDiffTarget(latest ? { reviewId: latest.id } : null);
-    }
-    setPanel('files');
-  };
-  const openChanges = () => {
-    diffTrigger.current = panelTrigger();
-    setPanel(panel === 'changes' ? null : 'changes');
-  };
-  const closeCard = () => {
-    setPanel(current => (current === 'details' ? null : current));
-    const trigger = cardTrigger.current;
-    requestAnimationFrame(() => {
-      const target = trigger?.isConnected
-        ? trigger
-        : document.querySelector<HTMLElement>('[data-session-card-trigger]');
-      target?.focus();
-    });
-  };
-  const openCard = (trigger: HTMLElement | null) => {
-    cardTrigger.current = trigger;
-    if (selectedRun)
-      setWorkflowErrors(previous => ({
-        ...previous,
-        [entityKey(selectedRun)]: '',
-      }));
-    setPanel('details');
-  };
-  const toggleCard = (trigger: HTMLElement) => {
-    if (cardOpen) {
-      closeCard();
-      return;
-    }
-    openCard(trigger);
-  };
-  const closeDiff = () => {
-    setPanel(null);
-    setDiffTarget(null);
-    const trigger = diffTrigger.current;
-    const restoresSkillsOpener = panel === 'skills';
-    requestAnimationFrame(() => {
-      if (trigger?.isConnected) trigger.focus();
-      else if (restoresSkillsOpener)
-        document.querySelector<HTMLElement>('[data-skills-trigger]')?.focus();
-    });
-  };
+  const {
+    panelTrigger,
+    openDiff,
+    openFiles,
+    openChanges,
+    closeCard,
+    openCard,
+    toggleCard,
+    closeDiff,
+    openSkills,
+  } = useSessionPanels({
+    cardOpen,
+    cardTrigger,
+    diffTrigger,
+    setDiffTarget,
+    setPanel,
+    setFileLink,
+    diffReview,
+    store,
+    selected,
+    selectedHostId,
+    panel,
+    selectedRun,
+    setWorkflowErrors,
+  });
   const openInboxDiff = (review: Review) =>
     guardEditor(() => {
       selectNow(hostKey(review.sessionId, review.hostId));
@@ -1612,478 +1279,73 @@ export function Workspace({
     setPullRequestLayout('surface');
     setPanel('pull-request');
   };
-  const changeDraft = (id: string, value: string) => {
-    draftVersions.current[id] = (draftVersions.current[id] ?? 0) + 1;
-    setDrafts(previous => ({ ...previous, [id]: value }));
-  };
-  const changeSkill = (id: string, skill: SelectedSkill | null) => {
-    draftVersions.current[id] = (draftVersions.current[id] ?? 0) + 1;
-    setSelectedSkills(previous => ({ ...previous, [id]: skill }));
-  };
-  const deliver = async (
-    target: Session,
-    text: string,
-    skill: SelectedSkill | null,
-    onAcknowledge: () => void,
-    queued = false,
-    selection: ModelSelection | null = null,
-    mode: SessionMode | null = null,
-    attachments: readonly MessageAttachment[] = [],
-    codeComments: readonly CodeComment[] = [],
-  ) => {
-    const sessionId = target.id;
-    const attachmentIds = [...attachments, ...codeComments]
-      .map(item => `${item.id}@${item.offset ?? ''}`)
-      .join();
-    const sessionKey = entityKey(target);
-    const hostId = target.hostId;
-    const skillId = skill?.id;
-    const skillHash = skill?.contentHash;
-    const prior = sendAttempts.current[sessionKey];
-    const attempt =
-      prior?.text === text &&
-      prior.skillId === skillId &&
-      prior.skillHash === skillHash &&
-      prior.selection?.model === selection?.model &&
-      prior.selection?.effort === selection?.effort &&
-      prior.mode === mode &&
-      prior.attachmentIds === attachmentIds
-        ? prior
-        : {
-            text,
-            skillId,
-            skillHash,
-            selection,
-            mode,
-            attachmentIds,
-            messageId: crypto.randomUUID(),
-          };
-    sendAttempts.current[sessionKey] = attempt;
-    sendingRef.current = true;
-    setSending(true);
-    setFeedbackNotice(previous =>
-      previous?.key === sessionKey ? null : previous,
-    );
-    setErrors(previous => ({ ...previous, [sessionKey]: '' }));
-    const acknowledge = () => {
-      delete sendAttempts.current[sessionKey];
-      onAcknowledge();
-    };
-    try {
-      const api = desktopApi(hostId);
-      const session = await (queued ? api.queueMessage : api.sendMessage)({
-        sessionId,
-        messageId: attempt.messageId,
-        text,
-        ...(skillId ? { skillId } : {}),
-        ...(skillHash ? { skillHash } : {}),
-        ...(selection
-          ? { model: selection.model, effort: selection.effort }
-          : {}),
-        ...(mode ? { mode } : {}),
-        ...(attachments.length
-          ? {
-              attachments: supportsInlineAttachments(hostId)
-                ? [...attachments]
-                : attachments.map(withoutPlacement),
-            }
-          : {}),
-        ...(codeComments.length ? { codeComments: [...codeComments] } : {}),
-      });
-      store.merge([session]);
-      acknowledge();
-    } catch (failure) {
-      const detail = errorDetail(failure);
-      if (isCostBudgetRefusal(detail)) {
-        delete sendAttempts.current[sessionKey];
-        setErrors(previous => ({ ...previous, [sessionKey]: detail }));
-        return;
-      }
-      setErrors(previous => ({
-        ...previous,
-        [sessionKey]: `Could not confirm that the message was sent. ${detail}`,
-      }));
-      try {
-        const history = await store.recover(hostId);
-        const recovered = history.find(session => session.id === sessionId);
-        if (
-          recovered?.messages.some(
-            message => message.id === attempt.messageId,
-          ) ||
-          recovered?.queue.some(item => item.id === attempt.messageId)
-        )
-          acknowledge();
-      } catch (recoveryFailure) {
-        setErrors(previous => ({
-          ...previous,
-          [sessionKey]: `${previous[sessionKey] ?? ''} Could not refresh the conversation. ${errorDetail(recoveryFailure)} You can retry the same message.`,
-        }));
-      }
-    } finally {
-      sendingRef.current = false;
-      setSending(false);
-    }
-  };
-  const canSteerSelected =
-    !!selected?.runId &&
-    selected.provider === 'Codex' &&
-    selected.status === 'running' &&
-    selected.messages.some(
-      message =>
-        message.runId === selected.runId && message.author === 'operator',
-    ) &&
-    (selected.parentId
-      ? orchestration
-      : !!selectedComputer?.capabilities.includes('operator-turn-steering') &&
-        !selected.workflowRunId &&
-        !selected.workflowStepId &&
-        !selected.scheduledJobId &&
-        selected.role !== 'worker') &&
-    !selected.pendingApprovals.length &&
-    !selected.queue.some(item => item.held) &&
-    !pendingModeOf(selected) &&
-    !modelSelections[selectedKey] &&
-    !selectedSkills[selectedKey] &&
-    !composerAttachments.items(selectedKey).length &&
-    !fileReferences(selectedKey).items.length;
-  const send = async (
-    typed?: { text: string; skill: SelectedSkill },
-    forceQueue = false,
-  ) => {
-    if (!selected || sendingRef.current || connection !== 'ready') return;
-    if (
-      !folderBusy &&
-      selected.status !== 'running' &&
-      (selectedProviderState?.status?.status !== 'ready' ||
-        selectedProviderState.loading ||
-        selectedProviderState.error)
-    )
-      return;
-    const sessionKey = entityKey(selected);
-    const draft = drafts[sessionKey] ?? '';
-    const base = typed?.text ?? draft.trim();
-    const leading = Math.max(0, draft.indexOf(base));
-    const references = fileReferences(sessionKey);
-    const { text, offset } = expandReferences(base, references.items, leading);
-    if (!text || text.length > 32000) return;
-    if (composerAttachments.pending(sessionKey)) return;
-    const attachments = placeInText(
-      composerAttachments.ready(sessionKey),
-      leading,
-      base.length,
-    ).map(item =>
-      item.offset == null ? item : { ...item, offset: offset(item.offset) },
-    );
-    const codeComments = readyCodeComments(
-      sessionKey,
-      leading,
-      base.length,
-    ).map(item =>
-      item.offset == null ? item : { ...item, offset: offset(item.offset) },
-    );
-    const version = draftVersions.current[sessionKey] ?? 0;
-    const skill = typed?.skill ?? selectedSkills[sessionKey] ?? null;
-    const selection = modelSelections[sessionKey] ?? null;
-    const mode = pendingModeOf(selected);
-    const running =
-      selected.status === 'running' || selected.status === 'stopping';
-    setFeedbackNotice(null);
-    if (
-      !forceQueue &&
-      canSteerSelected &&
-      selected.runId &&
-      !skill &&
-      !selection &&
-      !mode &&
-      !attachments.length &&
-      !codeComments.length
-    ) {
-      sendingRef.current = true;
-      setSending(true);
-      try {
-        const result = await window.nesvo.steerChildSession(
-          {
-            sessionId: selected.id,
-            expectedRunId: selected.runId,
-            text,
-            fallback: 'queue',
-            actionId: crypto.randomUUID(),
-          },
-          selected.hostId,
-        );
-        const warning = result.status === 'delivery-unknown';
-        setFeedbackNotice({
-          key: sessionKey,
-          warning,
-          text:
-            result.status === 'steered'
-              ? 'Steered'
-              : result.status === 'queued'
-                ? result.reason
-                : warning
-                  ? 'Delivery unconfirmed'
-                  : 'Feedback is waiting for a decision.',
-        });
-        if ((draftVersions.current[sessionKey] ?? 0) === version)
-          setDrafts(previous => ({ ...previous, [sessionKey]: '' }));
-      } catch (error) {
-        setFeedbackNotice({
-          key: sessionKey,
-          warning: true,
-          text: errorDetail(error),
-        });
-      } finally {
-        sendingRef.current = false;
-        setSending(false);
-      }
-      return;
-    }
-    await deliver(
-      selected,
-      text,
-      skill,
-      () => {
-        clearModelSelection(sessionKey, selection);
-        clearModeSelection(sessionKey, mode);
-        composerAttachments.clear(sessionKey, attachments);
-        clearCodeComments(sessionKey, codeComments);
-        if ((draftVersions.current[sessionKey] ?? 0) === version) {
-          setDrafts(previous => ({ ...previous, [sessionKey]: '' }));
-          setSelectedSkills(previous => ({ ...previous, [sessionKey]: null }));
-          references.onChange([]);
-        }
-      },
-      folderBusy || running,
-      selection,
-      mode,
-      attachments,
-      codeComments,
-    );
-  };
-  const resend = async () => {
-    if (!selected || sendingRef.current || connection !== 'ready' || folderBusy)
-      return;
-    const last = selected.messages.findLast(
-      message => message.author === 'operator',
-    );
-    if (!last) return;
-    const sessionKey = entityKey(selected);
-    const selection = modelSelections[sessionKey] ?? null;
-    const mode = pendingModeOf(selected);
-    delete sendAttempts.current[sessionKey];
-    await deliver(
-      selected,
-      last.body,
-      null,
-      () => {
-        clearModelSelection(sessionKey, selection);
-        clearModeSelection(sessionKey, mode);
-      },
-      false,
-      selection,
-      mode,
-      last.attachments,
-      last.codeComments,
-    );
-  };
-  const changeQueued = async (
-    target: Session,
-    messageId: string,
-    action: 'cancel' | 'start',
-  ) => {
-    const key = entityKey(target);
-    const api = desktopApi(target.hostId);
-    if (action === 'start' && sendingRef.current) return false;
-    if (action === 'start') {
-      sendingRef.current = true;
-      setSending(true);
-      setFeedbackNotice(previous => (previous?.key === key ? null : previous));
-    }
-    setErrors(previous => ({ ...previous, [key]: '' }));
-    try {
-      const input = { sessionId: target.id, messageId };
-      store.merge([
-        await (action === 'cancel'
-          ? api.cancelQueued(input)
-          : api.startQueued(
-              store.computers
-                .find(computer => computer.id === target.hostId)
-                ?.capabilities.includes('queued-send-now')
-                ? {
-                    ...input,
-                    actionId: crypto.randomUUID(),
-                    expectedRunId:
-                      target.status === 'running' ? target.runId : null,
-                  }
-                : input,
-            )),
-      ]);
-      return true;
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [key]: `${action === 'cancel' ? 'Could not remove the queued message.' : 'Could not send the queued message.'} ${errorDetail(failure)}`,
-      }));
-      return false;
-    } finally {
-      if (action === 'start') {
-        sendingRef.current = false;
-        setSending(false);
-      }
-    }
-  };
-  const editQueued = async (
-    target: Session,
-    messageId: string,
-    text: string,
-  ) => {
-    const entry = target.queue.find(item => item.id === messageId);
-    if (!(await changeQueued(target, messageId, 'cancel'))) return;
-    const key = entityKey(target);
-    changeDraft(key, text);
-    if (entry?.attachments) composerAttachments.restore(key, entry.attachments);
-    if (entry?.codeComments) restoreCodeComments(key, entry.codeComments);
-    const model = entry?.model;
-    if (model)
-      setModelSelections(previous => ({
-        ...previous,
-        [key]: { model, effort: entry.effort ?? null },
-      }));
-    const mode = entry?.mode;
-    if (mode)
-      setModeSelections(previous => ({
-        ...previous,
-        [key]: mode === target.mode ? null : mode,
-      }));
-  };
-  const startThread = async (
-    input: CreateSessionInput,
-    text: string,
-    skill: SelectedSkill | null,
-    attachments: MessageAttachment[],
-    references: FileReference[],
-  ) => {
-    const hostId = threadSetup.hostId;
-    const draftVersion = draftVersions.current[newThreadDraftKey] ?? 0;
-    const referenceVersion = draftVersions.current[newThreadReferenceKey] ?? 0;
-    const expanded = expandReferences(text, references, 0);
-    if (threadRequest.current || sendingRef.current)
-      throw new Error('Another thread is still starting.');
-    if (!store.hostReady(hostId))
-      throw new Error('Connect this computer before starting a thread.');
-    threadRequest.current = true;
-    const origin = navigationVersion.current;
-    const group =
-      creationGroup?.hostId === hostId && store.supportsGroups(hostId)
-        ? store.groups(hostId).find(item => item.id === creationGroup.groupId)
-        : undefined;
-    try {
-      const fingerprint = JSON.stringify([
-        origin,
-        hostId,
-        input,
-        text,
-        skill?.id,
-        skill?.contentHash,
-        attachments,
-        references,
-      ]);
-      if (pendingCreation.current?.fingerprint !== fingerprint)
-        pendingCreation.current = {
-          fingerprint,
-          requestId: crypto.randomUUID(),
-        };
-      const autonomyLevel =
-        computerAutonomy.view(hostId)?.autonomy.level ?? 'ask';
-      const session = await desktopApi(hostId).createSession({
-        ...input,
-        ...(autonomyLevel !== 'ask' &&
-        !group?.defaults.mode &&
-        !readNewSessionDefaults().mode &&
-        input.mode === autonomyTargetModes.auto[input.provider ?? 'Claude Code']
-          ? { modeFromAutonomy: true }
-          : {}),
-        ...(group ? { groupId: group.id } : {}),
-        requestId: pendingCreation.current.requestId,
-      });
-      pendingCreation.current = null;
-      store.merge([session]);
-      setCreationGroup(null);
-      const workflow = group?.defaults.workflow;
-      if (workflow && supportsSessionWorkflow(hostId))
-        await assignWorkflow(session, workflow);
-      const key = entityKey(session);
-      draftVersions.current[key] = (draftVersions.current[key] ?? 0) + 1;
-      const version = draftVersions.current[key];
-      composerAttachments.restore(key, attachments);
-      fileReferences(key).onChange(references);
-      if ((draftVersions.current[newThreadDraftKey] ?? 0) === draftVersion) {
-        setDrafts(previous => ({ ...previous, [newThreadDraftKey]: '' }));
-      }
-      composerAttachments.clear(newThreadAttachmentKey, attachments);
-      if (
-        (draftVersions.current[newThreadReferenceKey] ?? 0) === referenceVersion
-      )
-        fileReferences(newThreadReferenceKey).onChange([]);
-      setDrafts(previous => ({ ...previous, [key]: text }));
-      setSelectedSkills(previous => ({ ...previous, [key]: skill }));
-      if (navigationVersion.current === origin) select(key);
-      await deliver(
-        session,
-        expanded.text,
-        skill,
-        () => {
-          composerAttachments.clear(key, attachments);
-          if ((draftVersions.current[key] ?? 0) === version) {
-            fileReferences(key).onChange([]);
-            setDrafts(previous => ({ ...previous, [key]: '' }));
-            setSelectedSkills(previous => ({ ...previous, [key]: null }));
-          }
-        },
-        !!session.worktree &&
-          supportsWorktreeRecipes(
-            store.computers.find(computer => computer.id === hostId),
-          ),
-        null,
-        null,
-        attachments.map(item =>
-          item.offset == null
-            ? item
-            : { ...item, offset: expanded.offset(item.offset) },
-        ),
-      );
-    } finally {
-      threadRequest.current = false;
-    }
-  };
-  const startWorkflowTask = async (
-    input: StartWorkflowTaskInput,
-  ): Promise<'opened' | 'started'> => {
-    const hostId = threadSetup.hostId;
-    if (threadRequest.current || sendingRef.current)
-      throw new Error('Another thread is still starting.');
-    if (!store.hostReady(hostId))
-      throw new Error('Connect this computer before starting a task.');
-    threadRequest.current = true;
-    const origin = navigationVersion.current;
-    let run: Awaited<ReturnType<typeof window.nesvo.workflows.startTask>>;
-    try {
-      run = await window.nesvo.workflows.startTask(hostId, input);
-    } finally {
-      threadRequest.current = false;
-    }
-    store.mergeWorkflowRuns([run]);
-    if (!run.sessionId) return 'started';
-    try {
-      const history = await store.recover(hostId);
-      const session = history.find(item => item.id === run.sessionId);
-      if (!session || navigationVersion.current !== origin) return 'started';
-      select(entityKey(session));
-      return 'opened';
-    } catch {
-      return 'started';
-    }
-  };
+  const {
+    deliver,
+    canSteerSelected,
+    send,
+    resend,
+    changeQueued,
+    editQueued,
+    stop,
+  } = useSendMessage({
+    sendAttempts,
+    sendingRef,
+    setSending,
+    setFeedbackNotice,
+    setErrors,
+    supportsInlineAttachments,
+    store,
+    selected,
+    orchestration,
+    selectedComputer,
+    pendingModeOf,
+    modelSelections,
+    selectedKey,
+    selectedSkills,
+    composerAttachments,
+    fileReferences,
+    connection,
+    folderBusy,
+    selectedProviderState,
+    drafts,
+    draftVersions,
+    setDrafts,
+    clearModelSelection,
+    clearModeSelection,
+    setSelectedSkills,
+    changeDraft,
+    setModelSelections,
+    setModeSelections,
+    stopping,
+  });
+  const {
+    startThread,
+    startWorkflowTask,
+    threadBusyReason,
+    creationGroupName,
+  } = useSessionStart({
+    threadSetup,
+    draftVersions,
+    newThreadDraftKey,
+    newThreadReferenceKey,
+    threadRequest,
+    sendingRef,
+    store,
+    navigationVersion,
+    creationGroup,
+    pendingCreation,
+    computerAutonomy,
+    setCreationGroup,
+    supportsSessionWorkflow,
+    assignWorkflow,
+    composerAttachments,
+    fileReferences,
+    setDrafts,
+    newThreadAttachmentKey,
+    setSelectedSkills,
+    select,
+    deliver,
+  });
   const controlWorkflow = async (
     action: 'stop' | 'resume' | 'confirm',
     stepId = '',
@@ -2121,375 +1383,26 @@ export function Workspace({
       });
     }
   };
-  const threadBusyReason =
-    store.loading || store.error ? 'Session history is still loading.' : '';
-  const stop = async (target: Session | undefined = selected) => {
-    if (
-      !target?.runId ||
-      !store.hostReady(target.hostId) ||
-      target.status !== 'running' ||
-      stopping.current.has(hostKey(target.runId, target.hostId))
-    )
-      return '';
-    const { id: sessionId, runId } = target;
-    const key = entityKey(target);
-    const runKey = hostKey(runId, target.hostId);
-    stopping.current.add(runKey);
-    setErrors(previous => ({ ...previous, [key]: '' }));
-    try {
-      store.merge([
-        await desktopApi(target.hostId).stopRun({ sessionId, runId }),
-      ]);
-    } catch (failure) {
-      const message = `Could not stop the run. ${errorDetail(failure)}`;
-      setErrors(previous => ({ ...previous, [key]: message }));
-      try {
-        await store.recover(target.hostId);
-      } catch (recoveryFailure) {
-        setErrors(previous => ({
-          ...previous,
-          [key]: `${previous[key] ?? ''} Could not refresh the conversation. ${errorDetail(recoveryFailure)}`,
-        }));
-      }
-      return message;
-    } finally {
-      stopping.current.delete(runKey);
-    }
-    return '';
-  };
-  const respondApproval = async (
-    input: RespondApprovalInput,
-    hostId = 'local',
-  ) => {
-    const session = store.sessions.find(
-      item => item.id === input.sessionId && item.hostId === hostId,
-    );
-    const approval = session?.pendingApprovals.find(
-      item => item.id === input.requestId,
-    );
-    if (
-      !session ||
-      !approval ||
-      session.runId !== input.runId ||
-      session.status !== 'running' ||
-      !store.hostReady(hostId) ||
-      store.loading ||
-      store.error
-    )
-      return;
-    const { sessionId, runId, requestId } = input;
-    const key = `${hostKey(sessionId, hostId)}/${runId}/${requestId}`;
-    if (approvalRequests.current.has(key)) return;
-    approvalRequests.current.add(key);
-    setApprovalPending(previous => ({ ...previous, [key]: true }));
-    setErrors(previous => ({ ...previous, [hostKey(sessionId, hostId)]: '' }));
-    try {
-      store.merge([
-        await desktopApi(hostId).respondApproval({
-          ...input,
-          ...(approval.fingerprint
-            ? { fingerprint: approval.fingerprint }
-            : {}),
-        }),
-      ]);
-      if (input.allowScope && hostId === selectedHostId)
-        void autonomy.execute({ action: 'read' }).catch(() => undefined);
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [hostKey(sessionId, hostId)]:
-          `Could not send the decision. ${errorDetail(failure)}`,
-      }));
-      try {
-        await store.recover(hostId);
-      } catch (recoveryFailure) {
-        setErrors(previous => ({
-          ...previous,
-          [hostKey(sessionId, hostId)]:
-            `${previous[hostKey(sessionId, hostId)] ?? ''} Could not refresh the conversation. ${errorDetail(recoveryFailure)}`,
-        }));
-      }
-    } finally {
-      approvalRequests.current.delete(key);
-      setApprovalPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
-  const [restartingWorkers, setRestartingWorkers] = useState(false);
-  const [workerRestartErrors, setWorkerRestartErrors] = useState<
-    Record<string, string>
-  >({});
-  const continueWorkers = async (coordinator: Session, targets: Session[]) => {
-    setRestartingWorkers(true);
-    const failures: string[] = [];
-    try {
-      for (const worker of targets) {
-        if (!worker.runId) continue;
-        try {
-          store.merge([
-            await desktopApi(coordinator.hostId).continueWorker({
-              sessionId: coordinator.id,
-              workerId: worker.id,
-              interruptedRunId: worker.runId,
-              messageId: crypto.randomUUID(),
-            }),
-          ]);
-        } catch (failure) {
-          failures.push(`${worker.title} / ${errorDetail(failure)}`);
-        }
-      }
-    } finally {
-      setWorkerRestartErrors(previous => ({
-        ...previous,
-        [entityKey(coordinator)]: failures.join(' '),
-      }));
-      setRestartingWorkers(false);
-    }
-  };
-  const continueCoordinator = async (session: Session) => {
-    if (!session.coordinatorWait) return;
-    store.merge([
-      await desktopApi(session.hostId).continueCoordinator({
-        sessionId: session.id,
-        waitRunId: session.coordinatorWait.runId,
-        messageId: crypto.randomUUID(),
-      }),
-    ]);
-  };
-  const decideSessionParent = async (
-    input: DecideSessionParentInput,
-    hostId = 'local',
-  ) => {
-    const sessionKey = hostKey(input.sessionId, hostId);
-    const key = `${sessionKey}/${input.requestId}`;
-    if (parentPending[key] || !store.hostReady(hostId)) return;
-    setParentPending(previous => ({ ...previous, [key]: true }));
-    setErrors(previous => ({ ...previous, [sessionKey]: '' }));
-    try {
-      store.merge([await desktopApi(hostId).decideSessionParent(input)]);
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [sessionKey]: `Could not send the decision. ${errorDetail(failure)}`,
-      }));
-    } finally {
-      setParentPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
-  const decideDelegation = async (
-    input: DecideDelegationInput,
-    hostId = 'local',
-  ) => {
-    const session = store.sessions.find(
-      item => item.id === input.sessionId && item.hostId === hostId,
-    );
-    if (
-      !session ||
-      session.runId !== input.runId ||
-      session.status !== 'running' ||
-      !store.hostReady(hostId) ||
-      store.loading ||
-      store.error ||
-      !session.delegations.some(
-        delegation =>
-          delegation.id === input.delegationId &&
-          delegation.runId === input.runId &&
-          delegation.status === 'pending',
-      )
-    )
-      return;
-    const { sessionId, runId, delegationId } = input;
-    const key = `${hostKey(sessionId, hostId)}/${runId}/${delegationId}`;
-    if (delegationRequests.current.has(key)) return;
-    delegationRequests.current.add(key);
-    setDelegationPending(previous => ({ ...previous, [key]: true }));
-    setErrors(previous => ({ ...previous, [hostKey(sessionId, hostId)]: '' }));
-    try {
-      store.merge([await desktopApi(hostId).decideDelegation(input)]);
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [hostKey(sessionId, hostId)]:
-          `Could not send the worker decision. ${errorDetail(failure)}`,
-      }));
-      try {
-        await store.recover(hostId);
-      } catch (recoveryFailure) {
-        setErrors(previous => ({
-          ...previous,
-          [hostKey(sessionId, hostId)]:
-            `${previous[hostKey(sessionId, hostId)] ?? ''} Could not refresh the conversation. ${errorDetail(recoveryFailure)}`,
-        }));
-      }
-    } finally {
-      delegationRequests.current.delete(key);
-      setDelegationPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
-  const decideWorkerPlan = async (
-    input: DecideWorkerPlanInput,
-    hostId = 'local',
-  ) => {
-    const session = store.sessions.find(
-      item => item.id === input.sessionId && item.hostId === hostId,
-    );
-    if (
-      !session ||
-      session.runId !== input.runId ||
-      session.status !== 'running' ||
-      !store.hostReady(hostId) ||
-      store.loading ||
-      store.error ||
-      !session.delegations.some(
-        delegation =>
-          delegation.id === input.delegationId &&
-          delegation.runId === input.runId &&
-          delegation.status === 'plan-ready',
-      )
-    )
-      return;
-    const { sessionId, runId, delegationId } = input;
-    const key = `${hostKey(sessionId, hostId)}/${runId}/${delegationId}`;
-    if (delegationRequests.current.has(key)) return;
-    delegationRequests.current.add(key);
-    setDelegationPending(previous => ({ ...previous, [key]: true }));
-    setErrors(previous => ({ ...previous, [hostKey(sessionId, hostId)]: '' }));
-    try {
-      store.merge([await desktopApi(hostId).decideWorkerPlan(input)]);
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [hostKey(sessionId, hostId)]:
-          `Could not send the plan decision. ${errorDetail(failure)}`,
-      }));
-      try {
-        await store.recover(hostId);
-      } catch (recoveryFailure) {
-        setErrors(previous => ({
-          ...previous,
-          [hostKey(sessionId, hostId)]:
-            `${previous[hostKey(sessionId, hostId)] ?? ''} Could not refresh the conversation. ${errorDetail(recoveryFailure)}`,
-        }));
-      }
-    } finally {
-      delegationRequests.current.delete(key);
-      setDelegationPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
-  const reviewBlockedReason = (review: Review) =>
-    !store.hostReady(review.hostId)
-      ? 'Connect this computer and sync its history before making a decision.'
-      : store.sessions.some(
-            session =>
-              session.hostId === review.hostId &&
-              (session.status === 'running' || session.status === 'stopping'),
-          ) || sending
-        ? 'Result review is available once this computer’s sessions and workers finish.'
-        : '';
-  const decideReview = async (
-    review: Review,
-    decision: DecideReviewInput['decision'],
-    feedback: string,
-  ) => {
-    const key = entityKey(review);
-    if (reviewRequests.current.has(key) || reviewBlockedReason(review)) return;
-    if (
-      review.status !== 'pending' ||
-      (decision === 'accept' && review.diff.status === 'unavailable') ||
-      (decision === 'request-changes' && !feedback.trim())
-    )
-      return;
-    const prior = reviewAttempts.current[key];
-    const attempt =
-      prior?.version === review.version &&
-      prior.decision === decision &&
-      prior.feedback === feedback.trim()
-        ? prior
-        : {
-            reviewId: review.id,
-            version: review.version,
-            decisionId: crypto.randomUUID(),
-            decision,
-            feedback: feedback.trim(),
-          };
-    reviewAttempts.current[key] = attempt;
-    reviewRequests.current.add(key);
-    setReviewPending(previous => ({ ...previous, [key]: true }));
-    setReviewErrors(previous => ({ ...previous, [key]: '' }));
-    const acknowledge = (result: Review) => {
-      store.mergeReviews([result]);
-      setReviewErrors(previous => ({ ...previous, [key]: '' }));
-      delete reviewAttempts.current[key];
-      if (attempt.decision === 'request-changes') {
-        select(hostKey(result.sessionId, result.hostId));
-        void store.recover(review.hostId).catch(failure =>
-          setErrors(previous => ({
-            ...previous,
-            [hostKey(result.sessionId, result.hostId)]:
-              `The correction was requested, but the conversation could not be refreshed. ${errorDetail(failure)}`,
-          })),
-        );
-      }
-    };
-    try {
-      acknowledge(await desktopApi(review.hostId).decideReview(attempt));
-    } catch (failure) {
-      setReviewErrors(previous => ({
-        ...previous,
-        [key]: `Could not save the decision. ${errorDetail(failure)}`,
-      }));
-      try {
-        const history = await store.recoverReviews(review.hostId);
-        const confirmed = history.find(
-          result =>
-            result.id === review.id &&
-            result.decision?.id === attempt.decisionId,
-        );
-        if (confirmed) acknowledge(confirmed);
-      } catch (recoveryFailure) {
-        setReviewErrors(previous => ({
-          ...previous,
-          [key]: `${previous[key] ?? ''} Could not refresh the results. ${errorDetail(recoveryFailure)} Retrying the same decision will not create a duplicate request.`,
-        }));
-      }
-    } finally {
-      reviewRequests.current.delete(key);
-      setReviewPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
-  const reviewDecisionProps = {
-    blockedReason: '',
-    getBlockedReason: reviewBlockedReason,
-    pending: reviewPending,
-    decisionErrors: reviewErrors,
-    feedbacks: reviewFeedbacks,
-    onFeedback: (reviewId: string, value: string) =>
-      setReviewFeedbacks(previous => ({ ...previous, [reviewId]: value })),
-    onDecision: (
-      review: Review,
-      decision: DecideReviewInput['decision'],
-      feedback: string,
-    ) => void decideReview(review, decision, feedback),
-  };
+  const {
+    approvalPending,
+    delegationPending,
+    parentPending,
+    stages,
+    respondApproval,
+    restartingWorkers,
+    workerRestartErrors,
+    continueWorkers,
+    continueCoordinator,
+    decideSessionParent,
+    decideDelegation,
+    decideWorkerPlan,
+  } = useApprovals({ store, setErrors, selectedHostId, autonomy });
+  const { reviewDecisionProps } = useReviewDecisions({
+    store,
+    sending,
+    select,
+    setErrors,
+  });
   const runningSessions = store.sessions.filter(
     session => session.status === 'running' || session.status === 'stopping',
   );
@@ -2731,8 +1644,6 @@ export function Workspace({
   ];
   const latestRun = (job: ScheduledJob): ScheduledJobRun | undefined =>
     automations.runs(job).runs[0];
-  const operationEnabled =
-    connection === 'ready' && !store.loading && !store.error;
   const pullRequestsAvailable = store.computers.some(computer =>
     computer.capabilities.includes('pull-requests'),
   );
@@ -2952,102 +1863,23 @@ ${text}`
     setResumeError('');
     setResumeTarget({ session, messageId: crypto.randomUUID() });
   };
-  const compactSession = async (target: Session, instructions?: string) => {
-    setThreadActionPending(true);
-    setCompactError('');
-    const key = entityKey(target);
-    try {
-      const session = await desktopApi(target.hostId).compactSession({
-        sessionId: target.id,
-        revision: target.revision,
-        ...(instructions ? { instructions } : {}),
-      });
-      store.merge([session]);
-      setErrors(previous => ({ ...previous, [key]: '' }));
-      return true;
-    } catch (error) {
-      const detail = `The conversation could not be compacted. ${errorDetail(error)}`;
-      if (instructions) setCompactError(detail);
-      else setErrors(previous => ({ ...previous, [key]: detail }));
-      return false;
-    } finally {
-      setThreadActionPending(false);
-    }
-  };
-  const managedSession = (session: Session) =>
-    session.role === 'worker' ||
-    !!session.workflowRunId ||
-    !!session.scheduledJobId;
-  const threadActionBusy = (session: Session) =>
-    threadActionPending ||
-    !store.hostReady(session.hostId) ||
-    session.status === 'running' ||
-    session.status === 'stopping';
-  const runConversationCommand = async (
-    command: 'clear' | 'compact',
-    target: Session,
-  ) => {
-    const key = entityKey(target);
-    const computer = store.computers.find(item => item.id === target.hostId);
-    const unavailable = managedSession(target)
-      ? 'This conversation is managed by its parent run.'
-      : !store.hostReady(target.hostId)
-        ? 'Connect this computer to use the command.'
-        : threadActionBusy(target)
-          ? 'Wait for the current action to finish or use Stop.'
-          : command === 'compact' && !supportsCompaction(target.hostId)
-            ? 'Conversation compaction is unavailable on this computer.'
-            : command === 'clear' &&
-                !computer?.capabilities.includes('fresh-conversation')
-              ? 'Update the host on this computer to use /clear.'
-              : '';
-    if (unavailable) {
-      setErrors(previous => ({ ...previous, [key]: unavailable }));
-      return;
-    }
-    if (command === 'compact') {
-      await compactSession(target);
-      return;
-    }
-    if (clearing.current) return;
-    clearing.current = true;
-    setThreadActionPending(true);
-    const origin = navigationVersion.current;
-    try {
-      if (
-        clearAttempt.current?.source !== key ||
-        clearAttempt.current.revision !== target.revision
-      )
-        clearAttempt.current = {
-          source: key,
-          revision: target.revision,
-          id: crypto.randomUUID(),
-        };
-      const session = await desktopApi(target.hostId).createSession({
-        requestId: clearAttempt.current.id,
-        title: 'New conversation',
-        provider: target.provider,
-        model: target.model,
-        mode: 'read-only',
-        profileId: target.profileId,
-        freshFrom: { sessionId: target.id, revision: target.revision },
-      });
-      clearAttempt.current = null;
-      store.merge([session]);
-      if (target.mode === 'full-access')
-        setErrors(previous => ({
-          ...previous,
-          [entityKey(session)]:
-            'The new conversation starts in Read-only. Full access requires its own confirmation.',
-        }));
-      if (navigationVersion.current === origin) select(entityKey(session));
-    } catch (failure) {
-      setErrors(previous => ({ ...previous, [key]: errorDetail(failure) }));
-    } finally {
-      clearing.current = false;
-      setThreadActionPending(false);
-    }
-  };
+  const {
+    compactSession,
+    managedSession,
+    threadActionBusy,
+    runConversationCommand,
+  } = useConversationActions({
+    setThreadActionPending,
+    setCompactError,
+    store,
+    setErrors,
+    threadActionPending,
+    supportsCompaction,
+    clearing,
+    navigationVersion,
+    clearAttempt,
+    select,
+  });
   const sessionConversationActions = (session: Session) =>
     !window.nesvo || managedSession(session)
       ? []
@@ -3206,11 +2038,6 @@ ${text}`
             onSelect: () => void openInTerminal(session),
           },
         ];
-  const creationGroupName = creationGroup
-    ? store
-        .groups(creationGroup.hostId)
-        .find(group => group.id === creationGroup.groupId)?.name
-    : undefined;
   const exportAction = (session: Session): RowAction => ({
     label: 'Export as Markdown…',
     icon: <FileDown />,
@@ -3504,52 +2331,13 @@ ${text}`
       ((sidebarOpen && viewportWidth >= 768) || navigationOpen),
     runningAppsEnabled && !browsing && !creating ? (selected ?? null) : null,
   );
-  const readableMessageSession =
-    selected && store.hostReady(selectedHostId) ? selected.id : null;
-  const checkMessageFile = useMemo(() => {
-    const directories = new Map<string, Promise<Set<string>>>();
-    return async (path: string) => {
-      if (!readableMessageSession) return false;
-      const directory = path.slice(0, Math.max(0, path.lastIndexOf('/')));
-      let entries = directories.get(directory);
-      if (!entries) {
-        if (directories.size >= 64) return false;
-        entries = desktopApi(selectedHostId)
-          .listWorkspaceDirectory({
-            sessionId: readableMessageSession,
-            path: directory,
-          })
-          .then(
-            result =>
-              new Set(
-                result.entries
-                  .filter(entry => entry.kind === 'file')
-                  .map(entry => entry.path),
-              ),
-            () => {
-              directories.delete(directory);
-              return new Set<string>();
-            },
-          );
-        directories.set(directory, entries);
-      }
-      return (await entries).has(path);
-    };
-  }, [readableMessageSession, selectedHostId]);
-  const selectedApps = selected
-    ? (runningApps.get(entityKey(selected)) ?? [])
-    : [];
-  const portOwner = (id: string) => {
-    const session = hostSessions.find(item => item.id === id);
-    if (!session) return 'Session';
-    const role =
-      session.role === 'worker'
-        ? 'Worker'
-        : session.parentId
-          ? 'Child session'
-          : 'Session';
-    return role + ' · ' + session.title;
-  };
+  const { checkMessageFile, selectedApps, portOwner } = useMessageFileLinks({
+    selected,
+    store,
+    selectedHostId,
+    runningApps,
+    hostSessions,
+  });
   const sidebarProps = {
     runningApps,
     profilesFor,
@@ -3697,13 +2485,6 @@ ${text}`
   const reviewSessionPullRequest = sessionPullRequest
     ? () => reviewPullRequest(sessionPullRequest)
     : undefined;
-  const openSkills = () => {
-    diffTrigger.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setPanel('skills');
-  };
   const toggleHeaderPanel = (
     kind: 'terminal' | 'context',
     trigger: HTMLElement | null,
@@ -4777,47 +3558,28 @@ ${text}`
         />
         <main className="relative flex min-h-0 min-w-0 flex-1">
           {showingNewThread ? (
-            <NewThread
-              setup={threadSetup}
-              draft={drafts[newThreadDraftKey] ?? ''}
-              onDraft={value => changeDraft(newThreadDraftKey, value)}
-              attachments={attachmentDraft(
-                newThreadAttachmentKey,
-                threadSetup.hostId,
-              )}
-              references={referenceDraft(newThreadReferenceKey)}
-              onSetupChange={setThreadSetup}
-              computers={store.computers}
-              defaultFolders={defaultFolders.folders}
-              statuses={store.providerStates(threadSetup.hostId)}
-              profiles={profilesFor(threadSetup.hostId)}
-              onRefreshProvider={provider =>
-                void store.refreshProvider(provider, threadSetup.hostId)
-              }
-              onManageComputers={() => setSettingsPage('computers')}
-              setupSummary={
-                <NewSessionSetupFinding
-                  computer={store.computers.find(
-                    computer => computer.id === threadSetup.hostId,
-                  )}
-                  directory={threadSetup.directory.trim()}
-                  onReview={() => {
-                    setAccountSettingsHostId(threadSetup.hostId);
-                    setSetupReviewDirectory(threadSetup.directory.trim());
-                    setSettingsPage('your-setup');
-                  }}
-                />
-              }
-              busyReason={threadBusyReason}
-              gitRepository={!!branch && branch.kind !== 'none'}
-              hostApi={desktopApi(threadSetup.hostId)}
-              onAdopted={session => {
-                store.merge([session]);
-                setCreationGroup(null);
-                select(entityKey(session));
-              }}
-              onStart={startThread}
-              onStartWorkflow={startWorkflowTask}
+            <NewThreadPane
+              threadSetup={threadSetup}
+              drafts={drafts}
+              newThreadDraftKey={newThreadDraftKey}
+              changeDraft={changeDraft}
+              attachmentDraft={attachmentDraft}
+              newThreadAttachmentKey={newThreadAttachmentKey}
+              referenceDraft={referenceDraft}
+              newThreadReferenceKey={newThreadReferenceKey}
+              setThreadSetup={setThreadSetup}
+              store={store}
+              defaultFolders={defaultFolders}
+              profilesFor={profilesFor}
+              setSettingsPage={setSettingsPage}
+              setAccountSettingsHostId={setAccountSettingsHostId}
+              setSetupReviewDirectory={setSetupReviewDirectory}
+              threadBusyReason={threadBusyReason}
+              branch={branch}
+              setCreationGroup={setCreationGroup}
+              select={select}
+              startThread={startThread}
+              startWorkflowTask={startWorkflowTask}
             />
           ) : workflowsView && workflowsEditor ? (
             <Suspense
@@ -5187,567 +3949,121 @@ ${text}`
               )}
             </div>
           ) : selected ? (
-            <div
-              className={cn(
-                'flex min-h-0 min-w-0 flex-1',
-                visiblePanel &&
-                  visiblePanel !== 'pull-request' &&
-                  'max-[1200px]:hidden',
-              )}
-            >
-              <Conversation
-                key={selectedKey}
-                session={selected}
-                renderStageRecord={record => (
-                  <StageRecord
-                    session={selected}
-                    record={record}
-                    actions={stages}
-                  />
-                )}
-                focusTarget={
-                  sessionTarget.startsWith('review-') ? '' : sessionTarget
-                }
-                messageTarget={messageTarget}
-                workers={workers}
-                messageLinks={{
-                  directory: selected.directory,
-                  ports: new Set(selectedApps.map(app => app.port)),
-                  hostId: selected.hostId,
-                  hostName:
-                    selectedComputer?.name ??
-                    (selected.hostId === 'local' ? 'Local' : 'Remote computer'),
-                  local: selected.hostId === 'local',
-                  pullRequests: pullRequestApi(selected.hostId),
-                  openPullRequest: reference =>
-                    reviewPullRequest({ hostId: selected.hostId, reference }),
-                  openFile: file => {
-                    openFiles();
-                    setFileLink({
-                      ...file,
-                      sessionKey: selectedKey,
-                      request: crypto.randomUUID(),
-                    });
-                  },
-                  fileExists: checkMessageFile,
-                  internalLink: (kind, id, hostId = selected.hostId) => {
-                    if (kind === 'session') {
-                      const session = store.sessions.find(
-                        item => item.id === id && item.hostId === hostId,
-                      );
-                      return session
-                        ? {
-                            label: session.title,
-                            open: () => select(entityKey(session)),
-                          }
-                        : null;
-                    }
-                    const item = inboxRules.items.find(
-                      item => item.id === id && item.hostId === hostId,
-                    );
-                    return item
-                      ? {
-                          label: item.subject,
-                          open: () =>
-                            guardEditor(() => {
-                              setInboxLink({ hostId, id });
-                              openInboxNow();
-                            }),
-                        }
-                      : null;
-                  },
-                }}
-                turnReviews={store.reviews.filter(
-                  review =>
-                    review.sessionId === selected.id &&
-                    review.hostId === selected.hostId,
-                )}
-                onOpenTurnDiff={openDiff}
-                onOpenChild={child => select(entityKey(child))}
-                childReviewPending={child =>
-                  orchestration &&
-                  store.reviews.some(
-                    review =>
-                      review.hostId === child.hostId &&
-                      review.sessionId === child.id &&
-                      review.runId === child.runId &&
-                      review.status === 'pending' &&
-                      !!review.route &&
-                      routesToParent(review.route),
-                  )
-                }
-                coordinatorRecovery={!!wakeControl.state?.continueRequired}
-                coordinationFooter={
-                  wakeControl.state?.pending || wakeControl.state?.effective ? (
-                    <CoordinatorWakeFooter
-                      key={selectedKey}
-                      session={selected}
-                      children={coordinatorChildren}
-                      control={wakeControl}
-                    />
-                  ) : undefined
-                }
-                onInspectChild={orchestration ? inspectChild : undefined}
-                parentTitle={
-                  selected.parentId
-                    ? store.sessions.find(
-                        parent =>
-                          parent.id === selected.parentId &&
-                          parent.hostId === selected.hostId,
-                      )?.title
-                    : undefined
-                }
-                steeringFeedback={
-                  feedbackNotice?.key === selectedKey
-                    ? feedbackNotice
-                    : undefined
-                }
-                canSteer={canSteerSelected}
-                activityBar={
-                  subsessionActivity?.visible && (
-                    <SubsessionBar
-                      overview={subsessionActivity}
-                      parentDirectory={selected.directory}
-                      connected={store.hostReady(selectedHostId)}
-                      onStopChild={child => void stop(child)}
-                      onOpen={select}
-                    />
-                  )
-                }
-                preparation={
-                  sessionRecipe.run ||
-                  store.sessions.some(
-                    child =>
-                      child.parentId === selected.id &&
-                      child.hostId === selected.hostId,
-                  ) ||
-                  inboxRules.items.some(
-                    item =>
-                      item.status === 'pending' &&
-                      item.parentId === selected.id &&
-                      item.hostId === selected.hostId,
-                  ) ? (
-                    <>
-                      {sessionRecipe.run && (
-                        <WorktreeRecipeCard
-                          {...sessionRecipe}
-                          run={sessionRecipe.run}
-                          enabled={store.hostReady(selectedHostId)}
-                        />
-                      )}
-                      <ChildDecisions
-                        parent={selected}
-                        sessions={store.sessions}
-                        items={inboxRules.items}
-                        routeOf={routeOf}
-                        reviews={store.reviews}
-                        reviewDecisions={reviewDecisionProps}
-                        onOpenDiff={openInboxDiff}
-                        onReply={replyToQuestion}
-                        enabled={
-                          !store.loading &&
-                          !store.error &&
-                          store.hostReady(selectedHostId)
-                        }
-                        stages={parentStages}
-                        rulePending={inboxRules.pending}
-                        ruleErrors={inboxRules.errors}
-                        onRuleDecision={(item, decision) =>
-                          void inboxRules.decide(item, decision)
-                        }
-                        approvalPending={approvalPending}
-                        onApproval={(input, hostId) =>
-                          void respondApproval(input, hostId)
-                        }
-                        onOpen={select}
-                        onOpenChanges={openRuleChanges}
-                        onOpenPullRequest={openRulePullRequest}
-                      />
-                    </>
-                  ) : undefined
-                }
-                delegations={
-                  <Delegations
-                    session={selected}
-                    children={workers}
-                    enabled={operationEnabled}
-                    worktreeActions={selectedComputer?.capabilities.includes(
-                      'coordinator-workers',
-                    )}
-                    pending={delegationPending}
-                    restartEnabled={
-                      operationEnabled &&
-                      !!selectedComputer?.capabilities.includes(
-                        'worker-restart',
-                      )
-                    }
-                    restartPending={restartingWorkers}
-                    restartError={
-                      workerRestartErrors[entityKey(selected)] ?? ''
-                    }
-                    onContinueWorkers={targets =>
-                      void continueWorkers(selected, targets)
-                    }
-                    onDecision={(delegationId, decision) =>
-                      selected.runId &&
-                      void decideDelegation(
-                        {
-                          sessionId: selected.id,
-                          runId: selected.runId,
-                          delegationId,
-                          decision,
-                        },
-                        selectedHostId,
-                      )
-                    }
-                    onPlanDecision={(delegationId, decision, correction) =>
-                      selected.runId &&
-                      void decideWorkerPlan(
-                        {
-                          sessionId: selected.id,
-                          runId: selected.runId,
-                          delegationId,
-                          decision,
-                          ...(correction ? { correction } : {}),
-                        },
-                        selectedHostId,
-                      )
-                    }
-                    onSelect={select}
-                  />
-                }
-                draft={drafts[selectedKey] ?? ''}
-                selectedSkill={selectedSkills[selectedKey] ?? null}
-                skillApi={desktopApi(selectedHostId)}
-                nativeCommands={
-                  selected.provider === 'Claude Code' &&
-                  !!selectedComputer?.capabilities.includes('claude-commands')
-                }
-                connected={store.hostReady(selectedHostId)}
-                onSkillChange={skill => changeSkill(selectedKey, skill)}
-                sending={sending}
-                finishedWorktree={finishedWorktree}
-                handoff={
-                  selected.externalAttachment ? (
-                    <TerminalHandoffNotice
-                      provider={selected.provider}
-                      attachedAt={selected.externalAttachment.attachedAt}
-                      terminal={terminalNames[selectedKey] ?? null}
-                      pending={terminalPending === selectedKey}
-                      disabled={!store.hostReady(selectedHostId)}
-                      onReturn={() => void returnFromTerminal(selected)}
-                    />
-                  ) : undefined
-                }
-                canSend={
-                  !sending &&
-                  !finishedWorktree &&
-                  !folderBusy &&
-                  connection === 'ready' &&
-                  selectedProviderState?.status?.status === 'ready' &&
-                  !selectedProviderState.loading &&
-                  !selectedProviderState.error
-                }
-                approvalsEnabled={operationEnabled}
-                approvalPending={approvalPending}
-                onApproval={input =>
-                  selected.runId &&
-                  void respondApproval(
-                    { ...input, sessionId: selected.id, runId: selected.runId },
-                    selectedHostId,
-                  )
-                }
-                otherRunLabel={
-                  blockingSession && isAutomationSession(blockingSession) ? (
-                    automationBusy(blockingSession, selectedKey)
-                  ) : (
-                    <>
-                      Waiting for{' '}
-                      {directoryLabel(
-                        selected.waitingFor?.directory ??
-                          blockingSession?.directory ??
-                          selected.directory,
-                      )}
-                      {blockingSession && (
-                        <>
-                          {' · '}
-                          <Button
-                            type="button"
-                            variant="link"
-                            size="inline"
-                            onClick={() =>
-                              goToSession(entityKey(blockingSession))
-                            }
-                          >
-                            {blockingSession.title}
-                          </Button>
-                        </>
-                      )}
-                    </>
-                  )
-                }
-                otherRun={
-                  folderBusy &&
-                  activeRun?.id !== selected.id &&
-                  selected.status !== 'running' &&
-                  selected.status !== 'stopping'
-                }
-                error={errors[selectedKey] ?? ''}
-                onManageBudget={() => openCostsView(true)}
-                onDraft={value => changeDraft(selectedKey, value)}
-                onSend={(typed, forceQueue) => void send(typed, forceQueue)}
-                onLocalCommand={command =>
-                  void runConversationCommand(command, selected)
-                }
-                references={referenceDraft(selectedKey)}
-                fileMentionEnabled={
-                  !!selectedComputer?.capabilities.includes(
-                    'workspace-file-mentions',
-                  )
-                }
-                searchFiles={window.nesvo.searchWorkspaceFiles}
-                onStop={() => void stop()}
-                canQueue={
-                  !sending &&
-                  !finishedWorktree &&
-                  connection === 'ready' &&
-                  !selected.workflowStepId
-                }
-                activeQueueSend={
-                  !!selectedComputer?.capabilities.includes('queued-send-now')
-                }
-                onQueuedCancel={messageId =>
-                  void changeQueued(selected, messageId, 'cancel')
-                }
-                onQueuedStart={messageId =>
-                  void changeQueued(selected, messageId, 'start')
-                }
-                onQueuedEdit={(messageId, text) =>
-                  void editQueued(selected, messageId, text)
-                }
-                onResend={() => void resend()}
-                statuses={sessionStatuses}
-                onRefreshProvider={provider => {
-                  if (selected.profileId && selected.provider === provider)
-                    selectedProfileStatus.refresh();
-                  else void store.refreshProvider(provider, selectedHostId);
-                }}
-                pendingSelection={modelSelections[selectedKey] ?? null}
-                onSelectModel={selection =>
-                  setModelSelections(previous => ({
-                    ...previous,
-                    [selectedKey]: selection,
-                  }))
-                }
-                modes={providerModes(
-                  selected.provider,
-                  selectedProviderState?.status,
-                  !!autonomy.data?.fullAccessEnabled &&
-                    !selected.parentId &&
-                    !selected.workflowRunId &&
-                    !selected.scheduledJobId &&
-                    selected.plan?.status !== 'planning' &&
-                    selected.plan?.status !== 'plan-ready',
-                )}
-                pendingMode={pendingModeOf(selected)}
-                onSelectMode={mode => {
-                  if (
-                    mode === 'full-access' &&
-                    computerAutonomy.view(selectedHostId)?.autonomy.level ===
-                      'full'
-                  )
-                    void window.nesvo
-                      .claudeAutonomy(
-                        {
-                          action: 'confirm-full-access',
-                          sessionId: selected.id,
-                          directory: selected.directory,
-                        },
-                        selectedHostId,
-                      )
-                      .then(
-                        () =>
-                          setModeSelections(previous => ({
-                            ...previous,
-                            [selectedKey]: mode,
-                          })),
-                        () => setFullAccessTarget(selected),
-                      );
-                  else if (mode === 'full-access')
-                    setFullAccessTarget(selected);
-                  else
-                    setModeSelections(previous => ({
-                      ...previous,
-                      [selectedKey]: mode,
-                    }));
-                }}
-                canChangeMode={supportsModes(selectedHostId)}
-                attachments={{
-                  ...attachmentDraft(selectedKey, selectedHostId),
-                  support: attachmentSupport({
-                    provider: selected.provider,
-                    model:
-                      modelSelections[selectedKey]?.model ?? selected.model,
-                    modelLabel:
-                      selectedProviderState?.status?.models.find(option =>
-                        providerModelMatches(
-                          option,
-                          modelSelections[selectedKey]?.model ?? selected.model,
-                        ),
-                      )?.label ?? 'This model',
-                    state: selectedProviderState,
-                    capabilities: selectedComputer?.capabilities ?? [],
-                  }),
-                }}
-                workflowChip={
-                  <SessionWorkflowChip
-                    hostId={selected.hostId}
-                    directory={selected.directory}
-                    provider={selected.provider}
-                    assigned={selected.workflow}
-                    disabled={
-                      connection !== 'ready' ||
-                      selected.status === 'running' ||
-                      selected.status === 'stopping' ||
-                      selected.role === 'worker'
-                    }
-                    unsupported={!supportsSessionWorkflow(selectedHostId)}
-                    onAssign={workflow =>
-                      void assignWorkflow(selected, workflow)
-                    }
-                    onOpenEditor={name =>
-                      openWorkflowEditor(
-                        selected.hostId,
-                        selected.directory,
-                        name,
-                      )
-                    }
-                  />
-                }
-                onLoadEarlier={() => loadEarlier(selectedKey)}
-                contextMeter={
-                  <ContextMeter
-                    context={selected.context}
-                    provider={selected.provider}
-                    compact={sessionConversationActions(selected).find(
-                      action => action.id === 'compact',
-                    )}
-                  />
-                }
-                mcpNotice={
-                  <>
-                    {supportsMcpTrust && !isolatedMcp && (
-                      <McpRepositoryNotice
-                        configuration={mcpConfiguration}
-                        onReview={() => setRepositoryReviewKey(selectedKey)}
-                      />
-                    )}
-                    <SessionIngressItems
-                      entries={externalEntries}
-                      onOpen={id => {
-                        if (selectedKey)
-                          setExternalReceipt({ key: selectedKey, id });
-                      }}
-                    />
-                  </>
-                }
-                mcpChip={
-                  <McpChip
-                    key={selectedKey}
-                    configuration={mcpConfiguration}
-                    connections={mcpConnections}
-                    provider={selected.provider}
-                    readOnly={
-                      (pendingModeOf(selected) ?? selected.mode) === 'read-only'
-                    }
-                    isolated={isolatedMcp}
-                    disabled={connection !== 'ready'}
-                    unsupported={!supportsMcp(selectedHostId)}
-                    supportsTrust={supportsMcpTrust}
-                    readEnabledPlanHooks={
-                      selected.provider === 'Claude Code' &&
-                      selectedComputer?.capabilities.includes(
-                        'readonly-integration-grants',
-                      )
-                        ? async () => {
-                            const reply =
-                              await window.nesvo.readonlyIntegrationGrants(
-                                { action: 'read', sessionId: selected.id },
-                                selected.hostId,
-                              );
-                            return reply.action === 'read'
-                              ? reply.hooks.filter(hook => hook.enabled).length
-                              : 0;
-                          }
-                        : undefined
-                    }
-                    onReadOnlySettings={
-                      selectedComputer?.capabilities.includes(
-                        'readonly-integration-grants',
-                      )
-                        ? () => {
-                            setAccountSettingsHostId(selected.hostId);
-                            setSettingsPage('permissions');
-                          }
-                        : undefined
-                    }
-                  />
-                }
-              />
-            </div>
-          ) : (
-            <section
-              className="flex flex-1 items-center justify-center"
-              aria-label="Sessions"
-            >
-              <EmptyState
-                icon={History}
-                title={
-                  store.loading ? 'Loading sessions…' : 'History is unavailable'
-                }
-                description={
-                  store.loading
-                    ? 'Loading your local history.'
-                    : 'Reconnect to load your saved sessions.'
-                }
-              />
-            </section>
-          )}
-          {selectedKey &&
-            selectedKey === repositoryReviewKey &&
-            !creating &&
-            reviewRepository &&
-            mcpConfiguration.showDecision && (
-              <SidePanel
-                kind="details"
-                resizeLabel="Resize repository review"
-                focusOnOpen
-                onEscape={() => setRepositoryReviewKey(null)}
-              >
-                <SidePanelHeader
-                  title="Review repository"
-                  closeLabel="Close repository review"
-                  onClose={() => setRepositoryReviewKey(null)}
-                />
-                <PanelBody className="overflow-y-auto p-3">
-                  <RepositoryDecision
-                    key={mcpConfiguration.decisionKey}
-                    configuration={mcpConfiguration}
-                    repository={reviewRepository}
-                    onClose={() => setRepositoryReviewKey(null)}
-                  />
-                </PanelBody>
-              </SidePanel>
-            )}
-          {selectedKey && externalReceipt?.key === selectedKey && !creating && (
-            <SessionIngressDetails
-              hostId={selectedHostId}
-              entries={externalEntries}
-              selectedId={externalReceipt.id}
-              onOpen={id => setExternalReceipt({ key: selectedKey, id })}
-              onClose={() => setExternalReceipt(null)}
+            <ConversationPane
+              visiblePanel={visiblePanel}
+              selectedKey={selectedKey}
+              selected={selected}
+              stages={stages}
+              sessionTarget={sessionTarget}
+              messageTarget={messageTarget}
+              workers={workers}
+              selectedApps={selectedApps}
+              selectedComputer={selectedComputer}
+              pullRequestApi={pullRequestApi}
+              reviewPullRequest={reviewPullRequest}
+              openFiles={openFiles}
+              setFileLink={setFileLink}
+              checkMessageFile={checkMessageFile}
+              store={store}
+              select={select}
+              inboxRules={inboxRules}
+              guardEditor={guardEditor}
+              setInboxLink={setInboxLink}
+              openInboxNow={openInboxNow}
+              openDiff={openDiff}
+              orchestration={orchestration}
+              wakeControl={wakeControl}
+              coordinatorChildren={coordinatorChildren}
+              inspectChild={inspectChild}
+              feedbackNotice={feedbackNotice}
+              canSteerSelected={canSteerSelected}
+              subsessionActivity={subsessionActivity}
+              selectedHostId={selectedHostId}
+              stop={stop}
+              sessionRecipe={sessionRecipe}
+              routeOf={routeOf}
+              reviewDecisionProps={reviewDecisionProps}
+              openInboxDiff={openInboxDiff}
+              replyToQuestion={replyToQuestion}
+              parentStages={parentStages}
+              approvalPending={approvalPending}
+              respondApproval={respondApproval}
+              openRuleChanges={openRuleChanges}
+              openRulePullRequest={openRulePullRequest}
+              operationEnabled={operationEnabled}
+              delegationPending={delegationPending}
+              restartingWorkers={restartingWorkers}
+              workerRestartErrors={workerRestartErrors}
+              continueWorkers={continueWorkers}
+              decideDelegation={decideDelegation}
+              decideWorkerPlan={decideWorkerPlan}
+              drafts={drafts}
+              selectedSkills={selectedSkills}
+              changeSkill={changeSkill}
+              sending={sending}
+              finishedWorktree={finishedWorktree}
+              terminalNames={terminalNames}
+              terminalPending={terminalPending}
+              returnFromTerminal={returnFromTerminal}
+              folderBusy={folderBusy}
+              connection={connection}
+              selectedProviderState={selectedProviderState}
+              blockingSession={blockingSession}
+              isAutomationSession={isAutomationSession}
+              automationBusy={automationBusy}
+              goToSession={goToSession}
+              activeRun={activeRun}
+              errors={errors}
+              openCostsView={openCostsView}
+              changeDraft={changeDraft}
+              send={send}
+              runConversationCommand={runConversationCommand}
+              referenceDraft={referenceDraft}
+              changeQueued={changeQueued}
+              editQueued={editQueued}
+              resend={resend}
+              sessionStatuses={sessionStatuses}
+              selectedProfileStatus={selectedProfileStatus}
+              modelSelections={modelSelections}
+              setModelSelections={setModelSelections}
+              autonomy={autonomy}
+              pendingModeOf={pendingModeOf}
+              computerAutonomy={computerAutonomy}
+              setModeSelections={setModeSelections}
+              setFullAccessTarget={setFullAccessTarget}
+              supportsModes={supportsModes}
+              attachmentDraft={attachmentDraft}
+              supportsSessionWorkflow={supportsSessionWorkflow}
+              assignWorkflow={assignWorkflow}
+              openWorkflowEditor={openWorkflowEditor}
+              loadEarlier={loadEarlier}
+              sessionConversationActions={sessionConversationActions}
+              supportsMcpTrust={supportsMcpTrust}
+              isolatedMcp={isolatedMcp}
+              mcpConfiguration={mcpConfiguration}
+              setRepositoryReviewKey={setRepositoryReviewKey}
+              externalEntries={externalEntries}
+              setExternalReceipt={setExternalReceipt}
+              mcpConnections={mcpConnections}
+              supportsMcp={supportsMcp}
+              setAccountSettingsHostId={setAccountSettingsHostId}
+              setSettingsPage={setSettingsPage}
             />
+          ) : (
+            <EmptyConversationPane store={store} />
           )}
+          <ConversationDetails
+            selectedKey={selectedKey}
+            repositoryReviewKey={repositoryReviewKey}
+            creating={creating}
+            reviewRepository={reviewRepository}
+            mcpConfiguration={mcpConfiguration}
+            setRepositoryReviewKey={setRepositoryReviewKey}
+            externalReceipt={externalReceipt}
+            selectedHostId={selectedHostId}
+            externalEntries={externalEntries}
+            setExternalReceipt={setExternalReceipt}
+          />
         </main>
       </div>
       {automationView === 'detail' && automationJob && !editor && (
@@ -5799,338 +4115,62 @@ ${text}`
           onRetryRuns={() => void automations.loadRuns(automationJob)}
         />
       )}
-      {cardOpen && (
-        <SessionCard
-          id="session-card"
-          computer={selectedComputer}
-          connection={connection}
-          session={cardSession}
-          run={cardRun}
-          gitBranch={branch}
-          pullRequest={
-            cardSession?.pullRequest && (
-              <PullRequestSection
-                hostId={cardSession.hostId}
-                reference={cardSession.pullRequest}
-                api={pullRequestApi(cardSession.hostId)}
-                unavailableReason={pullRequestBlockedReason(cardSession.hostId)}
-                onReview={() => {
-                  if (cardSession.pullRequest)
-                    reviewPullRequest({
-                      hostId: cardSession.hostId,
-                      reference: cardSession.pullRequest,
-                    });
-                }}
-              />
-            )
-          }
-          onComputers={() => setSettingsPage('computers')}
-          onFiles={openFiles}
-          onPermissions={
-            cardSession?.provider === 'Claude Code' &&
-            supportsAutonomy(cardSession.hostId)
-              ? () => {
-                  diffTrigger.current = contextTrigger.current;
-                  setPanel('context');
-                }
-              : undefined
-          }
-          changes={
-            cardSession &&
-            store.hostReady(cardSession.hostId) &&
-            supportsSessionChanges(cardSession.hostId) && (
-              <ChangesRow
-                session={cardSession}
-                api={desktopApi(cardSession.hostId)}
-                onOpen={openChanges}
-              />
-            )
-          }
-          onRunWorkflow={() =>
-            cardSession && void runAssignedWorkflow(cardSession)
-          }
-          onClose={closeCard}
-          workflow={
-            cardRun && (
-              <WorkflowSection
-                key={entityKey(cardRun)}
-                run={cardRun}
-                hostId={cardRun.hostId}
-                gateRulesEnabled={store.computers.some(
-                  computer =>
-                    computer.id === cardRun.hostId &&
-                    computer.capabilities.includes('gate-rules'),
-                )}
-                steps={selectedRunSteps}
-                connected={store.hostReady(selectedHostId)}
-                pending={!!workflowPending[entityKey(cardRun)]}
-                error={workflowErrors[entityKey(cardRun)] ?? ''}
-                api={window.nesvo.workflows}
-                onStop={() => void controlWorkflow('stop')}
-                onResume={() => void controlWorkflow('resume')}
-                onConfirmAction={stepId =>
-                  void controlWorkflow('confirm', stepId)
-                }
-                onInbox={openInbox}
-                onSession={select}
-              />
-            )
-          }
-          workers={
-            cardSession && (
-              <SubsessionsSection
-                entries={subsessions}
-                parentDirectory={cardSession.directory}
-                connected={store.hostReady(selectedHostId)}
-                onSession={select}
-                onStop={child => void stop(child)}
-              />
-            )
-          }
-          servers={
-            cardSession &&
-            selectedApps.length > 0 && (
-              <RunningAppsSection
-                apps={selectedApps}
-                owner={portOwner}
-                local={selectedHostId === 'local'}
-              />
-            )
-          }
-          usage={
-            <UsageSection
-              states={usage.states}
-              connected={store.hostReady(selectedHostId)}
-            />
-          }
-          coordination={
-            orchestration &&
-            coordinatorChildren.length > 0 && (
-              <CoordinatorWakeSetting
-                id="session-coordinator-wake"
-                label="Resume when children finish"
-                control={wakeControl}
-              />
-            )
-          }
-          context={
-            cardSession && (
-              <ContextSection
-                context={cardSession.context}
-                provider={cardSession.provider}
-              />
-            )
-          }
-        />
-      )}
-      {panel === 'child-work' &&
-        selected &&
-        childWork &&
-        inspectedChild &&
-        childWork.coordinatorId === selected.id &&
-        childWork.hostId === selected.hostId && (
-          <ChildWorkDrawer
-            key={entityKey(inspectedChild) + ':' + childWork.runId}
-            coordinator={selected}
-            child={inspectedChild}
-            runId={childWork.runId}
-            api={window.nesvo}
-            connected={store.hostReady(childWork.hostId)}
-            review={store.reviews.find(
-              review =>
-                review.hostId === childWork.hostId &&
-                review.sessionId === childWork.childId &&
-                review.runId === childWork.runId,
-            )}
-            onClose={closeDiff}
-            onOpen={messageId => {
-              selectNow(entityKey(inspectedChild));
-              if (messageId) setMessageTarget({ id: messageId });
-            }}
-            onDiff={review => {
-              selectNow(entityKey(inspectedChild));
-              openDiff(review.id);
-            }}
-          />
-        )}
-      {panel === 'context' && !browsing && !creating && selected && (
-        <SidePanel
-          kind="context"
-          resizeLabel="Resize context panel"
-          role="dialog"
-          aria-label="Context"
-          focusOnOpen
-          onEscape={closeDiff}
-        >
-          <SidePanelHeader
-            title="Context"
-            closeLabel="Close context"
-            onClose={closeDiff}
-          />
-          <ScrollArea className="min-h-0 flex-1">
-            <SessionDetails
-              session={selected}
-              permissions={
-                selected.provider === 'Claude Code' &&
-                autonomy.data && (
-                  <PermissionRules
-                    key={selectedKey}
-                    rules={autonomy.data.rules.filter(rule => {
-                      if (rule.scope === 'session')
-                        return rule.sessionId === selected.id;
-                      const folder = selected.directory.replaceAll('\\', '/');
-                      const project = rule.directory
-                        .replaceAll('\\', '/')
-                        .replace(/\/$/, '');
-                      return (
-                        folder === project || folder.startsWith(project + '/')
-                      );
-                    })}
-                    onRemove={async id => {
-                      await autonomy.execute({
-                        action: 'remove-rule',
-                        id,
-                      });
-                    }}
-                  />
-                )
-              }
-            >
-              <RunningAppsSection
-                apps={selectedApps}
-                owner={portOwner}
-                local={selected.hostId === 'local'}
-              />
-              {selected.pullRequest && (
-                <PullRequestCard
-                  hostId={selectedHostId}
-                  reference={selected.pullRequest}
-                  api={pullRequestApi(selectedHostId)}
-                  unavailableReason={pullRequestBlockedReason(selectedHostId)}
-                  onReview={next =>
-                    reviewPullRequest({
-                      hostId: selectedHostId,
-                      reference: next,
-                    })
-                  }
-                  onOpen={next =>
-                    openPullRequestSurface({
-                      hostId: selectedHostId,
-                      reference: next,
-                    })
-                  }
-                />
-              )}
-
-              {sessionRecipe.run && (
-                <WorktreeRecipeResources
-                  run={sessionRecipe.run}
-                  runningApps={selectedApps.filter(
-                    app => app.sessionId === selected.id,
-                  )}
-                  local={selectedComputer?.kind === 'local'}
-                />
-              )}
-            </SessionDetails>
-          </ScrollArea>
-        </SidePanel>
-      )}
-      {(panel === 'files' || panel === 'skills') &&
-        !browsing &&
-        !creating &&
-        selected &&
-        !store.hostReady(selectedHostId) && (
-          <PanelPlaceholder
-            onClose={closeDiff}
-            kind={panel === 'files' ? 'files-tree' : 'skills'}
-            icon={panel === 'files' ? FolderOpen : BookOpen}
-            title={panel === 'files' ? 'Files' : 'Shared library'}
-          >
-            <EmptyState
-              size="sm"
-              icon={WifiOff}
-              title="This computer is offline"
-              description="Current files and skills are unavailable; saved conversations and result diffs remain readable."
-              action={
-                <Button variant="outline" onClick={closeDiff}>
-                  Close panel
-                </Button>
-              }
-            />
-          </PanelPlaceholder>
-        )}
-      {panel === 'diff' && !creating && diffReview && diffTarget && (
-        <Suspense
-          fallback={
-            <PanelPlaceholder
-              onClose={closeDiff}
-              kind="diff"
-              icon={FileCode2}
-              title="Saved diff"
-            >
-              <StatusMessage tone="loading" layout="padded">
-                Loading saved diff…
-              </StatusMessage>
-            </PanelPlaceholder>
-          }
-        >
-          <ReviewDiff
-            key={entityKey(diffReview)}
-            review={diffReview}
-            selectedPath={diffTarget.path}
-            onSelectPath={path =>
-              setDiffTarget({ reviewId: diffReview.id, path })
-            }
-            onClose={closeDiff}
-            onFiles={() => setPanel('files')}
-            agentComments={agentCommentsFor(
-              store.sessions.find(
-                session =>
-                  session.id === diffReview.sessionId &&
-                  session.hostId === diffReview.hostId,
-              ) ?? null,
-              true,
-              () => undefined,
-            )}
-          />
-        </Suspense>
-      )}
-      {panel === 'files' &&
-        !browsing &&
-        !creating &&
-        selected &&
-        store.hostReady(selectedHostId) && (
-          <Suspense
-            fallback={
-              <PanelPlaceholder
-                onClose={closeDiff}
-                kind="files-tree"
-                icon={FolderOpen}
-                title="Files"
-              >
-                <StatusMessage tone="loading" layout="padded">
-                  Loading files…
-                </StatusMessage>
-              </PanelPlaceholder>
-            }
-          >
-            <WorkspaceFiles
-              key={
-                fileLink?.sessionKey === selectedKey
-                  ? fileLink.request
-                  : selectedKey
-              }
-              initialFile={
-                fileLink?.sessionKey === selectedKey ? fileLink : undefined
-              }
-              session={selected}
-              api={desktopApi(selectedHostId)}
-              savedVersion={diffReview?.version}
-              onSavedDiff={() => setPanel('diff')}
-              onClose={closeDiff}
-            />
-          </Suspense>
-        )}
+      <SessionSidePanels
+        cardOpen={cardOpen}
+        selectedComputer={selectedComputer}
+        connection={connection}
+        cardSession={cardSession}
+        cardRun={cardRun}
+        branch={branch}
+        pullRequestApi={pullRequestApi}
+        pullRequestBlockedReason={pullRequestBlockedReason}
+        reviewPullRequest={reviewPullRequest}
+        setSettingsPage={setSettingsPage}
+        openFiles={openFiles}
+        supportsAutonomy={supportsAutonomy}
+        contextTrigger={contextTrigger}
+        setPanel={setPanel}
+        store={store}
+        supportsSessionChanges={supportsSessionChanges}
+        openChanges={openChanges}
+        runAssignedWorkflow={runAssignedWorkflow}
+        closeCard={closeCard}
+        selectedRunSteps={selectedRunSteps}
+        selectedHostId={selectedHostId}
+        workflowPending={workflowPending}
+        workflowErrors={workflowErrors}
+        controlWorkflow={controlWorkflow}
+        openInbox={openInbox}
+        select={select}
+        subsessions={subsessions}
+        stop={stop}
+        selectedApps={selectedApps}
+        portOwner={portOwner}
+        usage={usage}
+        orchestration={orchestration}
+        coordinatorChildren={coordinatorChildren}
+        wakeControl={wakeControl}
+        panel={panel}
+        selected={selected}
+        childWork={childWork}
+        inspectedChild={inspectedChild}
+        closeDiff={closeDiff}
+        selectNow={selectNow}
+        setMessageTarget={setMessageTarget}
+        openDiff={openDiff}
+        browsing={browsing}
+        creating={creating}
+        autonomy={autonomy}
+        selectedKey={selectedKey}
+        openPullRequestSurface={openPullRequestSurface}
+        sessionRecipe={sessionRecipe}
+        diffReview={diffReview}
+        diffTarget={diffTarget}
+        setDiffTarget={setDiffTarget}
+        agentCommentsFor={agentCommentsFor}
+        fileLink={fileLink}
+        rememberDiffTrigger={rememberDiffTrigger}
+      />
       {panel === 'pull-request' &&
         pullRequestTarget &&
         !creating &&
@@ -6188,73 +4228,18 @@ ${text}`
             />
           </Suspense>
         )}
-      {panel === 'terminal' &&
-        !browsing &&
-        !creating &&
-        selected?.provider === 'Claude Code' && (
-          <ClaudeTerminal
-            key={selectedKey}
-            session={selected}
-            connected={store.hostReady(selectedHostId)}
-            onClose={closeDiff}
-          />
-        )}
-      {panel === 'changes' &&
-        !browsing &&
-        !creating &&
-        selected &&
-        store.hostReady(selectedHostId) &&
-        supportsSessionChanges(selectedHostId) && (
-          <Suspense
-            fallback={
-              <PanelPlaceholder
-                onClose={closeDiff}
-                kind="changes"
-                icon={GitCompareArrows}
-                title="Changes"
-              >
-                <StatusMessage tone="loading" layout="padded">
-                  Loading changes…
-                </StatusMessage>
-              </PanelPlaceholder>
-            }
-          >
-            <SessionChangesPanel
-              key={selectedKey}
-              session={selected}
-              api={desktopApi(selectedHostId)}
-              agentComments={agentCommentsFor(selected, true, () => undefined)}
-              onClose={closeDiff}
-            />
-          </Suspense>
-        )}
-      {panel === 'skills' &&
-        !browsing &&
-        !creating &&
-        selected &&
-        store.hostReady(selectedHostId) && (
-          <Suspense
-            fallback={
-              <PanelPlaceholder
-                onClose={closeDiff}
-                kind="skills"
-                icon={BookOpen}
-                title="Shared library"
-              >
-                <StatusMessage tone="loading" layout="padded">
-                  Loading skills…
-                </StatusMessage>
-              </PanelPlaceholder>
-            }
-          >
-            <SessionSkills
-              key={selectedKey}
-              session={selected}
-              api={desktopApi(selectedHostId)}
-              onClose={closeDiff}
-            />
-          </Suspense>
-        )}
+      <SessionToolPanels
+        panel={panel}
+        browsing={browsing}
+        creating={creating}
+        selected={selected}
+        selectedKey={selectedKey}
+        store={store}
+        selectedHostId={selectedHostId}
+        closeDiff={closeDiff}
+        supportsSessionChanges={supportsSessionChanges}
+        agentCommentsFor={agentCommentsFor}
+      />
       <ShareWorkflowDialog
         target={shareTarget}
         api={window.nesvo.sharing}
@@ -6326,52 +4311,16 @@ ${text}`
           onClose={() => setEditor(null)}
         />
       )}
-      {workflowFullAccess && (
-        <FullAccessDialog
-          directory={workflowFullAccess.run.directory}
-          provider={workflowFullAccess.provider}
-          onClose={() => {
-            setWorkflowFullAccess(null);
-            if (confirmedWorkflow.current !== workflowFullAccess.run.id)
-              void window.nesvo.workflows
-                .stopRun(workflowFullAccess.hostId, workflowFullAccess.run.id)
-                .then(run => store.mergeWorkflowRuns([run]))
-                .catch(() => undefined);
-          }}
-          onConfirm={async () => {
-            await window.nesvo.claudeAutonomy(
-              {
-                action: 'confirm-full-access',
-                sessionId: workflowFullAccess.run.sessionId!,
-                directory: workflowFullAccess.run.directory,
-              },
-              workflowFullAccess.hostId,
-            );
-            confirmedWorkflow.current = workflowFullAccess.run.id;
-          }}
-        />
-      )}
-      {fullAccessTarget && (
-        <FullAccessDialog
-          directory={fullAccessTarget.directory}
-          provider={fullAccessTarget.provider}
-          onClose={() => setFullAccessTarget(null)}
-          onConfirm={async () => {
-            await window.nesvo.claudeAutonomy(
-              {
-                action: 'confirm-full-access',
-                sessionId: fullAccessTarget.id,
-                directory: fullAccessTarget.directory,
-              },
-              fullAccessTarget.hostId,
-            );
-            setModeSelections(previous => ({
-              ...previous,
-              [entityKey(fullAccessTarget)]: 'full-access',
-            }));
-          }}
-        />
-      )}
+      <FullAccessDialogs
+        workflowFullAccess={workflowFullAccess}
+        setWorkflowFullAccess={setWorkflowFullAccess}
+        confirmedWorkflow={confirmedWorkflow}
+        store={store}
+        fullAccessTarget={fullAccessTarget}
+        setFullAccessTarget={setFullAccessTarget}
+        setModeSelections={setModeSelections}
+        rememberWorkflowConfirmation={rememberWorkflowConfirmation}
+      />
       {
         <SettingsModal
           settingsPage={settingsPage}
