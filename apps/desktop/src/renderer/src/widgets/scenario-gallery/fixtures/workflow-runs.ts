@@ -1,8 +1,10 @@
 import {
   desktopScheduledJobSchema,
   desktopWorkflowRunSchema,
+  desktopWorkflowStepRecordSchema,
   type DesktopScheduledJob,
   type DesktopWorkflowRun,
+  type DesktopWorkflowStepRecord,
   type WorkflowRunStatus,
 } from '@nesvo/contracts';
 import { FIXTURE_HASH } from './fixture-id';
@@ -106,4 +108,41 @@ export const buildScheduledJob = ({
     createdAt: clock.daysAgo(10),
     updatedAt: clock.daysAgo(1),
     hostId,
+  });
+
+type StepRecordInput = {
+  clock: FixtureClock;
+  id: string;
+  run: DesktopWorkflowRun;
+  state: DesktopWorkflowStepRecord['state'];
+  name?: string;
+  type?: DesktopWorkflowStepRecord['type'];
+};
+
+export const buildStepRecord = ({
+  clock,
+  id,
+  run,
+  state,
+  name = 'owner-approval',
+  type = 'human',
+}: StepRecordInput): DesktopWorkflowStepRecord =>
+  desktopWorkflowStepRecordSchema.parse({
+    id,
+    runId: run.id,
+    revision: 1,
+    index: 0,
+    name,
+    type,
+    phase: 'pre-push',
+    state,
+    attempt: 1,
+    result: null,
+    sessionId: null,
+    reviewId: null,
+    reviewVersion: null,
+    skip: null,
+    updatedAt: clock.minutesAgo(2),
+    startedAt: clock.minutesAgo(4),
+    hostId: run.hostId,
   });

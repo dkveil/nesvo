@@ -6,25 +6,26 @@ const pause = (ms: number) =>
 
 export const settle = () => pause(WAIT_STEP_MS);
 
-export const waitFor = async <T extends Element>(
-  find: () => T | null | undefined,
-): Promise<T | null> => {
+export const waitFor = async (
+  find: () => Element | null | undefined,
+): Promise<HTMLElement | null> => {
   for (let waited = 0; waited < WAIT_TIMEOUT_MS; waited += WAIT_STEP_MS) {
     const element = find();
-    if (element) return element;
+    if (element instanceof HTMLElement) return element;
     await pause(WAIT_STEP_MS);
   }
   return null;
 };
 
-export const query = <T extends Element = HTMLElement>(
+export const query = (
   root: ParentNode,
   selector: string,
   index = 0,
-) => root.querySelectorAll<T & Element>(selector)[index] ?? null;
+): HTMLElement | null =>
+  root.querySelectorAll<HTMLElement>(selector)[index] ?? null;
 
 export const byLabel = (root: ParentNode, label: string, index = 0) =>
-  query<HTMLElement>(root, `[aria-label="${label}"]`, index);
+  query(root, `[aria-label="${label}"]`, index);
 
 export const byText = (root: ParentNode, selector: string, text: string) =>
   [...root.querySelectorAll<HTMLElement>(selector)].find(element =>
@@ -86,3 +87,7 @@ export const contextMenu = (element: Element | null) => {
     }),
   );
 };
+
+export const queryAll = (root: ParentNode, selector: string) => [
+  ...root.querySelectorAll<HTMLElement>(selector),
+];
