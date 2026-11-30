@@ -414,8 +414,12 @@ test(
         .capabilities.areas;
       for (const area of supported)
         assert.ok(covered.has(area), `${area} lacks CLI and MCP coverage`);
+      assert.match(coverage.areas.find(entry => entry.area === 'settings').settings, /minimum free space/);
+      const operatorToken = everything.enrollment.token;
+      const disk = await run(['config', 'get', 'settings', 'minimum-free-space'], { NESVO_CONFIG_TOKEN: operatorToken });
+      assert.equal(disk.target.value.value, 5);
       const mcp = spawn(process.execPath, [cliPath, 'mcp'], {
-        env: { ...process.env, NESVO_CONFIG_TOKEN: everything.enrollment.token },
+        env: { ...process.env, NESVO_CONFIG_TOKEN: operatorToken, NESVO_DATA_DIR: directory },
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });
@@ -438,7 +442,19 @@ test(
       const tools = new Set(
         (await rpc(2, 'tools/list', {})).tools.map(tool => tool.name),
       );
+      const savedDisk = await rpc(3, 'tools/call', {
+        name: 'config_apply',
+        arguments: {
+          target: disk.target.target,
+          actionId: randomUUID(),
+          operation: 'update',
+          baseVersion: disk.target.version,
+          draft: { kind: 'minimum-free-space', value: 4 },
+        },
+      });
       mcp.stdin.end();
+      assert.equal(savedDisk.structuredContent?.receipt?.status, 'applied', JSON.stringify(savedDisk));
+      assert.equal((await read(owner, disk.target.target)).value.value, 4);
       const help = await promisify(execFile)(process.execPath, [
         cliPath,
         '--help',
