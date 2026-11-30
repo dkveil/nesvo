@@ -1,15 +1,8 @@
 import type { ComponentProps } from 'react';
 import { definitionScopeSchema, type DefinitionScope } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { savedInHint, savedInLabels } from '@/shared/lib/saved-in';
 import { Field } from './field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
+import { SelectField, type SelectFieldProps } from './select-field';
 
 type Props = Pick<
   ComponentProps<typeof Field>,
@@ -20,7 +13,7 @@ type Props = Pick<
   disabled?: boolean;
   projectDisabled?: boolean;
   projectPath?: string;
-  size?: ComponentProps<typeof SelectTrigger>['size'];
+  size?: SelectFieldProps['size'];
   triggerClassName?: string;
 };
 
@@ -39,34 +32,25 @@ export function SavedInField({
   const hint = savedInHint(scope, projectPath);
   const inline = layout === 'inline';
   const field = (
-    <Field
+    <SelectField
       id={id}
       label="Saved in"
-      layout={layout}
-      className={className}
-      hint={inline ? undefined : hint}
-    >
-      <Select
-        value={scope}
-        disabled={disabled || !onChange}
-        onValueChange={value => onChange?.(definitionScopeSchema.parse(value))}
-      >
-        <SelectTrigger
-          id={id}
-          size={size}
-          className={cn('w-full', triggerClassName)}
-          aria-describedby={`${id}-hint`}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper">
-          <SelectItem value="project" disabled={projectDisabled}>
-            {savedInLabels.project}
-          </SelectItem>
-          <SelectItem value="global">{savedInLabels.global}</SelectItem>
-        </SelectContent>
-      </Select>
-    </Field>
+      field={{ layout, className, hint: inline ? undefined : hint }}
+      aria-describedby={inline ? id + '-hint' : undefined}
+      size={size}
+      className={triggerClassName}
+      value={scope}
+      disabled={disabled || !onChange}
+      onValueChange={value => onChange?.(definitionScopeSchema.parse(value))}
+      options={[
+        {
+          value: 'project',
+          label: savedInLabels.project,
+          disabled: projectDisabled,
+        },
+        { value: 'global', label: savedInLabels.global },
+      ]}
+    />
   );
   return inline ? (
     <div className="space-y-1">

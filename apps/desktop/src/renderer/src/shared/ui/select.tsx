@@ -21,12 +21,14 @@ type SelectTriggerProps = React.ComponentProps<
 > & {
   size?: 'sm' | 'md' | 'lg';
   variant?: 'default' | 'ghost';
+  fullWidth?: boolean;
 };
 
 function SelectTrigger({
   className,
   size = 'sm',
   variant = 'default',
+  fullWidth = false,
   children,
   ...props
 }: SelectTriggerProps) {
@@ -43,6 +45,7 @@ function SelectTrigger({
         size === 'sm' && 'h-7 px-2 text-ui',
         size === 'md' && 'h-8 px-2.5 text-ui',
         size === 'lg' && 'h-9 px-3 text-sm',
+        fullWidth && 'w-full min-w-0',
         className,
       )}
       {...props}
@@ -68,7 +71,7 @@ function SelectContent({
         data-slot="select-content"
         className={cn(
           menuSurface,
-          'relative max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) p-0',
+          'relative max-h-[min(18rem,var(--radix-select-content-available-height,100dvh))] min-w-[8rem] origin-(--radix-select-content-transform-origin) p-0',
           position === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
           className,
@@ -96,16 +99,15 @@ function SelectContent({
 function SelectItem({
   className,
   children,
+  description,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+  description?: string;
+}) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn(
-        menuItem,
-        'pr-8 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
-        className,
-      )}
+      className={cn(menuItem, 'pr-8', description && 'h-auto py-1', className)}
       {...props}
     >
       <span
@@ -116,7 +118,19 @@ function SelectItem({
           <CheckIcon className="size-3.5 text-foreground" />
         </SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <span className="min-w-0">
+        <SelectPrimitive.ItemText className="flex min-w-0 items-center gap-2">
+          {children}
+        </SelectPrimitive.ItemText>
+        {description && (
+          <span
+            className="block truncate pl-0.5 text-2xs text-muted-foreground"
+            aria-hidden="true"
+          >
+            {description}
+          </span>
+        )}
+      </span>
     </SelectPrimitive.Item>
   );
 }
