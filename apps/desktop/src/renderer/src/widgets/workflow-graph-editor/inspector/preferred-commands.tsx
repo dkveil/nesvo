@@ -11,13 +11,7 @@ import { Disclosure } from '@/shared/ui/disclosure';
 import { FieldMessages } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { describedBy, hasError, notesId, type FieldNote } from './field-notes';
 
 function StackPicker({
@@ -32,21 +26,17 @@ function StackPicker({
   onChange: (stack: CheckStack) => void;
 }) {
   return (
-    <Select
+    <SelectField
       value={stack ?? ''}
       onValueChange={value => onChange(checkStackSchema.parse(value))}
-    >
-      <SelectTrigger size="sm" aria-label={label} className="w-full">
-        <SelectValue placeholder="Choose stack" />
-      </SelectTrigger>
-      <SelectContent position="popper">
-        {options.map(option => (
-          <SelectItem key={option} value={option}>
-            {checkStackDetectors[option].label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      size="sm"
+      aria-label={label}
+      placeholder="Choose stack"
+      options={options.map(option => ({
+        value: option,
+        label: checkStackDetectors[option].label,
+      }))}
+    />
   );
 }
 

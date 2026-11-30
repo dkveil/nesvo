@@ -1,3 +1,4 @@
+import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
 import { describeSchedule, type ScheduledJob } from '@nesvo/contracts';
 import {
@@ -54,7 +55,14 @@ function AutomationRow({
       <ListRow
         density="two-line"
         leading={<CalendarClock aria-hidden="true" />}
-        title={<label htmlFor={switchId}>{job.name}</label>}
+        title={
+          <Label
+            htmlFor={switchId}
+            className="block truncate text-ui leading-5"
+          >
+            {job.name}
+          </Label>
+        }
         description={
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate">{scheduleText(job)}</span>

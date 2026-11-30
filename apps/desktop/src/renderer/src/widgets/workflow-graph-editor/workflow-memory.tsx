@@ -12,13 +12,7 @@ import { RuleUsage } from '@/features/gate-rules/rule-usage';
 import { hostKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 export function WorkflowMemory({
@@ -110,22 +104,15 @@ export function WorkflowMemory({
   return (
     <section className="space-y-3 p-3" aria-label="Lessons and decisions">
       <Field id={id} label="Filter by step">
-        <Select
+        <SelectField
           value={step || 'all-steps:'}
           onValueChange={value => setStep(value === 'all-steps:' ? '' : value)}
-        >
-          <SelectTrigger id={id}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all-steps:">All steps</SelectItem>
-            {steps.map(name => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          id={id}
+          options={[
+            { value: 'all-steps:', label: 'All steps' },
+            ...steps.map(name => ({ value: name, label: name })),
+          ]}
+        />
       </Field>
       {step &&
         catalog?.workflows

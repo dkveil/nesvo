@@ -34,13 +34,7 @@ import { CodeBlock } from '@/shared/ui/code-block';
 import { NativeDisclosure } from '@/shared/ui/disclosure';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SectionLabel } from '@/shared/ui/section-label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { PolicyOverride } from '@/features/workflow-gate-decision/policy-override';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
@@ -342,22 +336,17 @@ export function StepResult({
         </p>
       </div>
       {attempts.length > 1 && (
-        <Select
+        <SelectField
           value={String(record?.attempt ?? '')}
           onValueChange={value => setAttempt(Number(value))}
-        >
-          <SelectTrigger aria-label="Attempt history" size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {attempts.map(item => (
-              <SelectItem key={item.id} value={String(item.attempt)}>
-                {item.iteration ? `Iteration ${item.iteration} · ` : ''}
-                Attempt {item.attempt} · {stepStateLabels[item.state]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label="Attempt history"
+          size="sm"
+          fullWidth={false}
+          options={attempts.map(item => ({
+            value: String(item.attempt),
+            label: `${item.iteration ? `Iteration ${item.iteration} · ` : ''}Attempt ${item.attempt} · ${stepStateLabels[item.state]}`,
+          }))}
+        />
       )}
       {record &&
         (definition.type === 'human' ||

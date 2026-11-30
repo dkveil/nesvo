@@ -1,4 +1,6 @@
-﻿import { useState, type ReactNode } from 'react';
+import { providerLabels } from '@/entities/session/provider-labels';
+import { PathInput } from '@/shared/ui/path-input';
+import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import {
   isProviderSessionMode,
@@ -24,13 +26,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Textarea } from '@/shared/ui/textarea';
@@ -249,7 +245,10 @@ export function ChildFields({
         value={session.provider}
         template={providerIsTemplate}
         templateExample="{{ item.provider }}"
-        options={providerSchema.options.map(id => ({ id, label: id }))}
+        options={providerSchema.options.map(id => ({
+          id,
+          label: providerLabels[id],
+        }))}
         onChoose={(value, template) => {
           setProviderTemplate(template);
           if (template) return setSession({ provider: value });
@@ -334,7 +333,7 @@ export function ChildFields({
             className={inlineFieldClass}
             tip="Defaults to the parent run folder. Accepts a template such as {{ item.repo }}."
           >
-            <Input
+            <PathInput
               id={fieldId('child-directory')}
               size="sm"
               value={session.directory ?? ''}
@@ -418,7 +417,7 @@ export function ChildFields({
               layout="inline"
               className={inlineFieldClass}
             >
-              <Select
+              <SelectField
                 value={items.kind}
                 onValueChange={value =>
                   update({
@@ -426,22 +425,13 @@ export function ChildFields({
                     itemsText: undefined,
                   })
                 }
-              >
-                <SelectTrigger
-                  size="sm"
-                  id={fieldId('items-kind')}
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {Object.entries(sources).map(([value, source]) => (
-                    <SelectItem key={value} value={value}>
-                      {source.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                size="sm"
+                id={fieldId('items-kind')}
+                options={Object.entries(sources).map(([value, source]) => ({
+                  value: value,
+                  label: source.label,
+                }))}
+              />
             </Field>
             <Field
               id={fieldId('items')}
@@ -472,7 +462,7 @@ export function ChildFields({
                   }}
                 />
               ) : items.kind === 'file' ? (
-                <Input
+                <PathInput
                   id={fieldId('items')}
                   size="sm"
                   value={items.path}
@@ -578,29 +568,20 @@ export function ChildFields({
                 layout="inline"
                 className={inlineFieldClass}
               >
-                <Select
+                <SelectField
                   value={policy.on_fail}
                   onValueChange={on_fail =>
                     setPolicy({
                       on_fail: on_fail as WorkflowChildPolicy['on_fail'],
                     })
                   }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    id={fieldId('item-on-fail')}
-                    className="w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    {Object.entries(failures).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  size="sm"
+                  id={fieldId('item-on-fail')}
+                  options={Object.entries(failures).map(([value, label]) => ({
+                    value: value,
+                    label: label,
+                  }))}
+                />
               </Field>
             </>
           )}
@@ -687,7 +668,7 @@ export function ChildChoice({
           </IconButton>
         </div>
       ) : (
-        <Select
+        <SelectField
           value={selected || value ? 'value:' + selection : ''}
           onValueChange={choice =>
             onChoose(
@@ -699,19 +680,19 @@ export function ChildChoice({
               choice === 'template',
             )
           }
-        >
-          <SelectTrigger id={id} size="sm" className="w-full">
-            <SelectValue placeholder={emptyLabel}>
-              {selected?.resolvedId && selected.id !== value
-                ? selected.label
-                : undefined}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent position="popper">
-            {options.map(option => (
-              <SelectItem key={option.id} value={'value:' + option.id}>
-                {option.label}
-                {option.resolvedId && (
+          id={id}
+          size="sm"
+          placeholder={emptyLabel}
+          valueLabel={
+            selected?.resolvedId && selected.id !== value
+              ? selected.label
+              : undefined
+          }
+          options={[
+            ...options.map(option => ({
+              value: 'value:' + option.id,
+              label: `${option.label}${
+                option.resolvedId && (
                   <Hint
                     label={
                       option.assumed ? (
@@ -726,22 +707,26 @@ export function ChildChoice({
                   >
                     <Badge size="xs">Default</Badge>
                   </Hint>
-                )}
-              </SelectItem>
-            ))}
-            {saved && (
-              <SelectItem value={'value:' + value} disabled>
-                {value} (saved)
-              </SelectItem>
-            )}
-            {canClear && value && (
-              <SelectItem value="clear">Clear effort</SelectItem>
-            )}
-            {allowTemplate && (
-              <SelectItem value="template">Template</SelectItem>
-            )}
-          </SelectContent>
-        </Select>
+                )
+              }`,
+            })),
+            ...(saved
+              ? [
+                  {
+                    value: 'value:' + value,
+                    label: `${value} (saved)`,
+                    disabled: true,
+                  },
+                ]
+              : []),
+            ...(canClear && value
+              ? [{ value: 'clear', label: 'Clear effort' }]
+              : []),
+            ...(allowTemplate
+              ? [{ value: 'template', label: 'Template' }]
+              : []),
+          ]}
+        />
       )}
     </Field>
   );

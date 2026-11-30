@@ -25,13 +25,7 @@ import {
   type NodeIssue,
 } from '@/entities/workflow-graph';
 import type { ProviderStates } from '@/entities/session';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Field } from '@/shared/ui/field';
 import { PanelBody } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
@@ -288,7 +282,7 @@ export function InspectorPanel({
               className="p-3"
               hint="Light runs omit this review. Uncertain or larger changes use the full lane."
             >
-              <Select
+              <SelectField
                 value={document.lanes?.light.omit ?? 'none'}
                 onValueChange={omit =>
                   state.setWorkflowFields({
@@ -306,33 +300,26 @@ export function InspectorPanel({
                           },
                   })
                 }
-              >
-                <SelectTrigger id="workflow-deep-review">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Disabled</SelectItem>
-                  {document.nodes
+                id="workflow-deep-review"
+                options={[
+                  { value: 'none', label: 'Disabled' },
+                  ...document.nodes
                     .filter(
                       item =>
                         item.step.type === 'agent' &&
                         item.step.phase === 'pre-done' &&
                         !item.step.required,
                     )
-                    .map(item => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.id}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                    .map(item => ({ value: item.id, label: item.id })),
+                ]}
+              />
             </Field>
             <Field
               id="workflow-decision-memory"
               label="Decision memory"
               className="px-3 pb-3"
             >
-              <Select
+              <SelectField
                 value={document.decisionMemory ?? 'inherit'}
                 onValueChange={value =>
                   state.setWorkflowFields({
@@ -342,16 +329,13 @@ export function InspectorPanel({
                         : undefined,
                   })
                 }
-              >
-                <SelectTrigger id="workflow-decision-memory">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="inherit">Use host setting</SelectItem>
-                  <SelectItem value="review">Propose for review</SelectItem>
-                  <SelectItem value="automatic">Save automatically</SelectItem>
-                </SelectContent>
-              </Select>
+                id="workflow-decision-memory"
+                options={[
+                  { value: 'inherit', label: 'Use host setting' },
+                  { value: 'review', label: 'Propose for review' },
+                  { value: 'automatic', label: 'Save automatically' },
+                ]}
+              />
             </Field>
             <WorkflowInspector
               name={document.name}

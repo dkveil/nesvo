@@ -329,7 +329,7 @@ function ImportReview({
             <SelectTrigger
               id="import-workflow-location"
               size="md"
-              className="w-full"
+              fullWidth
               aria-describedby="import-workflow-location-hint"
             >
               <SelectValue />

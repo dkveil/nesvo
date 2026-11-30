@@ -1,3 +1,4 @@
+import { ProviderSelect } from '@/entities/session/provider-select';
 import { useId, useState } from 'react';
 import {
   workflowDefinitionLimits,
@@ -15,13 +16,7 @@ import { stepDefinitionOf, type StepDraft } from '@/entities/workflow-graph';
 import { savedInLabels } from '@/shared/lib/saved-in';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 import {
@@ -208,25 +203,12 @@ export function StepInspectorForm({
       label="Skill provider"
       tip="The provider whose skills the slash picker in the instruction lists."
     >
-      <Select
+      <ProviderSelect
         value={provider}
-        onValueChange={value => setCatalogProvider(providerSchema.parse(value))}
-      >
-        <SelectTrigger
-          id={fieldId('skill-provider')}
-          size="sm"
-          className="w-full"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper">
-          {providerSchema.options.map(option => (
-            <SelectItem key={option} value={option}>
-              {option}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={value => setCatalogProvider(providerSchema.parse(value))}
+        id={fieldId('skill-provider')}
+        size="sm"
+      />
     </Field>
   );
   const bodyNotes = [...notesOf('body'), ...notesOf('prompt_skill', 'body')];
@@ -294,29 +276,22 @@ export function StepInspectorForm({
               }
               className="w-16 flex-none tabular-nums"
             />
-            <Select
+            <SelectField
               value={duration.unit}
               onValueChange={value =>
                 update({
                   timeout: joinDuration(duration.amount, value as DurationUnit),
                 })
               }
-            >
-              <SelectTrigger
-                aria-label="Timeout unit"
-                size="sm"
-                className="min-w-0 flex-1"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {units.map(unit => (
-                  <SelectItem key={unit} value={unit}>
-                    {durationUnitLabels[unit]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-label="Timeout unit"
+              size="sm"
+              className="min-w-0 flex-1"
+              fullWidth={false}
+              options={units.map(unit => ({
+                value: unit,
+                label: durationUnitLabels[unit],
+              }))}
+            />
           </div>
         </Field>
         {human && (
@@ -348,35 +323,23 @@ export function StepInspectorForm({
           }
           messages={notesOf('retries')}
         >
-          <Select
+          <SelectField
             value={String(step.retries)}
             disabled={!canRetry}
             onValueChange={value => update({ retries: Number(value) })}
-          >
-            <SelectTrigger
-              id={fieldId('retries')}
-              size="sm"
-              aria-invalid={hasError(notesOf('retries')) || undefined}
-              aria-describedby={describedBy(
-                fieldId('retries'),
-                notesOf('retries'),
-              )}
-              className="w-full tabular-nums"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {retryOptions.map(count => (
-                <SelectItem
-                  key={count}
-                  value={String(count)}
-                  className="tabular-nums"
-                >
-                  {String(count)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={fieldId('retries')}
+            size="sm"
+            aria-invalid={hasError(notesOf('retries')) || undefined}
+            aria-describedby={describedBy(
+              fieldId('retries'),
+              notesOf('retries'),
+            )}
+            className="tabular-nums"
+            options={retryOptions.map(count => ({
+              value: String(count),
+              label: String(count),
+            }))}
+          />
         </Field>
         <Field
           id={fieldId('on_fail')}
@@ -636,29 +599,20 @@ export function StepInspectorForm({
             label="Type"
             messages={notesOf('type')}
           >
-            <Select
+            <SelectField
               value={step.type}
               onValueChange={type =>
                 onChange(withType(step, stepTypeSchema.parse(type)))
               }
-            >
-              <SelectTrigger
-                id={fieldId('type')}
-                size="sm"
-                className="w-full"
-                aria-invalid={hasError(notesOf('type')) || undefined}
-                aria-describedby={describedBy(fieldId('type'), notesOf('type'))}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {stepTypeSchema.options.map(type => (
-                  <SelectItem key={type} value={type}>
-                    {typeLabels[type]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id={fieldId('type')}
+              size="sm"
+              aria-invalid={hasError(notesOf('type')) || undefined}
+              aria-describedby={describedBy(fieldId('type'), notesOf('type'))}
+              options={stepTypeSchema.options.map(type => ({
+                value: type,
+                label: typeLabels[type],
+              }))}
+            />
           </Field>
           <Field
             id={fieldId('phase')}
@@ -667,30 +621,21 @@ export function StepInspectorForm({
             label="Phase"
             messages={notesOf('phase')}
           >
-            <Select
+            <SelectField
               value={pendingPhase ?? step.phase}
               onValueChange={value => choosePhase(value as StepPhase)}
-            >
-              <SelectTrigger
-                id={fieldId('phase')}
-                size="sm"
-                aria-invalid={hasError(notesOf('phase')) || undefined}
-                aria-describedby={
-                  describedBy(fieldId('phase'), notesOf('phase')) ??
-                  (phaseMoved ? `${fieldId('phase')}-moved` : undefined)
-                }
-                className="w-full"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {phaseOrder.map(phase => (
-                  <SelectItem key={phase} value={phase}>
-                    {phaseLabels[phase]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id={fieldId('phase')}
+              size="sm"
+              aria-invalid={hasError(notesOf('phase')) || undefined}
+              aria-describedby={
+                describedBy(fieldId('phase'), notesOf('phase')) ??
+                (phaseMoved ? `${fieldId('phase')}-moved` : undefined)
+              }
+              options={phaseOrder.map(phase => ({
+                value: phase,
+                label: phaseLabels[phase],
+              }))}
+            />
             {pendingPhase && (
               <PhaseWarning
                 usedBy={usedBy}
@@ -738,19 +683,15 @@ export function StepInspectorForm({
             label="Intent"
             messages={notesOf('intent')}
           >
-            <Select
+            <SelectField
               value={step.intent ?? 'tests'}
               onValueChange={value =>
                 update({ intent: checkIntentSchema.parse(value) })
               }
-            >
-              <SelectTrigger id={fieldId('intent')} size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value="tests">Tests</SelectItem>
-              </SelectContent>
-            </Select>
+              id={fieldId('intent')}
+              size="sm"
+              options={[{ value: 'tests', label: 'Tests' }]}
+            />
           </Field>
         )}
         {step.type === 'probe' && (
@@ -759,23 +700,21 @@ export function StepInspectorForm({
             label="Checks"
             messages={notesOf('probe')}
           >
-            <Select
+            <SelectField
               value={step.probe ?? 'all'}
               onValueChange={value =>
                 update({ probe: probeKindSchema.parse(value) })
               }
-            >
-              <SelectTrigger id={fieldId('probe')} size="sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                <SelectItem value="all">All checks</SelectItem>
-                <SelectItem value="secrets">Secrets</SelectItem>
-                <SelectItem value="personal-data">Personal data</SelectItem>
-                <SelectItem value="test-integrity">Test integrity</SelectItem>
-                <SelectItem value="change-size">Change size</SelectItem>
-              </SelectContent>
-            </Select>
+              id={fieldId('probe')}
+              size="sm"
+              options={[
+                { value: 'all', label: 'All checks' },
+                { value: 'secrets', label: 'Secrets' },
+                { value: 'personal-data', label: 'Personal data' },
+                { value: 'test-integrity', label: 'Test integrity' },
+                { value: 'change-size', label: 'Change size' },
+              ]}
+            />
           </Field>
         )}
         {step.type === 'until' && (

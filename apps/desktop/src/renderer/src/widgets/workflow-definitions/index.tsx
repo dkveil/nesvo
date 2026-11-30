@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useRef, useState } from 'react';
 import type { Computer, DefinitionScope, WorkflowsApi } from '@nesvo/contracts';
 import {
@@ -18,7 +19,7 @@ import {
   type ResolvedWorkflow,
   type ResolvedStep,
 } from '@/entities/workflow';
-import { directoryLabel, errorDetail } from '@/entities/session';
+import { errorDetail } from '@/entities/session';
 import { NativeDisclosure } from '@/shared/ui/disclosure';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
@@ -27,16 +28,9 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
-import { Input } from '@/shared/ui/input';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { ComputerSelect } from '@/entities/computer/computer-select';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { AddedByAssistantBadge } from '@/widgets/workflow-assistant/added-by-assistant-badge';
@@ -378,54 +372,31 @@ export default function WorkflowDefinitions({
           }}
         >
           <Field id="workflows-computer" label="Computer">
-            <Select
+            <ComputerSelect
+              computers={computers}
               value={hostId}
-              onValueChange={value => {
+              onChange={value => {
                 setHostId(value);
                 load(value, directory);
               }}
-            >
-              <SelectTrigger id="workflows-computer" size="md" className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {computers.map(item => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                    {item.status === 'connected' ? '' : ' · Offline'}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              id="workflows-computer"
+              size="md"
+              className="w-44"
+            />
           </Field>
           <Field
             id="workflows-directory"
             label="Project folder"
             className="min-w-48 flex-1"
           >
-            <div className="group/path relative">
-              <Input
-                size="md"
-                className={
-                  directory
-                    ? 'text-transparent focus:text-foreground'
-                    : undefined
-                }
-                id="workflows-directory"
-                placeholder="Absolute path, or blank for global definitions"
-                value={directory}
-                maxLength={4096}
-                onChange={event => setDirectory(event.target.value)}
-              />
-              {directory && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-3 right-3 flex items-center overflow-hidden text-ui group-focus-within/path:hidden"
-                >
-                  <span className="truncate">{directoryLabel(directory)}</span>
-                </span>
-              )}
-            </div>
+            <PathInput
+              size="md"
+              id="workflows-directory"
+              placeholder="Absolute path, or blank for global definitions"
+              value={directory}
+              maxLength={4096}
+              onChange={event => setDirectory(event.target.value)}
+            />
           </Field>
           <Button
             type="submit"

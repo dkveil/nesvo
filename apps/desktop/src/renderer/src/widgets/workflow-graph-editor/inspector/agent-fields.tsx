@@ -1,3 +1,6 @@
+import { providerLabels } from '@/entities/session/provider-labels';
+import { ProviderSelect } from '@/entities/session/provider-select';
+import { PathInput } from '@/shared/ui/path-input';
 import { useState, type ReactNode } from 'react';
 import {
   AGENT_OUTPUT_TYPES,
@@ -17,13 +20,7 @@ import {
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { Textarea } from '@/shared/ui/textarea';
 import { ChildChoice } from './child-fields';
 import type { FieldNote } from './field-notes';
@@ -220,32 +217,21 @@ export function AgentFields({
               className={inlineFieldClass}
               messages={notesOf('provider')}
             >
-              <Select
+              <ProviderSelect
                 value={provider ?? NONE}
-                onValueChange={value =>
+                onChange={value =>
                   update({
                     provider: value === NONE ? undefined : value,
                     model: undefined,
                     effort: undefined,
                   })
                 }
-              >
-                <SelectTrigger
-                  size="sm"
-                  id={fieldId('provider')}
-                  className="w-full"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value={NONE}>Same as the workflow</SelectItem>
-                  {providerSchema.options.map(option => (
-                    <SelectItem key={option} value={option}>
-                      {option}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                size="sm"
+                id={fieldId('provider')}
+                leadingOptions={[
+                  { value: NONE, label: 'Same as the workflow' },
+                ]}
+              />
             </Field>
             {provider && (
               <>
@@ -332,7 +318,7 @@ export function AgentFields({
               className={inlineFieldClass}
               messages={notesOf('directory')}
             >
-              <Input
+              <PathInput
                 id={fieldId('directory')}
                 size="sm"
                 value={step.directory ?? ''}
@@ -527,7 +513,7 @@ export function AgentFields({
                 className={inlineFieldClass}
                 messages={notesOf('verifier')}
               >
-                <Select
+                <SelectField
                   value={verifier}
                   onValueChange={value =>
                     update({
@@ -539,24 +525,17 @@ export function AgentFields({
                             : { provider: providerSchema.parse(value) },
                     })
                   }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    id={fieldId('verifier')}
-                    className="w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper">
-                    <SelectItem value={NONE}>Same session</SelectItem>
-                    <SelectItem value={FRESH}>Fresh session</SelectItem>
-                    {providerSchema.options.map(option => (
-                      <SelectItem key={option} value={option}>
-                        Fresh session · {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  size="sm"
+                  id={fieldId('verifier')}
+                  options={[
+                    { value: NONE, label: 'Same session' },
+                    { value: FRESH, label: 'Fresh session' },
+                    ...providerSchema.options.map(option => ({
+                      value: option,
+                      label: `Fresh session · ${providerLabels[option]}`,
+                    })),
+                  ]}
+                />
               </Field>
               <Field
                 id={fieldId('attempts')}

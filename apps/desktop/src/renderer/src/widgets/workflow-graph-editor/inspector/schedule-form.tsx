@@ -1,3 +1,4 @@
+import { PathInput } from '@/shared/ui/path-input';
 import { useId, useState } from 'react';
 import {
   isProviderSessionMode,
@@ -17,13 +18,7 @@ import { ModelPicker } from '@/features/new-thread/model-picker';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { StatusMessage } from '@/shared/ui/status-message';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import {
   automationInput,
   automationNotes,
@@ -153,42 +148,38 @@ export function ScheduleForm({
           messages={notesOf('specPath')}
         >
           {ownSpecs.length > 0 && (
-            <Select
+            <SelectField
               value={customSpec ? OTHER_SPEC : values.specPath}
               onValueChange={value => {
                 const other = value === OTHER_SPEC;
                 setCustomSpec(other);
                 change({ specPath: other ? '' : value });
               }}
-            >
-              <SelectTrigger
-                id={customSpec ? undefined : fieldId('specPath')}
-                aria-label={customSpec ? 'Task spec source' : undefined}
-                size="sm"
-                aria-invalid={
-                  (!customSpec && hasError(notesOf('specPath'))) || undefined
-                }
-                aria-describedby={
-                  customSpec
-                    ? undefined
-                    : describedBy(fieldId('specPath'), notesOf('specPath'))
-                }
-                className="w-full"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {ownSpecs.map(spec => (
-                  <SelectItem key={spec.source.path} value={spec.source.path}>
-                    {spec.title ?? spec.source.path.split(/[\\/]/).at(-1)}
-                  </SelectItem>
-                ))}
-                <SelectItem value={OTHER_SPEC}>Another path</SelectItem>
-              </SelectContent>
-            </Select>
+              id={customSpec ? undefined : fieldId('specPath')}
+              aria-label={customSpec ? 'Task spec source' : undefined}
+              size="sm"
+              aria-invalid={
+                (!customSpec && hasError(notesOf('specPath'))) || undefined
+              }
+              aria-describedby={
+                customSpec
+                  ? undefined
+                  : describedBy(fieldId('specPath'), notesOf('specPath'))
+              }
+              options={[
+                ...ownSpecs.map(spec => ({
+                  value: spec.source.path,
+                  label:
+                    spec.title ??
+                    spec.source.path.split(/[\\/]/).at(-1) ??
+                    spec.source.path,
+                })),
+                { value: OTHER_SPEC, label: 'Another path' },
+              ]}
+            />
           )}
           {customSpec && (
-            <Input
+            <PathInput
               size="sm"
               id={fieldId('specPath')}
               value={values.specPath}
@@ -238,25 +229,18 @@ export function ScheduleForm({
             <>
               {values.kind === 'weekly' && (
                 <Field id={fieldId('weekday')} label="Day">
-                  <Select
+                  <SelectField
                     value={String(values.weekday)}
                     onValueChange={value => change({ weekday: Number(value) })}
-                  >
-                    <SelectTrigger
-                      id={fieldId('weekday')}
-                      size="sm"
-                      className="w-32"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      {weekdayOrder.map(day => (
-                        <SelectItem key={day} value={String(day)}>
-                          {weekdayLabels[day]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    id={fieldId('weekday')}
+                    size="sm"
+                    className="w-32"
+                    fullWidth={false}
+                    options={weekdayOrder.map(day => ({
+                      value: String(day),
+                      label: weekdayLabels[day] ?? String(day),
+                    }))}
+                  />
                 </Field>
               )}
               <Field
@@ -286,30 +270,18 @@ export function ScheduleForm({
           label="Time zone"
           messages={notesOf('timeZone')}
         >
-          <Select
+          <SelectField
             value={values.timeZone}
             onValueChange={timeZone => change({ timeZone })}
-          >
-            <SelectTrigger
-              id={fieldId('timeZone')}
-              size="sm"
-              aria-invalid={hasError(notesOf('timeZone')) || undefined}
-              aria-describedby={describedBy(
-                fieldId('timeZone'),
-                notesOf('timeZone'),
-              )}
-              className="w-full"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-h-72">
-              {zones.map(zone => (
-                <SelectItem key={zone} value={zone}>
-                  {zone}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={fieldId('timeZone')}
+            size="sm"
+            aria-invalid={hasError(notesOf('timeZone')) || undefined}
+            aria-describedby={describedBy(
+              fieldId('timeZone'),
+              notesOf('timeZone'),
+            )}
+            options={zones.map(zone => ({ value: zone, label: zone }))}
+          />
         </Field>
         <Field
           id={fieldId('model')}
@@ -348,23 +320,18 @@ export function ScheduleForm({
           }
           messages={notesOf('mode')}
         >
-          <Select
+          <SelectField
             value={mode}
             onValueChange={next =>
               change({ mode: next as ScheduleValues['mode'] })
             }
-          >
-            <SelectTrigger id={fieldId('mode')} size="sm" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" side="bottom" align="start">
-              {modes.map(candidate => (
-                <SelectItem key={candidate} value={candidate}>
-                  {modeLabel(values.provider, candidate)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={fieldId('mode')}
+            size="sm"
+            options={modes.map(candidate => ({
+              value: candidate,
+              label: modeLabel(values.provider, candidate),
+            }))}
+          />
         </Field>
         <Field
           id={fieldId('timeoutMinutes')}

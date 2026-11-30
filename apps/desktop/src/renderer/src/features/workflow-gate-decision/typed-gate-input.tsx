@@ -1,3 +1,4 @@
+import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
 import {
   validateHumanAnswer,
@@ -8,13 +9,7 @@ import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 
 export function TypedGateInput({
   decision,
@@ -69,18 +64,17 @@ export function TypedGateInput({
     >
       {form.kind === 'choice' && (
         <Field id={id} label="Choose an option">
-          <Select value={choice} onValueChange={setChoice} disabled={!enabled}>
-            <SelectTrigger id={id}>
-              <SelectValue placeholder="Choose an option" />
-            </SelectTrigger>
-            <SelectContent>
-              {form.options.map(option => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SelectField
+            value={choice}
+            onValueChange={setChoice}
+            disabled={!enabled}
+            id={id}
+            placeholder="Choose an option"
+            options={form.options.map(option => ({
+              value: option.id,
+              label: option.label,
+            }))}
+          />
         </Field>
       )}
       {form.kind === 'files' && narrowedPaths?.length ? (
@@ -103,10 +97,10 @@ export function TypedGateInput({
             ? narrowedPaths
             : decision.files
           )?.map((path, index) => (
-            <label
+            <Label
               key={path}
               htmlFor={`${id}-file-${index}`}
-              className="flex min-w-0 items-center gap-2 py-1.5 text-ui"
+              className="min-w-0 py-1.5 text-ui leading-5 font-normal"
             >
               <Checkbox
                 id={`${id}-file-${index}`}
@@ -121,7 +115,7 @@ export function TypedGateInput({
                 }
               />
               <span className="min-w-0 break-all">{path}</span>
-            </label>
+            </Label>
           ))}
         </div>
       )}
@@ -139,22 +133,20 @@ export function TypedGateInput({
               hint={field.required ? null : 'Optional'}
             >
               {field.type === 'boolean' ? (
-                <Select
+                <SelectField
                   value={value}
                   onValueChange={change}
                   disabled={!enabled}
-                >
-                  <SelectTrigger id={fieldId}>
-                    <SelectValue placeholder="Choose yes or no" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yes">Yes</SelectItem>
-                    <SelectItem value="no">No</SelectItem>
-                    {!field.required && (
-                      <SelectItem value=" ">Clear</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                  id={fieldId}
+                  placeholder="Choose yes or no"
+                  options={[
+                    { value: 'yes', label: 'Yes' },
+                    { value: 'no', label: 'No' },
+                    ...(!field.required
+                      ? [{ value: ' ', label: 'Clear' }]
+                      : []),
+                  ]}
+                />
               ) : (
                 <Input
                   id={fieldId}

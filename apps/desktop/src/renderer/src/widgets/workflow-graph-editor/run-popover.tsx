@@ -23,13 +23,7 @@ import { Button } from '@/shared/ui/button';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
@@ -198,22 +192,17 @@ export function RunPopover({
           </p>
         </div>
         <Field id={`${id}-spec`} label="Task spec">
-          <Select
+          <SelectField
             value={chosenSpec?.source.path ?? ''}
             onValueChange={setSpecPath}
             disabled={mine.length === 0}
-          >
-            <SelectTrigger id={`${id}-spec`} className="w-full">
-              <SelectValue placeholder="No spec for this workflow" />
-            </SelectTrigger>
-            <SelectContent>
-              {mine.map(spec => (
-                <SelectItem key={spec.source.path} value={spec.source.path}>
-                  {specLabel(spec)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={`${id}-spec`}
+            placeholder="No spec for this workflow"
+            options={mine.map(spec => ({
+              value: spec.source.path,
+              label: specLabel(spec),
+            }))}
+          />
         </Field>
         {lanesEnabled && (
           <Field id={`${id}-full`} label="Use full lane">
@@ -240,24 +229,20 @@ export function RunPopover({
           </div>
         </Field>
         <Field id={`${id}-mode`} label="Permission mode">
-          <Select
+          <SelectField
             value={mode ?? ''}
             onValueChange={value =>
               setSelectedMode(modes.find(mode => mode === value) ?? null)
             }
             disabled={!modes.length}
-          >
-            <SelectTrigger id={`${id}-mode`} className="w-full">
-              <SelectValue placeholder="No reported modes" />
-            </SelectTrigger>
-            <SelectContent>
-              {offered.map(mode => (
-                <SelectItem key={mode} value={mode} disabled={!!refusal(mode)}>
-                  {refusal(mode) ?? modeLabel(current.provider, mode)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            id={`${id}-mode`}
+            placeholder="No reported modes"
+            options={offered.map(mode => ({
+              value: mode,
+              label: refusal(mode) ?? modeLabel(current.provider, mode),
+              disabled: !!refusal(mode),
+            }))}
+          />
         </Field>
         <Field
           id={`${id}-isolation`}
