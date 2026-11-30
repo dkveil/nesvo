@@ -75,7 +75,6 @@ const textRunners = new Set([
   'alias',
   'unalias',
   'trap',
-  'osascript',
 ]);
 const argvRunners = new Set([
   'env',
