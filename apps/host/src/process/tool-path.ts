@@ -196,14 +196,7 @@ export class ToolPath {
           );
         for (const listener of this.listeners) listener();
       },
-      (before, after) => {
-        const previous =
-          before?.kind === 'tool-path' ? new Set(before.value) : new Set();
-        return after.kind === 'tool-path' &&
-          after.value.some(directory => !previous.has(directory))
-          ? 'authority'
-          : 'review';
-      },
+      () => 'review',
       this.validate,
     );
   }

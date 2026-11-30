@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { toolPathSourceSchema } from './tool-path';
+import { toolPathDirectorySchema, toolPathSourceSchema } from './tool-path';
 
 export const TERMINAL_ENVIRONMENT_VARIABLE_LIMIT = 64;
 export const TERMINAL_ENVIRONMENT_VALUE_BYTES = 32 * 1024;
@@ -330,3 +330,88 @@ export const terminalEnvironmentProbeSchema = z.strictObject({
 export type TerminalEnvironmentProbe = z.infer<
   typeof terminalEnvironmentProbeSchema
 >;
+
+const shellPathSchema = environmentShellSchema.refine(value => value !== '', {
+  message: 'Name the shell by its absolute path.',
+});
+
+export const environmentChangeInputSchema = z.strictObject({
+  shell: environmentShellSchema.nullable().optional(),
+  loadShellProfile: z.boolean().optional(),
+  addPathDirectories: z.array(toolPathDirectorySchema).max(8).optional(),
+  removePathDirectories: z.array(toolPathDirectorySchema).max(32).optional(),
+  setVariables: z
+    .record(
+      environmentVariableNameSchema,
+      z.union([
+        z.strictObject({
+          value: z.string().max(TERMINAL_ENVIRONMENT_VALUE_BYTES),
+        }),
+        z.strictObject({ fromShell: shellPathSchema }),
+      ]),
+    )
+    .optional(),
+  unsetVariables: z
+    .array(environmentVariableNameSchema)
+    .max(TERMINAL_ENVIRONMENT_VARIABLE_LIMIT)
+    .optional(),
+  removeVariables: z
+    .array(environmentRemovalPatternSchema)
+    .max(TERMINAL_ENVIRONMENT_VARIABLE_LIMIT)
+    .optional(),
+  keepVariables: z
+    .array(environmentRemovalPatternSchema)
+    .max(TERMINAL_ENVIRONMENT_VARIABLE_LIMIT)
+    .optional(),
+  tools: z
+    .array(environmentToolNameSchema)
+    .max(TERMINAL_ENVIRONMENT_TOOL_LIMIT)
+    .optional(),
+});
+export type EnvironmentChangeInput = z.infer<
+  typeof environmentChangeInputSchema
+>;
+
+export const environmentTools = {
+  environment_read: {
+    title: 'Read the terminal environment',
+    mutation: false,
+    input: z.strictObject({}),
+    description:
+      'Read how this computer builds the environment of sessions, steps and automations: the source shell and where it was detected, PATH, variable names without values, which tools are found and whether a fallback is in use. Call it when a command reports that a program or variable is missing.',
+  },
+  environment_probe: {
+    title: 'Look for a tool or variable in other shells',
+    mutation: false,
+    input: terminalEnvironmentProbeInputSchema,
+    description:
+      'Check whether a program or a variable name is available in the shells installed on this computer. Returns the directory that provides the program and yes or no for the variable, never values, plus a suggested fix.',
+  },
+  environment_refresh: {
+    title: 'Refresh the terminal environment',
+    mutation: true,
+    input: z.strictObject({}),
+    description:
+      'Read the source shell again, for example after a tool was installed. New sessions, steps and automations get the result; your own commands get it from your next turn.',
+  },
+  environment_change: {
+    title: 'Change the terminal environment',
+    mutation: true,
+    input: environmentChangeInputSchema,
+    description:
+      'Propose a change to the terminal environment of this computer: source shell, Load shell profile, additional PATH directories, additional variables (a value, or fromShell to copy it from another shell without seeing it), variables to remove and tools to check. The computer autonomy level decides: at Ask the owner accepts it first, at Auto or Full it applies at once. The result says when it takes effect. Every change is recorded with this session as its source and can be undone.',
+  },
+} as const;
+export type EnvironmentToolName = keyof typeof environmentTools;
+export const isEnvironmentToolName = (
+  name: string,
+): name is EnvironmentToolName => Object.hasOwn(environmentTools, name);
+export const environmentToolDefinitions = () =>
+  (Object.keys(environmentTools) as EnvironmentToolName[]).map(name => ({
+    name,
+    description: environmentTools[name].description,
+    inputSchema: z.toJSONSchema(environmentTools[name].input, {
+      io: 'input',
+    }) as Record<string, unknown>,
+    mutation: environmentTools[name].mutation,
+  }));

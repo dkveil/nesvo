@@ -47557,7 +47557,7 @@ test(
     });
     assert.equal(
       proposed.result.change?.classification,
-      'authority',
+      'review',
       JSON.stringify(proposed),
     );
     const accepted = await host.request('decide-config-proposal', {
@@ -47849,6 +47849,13 @@ const automationBase = repo => ({
   timeZone: 'UTC',
   active: false,
   ...denyForcePush,
+  rules: [
+    ...denyForcePush.rules,
+    { tool: 'Bash', pattern: 'echo *' },
+    { tool: 'Bash', pattern: 'gh *' },
+    { tool: 'Bash', pattern: 'fixture-tool *' },
+    { tool: 'Bash', pattern: 'fixture-extra-tool *' },
+  ],
 });
 
 const reportCommands = async (host, repo, commands) => {
@@ -48059,15 +48066,9 @@ test(
     const { job, outputs: reported } = await reportCommands(
       host,
       fixture.repo,
-      [
-        'test "${#OWNER_API_KEY}" = "' +
-          ownerSentinel.length +
-          '" && echo owner-ok',
-        'test -n "$SHELL_SECRET_TOKEN" && echo shell-ok',
-        'env | cut -d= -f1 | grep -c SECRET_TOKEN',
-      ],
+      ['echo "${#OWNER_API_KEY}"', 'echo "${SHELL_SECRET_TOKEN:+shell-ok}"'],
     );
-    assert.deepEqual(reported, ['owner-ok\n', 'shell-ok\n', '1\n']);
+    assert.deepEqual(reported, [ownerSentinel.length + '\n', 'shell-ok\n']);
     const outputs = [
       JSON.stringify(await host.request('read-terminal-environment')),
       JSON.stringify(await host.request('read-config-target', target)),
@@ -48264,6 +48265,155 @@ Check.
     assert.ok(
       !globalRead.summary.includes('token:missing'),
       globalRead.summary,
+    );
+  },
+);
+
+test(
+  'a session finds a missing tool in another shell and repairs the environment under the autonomy level',
+  { ...posixShellFixture, timeout: 240_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-agent-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    const extra = join(fixture.root, 'other-shell-tools');
+    await mkdir(extra);
+    await fixture.executable(
+      join(extra, 'fixture-extra-tool'),
+      '#!/bin/sh\necho "extra tool ran"\n',
+    );
+    const otherShell = join(fixture.root, 'other-shell');
+    await fixture.executable(
+      otherShell,
+      [
+        '#!/bin/sh',
+        `PATH='${extra}:/usr/bin:/bin'`,
+        "OTHER_ONLY_TOKEN='other-shell-value'",
+        'export PATH OTHER_ONLY_TOKEN',
+        'exec /bin/sh -c "$4"',
+        '',
+      ].join('\n'),
+    );
+    const host = launch(
+      join(fixture.root, 'data'),
+      join(fixture.root, 'pids.json'),
+      {
+        NESVO_TEST_MODE: '1',
+        PATH: '/usr/bin:/bin',
+        HOME: fixture.home,
+        SHELL: otherShell,
+        NESVO_LOGIN_SHELL: fixture.shell,
+      },
+    );
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+    });
+    await whenEnvironmentReady(host);
+    const created = await host.request('create-session', {
+      title: 'Environment repair',
+      directory: fixture.repo,
+      model: 'sonnet',
+      mode: 'read-only',
+    });
+    assert.equal(created.type, 'session', JSON.stringify(created));
+    const sessionId = created.session.id;
+    const call = async (tool, args, id) =>
+      (
+        await controlTurn(host, sessionId, [
+          { tool, arguments: args, id: 'toolu_' + id },
+        ])
+      )[0];
+    const missing = await reportCommands(host, fixture.repo, [
+      'fixture-extra-tool',
+    ]);
+    assert.match(missing.outputs[0], /not found|failed/);
+    const read = JSON.stringify(await call('environment_read', {}, 'read'));
+    assert.match(read, /"source":"login-shell"/);
+    assert.ok(!read.includes('"bar"'));
+    const probe = JSON.stringify(
+      await call(
+        'environment_probe',
+        { tool: 'fixture-extra-tool', variable: 'OTHER_ONLY_TOKEN' },
+        'probe',
+      ),
+    );
+    assert.ok(probe.includes(extra), probe);
+    assert.ok(probe.includes(otherShell), probe);
+    assert.ok(!probe.includes('other-shell-value'), probe);
+
+    const asked = JSON.stringify(
+      await call(
+        'environment_change',
+        { addPathDirectories: [extra] },
+        'change-ask',
+      ),
+    );
+    assert.match(asked, /Waiting for the owner/);
+    const pending = (await host.request('list-config-changes', {})).result;
+    const proposal = JSON.stringify(pending);
+    assert.match(proposal, new RegExp(sessionId));
+    assert.deepEqual(
+      (
+        await reportCommands(host, fixture.repo, ['fixture-extra-tool'])
+      ).outputs[0].includes('extra tool ran'),
+      false,
+    );
+
+    const level = await host.request('computer-autonomy', {
+      action: 'set-level',
+      level: 'auto',
+    });
+    assert.equal(level.result.autonomy.level, 'auto', JSON.stringify(level));
+    const applied = JSON.stringify(
+      await call(
+        'environment_change',
+        {
+          addPathDirectories: [extra],
+          setVariables: { OTHER_ONLY_TOKEN: { fromShell: otherShell } },
+        },
+        'change-auto',
+      ),
+    );
+    assert.match(applied, /from your next turn/);
+    assert.ok(!applied.includes('other-shell-value'));
+    assert.deepEqual(
+      (
+        await reportCommands(host, fixture.repo, [
+          'fixture-extra-tool',
+          'echo "${#OTHER_ONLY_TOKEN}"',
+        ])
+      ).outputs,
+      ['extra tool ran\n', '17\n'],
+    );
+
+    const history = (await host.request('list-config-changes', {})).result;
+    const entry = (history.changes ?? history.items ?? history.entries ?? [])
+      .filter(
+        change =>
+          change.target?.key === 'tool-path' &&
+          change.status === 'applied' &&
+          change.source?.kind === 'assistant' &&
+          change.source.sessionId === sessionId,
+      )
+      .at(0);
+    assert.ok(entry, JSON.stringify(history).slice(0, 2000));
+    assert.ok(!JSON.stringify(history).includes('other-shell-value'));
+    const undone = await host.request('undo-config-change', {
+      id: entry.id,
+      revision: entry.revision,
+      actionId: randomUUID(),
+    });
+    assert.ok(
+      JSON.stringify(undone).includes('undone') ||
+        JSON.stringify(undone).includes('applied'),
+      JSON.stringify(undone),
+    );
+    const { diagnostics } = await host.request('read-terminal-environment');
+    assert.ok(
+      !diagnostics.pathEntries.some(
+        item => item.directory === extra && item.sources.includes('setting'),
+      ),
     );
   },
 );

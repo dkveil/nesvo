@@ -46,6 +46,7 @@ import { AutomationAccess } from './scheduled-jobs/authority';
 import { ToolPath } from './process/tool-path';
 import { terminalEnvironment } from './environment/source';
 import { TerminalEnvironmentSettings } from './environment/settings';
+import { EnvironmentAgentTools } from './environment/agent-tools';
 import { inspectCodex } from './providers/codex';
 import { readProviderModelCatalog } from './providers/model-catalog';
 import { ProviderProfiles, profileEnvironment } from './providers/profiles';
@@ -1089,7 +1090,9 @@ export const serveHost = ({
       const confirmRunFullAccess: {
         current?: (run: WorkflowRun) => Promise<void>;
       } = {};
+      let environmentAgent: EnvironmentAgentTools | null = null;
       const sessionControl = new SessionControl({
+        environment: () => environmentAgent,
         topicNotes: id => groupStore.get(id)?.notes,
         writeTopicNotes: (groupId, caller, expectedVersion, text) => {
           housekeeping.updateGroup(
@@ -2258,6 +2261,30 @@ export const serveHost = ({
         (source, target) =>
           configurationDevices.canPropose(source.deviceId, target),
       );
+      environmentAgent = new EnvironmentAgentTools({
+        changes: () => configuration,
+        settings: environmentSettings,
+        toolPath,
+        allowed: async sessionId => {
+          const session = sessions.snapshot(sessionId);
+          const run = session?.workflowRunId
+            ? workflowRunStore.getRun(session.workflowRunId)
+            : undefined;
+          if (!run || run.workflow.source.scope === 'global') return true;
+          for (const provider of ['Claude Code', 'Codex'] as const)
+            if (
+              (await mcpPolicy
+                .repositoryStatus(
+                  provider,
+                  run.projectRoot,
+                  probes.controller.signal,
+                )
+                .catch(() => 'unavailable')) === 'trusted'
+            )
+              return true;
+          return false;
+        },
+      });
       for (const key of restrictionKeys)
         configuration.register(
           key,

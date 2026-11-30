@@ -91,6 +91,7 @@ import {
   sessionControlTools,
   sessionPlanLimits,
   stageToolDefinitions,
+  environmentToolDefinitions,
   claudeCommandRefusal,
   typedClaudeCommand,
   restrictionDefinitions,
@@ -5821,7 +5822,7 @@ export class SessionService {
       control?.available(session)
     )
       session.orchestrationTools = true;
-    const controlTools = !control
+    const baseControlTools = !control
       ? undefined
       : !coordinating
         ? stageToolDefinitions()
@@ -5847,6 +5848,9 @@ export class SessionService {
                 tool => tool.name === 'session_delegate',
               )
             : undefined;
+    const controlTools = control
+      ? [...(baseControlTools ?? []), ...environmentToolDefinitions()]
+      : undefined;
     const stageThread =
       session.provider === 'Codex' &&
       !canDelegate &&

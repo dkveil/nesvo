@@ -1,3 +1,5 @@
+import type { EnvironmentAgentTools } from '../environment/agent-tools';
+import type { z } from 'zod';
 import {
   recoveryWorkspace,
   sameRecoveryWorkspace,
@@ -11,6 +13,9 @@ import {
   isProviderSessionMode,
   isWritableSessionMode,
   isSessionControlToolName,
+  environmentTools,
+  isEnvironmentToolName,
+  type EnvironmentToolName,
   isStageToolName,
   latestStageReport,
   pendingStageQuestion,
@@ -68,7 +73,12 @@ import {
   type SessionControlReply,
 } from './types';
 
+type EnvironmentToolInput<T extends EnvironmentToolName> = z.output<
+  (typeof environmentTools)[T]['input']
+>;
+
 type SessionControlParams = {
+  environment: () => EnvironmentAgentTools | null;
   store: SessionControlStore;
   reviews: ReviewStore;
   sessions: SessionService;
@@ -346,11 +356,53 @@ export class SessionControl {
     return saved;
   }
 
+  private async environmentCall(
+    caller: SessionControlCaller,
+    call: SessionControlCall,
+    tool: EnvironmentToolName,
+  ): Promise<SessionControlReply> {
+    const tools = this.params.environment();
+    if (!tools)
+      return refusal('unsupported', 'The terminal environment is not ready.');
+    const parsed = environmentTools[tool].input.safeParse(call.input);
+    if (!parsed.success)
+      return refusal(
+        'invalid',
+        parsed.error.issues[0]?.message ?? 'Invalid tool input.',
+      );
+    try {
+      const result =
+        tool === 'environment_read'
+          ? await tools.read()
+          : tool === 'environment_probe'
+            ? await tools.probe(
+                parsed.data as EnvironmentToolInput<'environment_probe'>,
+              )
+            : tool === 'environment_refresh'
+              ? await tools.refresh()
+              : await tools.change(
+                  caller.sessionId,
+                  call.callId,
+                  parsed.data as EnvironmentToolInput<'environment_change'>,
+                );
+      return success(result as Record<string, unknown>);
+    } catch (error) {
+      return refusal(
+        'invalid',
+        error instanceof Error
+          ? error.message.slice(0, 400)
+          : 'The environment could not be changed.',
+      );
+    }
+  }
+
   async call(
     caller: SessionControlCaller,
     call: SessionControlCall,
     signal: AbortSignal,
   ): Promise<SessionControlReply> {
+    if (isEnvironmentToolName(call.tool))
+      return this.environmentCall(caller, call, call.tool);
     if (call.tool === 'nesvo_delegate')
       call = { ...call, tool: 'session_delegate' };
     const stage = isStageToolName(call.tool);
