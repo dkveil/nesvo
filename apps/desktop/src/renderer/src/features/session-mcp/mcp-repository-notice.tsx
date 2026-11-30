@@ -284,9 +284,9 @@ export function RepositoryDecision({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground" role="status">
+                <StatusMessage tone="loading">
                   Loading repository definitions…
-                </p>
+                </StatusMessage>
               )}
             </DialogContent>
           </Dialog>

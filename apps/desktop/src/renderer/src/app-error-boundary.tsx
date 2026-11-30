@@ -1,7 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = { children: ReactNode };
@@ -73,12 +71,12 @@ export class AppErrorBoundary extends Component<Props, State> {
     const { copy } = this.state;
     return (
       <main className="flex h-screen flex-col items-center justify-center gap-2 bg-background text-foreground">
-        <EmptyState
-          role="alert"
-          icon={TriangleAlert}
+        <StatusMessage
+          tone="error"
+          variant="notice"
+          className="w-full max-w-2xl"
           title="Something went wrong in this window"
-          description="Work on your computers keeps running. Reload the window to continue, or copy the details to report the problem."
-          action={
+          actions={
             <>
               <Button size="md" onClick={() => window.location.reload()}>
                 Reload window
@@ -93,7 +91,10 @@ export class AppErrorBoundary extends Component<Props, State> {
               )}
             </>
           }
-        />
+        >
+          Work on your computers keeps running. Reload the window to continue,
+          or copy the details to report the problem.
+        </StatusMessage>
         {copy !== 'idle' && (
           <StatusMessage tone={copy === 'copied' ? 'success' : 'error'}>
             {copy === 'copied'

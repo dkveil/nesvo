@@ -61,6 +61,7 @@ import {
   withType,
   type DurationUnit,
 } from './step-form';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 const usageText = (count: number) =>
   `Used by ${count} other ${count === 1 ? 'workflow' : 'workflows'}; the step file changes for all of them`;
@@ -79,23 +80,24 @@ function PhaseWarning({
   onCancel: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="space-y-2 rounded-control border border-warning-foreground/40 px-2.5 py-2 text-2xs leading-4"
+    <StatusMessage
+      variant="notice"
+      tone="warning"
+      announce="assertive"
+      title={usageText(usedBy.length) + '.'}
+      actions={
+        <>
+          <Button type="button" size="xs" onClick={onConfirm}>
+            Move to {phaseLabels[phase]}
+          </Button>
+          <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
+            Keep {phaseLabels[current]}
+          </Button>
+        </>
+      }
     >
-      <p className="text-warning-foreground">{usageText(usedBy.length)}.</p>
-      <p className="text-muted-foreground [overflow-wrap:anywhere]">
-        {usedBy.join(', ')}
-      </p>
-      <div className="flex gap-1.5">
-        <Button type="button" size="xs" onClick={onConfirm}>
-          Move to {phaseLabels[phase]}
-        </Button>
-        <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
-          Keep {phaseLabels[current]}
-        </Button>
-      </div>
-    </div>
+      {usedBy.join(', ')}
+    </StatusMessage>
   );
 }
 
@@ -1028,9 +1030,9 @@ export function StepInspectorForm({
           <div className="space-y-0.5">{groups}</div>
         )}
         {formNotes.length > 0 && (
-          <div role="alert">
+          <StatusMessage announce="assertive" icon={false}>
             <FieldMessages id={fieldId('form-notes')} messages={formNotes} />
-          </div>
+          </StatusMessage>
         )}
       </PanelBody>
       <SidePanelFooter label="Step actions">

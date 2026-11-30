@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type SubsessionBarProps = {
   overview: SubsessionOverview<Session>;
@@ -58,12 +59,13 @@ export function SubsessionBar({
               {content}
             </Button>
           ) : (
-            <p
-              role="status"
-              className="flex h-6 min-w-0 items-center gap-1 px-1.5 text-xs text-muted-foreground"
+            <StatusMessage
+              tone="loading"
+              layout="compact"
+              className="text-xs tabular-nums"
             >
-              {content}
-            </p>
+              {label}
+            </StatusMessage>
           )}
         </div>
       </PopoverAnchor>

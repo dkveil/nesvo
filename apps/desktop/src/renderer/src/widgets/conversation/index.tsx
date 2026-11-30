@@ -777,14 +777,15 @@ export function Conversation({
           {waitingLabel ? (
             <div className="flex min-h-7 items-center justify-between gap-2 text-xs text-muted-foreground">
               {activityBar ?? (
-                <p
-                  role="status"
-                  title={waitingLabel + ' · ' + waitingTitles}
-                  className="min-w-0 truncate"
-                >
-                  <span className="text-foreground">{waitingLabel}</span> ·{' '}
-                  {waitingTitles}
-                </p>
+                <Hint label={waitingLabel + ' · ' + waitingTitles}>
+                  <StatusMessage
+                    icon={false}
+                    className="text-xs [&>div]:truncate"
+                  >
+                    <span className="text-foreground">{waitingLabel}</span> ·{' '}
+                    {waitingTitles}
+                  </StatusMessage>
+                </Hint>
               )}
               <Button
                 size="xs"
@@ -1003,7 +1004,7 @@ export function Conversation({
                     />
                     {workflowChip}
                     {mcpChip}
-                    <span role="status" className="min-w-0 truncate">
+                    <StatusMessage icon={false} className="[&>div]:truncate">
                       {otherRun
                         ? (otherRunLabel ?? 'Waiting for this folder')
                         : uploading
@@ -1023,7 +1024,7 @@ export function Conversation({
                                   : running && !groupRun && !draft.trim()
                                     ? 'Response in progress'
                                     : modeNotice}
-                    </span>
+                    </StatusMessage>
                   </>
                 }
                 end={

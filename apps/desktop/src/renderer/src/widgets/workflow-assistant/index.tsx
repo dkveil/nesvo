@@ -735,14 +735,14 @@ export default function WorkflowAssistantDock({
                     }}
                     onRefreshProvider={onRefreshProvider}
                   />
-                  <span role="status" className="min-w-0 truncate">
+                  <StatusMessage icon={false} className="[&>div]:truncate">
                     {blockedReason ||
                       (assistant.newConversation
                         ? 'Starts a new conversation with this model.'
                         : assistant.running
                           ? 'Working…'
                           : '')}
-                  </span>
+                  </StatusMessage>
                 </>
               }
               end={

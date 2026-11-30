@@ -12,8 +12,10 @@ import {
   type PullRequestApi,
 } from '@/entities/pull-request';
 import { DiffStat } from '@/entities/file-change';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type PullRequestCardProps = {
   hostId: string;
@@ -51,18 +53,22 @@ export function PullRequestCard({
   const data = details.data;
   if (!data && details.status === 'loading')
     return (
-      <div
-        role="status"
+      <StatusMessage
+        tone="loading"
+        icon={false}
         aria-label={`Loading pull request ${label}`}
         aria-busy="true"
-        className={cardClasses}
+        className={cn(
+          cardClasses,
+          '[&>div]:flex [&>div]:items-center [&>div]:gap-2',
+        )}
       >
         <Skeleton shape="block" className="size-7" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <Skeleton className="w-1/2" />
           <Skeleton className="w-1/3" />
         </div>
-      </div>
+      </StatusMessage>
     );
   if (!data)
     return (

@@ -362,23 +362,26 @@ export function ProposalCard({
             </StatusMessage>
           )}
           {base.status === 'error' && (
-            <div className="flex items-center gap-2">
-              <StatusMessage tone="error" layout="fill">
-                {base.message}
-              </StatusMessage>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={() => {
-                  setBase({ status: 'loading' });
-                  setAttempt(value => value + 1);
-                }}
-              >
-                <RefreshCw />
-                Retry
-              </Button>
-            </div>
+            <StatusMessage
+              variant="notice"
+              tone="error"
+              actions={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => {
+                    setBase({ status: 'loading' });
+                    setAttempt(value => value + 1);
+                  }}
+                >
+                  <RefreshCw />
+                  Retry
+                </Button>
+              }
+            >
+              {base.message}
+            </StatusMessage>
           )}
           {base.status === 'ready' && (
             <>
@@ -403,32 +406,34 @@ export function ProposalCard({
             </p>
           )}
           {outcome.status === 'conflict' && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-control border border-warning-foreground/40 px-2 py-1.5"
+            <StatusMessage
+              variant="notice"
+              tone="warning"
+              announce="assertive"
+              actions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={reload}
+                >
+                  <RefreshCw />
+                  Reload
+                </Button>
+              }
             >
-              <p className="min-w-0 flex-1 text-2xs leading-4">
-                The file changed since the assistant read it. Reload to compare
-                with the current file.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={reload}
-              >
-                <RefreshCw />
-                Reload
-              </Button>
-            </div>
+              The file changed since the assistant read it. Reload to compare
+              with the current file.
+            </StatusMessage>
           )}
           {outcome.status === 'refused' && (
-            <div role="alert" className="space-y-1">
-              <p className="text-2xs text-error-foreground">
-                The change was refused.
-              </p>
+            <StatusMessage
+              variant="notice"
+              tone="error"
+              title="The change was refused."
+            >
               <IssueList issues={outcome.issues} />
-            </div>
+            </StatusMessage>
           )}
           {outcome.status === 'error' && (
             <StatusMessage tone="error">{outcome.message}</StatusMessage>

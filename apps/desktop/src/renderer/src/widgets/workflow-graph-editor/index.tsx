@@ -40,6 +40,7 @@ import {
   type AddOrigin,
   type EditorDraftFields,
 } from './use-editor-state';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   hostId: string;
@@ -330,13 +331,14 @@ export default function WorkflowGraphEditor({
                 onRequestAdd={requestAdd}
               />
               {state.notice && (
-                <p
-                  role="alert"
+                <StatusMessage
+                  variant="notice"
+                  announce="assertive"
                   data-editor-notice
-                  className="pointer-events-none absolute top-3 left-1/2 z-10 max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-surface border bg-card px-3 py-1.5 text-xs text-card-foreground shadow-(--popover-shadow) [overflow-wrap:anywhere]"
+                  className="pointer-events-none absolute top-3 left-1/2 z-10 max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-surface border bg-card text-card-foreground shadow-(--popover-shadow) [overflow-wrap:anywhere]"
                 >
                   {state.notice}
-                </p>
+                </StatusMessage>
               )}
             </div>
             <div

@@ -16,6 +16,7 @@ import {
 } from './field-notes';
 import { Field, FieldMessages } from '@/shared/ui/field';
 import type { WorkflowInspectorProps } from './index';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 const workflowFields = ['name', 'description', 'body'] as const;
 
@@ -133,9 +134,9 @@ export function WorkflowInspectorForm({
         />
       </Field>
       {formNotes.length > 0 && (
-        <div role="alert">
+        <StatusMessage announce="assertive" icon={false}>
           <FieldMessages id={fieldId('form-notes')} messages={formNotes} />
-        </div>
+        </StatusMessage>
       )}
     </div>
   );

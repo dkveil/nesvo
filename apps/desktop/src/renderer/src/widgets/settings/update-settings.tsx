@@ -92,9 +92,9 @@ export function UpdateSettings({ api }: { api: DesktopUpdatesApi }) {
             <UpdateStatus status={status} now={now} />
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span role="status">
+              <StatusMessage icon={false} className="text-ui text-foreground">
                 <UpdateStatus status={status} now={now} />
-              </span>
+              </StatusMessage>
               {phase === 'downloading' && (
                 <Progress
                   className="w-24"

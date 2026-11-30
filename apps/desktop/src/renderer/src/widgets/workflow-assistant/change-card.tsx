@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { errorDetail } from '@/entities/session';
-import { StatusIcon } from '@/entities/status';
 import { Button } from '@/shared/ui/button';
 import { StatusMessage } from '@/shared/ui/status-message';
 
@@ -137,33 +136,20 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
   );
 }
 
-export function RefusalCard({ refusal }: { refusal: AssistantChangeRefusal }) {
-  return (
-    <div
-      role="status"
-      data-assistant-refusal
-      className="flex min-w-0 items-start gap-2.5 rounded-surface border border-warning-foreground/40 px-2.5 py-2"
-    >
-      <StatusIcon
-        status={refusal.reason === 'unsafe' ? 'error' : 'warning'}
-        className="mt-0.5 size-4"
-      />
-      <div className="min-w-0 flex-1 space-y-0.5 text-2xs leading-4">
-        <p className="text-xs font-medium">{reasonLabels[refusal.reason]}</p>
-        {refusal.summary && (
-          <p className="text-muted-foreground [overflow-wrap:anywhere]">
-            {refusal.summary}
-          </p>
-        )}
-        {refusal.issues.slice(0, 3).map((issue, index) => (
-          <p
-            key={index}
-            className="text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            {issue.message}
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
+export const RefusalCard = ({
+  refusal,
+}: {
+  refusal: AssistantChangeRefusal;
+}) => (
+  <StatusMessage
+    variant="notice"
+    tone="warning"
+    title={reasonLabels[refusal.reason]}
+    data-assistant-refusal
+  >
+    {refusal.summary && <div>{refusal.summary}</div>}
+    {refusal.issues.slice(0, 3).map((issue, index) => (
+      <div key={index}>{issue.message}</div>
+    ))}
+  </StatusMessage>
+);

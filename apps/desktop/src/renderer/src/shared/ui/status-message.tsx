@@ -85,7 +85,7 @@ export const StatusMessage = ({
           )}
         />
       )}
-      <div className={cn('min-w-0', actions && 'grow basis-48')}>
+      <div className={cn('min-w-0', actions ? 'grow basis-48' : 'flex-1')}>
         {title && <div className="font-medium text-foreground">{title}</div>}
         {children}
       </div>

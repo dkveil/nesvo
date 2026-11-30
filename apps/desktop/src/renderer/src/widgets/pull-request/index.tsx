@@ -542,7 +542,12 @@ export default function PullRequestPanel({
             </Button>
           </div>
         ) : (
-          <div role="status" aria-label="Loading pull request" aria-busy="true">
+          <StatusMessage
+            tone="loading"
+            icon={false}
+            aria-label="Loading pull request"
+            aria-busy="true"
+          >
             <div className="space-y-2 border-b px-3 py-3">
               <Skeleton className="h-3 w-3/4" />
               <Skeleton className="w-1/2" />
@@ -558,7 +563,7 @@ export default function PullRequestPanel({
               <Skeleton className="w-4/5" />
               <Skeleton className="w-2/3" />
             </div>
-          </div>
+          </StatusMessage>
         )
       ) : (
         <>

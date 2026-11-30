@@ -24,6 +24,7 @@ import { StatusDot } from '@/shared/ui/status-dot';
 import { Hint } from '@/shared/ui/tooltip';
 import { RunPopover, type RunPermissions } from './run-popover';
 import type { EditorState } from './use-editor-state';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   state: EditorState;
@@ -102,12 +103,12 @@ export function Toolbar({
         <Badge appearance="outline" size="xs">
           {scopeLabels[state.document.scope]}
         </Badge>
-        <span
-          role="status"
+        <StatusMessage
+          icon={false}
           data-editor-save-state={
             state.saving ? 'saving' : state.dirty ? 'unsaved' : 'saved'
           }
-          className="flex shrink-0 items-center gap-1.5 pl-1 text-2xs text-muted-foreground"
+          className="shrink-0 pl-1 [&>div]:flex [&>div]:items-center [&>div]:gap-1.5"
         >
           <StatusDot
             tone={
@@ -119,7 +120,7 @@ export function Toolbar({
             }
           />
           {saveState}
-        </span>
+        </StatusMessage>
       </div>
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5">
         <IconButton

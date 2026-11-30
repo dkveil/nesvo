@@ -22,6 +22,7 @@ import {
 } from './automation-form';
 import { errorMessages, messagesId } from './field-messages';
 import { RepeatField } from './repeat-field';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   values: AutomationValues;
@@ -136,9 +137,9 @@ export function ScheduleFields({
         hint={
           <>
             {preview && (
-              <span role="status" className="block tabular-nums">
+              <StatusMessage icon={false} className="tabular-nums">
                 {preview}
-              </span>
+              </StatusMessage>
             )}
             Missed runs are skipped, never caught up.
           </>

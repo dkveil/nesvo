@@ -392,9 +392,9 @@ export function ScheduleForm({
         up.
       </p>
       {formNotes.length > 0 && (
-        <div role="alert">
+        <StatusMessage announce="assertive" icon={false}>
           <FieldMessages id={fieldId('form-notes')} messages={formNotes} />
-        </div>
+        </StatusMessage>
       )}
       {failure && <StatusMessage tone="error">{failure}</StatusMessage>}
       <div className="flex justify-end gap-1.5">
