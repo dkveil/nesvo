@@ -72,17 +72,33 @@ export const failureScenarios: Scenario[] = [
     session: failedRun(
       factory,
       'Codex is not signed in on this computer. Run codex login and try again.',
+      { failureCause: { kind: 'sign-in-required', provider: 'Codex' } },
     ),
   })),
   conversationScenario('F03', 'Usage limit with reset time', 803, factory => ({
     session: failedRun(
       factory,
       'Usage limit reached for Claude Code. Your limit resets at 4:00 PM.',
-      { provider: 'Claude Code', model: 'sonnet' },
+      {
+        provider: 'Claude Code',
+        model: 'sonnet',
+        failureCause: {
+          kind: 'usage-limit',
+          provider: 'Claude Code',
+          limitKind: 'account',
+          resetsAt: factory.clock.minutesAhead(60),
+        },
+      },
     ),
   })),
   conversationScenario('F04', 'Provider disconnected', 804, factory => ({
-    session: interruptedRun(factory, 'provider-disconnected'),
+    session: interruptedRun(factory, 'provider-disconnected', {
+      failureCause: {
+        kind: 'provider-disconnected',
+        provider: 'Codex',
+        exitCode: 1,
+      },
+    }),
   })),
   conversationScenario(
     'F05a',
