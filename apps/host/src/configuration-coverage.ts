@@ -34,7 +34,7 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   ...restrictionKeys.map(key => entry(key, restrictionDefinitions[key].title)),
   entry(
     'settings',
-    'Inbox routing, workflow learning, browser in project workflows, minimum free space, additional PATH directories, notifications, keep running, automatic update downloads, running apps, show experimental features',
+    'Inbox routing, workflow learning, browser in project workflows, minimum free space, additional PATH directories, terminal environment, notifications, keep running, automatic update downloads, running apps, show experimental features',
   ),
   entry(
     'computer',

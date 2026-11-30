@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Terminal environment
+
+- Sessions, workflow steps, automations, watchers, worktree providers and recipes now get the whole environment of a new tab in your own terminal, also when Nesvo was opened from the Finder, the Dock, the Start menu, a shortcut or a disk image. Nesvo reads your shell (the one you choose, `SHELL`, your account's shell or the system default; on Windows the registry plus the Windows Terminal or VS Code default shell) and passes every variable except terminal ones and `NESVO_*`.
+- Changes to `.zshrc`, `.bashrc`, your PowerShell profile and similar files, or to the Windows environment, reach the next session without restarting Nesvo. Refresh environment in Settings, `nesvo config runtime environment-refresh` and the MCP tool do the same on request.
+- Settings › About › Terminal environment chooses the source shell, Load shell profile, additional variables (stored only on that computer and shown masked), variables to remove, tools to check and, on Windows, the step shell, and shows diagnostics: where the shell was detected, read time, PATH, variable names without values, tools, Git Bash, the SSH agent, limits, project environments, macOS folder access, gh and Git sign-in, and a warning when Nesvo runs from a disk image.
+- Project folders with `.envrc`, `.tool-versions`, `.nvmrc` or `mise.toml` get their own environment, and children start with your shell's open file limit and umask.
+- Workflows from your global folder and from trusted repositories keep secret-named variables. Only workflows from repositories you have not trusted run without them, and the step result, the Inbox and the validator say which ones and how to allow them.
+- Agents in Nesvo sessions can read the environment diagnostics, look for a missing tool or variable in the other shells on the computer, refresh the environment and propose a fix that your autonomy level decides on. A failed step that could not find a program points to these tools.
+- Claude Code on Windows gets Git Bash through `CLAUDE_CODE_GIT_BASH_PATH`; without Git Bash Settings says so and the turn does not start.
+
 ### Verified
 
 - Every feature area has a maturity status: core, experimental, verified, retired or development. See [feature maturity](docs/feature-maturity.md).
