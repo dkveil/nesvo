@@ -217,8 +217,26 @@ const githubGroups = new Set([
 const githubReads = new Set(['list', 'view', 'status', 'diff', 'checks']);
 const githubApiFlags =
   /^(?:--jq|-q|--paginate|--slurp|--template|-t|--cache|--hostname|--include|-i|--silent|--verbose)(?:=|$)/;
-const gitRiskyFlags =
-  /^(?:--(?:open-files-in-pager|output|ext-diff|textconv|filters|exec|upload-pack|receive-pack|config-env|git-dir|work-tree|namespace)(?:=|$)|-[A-Za-z]*[OcC])/;
+const gitRiskyOptions = [
+  'open-files-in-pager',
+  'output',
+  'ext-diff',
+  'textconv',
+  'filters',
+  'exec',
+  'exec-path',
+  'upload-pack',
+  'receive-pack',
+  'config-env',
+  'git-dir',
+  'work-tree',
+  'namespace',
+];
+const isRiskyGitOption = (text: string) => {
+  if (!text.startsWith('--')) return /^-[^-]*[OcC]/.test(text);
+  const name = text.slice(2).split('=')[0] ?? '';
+  return !!name && gitRiskyOptions.some(option => option.startsWith(name));
+};
 const findActions = /^-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
 const awkFamily = new Set(['awk', 'gawk', 'mawk', 'nawk']);
 const inlineCode =
@@ -679,7 +697,7 @@ function routineArguments(name: string, args: readonly ShellWord[]) {
     return (
       !!first &&
       gitReads.has(first) &&
-      !args.some(arg => gitRiskyFlags.test(arg.text))
+      !args.some(arg => isRiskyGitOption(arg.text))
     );
   if (name === 'find') return !args.some(arg => findActions.test(arg.text));
   if (name !== 'gh') return true;
