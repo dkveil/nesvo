@@ -3147,6 +3147,7 @@ test(
     );
     const home = join(root, 'global');
     const data = join(root, 'data');
+    const nativeTurns = join(root, 'native-turns.jsonl');
     await mkdir(join(home, 'steps'), { recursive: true });
     await mkdir(join(home, 'workflows'));
     const scenarios = [
@@ -3154,8 +3155,10 @@ test(
         name: 'lost',
         provider: 'Codex',
         model: 'fixture-codex',
-        prompt: 'fixture:disconnect',
+        prompt: 'fixture:writable-disconnect',
         cause: 'lost',
+        mode: 'supervised',
+        retry: 'retry_on: [lost]\n',
       },
       {
         name: 'limit',
@@ -3163,6 +3166,8 @@ test(
         model: 'sonnet',
         prompt: 'fixture:short-limit',
         cause: 'limit',
+        mode: 'accept-edits',
+        retry: 'retries: 0\nretry_on: [limit]\n',
       },
       {
         name: 'failed',
@@ -3174,7 +3179,7 @@ test(
       },
     ];
     const host = launch(data, join(root, 'pid'), {
-      NESVO_WORK_LAPTOP_MODE: '1',
+      NESVO_CODEX_FIXTURE_RUN_LOG: nativeTurns,
       NESVO_TEST_MODE: '1',
       NESVO_WORKFLOWS_HOME: home,
     });
@@ -3188,10 +3193,28 @@ test(
       model,
       prompt,
       cause,
+      mode = 'read-only',
       retry = '',
     } of scenarios) {
       const project = join(root, name);
       await mkdir(project);
+      const git = (...args) =>
+        promisify(execFile)('git', ['-C', project, ...args]);
+      if (name === 'lost') {
+        await git('init', '-qb', 'recovery-fixture');
+        await git(
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.invalid',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '--allow-empty',
+          '-qm',
+          'Baseline',
+        );
+      }
       await writeFile(
         join(home, 'steps', name + '.md'),
         '---\nname: ' +
@@ -3202,7 +3225,9 @@ test(
           provider +
           '", model: ' +
           model +
-          ', mode: read-only, title: "' +
+          ', mode: ' +
+          mode +
+          ', title: "' +
           name +
           ' child" }\n---\n' +
           prompt +
@@ -3268,6 +3293,26 @@ test(
       );
       assert.equal(child.directory, project);
       assert.ok(child.providerSessionId);
+      if (name === 'lost') {
+        const turns = (await readFile(nativeTurns, 'utf8'))
+          .trim()
+          .split('\n')
+          .map(line => JSON.parse(line))
+          .filter(turn => turn.sessionId === child.providerSessionId);
+        assert.equal(turns.length, 2);
+        assert.match(turns[0].prompt, /fixture:writable-disconnect/);
+        assert.equal(turns[1].sandbox, 'workspaceWrite');
+        const facts = JSON.parse(turns[1].prompt.split('Recovery facts: ')[1]);
+        assert.equal(facts.cause, 'lost');
+        assert.equal(facts.directory, child.directory);
+        assert.equal(
+          facts.head,
+          (await git('rev-parse', 'HEAD')).stdout.trim(),
+        );
+        assert.equal(facts.branch, 'recovery-fixture');
+        assert.equal(facts.dirty, true);
+        assert.equal(facts.pushRecorded, false);
+      }
     }
   },
 );
@@ -3284,10 +3329,10 @@ test(
     await mkdir(join(home, 'workflows'));
     const startHost = () =>
       launch(join(root, 'data'), join(root, 'pid'), {
-        NESVO_WORK_LAPTOP_MODE: '1',
         NESVO_TEST_MODE: '1',
         NESVO_WORKFLOWS_HOME: home,
         NESVO_FIXTURE_RECOVERY_DISCONNECT: '1',
+        NESVO_WORK_LAPTOP_MODE: '1',
       });
     let host = startHost();
     t.after(async () => {
@@ -3303,11 +3348,13 @@ test(
         join(home, 'steps', name + '.md'),
         '---\nname: ' +
           name +
-          '\ntype: session\nphase: pre-done\nsession: { provider: "' +
+          '\ntype: session\nphase: pre-done\nretry_on: [lost, limit]\nsession: { provider: "' +
           provider +
           '", model: ' +
           model +
-          ', mode: read-only, title: "' +
+          ', mode: ' +
+          (name === 'lost' ? 'supervised' : 'read-only') +
+          ', title: "' +
           name +
           ' child" }\n---\n' +
           prompt +
@@ -3328,12 +3375,18 @@ test(
       assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
       return reply.run;
     };
-    const first = await start('lost', 'Codex', 'fixture:disconnect');
+    const first = await start('lost', 'Codex', 'fixture:writable-disconnect');
     const secondLoss = await host.event(
       s => s.parentId === first.sessionId && s.status === 'interrupted',
       30_000,
     );
     assert.equal(secondLoss.interruption.recovery, 'owner');
+    assert.match(secondLoss.error, /disconnected again/);
+    assert.equal(
+      secondLoss.activities.filter(item => item.title === 'Host continuation')
+        .length,
+      1,
+    );
     assert.equal(
       secondLoss.activities.filter(item =>
         item.id.startsWith('workflow-recovery-'),

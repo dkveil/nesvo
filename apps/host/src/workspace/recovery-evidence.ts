@@ -5,18 +5,24 @@ import { runOwnedProcess } from '../workflows/steps/process';
 
 type Evidence = NonNullable<SessionInterruption['workspace']>;
 
+export type WritableRecoveryWorkspace = Evidence & {
+  branch: string | null;
+  dirty: boolean | null;
+};
+
 export async function recoveryWorkspace(
   directory: string,
   signal: AbortSignal,
-): Promise<Evidence | null> {
+  writable = false,
+): Promise<(Evidence & Partial<WritableRecoveryWorkspace>) | null> {
   try {
     const cwd = await realpath(directory);
     const info = await stat(cwd, { bigint: true });
     if (!info.isDirectory() || !info.ino) return null;
-    const ref = async (name: string) => {
-      const value = await runOwnedProcess({
+    const git = (args: string[]) =>
+      runOwnedProcess({
         command: 'git',
-        args: ['--no-optional-locks', 'rev-parse', '--verify', name],
+        args: ['--no-optional-locks', ...args],
         cwd,
         signal,
         env: {
@@ -27,6 +33,8 @@ export async function recoveryWorkspace(
         maxOutputBytes: 1024,
         timeoutMs: 3000,
       });
+    const ref = async (name: string) => {
+      const value = await git(['rev-parse', '--verify', name]);
       if (
         value.timedOut ||
         value.signal ||
@@ -40,12 +48,32 @@ export async function recoveryWorkspace(
       ref('HEAD'),
       ref('@{upstream}'),
     ]);
-    return {
+    const identity = {
       identity: createHash('sha256')
         .update([cwd, info.dev, info.ino].join('\n'))
         .digest('hex'),
       head,
       upstream,
+    };
+    if (!writable) return identity;
+    const [branch, status] = await Promise.all([
+      git(['symbolic-ref', '--quiet', '--short', 'HEAD']),
+      git([
+        '-c',
+        'core.fsmonitor=false',
+        'status',
+        '--porcelain=v1',
+        '--untracked-files=normal',
+        '--ignore-submodules=none',
+      ]),
+    ]);
+    return {
+      ...identity,
+      branch:
+        branch.code === 0 && Buffer.byteLength(branch.stdout) < 1024
+          ? branch.stdout.trim()
+          : null,
+      dirty: status.code === 0 ? !!status.stdout : null,
     };
   } catch {
     return null;
