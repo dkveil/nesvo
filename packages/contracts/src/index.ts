@@ -54,6 +54,7 @@ import {
 } from './onboarding';
 export * from './onboarding';
 export * from './configuration';
+export * from './feature-maturity';
 export * from './configuration-settings';
 export * from './configuration-decisions';
 export * from './configuration-operations';

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { experimentalFeaturesSchema } from './feature-maturity';
 import { runtimeCommandSchema } from './runtime-control';
 import {
   restrictionKeys,
@@ -160,6 +161,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'keep-running',
       'automatic-updates',
       'running-apps',
+      'experimental-features',
     ]),
   }),
   z.strictObject({
@@ -236,6 +238,7 @@ export const configurationProfileSchema = z.strictObject({
   interfaceZoom: interfaceZoomSchema.optional(),
   automaticUpdates: z.boolean().optional(),
   runningApps: z.boolean().optional(),
+  experimentalFeatures: experimentalFeaturesSchema.optional(),
 });
 export const configurationProfileInputSchema = z.strictObject({
   action: z.enum(['read', 'seed', 'save']),
@@ -340,6 +343,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('enabled'), value: z.boolean() }),
   z.strictObject({
+    kind: z.literal('experimental-features'),
+    value: experimentalFeaturesSchema,
+  }),
+  z.strictObject({
     kind: z.literal('notification-content'),
     value: notificationContentSchema,
   }),
@@ -403,7 +410,9 @@ export const configurationMutationSchema = z
                         ? target.key
                         : target.key === 'inbox-routing'
                           ? 'route'
-                          : 'enabled';
+                          : target.key === 'experimental-features'
+                            ? target.key
+                            : 'enabled';
     if (input.draft && input.draft.kind !== kind)
       issue('draft', 'The value does not match the target.');
     if (
