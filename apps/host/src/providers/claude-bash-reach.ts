@@ -169,6 +169,7 @@ const routinePrograms = new Set([
   'seq',
 ]);
 const bodyOpeners = new Set(['{', 'do', 'then']);
+const plainAssignment = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const simpleVariable =
   /^"?\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})"?$/;
 const pathlessPrograms = new Set([
@@ -662,6 +663,8 @@ export function routineBashCommand(
     return null;
   const parts: string[] = [];
   const literals = new Map<string, string>();
+  const poisoned = new Set<string>();
+  let sequential = true;
   for (const entry of scan.commands) {
     if (entry.separator === '&' || entry.separator === '|&') return null;
     if (entry.words.some(word => !word.dynamic && headers.has(word.text)))
@@ -675,12 +678,21 @@ export function routineBashCommand(
       )
         return null;
       for (const word of prefix) {
-        const [variable = '', ...value] = word.text.split('=');
-        const literal = value.join('=');
-        if (/^[A-Za-z0-9_./:,+@%-]*$/.test(literal))
+        const variable = assignment.exec(word.raw)?.[1] ?? '';
+        const literal = word.text.slice(word.text.indexOf('=') + 1);
+        if (
+          sequential &&
+          !poisoned.has(variable) &&
+          plainAssignment.test(word.raw) &&
+          /^[A-Za-z0-9_./:,+@%-]*$/.test(literal)
+        )
           literals.set(variable, literal);
-        else literals.delete(variable);
+        else {
+          literals.delete(variable);
+          poisoned.add(variable);
+        }
       }
+      sequential &&= [';', '\n', ''].includes(entry.separator);
       continue;
     }
     if (prefix.some(word => assignment.test(word.raw))) return null;
@@ -690,7 +702,10 @@ export function routineBashCommand(
     const resolved = args.map(arg => {
       if (!arg.dynamic) return arg;
       const variable = simpleVariable.exec(arg.raw)?.slice(1).find(Boolean);
-      const value = variable === undefined ? undefined : literals.get(variable);
+      const value =
+        variable === undefined || poisoned.has(variable)
+          ? undefined
+          : literals.get(variable);
       return value === undefined
         ? arg
         : { ...arg, text: value, dynamic: false };
@@ -699,9 +714,11 @@ export function routineBashCommand(
       !routinePrograms.has(name) ||
       !routineArguments(name, resolved) ||
       resolved.some(arg => arg.tilde) ||
-      (resolved.some(arg => arg.dynamic) && !pathlessPrograms.has(name))
+      (resolved.some(arg => arg.dynamic) && !pathlessPrograms.has(name)) ||
+      (name === 'printf' && resolved.some(arg => /^-[A-Za-z]*v/.test(arg.text)))
     )
       return null;
+    sequential &&= [';', '\n', ''].includes(entry.separator);
     const kept = entry.redirects.filter(
       redirect => redirect.target && redirect.target.text !== '/dev/null',
     );
