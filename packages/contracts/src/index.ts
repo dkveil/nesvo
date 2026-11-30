@@ -95,6 +95,7 @@ import {
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
+  diskSpaceSettingInputSchema,
   restrictionSettingInputSchema,
   configurationMutationSchema,
   configurationOwnerFlowFinishSchema,
@@ -2604,6 +2605,10 @@ export type DesktopApi = {
     ) => Promise<ConfigurationResult>;
     projectBrowser: (
       input: z.input<typeof projectBrowserSettingInputSchema>,
+      hostId: HostId,
+    ) => Promise<ConfigurationResult>;
+    diskSpace: (
+      input: z.input<typeof diskSpaceSettingInputSchema>,
       hostId: HostId,
     ) => Promise<ConfigurationResult>;
     profile: (

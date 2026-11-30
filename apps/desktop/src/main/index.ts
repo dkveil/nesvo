@@ -58,6 +58,7 @@ import {
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
+  diskSpaceSettingInputSchema,
   configurationInboxLookupSchema,
   configurationInboxSendSchema,
   configurationProfileInputSchema,
@@ -1646,6 +1647,27 @@ void app.whenReady().then(async () => {
     authorize(event);
     return computers.execute('list-inbox-items', undefined, route(hostId));
   });
+  handle(
+    'nesvo:minimum-free-space',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      const setting = diskSpaceSettingInputSchema.parse(input);
+      const target = { area: 'settings', key: 'minimum-free-space' } as const;
+      return setting.action === 'read'
+        ? computers.execute('read-config-target', target, route(hostId))
+        : computers.execute(
+            'propose-config-change',
+            {
+              target,
+              actionId: setting.actionId,
+              operation: 'update',
+              baseVersion: setting.baseVersion,
+              draft: { kind: 'minimum-free-space', value: setting.gb },
+            },
+            route(hostId),
+          );
+    },
+  );
   handle('nesvo:list-config-devices', (event, hostId: unknown) => {
     authorize(event);
     return computers.execute('list-config-devices', undefined, route(hostId));

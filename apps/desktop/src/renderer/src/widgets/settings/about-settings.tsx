@@ -14,6 +14,7 @@ import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { UpdateSettings } from './update-settings';
+import { DiskSpaceSetting } from './disk-space-setting';
 
 type Props = {
   api: Pick<
@@ -159,6 +160,13 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
         </SettingsSection>
       )}
       <SettingsSection title="Files">
+        {computers.map(computer => (
+          <DiskSpaceSetting
+            key={computer.id}
+            computer={computer}
+            showComputer={computers.length > 1}
+          />
+        ))}
         <SettingsRow
           title="Data folder"
           description={

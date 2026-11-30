@@ -47,6 +47,7 @@ const settingNames: Record<string, string> = {
   workflows: 'Workflow launch policy',
   limits: 'Coordinator group limits',
   'workflow-project-browser': 'Browser in project workflows',
+  'minimum-free-space': 'Minimum free space',
   folder: 'Default session folder',
   notifications: 'Notifications',
 };
