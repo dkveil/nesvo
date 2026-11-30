@@ -1,0 +1,1 @@
+export const DRAFT_LIMIT_CHARACTERS = 32_000;

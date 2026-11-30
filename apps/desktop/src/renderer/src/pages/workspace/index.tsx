@@ -19,32 +19,38 @@ import {
   type CSSProperties,
   type TransitionEvent,
 } from 'react';
-import type {
-  ConversationIdentity,
-  CreateSessionInput,
-  SessionGroup,
-  DecideDelegationInput,
-  DecideSessionParentInput,
-  DecideWorkerPlanInput,
-  DecideReviewInput,
-  DesktopReview as Review,
-  DesktopSession as Session,
-  ForkSessionInput,
-  CodeComment,
-  MessageAttachment,
-  PullRequestReference,
-  RespondApprovalInput,
-  SessionMode,
-  StartWorkflowTaskInput,
-  WorkflowImportOffer,
-  WorkflowRun,
-} from '@nesvo/contracts';
 import {
+  type ConversationIdentity,
+  type CreateSessionInput,
+  type SessionGroup,
+  type DecideDelegationInput,
+  type DecideSessionParentInput,
+  type DecideWorkerPlanInput,
+  type DecideReviewInput,
+  type DesktopReview as Review,
+  type DesktopSession as Session,
+  type ForkSessionInput,
+  type CodeComment,
+  type MessageAttachment,
+  type PullRequestReference,
+  type RespondApprovalInput,
+  type SessionMode,
+  type StartWorkflowTaskInput,
+  type WorkflowImportOffer,
+  type WorkflowRun,
   autonomyTargetModes,
   providerModelMatches,
-  AGENT_REVIEW_BRANCH_PREFIX,
   isGroupableSession,
   routesToParent,
+  type AssistantChange,
+  hasEarlierMessages,
+  listSubsessions,
+  subsessionOverview,
+  terminalResume,
+  pendingStageQuestion,
+  pendingTurnQuestion,
+  routesToInbox,
+  type PromptSkill,
 } from '@nesvo/contracts';
 import {
   Archive,
@@ -92,7 +98,6 @@ import {
 import { showsRunStatus } from '@/entities/workflow';
 import type { EditorTarget } from '@/widgets/workflow-definitions';
 import type { AssistantContext } from '@/widgets/workflow-assistant';
-import type { AssistantChange } from '@nesvo/contracts';
 import {
   NewWorkflowDialog,
   type NewWorkflowDraft,
@@ -134,12 +139,6 @@ import { MoveToGroupDialog } from '@/widgets/session-sidebar/move-to-group-dialo
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { MobileAccess } from '@/features/mobile-access';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
-import {
-  hasEarlierMessages,
-  listSubsessions,
-  subsessionOverview,
-  terminalResume,
-} from '@nesvo/contracts';
 import {
   TerminalCommandDialog,
   TerminalHandoffNotice,
@@ -260,11 +259,6 @@ import {
   ConfigurationHistorySettings,
 } from '@/widgets/settings/configuration-settings';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
-import {
-  pendingStageQuestion,
-  pendingTurnQuestion,
-  routesToInbox,
-} from '@nesvo/contracts';
 import { Hint } from '@/shared/ui/tooltip';
 import { ComputerSelect } from '@/entities/computer/computer-select';
 import {
@@ -331,7 +325,6 @@ import {
 import { CompactInstructionsDialog } from '@/features/conversation-context/compact-instructions-dialog';
 import { ContextMeter } from '@/features/conversation-context/context-meter';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
-import type { PromptSkill } from '@nesvo/contracts';
 import { ResumeSessionDialog } from '@/features/resume-session/resume-session-dialog';
 import { ResumeSessionsDialog } from '@/features/resume-session/resume-sessions-dialog';
 import { resumeCandidates } from '@/features/resume-session/resume-candidates';
@@ -340,15 +333,15 @@ import {
   canFinishAfterMerge,
   mergedCleanupCandidates,
 } from '@/features/merged-worktree-cleanup/merged-candidates';
-import { cachedPullRequest } from '@/entities/pull-request';
-import { SessionPullRequest } from '@/features/session-pull-request';
-import { PullRequestCard } from '@/features/session-pull-request/pull-request-card';
 import {
+  cachedPullRequest,
   pullRequestsUnavailableReason,
   referenceKey,
   sameReference,
   type PullRequestTarget,
 } from '@/entities/pull-request';
+import { SessionPullRequest } from '@/features/session-pull-request';
+import { PullRequestCard } from '@/features/session-pull-request/pull-request-card';
 import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import { readSeen, writeSeen } from './seen-store';
@@ -382,6 +375,9 @@ import {
   readSidebarWidth,
   saveSidebarWidth,
 } from './sidebar-width';
+import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
+import { isAgentReviewSession } from './pull-requests/agent-review';
+import { assistantAddedNames } from './workflows/assistant-names';
 
 const ReviewDiff = lazy(() => import('@/widgets/review-diff'));
 
@@ -391,12 +387,6 @@ const SessionSkills = lazy(() => import('@/widgets/session-skills'));
 
 const PullRequestPanel = lazy(() => import('@/widgets/pull-request'));
 const SessionChangesPanel = lazy(() => import('@/widgets/session-changes'));
-
-const isAgentReviewSession = (session: Session) =>
-  !!session.pullRequest &&
-  !!session.worktree?.branch.startsWith(AGENT_REVIEW_BRANCH_PREFIX);
-
-const DRAFT_LIMIT_CHARACTERS = 32_000;
 
 const WorkflowDefinitions = lazy(
   () => import('@/widgets/workflow-definitions'),
@@ -415,28 +405,6 @@ const WorkflowGraphEditor = lazy(
 const ComponentCatalog = import.meta.env.DEV
   ? lazy(() => import('@/widgets/component-catalog'))
   : null;
-
-const samePlace = (left: string, right: string) =>
-  left.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() ===
-  right.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-
-const assistantAddedNames = (
-  changes: AssistantChange[],
-  kind: AssistantChange['kind'],
-  directory: string,
-) =>
-  changes
-    .filter(
-      change =>
-        change.status === 'applied' &&
-        change.kind === kind &&
-        change.op === 'create' &&
-        change.target.type === 'definition' &&
-        samePlace(change.directory, directory),
-    )
-    .map(change =>
-      change.target.type === 'definition' ? change.target.name : '',
-    );
 
 export function Workspace({
   onOpenOnboarding,
