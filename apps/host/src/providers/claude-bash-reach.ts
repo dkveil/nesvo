@@ -121,8 +121,6 @@ const routinePrograms = new Set([
   'grep',
   'egrep',
   'fgrep',
-  'rg',
-  'fd',
   'find',
   'which',
   'echo',
@@ -131,12 +129,9 @@ const routinePrograms = new Set([
   'date',
   'jq',
   'yq',
-  'sort',
   'uniq',
   'cut',
   'tr',
-  'awk',
-  'gawk',
   'diff',
   'cmp',
   'comm',
@@ -153,14 +148,8 @@ const routinePrograms = new Set([
   'true',
   'false',
   'sleep',
-  'git',
   'gh',
   'tree',
-  'mkdir',
-  'touch',
-  'cp',
-  'mv',
-  'tee',
   'xxd',
   'od',
   'base64',
@@ -173,8 +162,6 @@ const routinePrograms = new Set([
   'id',
   'hostname',
   'ps',
-  'curl',
-  'wget',
   'column',
   'paste',
   'nl',
@@ -185,25 +172,6 @@ const interpreters =
   /^(?:(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*|osa[a-z]+)$/;
 const standardInputPath = /^\/(?:dev\/(?:stdin|fd\/)|proc\/)/;
 const informationFlag = /^(?:--version|--help)$/;
-const gitReads = new Set([
-  'status',
-  'log',
-  'diff',
-  'show',
-  'rev-parse',
-  'ls-files',
-  'ls-tree',
-  'blame',
-  'grep',
-  'describe',
-  'shortlog',
-  'rev-list',
-  'cat-file',
-  'show-ref',
-  'for-each-ref',
-  'merge-base',
-  'name-rev',
-]);
 const githubGroups = new Set([
   'pr',
   'issue',
@@ -216,26 +184,6 @@ const githubGroups = new Set([
 const githubReads = new Set(['list', 'view', 'status', 'diff', 'checks']);
 const githubApiFlags =
   /^(?:--jq|-q|--paginate|--slurp|--template|-t|--cache|--hostname|--include|-i|--silent|--verbose)(?:=|$)/;
-const gitRiskyOptions = [
-  'open-files-in-pager',
-  'output',
-  'ext-diff',
-  'textconv',
-  'filters',
-  'exec',
-  'exec-path',
-  'upload-pack',
-  'receive-pack',
-  'config-env',
-  'git-dir',
-  'work-tree',
-  'namespace',
-];
-const isRiskyGitOption = (text: string) => {
-  if (!text.startsWith('--')) return /^-[^-]*[OcC]/.test(text);
-  const name = text.slice(2).split('=')[0] ?? '';
-  return !!name && gitRiskyOptions.some(option => option.startsWith(name));
-};
 const findActions = /^-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
 const awkFamily = new Set(['awk', 'gawk', 'mawk', 'nawk']);
 const inlineCode =
@@ -692,12 +640,6 @@ function settable(word: ShellWord, environment: NodeJS.ProcessEnv) {
 
 function routineArguments(name: string, args: readonly ShellWord[]) {
   const [first, second] = args.map(arg => arg.text);
-  if (name === 'git')
-    return (
-      !!first &&
-      gitReads.has(first) &&
-      !args.some(arg => isRiskyGitOption(arg.text))
-    );
   if (name === 'find') return !args.some(arg => findActions.test(arg.text));
   if (name !== 'gh') return true;
   if (first === 'api')
