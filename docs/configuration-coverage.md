@@ -2,6 +2,8 @@
 
 D99 requires every owner-facing setting and configuration object to be reachable from the desktop, the `nesvo` CLI and the MCP tools through the D85 change service. This page is the reference. A new setting is complete only when it is listed here with its area and covered by both clients.
 
+`nesvo config features --json` and the `features_list` MCP tool list the [feature areas](feature-maturity.md) and their maturity. Results of an experimental area carry an `experimental` field.
+
 `nesvo config coverage --json` prints the areas the change service registers and the commands that serve them. The host test `apps/host/tests/configuration-grants.test.mjs` fails when a registered area has no entry in that list, when an MCP tool named there is missing from `tools/list`, or when a CLI command named there is missing from `nesvo --help`.
 
 How to read the table:
@@ -19,6 +21,7 @@ How to read the table:
 | Interface size                                                            | Local profile | Appearance       | Yes      | Yes                   | Yes      | Yes            | `appearance/interface-size` (direct)                                       |
 | Notifications                                                             | Local profile | Notifications    | Yes      | Yes                   | Yes      | Yes            | `settings/notifications` (direct)                                          |
 | Show running apps | Local profile | General | Yes | Yes | Yes | Yes | `settings/running-apps` (direct) |
+| Show experimental features | Local profile | Features | Yes | Yes | Yes | Yes | `settings/experimental-features` (direct) |
 | Phone access allowed | Local | General › Restrictions | Yes | Yes | Yes | Yes | `phone-access-allowed/value` |
 | Remote computers allowed | Local | General › Restrictions | Yes | Yes | Yes | Yes | `remote-computers-allowed/value` |
 | Notification content | Local | General › Restrictions | Yes | Yes | Yes | Yes | `notification-content/value` |

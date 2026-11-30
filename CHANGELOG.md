@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Verified
+
+- Every feature area has a maturity status: core, experimental, verified, retired or development. See [feature maturity](docs/feature-maturity.md).
+
+### Experimental
+
+- Experimental areas, such as Workflows, Automations and Pull requests, are hidden in the desktop until you show them in Settings › Features, all at once or one by one. They keep running while hidden, and their Inbox items still arrive with a notice that names the area.
+- `nesvo config features` and the `features_list` MCP tool list the areas. CLI and MCP results from an experimental area carry an `experimental` field.
+
 ## 0.0.1-alpha.5
 
 ### Workflows
