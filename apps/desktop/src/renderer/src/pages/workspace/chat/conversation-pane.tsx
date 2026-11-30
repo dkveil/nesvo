@@ -773,6 +773,7 @@ export function ConversationPane({
               selected.role === 'worker'
             }
             unsupported={!supportsSessionWorkflow(selectedHostId)}
+            listDefinitions={window.nesvo.workflows.listDefinitions}
             onAssign={workflow => void assignWorkflow(selected, workflow)}
             onOpenEditor={name =>
               openWorkflowEditor(selected.hostId, selected.directory, name)

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, Workflow } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
-import type { DefinitionCatalog, Session } from '@nesvo/contracts';
+import type { DefinitionCatalog, DesktopApi, Session } from '@nesvo/contracts';
 import { errorDetail, type Provider } from '@/entities/session';
 import { Chip } from '@/shared/ui/chip';
 import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
@@ -23,7 +23,7 @@ import {
   type WorkflowRoot,
 } from './workflow-options';
 
-type Props = {
+export type SessionWorkflowChipProps = {
   hostId: string;
   directory: string;
   provider: Provider;
@@ -32,6 +32,7 @@ type Props = {
   unsupported?: boolean;
   onAssign: (workflow: AssignedWorkflow | null) => void;
   onOpenEditor: (name: string, root: WorkflowRoot) => void;
+  listDefinitions: DesktopApi['workflows']['listDefinitions'];
 };
 
 type CatalogState =
@@ -73,7 +74,8 @@ export function SessionWorkflowChip({
   unsupported = false,
   onAssign,
   onOpenEditor,
-}: Props) {
+  listDefinitions,
+}: SessionWorkflowChipProps) {
   const isVisible = useFeatureVisibility();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<CatalogState>({ status: 'idle' });
@@ -81,7 +83,7 @@ export function SessionWorkflowChip({
   const load = () => {
     const current = ++request.current;
     setState({ status: 'loading' });
-    window.nesvo.workflows.listDefinitions(hostId, { directory }).then(
+    listDefinitions(hostId, { directory }).then(
       catalog => {
         if (current === request.current)
           setState({ status: 'loaded', catalog });
