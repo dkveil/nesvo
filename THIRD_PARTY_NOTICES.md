@@ -25,12 +25,13 @@ The updater bundles sax under the [Blue Oak Model License 1.0.0](https://blueoak
 
 The saved-diff viewer uses @pierre/diffs, licensed under Apache-2.0. Its license and the notices for its bundled dependencies are preserved in apps/desktop/THIRD_PARTY_DIFF_LICENSES.txt and included as THIRD_PARTY_DIFF_LICENSES.txt in desktop distributions.
 
-## Class name utilities
+## Renderer utilities
 
-The renderer bundles clsx and tailwind-merge under the MIT License.
+The renderer bundles clsx, tailwind-merge and Sonner under the MIT License.
 
 Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
 Copyright (c) 2021 Dany Castillo
+Copyright (c) 2023 Emil Kowalski (Sonner)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
