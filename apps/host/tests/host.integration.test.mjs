@@ -8909,6 +8909,7 @@ test(
         'provider-model-catalog',
         'workflow-launch-policy',
         'computer-autonomy',
+        'tool-path',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -14680,6 +14681,7 @@ test(
       'provider-model-catalog',
       'workflow-launch-policy',
       'computer-autonomy',
+      'tool-path',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -40486,6 +40488,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'provider-model-catalog',
     'workflow-launch-policy',
     'computer-autonomy',
+    'tool-path',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
