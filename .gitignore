@@ -73,6 +73,8 @@
 !/scripts/manager-import-smoke.mjs
 !/scripts/d87-desktop-smoke.mjs
 !/scripts/d95-desktop-smoke.mjs
+!/scripts/feature-maturity-smoke.mjs
+!/scripts/show-experimental-features.mjs
 !/scripts/gate-rule-flow-smoke.mjs
 !/scripts/portable-check-smoke.mjs
 !/scripts/g3-workers-smoke.mjs
@@ -100,6 +102,7 @@
 !/docs/design-system.md
 !/docs/web.md
 !/docs/configuration-coverage.md
+!/docs/feature-maturity.md
 !/docs/agent-configuration.md
 !/docs/autonomy.md
 !/docs/autonomy-decisions.md
