@@ -28,6 +28,7 @@ import {
   type SkillReference,
   type ProviderUsage,
   type TurnUsage,
+  type SessionFailureCause,
 } from '@nesvo/contracts';
 import {
   terminateGraceMs,
@@ -44,6 +45,7 @@ import {
 } from './inactivity';
 import { interleave } from './interleave';
 import { readCodexUsage } from './codex-usage';
+import { providerDisconnectCause, providerErrorCause } from './failure-cause';
 import {
   codexMcpStatus,
   finishNativeMcpCommand,
@@ -90,6 +92,7 @@ export type CodexEvent =
 export type CodexResult = {
   status: 'completed' | 'stopped' | 'failed' | 'interrupted';
   error: string | null;
+  failureCause?: SessionFailureCause;
   interruption?: 'provider-disconnected';
   processClosureConfirmed?: true;
   limit?: { resetsAt: string | null };
@@ -103,6 +106,7 @@ type Executable = { command: string; prefix: string[] };
 type RecordValue = Record<string, unknown>;
 type ProcessExit = {
   code: number | null;
+  signal: NodeJS.Signals | null;
   error: Error | null;
   confirmed: boolean;
 };
@@ -225,6 +229,7 @@ function ownProcess(
         if (!hasClosed)
           closeResolve({
             code: null,
+            signal: null,
             error: new Error('Codex process did not close after cleanup.'),
             confirmed: false,
           });
@@ -237,10 +242,10 @@ function ownProcess(
     tree.stopTracking();
     void stop();
   });
-  child.once('close', code => {
+  child.once('close', (code, signal) => {
     hasClosed = true;
     tree.stopTracking();
-    closeResolve({ code, error: processError, confirmed: true });
+    closeResolve({ code, signal, error: processError, confirmed: true });
   });
   return {
     child,
@@ -358,7 +363,97 @@ class CodexRpcError extends Error {
   }
 }
 
-class CodexDisconnectedError extends Error {}
+class CodexDisconnectedError extends Error {
+  constructor(
+    message: string,
+    readonly exit?: ProcessExit,
+  ) {
+    super(message);
+  }
+}
+
+function codexRateLimitReset(value: unknown): string | undefined {
+  const limits = object(value);
+  if (
+    limits?.rateLimitReachedType !== 'rate_limit_reached' ||
+    (limits.limitId != null && limits.limitId !== 'codex')
+  )
+    return undefined;
+  const exhausted = [object(limits.primary), object(limits.secondary)].filter(
+    window =>
+      typeof window?.usedPercent === 'number' && window.usedPercent >= 100,
+  );
+  const timestamps = exhausted.map(window => window?.resetsAt);
+  if (
+    !timestamps.length ||
+    !timestamps.every(reset => typeof reset === 'number')
+  )
+    return undefined;
+  const date = new Date(Math.max(...timestamps) * 1000);
+  return Number.isFinite(date.getTime()) &&
+    date.getUTCFullYear() >= 0 &&
+    date.getUTCFullYear() <= 9999
+    ? date.toISOString()
+    : undefined;
+}
+
+function codexTurnFailureCause(
+  error: RecordValue | null,
+  resetsAt?: string,
+): SessionFailureCause {
+  const provider = 'Codex';
+  const info = error?.codexErrorInfo;
+  const variant = object(info);
+  const keys = variant ? Object.keys(variant) : [];
+  const category =
+    typeof info === 'string' ? info : keys.length === 1 ? keys[0] : undefined;
+  const httpStatus =
+    category &&
+    [
+      'httpConnectionFailed',
+      'responseStreamConnectionFailed',
+      'responseStreamDisconnected',
+      'responseTooManyFailedAttempts',
+    ].includes(category)
+      ? object(variant?.[category])?.httpStatusCode
+      : undefined;
+  if (category === 'unauthorized' || httpStatus === 401)
+    return { kind: 'sign-in-required', provider };
+  if (category === 'usageLimitExceeded')
+    return {
+      kind: 'usage-limit',
+      provider,
+      limitKind: 'account',
+      ...(resetsAt ? { resetsAt } : {}),
+    };
+  if (category === 'rateLimitExceeded' || httpStatus === 429)
+    return { kind: 'usage-limit', provider, limitKind: 'rate' };
+  if (category === 'responseStreamDisconnected')
+    return providerDisconnectCause(provider);
+  return providerErrorCause(provider, category);
+}
+
+function codexPeerFailure(error: unknown): CodexResult {
+  if (error instanceof CodexDisconnectedError)
+    return {
+      status: 'interrupted',
+      interruption: 'provider-disconnected',
+      error: error.message,
+      failureCause: providerDisconnectCause('Codex', error.exit),
+    };
+  return {
+    status: 'failed',
+    error: safeMessage(
+      error instanceof Error ? error.message : 'Codex failed.',
+    ),
+    failureCause: providerErrorCause(
+      'Codex',
+      error instanceof CodexRpcError && error.code != null
+        ? String(error.code)
+        : undefined,
+    ),
+  };
+}
 
 function rpcPeer(
   executable: Executable,
@@ -406,10 +501,10 @@ function rpcPeer(
   const failure = new Promise<Error>(resolve => {
     resolveFailure = resolve;
   });
-  const fail = (message: string, disconnected = false) => {
+  const fail = (message: string, disconnected = false, exit?: ProcessExit) => {
     if (failureError || closed) return;
     failureError = disconnected
-      ? new CodexDisconnectedError(safeMessage(message))
+      ? new CodexDisconnectedError(safeMessage(message), exit)
       : new Error(safeMessage(message));
     resolveFailure(failureError);
     for (const entry of pending.values()) {
@@ -505,6 +600,7 @@ function rpcPeer(
           ? 'Codex app-server failed to start or communicate.'
           : `Codex app-server closed before the operation completed (exit ${exit.code}).`,
         Boolean(owned.child.pid),
+        exit,
       );
   });
   const close = async (idle: boolean): Promise<ProcessExit> => {
@@ -1721,6 +1817,8 @@ export function startCodex(options: CodexRunOptions): {
   let turnId: string | null = null;
   let startingTurn = false;
   let failure: string | null = null;
+  let failureCause: SessionFailureCause | undefined;
+  let accountLimitReset: string | undefined;
   let stopTask: Promise<void> | null = null;
   let watchdog: InactivityWatchdog | null = null;
   const approvals = new Map<
@@ -1757,8 +1855,11 @@ export function startCodex(options: CodexRunOptions): {
     outcome.confirmed = confirmed;
     resolveTurn(confirmed);
   };
-  const fail = (message: string) => {
-    failure ??= safeMessage(message);
+  const fail = (message: string, cause?: SessionFailureCause) => {
+    if (!failure) {
+      failure = safeMessage(message);
+      failureCause = cause;
+    }
     delegationController.abort();
     resolveTurn({ status: 'failed', error: failure });
     void peer?.close();
@@ -2280,6 +2381,12 @@ export function startCodex(options: CodexRunOptions): {
       turnId = turn.id;
       return;
     }
+    if (message.method === 'account/rateLimits/updated' && turnId) {
+      const limits = object(params?.rateLimits);
+      if (limits?.limitId == null || limits.limitId === 'codex')
+        accountLimitReset = codexRateLimitReset(limits);
+      return;
+    }
     if (!params || params.threadId !== threadId || !turnId) return;
     if (message.method === 'serverRequest/resolved') {
       const control =
@@ -2344,6 +2451,7 @@ export function startCodex(options: CodexRunOptions): {
             : {
                 status: 'interrupted',
                 interruption: 'provider-disconnected',
+                failureCause: providerDisconnectCause('Codex'),
                 error:
                   'Codex interrupted the turn before confirming its outcome. Inspect the workspace before continuing.',
                 usage,
@@ -2354,6 +2462,7 @@ export function startCodex(options: CodexRunOptions): {
         confirmTurn({
           usage,
           status: 'failed',
+          failureCause: codexTurnFailureCause(error, accountLimitReset),
           ...(error?.codexErrorInfo === 'usageLimitExceeded'
             ? { limit: { resetsAt: null } }
             : {}),
@@ -2470,6 +2579,7 @@ export function startCodex(options: CodexRunOptions): {
         typeof error?.message === 'string'
           ? error.message
           : 'Codex could not continue. Check account limits and authentication.',
+        codexTurnFailureCause(error, accountLimitReset),
       );
     }
   };
@@ -2869,15 +2979,7 @@ export function startCodex(options: CodexRunOptions): {
         for (const message of queued.splice(0)) consume(message);
         result = await Promise.race([
           turnDone,
-          peer.failure.then(error =>
-            error instanceof CodexDisconnectedError
-              ? {
-                  status: 'interrupted' as const,
-                  interruption: 'provider-disconnected' as const,
-                  error: error.message,
-                }
-              : { status: 'failed' as const, error: error.message },
-          ),
+          peer.failure.then(codexPeerFailure),
         ]);
       } else {
         await verifyDefinitions();
@@ -2904,15 +3006,7 @@ export function startCodex(options: CodexRunOptions): {
         for (const message of queued.splice(0)) consume(message);
         result = await Promise.race([
           turnDone,
-          peer.failure.then(error =>
-            error instanceof CodexDisconnectedError
-              ? {
-                  status: 'interrupted' as const,
-                  interruption: 'provider-disconnected' as const,
-                  error: error.message,
-                }
-              : { status: 'failed' as const, error: error.message },
-          ),
+          peer.failure.then(codexPeerFailure),
         ]);
       }
     } catch (error) {
@@ -2933,18 +3027,7 @@ export function startCodex(options: CodexRunOptions): {
         ? { status: 'failed', error: failure }
         : stopped
           ? { status: 'stopped', error: null }
-          : error instanceof CodexDisconnectedError
-            ? {
-                status: 'interrupted',
-                interruption: 'provider-disconnected',
-                error: error.message,
-              }
-            : {
-                status: 'failed',
-                error: safeMessage(
-                  error instanceof Error ? error.message : 'Codex failed.',
-                ),
-              };
+          : codexPeerFailure(error);
     } finally {
       watchdog.stop();
       finished = true;
@@ -2952,11 +3035,13 @@ export function startCodex(options: CodexRunOptions): {
       for (const id of approvals.keys()) resolveApproval(id);
       const exit = await peer?.close();
       processClosureConfirmed = !!exit?.confirmed;
-      if (exit && !exit.confirmed)
+      if (exit && !exit.confirmed) {
         failure = 'Codex process closure could not be confirmed after cleanup.';
+        failureCause = undefined;
+      }
     }
     return failure
-      ? { status: 'failed', error: failure }
+      ? { status: 'failed', error: failure, failureCause }
       : outcome.confirmed?.status === 'completed' ||
           outcome.confirmed?.status === 'failed'
         ? {

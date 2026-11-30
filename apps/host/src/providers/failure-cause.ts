@@ -11,7 +11,7 @@ export function providerErrorCause(
   const parsed = sessionFailureCauseSchema.safeParse({
     kind: 'provider-error',
     provider,
-    category,
+    ...(category !== undefined ? { category } : {}),
   });
   return parsed.success ? parsed.data : { kind: 'provider-error', provider };
 }

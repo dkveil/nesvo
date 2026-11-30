@@ -2937,7 +2937,10 @@ export function startClaude(options: {
                   ? new Date(reset)
                   : null;
             rateLimitResetsAt =
-              date && Number.isFinite(date.getTime())
+              date &&
+              Number.isFinite(date.getTime()) &&
+              date.getUTCFullYear() >= 0 &&
+              date.getUTCFullYear() <= 9999
                 ? date.toISOString()
                 : null;
             rateLimitFailure = rateLimitResetsAt
