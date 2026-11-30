@@ -215,8 +215,10 @@ const githubGroups = new Set([
   'label',
 ]);
 const githubReads = new Set(['list', 'view', 'status', 'diff', 'checks']);
-const githubWrites =
-  /^(?:-X|--method|-f|-F|--field|--raw-field|--input)(?:=|$)|^-[XfF]./;
+const githubApiFlags =
+  /^(?:--jq|-q|--paginate|--slurp|--template|-t|--cache|--hostname|--include|-i|--silent|--verbose)(?:=|$)/;
+const gitRiskyFlags =
+  /^(?:--(?:open-files-in-pager|output|ext-diff|textconv|filters|exec|upload-pack|receive-pack|config-env|git-dir|work-tree|namespace)(?:=|$)|-[A-Za-z]*[OcC])/;
 const findActions = /^-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
 const awkFamily = new Set(['awk', 'gawk', 'mawk', 'nawk']);
 const inlineCode =
@@ -673,11 +675,20 @@ function settable(word: ShellWord, environment: NodeJS.ProcessEnv) {
 
 function routineArguments(name: string, args: readonly ShellWord[]) {
   const [first, second] = args.map(arg => arg.text);
-  if (name === 'git') return !!first && gitReads.has(first);
+  if (name === 'git')
+    return (
+      !!first &&
+      gitReads.has(first) &&
+      !args.some(arg => gitRiskyFlags.test(arg.text))
+    );
   if (name === 'find') return !args.some(arg => findActions.test(arg.text));
   if (name !== 'gh') return true;
   if (first === 'api')
-    return !args.some(arg => githubWrites.test(arg.text) || arg.dynamic);
+    return !args.some(
+      arg =>
+        arg.dynamic ||
+        (arg.text.startsWith('-') && !githubApiFlags.test(arg.text)),
+    );
   if (first === 'status' || first === 'search') return true;
   return (
     !!first && !!second && githubGroups.has(first) && githubReads.has(second)
