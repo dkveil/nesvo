@@ -25045,8 +25045,12 @@ test(
             { name: 'check', status: 'pass', evidenceKinds: ['log'] },
           ],
           'pre-push': [
-            { name: 'approve', status: 'skipped', evidenceKinds: [] },
+            { name: 'approve', status: 'awaiting-human', evidenceKinds: [] },
           ],
+        };
+        const settledStatus = {
+          'pre-done': 'passed',
+          'pre-push': 'awaiting-human',
         };
         const actual = {};
         for (const phase of Object.keys(expected)) {
@@ -25066,7 +25070,7 @@ test(
             assert.ok(Date.now() < deadline, JSON.stringify(detail.run));
             await delay(50);
           }
-          assert.equal(detail.run.status, 'passed');
+          assert.equal(detail.run.status, settledStatus[phase]);
           assert.equal(detail.run.workflow.graph.explicit, false);
           actual[phase] = detail.steps.map(step => ({
             name: step.name,
@@ -25307,6 +25311,7 @@ test(
         name: 'approve',
         type: 'human',
         phase: 'pre-done',
+        prepare: false,
         body: 'Approve the change.',
       },
       {
