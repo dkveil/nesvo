@@ -1,6 +1,7 @@
 import {
   scheduledJobPermissionLabels,
   scheduledJobPermissionNames,
+  shellDenyWarning,
   type ScheduledJobConcurrency,
   type ScheduledJobPermissionName,
   type ScheduledJobWorkspace,
@@ -202,6 +203,7 @@ export function AutomationRuleFields({ editor }: SectionProps) {
   );
   const ruleCount = values.rules.length;
   const rulesError = visible('rules');
+  const denyWarning = shellDenyWarning(values.rules, values.permissions);
   return (
     <Disclosure
       title="Rules and Git"
@@ -223,7 +225,12 @@ export function AutomationRuleFields({ editor }: SectionProps) {
         rules={values.rules}
         disabled={pending}
         validate={editor.supportsAuthority}
-        messages={errorMessages(rulesError)}
+        messages={[
+          ...errorMessages(rulesError),
+          ...(denyWarning
+            ? [{ severity: 'warning' as const, message: denyWarning }]
+            : []),
+        ]}
         onChange={rules => change({ rules })}
       />
       <Field

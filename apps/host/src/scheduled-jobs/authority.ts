@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { protectedBranches, pushesProtectedBranch, type ProtectedBranches } from '../workspace/push-target';
 export { protectedBranches, pushesProtectedBranch, pushDestinations } from '../workspace/push-target';
 import {
+  forcePushCoveredBy,
   scheduledJobLimits,
   scheduledJobPermissionLabels,
   scheduledJobPermissionNames,
@@ -30,6 +31,10 @@ import {
   wrappedShellScript,
   type BashLifts,
 } from '../providers/claude-bash-rule';
+import {
+  bashDenyReach,
+  routineBashCommand,
+} from '../providers/claude-bash-reach';
 import {
   resolveAutomationDecision,
   type AutomationDecisionResolver,
@@ -159,8 +164,23 @@ const commandsOf = (candidate: AllowCandidate): string[] => [
   ...(candidate.scripts ?? []),
 ];
 
+const ROUTINE_USE = 'Routine shell call in Auto mode';
+
 const quoted = (names: readonly ScheduledJobPermissionName[]) =>
   names.map(name => `"${scheduledJobPermissionLabels[name]}"`).join(' and ');
+
+const denialExplanation = (
+  job: Pick<ScheduledJob, 'name' | 'permissions'>,
+  pattern: string,
+): string => {
+  const covered = forcePushCoveredBy(job.permissions, pattern);
+  return (
+    `Refused by the deny rule ${pattern} of "${job.name}": Nesvo cannot rule out that this call runs a matching command. Split the command so each part can be checked` +
+    (covered
+      ? `, or remove the rule: "${scheduledJobPermissionLabels[covered]}" is off and already refuses force pushes.`
+      : ', or remove the rule if another setting already covers it.')
+  );
+};
 
 export class AutomationAccess {
   private readonly runs = new Map<string, RunAccess>();
@@ -319,6 +339,31 @@ export class AutomationAccess {
     );
     if (!denials.length) return null;
     const candidate = this.eligibility(session, tool, input, directory);
+    const shellDenials = denials
+      .filter(rule => rule.tool === 'Bash')
+      .map(rule => rule.pattern);
+    const shellCommand =
+      tool === 'Bash' && typeof input.command === 'string'
+        ? unwrappedCommand(input.command)
+        : null;
+    if (shellCommand !== null && shellDenials.length) {
+      const exact =
+        'kind' in candidate
+          ? this.parts(candidate).flatMap(part =>
+              denials.filter(
+                rule =>
+                  rule.tool === part.tool &&
+                  allowPatternMatches(part, rule.pattern, access.directory),
+              ),
+            )[0]
+          : undefined;
+      if (exact) return 'Denied by the automation rule ' + exact.pattern + '.';
+      const reached =
+        'kind' in candidate
+          ? bashDenyReach(commandsOf(candidate), shellDenials, true)
+          : bashDenyReach([shellCommand], shellDenials);
+      return reached ? denialExplanation(access.job, reached) : null;
+    }
     if (!('kind' in candidate)) {
       if (
         denials.some(
@@ -343,6 +388,51 @@ export class AutomationAccess {
     return denied
       ? 'Denied by the automation rule ' + denied.pattern + '.'
       : null;
+  }
+
+  routine(
+    session: Pick<Session, 'id' | 'mode' | 'directory'>,
+    tool: string,
+    input: Record<string, unknown>,
+  ): boolean {
+    const access = this.current(session);
+    if (
+      !access ||
+      session.mode !== 'auto' ||
+      tool !== 'Bash' ||
+      typeof input.command !== 'string' ||
+      !access.job.rules.some(rule => rule.deny && rule.tool === 'Bash')
+    )
+      return false;
+    const command = routineBashCommand(unwrappedCommand(input.command));
+    if (!command) return false;
+    const candidate = claudeAllowCandidate(
+      session.directory,
+      tool,
+      { ...input, command },
+      {},
+      undefined,
+      this.lifts(session),
+    );
+    if (
+      !('kind' in candidate) ||
+      commandsOf(candidate).some(
+        value => gitPushes(value).length > 0 || unverifiableGit(value),
+      )
+    )
+      return false;
+    const key = 'Bash\u0000' + ROUTINE_USE;
+    const use = access.uses.get(key);
+    if (use) use.count++;
+    else if (access.uses.size < scheduledJobLimits.ruleUses)
+      access.uses.set(key, {
+        tool,
+        pattern: ROUTINE_USE,
+        count: 1,
+        example: input.command.slice(0, 300),
+      });
+    this.jobs?.note(access.runId, { ruleUses: [...access.uses.values()] });
+    return true;
   }
 
   recordRefusal(

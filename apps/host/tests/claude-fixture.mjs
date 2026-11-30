@@ -2328,6 +2328,65 @@ if (args.length === 1 && args[0] === '--version') {
       },
     });
     finish(`Fixture bash ${decision}.`);
+  } else if (command.startsWith('fixture:autonomy-run ')) {
+    const commands = JSON.parse(command.slice('fixture:autonomy-run '.length));
+    const results = [];
+    start('Running commands. ');
+    for (const [index, shellCommand] of commands.entries()) {
+      const requestId = randomUUID();
+      const toolUse = 'fixture-autonomy-run-' + index;
+      emit({
+        type: 'assistant',
+        message: {
+          id: toolUse,
+          content: [
+            {
+              type: 'tool_use',
+              id: toolUse,
+              name: 'Bash',
+              input: { command: shellCommand },
+            },
+          ],
+        },
+      });
+      emit({
+        type: 'control_request',
+        request_id: requestId,
+        request: {
+          subtype: 'can_use_tool',
+          tool_name: 'Bash',
+          input: { command: shellCommand },
+          tool_use_id: toolUse,
+        },
+      });
+      const answer = await nextFrame();
+      assert.equal(answer.response.request_id, requestId);
+      const allowed = answer.response.response.behavior === 'allow';
+      let output = allowed ? null : answer.response.response.message;
+      if (allowed && process.platform !== 'win32')
+        try {
+          output = execFileSync('/bin/sh', ['-c', shellCommand], {
+            encoding: 'utf8',
+          });
+        } catch (error) {
+          output = 'failed: ' + String(error.stderr || error.message);
+        }
+      results.push({ allowed, output });
+      emit({
+        type: 'user',
+        message: {
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: toolUse,
+              is_error: !allowed,
+              content: allowed ? 'Completed' : 'Denied',
+            },
+          ],
+        },
+      });
+    }
+    finish(JSON.stringify(results));
   } else if (command.startsWith('fixture:autonomy ')) {
     const calls = JSON.parse(command.slice('fixture:autonomy '.length));
     assert.equal(hostPrompts, true);

@@ -398,6 +398,16 @@ export const setupProfileReviewSchema = z.strictObject({
       }),
     )
     .max(20),
+  warnings: z
+    .array(
+      z.strictObject({
+        file: setupProfilePathSchema,
+        field: z.string().max(140),
+        reason: z.string().max(400),
+      }),
+    )
+    .max(20)
+    .optional(),
   routing: z.strictObject({
     desired: inboxSettingsSchema.shape.defaultRoute.nullable(),
     effective: inboxSettingsSchema.shape.defaultRoute,

@@ -1,5 +1,6 @@
 import {
   setupProfileCollectionKeys,
+  shellDenyWarning,
   setupProfileDocumentSchema,
   type SetupProfileDeclaration,
   type SetupProfileAutonomy,
@@ -252,6 +253,7 @@ export type LoadedSetupProfile = {
   sessionControl?: SetupProfileDocument['sessionControl'];
   autonomy?: { source: string; value: SetupProfileAutonomy };
   autonomyNotes?: { source: string; message: string }[];
+  warnings?: NonNullable<SetupProfileReview['warnings']>;
   inboxRules?: SetupInboxRule[];
   usageLimits?: SetupProfileDocument['limits'];
   portable?: SetupProfileDocument;
@@ -582,6 +584,37 @@ function mergeProfile(
       preview: configurationText(preview ?? '').slice(0, 300) || undefined,
     });
   }
+  const warnings = [...merged.values()].flatMap(entry => {
+    const value = entry.value;
+    if (
+      !entry.field.startsWith('automations.') ||
+      value.disabled ||
+      !('rules' in value) ||
+      !Array.isArray(value.rules)
+    )
+      return [];
+    const rules = (value.rules as unknown[]).filter(
+      (rule): rule is { tool: string; pattern: string; deny?: boolean } =>
+        !!rule &&
+        typeof rule === 'object' &&
+        'tool' in rule &&
+        'pattern' in rule &&
+        typeof rule.tool === 'string' &&
+        typeof rule.pattern === 'string',
+    );
+    const permissions =
+      'permissions' in value &&
+      value.permissions &&
+      typeof value.permissions === 'object'
+        ? (value.permissions as { forcePush?: unknown })
+        : {};
+    const reason = shellDenyWarning(rules, {
+      forcePush: permissions.forcePush === true,
+    });
+    return reason
+      ? [{ file: entry.source, field: entry.field + '.rules', reason }]
+      : [];
+  });
   const files = layers.map(({ layer, path, revision }) => ({
     layer,
     path,
@@ -625,6 +658,7 @@ function mergeProfile(
     sessionControl,
     autonomy,
     autonomyNotes,
+    warnings: warnings.slice(0, 20),
     inboxRules: [...inboxRules.values()],
     usageLimits: [...usageLimits.values()],
     portable: settings,
