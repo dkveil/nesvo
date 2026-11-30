@@ -8,6 +8,7 @@ import {
   agentDeckImportFixture,
   t3ImportFixture,
 } from '../apps/host/tests/manager-import-fixture.mjs';
+import { showExperimentalFeatures } from './show-experimental-features.mjs';
 
 export async function smokeManagerImport() {
   const temp = await realpath(tmpdir());
@@ -28,36 +29,46 @@ export async function smokeManagerImport() {
     fixture = await t3ImportFixture(t3, claude);
     await agentDeckImportFixture(deck, codex, fixture);
     const launch = show =>
-      electron.launch({
-        executablePath: requireDesktop('electron'),
-        args: [
-          ...(screenshotDirectory
-            ? ['--remote-debugging-port=9246', '--force-device-scale-factor=1']
-            : []),
-          resolve('apps/desktop'),
-        ],
-        env: {
-          ...process.env,
-          ELECTRON_RUN_AS_NODE: undefined,
-          NESVO_DATA_DIR: directory,
-          NESVO_WORKFLOWS_HOME: join(directory, 'workflows'),
-          NESVO_TEST_SKILLS_HOME: join(directory, 'skills-home'),
-          NESVO_SMOKE_TEST: '1',
-          NESVO_TEST_MODE: '1',
-          NESVO_TEST_SHOW_ONBOARDING: show ? '1' : '0',
-          NESVO_CLAUDE_EXECUTABLE: resolve(
-            'apps/host/tests/claude-fixture.mjs',
-          ),
-          NESVO_CODEX_EXECUTABLE: resolve('apps/host/tests/codex-fixture.mjs'),
-          NESVO_FIXTURE_PID_FILE: join(directory, 'claude.pid'),
-          NESVO_CODEX_FIXTURE_PID_FILE: join(directory, 'codex.pid'),
-          CLAUDE_CONFIG_DIR: claude,
-          CODEX_HOME: codex,
-          T3CODE_HOME: t3,
-          NESVO_TEST_AGENT_DECK_ROOT: deck,
-        },
-        timeout: 30_000,
-      });
+      electron
+        .launch({
+          executablePath: requireDesktop('electron'),
+          args: [
+            ...(screenshotDirectory
+              ? [
+                  '--remote-debugging-port=9246',
+                  '--force-device-scale-factor=1',
+                ]
+              : []),
+            resolve('apps/desktop'),
+          ],
+          env: {
+            ...process.env,
+            ELECTRON_RUN_AS_NODE: undefined,
+            NESVO_DATA_DIR: directory,
+            NESVO_WORKFLOWS_HOME: join(directory, 'workflows'),
+            NESVO_TEST_SKILLS_HOME: join(directory, 'skills-home'),
+            NESVO_SMOKE_TEST: '1',
+            NESVO_TEST_MODE: '1',
+            NESVO_TEST_SHOW_ONBOARDING: show ? '1' : '0',
+            NESVO_CLAUDE_EXECUTABLE: resolve(
+              'apps/host/tests/claude-fixture.mjs',
+            ),
+            NESVO_CODEX_EXECUTABLE: resolve(
+              'apps/host/tests/codex-fixture.mjs',
+            ),
+            NESVO_FIXTURE_PID_FILE: join(directory, 'claude.pid'),
+            NESVO_CODEX_FIXTURE_PID_FILE: join(directory, 'codex.pid'),
+            CLAUDE_CONFIG_DIR: claude,
+            CODEX_HOME: codex,
+            T3CODE_HOME: t3,
+            NESVO_TEST_AGENT_DECK_ROOT: deck,
+          },
+          timeout: 30_000,
+        })
+        .then(async launched => {
+          await showExperimentalFeatures(launched);
+          return launched;
+        });
     app = await launch(true);
     let page = await app.firstWindow();
     page.setDefaultTimeout(20_000);

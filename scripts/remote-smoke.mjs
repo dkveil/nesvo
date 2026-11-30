@@ -18,6 +18,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { showExperimentalFeatures } from './show-experimental-features.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helpers = join(repository, 'scripts', 'remote-smoke');
@@ -315,6 +316,7 @@ async function launchApplication() {
     env,
     timeout: 30_000,
   });
+  await showExperimentalFeatures(application);
   page = await application.firstWindow();
   page.setDefaultTimeout(20_000);
   page.on('pageerror', error => pageErrors.push(error.message));

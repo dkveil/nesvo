@@ -26,6 +26,7 @@ import { smokeGateRuleFlow } from './gate-rule-flow-smoke.mjs';
 import { smokeManagerImport } from './manager-import-smoke.mjs';
 import { smokePortableCheck } from './portable-check-smoke.mjs';
 import { EXPIRED_SHARE_ID, startShareServer } from './share-server-fixture.mjs';
+import { showExperimentalFeatures } from './show-experimental-features.mjs';
 
 const setupStage = process.env.NESVO_D89_SMOKE_STAGE;
 if (
@@ -148,13 +149,16 @@ else if (inboxOutcomeScreenshots)
   launchArgs.push('--remote-debugging-port=9244');
 const secondInstanceArgs =
   process.platform === 'linux' ? ['--no-sandbox', ...launchArgs] : launchArgs;
-const launchApplication = (overrides = {}) =>
-  electron.launch({
+const launchApplication = async (overrides = {}) => {
+  const launched = await electron.launch({
     executablePath,
     args: launchArgs,
     env: { ...env, ...overrides },
     timeout: 30000,
   });
+  await showExperimentalFeatures(launched);
+  return launched;
+};
 let smokeFailure;
 async function setupShot(app, page, name, ready, verify) {
   if (!setupScreenshots) return;

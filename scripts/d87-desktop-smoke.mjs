@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _electron as electron } from 'playwright';
+import { showExperimentalFeatures } from './show-experimental-features.mjs';
 
 const directory = await realpath(
   await mkdtemp(join(tmpdir(), 'nesvo-d87-desktop-')),
@@ -45,6 +46,7 @@ const open = async () => {
     ],
     env,
   });
+  await showExperimentalFeatures(application);
   page = await application.firstWindow();
   page.setDefaultTimeout(20_000);
   page.on('pageerror', error => failures.push(error.message));

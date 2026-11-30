@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _electron as electron } from 'playwright';
+import { showExperimentalFeatures } from './show-experimental-features.mjs';
 
 const output = process.env.NESVO_G3_SCREENSHOTS;
 assert.ok(output, 'Set NESVO_G3_SCREENSHOTS to the evidence directory.');
@@ -79,6 +80,7 @@ try {
     env,
     timeout: 30_000,
   });
+  await showExperimentalFeatures(application);
   const page = await application.firstWindow();
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.evaluate(() => window.nesvo.setColorScheme('dark'));
