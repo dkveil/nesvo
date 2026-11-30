@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/field';
 import { Textarea } from '@/shared/ui/textarea';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { useWorkflowGateHost } from './workflow-gate-host';
 
 export function PolicyOverride({
   hostId,
@@ -14,6 +15,7 @@ export function PolicyOverride({
   runId: string;
   stepId: string;
 }) {
+  const host = useWorkflowGateHost();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -23,7 +25,7 @@ export function PolicyOverride({
     setBusy(true);
     setFailure('');
     try {
-      await window.nesvo.gateRules(
+      await host.gateRules(
         {
           action: 'autonomy-override',
           input: { runId, stepId, overrideId: crypto.randomUUID(), reason },

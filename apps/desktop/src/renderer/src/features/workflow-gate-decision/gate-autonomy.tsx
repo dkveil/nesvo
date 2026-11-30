@@ -10,6 +10,7 @@ import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { useWorkflowGateHost } from './workflow-gate-host';
 
 const levels: Record<AutonomyLevel, string> = {
   0: 'Always ask',
@@ -30,6 +31,7 @@ export function GateAutonomy({
   workflow: string;
   gate: string;
 }) {
+  const host = useWorkflowGateHost();
   const id = useId();
   const [view, setView] = useState<AutonomyStatistics | null>(null);
   const [minimum, setMinimum] = useState('');
@@ -39,7 +41,7 @@ export function GateAutonomy({
   const [failure, setFailure] = useState('');
   useEffect(() => {
     let active = true;
-    void window.nesvo
+    void host
       .gateRules(
         { action: 'autonomy-read', target: { directory, workflow, gate } },
         hostId,
@@ -57,7 +59,7 @@ export function GateAutonomy({
     return () => {
       active = false;
     };
-  }, [directory, gate, hostId, workflow]);
+  }, [directory, gate, host, hostId, workflow]);
   if (!view)
     return failure ? (
       <StatusMessage tone="error">{failure}</StatusMessage>
@@ -66,7 +68,7 @@ export function GateAutonomy({
     setBusy(true);
     setFailure('');
     try {
-      const result = await window.nesvo.gateRules(
+      const result = await host.gateRules(
         {
           action: 'autonomy-set',
           input: {

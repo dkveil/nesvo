@@ -13,6 +13,7 @@ import { Disclosure } from '@/shared/ui/disclosure';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { useWorkflowGateHost } from '@/features/workflow-gate-decision/workflow-gate-host';
 
 const outcomes: Record<
   CheckEvidence['invocations'][number]['outcome'],
@@ -38,6 +39,7 @@ function MappingUndo({
   hostId: string;
   mapping: NonNullable<CheckEvidence['mapping']>;
 }) {
+  const host = useWorkflowGateHost();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{
     status: 'success' | 'error';
@@ -46,10 +48,7 @@ function MappingUndo({
   const undo = async () => {
     setPending(true);
     try {
-      const result = await window.nesvo.workflows.assistantUndo(
-        hostId,
-        mapping,
-      );
+      const result = await host.assistantUndo(hostId, mapping);
       setMessage(
         result.status === 'undone'
           ? { status: 'success', text: 'Project mapping undone.' }

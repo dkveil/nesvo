@@ -16,6 +16,7 @@ import { Input } from '@/shared/ui/input';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
+import { useWorkflowGateHost } from './workflow-gate-host';
 
 const list = (input: string) =>
   input
@@ -41,6 +42,7 @@ export function GateTrust({
   assistant?: boolean;
   onSession?: (key: string) => void;
 }) {
+  const host = useWorkflowGateHost();
   const id = useId();
   const [view, setView] = useState<GateTrustView | null>(null);
   const [reasons, setReasons] = useState('');
@@ -55,7 +57,7 @@ export function GateTrust({
   const target = { directory, workflow, gate };
   useEffect(() => {
     let active = true;
-    void window.nesvo
+    void host
       .gateRules(
         { action: 'trust-read', target: { directory, workflow, gate } },
         hostId,
@@ -72,12 +74,12 @@ export function GateTrust({
     return () => {
       active = false;
     };
-  }, [directory, gate, hostId, workflow]);
+  }, [directory, gate, host, hostId, workflow]);
   const send = async (input: GateTrustRequest) => {
     setBusy(true);
     setFailure('');
     try {
-      const { trust } = await window.nesvo.gateRules(input, hostId);
+      const { trust } = await host.gateRules(input, hostId);
       if (!trust) return;
       setView(trust);
       setReasons(trust.record.reasons);

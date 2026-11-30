@@ -11,6 +11,7 @@ import { Composer, ComposerInput, ComposerToolbar } from '@/shared/ui/composer';
 import { Input } from '@/shared/ui/input';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { useWorkflowGateHost } from './workflow-gate-host';
 
 type Decision = 'accept' | 'fix' | 'reject';
 
@@ -25,6 +26,7 @@ export function WorkflowGateDecision({
   enabled: boolean;
   showPreparation?: boolean;
 }) {
+  const host = useWorkflowGateHost();
   const [editing, setEditing] = useState<'fix' | 'reject' | null>(null);
   const [comment, setComment] = useState('');
   const [approvalNote, setApprovalNote] = useState('');
@@ -51,7 +53,7 @@ export function WorkflowGateDecision({
     setBusy(true);
     setError('');
     try {
-      await window.nesvo.workflows.decideGate(run.hostId, input.data);
+      await host.decideGate(run.hostId, input.data);
     } catch (reason) {
       setError(errorDetail(reason));
       setBusy(false);

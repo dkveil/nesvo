@@ -40,6 +40,7 @@ import { PolicyOverride } from '@/features/workflow-gate-decision/policy-overrid
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
 import { ChildQueue } from './child-queue';
 import { CheckObservation } from './check-observation';
+import { useWorkflowGateHost } from '@/features/workflow-gate-decision/workflow-gate-host';
 
 export type InboxTarget = {
   hostId: string;
@@ -77,10 +78,11 @@ function DecisionHistory({
   runId: string;
   stepId: string;
 }) {
+  const host = useWorkflowGateHost();
   const [history, setHistory] = useState<WorkflowDecisionRefusal[]>([]);
   useEffect(() => {
     let active = true;
-    void window.nesvo.workflows
+    void host
       .getRun(hostId, runId)
       .then(detail => {
         if (active)
@@ -93,7 +95,7 @@ function DecisionHistory({
     return () => {
       active = false;
     };
-  }, [hostId, runId, stepId]);
+  }, [host, hostId, runId, stepId]);
   if (!history.length) return null;
   return (
     <section className="space-y-1.5" aria-label="Decision history">
