@@ -1,9 +1,9 @@
 import { ComputerSelect } from '@/entities/computer/computer-select';
-import type { useSessions } from '../use-sessions';
 import type { Dispatch, SetStateAction } from 'react';
+import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type SettingsComputerSelectProps = {
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   settingsHostId: string;
   setAccountSettingsHostId: Dispatch<SetStateAction<string | undefined>>;
 };

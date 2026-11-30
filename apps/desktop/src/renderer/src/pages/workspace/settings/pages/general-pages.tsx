@@ -8,15 +8,16 @@ import {
   SharingSettings,
   type SettingsPage,
 } from '@/widgets/settings';
-import { desktopApi, type useSessions } from '../../use-sessions';
+import { desktopApi } from '../../use-sessions';
 import type { Dispatch, SetStateAction } from 'react';
+import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 
 type GeneralPageProps = {
   connection: 'connecting' | 'ready' | 'unavailable';
   selectedComputer: Computer | undefined;
   selectedHostId: string;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
 };
 
 export function GeneralPage({
@@ -56,7 +57,7 @@ export function SharingPage() {
 }
 
 type DataPageProps = {
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
 };
 
 export function DataPage({ store }: DataPageProps) {
@@ -64,7 +65,7 @@ export function DataPage({ store }: DataPageProps) {
 }
 
 type AboutPageProps = {
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
   guardEditor: (proceed: () => void) => void;
   onOpenOnboarding: () => void;

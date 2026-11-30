@@ -9,19 +9,22 @@ import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integr
 import type { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
 import type { SessionSidebar } from '@/widgets/session-sidebar';
 import { DefaultsSettings, type SettingsPage } from '@/widgets/settings';
-import { desktopApi, type useSessions } from '../../use-sessions';
-import type { useScheduledJobs } from '../../use-scheduled-jobs';
+import { desktopApi } from '../../use-sessions';
 import type {
   Dispatch,
   SetStateAction,
   ReactElement,
   ComponentProps,
 } from 'react';
+import type {
+  WorkspaceStore,
+  WorkspaceAutomations,
+} from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 
 type DefaultsPageProps = {
   settingsComputerSelect: ReactElement;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
   profilesFor: (hostId: string) => {
@@ -66,8 +69,8 @@ type AutonomyPageProps = {
   settingsHostId: string;
   computerAutonomy: ReturnType<typeof useComputerAutonomy>;
   settingsComputer: Computer | undefined;
-  store: ReturnType<typeof useSessions>;
-  automations: ReturnType<typeof useScheduledJobs>;
+  store: WorkspaceStore;
+  automations: WorkspaceAutomations;
   setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
   sidebarProps: Pick<ComponentProps<typeof SessionSidebar>, 'onInbox'>;
 };
@@ -115,7 +118,7 @@ type PermissionsPageProps = {
   supportsAutonomy: (hostId: string) => boolean;
   selectedHostId: string;
   autonomy: ReturnType<typeof useClaudeAutonomy>;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   settingsComputer: Computer | undefined;
   setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
   profilesFor: (hostId: string) => {

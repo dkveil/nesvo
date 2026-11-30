@@ -3,8 +3,9 @@ import { ManagerImportPicker } from '@/features/import-manager';
 import { SessionControlSettings } from '@/widgets/session-control-settings';
 import { ExternalSessionSettings } from '@/widgets/settings/external-session-settings';
 import { SessionWatcherSettings } from '@/widgets/settings/session-watcher-settings';
-import { desktopApi, type useSessions } from '../../use-sessions';
+import { desktopApi } from '../../use-sessions';
 import type { ReactElement } from 'react';
+import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 
 type ImportPageProps = {
@@ -34,7 +35,7 @@ type SessionControlPageProps = {
   settingsComputerSelect: ReactElement;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
 };
 
 export function SessionControlPage({

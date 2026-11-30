@@ -17,10 +17,13 @@ import {
   Settings,
   type SettingsPage,
 } from '@/widgets/settings';
-import { desktopApi, type useSessions } from '../use-sessions';
-import type { useScheduledJobs } from '../use-scheduled-jobs';
+import { desktopApi } from '../use-sessions';
 import type { SettingsAuthorityReview } from '@/features/configuration/authority-review';
 import type { useProviderProfiles } from '../use-provider-profiles';
+import type {
+  WorkspaceStore,
+  WorkspaceAutomations,
+} from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 import {
   GeneralPage,
@@ -66,7 +69,7 @@ type SettingsModalProps = {
   connection: 'connecting' | 'ready' | 'unavailable';
   selectedComputer: Computer | undefined;
   selectedHostId: string;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   settingsComputerSelect: ReactElement;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
@@ -78,7 +81,7 @@ type SettingsModalProps = {
   }[];
   defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
   computerAutonomy: ReturnType<typeof useComputerAutonomy>;
-  automations: ReturnType<typeof useScheduledJobs>;
+  automations: WorkspaceAutomations;
   sidebarProps: Pick<ComponentProps<typeof SessionSidebar>, 'onInbox'>;
   supportsAutonomy: (hostId: string) => boolean;
   autonomy: ReturnType<typeof useClaudeAutonomy>;

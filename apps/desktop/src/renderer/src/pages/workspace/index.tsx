@@ -22,7 +22,6 @@ import {
 import {
   type ConversationIdentity,
   type CreateSessionInput,
-  type SessionGroup,
   type DecideDelegationInput,
   type DecideSessionParentInput,
   type DecideWorkerPlanInput,
@@ -43,13 +42,9 @@ import {
   isGroupableSession,
   routesToParent,
   type AssistantChange,
-  hasEarlierMessages,
   listSubsessions,
   subsessionOverview,
   terminalResume,
-  pendingStageQuestion,
-  pendingTurnQuestion,
-  routesToInbox,
   type PromptSkill,
 } from '@nesvo/contracts';
 import {
@@ -88,7 +83,6 @@ import {
   folderBlocker,
   providerModes,
   providerStatusLabel,
-  sessionFilterKeys,
   sessionMarkdown,
   sessionMarkdownFileName,
   sessionRoleLabel,
@@ -96,7 +90,6 @@ import {
   type Provider,
 } from '@/entities/session';
 import { showsRunStatus } from '@/entities/workflow';
-import type { EditorTarget } from '@/widgets/workflow-definitions';
 import type { AssistantContext } from '@/widgets/workflow-assistant';
 import {
   NewWorkflowDialog,
@@ -105,7 +98,6 @@ import {
 import { NewThread, type ThreadSetup } from '@/features/new-thread';
 import {
   applyNewSessionDefaults,
-  defaultProfileKey,
   readNewSessionDefaults,
 } from '@/features/new-thread/new-session-defaults';
 import { resolveGate } from '@/features/new-thread/workflow-choice';
@@ -183,11 +175,7 @@ import { WorkflowStatus } from '@/widgets/workflow-status';
 import { ReviewInbox } from '@/widgets/review-inbox';
 import { useInboxGateRules } from '@/widgets/review-inbox/use-inbox-gate-rules';
 import { ChildDecisions } from '@/widgets/child-decisions';
-import {
-  resolveDecisionRoute,
-  useInboxItems,
-  type HostedInboxItem,
-} from '@/features/inbox-rules';
+import { useInboxItems, type HostedInboxItem } from '@/features/inbox-rules';
 import { StageRecord, useStageDecisions } from '@/widgets/session-stages';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
@@ -253,12 +241,10 @@ import {
   type ComposerAttachments,
 } from '@/features/attach-files/use-composer-attachments';
 import {
-  addCodeComment,
   clearCodeComments,
   readyCodeComments,
   restoreCodeComments,
 } from '@/features/code-comments/store';
-import type { AgentCommentTarget } from '@/features/code-comments/agent-target';
 import { ChangesRow } from '@/features/session-changes/changes-row';
 import {
   placeInText,
@@ -300,12 +286,9 @@ import { SessionPullRequest } from '@/features/session-pull-request';
 import { PullRequestCard } from '@/features/session-pull-request/pull-request-card';
 import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
-import { readSeen, writeSeen } from './seen-store';
 import { useAttention } from './use-attention';
 import { useBackgroundAttention } from './use-background-attention';
 import { useProviderProfiles } from './use-provider-profiles';
-import { useProviderUsage } from './use-provider-usage';
-import { readWorkspaceLocation, saveWorkspaceLocation } from './location';
 import { readSidebarOpen, saveSidebarOpen } from './sidebar-preference';
 import {
   readSessionFilter,
@@ -334,6 +317,26 @@ import {
 import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
 import { assistantAddedNames } from './workflows/assistant-names';
+import {
+  useNavigationState,
+  resolveAutonomyMode,
+  useWorkspaceNavigation,
+} from './model/use-workspace-navigation';
+import {
+  useSeenSessions,
+  useSelectedSession,
+} from './model/use-selected-session';
+import { useHostCapabilities } from './model/use-host-capabilities';
+import { useWorkspaceLocation } from './model/use-workspace-location';
+import { useWorkspaceUsage } from './model/use-workspace-usage';
+import {
+  getSessionAttention,
+  useSessionFilterKeys,
+} from './model/use-session-filter-keys';
+import {
+  getInboxRoute,
+  countPendingActions,
+} from './model/use-pending-actions';
 import { SettingsModal } from './settings/settings-modal';
 import { SettingsComputerSelect } from './settings/settings-computer-select';
 
@@ -369,9 +372,46 @@ export function Workspace({
 }) {
   const store = useSessions();
   const defaultFolders = useDefaultSessionFolders(store.computers);
-  const [location] = useState(readWorkspaceLocation);
-  const [selectedId, setSelectedId] = useState(location.selectedId);
-  const [inbox, setInbox] = useState(location.inbox);
+  const {
+    selectedId,
+    setSelectedId,
+    inbox,
+    setInbox,
+    costsView,
+    setCostsView,
+    showBudgets,
+    setShowBudgets,
+    automation,
+    setAutomation,
+    editor,
+    setEditor,
+    sessionTarget,
+    setSessionTarget,
+    panel,
+    setPanel,
+    pullRequestsView,
+    setPullRequestsView,
+    workflowPage,
+    setWorkflowPage,
+    workflowsView,
+    workflowsSource,
+    setWorkflowsSource,
+    workflowsEditor,
+    setWorkflowsEditor,
+    newWorkflow,
+    setNewWorkflow,
+    editorDirty,
+    setEditorDirty,
+    leaveEditor,
+    setLeaveEditor,
+    diffTarget,
+    setDiffTarget,
+    navigationOpen,
+    setNavigationOpen,
+    creating,
+    setCreating,
+    navigationVersion,
+  } = useNavigationState({ initialSessionProvider });
   const [inboxLink, setInboxLink] = useState<{
     hostId: string;
     id: string;
@@ -379,16 +419,8 @@ export function Workspace({
   const [fileLink, setFileLink] = useState<
     (FileTarget & { sessionKey: string; request: string }) | null
   >(null);
-  const [costsView, setCostsView] = useState(false);
-  const [showBudgets, setShowBudgets] = useState(false);
-  const [automation, setAutomation] = useState(location.automation);
   const [assistantDrawerHost, setAssistantDrawerHost] =
     useState<HTMLDivElement | null>(null);
-  const [editor, setEditor] = useState<{
-    initial: AutomationValues;
-    jobKey: string;
-    navigation: number;
-  } | null>(null);
   const [automationPending, setAutomationPending] = useState<
     Record<string, boolean>
   >({});
@@ -396,7 +428,6 @@ export function Workspace({
     Record<string, string>
   >({});
   const runRequests = useRef<Record<string, { id: string; at: string }>>({});
-  const [sessionTarget, setSessionTarget] = useState('');
   const [palette, setPalette] = useState<{
     mode: PaletteMode;
     returnFocus: HTMLElement | null;
@@ -423,18 +454,6 @@ export function Workspace({
   const [messageTarget, setMessageTarget] = useState<{ id: string } | null>(
     null,
   );
-  const [panel, setPanel] = useState<
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null
-  >(location.diff ? 'diff' : null);
   const [childWork, setChildWork] = useState<{
     hostId: string;
     coordinatorId: string;
@@ -446,7 +465,6 @@ export function Workspace({
     text: string;
     warning: boolean;
   } | null>(null);
-  const [pullRequestsView, setPullRequestsView] = useState(false);
   const [pullRequestHandoff, setPullRequestHandoff] = useState<Session | null>(
     null,
   );
@@ -454,21 +472,6 @@ export function Workspace({
     useState<PullRequestTarget | null>(null);
   const [pullRequestLayout, setPullRequestLayout] =
     useState<PullRequestPanelLayout>('surface');
-  const [workflowPage, setWorkflowPage] = useState<
-    'workflows' | 'flows' | null
-  >(null);
-  const workflowsView = workflowPage !== null;
-  const [workflowsSource, setWorkflowsSource] = useState({
-    hostId: 'local',
-    directory: '',
-  });
-  const [workflowsEditor, setWorkflowsEditor] = useState<EditorTarget | null>(
-    null,
-  );
-  const [newWorkflow, setNewWorkflow] = useState<{
-    hostId: string;
-    directory: string;
-  } | null>(null);
   const [definitionsRefresh, setDefinitionsRefresh] = useState(0);
   const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
   const [importOffers, setImportOffers] = useState<WorkflowImportOffer[]>([]);
@@ -770,8 +773,6 @@ export function Workspace({
     });
     setNewWorkflow(null);
   };
-  const [editorDirty, setEditorDirty] = useState(false);
-  const [leaveEditor, setLeaveEditor] = useState<(() => void) | null>(null);
   const browsing =
     inbox || costsView || workflowsView || pullRequestsView || !!automation;
   const editorRun = workflowsEditor?.workflowName
@@ -803,10 +804,6 @@ export function Workspace({
     {},
   );
   const workflowRequests = useRef(new Set<string>());
-  const [diffTarget, setDiffTarget] = useState<{
-    reviewId: string;
-    path?: string;
-  } | null>(location.diff);
   const diffTrigger = useRef<HTMLElement | null>(null);
   const [reviewFeedbacks, setReviewFeedbacks] = useState<
     Record<string, string>
@@ -817,7 +814,6 @@ export function Workspace({
   );
   const reviewRequests = useRef(new Set<string>());
   const reviewAttempts = useRef<Record<string, DecideReviewInput>>({});
-  const [navigationOpen, setNavigationOpen] = useState(false);
   const isFeatureVisible = useFeatureVisibility();
   const [runningAppsSetting] = useRunningAppsEnabled();
   const runningAppsEnabled =
@@ -846,9 +842,6 @@ export function Workspace({
   const resultsTrigger = useRef<HTMLButtonElement>(null);
   const contextTrigger = useRef<HTMLButtonElement>(null);
   const cardOpen = panel === 'details';
-  const [creating, setCreating] = useState(
-    initialSessionProvider !== undefined,
-  );
   const [creationGroup, setCreationGroup] = useState<{
     hostId: string;
     groupId: string;
@@ -858,7 +851,6 @@ export function Workspace({
     fingerprint: string;
     requestId: string;
   } | null>(null);
-  const navigationVersion = useRef(0);
   const [threadSetup, setThreadSetup] = useState<ThreadSetup>(() =>
     applyNewSessionDefaults({
       hostId: 'local',
@@ -905,18 +897,7 @@ export function Workspace({
     useState<SettingsAuthorityReview | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>(readDrafts);
   useEffect(() => writeDrafts(drafts), [drafts]);
-  const [seen, setSeen] = useState<Record<string, number>>(readSeen);
-  useEffect(() => writeSeen(seen), [seen]);
-  const [seenSeeded, setSeenSeeded] = useState(false);
-  if (!seenSeeded && store.sessions.length > 0) {
-    setSeenSeeded(true);
-    if (Object.keys(seen).length === 0)
-      setSeen(
-        Object.fromEntries(
-          store.sessions.map(session => [entityKey(session), session.revision]),
-        ),
-      );
-  }
+  const { seen, setSeen } = useSeenSessions({ store });
   const [selectedSkills, setSelectedSkills] = useState<
     Record<string, SelectedSkill | null>
   >({});
@@ -934,64 +915,20 @@ export function Workspace({
     setModeSelections(previous =>
       sent && previous[key] === sent ? { ...previous, [key]: null } : previous,
     );
-  const supportsSessionWorkflow = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('session-workflow');
-  const supportsMcp = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('mcp-servers');
-  const supportsSessionFork = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('session-fork');
-  const supportsResume = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('session-resume');
-  const supportsMergedCleanup = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('merged-worktree-cleanup');
-  const supportsCompaction = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('conversation-compaction');
-  const supportsInlineAttachments = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('inline-attachments');
-  const codeCommentsBlockedReason = (target: Session | null) => {
-    if (!target) return 'Open a session to send comments to the agent.';
-    return store.computers
-      .find(computer => computer.id === target.hostId)
-      ?.capabilities.includes('code-comments')
-      ? ''
-      : 'Update this computer’s Nesvo host to send code comments to the agent.';
-  };
-  const agentCommentsFor = (
-    target: Session | null,
-    preferred: boolean,
-    onAdded: (target: Session) => void,
-  ): AgentCommentTarget => ({
-    title: target?.title ?? '',
-    blockedReason: codeCommentsBlockedReason(target),
-    preferred,
-    add: comment => {
-      if (!target || !addCodeComment(entityKey(target), comment)) return false;
-      onAdded(target);
-      return true;
-    },
-  });
-  const supportsSessionChanges = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('session-changes');
-  const supportsModes = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('permission-modes');
+  const {
+    supportsSessionWorkflow,
+    supportsMcp,
+    supportsSessionFork,
+    supportsResume,
+    supportsMergedCleanup,
+    supportsCompaction,
+    supportsInlineAttachments,
+    agentCommentsFor,
+    supportsSessionChanges,
+    supportsModes,
+    supportsAutonomy,
+    hostOffline,
+  } = useHostCapabilities({ store });
   const pendingModeOf = (target: Session) => {
     if (!supportsModes(target.hostId)) return null;
     const mode = modeSelections[entityKey(target)] ?? null;
@@ -1099,12 +1036,7 @@ export function Workspace({
   const computerAutonomy = useComputerAutonomy(store.computers);
   const inboxRules = useInboxItems(store.computers);
   const inboxGateRules = useInboxGateRules(store.computers);
-  const routeOf = (session: Session) =>
-    resolveDecisionRoute(
-      session,
-      store.groups(session.hostId),
-      inboxRules.defaultRoute(session.hostId),
-    );
+  const { routeOf } = getInboxRoute({ store, inboxRules });
   const parentStages = useStageDecisions({
     api: desktopApi,
     merge: sessions => store.merge(sessions),
@@ -1158,10 +1090,24 @@ export function Workspace({
     const name = jobOf(session)?.name;
     return name ? `Automation ${name}` : 'An automation';
   };
-  const selected =
-    store.sessions.find(session => entityKey(session) === selectedId) ??
-    store.sessions[0];
-  const selectedKey = selected ? entityKey(selected) : '';
+  const {
+    selected,
+    selectedKey,
+    openSession,
+    loadEarlier,
+    unreadKeys,
+    selectedHostId,
+    selectedComputer,
+    orchestration,
+  } = useSelectedSession({
+    store,
+    selectedId,
+    messageTarget,
+    browsing,
+    creating,
+    setSeen,
+    seen,
+  });
   const importFolders = [
     ...new Set(
       [
@@ -1174,60 +1120,58 @@ export function Workspace({
       ].filter(Boolean),
     ),
   ].slice(0, 12);
-  const selectedLoaded = !!selected;
-  const { openSession, loadEarlier } = store;
-  useEffect(() => {
-    if (selectedLoaded) openSession(selectedKey);
-  }, [openSession, selectedKey, selectedLoaded]);
-  const targetMissing =
-    !!messageTarget &&
-    !!selected &&
-    hasEarlierMessages(selected) &&
-    !selected.messages.some(message => message.id === messageTarget.id);
-  const selectedFirstMessage = selected?.messages[0]?.id ?? '';
-  useEffect(() => {
-    if (!targetMissing) return;
-    void loadEarlier(selectedKey).catch(() => undefined);
-  }, [targetMissing, selectedFirstMessage, selectedKey, loadEarlier]);
-  const selectedRevision = selected?.revision ?? 0;
-  const selectedVisible = !browsing && !creating;
-  const markSeen = useCallback(() => {
-    if (!selectedKey || !selectedVisible || !document.hasFocus()) return;
-    setSeen(previous => {
-      if (previous[selectedKey] === selectedRevision) return previous;
-      const next = { ...previous };
-      delete next[selectedKey];
-      next[selectedKey] = selectedRevision;
-      return next;
-    });
-  }, [selectedKey, selectedRevision, selectedVisible]);
-  useEffect(() => {
-    markSeen();
-    window.addEventListener('focus', markSeen);
-    return () => window.removeEventListener('focus', markSeen);
-  }, [markSeen]);
-  const unreadKeys = new Set(
-    store.sessions
-      .filter(session => {
-        if (session.revision <= (seen[entityKey(session)] ?? 0)) return false;
-        return (
-          session.messages.at(-1)?.author === 'agent' ||
-          ['completed', 'failed', 'interrupted', 'stopped'].includes(
-            session.status,
-          ) ||
-          session.pendingApprovals.length > 0 ||
-          session.delegations.some(item => item.status === 'pending')
-        );
-      })
-      .map(entityKey),
-  );
+  const { withAutonomyMode } = resolveAutonomyMode({ computerAutonomy, store });
+  const {
+    guardEditor,
+    select,
+    selectNow,
+    openInbox,
+    openInboxNow,
+    openWorkflows,
+    openFlows,
+    openPullRequests,
+    openPullRequestsNow,
+    openAutomations,
+    openCreate,
+    openCreateInGroup,
+    openCosts,
+    openCostsView,
+  } = useWorkspaceNavigation({
+    workflowsView,
+    workflowsEditor,
+    editorDirty,
+    setLeaveEditor,
+    setEditor,
+    setNewWorkflow,
+    navigationVersion,
+    setPanel,
+    setDiffTarget,
+    setCreating,
+    setSelectedId,
+    setSessionTarget,
+    setResultsOpen,
+    setMessageTarget,
+    setInbox,
+    setCostsView,
+    setWorkflowPage,
+    setPullRequestsView,
+    setAutomation,
+    setNavigationOpen,
+    setInboxLink,
+    setWorkflowsSource,
+    creating,
+    selected,
+    threadSetup,
+    setWorkflowsEditor,
+    panel,
+    setPullRequestHandoff,
+    setCreationGroup,
+    setThreadSetup,
+    withAutonomyMode,
+    defaultFolders,
+    setShowBudgets,
+  });
   useAttention(store.sessions, key => selectNow(key));
-  const selectedHostId = selected?.hostId ?? 'local';
-  const supportsAutonomy = (hostId: string) =>
-    store.hostReady(hostId) &&
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('claude-autonomy');
   const autonomy = useClaudeAutonomy(
     selectedHostId,
     supportsAutonomy(selectedHostId),
@@ -1291,12 +1235,6 @@ export function Workspace({
       setAccountSettingsHostId={setAccountSettingsHostId}
     />
   );
-  const selectedComputer = store.computers.find(
-    computer => computer.id === selectedHostId,
-  );
-  const orchestration = !!selectedComputer?.capabilities.includes(
-    'coordinator-orchestration',
-  );
   const coordinatorChildren = selected
     ? store.sessions.filter(
         child =>
@@ -1343,42 +1281,12 @@ export function Workspace({
     });
     setPanel('child-work');
   };
-  const usageTerminal =
-    store.sessions
-      .filter(
-        session =>
-          session.hostId === selectedHostId &&
-          (session.profileId ?? null) === (selected?.profileId ?? null),
-      )
-      .flatMap(session =>
-        session.messages
-          .filter(message => message.author === 'agent' && message.completedAt)
-          .map(message => `${message.completedAt}/${message.runId}`),
-      )
-      .sort()
-      .at(-1) ?? '';
-  const usage = useProviderUsage(
+  const { usage, usageProps, connection } = useWorkspaceUsage({
+    store,
     selectedHostId,
-    store.hostReady(selectedHostId),
-    window.nesvo ? desktopApi(selectedHostId) : undefined,
-    usageTerminal,
-    selected?.profileId
-      ? { id: selected.profileId, provider: selected.provider }
-      : undefined,
-  );
-  const usageProps = {
-    hostId: selectedHostId,
-    computerName: selectedComputer?.name ?? 'Local',
-    connected: store.hostReady(selectedHostId),
-    states: usage.states,
-    onRefresh: () => void usage.refresh(),
-  };
-  const connection = store.hostReady(selectedHostId)
-    ? 'ready'
-    : selectedComputer?.status === 'connecting' ||
-        selectedComputer?.status === 'syncing'
-      ? 'connecting'
-      : 'unavailable';
+    selected,
+    selectedComputer,
+  });
   const supportsMcpTrust = !!selectedComputer?.capabilities.includes(
     'repository-mcp-trust',
   );
@@ -1516,32 +1424,15 @@ export function Workspace({
     observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    if (
-      store.loading ||
-      store.error ||
-      store.reviewsLoading ||
-      store.reviewsError
-    )
-      return;
-    saveWorkspaceLocation({
-      selectedId: selectedKey,
-      inbox,
-      automation,
-      diff: !inbox && panel === 'diff' && diffReview ? diffTarget : null,
-    });
-  }, [
+  useWorkspaceLocation({
+    store,
     selectedKey,
     inbox,
     automation,
     panel,
     diffReview,
     diffTarget,
-    store.loading,
-    store.error,
-    store.reviewsLoading,
-    store.reviewsError,
-  ]);
+  });
   useEffect(() => {
     saveSidebarOpen(sidebarOpen);
   }, [sidebarOpen]);
@@ -1603,43 +1494,17 @@ export function Workspace({
     if (!selectedKey || selectedKey === last.current) return;
     lastSelection.current = { current: selectedKey, previous: last.current };
   }, [selectedKey]);
-  const filterKeys = useMemo(
-    () =>
-      sessionFilterKeys(
-        store.sessions,
-        store.reviews,
-        store.workflowRuns,
-        new Set([
-          ...inboxRules.items.flatMap(item =>
-            item.status === 'pending' &&
-            item.action !== 'notify' &&
-            item.sessionId
-              ? [hostKey(item.sessionId, item.hostId)]
-              : [],
-          ),
-          ...inboxGateRules.rows.flatMap(({ hostId, proposal }) =>
-            proposal.status === 'pending'
-              ? [hostKey(proposal.taskSessionId ?? proposal.sessionId, hostId)]
-              : [],
-          ),
-        ]),
-      ),
-    [
-      store.sessions,
-      store.reviews,
-      store.workflowRuns,
-      inboxRules.items,
-      inboxGateRules.rows,
-    ],
-  );
-  const sessionAttention =
-    selected && filterKeys['needs-me'].has(selectedKey)
-      ? pendingStageQuestion(selected) || pendingTurnQuestion(selected)
-        ? 'Question for you'
-        : selectedReviews.some(review => review.status === 'pending')
-          ? 'Result to review'
-          : 'Decision needed'
-      : '';
+  const { filterKeys } = useSessionFilterKeys({
+    store,
+    inboxRules,
+    inboxGateRules,
+  });
+  const { sessionAttention } = getSessionAttention({
+    selected,
+    filterKeys,
+    selectedKey,
+    selectedReviews,
+  });
   useBackgroundAttention(store.sessions, filterKeys['needs-me'], key =>
     select(key),
   );
@@ -1710,37 +1575,6 @@ export function Workspace({
         document.querySelector<HTMLElement>('[data-skills-trigger]')?.focus();
     });
   };
-  const guardEditor = (proceed: () => void) => {
-    if (workflowsView && workflowsEditor && editorDirty)
-      setLeaveEditor(() => proceed);
-    else proceed();
-  };
-  const select = (id: string, targetId = '') => {
-    guardEditor(() => selectNow(id, targetId));
-  };
-  const selectNow = (id: string, targetId = '') => {
-    setEditor(null);
-    setNewWorkflow(null);
-    navigationVersion.current += 1;
-    setPanel(null);
-    setDiffTarget(null);
-    setCreating(false);
-    setSelectedId(id);
-    setSessionTarget(targetId);
-    setResultsOpen(targetId.startsWith('review-'));
-    setMessageTarget(null);
-    setInbox(false);
-    setCostsView(false);
-    setWorkflowPage(null);
-    setPullRequestsView(false);
-    setAutomation('');
-    setNavigationOpen(false);
-  };
-  const openInbox = () =>
-    guardEditor(() => {
-      setInboxLink(null);
-      openInboxNow();
-    });
   const openInboxDiff = (review: Review) =>
     guardEditor(() => {
       selectNow(hostKey(review.sessionId, review.hostId));
@@ -1761,59 +1595,6 @@ export function Workspace({
       }),
     ]);
   };
-  const openInboxNow = () => {
-    setEditor(null);
-    setNewWorkflow(null);
-    navigationVersion.current += 1;
-    setPanel(null);
-    setDiffTarget(null);
-    setCreating(false);
-    setInbox(true);
-    setCostsView(false);
-    setWorkflowPage(null);
-    setPullRequestsView(false);
-    setAutomation('');
-    setNavigationOpen(false);
-  };
-  const openWorkflows = () => guardEditor(() => openWorkflowsNow());
-  const openFlows = () => guardEditor(() => openWorkflowsNow('flows'));
-  const openWorkflowsNow = (page: 'workflows' | 'flows' = 'workflows') => {
-    setEditor(null);
-    setNewWorkflow(null);
-    navigationVersion.current += 1;
-    setWorkflowsSource(
-      creating || !selected
-        ? { hostId: threadSetup.hostId, directory: threadSetup.directory }
-        : { hostId: selected.hostId, directory: selected.directory },
-    );
-    setPanel(null);
-    setDiffTarget(null);
-    setCreating(false);
-    setInbox(false);
-    setCostsView(false);
-    setWorkflowsEditor(null);
-    setAutomation('');
-    setWorkflowPage(page);
-    setPullRequestsView(false);
-    setNavigationOpen(false);
-  };
-  const openPullRequests = () => guardEditor(openPullRequestsNow);
-  const openPullRequestsNow = (handoff: Session | null = null) => {
-    setEditor(null);
-    setNewWorkflow(null);
-    navigationVersion.current += 1;
-    if (handoff || panel !== 'pull-request') setPanel(null);
-    setDiffTarget(null);
-    setCreating(false);
-    setInbox(false);
-    setCostsView(false);
-    setWorkflowsEditor(null);
-    setWorkflowPage(null);
-    setAutomation('');
-    setPullRequestsView(true);
-    setPullRequestHandoff(handoff);
-    setNavigationOpen(false);
-  };
   const openPullRequest = (
     target: PullRequestTarget,
     layout: PullRequestPanelLayout = 'surface',
@@ -1831,107 +1612,6 @@ export function Workspace({
     setPullRequestLayout('surface');
     setPanel('pull-request');
   };
-  const openAutomations = (target = 'list') =>
-    guardEditor(() => openAutomationsNow(target));
-  const openAutomationsNow = (target: string) => {
-    setEditor(null);
-    setNewWorkflow(null);
-    navigationVersion.current += 1;
-    setPanel(null);
-    setDiffTarget(null);
-    setCreating(false);
-    setInbox(false);
-    setCostsView(false);
-    setWorkflowsEditor(null);
-    setWorkflowPage(null);
-    setPullRequestsView(false);
-    setAutomation(target);
-    setNavigationOpen(false);
-  };
-  const withAutonomyMode = (setup: ThreadSetup): ThreadSetup => {
-    const level = computerAutonomy.view(setup.hostId)?.autonomy.level ?? 'ask';
-    const mode = autonomyTargetModes.auto[setup.provider];
-    return level !== 'ask' &&
-      !readNewSessionDefaults().mode &&
-      providerModes(
-        setup.provider,
-        store.providerStates(setup.hostId)[setup.provider].status,
-      ).includes(mode)
-      ? { ...setup, mode }
-      : setup;
-  };
-  const openCreate = () =>
-    guardEditor(() => {
-      setCreationGroup(null);
-      setThreadSetup(previous =>
-        withAutonomyMode(
-          applyNewSessionDefaults(
-            previous,
-            undefined,
-            defaultFolders.folders[previous.hostId] ?? null,
-          ),
-        ),
-      );
-      openCreateNow();
-    });
-  const openCreateInGroup = (hostId: string, group: SessionGroup) =>
-    guardEditor(() => {
-      const { directory, provider, model, mode, profileId } = group.defaults;
-      setThreadSetup(current => {
-        const defaults = readNewSessionDefaults();
-        const previous = applyNewSessionDefaults(
-          { ...current, hostId },
-          defaults,
-          defaultFolders.folders[hostId] ?? null,
-        );
-        const switched = !!provider && provider !== previous.provider;
-        return {
-          ...previous,
-          hostId,
-          directory: directory ?? previous.directory,
-          provider: provider ?? previous.provider,
-          profileId:
-            profileId === undefined
-              ? (defaults.profileIds[
-                  defaultProfileKey(hostId, provider ?? previous.provider)
-                ] ?? null)
-              : profileId,
-          model: model ?? (switched ? '' : previous.model),
-          effort: switched || model ? '' : previous.effort,
-          mode: mode ?? (switched ? 'read-only' : previous.mode),
-        };
-      });
-      setCreationGroup({ hostId, groupId: group.id });
-      openCreateNow();
-    });
-  const openCreateNow = () => {
-    navigationVersion.current += 1;
-    setNavigationOpen(false);
-    setPanel(null);
-    setDiffTarget(null);
-    setInbox(false);
-    setCostsView(false);
-    setWorkflowPage(null);
-    setPullRequestsView(false);
-    setAutomation('');
-    setCreating(true);
-  };
-  const openCosts = () => openCostsView(false);
-  const openCostsView = (budgets: boolean) =>
-    guardEditor(() => {
-      navigationVersion.current += 1;
-      setPanel(null);
-      setDiffTarget(null);
-      setCreating(false);
-      setInbox(false);
-      setWorkflowsEditor(null);
-      setWorkflowPage(null);
-      setPullRequestsView(false);
-      setAutomation('');
-      setNavigationOpen(false);
-      setShowBudgets(budgets);
-      setCostsView(true);
-    });
   const changeDraft = (id: string, value: string) => {
     draftVersions.current[id] = (draftVersions.current[id] ?? 0) + 1;
     setDrafts(previous => ({ ...previous, [id]: value }));
@@ -2880,12 +2560,6 @@ export function Workspace({
   const setAutomationState = (key: string, pending: boolean, error = '') => {
     setAutomationPending(previous => ({ ...previous, [key]: pending }));
     setAutomationErrors(previous => ({ ...previous, [key]: error }));
-  };
-  const hostOffline = (hostId: string) => {
-    const computer = store.computers.find(item => item.id === hostId);
-    return store.hostReady(hostId)
-      ? ''
-      : `${computer?.name ?? 'This computer'} is offline. Connect it to manage this automation.`;
   };
   const runBlockedReason = (job: ScheduledJob) => {
     const offline = hostOffline(job.hostId);
@@ -3905,52 +3579,13 @@ ${text}`
       setNavigationOpen(false);
       setSettingsPage('general');
     },
-    pendingActions:
-      store.reviews.filter(
-        review =>
-          review.status === 'pending' && routesToInbox(review.route ?? 'inbox'),
-      ).length +
-      inboxGateRules.rows.filter(
-        ({ proposal }) => proposal.status === 'pending',
-      ).length +
-      inboxRules.items.filter(
-        item => item.status === 'pending' && routesToInbox(item.route),
-      ).length +
-      automations.jobs.filter(job => job.pendingStart).length +
-      store.sessions.reduce((count, session) => {
-        const question = pendingTurnQuestion(session);
-        const route = routeOf(session);
-        const holdsOperation = inboxRules.items.some(
-          item =>
-            item.status === 'pending' &&
-            item.binding === 'provider' &&
-            item.sessionId === session.id &&
-            item.hostId === session.hostId,
-        );
-        return (
-          count +
-          Number(!!session.parentRequest) +
-          Number(!!session.coordinatorWait) +
-          Number(!!question && routesToInbox(question.route)) +
-          Number(
-            !!pendingStageQuestion(session) &&
-              routesToInbox(session.questionRouteOverride ?? route),
-          ) +
-          Number(
-            session.plan?.status === 'plan-ready' && routesToInbox(route),
-          ) +
-          (session.status === 'running' &&
-          session.runId &&
-          routesToInbox(route) &&
-          !holdsOperation
-            ? session.pendingApprovals.length +
-              session.delegations.filter(
-                item =>
-                  item.runId === session.runId && item.status === 'pending',
-              ).length
-            : 0)
-        );
-      }, 0),
+    pendingActions: countPendingActions({
+      store,
+      inboxGateRules,
+      inboxRules,
+      automations,
+      routeOf,
+    }),
     selectedId:
       creating || costsView || workflowsView || pullRequestsView || automation
         ? ''

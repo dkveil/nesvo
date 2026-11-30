@@ -12,18 +12,19 @@ import {
   ConfigurationHistorySettings,
 } from '@/widgets/settings/configuration-settings';
 import type { SettingsPage } from '@/widgets/settings';
-import { desktopApi, type useSessions } from '../../use-sessions';
+import { desktopApi } from '../../use-sessions';
 import { McpSettings } from '@/widgets/settings/mcp-settings';
 import { SetupProfileSettings } from '@/widgets/settings/setup-profile-settings';
 import { SetupFindings } from '@/widgets/settings/setup-findings';
 import type { SettingsAuthorityReview } from '@/features/configuration/authority-review';
 import type { useProviderProfiles } from '../../use-provider-profiles';
 import type { Dispatch, SetStateAction, ReactElement } from 'react';
+import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 
 type ComputersPageProps = {
   authoritySettings: SettingsAuthorityReview | null;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
   onBusyChange: (busy: boolean) => void;
 };
@@ -114,7 +115,7 @@ type YourSetupPageProps = {
   settingsComputer: Computer | undefined;
   settingsHostId: string;
   editProfileRouting: boolean;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   setupReviewDirectory: string | undefined;
   setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
 };
@@ -191,7 +192,7 @@ type InboxRulesPageProps = {
   setEditProfileRouting: Dispatch<SetStateAction<boolean>>;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
 };
 
@@ -232,7 +233,7 @@ type LessonsPageProps = {
   select: (id: string, targetId?: string) => void;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
 };
 
 export function LessonsPage({

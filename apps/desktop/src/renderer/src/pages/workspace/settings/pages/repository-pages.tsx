@@ -4,15 +4,16 @@ import { CodeReviewSettings } from '@/widgets/code-review-settings';
 import { TrackedRepositoriesSettings } from '@/widgets/tracked-repositories-settings';
 import { GateRuleSettings } from '@/features/gate-rules/gate-rule-settings';
 import { ProjectBrowserSetting } from '@/features/configuration/project-browser-setting';
-import { desktopApi, type useSessions } from '../../use-sessions';
+import { desktopApi } from '../../use-sessions';
 import type { ReactElement } from 'react';
+import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
 
 type CodeReviewPageProps = {
   settingsComputerSelect: ReactElement;
   settingsHostId: string;
   settingsComputer: Computer | undefined;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
 };
 
 export function CodeReviewPage({
@@ -40,7 +41,7 @@ export function CodeReviewPage({
 type WorktreeRecipesPageProps = {
   settingsComputerSelect: ReactElement;
   settingsHostId: string;
-  store: ReturnType<typeof useSessions>;
+  store: WorkspaceStore;
   settingsComputer: Computer | undefined;
 };
 
