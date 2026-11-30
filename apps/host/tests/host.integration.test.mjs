@@ -47291,3 +47291,115 @@ test(
     await wait(({ run }) => run.status === 'passed');
   },
 );
+
+const automationHarness = (host, base) => {
+  const save = async overrides => {
+    const saved = await host.request('save-scheduled-job', {
+      id: randomUUID(),
+      expectedRevision: null,
+      ...base,
+      ...overrides,
+    });
+    assert.equal(saved.type, 'scheduled-job', JSON.stringify(saved));
+    return saved.scheduledJob;
+  };
+  const run = async id => {
+    const started = await host.request('run-scheduled-job-now', {
+      id,
+      requestId: randomUUID(),
+    });
+    assert.equal(started.type, 'scheduled-job-run', JSON.stringify(started));
+    for (let attempt = 0; attempt < 600; attempt++) {
+      const { page } = await host.request('list-scheduled-job-runs', {
+        scheduledJobId: id,
+      });
+      const current = page.runs.find(item => item.id === started.run.id);
+      if (current?.finishedAt) return current;
+      await delay(50);
+    }
+    assert.fail('The automation run did not settle.');
+  };
+  return { save, run };
+};
+
+const denyForcePush = {
+  mode: 'auto',
+  workspace: 'repository',
+  rules: [{ tool: 'Bash', pattern: 'git push --force*', deny: true }],
+  permissions: { pushBranches: false, forcePush: false },
+};
+
+test(
+  'automation shell deny rules refuse only calls that could reach the rule',
+  { timeout: 120_000 },
+  async t => {
+    const directory = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-alpha6-deny-')),
+    );
+    const repo = join(directory, 'repo');
+    await mkdir(repo);
+    await promisify(execFile)('git', ['-C', repo, 'init', '-q']);
+    const host = launch(directory, join(directory, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const { save, run } = automationHarness(host, {
+      name: 'Dependency report',
+      directory: repo,
+      provider: 'claude',
+      model: 'sonnet',
+      effort: null,
+      schedule: { kind: 'daily', time: '08:30' },
+      timeZone: 'UTC',
+      active: false,
+    });
+    const commands = [
+      'R=x; gh pr list -R $R; echo ---',
+      'which gh',
+      'echo $PATH',
+      'git push --force',
+      'git push origin --force',
+      'eval "git push --force"',
+      'sh -c "git push --force"',
+      'bash -c "$CMD"',
+      'G=git; $G push --force',
+      'echo $(git push --force)',
+      'xargs git push --force',
+      'timeout 5 git push --force',
+      'alias p="git push --force"',
+      'git -c alias.p="push --force" p',
+    ];
+    const job = await save({
+      ...denyForcePush,
+      prompt: 'fixture:autonomy-run ' + JSON.stringify(commands),
+    });
+    const finished = await run(job.id);
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    const results = JSON.parse(finished.report);
+    assert.deepEqual(
+      results.map(result => result.allowed),
+      commands.map((_, index) => index < 3),
+    );
+    for (const result of results.slice(3)) {
+      assert.match(result.output, /deny rule Bash\(git push --force\*\)/);
+      assert.match(result.output, /"Can force push" is off/, result.output);
+    }
+    assert.ok(
+      finished.ruleUses.some(
+        use =>
+          use.pattern === 'Routine shell call in Auto mode' && use.count === 3,
+      ),
+      JSON.stringify(finished.ruleUses),
+    );
+    assert.ok(
+      finished.refusals.every(refusal =>
+        refusal.allowedBy.includes('Bash(git push --force*)'),
+      ),
+      JSON.stringify(finished.refusals),
+    );
+  },
+);
+

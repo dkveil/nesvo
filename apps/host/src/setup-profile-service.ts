@@ -474,6 +474,7 @@ export class SetupProfileService {
               : 'changed',
         files: loaded.files,
         issues: [],
+        warnings: loaded.warnings,
         declarations: loaded.declarations.map(entry =>
           current.instanceId &&
           this.reviews?.isApplied(loaded, current.instanceId, entry)

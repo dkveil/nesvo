@@ -114,6 +114,36 @@ export const scheduledJobPermissionLabels = {
   (typeof scheduledJobPermissionNames)[number],
   string
 >;
+
+export const forcePushCoveredBy = (
+  permissions: { forcePush?: boolean },
+  pattern: string,
+): 'forcePush' | null => {
+  const body = /^Bash\((.*)\)$/s.exec(pattern.trim())?.[1] ?? pattern.trim();
+  return /^git push\b/.test(body) &&
+    /\s(?:--force|-f\b|\+)/.test(body) &&
+    !permissions.forcePush
+    ? 'forcePush'
+    : null;
+};
+
+export const shellDenyWarning = (
+  rules: readonly { tool: string; pattern: string; deny?: boolean }[],
+  permissions: { forcePush?: boolean },
+): string | null => {
+  const denials = rules.filter(rule => rule.deny && rule.tool === 'Bash');
+  if (!denials.length) return null;
+  const covered = denials.find(rule =>
+    forcePushCoveredBy(permissions, rule.pattern),
+  );
+  return (
+    'A shell deny rule also refuses any command that could hide a matching call, such as variables in command position, eval, sh -c or xargs.' +
+    (covered
+      ? ` "${scheduledJobPermissionLabels.forcePush}" is off and already refuses force pushes, so ${covered.pattern} may not be needed.`
+      : '')
+  );
+};
+
 export const scheduledJobPermissionsSchema = z.strictObject({
   pushBranches: z.boolean().default(false),
   forcePush: z.boolean().default(false),

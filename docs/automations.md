@@ -23,6 +23,25 @@ In `accept-edits` an automation also gets the shell tool, and every command it a
 3. The exclusions for saved rules stay in force: privilege changes, destructive commands, uploads, shell expansion and paths outside the automation folder are not matched.
 4. A call that is not allowed waits as an Inbox item that names the setting or rule that would allow it, with **Allow once**, **Always allow** and **Deny**. Always allow turns on the named choice and saves the rule through the same validation as the editor. An unanswered call is denied after five minutes with the same explanation.
 
+## Shell deny rules
+
+A deny rule for the shell (`Bash(…)`) refuses a call only when Nesvo cannot rule out that the call runs a command the rule matches. The rule's first word is its program and the remaining words, with `*` removed, are its stems (`git push --force*` has the program `git` and the stems `push` and `--force`; a rule that starts with `*` has no program and matches any command that contains all stems). Nesvo reads the call with a conservative shell scanner and refuses it when any of these holds:
+
+1. The call cannot be scanned: unbalanced quotes or substitutions, control characters, more than 8192 characters or more than four levels of nesting.
+2. A command name is not literal: a variable, a substitution or a glob in command position.
+3. A command runs the rule's program (by file name, so `/usr/bin/git` counts) with any variable, substitution or glob among its arguments, or with arguments that contain every stem. Options before the subcommand do not hide it: `git -c alias.p="push --force" p` is refused.
+4. A command passes text to something Nesvo does not read: `source`, `.`, `xargs`, `parallel`, `alias`, `unalias`, `trap`, `osascript`, a shell without `-c` (a script file or standard input), an interpreter with inline code (`node -e`, `python -c`, `perl -e` and similar), `awk` with `system`, a pipe or a non-literal argument, and package managers (`npm`, `pnpm`, `yarn`, `bun`, `npx`, `deno` and similar), whose scripts are not read here.
+5. A command runner (`env`, `command`, `exec`, `nohup`, `nice`, `time`, `timeout`, `sudo`, `watch` and similar, or `find -exec`) gets a non-literal argument.
+6. Any command's literal arguments name the rule's program and contain every stem, for example `timeout 5 git push --force` or an `awk` program that calls `system("git push --force")`.
+
+The script of `sh -c`, `bash -c` and similar, the arguments of `eval`, command substitutions (`$(…)` and backticks) and process substitutions are scanned with the same rules. No other call is refused by the rule: `R=x; gh pr list -R $R; echo ---` and `which gh` pass a `git push --force*` rule, because none of their parts can produce `git push --force`. A call the analyzer can verify completely is also matched part by part against the rule's own pattern, as before. Programs that run commands from their own files or configuration (a script, a Makefile, a tool's own aliases, an alias already defined in your shell) are outside the text and are not inspected; the Git choices above still decide every `git push` that Nesvo sees.
+
+A refusal names the rule and says what to do: split the command so each part can be checked, or remove the rule when another setting already covers it. A rule that refuses force pushes while **Can force push** is off adds nothing, because that choice already refuses them; the editor, the setup profile review and `nesvo profile validate` say so next to the rule.
+
+### Deny rules in Auto mode
+
+In `auto` a shell deny rule makes Claude Code send every shell call to Nesvo instead of deciding it with its own review. Nesvo then allows a call by itself when the call cannot match a deny rule or reach `git push`, runs no program by path, sets no variable that is already in the environment or changes how programs run (`PATH`, `GIT_*`, `LD_*` and similar), uses no substitution, here-document or background job, gives no variable to a program whose arguments decide what it changes or runs (file, network, Git, shell and package tools), and, with variables read as data, passes the same exclusions as a saved rule. Run history counts these calls under **Routine shell call in Auto mode**. Every other call follows the rules above.
+
 Choosing `queue` also allows scheduled starts while the operator is active. Folder locks and run limits still apply.
 
 Settings › About sets the minimum free space on the volumes used for host data, temporary files and the workspace. Each computer starts at 5 GB, and 0 disables the check. Waiting work rechecks the current threshold without a restart. A scheduled start waits up to its configured timeout and reports the shortfall in run history. Interactive session creation reports the shortfall in the Inbox and waits up to 120 seconds. Set `NESVO_SESSION_DISK_WAIT_SECONDS` to a value from 0 to 300 to change that wait. A workflow step waits until its deadline, then reports a blocked result if space is still insufficient.

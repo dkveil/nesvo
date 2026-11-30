@@ -255,6 +255,17 @@ export function SetupProfileSettings({
                     description={issue.reason}
                   />
                 ))}
+                {review.warnings?.map((warning, index) => (
+                  <SettingsRow
+                    key={'warning:' + warning.field + index}
+                    title={warning.field}
+                    description={
+                      <StatusMessage tone="warning">
+                        {warning.reason}
+                      </StatusMessage>
+                    }
+                  />
+                ))}
                 {Boolean(review.heldRepositoryDenials?.length) && (
                   <SettingsRow
                     title="Retained repository denials"
