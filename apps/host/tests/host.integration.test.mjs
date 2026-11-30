@@ -8464,6 +8464,12 @@ test(
 
     const active = await send('fixture:hold');
     assert.equal(active.session.status, 'running');
+    await host.event(
+      session =>
+        session.id === claude.id &&
+        session.runId === active.session.runId &&
+        session.messages.at(-1)?.body?.includes('Fixture is waiting.'),
+    );
     const refusal = await request('create-cost-budget', {
       scope: 'computer',
       period: 'day',
