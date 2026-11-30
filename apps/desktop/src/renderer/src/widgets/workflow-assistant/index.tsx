@@ -506,7 +506,8 @@ export default function WorkflowAssistantDock({
         }
         tooltipSide="left"
         onClick={() => toggle(false)}
-        className="glass-popover relative border text-foreground"
+        surface="floating"
+        className="relative text-foreground"
       >
         <Sparkles aria-hidden="true" />
         {assistant.running && (

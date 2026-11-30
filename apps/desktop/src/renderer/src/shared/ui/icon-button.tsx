@@ -9,6 +9,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label'> & {
   size?: IconButtonSize;
   tone?: 'default' | 'sidebar' | 'danger';
   shape?: 'square' | 'round';
+  surface?: 'default' | 'floating';
   appearance?: 'ghost' | 'send';
   pressed?: boolean;
   current?: boolean;
@@ -32,6 +33,7 @@ export function IconButton({
   size = 28,
   tone = 'default',
   shape = 'square',
+  surface = 'default',
   appearance = 'ghost',
   pressed,
   current = false,
@@ -55,6 +57,7 @@ export function IconButton({
         'focus-ring press inline-flex shrink-0 items-center justify-center transition-[color,background-color,scale] duration-fast ease-out disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
         sizeClasses[size],
         shape === 'round' && 'rounded-full',
+        surface === 'floating' && 'glass-popover border border-border',
         marker &&
           'relative before:absolute before:top-1/2 before:-left-1.5 before:h-4 before:w-0.5 before:-translate-y-1/2 before:scale-y-0 before:rounded-full before:bg-foreground before:transition-transform before:duration-base before:ease-out data-selected:before:scale-y-100',
         appearance === 'ghost' && [

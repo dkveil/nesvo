@@ -25,7 +25,7 @@ type DisclosureProps = Omit<HTMLAttributes<HTMLElement>, 'title' | 'onToggle'> &
   };
 
 const triggerClass =
-  'group/disclosure focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control px-2 text-left text-ui text-foreground transition-colors duration-fast hover:bg-accent';
+  'focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control px-2 text-left text-ui text-foreground transition-colors duration-fast hover:bg-accent';
 
 const mutedTriggerClass = 'text-xs leading-5 font-normal text-muted-foreground';
 
@@ -37,12 +37,14 @@ function DisclosureRow({
   meta,
   icon,
   description,
-}: DisclosureRowProps & { icon?: ReactNode }) {
+  expanded,
+}: DisclosureRowProps & { icon?: ReactNode; expanded: boolean }) {
   return (
     <>
       <DisclosureChevron
+        state={expanded ? 'open' : 'closed'}
         className={cn(
-          'text-muted-foreground group-data-[state=open]/disclosure:rotate-90',
+          'text-muted-foreground',
           description && 'mt-1.75 self-start',
         )}
       />
@@ -121,6 +123,7 @@ export function Disclosure({
   const row = (
     <DisclosureRow
       title={title}
+      expanded={expanded}
       meta={meta}
       icon={icon}
       description={description}

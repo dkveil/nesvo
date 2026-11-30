@@ -1,3 +1,8 @@
+import { IssueList } from '@/shared/ui/issue-list';
+import { InlineCode } from '@/shared/ui/inline-code';
+import { IconTile } from '@/shared/ui/icon-tile';
+import { ListGroup } from '@/shared/ui/list-group';
+import { CheckRow } from '@/shared/ui/check-row';
 import { useState } from 'react';
 import {
   Archive,
@@ -398,6 +403,86 @@ function RowSpecimens() {
   );
 }
 
+function GroupSpecimens() {
+  const [checked, setChecked] = useState<[boolean, boolean]>([true, false]);
+  const selected = checked.filter(Boolean).length;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <StateCaption label="Divided list · Disclosure state and count">
+        <ListGroup aria-label="Sample folders">
+          <li>
+            <ListRow
+              heading
+              disclosure="open"
+              count={2}
+              title="Release work"
+              onClick={() => {}}
+            />
+          </li>
+          <li>
+            <ListRow density="tree" level={1} title="Review notes" />
+          </li>
+          <li>
+            <ListRow
+              heading
+              disclosure="closed"
+              count={1}
+              title="Archived"
+              onClick={() => {}}
+            />
+          </li>
+        </ListGroup>
+      </StateCaption>
+      <StateCaption label="Bordered list · CheckRow states">
+        <CheckRow
+          title="Select all"
+          checked={
+            selected === checked.length
+              ? true
+              : selected
+                ? 'indeterminate'
+                : false
+          }
+          onCheckedChange={value =>
+            setChecked([value === true, value === true])
+          }
+          trailing={selected + ' of ' + checked.length + ' selected'}
+        />
+        <ListGroup variant="bordered" aria-label="Sample sessions">
+          <li>
+            <CheckRow
+              title="Review notes"
+              density="two-line"
+              description="Inactive for 14 days"
+              checked={checked[0]}
+              onCheckedChange={value =>
+                setChecked([value === true, checked[1]])
+              }
+            />
+          </li>
+          <li>
+            <CheckRow
+              title="Update checklist"
+              checked={checked[1]}
+              onCheckedChange={value =>
+                setChecked([checked[0], value === true])
+              }
+            />
+          </li>
+          <li>
+            <CheckRow
+              title="Running session"
+              disabled
+              checked={false}
+              onCheckedChange={() => {}}
+            />
+          </li>
+        </ListGroup>
+      </StateCaption>
+    </div>
+  );
+}
+
 export function NavigationSection() {
   return (
     <CatalogSection
@@ -405,6 +490,12 @@ export function NavigationSection() {
       title="Navigation and lists"
       description="Selected state is always data-selected on the styled element, with the ARIA attribute that fits the role: aria-current for navigation, aria-selected for tabs and options, aria-pressed for toggles."
     >
+      <Specimen
+        title="ListGroup and CheckRow"
+        source="list-group.tsx · check-row.tsx"
+      >
+        <GroupSpecimens />
+      </Specimen>
       <Specimen title="Tabs" source="shared/ui/tabs.tsx">
         <TabSpecimens />
       </Specimen>
@@ -463,6 +554,15 @@ export function NavigationSection() {
             </Disclosure>
             <Disclosure
               mode="native"
+              lazyContent
+              defaultOpen
+              title="Saved version"
+              icon={<Pin />}
+            >
+              Content mounts while open.
+            </Disclosure>
+            <Disclosure
+              mode="native"
               title="Native disclosure with description"
               description="A second muted line previews the collapsed content."
               meta="Pending"
@@ -472,6 +572,43 @@ export function NavigationSection() {
             </Disclosure>
           </div>
         </div>
+      </Specimen>
+      <Specimen
+        title="Inline content and helper text"
+        source="icon-tile.tsx · inline-code.tsx · styles.css"
+      >
+        <div className="flex items-center gap-2">
+          <IconTile>
+            <Pin />
+          </IconTile>
+          <div>
+            <SectionLabel emphasis as="h4">
+              Release notes
+            </SectionLabel>
+            <p className="helper-text">
+              Shared settings are in <InlineCode>profile.yml</InlineCode>.
+            </p>
+          </div>
+        </div>
+      </Specimen>
+      <Specimen title="IssueList" source="shared/ui/issue-list.tsx">
+        <IssueList
+          label="Sample validation issues"
+          issues={[
+            {
+              severity: 'error',
+              field: 'action',
+              message: 'Choose a supported action.',
+              line: 3,
+              choices: ['Hold', 'Notify'],
+            },
+            {
+              severity: 'warning',
+              message: 'This rule does not select a project.',
+            },
+          ]}
+          onSelectLine={() => {}}
+        />
       </Specimen>
     </CatalogSection>
   );

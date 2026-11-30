@@ -29,6 +29,7 @@ import {
   PanelAction,
   PanelBody,
   PanelHeader,
+  PanelStrip,
   Toolbar,
   ToolbarSeparator,
   ToolbarSpacer,
@@ -293,6 +294,33 @@ export function SurfacesSection() {
             </PanelAction>
           </PanelHeader>
         </Panel>
+        <div className="flex flex-wrap items-start gap-3">
+          <Panel surface="raised" aria-label="Sample proposal">
+            <PanelStrip as="header" className="px-0 pt-0">
+              Proposed changes
+            </PanelStrip>
+            <p className="helper-text py-2">Update the validation step.</p>
+            <PanelStrip as="footer" edge="top" className="px-0 pb-0">
+              Ready to review
+            </PanelStrip>
+          </Panel>
+          <Toolbar surface="floating" label="Sample canvas tools">
+            <IconButton label="Fit to view">
+              <Maximize2 />
+            </IconButton>
+            <IconButton label="Wrap lines" pressed>
+              <WrapText />
+            </IconButton>
+          </Toolbar>
+          <Panel surface="floating" className="p-2">
+            <p className="helper-text">Sample overlay</p>
+          </Panel>
+          <Toolbar edge="none" label="Borderless sample tools">
+            <IconButton label="Refresh">
+              <RefreshCw />
+            </IconButton>
+          </Toolbar>
+        </div>
       </Specimen>
       <Specimen title="Composer" source="shared/ui/composer.tsx">
         <Composers />

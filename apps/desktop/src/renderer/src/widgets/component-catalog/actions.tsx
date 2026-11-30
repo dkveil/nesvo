@@ -244,7 +244,8 @@ export function ActionsSection() {
               label="Open assistant"
               size={40}
               shape="round"
-              className="glass-popover border text-foreground"
+              surface="floating"
+              className="text-foreground"
             >
               <Sparkles />
             </IconButton>

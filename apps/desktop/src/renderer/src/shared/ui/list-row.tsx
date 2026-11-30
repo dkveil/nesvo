@@ -205,7 +205,7 @@ export function ListRow({
           'data-[state=open]:bg-sidebar-row-hover',
           'data-selected:bg-sidebar-row-selected data-selected:shadow-(--sidebar-row-selected-shadow)',
         ],
-        'data-disabled:opacity-50',
+        !labelFor && 'data-disabled:opacity-50',
         'data-[drop=inside]:bg-accent data-[drop=inside]:outline-1 data-[drop=inside]:-outline-offset-1 data-[drop=inside]:outline-ring',
         className,
       )}

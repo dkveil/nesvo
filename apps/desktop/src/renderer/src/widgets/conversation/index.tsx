@@ -1674,7 +1674,8 @@ export function Conversation({
             <IconButton
               label="Scroll to end"
               shape="round"
-              className="glass-popover absolute -top-9 left-1/2 z-20 -translate-x-1/2 border"
+              surface="floating"
+              className="absolute -top-9 left-1/2 z-20 -translate-x-1/2"
               onMouseDown={event => event.preventDefault()}
               onClick={scrollToEnd}
             >

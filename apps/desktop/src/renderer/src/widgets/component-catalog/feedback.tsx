@@ -197,6 +197,9 @@ export function FeedbackSection() {
           <StateCaption label="progress · neutral 40%">
             <Progress label="Sample upload" value={40} className="w-56" />
           </StateCaption>
+          <StateCaption label="progress · unavailable">
+            <Progress label="Sample upload" value={null} className="w-56" />
+          </StateCaption>
           <StateCaption label="progress · indeterminate">
             <Progress
               label="Sample check"

@@ -17,45 +17,44 @@ export function IssueList({
   label,
   onSelectLine,
 }: {
-  issues: Issue[];
+  issues: readonly Issue[];
   label: string;
   onSelectLine?: (line: number) => void;
 }) {
   if (!issues.length) return null;
   return (
     <ListGroup aria-label={label}>
-      {issues.map((issue, index) => (
+      {issues.map(({ line, field, choices, severity, message }, index) => (
         <li key={index} className="space-y-1 py-1.5">
-          {(issue.field || issue.line) && (
+          {(field || line) && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              {issue.field && <InlineCode>{issue.field}</InlineCode>}
-              {issue.line &&
+              {field && <InlineCode>{field}</InlineCode>}
+              {line &&
                 (onSelectLine ? (
                   <Button
+                    type="button"
                     size="xs"
                     variant="ghost"
-                    onClick={() => onSelectLine(issue.line!)}
+                    onClick={() => onSelectLine(line)}
                   >
-                    Line {issue.line}
+                    Line {line}
                   </Button>
                 ) : (
-                  <span>Line {issue.line}</span>
+                  <span>Line {line}</span>
                 ))}
             </div>
           )}
-          <StatusMessage
-            tone={issue.severity === 'error' ? 'error' : 'warning'}
-          >
-            {issue.message}
+          <StatusMessage tone={severity === 'error' ? 'error' : 'warning'}>
+            {message}
           </StatusMessage>
-          {!!issue.choices?.length && (
+          {!!choices?.length && (
             <Disclosure
               mode="native"
               title="Allowed values"
               triggerTone="muted"
             >
               <ul className="flex flex-wrap gap-1.5">
-                {issue.choices.map(value => (
+                {choices.map(value => (
                   <li key={value}>
                     <Badge>
                       <InlineCode>{value}</InlineCode>
