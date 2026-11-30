@@ -101,3 +101,7 @@ export function useComputerAutonomy(computers: Computer[]) {
 }
 
 export type ComputerAutonomyController = ReturnType<typeof useComputerAutonomy>;
+
+export function chooseAutonomyFolder() {
+  return window.nesvo.chooseDirectory();
+}

@@ -31,7 +31,7 @@ import { SelectField } from '@/shared/ui/select-field';
 type Target = { id: string; label: string };
 type ScopeKind = AutonomyScope['kind'];
 
-type AutonomyOverrideDialogProps = {
+export type AutonomyOverrideDialogProps = {
   open: boolean;
   editing: AutonomyOverride | null;
   local: boolean;
@@ -39,6 +39,7 @@ type AutonomyOverrideDialogProps = {
   automations: Target[];
   onOpenChange: (open: boolean) => void;
   onSave: (input: ComputerAutonomyInput) => void;
+  chooseDirectory: () => Promise<string | null>;
 };
 
 const kinds: ScopeKind[] = [
@@ -66,6 +67,7 @@ function OverrideForm({
   sessions,
   automations,
   onSave,
+  chooseDirectory,
 }: AutonomyOverrideDialogProps) {
   const [kind, setKind] = useState<ScopeKind>('project');
   const [target, setTarget] = useState('');
@@ -170,7 +172,7 @@ function OverrideForm({
                   <FolderPicker
                     id="autonomy-target"
                     value={target || null}
-                    chooseDirectory={window.nesvo.chooseDirectory}
+                    chooseDirectory={chooseDirectory}
                     onChange={folder => setTarget(folder ?? '')}
                   />
                 ) : (

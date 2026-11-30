@@ -4,6 +4,7 @@ import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-a
 import { SettingsRows } from '@/shared/ui/settings-section';
 import { DiskSpaceSetting } from '@/widgets/settings/disk-space-setting';
 import { RestrictionsSettings } from '@/widgets/settings/restrictions-settings';
+import { chooseAutonomyFolder } from '@/features/computer-autonomy/use-computer-autonomy';
 
 type Props = { computer: Computer | undefined };
 
@@ -13,6 +14,7 @@ export function AutonomyStep({ computer }: Props) {
   return (
     <div className="space-y-4">
       <AutonomySettings
+        chooseDirectory={chooseAutonomyFolder}
         onboarding
         view={autonomy.view(hostId)}
         loading={autonomy.supported(hostId)}

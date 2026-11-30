@@ -7,6 +7,7 @@ import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integr
 import { DefaultsSettings } from '@/widgets/settings';
 import { desktopApi } from '../../model/use-sessions';
 import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
+import { chooseAutonomyFolder } from '@/features/computer-autonomy/use-computer-autonomy';
 
 export function renderDefaultsPage({
   settingsComputerSelect,
@@ -50,6 +51,7 @@ export function renderAutonomyPage({
     <div className="space-y-4">
       {settingsComputerSelect}
       <AutonomySettings
+        chooseDirectory={chooseAutonomyFolder}
         key={settingsHostId}
         view={computerAutonomy.view(settingsHostId)}
         loading={computerAutonomy.supported(settingsHostId)}

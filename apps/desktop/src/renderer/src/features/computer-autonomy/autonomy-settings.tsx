@@ -33,7 +33,7 @@ import type { AutonomyView } from './use-computer-autonomy';
 
 type Target = { id: string; label: string };
 
-type AutonomySettingsProps = {
+export type AutonomySettingsProps = {
   view: AutonomyView | null;
   loading: boolean;
   local: boolean;
@@ -42,6 +42,7 @@ type AutonomySettingsProps = {
   automations: Target[];
   onExecute: (input: ComputerAutonomyInput) => Promise<ComputerAutonomyResult>;
   onHistory: () => void;
+  chooseDirectory: () => Promise<string | null>;
   onboarding?: boolean;
 };
 
@@ -78,6 +79,7 @@ export function AutonomySettings({
   automations,
   onExecute,
   onHistory,
+  chooseDirectory,
   onboarding = false,
 }: AutonomySettingsProps) {
   const [pending, setPending] = useState(false);
@@ -339,6 +341,7 @@ export function AutonomySettings({
         local={local}
         sessions={sessions}
         automations={automations}
+        chooseDirectory={chooseDirectory}
         onOpenChange={open => !open && setDialog(undefined)}
         onSave={input => {
           setDialog(undefined);
