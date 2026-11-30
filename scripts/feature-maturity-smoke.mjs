@@ -47,17 +47,20 @@ const capture = async name => {
     BrowserWindow.getAllWindows()[0].setContentSize(1280, 800),
   );
   await page.waitForFunction(() => innerWidth === 1280 && innerHeight === 800);
-  await delay(350);
-  const image = await application.evaluate(async ({ BrowserWindow }) =>
-    (
-      await BrowserWindow.getAllWindows()[0].webContents.capturePage(
-        undefined,
-        { stayHidden: true, stayAwake: true },
+  const grab = () =>
+    application.evaluate(async ({ BrowserWindow }) =>
+      (
+        await BrowserWindow.getAllWindows()[0].webContents.capturePage(
+          undefined,
+          { stayHidden: true, stayAwake: true },
+        )
       )
-    )
-      .toPNG()
-      .toString('base64'),
-  );
+        .toPNG()
+        .toString('base64'),
+    );
+  await grab();
+  await delay(350);
+  const image = await grab();
   await writeFile(
     join(screenshots, `maturity-${name}.png`),
     Buffer.from(image, 'base64'),
@@ -189,6 +192,10 @@ try {
     0,
   );
   await page.keyboard.press('Escape');
+  await page
+    .getByRole('group', { name: 'Provider limits' })
+    .getByRole('button', { name: 'Account and limits', exact: true })
+    .waitFor();
   await capture('defaults');
 
   await navButton('Settings').first().click();
@@ -200,6 +207,19 @@ try {
       0,
       hidden,
     );
+  await sections.getByRole('button', { name: 'Devices', exact: true }).click();
+  await page.getByRole('region', { name: 'Devices', exact: true }).waitFor();
+  await sections.getByRole('button', { name: 'Data', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(
+        '[aria-label="Settings breadcrumb"] [aria-current="page"]',
+      )?.textContent === 'Data',
+  );
+  const data = page.getByRole('region', { name: 'Data', exact: true });
+  await data.getByRole('region', { name: 'Backups' }).waitFor();
+  assert.equal(await data.getByRole('region', { name: 'Privacy' }).count(), 0);
+  await capture('settings-menu');
   await sections.getByRole('button', { name: 'Features', exact: true }).click();
   await page.getByRole('region', { name: 'Other feature areas' }).waitFor();
   await capture('settings');
