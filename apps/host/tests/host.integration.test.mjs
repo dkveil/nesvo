@@ -906,13 +906,41 @@ test(
         directory: project,
       })
     ).session;
-    const [denied] = await controlTurn(host, coordinator.id, [
-      { tool: 'external_task_answer', arguments: { itemId: item.id } },
+    const attempt = {
+      id: randomUUID(),
+      tool: 'external_task_answer',
+      arguments: { itemId: item.id },
+    };
+    const [denied, replayed, events] = await controlTurn(host, coordinator.id, [
+      attempt,
+      attempt,
+      { tool: 'events_wait', arguments: { cursor: 0, timeoutSeconds: 2 } },
     ]);
     assert.equal(denied.success, false, JSON.stringify(denied));
     assert.match(JSON.stringify(denied), /human-only/);
+    assert.equal(replayed.success, false);
+    assert.equal(
+      events.result.events.filter(event =>
+        event.summary.includes('Decision refused (human-only)'),
+      ).length,
+      1,
+    );
+    const refusals = async () =>
+      (await host.request('get-workflow-run', { runId: run.run.id })).detail
+        .decisionRefusals;
+    const history = await refusals();
+    assert.equal(history.length, 1);
+    assert.deepEqual(history[0].actor, {
+      kind: 'coordinator',
+      id: coordinator.id,
+    });
+    assert.equal(history[0].step, 'external');
+    assert.equal(history[0].action, 'external-task-answer');
+    assert.equal(history[0].reason, 'human-only');
+    assert.ok(Number.isFinite(Date.parse(history[0].at)));
     await host.stop();
     host = boot();
+    assert.deepEqual(await refusals(), history);
     const decide = (option, note, via = 'desktop') =>
       host.request('decide-inbox-item', {
         itemId: item.id,
@@ -921,9 +949,23 @@ test(
         note,
         via,
       });
+    const deviceAttempt = {
+      id: randomUUID(),
+      method: 'decide-inbox-item',
+      input: {
+        itemId: item.id,
+        decision: 'answer',
+        option: 'Accept',
+        via: 'configuration-device',
+      },
+    };
+    for (let retry = 0; retry < 2; retry++)
+      assert.match((await host.send(deviceAttempt)).message, /human-only/);
     assert.equal(
-      (await decide('Accept', 'bad', 'configuration-device')).type,
-      'error',
+      (await refusals()).filter(
+        entry => entry.actor.kind === 'configuration-device',
+      ).length,
+      1,
     );
     assert.equal((await decide('Other', 'invalid')).type, 'error');
     assert.equal((await decide('Accept', 'reject me')).type, 'error');
@@ -23526,9 +23568,14 @@ test(
           const refreshed = (
             await host.request('get-workflow-run', { runId: gateRun.id })
           ).detail;
-          assert.equal(
-            stepNamed(refreshed, 'runtime-choice').decisionRefusals.length,
-            2,
+          assert.deepEqual(
+            refreshed.decisionRefusals
+              .filter(item => item.stepId === gate.id)
+              .map(item => [item.actor.kind, item.action, item.reason]),
+            [
+              ['configuration-device', 'workflow-gate', 'human-only'],
+              ['configuration-device', 'workflow-gate', 'human-only'],
+            ],
           );
           await host.request('decide-workflow-gate', {
             runId: gateRun.id,
@@ -42614,6 +42661,21 @@ test(
       { tool: 'session_status', arguments: { sessionIds: [one.id] } },
     ]);
     const later = finished[0].result.events;
+    const deniedAttempts = (
+      await host.request('get-workflow-run', { runId: one.workflowRunId })
+    ).detail.decisionRefusals;
+    assert.equal(deniedAttempts.length, 2);
+    assert.ok(
+      deniedAttempts.every(
+        entry => entry.step === 'approve' && entry.reason === 'human-only',
+      ),
+    );
+    assert.equal(
+      later.filter(event =>
+        event.summary.includes('Decision refused (human-only)'),
+      ).length,
+      2,
+    );
     assert.ok(
       later.some(
         event =>
@@ -46927,10 +46989,13 @@ test(
     const after = await detail();
     assert.equal(after.run.status, 'awaiting-human');
     assert.deepEqual(
-      after.steps
-        .find(step => step.id === gate.id)
-        .decisionRefusals.map(item => item.reason),
-      ['human-only', 'human-only'],
+      after.decisionRefusals
+        .filter(item => item.stepId === gate.id)
+        .map(item => [item.actor.kind, item.reason]),
+      [
+        ['configuration-device', 'human-only'],
+        ['configuration-device', 'human-only'],
+      ],
     );
     const accepted = await host.request(
       'decide-workflow-gate',

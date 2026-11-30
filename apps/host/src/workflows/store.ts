@@ -1,9 +1,11 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import {
   workflowLimits,
+  workflowDecisionRefusalSchema,
   workflowRunSchema,
   workflowStepRecordSchema,
   type WorkflowRun,
+  type WorkflowDecisionRefusal,
   type WorkflowRunPage,
   type WorkflowRunStatus,
   type WorkflowStepRecord,
@@ -83,7 +85,26 @@ const stepValues = (step: WorkflowStepRecord) => [
 ];
 
 export class WorkflowRunStore {
-  constructor(private readonly database: DatabaseSync) {}
+  constructor(private readonly database: DatabaseSync) {
+    database.exec(`CREATE TABLE IF NOT EXISTS workflow_decision_refusals (
+      run_id TEXT NOT NULL REFERENCES workflow_runs(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      document TEXT NOT NULL CHECK (json_valid(document)),
+      PRIMARY KEY (run_id, id)
+    )`);
+  }
+
+  recordDecisionRefusal(runId: string, refusal: WorkflowDecisionRefusal) {
+    return this.database.prepare(
+      'INSERT INTO workflow_decision_refusals (run_id, id, document) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    ).run(runId, refusal.id, JSON.stringify(refusal)).changes === 1;
+  }
+
+  decisionRefusals(runId: string): WorkflowDecisionRefusal[] {
+    return this.database.prepare(
+      'SELECT document FROM workflow_decision_refusals WHERE run_id = ? ORDER BY rowid DESC LIMIT 128',
+    ).all(runId).reverse().map(row => workflowDecisionRefusalSchema.parse(JSON.parse(String(row.document))));
+  }
 
   transact<T>(work: () => T): T {
     if (this.database.isTransaction) return work();

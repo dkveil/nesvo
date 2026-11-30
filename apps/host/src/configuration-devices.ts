@@ -71,7 +71,7 @@ export type ConfigurationPendingDecisions = {
 
 type RuntimeControl = (
   command: RuntimeCommand,
-  authorize: () => void,
+  authorize: () => string,
   principal: ConfigurationPrincipal,
 ) => Promise<unknown>;
 
@@ -542,7 +542,7 @@ export class ConfigurationDevices {
         'Runtime control is unavailable.',
       );
     if (command.kind === 'workflow-gate') {
-      await this.runtime(command, () => undefined, principal);
+      await this.runtime(command, () => lookup().id, principal);
       throw new ConfigurationRefusal('unauthorized', HUMAN_ONLY);
     }
     const actionId = 'actionId' in command ? command.actionId : undefined;

@@ -37,11 +37,17 @@ export function configurationPendingDecisions(
   sessions: SessionService,
   inbox: InboxRules,
   external: ExternalSessionIngress,
-  refuseHumanDecision: (input: {
+  refuseGateDecision: (input: {
     runId: string;
     stepId: string;
-    decisionId: string;
+    actionId: string;
+    deviceId: string;
   }) => void,
+  checkExternalAnswer: (
+    itemId: string,
+    deviceId: string,
+    actionId: string,
+  ) => void,
 ): ConfigurationPendingDecisions {
   return {
     list() {
@@ -81,9 +87,14 @@ export function configurationPendingDecisions(
         );
       return [...approvals, ...items];
     },
-    async answer(answer) {
+    async answer(answer, device) {
       if (answer.kind === 'workflow-gate') {
-        refuseHumanDecision({ ...answer, decisionId: answer.actionId });
+        refuseGateDecision({
+          runId: answer.runId,
+          stepId: answer.stepId,
+          actionId: answer.actionId,
+          deviceId: device.id,
+        });
         throw new ConfigurationRefusal('unauthorized', HUMAN_ONLY);
       }
       if (answer.kind === 'operation-approval') {
@@ -123,6 +134,7 @@ export function configurationPendingDecisions(
           'conflict',
           'This Inbox item is no longer pending.',
         );
+      checkExternalAnswer(answer.itemId, device.id, answer.actionId);
       const item = await inbox
         .decide({
           itemId: answer.itemId,

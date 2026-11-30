@@ -281,8 +281,8 @@ export class ExternalTasks {
       .get(itemId) as Row | undefined;
     if (!row) throw Error('The adapter question is unavailable.');
     if (!operator) {
-      this.log(row.step_id, 'host', 'Denied human-only response.');
-      throw Error(
+      throw new SessionError(
+        'invalid-request',
         'human-only: Answer this external question from the desktop Inbox.',
       );
     }
