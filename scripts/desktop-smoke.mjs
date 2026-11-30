@@ -2277,10 +2277,111 @@ async function smokeDesktop() {
     name: 'Continue',
     exact: true,
   });
-  for (const name of ['Your setup', 'Your Inbox']) {
-    await guideContinue.click();
-    await guide.getByRole('heading', { name, exact: true }).waitFor();
-  }
+  await guideContinue.click();
+  await guide
+    .getByRole('heading', { name: 'Your setup', exact: true })
+    .waitFor();
+  await guideContinue.click();
+  await guide
+    .getByRole('heading', { name: 'How much Nesvo decides', exact: true })
+    .waitFor();
+  await guide
+    .getByText(
+      'You can change all of this later in Settings, the CLI or MCP.',
+      {
+        exact: true,
+      },
+    )
+    .waitFor();
+  const onboardingLevel = () =>
+    page.evaluate(
+      async () =>
+        (await window.nesvo.computerAutonomy({ action: 'read' }, 'local'))
+          .autonomy.level,
+    );
+  const askLevel = guide.getByRole('radio', { name: 'Ask', exact: true });
+  await askLevel.and(page.locator('[aria-checked="true"]')).waitFor();
+  await guide.getByRole('radio', { name: 'Full', exact: true }).click();
+  await page.getByText('Turn on Full on Local?', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.equal(await onboardingLevel(), 'ask');
+  const restrictionsGroup = guide.getByRole('button', {
+    name: /^Restrictions/,
+  });
+  await restrictionsGroup.getByText('All at their defaults').waitFor();
+  assert.equal(await restrictionsGroup.getAttribute('aria-expanded'), 'false');
+  const diskInput = guide.getByLabel('Minimum free space in GB on Local', {
+    exact: true,
+  });
+  await diskInput.and(page.locator('[value="5"]')).waitFor();
+  const autonomyShots = process.env.NESVO_ONBOARDING_AUTONOMY_SCREENSHOTS;
+  const shootAutonomyStep = async name => {
+    if (!autonomyShots) return;
+    await mkdir(autonomyShots, { recursive: true });
+    const original = await application.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      return { size: window.getContentSize(), visible: window.isVisible() };
+    });
+    for (const [width, height] of [
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      await application.evaluate(
+        ({ BrowserWindow }, [w, h]) => {
+          const window = BrowserWindow.getAllWindows()[0];
+          window.setContentSize(w, h);
+          window.webContents.setBackgroundThrottling(false);
+          if (!window.isVisible()) window.showInactive();
+        },
+        [width, height],
+      );
+      await page.waitForFunction(
+        ([w, h]) => window.innerWidth === w && window.innerHeight === h,
+        [width, height],
+      );
+      await page.mouse.move(0, 0);
+      if (name === 'collapsed' && width === 1280)
+        assert.equal(
+          await page.evaluate(() => {
+            const scroller =
+              document.getElementById('onboarding-step')?.parentElement;
+            return !!scroller && scroller.scrollHeight <= scroller.clientHeight;
+          }),
+          true,
+        );
+      await page.screenshot({
+        path: join(
+          autonomyShots,
+          `onboarding-autonomy-${name}-${width}x${height}.png`,
+        ),
+        animations: 'disabled',
+      });
+    }
+    await application.evaluate(({ BrowserWindow }, { size, visible }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      window.setContentSize(size[0], size[1]);
+      if (!visible) window.hide();
+    }, original);
+  };
+  await shootAutonomyStep('collapsed');
+  await restrictionsGroup.click();
+  await guide
+    .getByRole('switch', { name: 'Phone access allowed', exact: true })
+    .and(page.locator('[aria-checked="true"]:enabled'))
+    .waitFor();
+  await guide
+    .getByRole('switch', { name: 'Verify branch leases', exact: true })
+    .and(page.locator('[aria-checked="false"]:enabled'))
+    .waitFor();
+  await shootAutonomyStep('expanded');
+  assert.deepEqual(
+    await page.evaluate(() => window.nesvo.restrictions()),
+    defaultRestrictions,
+  );
+  await guideContinue.click();
+  await guide
+    .getByRole('heading', { name: 'Your Inbox', exact: true })
+    .waitFor();
   const guidePreset = guide.getByRole('switch', {
     name: 'Before push: review the diff locally',
     exact: true,
