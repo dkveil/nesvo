@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import type { RunningApp, WorktreeRecipeRun } from '@nesvo/contracts';
 import { ExternalLink } from 'lucide-react';
 import { recipeRunStatusLabels } from '@/entities/worktree-recipe';
@@ -55,7 +56,9 @@ export function WorktreeRecipeResources({
   const resources = run.released ? null : run.resources;
   return (
     <section aria-label="Worktree recipe" className="space-y-4">
-      <h2 className="text-xs font-medium">Worktree recipe</h2>
+      <SectionLabel as="h2" emphasis>
+        Worktree recipe
+      </SectionLabel>
       <KeyValueList
         density="comfortable"
         entries={[

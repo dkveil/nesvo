@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import type { WorktreeRecipeRun } from '@nesvo/contracts';
@@ -37,9 +38,9 @@ function ApprovalCard({
       className="space-y-3 rounded-surface border bg-card p-4"
     >
       <p className="text-2xs text-muted-foreground">Worktree recipe</p>
-      <h2 className="text-sm font-medium [overflow-wrap:anywhere]">
+      <SectionLabel as="h2" emphasis>
         Prepare this worktree with {run.recipe.name}?
-      </h2>
+      </SectionLabel>
       <p className="text-xs leading-5 text-muted-foreground">
         Commands run on this computer with the host account’s permissions.
         Approval covers this exact version for this repository checkout; any

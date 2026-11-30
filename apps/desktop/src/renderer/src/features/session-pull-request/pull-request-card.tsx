@@ -1,3 +1,4 @@
+import { IconTile } from '@/shared/ui/icon-tile';
 import type { ReactNode } from 'react';
 import type { PullRequestReference } from '@nesvo/contracts';
 import { GitPullRequest } from 'lucide-react';
@@ -88,9 +89,9 @@ export function PullRequestCard({
       data-pull-request-card={`${reference.repository}#${reference.number}`}
       className={cardClasses}
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent">
+      <IconTile>
         <PullRequestStateIcon state={state} />
-      </span>
+      </IconTile>
       <div className="min-w-0 flex-1 space-y-0.5">
         <p className="flex min-w-0 items-center gap-1.5 text-xs">
           <span className="shrink-0 text-muted-foreground tabular-nums">

@@ -281,7 +281,9 @@ function ImportReview({
         </section>
       )}
       <section aria-label="Shared steps" className="space-y-2">
-        <SectionLabel count={bundle.steps.length}>Steps</SectionLabel>
+        <SectionLabel inset count={bundle.steps.length}>
+          Steps
+        </SectionLabel>
         {bundle.steps.map(step => (
           <div key={step.fileName} className="space-y-1">
             <div className="flex items-center gap-2 text-xs">
@@ -304,7 +306,7 @@ function ImportReview({
       </section>
       <section aria-label="Shared workflow file" className="space-y-1">
         <div className="flex items-center gap-2">
-          <SectionLabel>Workflow</SectionLabel>
+          <SectionLabel inset>Workflow</SectionLabel>
           {stateBadge(workflowFile)}
         </div>
         <CodeBlock

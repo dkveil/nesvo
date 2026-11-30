@@ -6,6 +6,7 @@ type SectionLabelProps = ComponentProps<'div'> & {
   action?: ReactNode;
   count?: number;
   emphasis?: boolean;
+  inset?: boolean;
 };
 
 export function SectionLabel({
@@ -13,6 +14,8 @@ export function SectionLabel({
   action,
   count,
   emphasis = false,
+  inset = false,
+  id,
   className,
   children,
   ...props
@@ -21,14 +24,16 @@ export function SectionLabel({
     <div
       data-slot="section-label"
       className={cn(
-        'flex h-6 min-w-0 items-center justify-between gap-2 px-2',
+        'flex min-h-6 min-w-0 items-center justify-between gap-2',
+        inset && 'px-2',
         className,
       )}
       {...props}
     >
       <Heading
+        id={id}
         className={cn(
-          'flex min-w-0 items-center gap-1.5 truncate font-medium',
+          'flex min-w-0 items-center gap-1.5 font-medium [overflow-wrap:anywhere]',
           emphasis
             ? 'text-ui text-foreground'
             : 'text-2xs text-muted-foreground',

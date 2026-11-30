@@ -49,7 +49,9 @@ export function GateRuleRunDetails({ run, hostId, enabled, onSession }: Props) {
       aria-label="Rules proposed from this run"
       className="space-y-1 px-2 pb-2"
     >
-      <SectionLabel as="h3">Rules proposed from this run</SectionLabel>
+      <SectionLabel inset as="h3">
+        Rules proposed from this run
+      </SectionLabel>
       {status && <StatusMessage>{status}</StatusMessage>}
       {(failure || error) && (
         <StatusMessage tone="error">{failure || error}</StatusMessage>

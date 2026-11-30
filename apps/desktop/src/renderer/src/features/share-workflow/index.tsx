@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw } from 'lucide-react';
@@ -66,8 +67,8 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
           ? 'One line looks like a secret.'
           : `${findingCount} lines look like secrets.`}{' '}
         Remove each value from its file, for example by naming the variable in{' '}
-        <code className="font-mono">needs</code>, then scan again. Nothing is
-        uploaded until the files are clean.
+        <InlineCode>needs</InlineCode>, then scan again. Nothing is uploaded
+        until the files are clean.
       </StatusMessage>
       <ListGroup variant="bordered" className="p-1">
         {findings.map((finding, index) => (
@@ -100,7 +101,7 @@ function UploadPreview({ prepared }: { prepared: WorkflowSharePrepared }) {
   const { draft } = prepared;
   return (
     <section aria-label="Files to upload" className="space-y-2">
-      <SectionLabel count={draft.steps.length + 1}>
+      <SectionLabel inset count={draft.steps.length + 1}>
         Uploaded to {siteName(prepared.origin)} · {kilobytes(prepared.bytes)}
       </SectionLabel>
       <CodeBlock

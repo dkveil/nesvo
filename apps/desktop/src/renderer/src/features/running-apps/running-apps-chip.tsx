@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import { ExternalLink, RadioTower } from 'lucide-react';
 import type { RunningApp } from '@nesvo/contracts';
 import { Chip } from '@/shared/ui/chip';
@@ -94,7 +95,9 @@ export function RunningAppsSection(props: Props) {
   if (!props.apps.length) return null;
   return (
     <section aria-label="Servers" className="space-y-2">
-      <h2 className="text-xs font-medium">Servers</h2>
+      <SectionLabel as="h2" emphasis>
+        Servers
+      </SectionLabel>
       <PortLists {...props} />
     </section>
   );

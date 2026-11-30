@@ -503,9 +503,7 @@ function ImportRows({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1">
           {showSourceLabel && (
-            <SectionLabel as="h2" className="px-0">
-              {managerLabels[source]}
-            </SectionLabel>
+            <SectionLabel as="h2">{managerLabels[source]}</SectionLabel>
           )}
           {hasItems && !onboarding && (
             <p className="text-ui text-muted-foreground">

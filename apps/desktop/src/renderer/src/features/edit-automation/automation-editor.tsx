@@ -54,9 +54,7 @@ function EditorGroup({
 }) {
   return (
     <section aria-label={title} className="space-y-1.5">
-      <SectionLabel as="h3" className="px-0">
-        {title}
-      </SectionLabel>
+      <SectionLabel as="h3">{title}</SectionLabel>
       <div className="space-y-2.5">{children}</div>
     </section>
   );

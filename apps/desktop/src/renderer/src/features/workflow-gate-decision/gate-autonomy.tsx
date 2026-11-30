@@ -107,7 +107,7 @@ export function GateAutonomy({
       className="space-y-2.5 border-b border-border pb-3"
       aria-label="Gate autonomy"
     >
-      <SectionLabel>Gate autonomy</SectionLabel>
+      <SectionLabel inset>Gate autonomy</SectionLabel>
       <p className="text-ui font-medium">
         {gate} · Level {settings.level} · {levels[settings.level]}
       </p>

@@ -133,7 +133,7 @@ export function GateTrust({
       className="space-y-2.5 border-b border-border pb-3"
       aria-label="Gate trust"
     >
-      <SectionLabel>Gate trust</SectionLabel>
+      <SectionLabel inset>Gate trust</SectionLabel>
       <Field id={id} label="Why is this gate human?">
         <Textarea
           id={id}
@@ -190,7 +190,7 @@ export function GateTrust({
       {showCases &&
         [true, false].map(safe => (
           <div className="space-y-1.5" key={String(safe)}>
-            <SectionLabel>
+            <SectionLabel inset>
               {safe ? 'Would have been safe to automate' : 'Still needed me'}
               {' ('}
               {cases.filter(item => item.safe === safe).length}
@@ -284,7 +284,7 @@ export function GateTrust({
       )}
       {proposal && (
         <div className="space-y-2 border-t border-border pt-2">
-          <SectionLabel>Trust conditions</SectionLabel>
+          <SectionLabel inset>Trust conditions</SectionLabel>
           <ul className="space-y-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {proposal.findings.map(finding => (
               <li key={finding}>{finding}</li>

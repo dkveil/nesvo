@@ -113,7 +113,9 @@ export function AutonomyInbox({
       data-autonomy-history
       className="mb-2"
     >
-      <SectionLabel count={rows.length}>Resolved automatically</SectionLabel>
+      <SectionLabel inset count={rows.length}>
+        Resolved automatically
+      </SectionLabel>
       {groups.map(group => {
         const session = sessions.find(
           item => item.id === group.sessionId && item.hostId === group.hostId,
