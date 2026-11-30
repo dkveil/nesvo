@@ -14,7 +14,6 @@ import {
   DialogTrigger,
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
-import { PanelResizer } from '@/shared/ui/panel-resizer';
 import { SelectField } from '@/shared/ui/select-field';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -30,35 +29,6 @@ const SAMPLE_OPTIONS = [
   { value: 'main', label: 'main' },
   { value: 'review', label: 'review' },
 ];
-
-const PANEL_SAMPLE_MIN_PX = 160;
-const PANEL_SAMPLE_MAX_PX = 320;
-
-function PanelResizerSpecimen() {
-  const [width, setWidth] = useState(240);
-  return (
-    <div
-      className="relative h-20 rounded-surface border bg-background"
-      style={{ width }}
-    >
-      <PanelResizer
-        label="Resize sample drawer"
-        width={width}
-        min={PANEL_SAMPLE_MIN_PX}
-        max={PANEL_SAMPLE_MAX_PX}
-        onResize={next =>
-          setWidth(
-            Math.min(PANEL_SAMPLE_MAX_PX, Math.max(PANEL_SAMPLE_MIN_PX, next)),
-          )
-        }
-        onReset={() => setWidth(240)}
-        onDraggingChange={() => undefined}
-        className="block"
-      />
-      <p className="p-3 text-2xs text-muted-foreground">{width}px</p>
-    </div>
-  );
-}
 
 function SidePanelKinds() {
   const [shown, setShown] = useState(false);
@@ -495,9 +465,6 @@ export function ValuesSection() {
               </DialogDescription>
             </DialogContent>
           </Dialog>
-        </SpecimenRow>
-        <SpecimenRow label="PanelResizer">
-          <PanelResizerSpecimen />
         </SpecimenRow>
       </Specimen>
       <SidePanelKinds />

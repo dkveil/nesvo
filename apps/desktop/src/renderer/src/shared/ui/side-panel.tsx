@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   type ComponentProps,
+  type KeyboardEvent,
   type Ref,
 } from 'react';
 import { X } from 'lucide-react';
@@ -11,9 +12,52 @@ import {
   PANEL_MIN_WIDTH_PX,
   usePanelWidth,
   type PanelKind,
+  type PanelResizerProps as ResizerState,
 } from '../lib/use-panel-width';
 import { Panel, PanelAction, PanelHeader, Toolbar } from './panel';
-import { PanelResizer } from './panel-resizer';
+import { ResizeHandle } from './resize-handle';
+
+const KEYBOARD_STEP_PX = 16;
+
+type PanelResizerProps = ResizerState & { label: string; className?: string };
+
+function PanelResizer({
+  label,
+  className,
+  width,
+  min,
+  max,
+  onResize,
+  onReset,
+  onDraggingChange,
+}: PanelResizerProps) {
+  const startWidth = useRef(width);
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next = event.key === 'Home' ? min : event.key === 'End' ? max : null;
+    if (next === null) return;
+    event.preventDefault();
+    onResize(next);
+  };
+  return (
+    <ResizeHandle
+      label={label}
+      hint="Drag to resize, double-click to reset"
+      aria-valuenow={width}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      onResizeStart={() => {
+        startWidth.current = width;
+        onDraggingChange(true);
+      }}
+      onResize={offset => onResize(startWidth.current - offset.x)}
+      onResizeEnd={() => onDraggingChange(false)}
+      onStep={direction => onResize(width - direction.x * KEYBOARD_STEP_PX)}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onReset}
+      className={cn('hidden min-[1200px]:block', className)}
+    />
+  );
+}
 
 const compactWidth = () => PANEL_MIN_WIDTH_PX;
 const diffWidth = (viewport: number) => Math.min(850, viewport * 0.46);
