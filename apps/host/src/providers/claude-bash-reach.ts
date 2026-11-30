@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { basename, posix } from 'node:path';
 import { unverifiableGit } from './claude-bash-rule';
 
 type ShellWord = {
@@ -136,7 +136,6 @@ const routinePrograms = new Set([
   'uniq',
   'cut',
   'tr',
-  'sed',
   'awk',
   'gawk',
   'diff',
@@ -177,11 +176,6 @@ const routinePrograms = new Set([
   'ps',
   'curl',
   'wget',
-  'tar',
-  'zip',
-  'unzip',
-  'gzip',
-  'gunzip',
   'column',
   'paste',
   'nl',
@@ -191,7 +185,39 @@ const routinePrograms = new Set([
 const interpreters =
   /^(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*$/;
 const standardInputPath = /^\/(?:dev\/(?:stdin|fd\/)|proc\/)/;
-const informationFlag = /^(?:-v|-V|--version|-h|--help)$/;
+const informationFlag = /^(?:--version|--help)$/;
+const gitReads = new Set([
+  'status',
+  'log',
+  'diff',
+  'show',
+  'rev-parse',
+  'ls-files',
+  'ls-tree',
+  'blame',
+  'grep',
+  'describe',
+  'shortlog',
+  'rev-list',
+  'cat-file',
+  'show-ref',
+  'for-each-ref',
+  'merge-base',
+  'name-rev',
+]);
+const githubGroups = new Set([
+  'pr',
+  'issue',
+  'repo',
+  'run',
+  'workflow',
+  'release',
+  'label',
+]);
+const githubReads = new Set(['list', 'view', 'status', 'diff', 'checks']);
+const githubWrites =
+  /^(?:-X|--method|-f|-F|--field|--raw-field|--input)(?:=|$)|^-[XfF]./;
+const findActions = /^-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
 const awkFamily = new Set(['awk', 'gawk', 'mawk', 'nawk']);
 const inlineCode =
   /^(?:-[A-Za-z]*[ecrp]|--(?:eval|print|exec|command)(?:=|$)|-command$|-encodedcommand$|eval$)/i;
@@ -523,7 +549,10 @@ const readsUnnamedProgram = (
 ) =>
   piped ||
   redirects.some(redirect => redirect.operator.startsWith('<')) ||
-  args.some(arg => arg.text === '-' || standardInputPath.test(arg.text)) ||
+  args.some(
+    arg =>
+      arg.text === '-' || standardInputPath.test(posix.normalize(arg.text)),
+  ) ||
   (args.every(arg => arg.text.startsWith('-')) &&
     !args.some(arg => informationFlag.test(arg.text)));
 
@@ -549,7 +578,9 @@ function reaches(
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic) return true;
     const name = commandName(head.text);
-    const previous = scan.commands[index - 1]?.separator;
+    const piped = scan.commands
+      .slice(0, index)
+      .some(entry => entry.separator === '|' || entry.separator === '|&');
     const argumentText = args.map(arg => arg.text).join(' ');
     const dynamicArgument = args.some(arg => arg.dynamic);
     if (target.program === null || name === target.program) {
@@ -564,11 +595,7 @@ function reaches(
     }
     if (
       interpreters.test(name) &&
-      readsUnnamedProgram(
-        args,
-        command.redirects,
-        previous === '|' || previous === '|&',
-      )
+      readsUnnamedProgram(args, command.redirects, piped)
     )
       return true;
     if (shells.has(name)) {
@@ -644,6 +671,19 @@ function settable(word: ShellWord, environment: NodeJS.ProcessEnv) {
   );
 }
 
+function routineArguments(name: string, args: readonly ShellWord[]) {
+  const [first, second] = args.map(arg => arg.text);
+  if (name === 'git') return !!first && gitReads.has(first);
+  if (name === 'find') return !args.some(arg => findActions.test(arg.text));
+  if (name !== 'gh') return true;
+  if (first === 'api')
+    return !args.some(arg => githubWrites.test(arg.text) || arg.dynamic);
+  if (first === 'status' || first === 'search') return true;
+  return (
+    !!first && !!second && githubGroups.has(first) && githubReads.has(second)
+  );
+}
+
 export function routineBashCommand(
   command: string,
   environment: NodeJS.ProcessEnv = process.env,
@@ -670,7 +710,12 @@ export function routineBashCommand(
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic || head.tilde || /[\\/]/.test(head.text)) return null;
     const name = commandName(head.text);
-    if (!routinePrograms.has(name) || args.some(arg => arg.tilde)) return null;
+    if (
+      !routinePrograms.has(name) ||
+      !routineArguments(name, args) ||
+      args.some(arg => arg.tilde)
+    )
+      return null;
     if (args.some(arg => arg.dynamic) && argumentSensitive.has(name))
       return null;
     const kept = entry.redirects.filter(
