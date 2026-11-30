@@ -64,29 +64,15 @@ export function FeaturesSettings() {
             }
           />
         </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title="Feature areas">
-        {featureAreas.map(area => {
-          const experimental = area.status === 'experimental';
-          const switchId = `settings-feature-${area.id}`;
-          return (
-            <SettingsRow
-              key={area.id}
-              title={
-                <span className="flex min-w-0 items-center gap-2">
-                  {experimental ? (
-                    <label htmlFor={switchId}>{area.label}</label>
-                  ) : (
-                    area.label
-                  )}
-                  <Badge appearance="outline" data-feature-status={area.status}>
-                    {statusLabels[area.status]}
-                  </Badge>
-                </span>
-              }
-              description={areaDescription(area)}
-            >
-              {experimental && (
+        {featureAreas
+          .filter(area => area.status === 'experimental')
+          .map(area => {
+            const switchId = `settings-feature-${area.id}`;
+            return (
+              <SettingsRow
+                key={area.id}
+                title={<label htmlFor={switchId}>{area.label}</label>}
+              >
                 <Switch
                   id={switchId}
                   aria-label={`Show ${area.label}`}
@@ -94,10 +80,27 @@ export function FeaturesSettings() {
                   disabled={showAll}
                   onCheckedChange={checked => toggleArea(area.id, checked)}
                 />
-              )}
+              </SettingsRow>
+            );
+          })}
+      </SettingsSection>
+      <SettingsSection
+        title="Other feature areas"
+        description="Always shown, except development areas outside development builds and retired areas."
+      >
+        {featureAreas
+          .filter(area => area.status !== 'experimental')
+          .map(area => (
+            <SettingsRow
+              key={area.id}
+              title={area.label}
+              description={areaDescription(area)}
+            >
+              <Badge appearance="outline" data-feature-status={area.status}>
+                {statusLabels[area.status]}
+              </Badge>
             </SettingsRow>
-          );
-        })}
+          ))}
       </SettingsSection>
     </div>
   );

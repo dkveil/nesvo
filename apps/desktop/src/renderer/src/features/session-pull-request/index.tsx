@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { PullRequestReference } from '@nesvo/contracts';
 import { GitPullRequest, Search } from 'lucide-react';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import {
   checksLabels,
   parseReferenceInput,
@@ -53,6 +54,7 @@ export function SessionPullRequest({
   onLinked,
   onFinishAfterMerge,
 }: SessionPullRequestProps) {
+  const isVisible = useFeatureVisibility();
   const linked = session.pullRequest;
   const { data } = usePullRequestDetails({
     hostId: session.hostId,
@@ -117,7 +119,7 @@ export function SessionPullRequest({
         )}
       </>
     );
-  if (unavailableReason) return null;
+  if (unavailableReason || !isVisible('pull-requests')) return null;
   const link = async (reference: PullRequestReference) => {
     if (linking) return;
     setLinking(true);

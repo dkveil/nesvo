@@ -2,6 +2,7 @@ import { Plug, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { modeLabel, type Provider } from '@/entities/session';
 import { Chip } from '@/shared/ui/chip';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
@@ -47,6 +48,7 @@ export function McpChip({
   onReadOnlySettings,
   readEnabledPlanHooks,
 }: Props) {
+  const isVisible = useFeatureVisibility();
   const [enabledPlanHooks, setEnabledPlanHooks] = useState(0);
   const hint = unsupported
     ? 'Update the host to view MCP configuration'
@@ -81,6 +83,7 @@ export function McpChip({
         setEnabledPlanHooks(0),
       );
   };
+  if (!isVisible('mcp-integrations')) return null;
   return (
     <Popover
       onOpenChange={open => {
