@@ -18,10 +18,8 @@ import {
 } from 'react';
 import {
   type ConversationIdentity,
-  type DesktopReview as Review,
   type DesktopSession as Session,
   type ForkSessionInput,
-  type PullRequestReference,
   isGroupableSession,
   terminalResume,
   type PromptSkill,
@@ -55,7 +53,6 @@ import {
 import {
   directoryLabel,
   errorDetail,
-  providerModes,
   providerStatusLabel,
   sessionMarkdown,
   sessionMarkdownFileName,
@@ -64,13 +61,6 @@ import {
   type Provider,
 } from '@/entities/session';
 import { showsRunStatus } from '@/entities/workflow';
-import {
-  AutomationEditor,
-  automationValues,
-  duplicateValues,
-  newAutomationValues,
-  type AutomationValues,
-} from '@/features/edit-automation';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { HistorySearchDialog } from '@/features/search-history';
@@ -111,16 +101,10 @@ import {
 import { StatusMessage } from '@/shared/ui/status-message';
 import { CoordinatorWait } from '@/widgets/delegations/coordinator-wait';
 import { WorkflowStatus } from '@/widgets/workflow-status';
-import { ReviewInbox } from '@/widgets/review-inbox';
-import { useInboxGateRules } from '@/widgets/review-inbox/use-inbox-gate-rules';
-import { useInboxItems, type HostedInboxItem } from '@/features/inbox-rules';
-import { useStageDecisions } from '@/widgets/session-stages';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
-import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { SessionReviews } from '@/widgets/session-reviews';
 import { NavigationRail } from '@/widgets/navigation-rail';
-import { CostsView } from '@/widgets/costs';
 import { SessionSidebar } from '@/widgets/session-sidebar';
 import {
   RowActionsMenu,
@@ -129,13 +113,9 @@ import {
 import { useHousekeeping } from './use-housekeeping';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
-import { LessonInbox } from '@/widgets/lesson-inbox';
 import { Hint } from '@/shared/ui/tooltip';
-import { AutomationDetail, AutomationList } from '@/widgets/automations';
-import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { cn } from '@/shared/lib/cn';
 import { desktopApi, useSessions } from './use-sessions';
-import { supportsScheduledJobs, useScheduledJobs } from './use-scheduled-jobs';
 import { PanelStrip } from '@/shared/ui/panel';
 import { CompactInstructionsDialog } from '@/features/conversation-context/compact-instructions-dialog';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
@@ -267,6 +247,17 @@ import {
 } from './pull-requests/use-pull-requests';
 import { PullRequestsPane } from './pull-requests/pull-requests-pane';
 import { PullRequestSidePanel } from './pull-requests/pull-request-side-panel';
+import { useAutomationsState } from './operations/automations/use-automations-page';
+import { createAutomationsPage } from './operations/automations/automations-page';
+import {
+  useInboxState,
+  createInboxActions,
+} from './operations/inbox/use-inbox-page';
+import { AutomationsPane } from './operations/automations/automations-pane';
+import { AutomationDetailPane } from './operations/automations/automation-detail-pane';
+import { AutomationEditorDialog } from './operations/automations/automation-editor-dialog';
+import { InboxPane } from './operations/inbox/inbox-pane';
+import { CostsPane } from './operations/costs/costs-pane';
 
 export function Workspace({
   onOpenOnboarding,
@@ -317,17 +308,6 @@ export function Workspace({
     setCreating,
     navigationVersion,
   } = useNavigationState({ initialSessionProvider });
-  const [inboxLink, setInboxLink] = useState<{
-    hostId: string;
-    id: string;
-  } | null>(null);
-  const [automationPending, setAutomationPending] = useState<
-    Record<string, boolean>
-  >({});
-  const [automationErrors, setAutomationErrors] = useState<
-    Record<string, string>
-  >({});
-  const runRequests = useRef<Record<string, { id: string; at: string }>>({});
   const [palette, setPalette] = useState<{
     mode: PaletteMode;
     returnFocus: HTMLElement | null;
@@ -519,64 +499,22 @@ export function Workspace({
     changeDraft,
     changeSkill,
   } = useComposerDrafts({ threadSetup, setDrafts, setSelectedSkills });
-  const automations = useScheduledJobs(store.computers);
+  const {
+    automationPending,
+    setAutomationPending,
+    automationErrors,
+    setAutomationErrors,
+    runRequests,
+    automations,
+    jobOf,
+    isAutomationSession,
+    automationErrorKey,
+    automationLabel,
+  } = useAutomationsState({ store });
   const computerAutonomy = useComputerAutonomy(store.computers);
-  const inboxRules = useInboxItems(store.computers);
-  const inboxGateRules = useInboxGateRules(store.computers);
+  const { inboxLink, setInboxLink, inboxRules, inboxGateRules, parentStages } =
+    useInboxState({ store });
   const { routeOf } = getInboxRoute({ store, inboxRules });
-  const parentStages = useStageDecisions({
-    api: desktopApi,
-    merge: sessions => store.merge(sessions),
-    isEnabled: session =>
-      !store.loading && !store.error && store.hostReady(session.hostId),
-    modesFor: session =>
-      providerModes(
-        session.provider,
-        store.providerStates(session.hostId)[session.provider].status,
-      ),
-    via: 'parent',
-  });
-  const openRuleChanges = (item: HostedInboxItem) => {
-    if (!item.sessionId) return;
-    const key = hostKey(item.sessionId, item.hostId);
-    guardEditor(() => {
-      selectNow(key);
-      setPanel('changes');
-    });
-  };
-  const openRulePullRequest = (
-    item: HostedInboxItem,
-    reference: PullRequestReference,
-  ) => openPullRequestSurface({ hostId: item.hostId, reference });
-  const jobOf = (
-    session: Pick<Session, 'scheduledJobId' | 'hostId' | 'workflowRunId'>,
-  ) =>
-    session.scheduledJobId
-      ? automations.jobs.find(
-          job =>
-            job.id === session.scheduledJobId && job.hostId === session.hostId,
-        )
-      : session.workflowRunId
-        ? automations.jobs.find(
-            job =>
-              job.hostId === session.hostId &&
-              automations
-                .runs(job)
-                .runs.some(run => run.workflowRunId === session.workflowRunId),
-          )
-        : undefined;
-  const isAutomationSession = (session: Session) =>
-    !!session.scheduledJobId || !!jobOf(session);
-  const automationErrorKey = (session: Session) => {
-    const job = jobOf(session);
-    return job
-      ? entityKey(job)
-      : hostKey(session.scheduledJobId ?? '', session.hostId);
-  };
-  const automationLabel = (session: Session) => {
-    const name = jobOf(session)?.name;
-    return name ? `Automation ${name}` : 'An automation';
-  };
   const {
     selected,
     selectedKey,
@@ -880,26 +818,6 @@ export function Workspace({
     selectedRun,
     setWorkflowErrors,
   });
-  const openInboxDiff = (review: Review) =>
-    guardEditor(() => {
-      selectNow(hostKey(review.sessionId, review.hostId));
-      openDiff(review.id);
-    });
-  const replyToQuestion = async (
-    session: Session,
-    runId: string,
-    text: string,
-    messageId: string,
-  ) => {
-    store.merge([
-      await desktopApi(session.hostId).sendMessage({
-        sessionId: session.id,
-        messageId,
-        text,
-        replyToRunId: runId,
-      }),
-    ]);
-  };
   const { openPullRequest, reviewPullRequest, openPullRequestSurface } =
     createPullRequestNavigation({
       diffTrigger,
@@ -975,6 +893,19 @@ export function Workspace({
     workflowRequests,
     setWorkflowPending,
     setWorkflowErrors,
+  });
+  const {
+    openRuleChanges,
+    openRulePullRequest,
+    openInboxDiff,
+    replyToQuestion,
+  } = createInboxActions({
+    guardEditor,
+    selectNow,
+    setPanel,
+    openPullRequestSurface,
+    openDiff,
+    store,
   });
   const {
     deliver,
@@ -1063,237 +994,44 @@ export function Workspace({
     select,
     setErrors,
   });
-  const runningSessions = store.sessions.filter(
-    session => session.status === 'running' || session.status === 'stopping',
-  );
-  const runningAutomations = runningSessions.filter(isAutomationSession);
-  const stopAutomation = async (session: Session, reportKey = '') => {
-    const error =
-      !session.scheduledJobId && session.workflowRunId
-        ? await stopWorkflowRun(session.hostId, session.workflowRunId)
-        : await stop(session);
-    if (!error || !isAutomationSession(session)) return;
-    setAutomationErrors(previous => ({
-      ...previous,
-      [automationErrorKey(session)]: error,
-    }));
-    if (reportKey) setErrors(previous => ({ ...previous, [reportKey]: error }));
-  };
-  const stopAutomationRun = async (job: ScheduledJob, run: ScheduledJobRun) => {
-    if (run.workflowRunId) {
-      const error = await stopWorkflowRun(run.hostId, run.workflowRunId);
-      if (error)
-        setAutomationErrors(previous => ({
-          ...previous,
-          [entityKey(job)]: error,
-        }));
-      return;
-    }
-    const session = store.sessions.find(
-      item => item.id === run.sessionId && item.hostId === run.hostId,
-    );
-    if (session) await stopAutomation(session);
-  };
-  const automationBusy = (session: Session, reportKey = '') => (
-    <>
-      {automationLabel(session)} is running ·{' '}
-      <Button
-        type="button"
-        variant="link"
-        size="inline"
-        disabled={
-          session.status !== 'running' || !store.hostReady(session.hostId)
-        }
-        onClick={() => void stopAutomation(session, reportKey)}
-      >
-        {session.status === 'stopping' ? 'Stopping…' : 'Stop'}
-      </Button>
-    </>
-  );
-  const automationComputers = store.computers.filter(supportsScheduledJobs);
-  const automationJob =
-    automation && automation !== 'list'
-      ? automations.jobs.find(job => entityKey(job) === automation)
-      : undefined;
-  const automationView = automation
-    ? automationJob
-      ? 'detail'
-      : 'list'
-    : null;
-  const setAutomationState = (key: string, pending: boolean, error = '') => {
-    setAutomationPending(previous => ({ ...previous, [key]: pending }));
-    setAutomationErrors(previous => ({ ...previous, [key]: error }));
-  };
-  const runBlockedReason = (job: ScheduledJob) => {
-    const offline = hostOffline(job.hostId);
-    if (offline) return offline;
-    if (job.redCi)
-      return 'Starts when a tracked pull request has failing checks.';
-    const running = runningSessions.find(
-      session =>
-        session.hostId === job.hostId && session.scheduledJobId === job.id,
-    );
-    return running ? `${automationLabel(running)} is running.` : '';
-  };
-  const runAutomationNow = async (job: ScheduledJob) => {
-    const key = entityKey(job);
-    if (automationPending[key] || runBlockedReason(job)) return;
-    const prior = runRequests.current[key];
-    const settled =
-      !prior ||
-      automations
-        .runs(job)
-        .runs.some(
-          run => run.trigger === 'manual' && (run.startedAt ?? '') >= prior.at,
-        );
-    const request = settled
-      ? { id: crypto.randomUUID(), at: new Date().toISOString() }
-      : prior;
-    runRequests.current[key] = request;
-    setAutomationState(key, true);
-    try {
-      automations.mergeRuns([
-        await window.nesvo.scheduledJobs.runNow(job.hostId, job.id, request.id),
-      ]);
-      delete runRequests.current[key];
-      setAutomationState(key, false);
-    } catch (failure) {
-      const detail = errorDetail(failure);
-      if (/busy|not found|already in use/i.test(detail))
-        delete runRequests.current[key];
-      setAutomationState(key, false, `Could not start the run. ${detail}`);
-    }
-  };
-  const decideAutomationStart = async (
-    job: ScheduledJob,
-    decision: 'start' | 'skip',
-  ) => {
-    const key = entityKey(job);
-    if (!job.pendingStart || automationPending[key] || hostOffline(job.hostId))
-      return;
-    setAutomationState(key, true);
-    try {
-      automations.mergeJobs([
-        await window.nesvo.scheduledJobs.decideStart(job.hostId, {
-          id: job.id,
-          pendingId: job.pendingStart.id,
-          decision,
-        }),
-      ]);
-      setAutomationState(key, false);
-    } catch (failure) {
-      setAutomationState(
-        key,
-        false,
-        `Could not ${decision} the automation. ${errorDetail(failure)}`,
-      );
-      void automations.reload(job.hostId);
-    }
-  };
-  const resolveAutomation = async (
-    job: ScheduledJob,
-    action: 'approve' | 'acknowledge-notice',
-  ) => {
-    const key = entityKey(job);
-    if (automationPending[key] || hostOffline(job.hostId)) return;
-    const input =
-      action === 'approve'
-        ? job.approval && {
-            action,
-            id: job.id,
-            expectedRevision: job.revision,
-            hash: job.approval.hash,
-          }
-        : job.notice && { action, id: job.id, noticeId: job.notice.id };
-    if (!input) return;
-    setAutomationState(key, true);
-    try {
-      automations.mergeJobs([
-        await window.nesvo.scheduledJobs.resolve(job.hostId, input),
-      ]);
-      setAutomationState(key, false);
-    } catch (failure) {
-      setAutomationState(
-        key,
-        false,
-        `Could not update the automation. ${errorDetail(failure)}`,
-      );
-      void automations.reload(job.hostId);
-    }
-  };
-  const setAutomationActive = async (job: ScheduledJob, active: boolean) => {
-    const key = entityKey(job);
-    if (automationPending[key]) return;
-    setAutomationState(key, true);
-    try {
-      automations.mergeJobs([
-        await window.nesvo.scheduledJobs.setActive(
-          job.hostId,
-          job.id,
-          active,
-          job.revision,
-        ),
-      ]);
-      setAutomationState(key, false);
-    } catch (failure) {
-      setAutomationState(
-        key,
-        false,
-        `Could not ${active ? 'resume' : 'pause'} the automation. ${errorDetail(failure)}`,
-      );
-      void automations.reload(job.hostId);
-    }
-  };
-  const deleteAutomation = async (job: ScheduledJob) => {
-    const key = entityKey(job);
-    setAutomationState(key, true);
-    try {
-      await window.nesvo.scheduledJobs.delete(job.hostId, job.id, job.revision);
-      automations.removeJob(job);
-      setAutomationState(key, false);
-      openAutomations();
-      return true;
-    } catch (failure) {
-      setAutomationState(
-        key,
-        false,
-        `Could not delete the automation. ${errorDetail(failure)}`,
-      );
-      return false;
-    }
-  };
-  const defaultAutomationHost =
-    automationComputers.find(computer => store.hostReady(computer.id))?.id ??
-    'local';
-  const openAutomationEditor = (initial: AutomationValues, jobKey = '') =>
-    setEditor({ initial, jobKey, navigation: ++navigationVersion.current });
-  const createAutomation = () => {
-    const states = store.providerStates(defaultAutomationHost);
-    openAutomationEditor(
-      newAutomationValues(
-        defaultAutomationHost,
-        'Claude Code',
-        states['Claude Code'].status?.models[0]?.id ?? 'default',
-      ),
-    );
-  };
-  const editorJob = editor?.jobKey
-    ? (automations.jobs.find(job => entityKey(job) === editor.jobKey) ?? null)
-    : null;
-  const automationNotices = [
-    ...store.computers
-      .filter(
-        computer =>
-          computer.status === 'connected' && !supportsScheduledJobs(computer),
-      )
-      .map(
-        computer =>
-          `${computer.name} runs an older Nesvo host. Update it to use automations there.`,
-      ),
-    ...Object.values(automations.hostErrors).filter(Boolean),
-  ];
-  const latestRun = (job: ScheduledJob): ScheduledJobRun | undefined =>
-    automations.runs(job).runs[0];
+  const {
+    runningAutomations,
+    stopAutomationRun,
+    automationBusy,
+    automationComputers,
+    automationJob,
+    automationView,
+    runBlockedReason,
+    runAutomationNow,
+    decideAutomationStart,
+    resolveAutomation,
+    setAutomationActive,
+    deleteAutomation,
+    openAutomationEditor,
+    createAutomation,
+    editorJob,
+    automationNotices,
+    latestRun,
+  } = createAutomationsPage({
+    store,
+    isAutomationSession,
+    stopWorkflowRun,
+    stop,
+    setAutomationErrors,
+    automationErrorKey,
+    setErrors,
+    automationLabel,
+    automation,
+    automations,
+    setAutomationPending,
+    hostOffline,
+    automationPending,
+    runRequests,
+    openAutomations,
+    setEditor,
+    navigationVersion,
+    editor,
+  });
   const {
     pullRequestsAvailable,
     pullRequestBlockedReason,
@@ -3254,150 +2992,68 @@ export function Workspace({
               setSettingsPage={setSettingsPage}
             />
           ) : costsView ? (
-            <CostsView
-              api={window.nesvo}
-              computers={store.computers}
-              sessions={store.sessions}
-              initialHostId={selectedHostId}
+            <CostsPane
+              store={store}
+              selectedHostId={selectedHostId}
               showBudgets={showBudgets}
-              groupsByHost={store.groupLists}
-              onSession={select}
+              select={select}
             />
           ) : inbox ? (
-            <ReviewInbox
-              {...reviewDecisionProps}
-              gateRules={inboxGateRules}
-              linkedItem={inboxLink}
-              ruleItems={inboxRules.items}
-              rulePending={inboxRules.pending}
-              ruleErrors={inboxRules.errors}
-              onRuleDecision={inboxRules.decide}
-              onRuleOpenChanges={openRuleChanges}
-              onRuleOpenPullRequest={openRulePullRequest}
+            <InboxPane
+              reviewDecisionProps={reviewDecisionProps}
+              inboxGateRules={inboxGateRules}
+              inboxLink={inboxLink}
+              inboxRules={inboxRules}
+              openRuleChanges={openRuleChanges}
+              openRulePullRequest={openRulePullRequest}
               routeOf={routeOf}
-              automatic={(history, showHistory) => (
-                <AutonomyInbox
-                  controller={computerAutonomy}
-                  computers={store.computers}
-                  sessions={store.sessions}
-                  history={history}
-                  onHistory={showHistory}
-                  onSession={(hostId, sessionId) =>
-                    select(hostKey(sessionId, hostId))
-                  }
-                />
-              )}
-              reviews={store.reviews}
-              workflowRuns={store.workflowRuns}
-              workflowSteps={store.workflowSteps}
-              automations={automations.jobs}
+              computerAutonomy={computerAutonomy}
+              store={store}
+              select={select}
+              automations={automations}
               automationPending={automationPending}
               automationErrors={automationErrors}
-              onAutomation={job => openAutomations(entityKey(job))}
-              onAutomationDecision={(job, decision) =>
-                void decideAutomationStart(job, decision)
-              }
-              onAutomationResolve={(job, action) =>
-                void resolveAutomation(job, action)
-              }
-              sessions={store.sessions}
-              loading={store.reviewsLoading}
-              error={store.reviewsError}
-              operationEnabled={!store.loading && !store.error}
-              computers={store.computers}
-              isOperationEnabled={session => store.hostReady(session.hostId)}
-              operationErrors={errors}
+              openAutomations={openAutomations}
+              decideAutomationStart={decideAutomationStart}
+              resolveAutomation={resolveAutomation}
+              errors={errors}
               approvalPending={approvalPending}
               delegationPending={delegationPending}
               parentPending={parentPending}
-              onContinueCoordinator={continueCoordinator}
-              onDiff={openInboxDiff}
-              onReply={replyToQuestion}
+              continueCoordinator={continueCoordinator}
+              openInboxDiff={openInboxDiff}
+              replyToQuestion={replyToQuestion}
               stages={stages}
-              onParent={(input, hostId) =>
-                void decideSessionParent(input, hostId)
-              }
-              onApproval={respondApproval}
-              onDelegation={(input, hostId) =>
-                void decideDelegation(input, hostId)
-              }
-              onSession={select}
-              onRefresh={store.reload}
-              originLabel={review => {
-                const session = store.sessions.find(
-                  item =>
-                    item.id === review.sessionId &&
-                    item.hostId === review.hostId,
-                );
-                const name = session && jobOf(session)?.name;
-                if (session && isAgentReviewSession(session))
-                  return `Agent review · #${session.pullRequest?.number}`;
-                return session && isAutomationSession(session)
-                  ? name
-                    ? `Automation · ${name}`
-                    : 'Automation'
-                  : '';
-              }}
-              lessons={
-                <LessonInbox
-                  computers={store.computers}
-                  sessions={store.sessions}
-                  api={window.nesvo}
-                  onSession={select}
-                />
-              }
-              notice={runningAutomations.map(session => (
-                <div key={entityKey(session)} className="mb-3 space-y-1 px-2">
-                  <StatusMessage>{automationBusy(session)}</StatusMessage>
-                  {automationErrors[automationErrorKey(session)] && (
-                    <StatusMessage tone="error">
-                      {automationErrors[automationErrorKey(session)]}
-                    </StatusMessage>
-                  )}
-                </div>
-              ))}
+              decideSessionParent={decideSessionParent}
+              respondApproval={respondApproval}
+              decideDelegation={decideDelegation}
+              jobOf={jobOf}
+              isAutomationSession={isAutomationSession}
+              runningAutomations={runningAutomations}
+              automationBusy={automationBusy}
+              automationErrorKey={automationErrorKey}
+              agentReviewSession={isAgentReviewSession}
             />
           ) : automationView ? (
-            <div
-              ref={setAssistantDrawerHost}
-              className="relative flex min-h-0 min-w-0 flex-1 overflow-x-clip"
-            >
-              <AutomationList
-                jobs={automations.jobs}
-                computers={store.computers}
-                latestRun={latestRun}
-                loading={automations.loading}
-                notices={automationNotices}
-                pending={automationPending}
-                errors={automationErrors}
-                createBlockedReason={
-                  automationComputers.some(computer =>
-                    store.hostReady(computer.id),
-                  )
-                    ? ''
-                    : 'Connect a computer that supports automations.'
-                }
-                runBlockedReason={runBlockedReason}
-                onCreate={createAutomation}
-                onOpen={job => openAutomations(entityKey(job))}
-                onRunNow={job => void runAutomationNow(job)}
-                onSetActive={(job, active) =>
-                  void setAutomationActive(job, active)
-                }
-                highlighted={assistantAddedAutomations(workflowsSource.hostId)}
-              />
-              {assistantDock(
-                workflowsSource.hostId,
-                workflowsSource.directory,
-                {
-                  view: 'automations',
-                  workflowName: null,
-                  document: null,
-                  selection: [],
-                },
-                () => refreshAfterAssistant(workflowsSource.hostId),
-              )}
-            </div>
+            <AutomationsPane
+              setAssistantDrawerHost={setAssistantDrawerHost}
+              automations={automations}
+              store={store}
+              latestRun={latestRun}
+              automationNotices={automationNotices}
+              automationPending={automationPending}
+              automationErrors={automationErrors}
+              automationComputers={automationComputers}
+              runBlockedReason={runBlockedReason}
+              createAutomation={createAutomation}
+              openAutomations={openAutomations}
+              runAutomationNow={runAutomationNow}
+              setAutomationActive={setAutomationActive}
+              assistantAddedAutomations={assistantAddedAutomations}
+              workflowsSource={workflowsSource}
+              assistantDock={assistantDock}
+              refreshAfterAssistant={refreshAfterAssistant}
+            />
           ) : selected ? (
             <ConversationPane
               visiblePanel={visiblePanel}
@@ -3516,55 +3172,29 @@ export function Workspace({
           />
         </main>
       </div>
-      {automationView === 'detail' && automationJob && !editor && (
-        <AutomationDetail
-          key={automation}
-          job={automationJob}
-          onClose={() => openAutomations()}
-          computer={store.computers.find(
-            computer => computer.id === automationJob.hostId,
-          )}
-          runs={automations.runs(automationJob).runs}
-          runsLoading={automations.runs(automationJob).loading}
-          runsError={automations.runs(automationJob).error}
-          hasMoreRuns={!!automations.runs(automationJob).nextCursor}
-          reviews={store.reviews}
-          pending={!!automationPending[automation]}
-          error={automationErrors[automation] ?? ''}
-          runBlockedReason={runBlockedReason(automationJob)}
-          editBlockedReason={hostOffline(automationJob.hostId)}
-          onRunNow={() => void runAutomationNow(automationJob)}
-          onInbox={openInbox}
-          onSetActive={active =>
-            void setAutomationActive(automationJob, active)
-          }
-          onEdit={() => {
-            if (automationJob.profileOwnership) {
-              setAccountSettingsHostId(automationJob.hostId);
-              setSettingsPage('your-setup');
-            } else {
-              openAutomationEditor(
-                automationValues(automationJob),
-                entityKey(automationJob),
-              );
-            }
-          }}
-          onDuplicate={() =>
-            openAutomationEditor(duplicateValues(automationJob))
-          }
-          onDelete={() => deleteAutomation(automationJob)}
-          onStop={run => void stopAutomationRun(automationJob, run)}
-          onApprove={() => void resolveAutomation(automationJob, 'approve')}
-          onSession={select}
-          onLoadMore={() =>
-            void automations.loadRuns(
-              automationJob,
-              automations.runs(automationJob).nextCursor,
-            )
-          }
-          onRetryRuns={() => void automations.loadRuns(automationJob)}
-        />
-      )}
+      <AutomationDetailPane
+        automationView={automationView}
+        automationJob={automationJob}
+        editor={editor}
+        automation={automation}
+        openAutomations={openAutomations}
+        store={store}
+        automations={automations}
+        automationPending={automationPending}
+        automationErrors={automationErrors}
+        runBlockedReason={runBlockedReason}
+        hostOffline={hostOffline}
+        runAutomationNow={runAutomationNow}
+        openInbox={openInbox}
+        setAutomationActive={setAutomationActive}
+        setAccountSettingsHostId={setAccountSettingsHostId}
+        setSettingsPage={setSettingsPage}
+        openAutomationEditor={openAutomationEditor}
+        deleteAutomation={deleteAutomation}
+        stopAutomationRun={stopAutomationRun}
+        resolveAutomation={resolveAutomation}
+        select={select}
+      />
       <SessionSidePanels
         cardOpen={cardOpen}
         selectedComputer={selectedComputer}
@@ -3673,38 +3303,17 @@ export function Workspace({
         createWorkflow={createWorkflow}
         setNewWorkflow={setNewWorkflow}
       />
-      {editor && (
-        <AutomationEditor
-          key={editor.initial.id}
-          initial={editor.initial}
-          job={editorJob}
-          editing={!!editor.jobKey}
-          computers={automationComputers}
-          statuses={hostId => store.providerStates(hostId)}
-          onRefreshProvider={(provider, hostId) =>
-            void store.refreshProvider(provider, hostId)
-          }
-          onManageComputers={() => setSettingsPage('computers')}
-          onOpenPermissions={() => setSettingsPage('permissions')}
-          reviewApi={desktopApi}
-          onSave={(hostId, input, expectedRevision) =>
-            window.nesvo.scheduledJobs.save(hostId, input, expectedRevision)
-          }
-          onRecover={async (hostId, id) => {
-            await automations.reload(hostId);
-            return (await window.nesvo.scheduledJobs.list(hostId)).find(
-              job => job.id === id,
-            );
-          }}
-          onSaved={job => {
-            automations.mergeJobs([job]);
-            if (navigationVersion.current !== editor.navigation) return;
-            setEditor(null);
-            openAutomations(entityKey(job));
-          }}
-          onClose={() => setEditor(null)}
-        />
-      )}
+      <AutomationEditorDialog
+        editor={editor}
+        editorJob={editorJob}
+        automationComputers={automationComputers}
+        store={store}
+        setSettingsPage={setSettingsPage}
+        automations={automations}
+        navigationVersion={navigationVersion}
+        setEditor={setEditor}
+        openAutomations={openAutomations}
+      />
       <FullAccessDialogs
         workflowFullAccess={workflowFullAccess}
         setWorkflowFullAccess={setWorkflowFullAccess}
