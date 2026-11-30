@@ -47770,3 +47770,343 @@ test(
     assert.deepEqual(granted?.sources, ['profile']);
   },
 );
+
+const posixShellFixture = {
+  skip:
+    process.platform === 'win32'
+      ? 'The fixture source shell is a POSIX script; Windows builds the environment from the registry and is covered by the Windows environment tests.'
+      : false,
+};
+
+const environmentFixture = async prefix => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), prefix)));
+  const tools = join(root, 'shell-tools');
+  const home = join(root, 'home');
+  const repo = join(root, 'repo');
+  for (const path of [tools, home, repo])
+    await mkdir(path, { recursive: true });
+  const executable = async (path, text) => {
+    await writeFile(path, text);
+    await chmod(path, 0o755);
+  };
+  await executable(
+    join(tools, 'gh'),
+    '#!/bin/sh\necho "gh version 9.9.9-fixture"\n',
+  );
+  await writeFile(join(home, '.zshrc'), 'first');
+  const shell = join(root, 'source-shell');
+  await executable(
+    shell,
+    [
+      '#!/bin/sh',
+      `PATH='${tools}:/usr/bin:/bin'`,
+      'FOO=bar',
+      'PROFILE_VALUE=$(cat "$HOME/.zshrc")',
+      'TERM_PROGRAM=iTerm.app',
+      'NESVO_FROM_SHELL=leak',
+      'export PATH FOO PROFILE_VALUE TERM_PROGRAM NESVO_FROM_SHELL',
+      'exec /bin/sh -c "$4"',
+      '',
+    ].join('\n'),
+  );
+  await promisify(execFile)('git', ['-C', repo, 'init', '-q', '-b', 'main']);
+  return { root, tools, home, repo, shell, executable };
+};
+
+const environmentHost = (t, fixture, name, shell = fixture.shell) => {
+  const data = join(fixture.root, name);
+  const host = launch(data, join(fixture.root, name + '-pids.json'), {
+    NESVO_TEST_MODE: '1',
+    PATH: '/usr/bin:/bin',
+    HOME: fixture.home,
+    SHELL: shell,
+    NESVO_LOGIN_SHELL: shell,
+  });
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+  });
+  return host;
+};
+
+const whenEnvironmentReady = async host => {
+  const deadline = Date.now() + 90_000;
+  while (true) {
+    try {
+      return await host.request('read-terminal-environment');
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+    }
+  }
+};
+
+const automationBase = repo => ({
+  name: 'Environment report',
+  directory: repo,
+  provider: 'claude',
+  model: 'sonnet',
+  effort: null,
+  schedule: { kind: 'daily', time: '08:30' },
+  timeZone: 'UTC',
+  active: false,
+  ...denyForcePush,
+});
+
+const reportCommands = async (host, repo, commands) => {
+  const { save, run } = automationHarness(host, automationBase(repo));
+  const job = await save({
+    prompt: 'fixture:autonomy-run ' + JSON.stringify(commands),
+  });
+  const finished = await run(job.id);
+  assert.equal(finished.status, 'completed', JSON.stringify(finished));
+  return {
+    job,
+    outputs: JSON.parse(finished.report).map(entry => entry.output),
+  };
+};
+
+test(
+  'sessions, command steps and automations receive the source shell environment and its later changes',
+  { ...posixShellFixture, timeout: 180_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-source-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    const host = environmentHost(t, fixture, 'data');
+    const { diagnostics } = await whenEnvironmentReady(host);
+    assert.equal(
+      diagnostics.source,
+      'login-shell',
+      JSON.stringify(diagnostics.attempts),
+    );
+    assert.equal(diagnostics.shell, fixture.shell);
+    assert.ok(diagnostics.variableNames.includes('FOO'));
+    assert.ok(!diagnostics.variableNames.includes('TERM_PROGRAM'));
+    assert.ok(!diagnostics.variableNames.includes('NESVO_FROM_SHELL'));
+    assert.ok(diagnostics.removedNames.includes('TERM_PROGRAM'));
+    assert.equal(
+      diagnostics.tools.find(tool => tool.name === 'gh').path,
+      join(fixture.tools, 'gh'),
+    );
+    assert.ok(!JSON.stringify(diagnostics).includes('"bar"'));
+    const commands = [
+      'echo "$FOO|$PROFILE_VALUE|${TERM_PROGRAM:-none}|${NESVO_FROM_SHELL:-none}"',
+      'gh --version',
+    ];
+    assert.deepEqual(
+      (await reportCommands(host, fixture.repo, commands)).outputs,
+      ['bar|first|none|none\n', 'gh version 9.9.9-fixture\n'],
+    );
+    await writeFile(join(fixture.home, '.zshrc'), 'second');
+    await delay(1200);
+    assert.deepEqual(
+      (await reportCommands(host, fixture.repo, commands)).outputs,
+      ['bar|second|none|none\n', 'gh version 9.9.9-fixture\n'],
+    );
+    const refreshed = (await host.request('read-terminal-environment'))
+      .diagnostics;
+    assert.equal(refreshed.refresh.trigger, 'profile-change');
+
+    const write = async (path, content) => {
+      await mkdir(join(path, '..'), { recursive: true });
+      await writeFile(path, content);
+    };
+    await write(
+      join(fixture.repo, '.agents', 'workflows', 'steps', 'env-check.md'),
+      '---\nname: env-check\ntype: command\nphase: pre-done\n---\nprintf \'step:%s:%s\\n\' "$FOO" "$PROFILE_VALUE"; gh --version\n',
+    );
+    await write(
+      join(fixture.repo, '.agents', 'workflows', 'workflows', 'env.md'),
+      '---\nname: env\nsteps: [env-check]\n---\n',
+    );
+    await write(
+      join(fixture.repo, '.agents', 'tasks', 'env.md'),
+      '---\nworkflow: env\ntitle: Environment\n---\nCheck the environment.\n',
+    );
+    const started = await host.request('start-workflow-task', {
+      specPath: join('.agents', 'tasks', 'env.md'),
+      workflowName: 'env',
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode: 'read-only',
+      isolation: 'none',
+      directory: fixture.repo,
+      gateProvider: 'Claude Code',
+      gateModel: 'sonnet',
+    });
+    assert.equal(started.type, 'workflow-run', JSON.stringify(started));
+    let step;
+    for (let attempt = 0; attempt < 600 && !step?.result; attempt++) {
+      const { detail } = await host.request('get-workflow-run', {
+        runId: started.run.id,
+      });
+      step = detail.steps.find(item => item.name === 'env-check');
+      if (!step?.result) await delay(100);
+    }
+    assert.ok(step?.result, 'The command step did not finish.');
+    assert.match(step.result.summary, /step:bar:second/);
+    assert.match(step.result.summary, /gh version 9\.9\.9-fixture/);
+  },
+);
+
+test(
+  'a source shell that hangs falls back to known directories and says so',
+  { ...posixShellFixture, timeout: 180_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-hang-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    const hanging = join(fixture.root, 'hanging-shell');
+    await fixture.executable(
+      hanging,
+      '#!/bin/sh\ntrap "" TERM\nwhile :; do sleep 1; done\n',
+    );
+    const local = join(fixture.home, '.local', 'bin');
+    await mkdir(local, { recursive: true });
+    await fixture.executable(
+      join(local, 'fixture-tool'),
+      '#!/bin/sh\necho "fixture tool ran"\n',
+    );
+    const host = environmentHost(t, fixture, 'data', hanging);
+    const { diagnostics } = await whenEnvironmentReady(host);
+    assert.ok(
+      ['fallback', 'launchctl'].includes(diagnostics.source),
+      diagnostics.source,
+    );
+    assert.equal(diagnostics.attempts[0].state, 'timed-out');
+    assert.ok(
+      diagnostics.pathEntries.some(
+        entry =>
+          entry.directory === local && entry.sources.includes('fallback'),
+      ),
+      JSON.stringify(diagnostics.pathEntries),
+    );
+    assert.deepEqual(
+      (await reportCommands(host, fixture.repo, ['fixture-tool'])).outputs,
+      ['fixture tool ran\n'],
+    );
+    const { stdout } = await promisify(execFile)('ps', [
+      '-A',
+      '-o',
+      'command=',
+    ]);
+    assert.ok(!stdout.includes(hanging), 'The hanging shell was left running.');
+  },
+);
+
+test(
+  'environment variable values never reach logs, history, reads or reports',
+  { ...posixShellFixture, timeout: 180_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-sentinel-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    const shellSentinel = 'shell-sentinel-' + randomUUID();
+    const ownerSentinel = 'owner-sentinel-' + randomUUID();
+    await fixture.executable(
+      fixture.shell,
+      [
+        '#!/bin/sh',
+        `PATH='${fixture.tools}:/usr/bin:/bin'`,
+        `SHELL_SECRET_TOKEN='${shellSentinel}'`,
+        'export PATH SHELL_SECRET_TOKEN',
+        'exec /bin/sh -c "$4"',
+        '',
+      ].join('\n'),
+    );
+    const host = environmentHost(t, fixture, 'data');
+    await whenEnvironmentReady(host);
+    const target = { area: 'settings', key: 'terminal-environment' };
+    const read = async () =>
+      (await host.request('read-config-target', target)).result.target;
+    const before = await read();
+    assert.equal(before.value.value.loadShellProfile, true);
+    const proposed = await host.request('propose-config-change', {
+      target,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: before.version,
+      draft: {
+        kind: 'terminal-environment',
+        value: {
+          ...before.value.value,
+          variables: [
+            {
+              name: 'OWNER_API_KEY',
+              value: { kind: 'set', value: ownerSentinel },
+            },
+          ],
+          removeVariables: ['UNUSED_*'],
+        },
+      },
+    });
+    assert.equal(proposed.result.ok, true, JSON.stringify(proposed));
+    const accepted = await host.request('decide-config-proposal', {
+      id: proposed.result.receipt.id,
+      revision: proposed.result.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+    });
+    assert.equal(
+      accepted.result.receipt?.status,
+      'applied',
+      JSON.stringify(accepted),
+    );
+    const after = await read();
+    assert.equal(after.value.value.variables[0].value.kind, 'stored');
+    const { job, outputs: reported } = await reportCommands(
+      host,
+      fixture.repo,
+      [
+        'test "${#OWNER_API_KEY}" = "' +
+          ownerSentinel.length +
+          '" && echo owner-ok',
+        'test -n "$SHELL_SECRET_TOKEN" && echo shell-ok',
+        'env | cut -d= -f1 | grep -c SECRET_TOKEN',
+      ],
+    );
+    assert.deepEqual(reported, ['owner-ok\n', 'shell-ok\n', '1\n']);
+    const outputs = [
+      JSON.stringify(await host.request('read-terminal-environment')),
+      JSON.stringify(await host.request('read-config-target', target)),
+      JSON.stringify(await host.request('list-config-changes', {})),
+      JSON.stringify(await host.request('read-tool-path')),
+      JSON.stringify(
+        await host.request('list-scheduled-job-runs', {
+          scheduledJobId: job.id,
+        }),
+      ),
+    ];
+    await host.stop();
+    outputs.push(host.error());
+    const database = new DatabaseSync(
+      join(fixture.root, 'data', 'nesvo.sqlite'),
+      { readOnly: true },
+    );
+    try {
+      const tables = database
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all()
+        .map(row => row.name)
+        .filter(name => name !== 'terminal_environment_values');
+      for (const table of tables)
+        outputs.push(
+          JSON.stringify(database.prepare(`SELECT * FROM "${table}"`).all()),
+        );
+    } finally {
+      database.close();
+    }
+    for (const [index, text] of outputs.entries()) {
+      assert.ok(
+        !text.includes(ownerSentinel),
+        `owner value leaked in ${index}`,
+      );
+      assert.ok(
+        !text.includes(shellSentinel),
+        `shell value leaked in ${index}`,
+      );
+    }
+  },
+);

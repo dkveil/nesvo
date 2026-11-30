@@ -308,11 +308,13 @@ export class TerminalEnvironment {
       };
     const outcome: CaptureOutcome = await captureLoginShell({
       platform: this.platform,
-      candidates: listShellCandidates({
-        platform: this.platform,
-        configured: this.requestedShell(),
-        environment: this.inherited,
-      }),
+      candidates: this.inherited.NESVO_LOGIN_SHELL?.trim()
+        ? [{ shell: this.inherited.NESVO_LOGIN_SHELL.trim(), origin: 'setting' }]
+        : listShellCandidates({
+            platform: this.platform,
+            configured: this.requestedShell(),
+            environment: this.inherited,
+          }),
       start: this.inherited,
       loadProfile,
       allowSlowRetry: atStart,
