@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import type { AttachWorktree, WorktreeProviderReply } from '@nesvo/contracts';
+import type {
+  AttachWorktree,
+  DesktopApi,
+  WorktreeProviderReply,
+} from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import {
@@ -15,17 +19,21 @@ import { StatusMessage } from '@/shared/ui/status-message';
 
 type Attachments = Extract<WorktreeProviderReply, { action: 'attachments' }>;
 
-export function AttachWorktreePicker({
-  hostId,
-  directory,
-  onAdopt,
-  onView,
-}: {
+export type AttachWorktreePickerProps = {
+  api: Pick<DesktopApi, 'customWorktreeProviders'>;
   hostId: string;
   directory: string;
   onAdopt: (choice: AttachWorktree) => void;
   onView: (directory: string) => void;
-}) {
+};
+
+export function AttachWorktreePicker({
+  api,
+  hostId,
+  directory,
+  onAdopt,
+  onView,
+}: AttachWorktreePickerProps) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<Attachments>();
   const [error, setError] = useState('');
@@ -34,7 +42,7 @@ export function AttachWorktreePicker({
     if (!next) return;
     setData(undefined);
     setError('');
-    void window.nesvo
+    void api
       .customWorktreeProviders({ action: 'attachments', directory }, hostId)
       .then(
         result => {

@@ -1,11 +1,7 @@
 import { Heading } from '@/shared/ui/heading';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GitFork, Globe, ListChecks } from 'lucide-react';
-import {
-  providerModelMatches,
-  sessionIsolationSchema,
-  worktreeTaskFieldsSchema,
-} from '@nesvo/contracts';
+import { providerModelMatches, sessionIsolationSchema } from '@nesvo/contracts';
 import type {
   Computer,
   CreateSessionInput,
@@ -92,6 +88,7 @@ import { resolveProviderEffort } from './reasoning-effort';
 import { deriveThreadTitle } from './thread-title';
 import { RepositoryReviewDialog } from './repository-review-dialog';
 import { AttachWorktreePicker } from './attach-worktree';
+import { useWorktreePreview } from './use-worktree-preview';
 import {
   defaultProfileKey,
   readNewSessionDefaults,
@@ -107,7 +104,7 @@ export type ThreadSetup = {
   directory: string;
 };
 
-type Props = {
+export type NewThreadProps = {
   setup: ThreadSetup;
   draft: string;
   onDraft: (text: string) => void;
@@ -130,6 +127,10 @@ type Props = {
     | 'codexStatus'
     | 'claudeStatus'
     | 'matchWorktreeRecipe'
+    | 'customWorktreeProviders'
+    | 'searchWorkspaceFiles'
+    | 'listMcpServers'
+    | 'trustRepositoryMcp'
   >;
   onAdopted: (session: DesktopSession) => void;
   gitRepository: boolean;
@@ -168,7 +169,7 @@ export function NewThread({
   onStart,
   onAdopted,
   onStartWorkflow,
-}: Props) {
+}: NewThreadProps) {
   const isVisible = useFeatureVisibility();
   const [modelOpen, setModelOpen] = useState(false);
   const removePromptText = (start: number, end: number) => {
@@ -278,57 +279,17 @@ export function NewThread({
           expandReferences(text, references.items, 0, 'title').text,
         )
       : 'New session';
-  useEffect(() => {
-    if (!customWorktrees || !useWorktree || attached) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      const fields = worktreeTaskFieldsSchema.safeParse({
-        type: worktreeTaskType || undefined,
-        ticket: worktreeTicket || undefined,
-      });
-      if (!fields.success) return;
-      void window.nesvo
-        .customWorktreeProviders(
-          {
-            action: 'effective',
-            directory: setup.directory,
-            title: previewTitle,
-            branch: worktreeBranch.trim() || undefined,
-            fields: fields.data,
-          },
-          setup.hostId,
-        )
-        .then(
-          result => {
-            if (current && result.action === 'effective')
-              setWorktreePreview(result);
-          },
-          reason => {
-            if (current)
-              setWorktreePreview({
-                action: 'effective',
-                provider: null,
-                branch: null,
-                reason: errorDetail(reason),
-              });
-          },
-        );
-    }, 350);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [
-    attached,
-    customWorktrees,
-    previewTitle,
-    setup.directory,
-    setup.hostId,
-    useWorktree,
-    worktreeBranch,
-    worktreeTaskType,
-    worktreeTicket,
-  ]);
+  useWorktreePreview({
+    api: hostApi,
+    enabled: customWorktrees && useWorktree && !attached,
+    hostId: setup.hostId,
+    directory: setup.directory,
+    title: previewTitle,
+    branch: worktreeBranch,
+    taskType: worktreeTaskType,
+    ticket: worktreeTicket,
+    onPreview: setWorktreePreview,
+  });
   const validProfile =
     !setup.profileId ||
     profiles.some(
@@ -408,7 +369,7 @@ export function NewThread({
   const mentions = useFileMentionPicker({
     scope: { directory: setup.directory.trim() },
     hostId: setup.hostId,
-    api: window.nesvo.searchWorkspaceFiles,
+    api: hostApi.searchWorkspaceFiles,
     enabled:
       connected &&
       !pending &&
@@ -584,7 +545,7 @@ export function NewThread({
       let isolated =
         useWorktree && isolation.success ? isolation.data : undefined;
       if (customWorktrees && isolated && !attached) {
-        const effective = await window.nesvo.customWorktreeProviders(
+        const effective = await hostApi.customWorktreeProviders(
           {
             action: 'effective',
             directory: setup.directory,
@@ -633,7 +594,7 @@ export function NewThread({
           profileId: setup.profileId,
           directory: setup.directory.trim(),
         };
-        const list = await window.nesvo.listMcpServers(target, setup.hostId);
+        const list = await hostApi.listMcpServers(target, setup.hostId);
         if (!mounted.current || latestSetup.current !== submittedSetup) return;
         const repository = list.repository;
         if (
@@ -663,6 +624,7 @@ export function NewThread({
     >
       {repositoryReview && (
         <RepositoryReviewDialog
+          api={hostApi}
           hostId={repositoryReview.hostId}
           target={repositoryReview.target}
           list={repositoryReview.list}
@@ -1160,6 +1122,7 @@ export function NewThread({
                   ) : (
                     <AttachWorktreePicker
                       key={setup.hostId + ':' + setup.directory}
+                      api={hostApi}
                       hostId={setup.hostId}
                       directory={setup.directory}
                       onAdopt={choice => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  DesktopApi,
   McpServerList,
   ListMcpServersInput,
   RepositoryTrustReviewInput,
@@ -14,19 +15,23 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 
-export function RepositoryReviewDialog({
-  hostId,
-  target,
-  list,
-  onOpenChange,
-  onContinue,
-}: {
+export type RepositoryReviewDialogProps = {
+  api: Pick<DesktopApi, 'listMcpServers' | 'trustRepositoryMcp'>;
   hostId: string;
   target: Extract<ListMcpServersInput, { directory: string }>;
   list: McpServerList;
   onOpenChange: (open: boolean) => void;
   onContinue: () => Promise<void>;
-}) {
+};
+
+export function RepositoryReviewDialog({
+  api,
+  hostId,
+  target,
+  list,
+  onOpenChange,
+  onContinue,
+}: RepositoryReviewDialogProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [current, setCurrent] = useState(list);
@@ -39,7 +44,7 @@ export function RepositoryReviewDialog({
     setPending(true);
     setError('');
     try {
-      await window.nesvo.trustRepositoryMcp(
+      await api.trustRepositoryMcp(
         {
           ...target,
           decision,
@@ -51,7 +56,7 @@ export function RepositoryReviewDialog({
       await onContinue();
     } catch (reason) {
       setError(errorDetail(reason));
-      const updated = await window.nesvo
+      const updated = await api
         .listMcpServers(target, hostId)
         .catch(() => undefined);
       if (updated?.repository) setCurrent(updated);
@@ -84,7 +89,7 @@ export function RepositoryReviewDialog({
             dismiss: () => onOpenChange(false),
             trust,
             readRaw: async () => {
-              const response = await window.nesvo.listMcpServers(
+              const response = await api.listMcpServers(
                 { ...target, rawFor: repository.fingerprint },
                 hostId,
               );
