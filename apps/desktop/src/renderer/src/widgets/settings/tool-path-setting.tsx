@@ -11,7 +11,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { KeyValueList } from '@/shared/ui/key-value-list';
-import { SettingsRow } from '@/shared/ui/settings-section';
+import { Field } from '@/shared/ui/field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -224,41 +224,45 @@ export function ToolPathSetting({
   const title = showComputer
     ? `Additional PATH directories · ${name}`
     : 'Additional PATH directories';
+  const fieldId = `tool-path-${id}`;
   return (
     <div>
-      <SettingsRow
-        title={title}
-        description={
-          error ? (
-            <StatusMessage tone="error">{error}</StatusMessage>
-          ) : !connected ? (
-            'Connect to this computer to change the setting.'
-          ) : !supported ? (
-            'Update the Nesvo host on this computer to change the setting.'
-          ) : (
-            'Sessions, automations and checks look here first. One absolute directory, or one starting with ~/, per line.'
-          )
+      <Field
+        id={fieldId}
+        label={title}
+        className="px-3 py-2"
+        hint={
+          !connected
+            ? 'Connect to this computer to change the setting.'
+            : !supported
+              ? 'Update the Nesvo host on this computer to change the setting.'
+              : 'Sessions, automations and checks look here first. One absolute directory, or one starting with ~/, per line.'
+        }
+        messages={error ? [{ severity: 'error', message: error }] : []}
+        aside={
+          <span className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!connected || !supported}
+              aria-expanded={showing}
+              onClick={() => setShowing(value => !value)}
+            >
+              {showing ? 'Hide PATH' : 'Show PATH'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disabled || unchanged || !valid}
+              onClick={() => void save()}
+            >
+              Save
+            </Button>
+          </span>
         }
       >
-        <Button
-          variant="ghost"
-          disabled={!connected || !supported}
-          aria-expanded={showing}
-          onClick={() => setShowing(value => !value)}
-        >
-          {showing ? 'Hide PATH' : 'Show PATH'}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={disabled || unchanged || !valid}
-          onClick={() => void save()}
-        >
-          Save
-        </Button>
-      </SettingsRow>
-      <div className="px-3 pb-2">
         <Textarea
-          aria-label={`Additional PATH directories on ${name}`}
+          id={fieldId}
           aria-invalid={!valid || undefined}
           resize="none"
           rows={2}
@@ -269,12 +273,11 @@ export function ToolPathSetting({
           value={draft}
           onChange={event => setDraft(event.target.value)}
         />
-      </div>
+      </Field>
       {showing && diagnostics && <ToolPathDetails diagnostics={diagnostics} />}
       {confirm && (
         <ConfirmDialog
           open
-          surface="panel"
           onOpenChange={open => {
             if (!open && decided.current !== confirm.id)
               void decide(confirm, 'dismiss');
