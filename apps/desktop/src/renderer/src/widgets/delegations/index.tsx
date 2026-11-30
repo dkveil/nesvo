@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import {
   listSubsessions,
   isWorkerInterruptedByRestart,
@@ -139,7 +140,7 @@ export function Delegations({
       {restartError && (
         <StatusMessage tone="error">{restartError}</StatusMessage>
       )}
-      <ul role="list" className="divide-y divide-border/40">
+      <ListGroup>
         {displayed.map(delegation => {
           const child = childOf(delegation.childSessionId);
           const deciding =
@@ -192,7 +193,7 @@ export function Delegations({
             onOpen={() => onSelect(entityKey(child))}
           />
         ))}
-      </ul>
+      </ListGroup>
     </section>
   );
 }

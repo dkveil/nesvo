@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ALLOW_WORKFLOW_LAUNCH_ALWAYS,
@@ -1421,12 +1422,13 @@ export function ReviewInbox({
     const setOpen = (next: boolean) =>
       setOpenGroups(previous => ({ ...previous, [group.id]: next }));
     const members = (
-      <div
+      <ListGroup
+        as="div"
         data-inbox-group-members=""
-        className="mb-2 ml-2 divide-y divide-border/55 border-l border-border/55 pl-1"
+        className="mb-2 ml-2 border-l border-border/55 pl-1"
       >
         {group.rows.map(row => renderRow(row, true))}
-      </div>
+      </ListGroup>
     );
     const status = (
       <>
@@ -1733,11 +1735,11 @@ export function ReviewInbox({
           />
         ))}
         {rows.length > 0 ? (
-          <div className="divide-y divide-border/55">
+          <ListGroup as="div">
             {entries.map(entry =>
               entry.type === 'group' ? renderGroup(entry) : renderRow(entry),
             )}
-          </div>
+          </ListGroup>
         ) : (
           !shownChanges.length &&
           !loading &&

@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useMemo, useState } from 'react';
 import { parsePatchFiles, type FileDiffMetadata } from '@pierre/diffs';
 import { DiffStat } from '@/entities/file-change';
@@ -60,9 +61,10 @@ export function WorkerDiff({
         </div>
       </div>
       {!!files.length && (
-        <nav
+        <ListGroup
+          as="nav"
           aria-label="Changed files"
-          className="max-h-32 divide-y divide-border/40 overflow-auto"
+          className="max-h-32 overflow-auto"
         >
           {files.map(({ file, additions, deletions }) => (
             <ListRow
@@ -80,7 +82,7 @@ export function WorkerDiff({
               onClick={() => setPath(file.name)}
             />
           ))}
-        </nav>
+        </ListGroup>
       )}
       {selected && selected.unifiedLineCount > 0 ? (
         <div

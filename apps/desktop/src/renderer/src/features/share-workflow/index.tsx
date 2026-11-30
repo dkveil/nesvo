@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw } from 'lucide-react';
 import type {
@@ -68,7 +69,7 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
         <code className="font-mono">needs</code>, then scan again. Nothing is
         uploaded until the files are clean.
       </StatusMessage>
-      <ul className="space-y-px rounded-surface border p-1">
+      <ListGroup variant="bordered" className="p-1">
         {findings.map((finding, index) => (
           <li
             key={`${finding.fileName}:${finding.line}:${index}`}
@@ -85,7 +86,7 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
             </p>
           </li>
         ))}
-      </ul>
+      </ListGroup>
       {findingCount > findings.length && (
         <p className="text-2xs text-muted-foreground">
           {findingCount - findings.length} more not shown.

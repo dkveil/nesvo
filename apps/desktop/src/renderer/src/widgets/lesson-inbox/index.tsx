@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
   lessonIsDue,
@@ -84,7 +85,7 @@ function LessonGroup({
           {lessons.error}
         </StatusMessage>
       )}
-      <div className="divide-y divide-border/55">
+      <ListGroup as="div">
         {rows.map(lesson => {
           const due = lessonIsDue(lesson, today);
           const source = lesson.evidence.find(item => item.sessionId);
@@ -129,7 +130,7 @@ function LessonGroup({
             </LessonRow>
           );
         })}
-      </div>
+      </ListGroup>
       {editing && (
         <LessonEditDialog
           lesson={editing}

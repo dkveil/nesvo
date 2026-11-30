@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useState } from 'react';
 import type { ResolvedGateRule } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
@@ -78,7 +79,7 @@ export function InspectorGateRules({
         <p className="text-xs text-muted-foreground">No gate rules assigned.</p>
       )}
       {visible.length > 0 && (
-        <ul className="divide-y divide-border border-b border-border">
+        <ListGroup className="border-b border-border">
           {visible.map(rule => (
             <li key={rule.id} className="space-y-1 py-2">
               <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
@@ -122,7 +123,7 @@ export function InspectorGateRules({
               {rule.undo && <GateRuleUndo hostId={hostId} input={rule.undo} />}
             </li>
           ))}
-        </ul>
+        </ListGroup>
       )}
     </InspectorGroup>
   );

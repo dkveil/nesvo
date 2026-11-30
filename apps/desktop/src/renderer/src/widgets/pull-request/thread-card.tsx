@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import type { PullRequestThread } from '@nesvo/contracts';
 import { MessageSquareShare } from 'lucide-react';
@@ -94,7 +95,7 @@ export function ThreadCard({
           )
         }
       >
-        <ol className="divide-y">
+        <ListGroup as="ol">
           {thread.comments.map(comment => (
             <li key={comment.id} className="py-2 pr-3">
               <p className="mb-1 flex items-center gap-2 text-2xs text-muted-foreground">
@@ -106,7 +107,7 @@ export function ThreadCard({
               <MessageBody body={comment.body} className="text-xs leading-5" />
             </li>
           ))}
-        </ol>
+        </ListGroup>
         {replying ? (
           <CommentBox
             label="Reply"

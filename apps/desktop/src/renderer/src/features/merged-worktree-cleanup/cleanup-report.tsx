@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import {
   mergedCleanupBranchMessages,
   type MergedWorktreeCleanup,
@@ -67,21 +68,23 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
         </StatusMessage>
       )}
       {changes.length > 0 && (
-        <ul
+        <ListGroup
+          variant="bordered"
           aria-label="Uncommitted files"
-          className="max-h-32 overflow-y-auto rounded-surface border px-2.5 py-1.5 font-mono text-2xs leading-4 text-muted-foreground"
+          className="max-h-32 overflow-y-auto px-2.5 py-1.5 font-mono text-2xs leading-4 text-muted-foreground"
         >
           {changes.map(path => (
             <li key={path} className="truncate">
               {path}
             </li>
           ))}
-        </ul>
+        </ListGroup>
       )}
       {unpushed.length > 0 && (
-        <ul
+        <ListGroup
+          variant="bordered"
           aria-label="Unpushed commits"
-          className="max-h-32 overflow-y-auto rounded-surface border px-2.5 py-1.5 text-2xs leading-4 text-muted-foreground"
+          className="max-h-32 overflow-y-auto px-2.5 py-1.5 text-2xs leading-4 text-muted-foreground"
         >
           {unpushed.map(commit => (
             <li key={commit.sha} className="truncate">
@@ -89,7 +92,7 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
               {commit.subject}
             </li>
           ))}
-        </ul>
+        </ListGroup>
       )}
     </div>
   );

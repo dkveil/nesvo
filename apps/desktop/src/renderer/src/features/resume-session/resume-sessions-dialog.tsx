@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useId, useRef, useState } from 'react';
 import {
   RESUME_CONTINUATION_LEAD,
@@ -256,9 +257,10 @@ export function ResumeSessionsDialog({
                 {selected.length} of {sessionCount(candidates.length)} selected
               </span>
             </div>
-            <ul
+            <ListGroup
+              variant="bordered"
               aria-label="Sessions to resume"
-              className="max-h-72 overflow-y-auto rounded-surface border p-1"
+              className="max-h-72 overflow-y-auto p-1"
             >
               {candidates.map(candidate => (
                 <CandidateRow
@@ -272,7 +274,7 @@ export function ResumeSessionsDialog({
                   onCheckedChange={() => toggle(candidate.session)}
                 />
               ))}
-            </ul>
+            </ListGroup>
           </div>
         ) : (
           <EmptyState

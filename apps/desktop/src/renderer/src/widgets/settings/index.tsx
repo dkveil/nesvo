@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronRight, Search, X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -219,9 +220,10 @@ export function Settings({
                   className="mx-auto w-full max-w-[44rem] px-6 py-7"
                 >
                   {visible.length ? (
-                    <NavList
-                      label="Matching settings"
-                      className="divide-y rounded-none"
+                    <ListGroup
+                      as="nav"
+                      aria-label="Matching settings"
+                      className="flex flex-col gap-0.5"
                     >
                       {visible.map(entry => (
                         <NavItem
@@ -234,7 +236,7 @@ export function Settings({
                           {entry.label}
                         </NavItem>
                       ))}
-                    </NavList>
+                    </ListGroup>
                   ) : (
                     <EmptyState
                       size="sm"

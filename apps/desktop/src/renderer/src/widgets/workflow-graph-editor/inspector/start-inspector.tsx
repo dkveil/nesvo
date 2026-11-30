@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
 import { describeSchedule, type ScheduledJob } from '@nesvo/contracts';
@@ -153,7 +154,7 @@ export function StartInspectorForm({
           </StatusMessage>
         )}
         {starting.length > 0 ? (
-          <ul className="divide-y rounded-surface border bg-card">
+          <ListGroup variant="bordered">
             {starting.map(job => (
               <AutomationRow
                 key={job.id}
@@ -167,7 +168,7 @@ export function StartInspectorForm({
                 }
               />
             ))}
-          </ul>
+          </ListGroup>
         ) : (
           <p className="text-2xs text-muted-foreground">
             No automation starts this workflow.

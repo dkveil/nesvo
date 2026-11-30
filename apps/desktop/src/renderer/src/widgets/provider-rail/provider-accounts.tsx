@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -54,7 +55,7 @@ export function ProviderAccounts({
         </span>
       </SectionLabel>
       {children}
-      <div className="divide-y">
+      <ListGroup as="div">
         {providers
           .filter(provider => shown === 'all' || shown === provider)
           .map(provider => (
@@ -66,7 +67,7 @@ export function ProviderAccounts({
               now={now}
             />
           ))}
-      </div>
+      </ListGroup>
     </div>
   );
 }

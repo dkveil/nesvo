@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useId, useState } from 'react';
 import {
   gateTrustConditionSchema,
@@ -195,7 +196,7 @@ export function GateTrust({
               {cases.filter(item => item.safe === safe).length}
               {')'}
             </SectionLabel>
-            <ul className="divide-y divide-border">
+            <ListGroup>
               {cases
                 .filter(item => item.safe === safe)
                 .map(item => (
@@ -240,7 +241,7 @@ export function GateTrust({
                     )}
                   </li>
                 ))}
-            </ul>
+            </ListGroup>
           </div>
         ))}
       {record.split && (

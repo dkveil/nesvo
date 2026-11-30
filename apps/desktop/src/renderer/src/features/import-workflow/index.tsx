@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import {
@@ -267,7 +268,7 @@ function ImportReview({
               : `${result.findingCount} lines look like secrets.`}{' '}
             Check them before you use the workflow.
           </StatusMessage>
-          <ul className="space-y-px rounded-surface border p-1">
+          <ListGroup variant="bordered" className="p-1">
             {result.findings.map((finding, index) => (
               <li
                 key={`${finding.fileName}:${finding.line}:${index}`}
@@ -277,7 +278,7 @@ function ImportReview({
                 {finding.excerpt}
               </li>
             ))}
-          </ul>
+          </ListGroup>
         </section>
       )}
       <section aria-label="Shared steps" className="space-y-2">
@@ -396,13 +397,13 @@ function ImportReview({
           <StatusMessage variant="notice" tone="error">
             The shared files do not pass validation and cannot be saved.
           </StatusMessage>
-          <ul className="space-y-px rounded-surface border p-1">
+          <ListGroup variant="bordered" className="p-1">
             {errors.map((issue, index) => (
               <li key={index} className="px-2 py-1 text-xs">
                 {issue.message}
               </li>
             ))}
-          </ul>
+          </ListGroup>
         </section>
       )}
       {result && workflowFile?.state === 'different' && (

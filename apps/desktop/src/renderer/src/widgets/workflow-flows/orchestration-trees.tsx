@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import type { Tone } from '@/entities/status/tone';
 import { Inbox } from 'lucide-react';
 import type { Computer, DesktopSession } from '@nesvo/contracts';
@@ -154,7 +155,7 @@ export function OrchestrationTrees({
               meta={online ? name : `${name} · Offline`}
               className="border-info-panel-divider"
             />
-            <ul className="divide-y divide-info-panel-divider px-2 py-1">
+            <ListGroup className="px-2 py-1">
               {group.map(tree => (
                 <TreeNode
                   key={entityKey(tree.session)}
@@ -167,7 +168,7 @@ export function OrchestrationTrees({
                   actions={actions}
                 />
               ))}
-            </ul>
+            </ListGroup>
           </Panel>
         );
       })}

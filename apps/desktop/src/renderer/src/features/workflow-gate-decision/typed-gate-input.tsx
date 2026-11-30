@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
 import {
@@ -88,10 +89,11 @@ export function TypedGateInput({
         </Button>
       ) : null}
       {form.kind === 'files' && (
-        <div
+        <ListGroup
+          as="div"
           role="group"
           aria-label="Changed files"
-          className="max-h-56 overflow-y-auto divide-y divide-border"
+          className="max-h-56 overflow-y-auto"
         >
           {(narrowedPaths?.length && !allFiles
             ? narrowedPaths
@@ -117,7 +119,7 @@ export function TypedGateInput({
               <span className="min-w-0 break-all">{path}</span>
             </Label>
           ))}
-        </div>
+        </ListGroup>
       )}
       {form.kind === 'fields' &&
         form.fields.map(field => {

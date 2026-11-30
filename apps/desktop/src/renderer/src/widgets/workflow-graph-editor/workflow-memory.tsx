@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useId, useState } from 'react';
 import type {
   DefinitionCatalog,
@@ -140,7 +141,7 @@ export function WorkflowMemory({
           No entries apply to this workflow.
         </p>
       )}
-      <ul className="divide-y divide-border">
+      <ListGroup>
         {entries.map(entry => (
           <li key={entry.key} className="space-y-1.5 py-2.5">
             <p className="text-xs text-muted-foreground">
@@ -178,7 +179,7 @@ export function WorkflowMemory({
             </div>
           </li>
         ))}
-      </ul>
+      </ListGroup>
     </section>
   );
 }

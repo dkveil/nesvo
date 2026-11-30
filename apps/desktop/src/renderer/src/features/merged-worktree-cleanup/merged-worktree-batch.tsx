@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type {
   MergedWorktreeCleanup,
@@ -201,9 +202,10 @@ export function MergedWorktreeBatch({
                 : `${selected.length} of ${sessionCount(rows.length)} selected`}
             </span>
           </div>
-          <ul
+          <ListGroup
+            variant="bordered"
             aria-label="Sessions with merged pull requests"
-            className="max-h-72 overflow-y-auto rounded-surface border p-1"
+            className="max-h-72 overflow-y-auto p-1"
           >
             {rows.map(row => (
               <MergedRow
@@ -217,7 +219,7 @@ export function MergedWorktreeBatch({
                 onCheckedChange={checked => toggle(row, checked)}
               />
             ))}
-          </ul>
+          </ListGroup>
         </div>
       ) : (
         <EmptyState

@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
   Bot,
@@ -409,13 +410,13 @@ export function OverlaysSection() {
                 <PanelBody
                   className={scroll === true ? 'overflow-visible' : undefined}
                 >
-                  <ol className="divide-y">
+                  <ListGroup as="ol">
                     {Array.from({ length: 36 }, (_, index) => (
                       <li key={index} className="py-2 text-ui">
                         Completed step {index + 1}
                       </li>
                     ))}
-                  </ol>
+                  </ListGroup>
                 </PanelBody>
                 <DialogFooter showCloseButton />
               </DialogContent>

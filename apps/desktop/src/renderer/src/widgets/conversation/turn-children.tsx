@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useState } from 'react';
 import { ChevronRight, FileText } from 'lucide-react';
 import { pendingStageQuestion, pendingTurnQuestion } from '@nesvo/contracts';
@@ -27,9 +28,10 @@ export function TurnChildren({
     return () => window.clearInterval(timer);
   }, [live]);
   return (
-    <section
+    <ListGroup
+      as="section"
       aria-label="Child sessions"
-      className="divide-y divide-border border-y border-border"
+      className="border-y border-border"
     >
       {children.map(child => {
         const running = activeChild(child);
@@ -95,6 +97,6 @@ export function TurnChildren({
           />
         );
       })}
-    </section>
+    </ListGroup>
   );
 }

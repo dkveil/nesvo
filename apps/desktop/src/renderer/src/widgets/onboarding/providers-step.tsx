@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw } from 'lucide-react';
 import {
@@ -26,7 +27,7 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
   );
   return (
     <div className="space-y-3">
-      <ul className="divide-y">
+      <ListGroup>
         {providers.map(provider => {
           const state = statuses[provider];
           const summary = providerSummary(provider, state);
@@ -63,7 +64,7 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
             </li>
           );
         })}
-      </ul>
+      </ListGroup>
       <div className="flex items-center justify-between gap-3">
         <p
           id="onboarding-provider-check"

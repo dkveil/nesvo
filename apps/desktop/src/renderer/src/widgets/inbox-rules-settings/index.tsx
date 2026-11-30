@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { NativeDisclosure } from '@/shared/ui/disclosure';
 import { PathInput } from '@/shared/ui/path-input';
 import { FolderPicker } from '@/shared/ui/folder-picker';
@@ -90,7 +91,7 @@ function IssueList({
 }) {
   if (!issues.length) return null;
   return (
-    <ul className="divide-y" aria-label="Rule issues">
+    <ListGroup aria-label="Rule issues">
       {issues.map((issue, index) => (
         <li key={index} className="space-y-1 py-1.5">
           {(issue.field || issue.line) && (
@@ -135,7 +136,7 @@ function IssueList({
           )}
         </li>
       ))}
-    </ul>
+    </ListGroup>
   );
 }
 

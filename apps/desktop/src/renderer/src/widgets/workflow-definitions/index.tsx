@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useRef, useState } from 'react';
 import type { Computer, DefinitionScope, WorkflowsApi } from '@nesvo/contracts';
@@ -185,9 +186,10 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
     }))
     .filter(group => group.steps.length > 0);
   return (
-    <section
+    <ListGroup
+      as="section"
       aria-label={`${workflow.name} steps`}
-      className="min-w-0 divide-y border-b"
+      className="min-w-0 border-b"
     >
       <div className="space-y-0.5 px-3 py-3">
         <h3 className="text-ui font-semibold">{workflow.name}</h3>
@@ -222,7 +224,7 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
           </ol>
         </div>
       ))}
-    </section>
+    </ListGroup>
   );
 }
 
@@ -421,9 +423,9 @@ export default function WorkflowDefinitions({
               </div>
             </NativeDisclosure>
             <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
-              <ul
+              <ListGroup
                 aria-label="Workflow definitions"
-                className="h-fit min-w-0 divide-y divide-border/55"
+                className="h-fit min-w-0"
               >
                 {catalog.workflows.map(workflow => {
                   const count = workflowIssueCount(catalog, workflow);
@@ -518,7 +520,7 @@ export default function WorkflowDefinitions({
                     No valid workflows in this folder or the global folder.
                   </li>
                 )}
-              </ul>
+              </ListGroup>
               {selected ? (
                 <WorkflowDetail workflow={selected} />
               ) : (
@@ -548,7 +550,7 @@ export default function WorkflowDefinitions({
                   {catalog.issues.length} validation{' '}
                   {catalog.issues.length === 1 ? 'issue' : 'issues'}
                 </SectionLabel>
-                <ul className="space-y-px rounded-surface border p-1">
+                <ListGroup variant="bordered" className="p-1">
                   {catalog.issues.map((issue, index) => {
                     const error = issue.severity === 'error';
                     return (
@@ -574,7 +576,7 @@ export default function WorkflowDefinitions({
                       </li>
                     );
                   })}
-                </ul>
+                </ListGroup>
               </section>
             )}
           </>

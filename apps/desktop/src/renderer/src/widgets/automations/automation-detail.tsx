@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -410,7 +411,7 @@ export function AutomationDetail({
             </div>
           )}
           {runs.length > 0 ? (
-            <ol className="divide-y divide-border/55">
+            <ListGroup as="ol">
               {runs.map(run => {
                 const review = reviewOf(run);
                 const at = run.startedAt ?? run.scheduledFor ?? run.finishedAt;
@@ -522,7 +523,7 @@ export function AutomationDetail({
                   </li>
                 );
               })}
-            </ol>
+            </ListGroup>
           ) : (
             !runsLoading &&
             !runsError && (

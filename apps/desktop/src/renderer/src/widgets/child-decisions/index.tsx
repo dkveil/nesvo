@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import {
   pendingStageQuestion,
   pendingTurnQuestion,
@@ -194,7 +195,10 @@ export function ChildDecisions({
           ? 'A child session waits for you'
           : `${count} child decisions wait for you`}
       </SectionLabel>
-      <div className="divide-y divide-border [--child-decision-columns:minmax(0,1fr)] @min-[40rem]/child-decisions:[--child-decision-columns:minmax(0,1fr)_auto]">
+      <ListGroup
+        as="div"
+        className="[--child-decision-columns:minmax(0,1fr)] @min-[40rem]/child-decisions:[--child-decision-columns:minmax(0,1fr)_auto]"
+      >
         {steering.map(({ child, request }) => (
           <article
             key={request.id}
@@ -410,7 +414,7 @@ export function ChildDecisions({
             </ListRow>
           </article>
         ))}
-      </div>
+      </ListGroup>
       {!enabled && (
         <StatusMessage layout="inset">
           Reconnect to decide for child sessions.

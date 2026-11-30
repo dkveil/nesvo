@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import type { Computer, SetupScan } from '@nesvo/contracts';
 import { providers, type ProviderStates } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
@@ -86,7 +87,7 @@ export function FinishStep({
           This is how Nesvo will work
         </h1>
       </header>
-      <dl className="mx-auto max-w-lg divide-y text-left">
+      <ListGroup as="dl" className="mx-auto max-w-lg text-left">
         {summary.map(({ label, value, path }) => (
           <div key={label} className={`${summaryRow} py-2`}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -126,7 +127,7 @@ export function FinishStep({
             </dd>
           </div>
         )}
-      </dl>
+      </ListGroup>
       {error && (
         <div className="mx-auto flex max-w-lg flex-wrap items-center justify-center gap-2">
           <StatusMessage tone="error">{error}</StatusMessage>

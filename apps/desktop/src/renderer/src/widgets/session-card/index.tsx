@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import {
   useEffect,
   useEffectEvent,
@@ -168,113 +169,117 @@ export function SessionCard({
         closeLabel="Close session details"
         onClose={onClose}
       />
-      <PanelBody className="divide-y divide-border">
-        <div className={cn(cardSection, 'flex min-w-0 items-center gap-1')}>
-          <ListRow
-            className="flex-1"
-            leading={<HostIcon />}
-            title={<span className="text-muted-foreground">{name}</span>}
-            trailing={
-              connection !== 'ready' && (
-                <span
-                  className={cn(
-                    connection === 'unavailable' && 'text-warning-foreground',
-                  )}
-                >
-                  {connectionLabels[connection]}
-                </span>
-              )
-            }
-            mainProps={{
-              ...cardRowProps,
-              'aria-label': `Computer: ${name}, ${connectionLabels[connection]}`,
-            }}
-            onClick={onComputers}
-          />
-          {session && (
-            <IconButton
-              size={24}
-              label={`Browse files in ${session.directory}`}
-              className="mr-1"
-              onClick={onFiles}
+      <PanelBody>
+        <ListGroup as="div">
+          <div className={cn(cardSection, 'flex min-w-0 items-center gap-1')}>
+            <ListRow
+              className="flex-1"
+              leading={<HostIcon />}
+              title={<span className="text-muted-foreground">{name}</span>}
+              trailing={
+                connection !== 'ready' && (
+                  <span
+                    className={cn(
+                      connection === 'unavailable' && 'text-warning-foreground',
+                    )}
+                  >
+                    {connectionLabels[connection]}
+                  </span>
+                )
+              }
+              mainProps={{
+                ...cardRowProps,
+                'aria-label': `Computer: ${name}, ${connectionLabels[connection]}`,
+              }}
+              onClick={onComputers}
+            />
+            {session && (
+              <IconButton
+                size={24}
+                label={`Browse files in ${session.directory}`}
+                className="mr-1"
+                onClick={onFiles}
+              >
+                <FolderOpen />
+              </IconButton>
+            )}
+          </div>
+          {branch && (
+            <div
+              className={cardSection}
+              aria-label={`${branch.note ? `${branch.note} branch` : 'Git branch'}: ${branch.name}`}
+              role="group"
+              data-session-branch={branch.name}
             >
-              <FolderOpen />
-            </IconButton>
+              <ListRow
+                leading={branch.worktree ? <GitFork /> : <GitBranchIcon />}
+                title={
+                  <span
+                    className={cn(branch.note === 'Detached' && 'font-mono')}
+                  >
+                    {branch.name}
+                  </span>
+                }
+                trailing={branch.note}
+              />
+            </div>
           )}
-        </div>
-        {branch && (
-          <div
-            className={cardSection}
-            aria-label={`${branch.note ? `${branch.note} branch` : 'Git branch'}: ${branch.name}`}
-            role="group"
-            data-session-branch={branch.name}
-          >
-            <ListRow
-              leading={branch.worktree ? <GitFork /> : <GitBranchIcon />}
-              title={
-                <span className={cn(branch.note === 'Detached' && 'font-mono')}>
-                  {branch.name}
-                </span>
-              }
-              trailing={branch.note}
-            />
-          </div>
-        )}
-        {coordination}
-        {session && <LifecycleSection session={session} />}
-        {pullRequest}
-        {changes && (
-          <div className={cardSection} data-session-changes-section>
-            {changes}
-          </div>
-        )}
-        {session && (
-          <div className={cardSection} data-session-workflow-section>
-            <SectionLabel
-              as="h2"
-              action={
-                <span
-                  className="min-w-0 truncate text-2xs text-muted-foreground"
-                  data-assigned-workflow={session.workflow?.name ?? ''}
-                >
-                  {session.workflow
-                    ? `${session.workflow.name} · ${session.workflow.root === 'project' ? 'Project' : 'Global'}`
-                    : 'None'}
-                </span>
-              }
-            >
-              Workflow
-            </SectionLabel>
-            <ListRow
-              leading={<Play />}
-              title="Run workflow"
-              disabled={
-                !session.workflow ||
-                session.status === 'running' ||
-                session.status === 'stopping'
-              }
-              mainProps={cardRowProps}
-              onClick={onRunWorkflow}
-            />
-          </div>
-        )}
-        {workflow}
-        {workers}
-        {usage}
-        {servers && (
-          <div className={cn(cardSection, 'px-2 py-1')}>{servers}</div>
-        )}
-        {context}
-        {onPermissions && (
-          <div className={cardSection}>
-            <ListRow
-              leading={<ShieldCheck />}
-              title="Allow rules"
-              mainProps={cardRowProps}
-              onClick={onPermissions}
-            />
-          </div>
-        )}
+          {coordination}
+          {session && <LifecycleSection session={session} />}
+          {pullRequest}
+          {changes && (
+            <div className={cardSection} data-session-changes-section>
+              {changes}
+            </div>
+          )}
+          {session && (
+            <div className={cardSection} data-session-workflow-section>
+              <SectionLabel
+                as="h2"
+                action={
+                  <span
+                    className="min-w-0 truncate text-2xs text-muted-foreground"
+                    data-assigned-workflow={session.workflow?.name ?? ''}
+                  >
+                    {session.workflow
+                      ? `${session.workflow.name} · ${session.workflow.root === 'project' ? 'Project' : 'Global'}`
+                      : 'None'}
+                  </span>
+                }
+              >
+                Workflow
+              </SectionLabel>
+              <ListRow
+                leading={<Play />}
+                title="Run workflow"
+                disabled={
+                  !session.workflow ||
+                  session.status === 'running' ||
+                  session.status === 'stopping'
+                }
+                mainProps={cardRowProps}
+                onClick={onRunWorkflow}
+              />
+            </div>
+          )}
+          {workflow}
+          {workers}
+          {usage}
+          {servers && (
+            <div className={cn(cardSection, 'px-2 py-1')}>{servers}</div>
+          )}
+          {context}
+          {onPermissions && (
+            <div className={cardSection}>
+              <ListRow
+                leading={<ShieldCheck />}
+                title="Allow rules"
+                mainProps={cardRowProps}
+                onClick={onPermissions}
+              />
+            </div>
+          )}
+        </ListGroup>
       </PanelBody>
     </SidePanel>
   );

@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import type {
   Computer,
@@ -303,9 +304,10 @@ export function SessionCleanup({
                       selected
                     </span>
                   </div>
-                  <ul
+                  <ListGroup
+                    variant="bordered"
                     aria-label="Inactive sessions"
-                    className="max-h-72 overflow-y-auto rounded-surface border p-1"
+                    className="max-h-72 overflow-y-auto p-1"
                   >
                     {candidates.map(candidate => (
                       <CandidateRow
@@ -319,7 +321,7 @@ export function SessionCleanup({
                         }
                       />
                     ))}
-                  </ul>
+                  </ListGroup>
                 </div>
               ) : (
                 <EmptyState

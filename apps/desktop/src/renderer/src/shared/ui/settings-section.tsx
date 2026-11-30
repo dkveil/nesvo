@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { Label } from './label';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -50,12 +51,9 @@ export function SettingsRows({
   className?: string;
 }) {
   return (
-    <div
-      data-slot="settings-section-rows"
-      className={cn('[&>*+*]:shadow-[inset_0_1px_0_var(--border)]', className)}
-    >
+    <ListGroup as="div" data-slot="settings-section-rows" className={className}>
       {children}
-    </div>
+    </ListGroup>
   );
 }
 

@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { Badge } from '@/shared/ui/badge';
 import { pathBasename } from '@/shared/lib/path-basename';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
@@ -106,7 +107,7 @@ function CostTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border tabular-nums">
+        <ListGroup as="tbody" className="tabular-nums">
           {rows.map(row => (
             <tr key={row.key} className="h-9">
               <td className="max-w-0 pr-2 [overflow-wrap:anywhere]">
@@ -148,7 +149,7 @@ function CostTable({
               </td>
             </tr>
           ))}
-        </tbody>
+        </ListGroup>
       </table>
     </div>
   );
@@ -475,7 +476,7 @@ function ComputerCosts({
               description="A budget warns, or refuses new turns, once transcript costs reach its limit."
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ListGroup>
               {budgets.budgets.map(({ budget, totals }) => {
                 const target =
                   budget.scope === 'computer'
@@ -561,7 +562,7 @@ function ComputerCosts({
                   </li>
                 );
               })}
-            </ul>
+            </ListGroup>
           )}
           {modal && (
             <BudgetDialog

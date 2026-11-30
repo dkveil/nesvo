@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { CalendarClock, Pause, Play, Plus, Zap } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
 import {
@@ -91,7 +92,7 @@ export function AutomationList({
           />
         )}
         {jobs.length > 0 ? (
-          <ul className="divide-y divide-border/55">
+          <ListGroup>
             {jobs.map(job => {
               const key = entityKey(job);
               const run = latestRun(job);
@@ -200,7 +201,7 @@ export function AutomationList({
                 </li>
               );
             })}
-          </ul>
+          </ListGroup>
         ) : (
           !loading && (
             <EmptyState

@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { Inbox, SlidersHorizontal, Workflow } from 'lucide-react';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 
@@ -32,7 +33,7 @@ export function WelcomeStep() {
           computer and your own servers.
         </p>
       </header>
-      <ul className="mx-auto max-w-lg divide-y">
+      <ListGroup className="mx-auto max-w-lg">
         {points.map(({ icon: Icon, title, detail }) => (
           <li key={title} className="flex items-start gap-2 px-3 py-3">
             <Icon
@@ -47,7 +48,7 @@ export function WelcomeStep() {
             </div>
           </li>
         ))}
-      </ul>
+      </ListGroup>
     </div>
   );
 }
