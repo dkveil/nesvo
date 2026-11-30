@@ -21,6 +21,7 @@ type ToastProps = Omit<ComponentProps<'div'>, 'title'> & {
   action?: ToastAction;
   onDismiss?: () => void;
   dismissLabel?: string;
+  toasterId?: string;
 };
 
 const icons = {
@@ -36,15 +37,16 @@ const iconTone: Record<NonNullable<ToastProps['tone']>, string> = {
   error: 'text-error-foreground',
 };
 
-export function Toast(props: ToastProps) {
+export function Toast({ toasterId, ...props }: ToastProps) {
   const id = useId();
   useEffect(() => {
     toast.custom(() => <ToastContent {...props} />, {
       id,
+      toasterId,
       duration: Infinity,
       dismissible: false,
     });
-  }, [id, props]);
+  }, [id, props, toasterId]);
   useEffect(() => {
     return () => {
       toast.dismiss(id);
@@ -62,7 +64,7 @@ function ToastContent({
   dismissLabel = 'Dismiss',
   className,
   ...props
-}: ToastProps) {
+}: Omit<ToastProps, 'toasterId'>) {
   const Icon = tone === 'loading' ? null : icons[tone];
   return (
     <div

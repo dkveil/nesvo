@@ -3,14 +3,26 @@ import { useState } from 'react';
 import {
   Bot,
   ChevronDown,
-  Copy,
-  FolderInput,
   MoreHorizontal,
   PanelLeft,
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/shared/ui/context-menu';
+import type { PanelKind } from '@/shared/lib/use-panel-width';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -40,23 +52,28 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { IconButton } from '@/shared/ui/icon-button';
 import { KeyCombo } from '@/shared/ui/kbd';
+import { SearchField } from '@/shared/ui/search-field';
+import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { Combobox, Listbox, type ListboxOption } from '@/shared/ui/listbox';
 import {
-  menuItem,
-  menuItemDestructive,
-  menuLabel,
-  menuSeparator,
-  menuShortcut,
-  menuSurface,
-} from '@/shared/ui/menu-styles';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/shared/ui/popover';
 import { PanelBody } from '@/shared/ui/panel';
 import {
   SidePanel,
   SidePanelFooter,
   SidePanelHeader,
 } from '@/shared/ui/side-panel';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import {
+  Hint,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/shared/ui/tooltip';
 import { CatalogSection, Specimen, StateCaption } from './specimen';
 
 const MODEL_OPTIONS: ListboxOption<string>[] = [
@@ -65,6 +82,11 @@ const MODEL_OPTIONS: ListboxOption<string>[] = [
     label: 'Sample large model',
     description: 'Slower, more thorough',
     group: 'Provider A',
+    icon: <Bot />,
+    trailing: <KeyCombo keys="1" />,
+    keywords: 'recommended',
+    ariaLabel: 'Sample large model, recommended',
+    attributes: { 'data-sample-model': 'large' },
   },
   {
     value: 'small',
@@ -72,7 +94,18 @@ const MODEL_OPTIONS: ListboxOption<string>[] = [
     description: 'Faster replies',
     group: 'Provider A',
   },
-  { value: 'default', label: 'Sample default', group: 'Provider B' },
+  {
+    value: 'default',
+    label: 'Sample default',
+    group: 'Provider B',
+    description: (
+      <span>
+        Uses the project's <strong>recommended model</strong>.
+      </span>
+    ),
+    wrapDescription: true,
+    hint: 'Use the provider default',
+  },
   {
     value: 'locked',
     label: 'Unavailable sample',
@@ -80,36 +113,6 @@ const MODEL_OPTIONS: ListboxOption<string>[] = [
     disabled: true,
   },
 ];
-
-function StaticMenu() {
-  return (
-    <div
-      className={cn(menuSurface, 'w-56')}
-      data-state="open"
-      role="presentation"
-    >
-      <div className={menuLabel}>Sample session</div>
-      <div className={menuItem} data-highlighted="">
-        <Pencil />
-        Rename
-        <span className={menuShortcut}>F2</span>
-      </div>
-      <div className={menuItem}>
-        <FolderInput />
-        Move to group
-      </div>
-      <div className={menuItem} data-disabled="">
-        <Copy />
-        Duplicate (disabled)
-      </div>
-      <div className={menuSeparator} />
-      <div className={cn(menuItem, menuItemDestructive)}>
-        <Trash2 />
-        Delete session
-      </div>
-    </div>
-  );
-}
 
 function LiveMenu() {
   const [wrap, setWrap] = useState(true);
@@ -123,6 +126,7 @@ function LiveMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel>Sample menu</DropdownMenuLabel>
+        <DropdownMenuItem disabled>Duplicate</DropdownMenuItem>
         <DropdownMenuItem>
           <Pencil />
           Rename
@@ -154,6 +158,9 @@ function LiveMenu() {
 function PickerSpecimens() {
   const [model, setModel] = useState('large');
   const [preview, setPreview] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const listId = 'catalog-external-models';
   const label =
     MODEL_OPTIONS.find(option => option.value === model)?.label ?? 'Model';
   return (
@@ -185,19 +192,62 @@ function PickerSpecimens() {
           </p>
         </div>
       </StateCaption>
-      <StateCaption label="Combobox · Chip trigger">
-        <Combobox
-          label="Models"
-          options={MODEL_OPTIONS}
-          value={model}
-          onSelect={setModel}
-          trigger={
-            <Chip icon={<Bot />}>
-              <span>{label}</span>
-              <ChevronDown />
-            </Chip>
-          }
-        />
+      <StateCaption label="Listbox · controlled query and active option">
+        <div className="w-full max-w-80 rounded-surface border bg-popover p-1">
+          <SearchField
+            role="combobox"
+            aria-label="Filter sample models"
+            aria-expanded
+            aria-controls={listId}
+            aria-activedescendant={
+              active === null ? undefined : listboxOptionId(listId, active)
+            }
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && active) {
+                event.preventDefault();
+                setModel(active);
+              }
+            }}
+          />
+          <Listbox
+            id={listId}
+            label="Filtered sample models"
+            options={MODEL_OPTIONS}
+            value={null}
+            query={query}
+            onQueryChange={setQuery}
+            active={active}
+            onActiveChange={setActive}
+            onSelect={setModel}
+            emptyText="No matching models"
+            className="h-44"
+          />
+        </div>
+      </StateCaption>
+      <StateCaption label="Combobox · popover widths">
+        <div className="flex flex-wrap gap-2">
+          {(['sm', 'md', 'lg', 'trigger'] as const).map(size => (
+            <Combobox
+              key={size}
+              size={size}
+              label={`Models (${size})`}
+              searchLabel="Filter by model"
+              searchPlaceholder="Search models"
+              options={MODEL_OPTIONS}
+              value={model}
+              onSelect={setModel}
+              trigger={
+                <Chip icon={<Bot />}>
+                  <span>{size === 'trigger' ? label : size}</span>
+                  <ChevronDown />
+                </Chip>
+              }
+            />
+          ))}
+        </div>
       </StateCaption>
     </div>
   );
@@ -249,9 +299,113 @@ function ConfirmSpecimens() {
   );
 }
 
+const PANEL_KINDS = [
+  'files-tree',
+  'files-editor',
+  'child-work',
+  'diff',
+  'changes',
+  'skills',
+  'pull-request',
+  'pull-request-review',
+  'inspector',
+  'details',
+  'context',
+  'terminal',
+  'automation',
+  'automation-editor',
+  'assistant',
+] as const satisfies readonly PanelKind[];
+
+function PopoverSpecimens() {
+  const [anchored, setAnchored] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {(['auto', 'sm', 'md', 'lg', 'trigger'] as const).map(size => (
+        <Popover key={size}>
+          <PopoverTrigger asChild>
+            <Button variant="outline">{size}</Button>
+          </PopoverTrigger>
+          <PopoverContent
+            surface={size === 'auto' ? 'glass' : 'solid'}
+            size={size}
+            padding={
+              size === 'auto' ? 'sm' : size === 'trigger' ? 'none' : 'md'
+            }
+            scroll={size === 'lg'}
+            align="start"
+          >
+            {size === 'lg' ? (
+              <ListGroup as="ol">
+                {Array.from({ length: 30 }, (_, index) => (
+                  <li key={index} className="px-2 py-1 text-ui">
+                    Result {index + 1}
+                  </li>
+                ))}
+              </ListGroup>
+            ) : (
+              <p className="p-1 text-ui">Sample {size} popover</p>
+            )}
+          </PopoverContent>
+        </Popover>
+      ))}
+      <Popover open={anchored} onOpenChange={setAnchored}>
+        <PopoverAnchor asChild>
+          <Button
+            variant="outline"
+            aria-haspopup="dialog"
+            aria-expanded={anchored}
+            onClick={() => setAnchored(open => !open)}
+          >
+            Anchored
+          </Button>
+        </PopoverAnchor>
+        <PopoverContent surface="solid" size="auto">
+          Positioned at the anchor.
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function AlertDialogSpecimen() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        Open alert dialog
+      </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <DialogHeader>
+            <AlertDialogTitle>Cancel sample upload?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Uploaded parts will be removed.
+            </AlertDialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <AlertDialogCancel>Keep uploading</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              size="lg"
+              onClick={() => setOpen(false)}
+            >
+              Cancel upload
+            </Button>
+          </DialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 export function OverlaysSection() {
-  const [sidePanelOpen, setSidePanelOpen] = useState(false);
-  const closeSidePanel = () => setSidePanelOpen(false);
+  const [panelKind, setPanelKind] = useState<PanelKind | null>(null);
+  const closeSidePanel = () => setPanelKind(null);
   return (
     <CatalogSection
       id="overlays"
@@ -259,40 +413,49 @@ export function OverlaysSection() {
       description="Tooltips, popovers, menus, pickers, and dialogs. Menus, Select and Listbox share one item spec: 28px, 13px text, control radius, accent highlight."
     >
       <Specimen title="Tooltip" source="shared/ui/tooltip.tsx">
-        <div className="flex flex-wrap items-center gap-x-24 gap-y-6 pt-9 pb-9">
-          <Tooltip open>
-            <TooltipTrigger asChild>
-              <Button variant="outline">Label tooltip</Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" hideWhenDetached>
-              Copy path
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip open>
-            <TooltipTrigger asChild>
-              <IconButton label="Toggle sidebar" tooltip={false}>
-                <PanelLeft />
-              </IconButton>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" shortcut="Ctrl B" hideWhenDetached>
-              Toggle sidebar
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip open>
-            <TooltipTrigger asChild>
-              <Button variant="ghost">Panel tooltip</Button>
-            </TooltipTrigger>
-            <TooltipContent
-              side="right"
-              variant="panel"
-              className="w-56"
-              hideWhenDetached
-            >
-              Panel tooltips hold a short explanation, such as when a sample
-              limit resets.
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        <TooltipProvider>
+          <div className="flex flex-wrap items-center gap-3">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline">Label tooltip</Button>
+              </TooltipTrigger>
+              <TooltipContent variant="label" side="top" hideWhenDetached>
+                Copy path
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <IconButton label="Toggle sidebar" tooltip={false}>
+                  <PanelLeft />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" shortcut="Ctrl B" hideWhenDetached>
+                Toggle sidebar
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost">Panel tooltip</Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                variant="panel"
+                className="w-56"
+                hideWhenDetached
+              >
+                Panel tooltips hold a short explanation, such as when a sample
+                limit resets.
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(['top', 'left', 'bottom', 'right'] as const).map(side => (
+              <Hint key={side} side={side} label={`Hint on ${side}`}>
+                <Button variant="quiet">{side}</Button>
+              </Hint>
+            ))}
+          </div>
+        </TooltipProvider>
         <p className="helper-text">
           Hover any IconButton for its label · <KeyCombo keys="Tab" /> focus
           shows it, programmatic focus does not
@@ -311,35 +474,41 @@ export function OverlaysSection() {
         </div>
       </Specimen>
       <Specimen title="Popover" source="surface glass · solid">
-        <div className="flex flex-wrap items-center gap-2">
-          {(['glass', 'solid'] as const).map(surface => (
-            <Popover key={surface}>
-              <PopoverTrigger asChild>
-                <Button variant="outline">{surface}</Button>
-              </PopoverTrigger>
-              <PopoverContent surface={surface} size="sm" align="start">
-                <p className="text-ui font-medium">Sample {surface} popover</p>
-                <p className="helper-text mt-1">
-                  Size presets replace hand-written width and max-height
-                  formulas.
-                </p>
-              </PopoverContent>
-            </Popover>
-          ))}
-        </div>
+        <PopoverSpecimens />
       </Specimen>
       <Specimen title="DropdownMenu" source="shared/ui/dropdown-menu.tsx">
-        <div className="flex flex-wrap items-start gap-6">
-          <StateCaption label="static preview · highlighted · disabled · destructive">
-            <StaticMenu />
-          </StateCaption>
-          <StateCaption label="live · checkbox and radio">
-            <LiveMenu />
-          </StateCaption>
-        </div>
+        <LiveMenu />
+      </Specimen>
+      <Specimen title="ContextMenu" source="shared/ui/context-menu.tsx">
+        <ContextMenu modal={false}>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant="outline"
+              aria-haspopup="menu"
+              aria-keyshortcuts="Shift+F10"
+            >
+              Right-click or press Shift+F10
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent aria-label="Sample row actions">
+            <ContextMenuItem variant="default">
+              <Pencil />
+              Rename
+            </ContextMenuItem>
+            <ContextMenuItem disabled>Duplicate</ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive">
+              <Trash2 />
+              Delete
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       </Specimen>
       <Specimen title="Listbox and Combobox" source="shared/ui/listbox.tsx">
         <PickerSpecimens />
+      </Specimen>
+      <Specimen title="AlertDialog" source="shared/ui/alert-dialog.tsx">
+        <AlertDialogSpecimen />
       </Specimen>
       <Specimen title="ConfirmDialog" source="shared/ui/confirm-dialog.tsx">
         <ConfirmSpecimens />
@@ -353,10 +522,13 @@ export function OverlaysSection() {
               </DialogTrigger>
               <DialogContent
                 size={size}
+                placement="center"
                 surface={size === 'xl' ? 'panel' : 'card'}
               >
                 <DialogHeader>
-                  <DialogTitle>Sample editor</DialogTitle>
+                  <DialogTitle size={size === 'sm' ? 'sm' : 'md'}>
+                    Sample editor
+                  </DialogTitle>
                   <DialogDescription>
                     Review your changes before saving.
                   </DialogDescription>
@@ -426,21 +598,28 @@ export function OverlaysSection() {
       </Specimen>
       <Specimen title="SidePanel" source="shared/ui/side-panel.tsx">
         <div className="relative flex min-h-40 overflow-hidden border">
-          <div className="flex-1 p-3">
-            <Button variant="outline" onClick={() => setSidePanelOpen(true)}>
-              Open side panel
-            </Button>
+          <div className="flex flex-1 flex-wrap content-start gap-2 p-3">
+            {PANEL_KINDS.map(kind => (
+              <Button
+                key={kind}
+                variant="outline"
+                onClick={() => setPanelKind(kind)}
+              >
+                {kind}
+              </Button>
+            ))}
           </div>
-          {sidePanelOpen && (
+          {panelKind && (
             <SidePanel
-              kind="details"
+              key={panelKind}
+              kind={panelKind}
               resizeLabel="Resize sample side panel"
               aria-label="Sample side panel"
               focusOnOpen
               onEscape={closeSidePanel}
             >
               <SidePanelHeader
-                title="Sample side panel"
+                title={panelKind}
                 closeLabel="Close side panel"
                 onClose={closeSidePanel}
               />

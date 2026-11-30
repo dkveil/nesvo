@@ -92,6 +92,18 @@ export function ActionsSection() {
           </Button>
         </SpecimenRow>
       </Specimen>
+      <Specimen title="Button with an anchor" source="button.tsx · asChild">
+        <Button asChild variant="link">
+          <a href="#catalog-foundations">View foundations</a>
+        </Button>
+        <IconButton
+          label="Copy sample path"
+          shortcut="Ctrl C"
+          tooltipSide="right"
+        >
+          <Copy />
+        </IconButton>
+      </Specimen>
       <Specimen title="Button · sizes" source="xs 24 · sm 28 · md 32 · lg 36">
         {SIZES.map(size => (
           <SpecimenRow key={size} label={size}>

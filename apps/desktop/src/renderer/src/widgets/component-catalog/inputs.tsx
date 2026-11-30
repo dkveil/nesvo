@@ -1,3 +1,4 @@
+import { RelatedFields, SelectSpecimens } from './input-examples';
 import type { Provider } from '@nesvo/contracts';
 import { ComputerSelect } from '@/entities/computer/computer-select';
 import { ProviderSelect } from '@/entities/session/provider-select';
@@ -93,6 +94,9 @@ function Selections() {
   const [days, setDays] = useState<string[]>(['mon', 'wed']);
   const [phase, setPhase] = useState<'plan' | 'done' | 'push'>('plan');
   const [checked, setChecked] = useState<boolean | 'indeterminate'>(true);
+  const [optionalView, setOptionalView] = useState<'list' | 'tree' | null>(
+    null,
+  );
   const [enabled, setEnabled] = useState(true);
   return (
     <>
@@ -172,6 +176,24 @@ function Selections() {
             ]}
           />
         </SpecimenRow>
+        <SpecimenRow label="toggle · no selection">
+          <SegmentedControl
+            label="Optional view"
+            mode="toggle"
+            size="sm"
+            orientation="horizontal"
+            value={optionalView}
+            onChange={setOptionalView}
+            describedBy="catalog-optional-view"
+            options={[
+              { value: 'list', label: 'List' },
+              { value: 'tree', label: 'Tree' },
+            ]}
+          />
+          <span id="catalog-optional-view" className="helper-text">
+            Choose a view.
+          </span>
+        </SpecimenRow>
         <SpecimenRow label="multiple">
           <SegmentedControl
             label="Days"
@@ -195,7 +217,12 @@ function Selections() {
               options={[
                 { value: 'plan', label: 'Plan' },
                 { value: 'done', label: 'Before done' },
-                { value: 'push', label: 'Before push', disabled: true },
+                {
+                  value: 'push',
+                  label: 'Before push',
+                  disabled: true,
+                  tooltip: 'Select a repository first.',
+                },
               ]}
             />
           </div>
@@ -322,12 +349,27 @@ export function InputsSection() {
         <div className="grid gap-3 md:grid-cols-2">
           <Textarea
             aria-label="Sample textarea"
+            size="sm"
+            resize="none"
+            variant="default"
             placeholder="Describe the check this step runs"
           />
           <Textarea
             aria-label="Invalid textarea"
+            size="md"
             aria-invalid
             defaultValue="This sample text is too long for the field."
+          />
+          <Textarea
+            aria-label="Ghost textarea"
+            variant="ghost"
+            resize="none"
+            placeholder="Add a note"
+          />
+          <Textarea
+            aria-label="Disabled textarea"
+            disabled
+            value="Sample content"
           />
         </div>
       </Specimen>
@@ -341,6 +383,7 @@ export function InputsSection() {
               key={size}
               defaultValue="main"
               size={size}
+              variant="default"
               aria-label={`Branch ${size}`}
               fullWidth={false}
               options={[
@@ -375,6 +418,8 @@ export function InputsSection() {
           />
         </SpecimenRow>
       </Specimen>
+      <SelectSpecimens />
+      <RelatedFields />
       <Selections />
       <Specimen title="Field" source="shared/ui/field.tsx">
         <div className="grid gap-4 md:grid-cols-2">

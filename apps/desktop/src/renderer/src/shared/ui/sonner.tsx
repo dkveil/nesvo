@@ -1,8 +1,9 @@
 import { Toaster as Sonner } from 'sonner';
 
-export function Toaster() {
+export function Toaster({ id }: { id?: string }) {
   return (
     <Sonner
+      id={id}
       position="bottom-center"
       offset={16}
       gap={8}

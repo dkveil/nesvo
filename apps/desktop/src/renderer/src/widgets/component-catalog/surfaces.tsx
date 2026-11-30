@@ -1,3 +1,7 @@
+import { BrandWordmark } from '@/shared/ui/brand-wordmark';
+import { PageColumn } from '@/shared/ui/page-column';
+import { ScrollArea } from '@/shared/ui/scroll-area';
+import { ZoomControls } from '@/shared/ui/zoom-controls';
 import { useState } from 'react';
 import {
   Bot,
@@ -13,7 +17,11 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
 import { CodeBlock } from '@/shared/ui/code-block';
-import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
+import {
+  SettingsRow,
+  SettingsRows,
+  SettingsSection,
+} from '@/shared/ui/settings-section';
 import {
   Composer,
   ComposerInput,
@@ -36,6 +44,7 @@ import {
 } from '@/shared/ui/panel';
 import { ListRow } from '@/shared/ui/list-row';
 import { ResizeHandle } from '@/shared/ui/resize-handle';
+import { Switch } from '@/shared/ui/switch';
 import { Separator } from '@/shared/ui/separator';
 import { SearchField } from '@/shared/ui/search-field';
 import { FileGlyph } from '@/entities/file-change';
@@ -204,13 +213,61 @@ function ResizeHandles() {
         <div className="relative h-28 w-24 rounded-surface border bg-background">
           <ResizeHandle
             label="Focused sample handle"
-            edge="right"
+            edge="left"
             data-preview-focus=""
             onResize={() => undefined}
           />
         </div>
       </StateCaption>
     </SpecimenRow>
+  );
+}
+
+function LayoutSpecimens() {
+  const [zoom, setZoom] = useState(1);
+  return (
+    <>
+      <Specimen title="BrandWordmark and PageColumn" source="shared/ui">
+        <BrandWordmark />
+        {(['narrow', 'standard', 'wide'] as const).map(width => (
+          <PageColumn
+            key={width}
+            as={width === 'narrow' ? 'section' : 'div'}
+            width={width}
+            className="rounded-control bg-info-panel py-2 text-xs"
+          >
+            {width}
+          </PageColumn>
+        ))}
+      </Specimen>
+      <Specimen title="ScrollArea and ZoomControls" source="shared/ui">
+        <Toolbar label="Sample graph zoom">
+          <ZoomControls
+            zoom={zoom}
+            onZoomIn={() => setZoom(value => Math.min(2, value + 0.1))}
+            onZoomOut={() => setZoom(value => Math.max(0.5, value - 0.1))}
+            onFit={() => setZoom(1)}
+            fitLabel="Fit sample graph"
+          />
+        </Toolbar>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {(['hover', 'scroll', 'auto', 'always'] as const).map(type => (
+            <StateCaption key={type} label={type}>
+              <ScrollArea
+                type={type}
+                className="h-24 w-full rounded-control border"
+              >
+                {Array.from({ length: 10 }, (_, index) => (
+                  <p key={index} className="px-3 py-1 text-ui">
+                    Sample row {index + 1}
+                  </p>
+                ))}
+              </ScrollArea>
+            </StateCaption>
+          ))}
+        </div>
+      </Specimen>
+    </>
   );
 }
 
@@ -322,12 +379,27 @@ export function SurfacesSection() {
           </Toolbar>
         </div>
       </Specimen>
+      <Specimen title="PanelStrip" source="shared/ui/panel.tsx">
+        <PanelStrip as="div" edge="bottom" className="text-ui">
+          Summary
+        </PanelStrip>
+        <PanelStrip as="nav" edge="none" aria-label="Catalog surface examples">
+          <Button asChild size="inline" variant="link">
+            <a href="#catalog-domain">Domain examples</a>
+          </Button>
+        </PanelStrip>
+        <PanelStrip as="p" edge="top" className="helper-text">
+          Updated from the latest sample run.
+        </PanelStrip>
+      </Specimen>
+      <LayoutSpecimens />
       <Specimen title="Composer" source="shared/ui/composer.tsx">
         <Composers />
       </Specimen>
       <div className="grid gap-3 lg:grid-cols-2">
         <Specimen title="KeyValueList" source="shared/ui/key-value-list.tsx">
           <KeyValueList
+            density="compact"
             entries={[
               { key: 'host', label: 'Computer', value: 'Sample computer' },
               { key: 'branch', label: 'Branch', value: 'sample/feature' },
@@ -339,17 +411,34 @@ export function SurfacesSection() {
               },
             ]}
           />
+          <KeyValueList
+            density="comfortable"
+            entries={[
+              { key: 'name', label: 'Name', value: 'Sample task' },
+              { key: 'mode', label: 'Permissions', value: 'Read-only' },
+            ]}
+          />
         </Specimen>
         <Specimen title="CodeBlock" source="shared/ui/code-block.tsx">
-          <CodeBlock code={SAMPLE_CODE} label="greet.ts" />
+          <CodeBlock code={SAMPLE_CODE} label="greet.ts" variant="panel" />
           <CodeBlock code="bun run check" />
-          <CodeBlock code="nesvo --help" label="Shell" variant="flat" />
+          <CodeBlock
+            code="nesvo --help"
+            label="Shell"
+            variant="flat"
+            maxHeightClassName={null}
+          />
+          <CodeBlock
+            code="Sample content with wrapped lines"
+            wrap
+            copyable={false}
+          />
         </Specimen>
         <Specimen
           title="SettingsSection"
           source="shared/ui/settings-section.tsx"
         >
-          <SettingsSection title="Appearance">
+          <SettingsSection title="Appearance" actionLayout="inline">
             <SettingsRow title="Color scheme" description="System" />
           </SettingsSection>
           <SettingsSection
@@ -360,9 +449,23 @@ export function SurfacesSection() {
             <SettingsRow title="Release runner" />
             <SettingsRow title="Build server" />
           </SettingsSection>
+          <SettingsRows>
+            <SettingsRow title="Usage" description="Updated today" />
+            <SettingsRow
+              title="Notifications"
+              htmlFor="catalog-settings-notification"
+            >
+              <Switch id="catalog-settings-notification" defaultChecked />
+            </SettingsRow>
+          </SettingsRows>
         </Specimen>
         <Specimen title="Separator" source="shared/ui/separator.tsx">
-          <Separator />
+          <Separator orientation="horizontal" />
+          <div className="flex h-7 items-center gap-2 text-xs">
+            <span>Branch</span>
+            <Separator orientation="vertical" decorative={false} />
+            <span>Worktree</span>
+          </div>
           <Separator label="Mode changed to Accept edits" />
         </Specimen>
       </div>

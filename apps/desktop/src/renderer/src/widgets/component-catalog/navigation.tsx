@@ -1,3 +1,12 @@
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
+import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import { IssueList } from '@/shared/ui/issue-list';
 import { InlineCode } from '@/shared/ui/inline-code';
 import { IconTile } from '@/shared/ui/icon-tile';
@@ -30,7 +39,12 @@ import { NavItem, NavList } from '@/shared/ui/nav-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
-import { CatalogSection, Specimen, StateCaption } from './specimen';
+import {
+  CatalogSection,
+  Specimen,
+  SpecimenRow,
+  StateCaption,
+} from './specimen';
 
 function TabSpecimens() {
   const [tab, setTab] = useState<'summary' | 'timeline' | 'code'>('summary');
@@ -43,6 +57,8 @@ function TabSpecimens() {
           <TabsRoot value={tab} onChange={setTab}>
             <Tabs
               label="Sample sections"
+              variant="underline"
+              keepLabelsVisible
               value={tab}
 
               options={[
@@ -495,6 +511,110 @@ export function NavigationSection() {
         source="list-group.tsx · check-row.tsx"
       >
         <GroupSpecimens />
+      </Specimen>
+      <Specimen title="Breadcrumb" source="shared/ui/breadcrumb.tsx">
+        <Breadcrumb aria-label="Sample project path">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="#catalog-navigation">
+                Projects
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Button variant="quiet" size="inline">
+                  Sample project
+                </Button>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Open files</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <Breadcrumb aria-label="Sample settings path">
+          <BreadcrumbList>
+            <BreadcrumbItem className="text-muted-foreground">
+              Settings
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage asChild>
+                <h4>Appearance</h4>
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+      </Specimen>
+      <Specimen title="ListGroup" source="shared/ui/list-group.tsx">
+        <div className="grid gap-3 md:grid-cols-2">
+          <ListGroup as="div" role="group" aria-label="Sample items">
+            <ListRow title="First item" density="compact" />
+            <ListRow
+              title="Second item"
+              density="compact"
+              dropIndicator="after"
+            />
+          </ListGroup>
+          <ListGroup as="dl" aria-label="Sample metadata">
+            <div className="flex gap-2 py-1 text-ui">
+              <dt>Branch</dt>
+              <dd>main</dd>
+            </div>
+            <div className="flex gap-2 py-1 text-ui">
+              <dt>Computer</dt>
+              <dd>Local</dd>
+            </div>
+          </ListGroup>
+          <ListGroup as="nav" aria-label="Catalog navigation samples">
+            <SectionLabel as="p">Catalog links</SectionLabel>
+            <Button asChild size="inline" variant="link">
+              <a href="#catalog-domain">Domain components</a>
+            </Button>
+          </ListGroup>
+          <ListGroup as="section" aria-label="Sample controls">
+            <SectionLabel as="h2">Sample group</SectionLabel>
+            <CheckRow
+              density="compact"
+              title="Include reports"
+              checked={false}
+              onCheckedChange={() => undefined}
+            />
+          </ListGroup>
+          <table aria-label="Sample usage table" className="w-full text-ui">
+            <thead>
+              <tr>
+                <th scope="col" className="text-left">
+                  Period
+                </th>
+                <th scope="col" className="text-right">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <ListGroup as="tbody">
+              <tr>
+                <td>Today</td>
+                <td className="py-1 text-right">3</td>
+              </tr>
+              <tr>
+                <td>This week</td>
+                <td className="py-1 text-right">9</td>
+              </tr>
+            </ListGroup>
+          </table>
+        </div>
+      </Specimen>
+      <Specimen
+        title="DisclosureChevron"
+        source="shared/ui/disclosure-chevron.tsx"
+      >
+        <SpecimenRow label="collapsed · expanded">
+          <DisclosureChevron state="closed" />
+          <DisclosureChevron state="open" />
+        </SpecimenRow>
       </Specimen>
       <Specimen title="Tabs" source="shared/ui/tabs.tsx">
         <TabSpecimens />

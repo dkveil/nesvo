@@ -10,6 +10,7 @@ import { Skeleton, SkeletonList } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Toaster } from '@/shared/ui/sonner';
 import { Toast } from '@/shared/ui/toast';
 import {
   CatalogSection,
@@ -113,6 +114,9 @@ export function FeedbackSection() {
         <Specimen title="Kbd and Spinner" source="kbd.tsx · spinner.tsx">
           <SpecimenRow label="kbd">
             <Kbd>/</Kbd>
+            <Kbd size="md" tone="tooltip">
+              Esc
+            </Kbd>
             <KeyCombo keys="Ctrl K" />
             <KeyCombo keys="Shift Tab" size="md" />
             <span className="inline-flex h-6 items-center gap-2 rounded-control bg-tooltip px-2 text-2xs text-tooltip-foreground">
@@ -153,6 +157,7 @@ export function FeedbackSection() {
           <StateCaption label="meter · success (sample 72%)">
             <Progress
               role="meter"
+              aria-valuetext="Sample usage statistic"
               label="Sample allowance"
               value={72}
               tone="success"
@@ -265,7 +270,7 @@ export function FeedbackSection() {
           ))}
         </div>
       </Specimen>
-      <Specimen title="Toast" source="shared/ui/toast.tsx ? sonner.tsx">
+      <Specimen title="Toast" source="shared/ui/toast.tsx · sonner.tsx">
         <ToastSpecimens />
       </Specimen>
       <Specimen title="EmptyState" source="shared/ui/empty-state.tsx">
@@ -303,6 +308,7 @@ function ToastSpecimens() {
   const dismiss = () => setTone(undefined);
   return (
     <div className="flex flex-wrap gap-2">
+      <Toaster id="catalog" />
       <Button variant="secondary" onClick={() => setTone('info')}>
         Info with Undo
       </Button>
@@ -317,6 +323,7 @@ function ToastSpecimens() {
       </Button>
       {tone === 'info' && (
         <Toast
+          toasterId="catalog"
           tone="info"
           title="Archived sample session"
           description="History is kept under Archived."
@@ -327,6 +334,7 @@ function ToastSpecimens() {
       )}
       {tone === 'success' && (
         <Toast
+          toasterId="catalog"
           tone="success"
           title="Restored sample session"
           onDismiss={dismiss}
@@ -334,6 +342,7 @@ function ToastSpecimens() {
       )}
       {tone === 'error' && (
         <Toast
+          toasterId="catalog"
           tone="error"
           title="The session could not be restored."
           onDismiss={dismiss}
@@ -341,6 +350,7 @@ function ToastSpecimens() {
       )}
       {tone === 'loading' && (
         <Toast
+          toasterId="catalog"
           tone="loading"
           title="Restoring the session?"
           action={{ label: 'Undo', onClick: dismiss, disabled: true }}
