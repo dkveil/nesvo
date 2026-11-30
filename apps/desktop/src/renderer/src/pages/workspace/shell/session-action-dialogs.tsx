@@ -320,6 +320,7 @@ export function SessionActionDialogs({
       )}
       {historySearch && (
         <HistorySearchDialog
+          api={window.nesvo}
           computers={store.computers}
           initialQuery={historySearch.query}
           returnFocus={historySearch.returnFocus}

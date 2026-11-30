@@ -6,6 +6,7 @@ import type {
   HostId,
   TranscriptSearchPage,
   TranscriptSearchResult,
+  DesktopApi,
 } from '@nesvo/contracts';
 import { directoryLabel, ProviderGlyph } from '@/entities/session';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
@@ -18,7 +19,8 @@ import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { SearchField } from '@/shared/ui/search-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 
-type Props = {
+export type HistorySearchDialogProps = {
+  api: Pick<DesktopApi, 'searchHistory' | 'searchTranscripts'>;
   computers: Computer[];
   initialQuery: string;
   onClose: () => void;
@@ -132,13 +134,14 @@ const resultKey = (computer: Computer, result: HistorySearchResult) =>
   `history-result-${computer.id}-${result.sessionId}-${result.messageId ?? 'title'}`;
 
 export function HistorySearchDialog({
+  api,
   computers,
   initialQuery,
   onClose,
   onOpenResult,
   onOpenTranscript,
   returnFocus,
-}: Props) {
+}: HistorySearchDialogProps) {
   const [query, setQuery] = useState(initialQuery);
   const [includeTranscripts, setIncludeTranscripts] =
     useState(readTranscriptScope);
@@ -178,24 +181,22 @@ export function HistorySearchDialog({
             };
           });
         };
-        void window.nesvo.searchHistory({ query: term }, computer.id).then(
+        void api.searchHistory({ query: term }, computer.id).then(
           page => complete({ page }),
           () => complete({ page: null }),
         );
         if (includeTranscripts && canSearchTranscripts(computer))
-          void window.nesvo
-            .searchTranscripts({ query: term }, computer.id)
-            .then(
-              transcripts => complete({ transcripts }),
-              () => complete({ transcripts: null }),
-            );
+          void api.searchTranscripts({ query: term }, computer.id).then(
+            transcripts => complete({ transcripts }),
+            () => complete({ transcripts: null }),
+          );
       }
     }, 200);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [eligible, includeTranscripts, requestKey, term]);
+  }, [api, eligible, includeTranscripts, requestKey, term]);
 
   const hosts = search.key === requestKey ? search.hosts : {};
   const historyRows = eligible.flatMap(computer =>
