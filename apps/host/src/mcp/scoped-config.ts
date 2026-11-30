@@ -1,5 +1,6 @@
 ﻿import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { realpath, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
 import { readConfigFile } from './config-file';
@@ -7,8 +8,20 @@ import { readConfigFile } from './config-file';
 export const tableSchema = z.record(z.string(), z.unknown());
 export type ConfigTable = Record<string, unknown>;
 
+export async function userLevelFolders(): Promise<Set<string>> {
+  const home = await realpath(homedir()).catch(() => homedir());
+  const keys = new Set<string>();
+  for (let folder = home; ; folder = dirname(folder)) {
+    keys.add(directoryKey(folder));
+    if (dirname(folder) === folder) return keys;
+  }
+}
+
 export async function repositoryFolders(directory: string) {
-  const folders = [await realpath(directory)];
+  const userLevel = await userLevelFolders();
+  const start = await realpath(directory);
+  if (userLevel.has(directoryKey(start))) return [];
+  const folders = [start];
   while (folders.length < 64) {
     const folder = folders.at(-1)!;
     if (
@@ -19,7 +32,8 @@ export async function repositoryFolders(directory: string) {
     )
       return folders;
     const parent = dirname(folder);
-    if (parent === folder) return folders.slice(0, 1);
+    if (parent === folder || userLevel.has(directoryKey(parent)))
+      return folders.slice(0, 1);
     folders.push(parent);
   }
   throw new Error('The repository configuration hierarchy is too deep.');

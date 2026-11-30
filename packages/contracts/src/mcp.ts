@@ -61,6 +61,7 @@ const mcpRepositorySchema = z.strictObject({
   fingerprint: mcpFingerprintSchema,
   definitions: z.array(mcpRepositoryDefinitionSchema).max(2 * mcpLimits.listed),
   changed: z.boolean(),
+  deferred: z.boolean().optional(),
   identity: repositoryIdentitySchema.optional(),
   identityRule: z
     .enum(['eligible', 'ambiguous', 'withheld', 'none', 'unverified'])

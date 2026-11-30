@@ -1,6 +1,7 @@
 ﻿import { createHmac, randomUUID } from 'node:crypto';
 import { ruleFileFingerprints } from '../inbox-rules/files';
 import { SessionError } from '../sessions/session-error';
+import { realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -134,6 +135,64 @@ export class McpPolicy {
       .digest('hex');
   }
 
+  private async inspectUserLevel(
+    provider: Provider,
+    directory: string,
+    signal?: AbortSignal,
+    profileDirectory?: string,
+  ) {
+    const issues: string[] = [];
+    const claude = provider === 'Claude Code';
+    const read = claude ? readClaudeConfiguration : readCodexConfiguration;
+    const describe = claude ? claudeServer : codexServer;
+    const { userServers, userHooks, sources } = await read(
+      [],
+      issues,
+      [],
+      signal,
+      profileDirectory,
+    );
+    const userEntries = Object.entries(userServers).map(([name, config]) =>
+      describe(name, config, 'user'),
+    );
+    const root = await realpath(directory);
+    const fingerprint = this.fingerprint(['user-level', directoryKey(root)]);
+    const list: McpServerList = {
+      provider,
+      configuration: 'native',
+      servers: userEntries.slice(0, mcpLimits.listed),
+      issues: [
+        ...new Set(
+          issues.map(issue => reviewText(issue).slice(0, mcpLimits.problem)),
+        ),
+      ].slice(0, mcpLimits.issues),
+    };
+    const policy: TurnPolicy = {
+      servers: Object.fromEntries(
+        userEntries.flatMap(entry =>
+          claude && entry.problem ? [] : [[entry.name, userServers[entry.name]]],
+        ),
+      ),
+      projectServers: {},
+      projectHooks: {},
+      projectDisablesHooks: false,
+      projectSettings: false,
+    };
+    return {
+      list,
+      repository: directoryKey(root),
+      definitions: [] as Definition[],
+      fingerprint,
+      legacyFingerprint: fingerprint,
+      managed: false,
+      legacyCompatible: false,
+      identity: { status: 'unverified' as const, root },
+      userFingerprint: this.fingerprint([userServers, userHooks, issues]),
+      policy,
+      sources,
+    };
+  }
+
   private async inspect(
     provider: Provider,
     directory: string,
@@ -141,6 +200,13 @@ export class McpPolicy {
     profileDirectory?: string,
   ) {
     const folders = await repositoryFolders(directory);
+    if (!folders.length)
+      return this.inspectUserLevel(
+        provider,
+        directory,
+        signal,
+        profileDirectory,
+      );
     const repository = directoryKey(folders.at(-1)!);
     const issues: string[] = [];
     const projectIssues: string[] = [];
@@ -451,6 +517,7 @@ export class McpPolicy {
                     entry.hash === definition.hash,
                 ),
             )),
+        deferred: this.repositoryTrust.deferred(identity, provider, fingerprint),
         identity,
         identityRule: identityPolicy.state,
         safeLoading: Object.keys(eligibleServers).length

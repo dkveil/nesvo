@@ -47404,7 +47404,6 @@ test(
   },
 );
 
-
 test(
   'sessions and automations receive the login shell PATH or the known fallbacks',
   { skip: process.platform === 'win32', timeout: 120_000 },
@@ -47571,6 +47570,91 @@ test(
   },
 );
 
+test(
+  'a session in the home folder has no repository review and Not now lasts until the content changes',
+  { timeout: 60_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-alpha6-home-')),
+    );
+    const home = join(root, 'home');
+    const data = join(root, 'data');
+    const project = join(root, 'project');
+    const skill = join(home, '.agents', 'skills', 'home-report');
+    await mkdir(skill, { recursive: true });
+    await mkdir(join(home, '.claude'), { recursive: true });
+    await mkdir(join(home, '.config', 'tool', 'skills'), { recursive: true });
+    await mkdir(project);
+    await mkdir(data);
+    await writeFile(join(home, '.claude', 'CLAUDE.md'), '# User rules\n');
+    await writeFile(
+      join(skill, 'SKILL.md'),
+      '---\nname: home-report\ndescription: Report from home.\n---\nReport.\n',
+    );
+    await symlink(
+      skill,
+      join(home, '.config', 'tool', 'skills', 'home-report'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    await writeFile(join(project, 'CLAUDE.md'), '# Project rules\n');
+    await promisify(execFile)('git', ['-C', project, 'init', '-q']);
+    const host = launch(data, join(data, 'pids.json'), {
+      HOME: home,
+      USERPROFILE: home,
+      NESVO_TEST_SKILLS_HOME: home,
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const create = async directory => {
+      const reply = await host.request('create-session', {
+        title: 'Folder check',
+        directory,
+        model: 'sonnet',
+        mode: 'read-only',
+      });
+      assert.equal(reply.type, 'session', JSON.stringify(reply));
+      return reply.session.id;
+    };
+    const homeSession = await create(home);
+    const { list } = await host.request('list-mcp-servers', {
+      sessionId: homeSession,
+    });
+    assert.equal(list.repository, undefined, JSON.stringify(list));
+    assert.deepEqual(list.issues, []);
+    const skills = await host.request('discover-skills', {
+      sessionId: homeSession,
+    });
+    assert.equal(skills.type, 'skills', JSON.stringify(skills));
+    assert.ok(
+      skills.catalog.skills.some(
+        entry => entry.name === 'home-report' && entry.source === 'user',
+      ),
+      JSON.stringify(skills.catalog.skills.map(entry => entry.name)),
+    );
+
+    const projectSession = await create(project);
+    const review = async () =>
+      (await host.request('list-mcp-servers', { sessionId: projectSession }))
+        .list.repository;
+    const first = await review();
+    assert.equal(first.status, 'needs-trust', JSON.stringify(first));
+    assert.notEqual(first.deferred, true);
+    const deferred = await host.request('trust-repository-mcp', {
+      sessionId: projectSession,
+      fingerprint: first.fingerprint,
+      decision: { action: 'defer', actionId: randomUUID() },
+    });
+    assert.equal(deferred.type, 'mcp-servers', JSON.stringify(deferred));
+    assert.equal(deferred.list.repository.deferred, true);
+    assert.equal((await review()).deferred, true);
+    await writeFile(join(project, 'CLAUDE.md'), '# Project rules\nChanged.\n');
+    const changed = await review();
+    assert.notEqual(changed.fingerprint, first.fingerprint);
+    assert.equal(changed.deferred, false);
+  },
+);
 
 test(
   'profile PATH directories wait for review and profile deny rules carry a warning',
