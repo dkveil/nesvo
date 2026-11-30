@@ -6,7 +6,7 @@ import type {
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import type { SidebarHousekeeping } from '@/widgets/session-sidebar';
-import { desktopApi } from './use-sessions';
+import { desktopApi } from '../model/use-sessions';
 
 type Store = {
   groups: (hostId: string) => SessionGroup[];

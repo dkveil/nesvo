@@ -4,9 +4,9 @@ import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-
 import type { Provider } from '@/entities/session';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { useSessions } from './use-sessions';
-import { useAttention } from './use-attention';
-import { useBackgroundAttention } from './use-background-attention';
+import { useSessions } from './model/use-sessions';
+import { useAttention } from './shell/use-attention';
+import { useBackgroundAttention } from './shell/use-background-attention';
 import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
 import {

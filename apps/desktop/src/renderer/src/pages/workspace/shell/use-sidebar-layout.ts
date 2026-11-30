@@ -8,12 +8,12 @@ import {
   type SetStateAction,
   type RefObject,
 } from 'react';
-import { readSidebarOpen, saveSidebarOpen } from '../sidebar-preference';
+import { readSidebarOpen, saveSidebarOpen } from './sidebar-preference';
 import {
   clampSidebarWidth,
   readSidebarWidth,
   saveSidebarWidth,
-} from '../sidebar-width';
+} from './sidebar-width';
 
 export function useSidebarLayout() {
   const [sidebar, setSidebar] = useState(() => ({

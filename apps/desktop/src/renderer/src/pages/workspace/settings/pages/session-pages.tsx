@@ -3,7 +3,7 @@ import { ManagerImportPicker } from '@/features/import-manager';
 import { SessionControlSettings } from '@/widgets/session-control-settings';
 import { ExternalSessionSettings } from '@/widgets/settings/external-session-settings';
 import { SessionWatcherSettings } from '@/widgets/settings/session-watcher-settings';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
 export function renderImportPage({

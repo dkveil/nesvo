@@ -20,9 +20,9 @@ import type { PaletteCommand } from '@/features/command-palette';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { entityKey } from '@/shared/lib/host-key';
 import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
-import type { useHousekeeping } from '../use-housekeeping';
+import type { useHousekeeping } from './use-housekeeping';
 import type { SettingsPage } from '@/widgets/settings';
-import { workspaceCommands } from '../workspace-commands';
+import { workspaceCommands } from './workspace-commands';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type {
   WorkspaceStore,

@@ -19,7 +19,7 @@ import {
 } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
 import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
 import type { Dispatch, SetStateAction } from 'react';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';

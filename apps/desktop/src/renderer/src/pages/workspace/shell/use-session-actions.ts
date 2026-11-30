@@ -10,8 +10,8 @@ import type {
 import { errorDetail, type SessionFilterKeys } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
 import type { ModelSelection } from '@/widgets/conversation';
-import { useHousekeeping } from '../use-housekeeping';
-import { desktopApi } from '../use-sessions';
+import { useHousekeeping } from './use-housekeeping';
+import { desktopApi } from '../model/use-sessions';
 import { resumeCandidates } from '@/features/resume-session/resume-candidates';
 import {
   canFinishAfterMerge,

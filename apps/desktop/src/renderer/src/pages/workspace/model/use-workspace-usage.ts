@@ -1,6 +1,6 @@
 import type { DesktopSession as Session, Computer } from '@nesvo/contracts';
-import { desktopApi } from '../use-sessions';
-import { useProviderUsage } from '../use-provider-usage';
+import { desktopApi } from './use-sessions';
+import { useProviderUsage } from './use-provider-usage';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseWorkspaceUsageInput = {

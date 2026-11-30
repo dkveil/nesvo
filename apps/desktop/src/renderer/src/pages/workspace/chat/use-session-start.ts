@@ -25,7 +25,7 @@ import type { SelectedSkill } from '@/features/select-skill';
 import type { ModelSelection } from '@/widgets/conversation';
 import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { supportsWorktreeRecipes } from '@/entities/worktree-recipe';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import {
   expandReferences,
   type useFileReferences,

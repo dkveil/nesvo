@@ -1,7 +1,7 @@
 import type { DesktopSession as Session } from '@nesvo/contracts';
 import { entityKey } from '@/shared/lib/host-key';
 import type { SettingsPage } from '@/widgets/settings';
-import type { desktopApi } from '../use-sessions';
+import type { desktopApi } from '../model/use-sessions';
 import type { PullRequestTarget } from '@/entities/pull-request';
 import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';

@@ -57,7 +57,7 @@ import { ProviderUsage } from '@/widgets/provider-rail';
 import { Hint } from '@/shared/ui/tooltip';
 import type { ScheduledJob } from '@/entities/scheduled-job';
 import { cn } from '@/shared/lib/cn';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import { SessionPullRequest } from '@/features/session-pull-request';
 import type { PullRequestTarget } from '@/entities/pull-request';
 import type {

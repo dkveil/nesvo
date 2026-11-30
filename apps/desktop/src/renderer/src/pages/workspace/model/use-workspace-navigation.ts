@@ -21,7 +21,7 @@ import {
 import type { AutomationValues } from '@/features/edit-automation';
 import type { useDefaultSessionFolders } from '@/features/default-session-folder';
 import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { readWorkspaceLocation } from '../location';
+import { readWorkspaceLocation } from './location';
 import type {
   WorkspaceStore,
   WorkspacePanel,

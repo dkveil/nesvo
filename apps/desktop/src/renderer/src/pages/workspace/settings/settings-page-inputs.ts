@@ -4,7 +4,7 @@ import type { useClaudeAutonomy } from '@/features/session-mode/use-claude-auton
 import type { SessionSidebar } from '@/widgets/session-sidebar';
 import type { SettingsPage } from '@/widgets/settings';
 import type { SettingsAuthorityReview } from '@/features/configuration/authority-review';
-import type { useProviderProfiles } from '../use-provider-profiles';
+import type { useProviderProfiles } from '../model/use-provider-profiles';
 import type {
   Dispatch,
   SetStateAction,

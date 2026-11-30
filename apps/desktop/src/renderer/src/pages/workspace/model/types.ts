@@ -1,8 +1,8 @@
 import type { WorkflowRun } from '@nesvo/contracts';
 import type { Provider } from '@/entities/session';
 import type { ProviderUsage } from '@/widgets/provider-rail';
-import type { useSessions } from '../use-sessions';
-import type { useScheduledJobs } from '../use-scheduled-jobs';
+import type { useSessions } from './use-sessions';
+import type { useScheduledJobs } from '../operations/automations/use-scheduled-jobs';
 import type { ComponentProps } from 'react';
 
 export type WorkspacePanel =

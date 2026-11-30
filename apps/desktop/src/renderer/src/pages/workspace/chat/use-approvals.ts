@@ -10,7 +10,7 @@ import { errorDetail, providerModes } from '@/entities/session';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import { useStageDecisions } from '@/widgets/session-stages';
 import type { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseApprovalsInput = {

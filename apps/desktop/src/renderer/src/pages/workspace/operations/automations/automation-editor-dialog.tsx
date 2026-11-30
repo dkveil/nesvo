@@ -5,7 +5,7 @@ import {
 import { entityKey } from '@/shared/lib/host-key';
 import type { SettingsPage } from '@/widgets/settings';
 import type { ScheduledJob } from '@/entities/scheduled-job';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type {
   WorkspaceStore,

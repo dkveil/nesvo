@@ -7,8 +7,8 @@ import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
 import type { SettingsPage } from '@/widgets/settings';
 import { cn } from '@/shared/lib/cn';
-import { SidebarResizer } from '../sidebar-resizer';
-import { clampSidebarWidth } from '../sidebar-width';
+import { SidebarResizer } from './sidebar-resizer';
+import { clampSidebarWidth } from './sidebar-width';
 import type {
   Dispatch,
   SetStateAction,

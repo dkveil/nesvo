@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { DesktopReview as Review } from '@nesvo/contracts';
-import { saveWorkspaceLocation } from '../location';
+import { saveWorkspaceLocation } from './location';
 import type {
   WorkspaceStore,
   WorkspacePanel,

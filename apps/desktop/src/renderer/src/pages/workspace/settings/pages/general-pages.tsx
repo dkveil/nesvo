@@ -7,7 +7,7 @@ import {
   NotificationsSettings,
   SharingSettings,
 } from '@/widgets/settings';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
 export function renderGeneralPage({

@@ -10,9 +10,9 @@ import type { ThreadSetup } from '@/features/new-thread';
 import type { PaletteMode } from '@/features/command-palette';
 import { useGitBranch } from '@/features/git-branch/use-git-branch';
 import type { SettingsPage } from '@/widgets/settings';
-import { desktopApi } from '../use-sessions';
-import { readSidebarOpen } from '../sidebar-preference';
-import { useWorkspaceShortcuts } from '../use-workspace-shortcuts';
+import { desktopApi } from '../model/use-sessions';
+import { readSidebarOpen } from './sidebar-preference';
+import { useWorkspaceShortcuts } from './use-workspace-shortcuts';
 import type {
   WorkspaceStore,
   WorkspacePanel,

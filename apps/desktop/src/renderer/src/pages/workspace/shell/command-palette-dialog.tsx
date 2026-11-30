@@ -4,7 +4,7 @@ import {
   type PaletteCommand,
   type PaletteMode,
 } from '@/features/command-palette';
-import { paletteSessions, visibleCommands } from '../workspace-commands';
+import { paletteSessions, visibleCommands } from './workspace-commands';
 import type { Dispatch, SetStateAction } from 'react';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { SessionFilterKeys } from '@/entities/session';

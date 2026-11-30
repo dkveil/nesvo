@@ -9,8 +9,8 @@ import type { SessionMode } from '@nesvo/contracts';
 import type { ThreadSetup } from '@/features/new-thread';
 import type { SelectedSkill } from '@/features/select-skill';
 import type { ModelSelection } from '@/widgets/conversation';
-import { desktopApi } from '../use-sessions';
-import { readDrafts, writeDrafts } from '../draft-store';
+import { desktopApi } from '../model/use-sessions';
+import { readDrafts, writeDrafts } from './draft-store';
 import {
   useFileReferences,
   type FileReference,

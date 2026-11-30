@@ -10,7 +10,7 @@ import {
   ConfigurationDevicesSettings,
   ConfigurationHistorySettings,
 } from '@/widgets/settings/configuration-settings';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import { McpSettings } from '@/widgets/settings/mcp-settings';
 import { SetupProfileSettings } from '@/widgets/settings/setup-profile-settings';
 import { SetupFindings } from '@/widgets/settings/setup-findings';

@@ -48,7 +48,7 @@ import {
 import type { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
 import type { SettingsPage } from '@/widgets/settings';
 import { cn } from '@/shared/lib/cn';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import { SessionWorkflowChip } from '@/features/session-workflow';
 import { attachmentSupport } from '@/features/attach-files/attachment-support';
 import type { FileReference } from '@/features/file-mentions/references';

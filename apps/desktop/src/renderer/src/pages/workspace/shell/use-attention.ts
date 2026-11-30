@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import notificationIcon from '../../../../../build/icons/256x256.png';
+import notificationIcon from '../../../../../../build/icons/256x256.png';
 import { latestStageReport, pendingStageQuestion } from '@nesvo/contracts';
 import { entityKey } from '@/shared/lib/host-key';
 import { readNotificationsEnabled } from '@/shared/lib/notification-preference';

@@ -19,7 +19,7 @@ import {
 } from '@/entities/worktree-recipe';
 import { useSessionIngressHistory } from '@/features/session-ingress/use-session-ingress-history';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import { useMcpConnections } from '@/features/session-mcp/use-mcp-connections';
 import { useMcpConfiguration } from '@/features/session-mcp/use-mcp-configuration';
 import type {

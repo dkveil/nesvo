@@ -12,7 +12,7 @@ import type { NewWorkflowDraft } from '@/features/new-workflow/new-workflow-dial
 import { resolveGate } from '@/features/new-thread/workflow-choice';
 import { entityKey } from '@/shared/lib/host-key';
 import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type {
   WorkspaceStore,
   WorkspacePanel,

@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { entityKey } from '@/shared/lib/host-key';
 import { hasEarlierMessages } from '@nesvo/contracts';
-import { readSeen, writeSeen } from '../seen-store';
+import { readSeen, writeSeen } from './seen-store';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseSeenSessionsInput = {

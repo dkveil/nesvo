@@ -9,7 +9,7 @@ import { hostKey } from '@/shared/lib/host-key';
 import { useInboxGateRules } from '@/widgets/review-inbox/use-inbox-gate-rules';
 import { useInboxItems, type HostedInboxItem } from '@/features/inbox-rules';
 import { useStageDecisions } from '@/widgets/session-stages';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { PullRequestTarget } from '@/entities/pull-request';
 import type {
   WorkspaceStore,

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { entityKey } from '@/shared/lib/host-key';
-import { readSidebarOpen } from '../sidebar-preference';
+import { readSidebarOpen } from './sidebar-preference';
 import {
   readSessionFilter,
   saveSessionFilter,
-} from '../session-filter-preference';
+} from './session-filter-preference';
 import {
   focusSidebarSession,
   isSidebarSessionFocused,
   sidebarSection,
   sidebarSessionKeys,
-} from '../sidebar-order';
+} from './sidebar-order';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { SessionFilterKeys, SessionFilter } from '@/entities/session';
 

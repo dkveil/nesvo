@@ -47,12 +47,12 @@ import {
   SubsessionsSection,
 } from '@/widgets/session-card';
 import type { SettingsPage } from '@/widgets/settings';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { AgentCommentTarget } from '@/features/code-comments/agent-target';
 import { ChangesRow } from '@/features/session-changes/changes-row';
 import { PullRequestCard } from '@/features/session-pull-request/pull-request-card';
 import type { PullRequestTarget } from '@/entities/pull-request';
-import type { useProviderUsage } from '../use-provider-usage';
+import type { useProviderUsage } from '../model/use-provider-usage';
 import { PanelPlaceholder } from '../panel-placeholder';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import type {

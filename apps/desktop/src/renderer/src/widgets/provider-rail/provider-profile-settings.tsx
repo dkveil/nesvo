@@ -18,7 +18,7 @@ import { Input } from '@/shared/ui/input';
 import { SelectField } from '@/shared/ui/select-field';
 import { SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { useProviderUsage } from '@/pages/workspace/use-provider-usage';
+import { useProviderUsage } from '@/pages/workspace/model/use-provider-usage';
 import { ProviderAccounts } from './provider-accounts';
 
 const NEW = 'new';

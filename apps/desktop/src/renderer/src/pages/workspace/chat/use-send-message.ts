@@ -17,7 +17,7 @@ import { errorDetail, type ProviderState } from '@/entities/session';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import type { SelectedSkill } from '@/features/select-skill';
 import type { ModelSelection } from '@/widgets/conversation';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import {
   expandReferences,
   type useFileReferences,

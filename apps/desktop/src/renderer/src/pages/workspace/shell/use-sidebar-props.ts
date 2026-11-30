@@ -5,7 +5,7 @@ import type { useRunningApps } from '@/features/running-apps/use-running-apps';
 import type { useInboxGateRules } from '@/widgets/review-inbox/use-inbox-gate-rules';
 import type { useInboxItems } from '@/features/inbox-rules';
 import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
-import type { useHousekeeping } from '../use-housekeeping';
+import type { useHousekeeping } from './use-housekeeping';
 import type { SettingsPage } from '@/widgets/settings';
 import type { Dispatch, SetStateAction } from 'react';
 import type {

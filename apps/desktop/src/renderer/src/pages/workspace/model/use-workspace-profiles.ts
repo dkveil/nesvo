@@ -1,5 +1,5 @@
 import type { DesktopSession as Session } from '@nesvo/contracts';
-import { useProviderProfiles } from '../use-provider-profiles';
+import { useProviderProfiles } from './use-provider-profiles';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseWorkspaceProfilesInput = {

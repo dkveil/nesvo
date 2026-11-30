@@ -4,7 +4,7 @@ import { CodeReviewSettings } from '@/widgets/code-review-settings';
 import { TrackedRepositoriesSettings } from '@/widgets/tracked-repositories-settings';
 import { GateRuleSettings } from '@/features/gate-rules/gate-rule-settings';
 import { ProjectBrowserSetting } from '@/features/configuration/project-browser-setting';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
 export function renderCodeReviewPage({

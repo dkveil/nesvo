@@ -5,7 +5,7 @@ import { RepositoryTrustSettings } from '@/widgets/settings/repository-trust-set
 import { ProviderUsageGateSettings } from '@/widgets/settings/provider-usage-gate-settings';
 import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integrations-settings';
 import { DefaultsSettings } from '@/widgets/settings';
-import { desktopApi } from '../../use-sessions';
+import { desktopApi } from '../../model/use-sessions';
 import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
 export function renderDefaultsPage({

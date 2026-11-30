@@ -7,7 +7,7 @@ import {
 import { entityKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
-import { supportsScheduledJobs } from '../../use-scheduled-jobs';
+import { supportsScheduledJobs } from './use-scheduled-jobs';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type {
   WorkspaceStore,

@@ -4,7 +4,7 @@ import { GitPullRequest } from 'lucide-react';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { SettingsPage } from '@/widgets/settings';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { AgentCommentTarget } from '@/features/code-comments/agent-target';
 import { referenceKey, type PullRequestTarget } from '@/entities/pull-request';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';

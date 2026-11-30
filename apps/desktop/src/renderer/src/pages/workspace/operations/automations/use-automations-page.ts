@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { DesktopSession as Session } from '@nesvo/contracts';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
-import { useScheduledJobs } from '../../use-scheduled-jobs';
+import { useScheduledJobs } from './use-scheduled-jobs';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseAutomationsStateInput = {

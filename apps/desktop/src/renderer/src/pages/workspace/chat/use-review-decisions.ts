@@ -12,7 +12,7 @@ import type {
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 type UseReviewDecisionsInput = {

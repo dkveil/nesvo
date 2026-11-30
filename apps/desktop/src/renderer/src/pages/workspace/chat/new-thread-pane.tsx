@@ -9,7 +9,7 @@ import { entityKey } from '@/shared/lib/host-key';
 import type { SelectedSkill } from '@/features/select-skill';
 import type { useGitBranch } from '@/features/git-branch/use-git-branch';
 import type { SettingsPage } from '@/widgets/settings';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { FileReference } from '@/features/file-mentions/references';
 import type { ComposerAttachments } from '@/features/attach-files/use-composer-attachments';
 import { NewSessionSetupFinding } from '@/widgets/settings/setup-findings';

@@ -15,7 +15,7 @@ mock.module('react',()=>({useEffect:action=>action(),useRef:initial=>refs[cursor
 const {saveTextFile}=await import('../../desktop/src/main/app-files.ts');
 const {sessionMarkdown,sessionMarkdownFileName}=await import('../../desktop/src/renderer/src/entities/session/session-markdown.ts');
 const {initializeLogging,writeHostOutput,stopLogging}=await import('../../desktop/src/main/logging.ts');
-const {useAttention}=await import('../../desktop/src/renderer/src/pages/workspace/use-attention.ts');
+const {useAttention}=await import('../../desktop/src/renderer/src/pages/workspace/shell/use-attention.ts');
 const notifications=[];
 globalThis.Notification=class {
   static permission='granted';

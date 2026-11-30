@@ -6,7 +6,7 @@ import {
 } from 'react';
 import type { DesktopSession as Session } from '@nesvo/contracts';
 import { entityKey } from '@/shared/lib/host-key';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import {
   pullRequestsUnavailableReason,
   sameReference,

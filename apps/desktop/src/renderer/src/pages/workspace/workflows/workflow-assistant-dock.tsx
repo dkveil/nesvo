@@ -9,7 +9,7 @@ import type { AssistantContext } from '@/widgets/workflow-assistant';
 import type { AssistantChange } from '@nesvo/contracts';
 import type { AutomationValues } from '@/features/edit-automation';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type {
   WorkspaceStore,
   WorkspacePanel,

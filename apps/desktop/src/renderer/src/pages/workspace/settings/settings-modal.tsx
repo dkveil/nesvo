@@ -17,9 +17,9 @@ import {
   Settings,
   type SettingsPage,
 } from '@/widgets/settings';
-import { desktopApi } from '../use-sessions';
+import { desktopApi } from '../model/use-sessions';
 import type { SettingsAuthorityReview } from '@/features/configuration/authority-review';
-import type { useProviderProfiles } from '../use-provider-profiles';
+import type { useProviderProfiles } from '../model/use-provider-profiles';
 import type {
   WorkspaceStore,
   WorkspaceAutomations,
