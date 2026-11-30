@@ -31,3 +31,7 @@ test('adds the date when the reset is on another day', () => {
   assert.doesNotMatch(formatResetTime(sameDay, now), /\d{4}/);
   assert.match(formatResetTime(later, now), /2099/);
 });
+
+test('leaves out the relative time for distant resets', () => {
+  assert.equal(formatTimeUntil('2099-01-02T03:04:05.000Z', now), '');
+});

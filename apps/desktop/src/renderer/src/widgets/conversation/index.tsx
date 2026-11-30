@@ -1481,7 +1481,7 @@ export function Conversation({
                   actions={
                     <Button
                       type="button"
-                      size="xs"
+                      size="sm"
                       variant="ghost"
                       disabled={!canSend || sending}
                       onClick={() => messageInput.current?.focus()}
@@ -1528,8 +1528,8 @@ export function Conversation({
                         {canResend && (
                           <Button
                             type="button"
-                            size="xs"
-                            variant="outline"
+                            size="sm"
+                            variant="secondary"
                             disabled={!canSend || sending}
                             onClick={onResend}
                           >
@@ -1538,7 +1538,7 @@ export function Conversation({
                         )}
                         <Button
                           type="button"
-                          size="xs"
+                          size="sm"
                           variant="ghost"
                           disabled={!canSend || sending}
                           onClick={() => messageInput.current?.focus()}

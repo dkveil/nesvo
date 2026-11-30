@@ -77,10 +77,11 @@ function UsageLimitText({
   const time = formatResetTime(cause.resetsAt, now);
   if (!resetPending(cause.resetsAt, now))
     return <p>The limit reset at {time}. You can resend the last message.</p>;
+  const until = formatTimeUntil(cause.resetsAt, now);
   return (
     <p>
-      {situation} It resets at <time dateTime={cause.resetsAt}>{time}</time> (
-      {formatTimeUntil(cause.resetsAt, now)}). Resend becomes available then.
+      {situation} It resets at <time dateTime={cause.resetsAt}>{time}</time>
+      {until ? ` (${until})` : ''}. Resend becomes available then.
     </p>
   );
 }
