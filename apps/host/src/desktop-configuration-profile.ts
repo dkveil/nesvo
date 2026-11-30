@@ -1,5 +1,7 @@
 import {
   configurationProfileSchema,
+  defaultExperimentalFeatures,
+  unknownExperimentalAreas,
   type ConfigurationProfile,
   type ConfigurationTarget,
   type ConfigurationValue,
@@ -22,6 +24,7 @@ const fields = {
   'interface-size': 'interfaceZoom',
   'automatic-updates': 'automaticUpdates',
   'running-apps': 'runningApps',
+  'experimental-features': 'experimentalFeatures',
 } as const;
 type Key = keyof typeof fields;
 const metadataKey = (field: keyof ConfigurationProfile) =>
@@ -83,6 +86,11 @@ export class DesktopConfigurationProfile {
         return { kind: 'interface-size', value: profile.interfaceZoom };
       if (key === 'running-apps')
         return { kind: 'enabled', value: profile.runningApps ?? false };
+      if (key === 'experimental-features')
+        return {
+          kind: 'experimental-features',
+          value: profile.experimentalFeatures ?? defaultExperimentalFeatures,
+        };
       if (key === 'automatic-updates' && profile.automaticUpdates !== undefined)
         return { kind: 'enabled', value: profile.automaticUpdates };
       throw new ConfigurationRefusal(
@@ -114,6 +122,7 @@ export class DesktopConfigurationProfile {
       (before, after) => {
         if (
           key === 'running-apps' ||
+          key === 'experimental-features' ||
           key === 'color-scheme' ||
           key === 'notifications' ||
           key === 'interface-size'
@@ -132,6 +141,14 @@ export class DesktopConfigurationProfile {
         return 'review';
       },
       value => {
+        if (
+          value.kind === 'experimental-features' &&
+          unknownExperimentalAreas(value.value).length
+        )
+          throw new ConfigurationRefusal(
+            'invalid-request',
+            `These are not experimental feature areas: ${unknownExperimentalAreas(value.value).join(', ')}.`,
+          );
         if (
           value.kind === 'new-session' &&
           value.value.mode &&

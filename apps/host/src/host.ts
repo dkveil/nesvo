@@ -2344,7 +2344,8 @@ export const serveHost = ({
             (target.key === 'notifications' ||
               target.key === 'keep-running' ||
               target.key === 'automatic-updates' ||
-              target.key === 'running-apps')
+              target.key === 'running-apps' ||
+              target.key === 'experimental-features')
           )
             return profile.slot(target);
           if (inboxSettings.kind !== 'database')
@@ -2735,6 +2736,7 @@ export const serveHost = ({
                 { area: 'appearance', key: 'interface-size' },
                 { area: 'settings', key: 'notifications' },
                 { area: 'settings', key: 'running-apps' },
+                { area: 'settings', key: 'experimental-features' },
               ]
             : [],
           async (area, project, signal) => {
@@ -2813,7 +2815,12 @@ export const serveHost = ({
                 { area, key: 'workflow-learning' },
                 { area, key: 'workflow-project-browser' },
                 { area, key: 'minimum-free-space' },
-                ...(profile ? [{ area, key: 'running-apps' as const }] : []),
+                ...(profile
+                  ? [
+                      { area, key: 'running-apps' as const },
+                      { area, key: 'experimental-features' as const },
+                    ]
+                  : []),
                 ...(desktop?.keepRunning !== undefined
                   ? [{ area, key: 'keep-running' as const }]
                   : []),
