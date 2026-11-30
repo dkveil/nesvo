@@ -3406,7 +3406,6 @@ test(
         NESVO_TEST_MODE: '1',
         NESVO_WORKFLOWS_HOME: home,
         NESVO_FIXTURE_RECOVERY_DISCONNECT: '1',
-        NESVO_WORK_LAPTOP_MODE: '1',
       });
     let host = startHost();
     t.after(async () => {
