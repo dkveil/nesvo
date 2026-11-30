@@ -1386,6 +1386,15 @@ export const serveHost = ({
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => autonomy.current?.close()),
       );
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          sessions.onRunFinished(run => {
+            const session = store.get(run.sessionId);
+            if (session) autonomy.current?.observeFinishedSession(session);
+          }),
+        ),
+        release => Effect.sync(release),
+      );
       const computerId = String(
         database
           .prepare('SELECT value FROM metadata WHERE key = ?')

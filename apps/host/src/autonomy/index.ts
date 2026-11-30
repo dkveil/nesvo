@@ -323,6 +323,8 @@ export function installAutonomy(ports: Ports) {
       if (session) observeSession(session);
     },
     observeSession,
+    observeFinishedSession: (session: Session) =>
+      resolver.observeFinishedSession(session),
     levelFor: (directory: string | undefined) =>
       service.check({
         category: 'full-access',
