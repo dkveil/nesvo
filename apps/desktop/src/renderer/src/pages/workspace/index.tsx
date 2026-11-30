@@ -1,159 +1,13 @@
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/shared/ui/breadcrumb';
-import { Badge } from '@/shared/ui/badge';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type TransitionEvent,
-} from 'react';
-import {
-  type ConversationIdentity,
-  type DesktopSession as Session,
-  type ForkSessionInput,
-  isGroupableSession,
-  terminalResume,
-  type PromptSkill,
-} from '@nesvo/contracts';
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowLeft,
-  BookOpen,
-  FileDown,
-  FolderCheck,
-  ListChecks,
-  FolderInput,
-  FolderOpen,
-  Gauge,
-  GitCompareArrows,
-  GitFork,
-  GitMerge,
-  Menu,
-  PanelLeft,
-  PanelRight,
-  Pencil,
-  Pin,
-  PinOff,
-  Plug,
-  Plus,
-  SquareDashed,
-  SquareTerminal,
-  Trash2,
-} from 'lucide-react';
-import {
-  directoryLabel,
-  errorDetail,
-  providerStatusLabel,
-  sessionMarkdown,
-  sessionMarkdownFileName,
-  sessionRoleLabel,
-  sessionStatusLabel,
-  type Provider,
-} from '@/entities/session';
-import { showsRunStatus } from '@/entities/workflow';
-import { useDefaultSessionFolders } from '@/features/default-session-folder';
-import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
-import { HistorySearchDialog } from '@/features/search-history';
-import { ImportConversation } from '@/features/import-conversation';
-import {
-  CommandPalette,
-  type PaletteCommand,
-  type PaletteMode,
-} from '@/features/command-palette';
-import { SessionCleanup } from '@/features/clean-up-sessions';
-import { SessionDeletion } from '@/features/delete-session';
-import { RenameSessionDialog } from '@/features/rename-session';
-import { MoveToGroupDialog } from '@/widgets/session-sidebar/move-to-group-dialog';
-import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
-import { entityKey, hostKey } from '@/shared/lib/host-key';
-import { TerminalCommandDialog } from '@/features/session-terminal';
-import { Button } from '@/shared/ui/button';
-import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
-import { BranchChip } from '@/features/git-branch/branch-chip';
-import { RunningAppsChip } from '@/features/running-apps/running-apps-chip';
-import { useRunningApps } from '@/features/running-apps/use-running-apps';
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
 import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
 import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
-import { useGitBranch } from '@/features/git-branch/use-git-branch';
-import { FinishWorktreeDialog } from '@/features/session-worktree/finish-worktree';
-import { ForkWorktreeDialog } from '@/features/session-worktree/fork-worktree';
-import { IconButton } from '@/shared/ui/icon-button';
-import { ProjectChip } from '@/shared/ui/project-chip';
-import { Separator } from '@/shared/ui/separator';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from '@/shared/ui/dialog';
-import { StatusMessage } from '@/shared/ui/status-message';
-import { CoordinatorWait } from '@/widgets/delegations/coordinator-wait';
-import { WorkflowStatus } from '@/widgets/workflow-status';
-import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
+import { useState } from 'react';
+import type { Provider } from '@/entities/session';
+import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { SessionReviews } from '@/widgets/session-reviews';
-import { NavigationRail } from '@/widgets/navigation-rail';
-import { SessionSidebar } from '@/widgets/session-sidebar';
-import {
-  RowActionsMenu,
-  type RowAction,
-} from '@/widgets/session-sidebar/row-actions-menu';
-import { useHousekeeping } from './use-housekeeping';
-import { BrandWordmark } from '@/shared/ui/brand-wordmark';
-import { ProviderUsage } from '@/widgets/provider-rail';
-import { Hint } from '@/shared/ui/tooltip';
-import { cn } from '@/shared/lib/cn';
-import { desktopApi, useSessions } from './use-sessions';
-import { PanelStrip } from '@/shared/ui/panel';
-import { CompactInstructionsDialog } from '@/features/conversation-context/compact-instructions-dialog';
-import { conversationActions } from '@/features/conversation-context/conversation-actions';
-import { ResumeSessionDialog } from '@/features/resume-session/resume-session-dialog';
-import { ResumeSessionsDialog } from '@/features/resume-session/resume-sessions-dialog';
-import { resumeCandidates } from '@/features/resume-session/resume-candidates';
-import { FinishAfterMergeDialog } from '@/features/merged-worktree-cleanup/finish-after-merge-dialog';
-import {
-  canFinishAfterMerge,
-  mergedCleanupCandidates,
-} from '@/features/merged-worktree-cleanup/merged-candidates';
-import { cachedPullRequest } from '@/entities/pull-request';
-import { SessionPullRequest } from '@/features/session-pull-request';
+import { useSessions } from './use-sessions';
 import { useAttention } from './use-attention';
 import { useBackgroundAttention } from './use-background-attention';
-import { readSidebarOpen, saveSidebarOpen } from './sidebar-preference';
-import {
-  readSessionFilter,
-  saveSessionFilter,
-} from './session-filter-preference';
-import {
-  focusSidebarSession,
-  isSidebarSessionFocused,
-  sidebarSection,
-  sidebarSessionKeys,
-} from './sidebar-order';
-import { useWorkspaceShortcuts } from './use-workspace-shortcuts';
-import {
-  paletteSessions,
-  visibleCommands,
-  workspaceCommands,
-} from './workspace-commands';
-import { SidebarResizer } from './sidebar-resizer';
-import {
-  clampSidebarWidth,
-  readSidebarWidth,
-  saveSidebarWidth,
-} from './sidebar-width';
 import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
 import {
@@ -172,10 +26,7 @@ import {
   getSessionAttention,
   useSessionFilterKeys,
 } from './model/use-session-filter-keys';
-import {
-  getInboxRoute,
-  countPendingActions,
-} from './model/use-pending-actions';
+import { getInboxRoute } from './model/use-pending-actions';
 import { SettingsModal } from './settings/settings-modal';
 import { SettingsComputerSelect } from './settings/settings-computer-select';
 import { useDraftState, useComposerDrafts } from './chat/use-composer-drafts';
@@ -258,6 +109,40 @@ import { AutomationDetailPane } from './operations/automations/automation-detail
 import { AutomationEditorDialog } from './operations/automations/automation-editor-dialog';
 import { InboxPane } from './operations/inbox/inbox-pane';
 import { CostsPane } from './operations/costs/costs-pane';
+import {
+  useSidebarLayout,
+  useSidebarLayoutEffects,
+} from './shell/use-sidebar-layout';
+import {
+  useHeaderSizing,
+  useHeaderShortcuts,
+  useWorkspaceHeading,
+  useWorkspaceHeader,
+} from './shell/use-header-menu';
+import { usePaletteState } from './shell/use-command-palette';
+import {
+  useSessionFilter,
+  useSessionNavigation,
+} from './shell/use-session-navigation';
+import {
+  useSessionActionState,
+  useHousekeepingActions,
+} from './shell/use-session-actions';
+import { createSessionActions } from './shell/session-actions';
+import {
+  createSessionCommands,
+  createPaletteCommands,
+} from './shell/command-palette';
+import { useWorkspaceRunningApps } from './shell/use-running-apps';
+import { getSidebarProps } from './shell/use-sidebar-props';
+import { createHeaderMenu } from './shell/header-menu';
+import { createSidebarToggle } from './shell/sidebar-toggle';
+import { WorkspaceFrame } from './shell/workspace-frame';
+import { WorkspaceCommandPalette } from './shell/command-palette-dialog';
+import { SessionActionDialogs } from './shell/session-action-dialogs';
+import { AppSidebar } from './shell/app-sidebar';
+import { SessionHeader } from './shell/session-header';
+import { ShellBanners } from './shell/shell-banners';
 
 export function Workspace({
   onOpenOnboarding,
@@ -308,29 +193,46 @@ export function Workspace({
     setCreating,
     navigationVersion,
   } = useNavigationState({ initialSessionProvider });
-  const [palette, setPalette] = useState<{
-    mode: PaletteMode;
-    returnFocus: HTMLElement | null;
-  } | null>(null);
-  const [sessionFilter, setSessionFilter] = useState(readSessionFilter);
-  const lastSelection = useRef({ current: '', previous: '' });
-  const [terminalPending, setTerminalPending] = useState('');
-  const [terminalNames, setTerminalNames] = useState<Record<string, string>>(
-    {},
-  );
-  const [terminalCommand, setTerminalCommand] = useState<{
-    session: Session;
-    command: string;
-  } | null>(null);
-  const [terminalCommandError, setTerminalCommandError] = useState('');
-  const [transcriptImport, setTranscriptImport] = useState<{
-    hostId: string;
-    conversation: ConversationIdentity;
-  } | null>(null);
-  const [historySearch, setHistorySearch] = useState<{
-    query: string;
-    returnFocus: HTMLElement | null;
-  } | null>(null);
+  const {
+    terminalPending,
+    setTerminalPending,
+    terminalNames,
+    setTerminalNames,
+    terminalCommand,
+    setTerminalCommand,
+    terminalCommandError,
+    setTerminalCommandError,
+    transcriptImport,
+    setTranscriptImport,
+    errors,
+    setErrors,
+    restartTarget,
+    setRestartTarget,
+    resumeTarget,
+    setResumeTarget,
+    resumeError,
+    setResumeError,
+    bulkResumeOpen,
+    setBulkResumeOpen,
+    mergeTarget,
+    setMergeTarget,
+    forkTarget,
+    setForkTarget,
+    restartError,
+    setRestartError,
+    finishingWorktree,
+    setFinishingWorktree,
+    renameTarget,
+    setRenameTarget,
+    moveTarget,
+    setMoveTarget,
+    cleanupOpen,
+    setCleanupOpen,
+    deleteTarget,
+    setDeleteTarget,
+    threadActionPending,
+    setThreadActionPending,
+  } = useSessionActionState();
   const [feedbackNotice, setFeedbackNotice] = useState<{
     key: string;
     text: string;
@@ -373,26 +275,21 @@ export function Workspace({
   const [runningAppsSetting] = useRunningAppsEnabled();
   const runningAppsEnabled =
     runningAppsSetting && isFeatureVisible('running-apps');
-  const [sidebar, setSidebar] = useState(() => ({
-    open: readSidebarOpen(),
-    moving: false,
-  }));
-  const sidebarOpen = sidebar.open;
-  const isMac = document.documentElement.dataset.platform === 'mac';
-  const [fullScreen, setFullScreen] = useState(false);
-  useEffect(() => {
-    if (isMac) return window.nesvo.onFullScreenChanged(setFullScreen);
-  }, [isMac]);
-  const macWindowed = isMac && !fullScreen;
-  const sidebarShown = sidebar.open || sidebar.moving;
-  const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
-  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
-  const visibleSidebarWidth = clampSidebarWidth(sidebarWidth, viewportWidth);
-  const sidebarToggle = useRef<HTMLButtonElement | null>(null);
-  const navigationToggle = useRef<HTMLButtonElement | null>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const headerActionsTrigger = useRef<HTMLButtonElement>(null);
-  const [narrowHeader, setNarrowHeader] = useState(false);
+  const {
+    sidebar,
+    setSidebar,
+    sidebarOpen,
+    macWindowed,
+    sidebarShown,
+    sidebarWidth,
+    setSidebarWidth,
+    viewportWidth,
+    setViewportWidth,
+    visibleSidebarWidth,
+    sidebarToggle,
+    navigationToggle,
+    headerActionsTrigger,
+  } = useSidebarLayout();
   const {
     fileLink,
     setFileLink,
@@ -460,17 +357,6 @@ export function Workspace({
     supportsAutonomy,
     hostOffline,
   } = useHostCapabilities({ store });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [restartTarget, setRestartTarget] = useState<Session | null>(null);
-  const [resumeTarget, setResumeTarget] = useState<{
-    session: Session;
-    messageId: string;
-  } | null>(null);
-  const [resumeError, setResumeError] = useState('');
-  const [bulkResumeOpen, setBulkResumeOpen] = useState(false);
-  const [mergeTarget, setMergeTarget] = useState<Session | null>(null);
-  const [forkTarget, setForkTarget] = useState<Session | null>(null);
-  const [restartError, setRestartError] = useState('');
   const {
     compactTarget,
     setCompactTarget,
@@ -479,12 +365,6 @@ export function Workspace({
     compactError,
     setCompactError,
   } = useConversationActionState();
-  const [finishingWorktree, setFinishingWorktree] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<Session | null>(null);
-  const [moveTarget, setMoveTarget] = useState<Session | null>(null);
-  const [cleanupOpen, setCleanupOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Session | null>(null);
-  const [threadActionPending, setThreadActionPending] = useState(false);
   const { sending, setSending, sendingRef, sendAttempts, stopping } =
     useSendState();
   const {
@@ -694,21 +574,12 @@ export function Workspace({
       creating,
       selectedRun,
     });
-  const panelBesideSession =
-    !!cardSession &&
-    !!visiblePanel &&
-    (visiblePanel === 'pull-request' || viewportWidth >= 1200);
-  const compactSessionHeader = panelBesideSession && narrowHeader;
-  const headerIconSize = compactSessionHeader ? 24 : 32;
-  useEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-    const observer = new ResizeObserver(() =>
-      setNarrowHeader(header.clientWidth < 640),
-    );
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
+  const {
+    headerRef,
+    panelBesideSession,
+    compactSessionHeader,
+    headerIconSize,
+  } = useHeaderSizing({ cardSession, visiblePanel, viewportWidth });
   useWorkspaceLocation({
     store,
     selectedKey,
@@ -718,67 +589,25 @@ export function Workspace({
     diffReview,
     diffTarget,
   });
-  useEffect(() => {
-    saveSidebarOpen(sidebarOpen);
-  }, [sidebarOpen]);
-  useEffect(() => {
-    saveSidebarWidth(sidebarWidth);
-  }, [sidebarWidth]);
-  useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  const setSidebarOpen = useCallback((open: boolean) => {
-    const reducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    setSidebar(current =>
-      current.open === open ? current : { open, moving: !reducedMotion },
-    );
-  }, []);
-  const settleSidebar = (event: TransitionEvent<HTMLDivElement>) => {
-    if (
-      event.target === event.currentTarget &&
-      event.propertyName === '--sidebar-extent'
-    )
-      setSidebar(current => ({ ...current, moving: false }));
-  };
-  const toggleSidebar = useCallback(
-    (open: boolean) => {
-      setSidebarOpen(open);
-      requestAnimationFrame(() => sidebarToggle.current?.focus());
-    },
-    [setSidebarOpen],
-  );
-  const openHistorySearch = useCallback((query = '') => {
-    const focused = document.activeElement;
-    setHistorySearch(
-      current =>
-        current ?? {
-          query: query.slice(0, 200),
-          returnFocus: focused instanceof HTMLElement ? focused : null,
-        },
-    );
-  }, []);
-  const openPalette = useCallback((mode: PaletteMode) => {
-    const focused = document.activeElement;
-    setPalette(
-      current =>
-        current ?? {
-          mode,
-          returnFocus: focused instanceof HTMLElement ? focused : null,
-        },
-    );
-  }, []);
-  useEffect(() => {
-    saveSessionFilter(sessionFilter);
-  }, [sessionFilter]);
-  useEffect(() => {
-    const last = lastSelection.current;
-    if (!selectedKey || selectedKey === last.current) return;
-    lastSelection.current = { current: selectedKey, previous: last.current };
-  }, [selectedKey]);
+  const { setSidebarOpen, settleSidebar, toggleSidebar } =
+    useSidebarLayoutEffects({
+      sidebarOpen,
+      sidebarWidth,
+      setViewportWidth,
+      setSidebar,
+      sidebarToggle,
+    });
+  const {
+    palette,
+    setPalette,
+    historySearch,
+    setHistorySearch,
+    openHistorySearch,
+    openPalette,
+  } = usePaletteState();
+  const { sessionFilter, setSessionFilter, lastSelection } = useSessionFilter({
+    selectedKey,
+  });
   const { filterKeys } = useSessionFilterKeys({
     store,
     inboxRules,
@@ -1055,171 +884,40 @@ export function Workspace({
     setPanel,
     draftLimitCharacters: DRAFT_LIMIT_CHARACTERS,
   });
-  const housekeeping = useHousekeeping(store, openCreateInGroup);
-  const cleanupAvailable = store.computers.some(computer =>
-    housekeeping.supports(computer.id),
-  );
-  const openCleanup = () => {
-    setNavigationOpen(false);
-    setCleanupOpen(true);
-  };
-  const cleanupBusyKeys = useMemo(
-    () => new Set([...filterKeys['needs-me'], ...filterKeys.running]),
-    [filterKeys],
-  );
-  const forkSession = async (
-    target: Session,
-    worktree?: ForkSessionInput['worktree'],
-  ) => {
-    setThreadActionPending(true);
-    try {
-      const fork = await desktopApi(target.hostId).forkSession({
-        sessionId: target.id,
-        ...(worktree ? { worktree } : {}),
-      });
-      store.merge([fork]);
-      select(entityKey(fork));
-    } catch (error) {
-      const key = entityKey(target);
-      setErrors(previous => ({ ...previous, [key]: errorDetail(error) }));
-      select(key);
-    } finally {
-      setThreadActionPending(false);
-    }
-  };
-  const chooseFork = async (target: Session) => {
-    const supportsWorktree = store.computers
-      .find(computer => computer.id === target.hostId)
-      ?.capabilities.includes('session-worktree-tools');
-    if (supportsWorktree) {
-      setThreadActionPending(true);
-      try {
-        const git =
-          target.worktree ||
-          (
-            await desktopApi(target.hostId).readGitBranch({
-              directory: target.directory,
-            })
-          ).kind !== 'none';
-        if (git) {
-          setForkTarget(target);
-          return;
-        }
-      } catch {
-        await forkSession(target);
-        return;
-      } finally {
-        setThreadActionPending(false);
-      }
-    }
-    await forkSession(target);
-  };
-  const restartSession = async (target: Session) => {
-    setThreadActionPending(true);
-    setRestartError('');
-    try {
-      const session = await desktopApi(target.hostId).restartSession({
-        sessionId: target.id,
-        revision: target.revision,
-      });
-      store.merge([session]);
-      const key = entityKey(session);
-      setErrors(previous => ({ ...previous, [key]: '' }));
-      setModeSelections(previous => ({ ...previous, [key]: null }));
-      setModelSelections(previous => ({ ...previous, [key]: null }));
-      setRestartTarget(null);
-      select(key);
-      return true;
-    } catch (error) {
-      setRestartError(errorDetail(error));
-      return false;
-    } finally {
-      setThreadActionPending(false);
-    }
-  };
-  const resumeSession = async (
-    target: Session,
-    messageId: string,
-    text: string,
-    promptSkill?: PromptSkill,
-  ) => {
-    setThreadActionPending(true);
-    setResumeError('');
-    try {
-      const session = await desktopApi(target.hostId).resumeSession({
-        sessionId: target.id,
-        messageId,
-        revision: target.revision,
-        text,
-        ...(promptSkill ? { promptSkill } : {}),
-      });
-      store.merge([session]);
-      const key = entityKey(session);
-      setErrors(previous => ({ ...previous, [key]: '' }));
-      setResumeTarget(null);
-      select(key);
-      return true;
-    } catch (error) {
-      setResumeError(errorDetail(error));
-      return false;
-    } finally {
-      setThreadActionPending(false);
-    }
-  };
-  const resumeFromList = async (
-    target: Session,
-    messageId: string,
-    text: string,
-    promptSkill?: PromptSkill,
-  ) => {
-    try {
-      const session = await desktopApi(target.hostId).resumeSession({
-        sessionId: target.id,
-        messageId,
-        revision: target.revision,
-        text,
-        ...(promptSkill ? { promptSkill } : {}),
-      });
-      store.merge([session]);
-      return null;
-    } catch (error) {
-      return errorDetail(error);
-    }
-  };
-  const bulkResumeCandidates = resumeCandidates({
-    sessions: store.sessions.filter(
-      session => !session.archivedAt && store.hostReady(session.hostId),
-    ),
+  const {
+    housekeeping,
+    cleanupAvailable,
+    openCleanup,
+    cleanupBusyKeys,
+    forkSession,
+    chooseFork,
+    restartSession,
+    resumeSession,
+    resumeFromList,
+    bulkResumeCandidates,
+    latestSession,
+    offersFinishAfterMerge,
+    mergedCleanup,
+    openResume,
+  } = useHousekeepingActions({
+    store,
+    openCreateInGroup,
+    setNavigationOpen,
+    setCleanupOpen,
+    filterKeys,
+    setThreadActionPending,
+    select,
+    setErrors,
+    setForkTarget,
+    setRestartError,
+    setModeSelections,
+    setModelSelections,
+    setRestartTarget,
+    setResumeError,
+    setResumeTarget,
     supportsResume,
+    supportsMergedCleanup,
   });
-  const latestSession = (target: Session) =>
-    store.sessions.find(session => entityKey(session) === entityKey(target)) ??
-    target;
-  const offersFinishAfterMerge = (session: Session) =>
-    supportsMergedCleanup(session.hostId) &&
-    store.hostReady(session.hostId) &&
-    canFinishAfterMerge(session) &&
-    !!session.pullRequest &&
-    cachedPullRequest(session.hostId, session.pullRequest)?.state === 'merged';
-  const mergedCleanup = {
-    candidates: mergedCleanupCandidates(
-      store.sessions,
-      hostId => supportsMergedCleanup(hostId) && store.hostReady(hostId),
-    ),
-    read: (session: Session) =>
-      desktopApi(session.hostId).readMergedWorktreeCleanup({
-        sessionId: session.id,
-      }),
-    finish: (session: Session) =>
-      desktopApi(session.hostId).finishMergedWorktree({
-        sessionId: session.id,
-        revision: latestSession(session).revision,
-      }),
-  };
-  const openResume = (session: Session) => {
-    setResumeError('');
-    setResumeTarget({ session, messageId: crypto.randomUUID() });
-  };
   const {
     compactSession,
     managedSession,
@@ -1237,457 +935,79 @@ export function Workspace({
     clearAttempt,
     select,
   });
-  const sessionConversationActions = (session: Session) =>
-    !window.nesvo || managedSession(session)
-      ? []
-      : conversationActions({
-          session,
-          canCompact: supportsCompaction(session.hostId),
-          canRestart: supportsSessionFork(session.hostId),
-          canResume: supportsResume(session.hostId),
-          busy: threadActionBusy(session),
-          onResume: () => openResume(session),
-          onCompact: () => void compactSession(session),
-          onCompactWithInstructions: () => {
-            setCompactError('');
-            setCompactTarget(session);
-          },
-          onRestart: () => {
-            setRestartError('');
-            setRestartTarget(session);
-          },
-        });
-  const threadActions = (session: Session): RowAction[] => {
-    if (!window.nesvo || managedSession(session)) return [];
-    const conversation = sessionConversationActions(session).map(action => ({
-      label: action.label,
-      icon: action.icon,
-      disabled: action.disabled,
-      onSelect: action.run,
-    }));
-    return [
-      ...(supportsSessionFork(session.hostId)
-        ? [
-            {
-              label: 'Fork session',
-              icon: <GitFork />,
-              disabled:
-                threadActionBusy(session) || !session.providerInitialized,
-              onSelect: () => void chooseFork(session),
-            },
-          ]
-        : []),
-      ...conversation,
-      ...(offersFinishAfterMerge(session)
-        ? [
-            {
-              label: 'Finish after merge…',
-              icon: <GitMerge />,
-              disabled: threadActionBusy(session),
-              onSelect: () => setMergeTarget(session),
-            },
-          ]
-        : []),
-    ];
-  };
-  const terminalResumeOf = (session: Session) =>
-    terminalResume(
-      session.provider,
-      session.providerSessionId,
-      session.directory,
-    );
-  const canOpenInTerminal = (session: Session) =>
-    !!window.nesvo &&
-    session.role !== 'worker' &&
-    !session.workflowStepId &&
-    !session.externalAttachment &&
-    !terminalPending &&
-    store.hostReady(session.hostId) &&
-    session.status !== 'running' &&
-    session.status !== 'stopping' &&
-    !!terminalResumeOf(session) &&
-    !!store.computers
-      .find(computer => computer.id === session.hostId)
-      ?.capabilities.includes('terminal-handoff');
-  const showSessionError = (session: Session, message: string) =>
-    setErrors(previous => ({ ...previous, [entityKey(session)]: message }));
-  const openInTerminal = async (session: Session) => {
-    const resume = terminalResumeOf(session);
-    if (!resume) return;
-    if (session.hostId !== 'local') {
-      setTerminalCommandError('');
-      setTerminalCommand({ session, command: resume.commandLine });
-      return;
-    }
-    const key = entityKey(session);
-    setTerminalPending(key);
-    showSessionError(session, '');
-    try {
-      const opened = await window.nesvo.openSessionInTerminal(
-        { sessionId: session.id },
-        session.hostId,
-      );
-      store.merge([opened.session]);
-      setTerminalNames(previous => ({ ...previous, [key]: opened.terminal }));
-    } catch (error) {
-      showSessionError(
-        session,
-        `The terminal could not be opened. ${errorDetail(error)}`,
-      );
-    } finally {
-      setTerminalPending('');
-    }
-  };
-  const handOffToTerminal = async () => {
-    if (!terminalCommand) return true;
-    const { session, command } = terminalCommand;
-    setTerminalCommandError('');
-    try {
-      await navigator.clipboard.writeText(command);
-      store.merge([
-        await desktopApi(session.hostId).setSessionTerminal({
-          sessionId: session.id,
-          attached: true,
-        }),
-      ]);
-      return true;
-    } catch (error) {
-      setTerminalCommandError(errorDetail(error));
-      return false;
-    }
-  };
-  const returnFromTerminal = async (session: Session) => {
-    const key = entityKey(session);
-    setTerminalPending(key);
-    showSessionError(session, '');
-    try {
-      store.merge([
-        await desktopApi(session.hostId).setSessionTerminal({
-          sessionId: session.id,
-          attached: false,
-        }),
-      ]);
-    } catch (error) {
-      showSessionError(
-        session,
-        `The session could not return to Nesvo. ${errorDetail(error)}`,
-      );
-    } finally {
-      setTerminalPending('');
-    }
-  };
-  const terminalAction = (session: Session): RowAction[] =>
-    !window.nesvo ||
-    session.role === 'worker' ||
-    session.workflowStepId ||
-    !store.computers
-      .find(computer => computer.id === session.hostId)
-      ?.capabilities.includes('terminal-handoff')
-      ? []
-      : [
-          {
-            label:
-              session.hostId === 'local'
-                ? 'Open in terminal'
-                : 'Open in terminal…',
-            icon: <SquareTerminal />,
-            disabled: !canOpenInTerminal(session),
-            onSelect: () => void openInTerminal(session),
-          },
-        ];
-  const exportAction = (session: Session): RowAction => ({
-    label: 'Export as Markdown…',
-    icon: <FileDown />,
-    disabled: !window.nesvo,
-    onSelect: () =>
-      void window.nesvo
-        .saveTextFile({
-          defaultName: sessionMarkdownFileName(session),
-          content: sessionMarkdown(session),
-        })
-        .catch((error: unknown) =>
-          setErrors(previous => ({
-            ...previous,
-            [entityKey(session)]:
-              `The session could not be exported. ${errorDetail(error)}`,
-          })),
-        ),
+  const {
+    sessionConversationActions,
+    threadActions,
+    canOpenInTerminal,
+    openInTerminal,
+    handOffToTerminal,
+    returnFromTerminal,
+    exportAction,
+    deleteAction,
+    headerActions,
+  } = createSessionActions({
+    managedSession,
+    supportsCompaction,
+    supportsSessionFork,
+    supportsResume,
+    threadActionBusy,
+    openResume,
+    compactSession,
+    setCompactError,
+    setCompactTarget,
+    setRestartError,
+    setRestartTarget,
+    chooseFork,
+    offersFinishAfterMerge,
+    setMergeTarget,
+    terminalPending,
+    store,
+    setErrors,
+    setTerminalCommandError,
+    setTerminalCommand,
+    setTerminalPending,
+    setTerminalNames,
+    terminalCommand,
+    setDeleteTarget,
+    browsing,
+    creating,
+    selected,
+    selectedHostId,
+    selectedKey,
+    setFinishingWorktree,
   });
-  const supportsDelete = (hostId: string) =>
-    !!store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('session-delete');
-  const deleteAction = (session: Session): RowAction | null =>
-    window.nesvo &&
-    supportsDelete(session.hostId) &&
-    isGroupableSession(session) &&
-    !session.workflowRunId
-      ? {
-          label: 'Delete…',
-          icon: <Trash2 />,
-          destructive: true,
-          disabled:
-            !store.hostReady(session.hostId) ||
-            session.status === 'running' ||
-            session.status === 'stopping',
-          onSelect: () => setDeleteTarget(session),
-        }
-      : null;
-  const headerThreadActions =
-    !browsing && !creating && selected
-      ? [
-          ...threadActions(selected),
-          {
-            label: selected.reviewEveryResult
-              ? 'Stop reviewing every result'
-              : 'Review every result',
-            icon: <ListChecks />,
-            disabled:
-              !store.hostReady(selectedHostId) ||
-              selected.status === 'running' ||
-              selected.status === 'stopping',
-            onSelect: () =>
-              void desktopApi(selectedHostId)
-                .assignSessionWorkflow({
-                  sessionId: selected.id,
-                  reviewEveryResult: !selected.reviewEveryResult,
-                })
-                .then(session => store.merge([session]))
-                .catch(error =>
-                  setErrors(previous => ({
-                    ...previous,
-                    [selectedKey]: errorDetail(error),
-                  })),
-                ),
-          },
-          ...terminalAction(selected),
-          exportAction(selected),
-        ]
-      : [];
-  const finishWorktreeAvailable =
-    !browsing &&
-    !creating &&
-    !!selected?.worktree &&
-    !selected.worktree.workerTargetBranch &&
-    !!window.nesvo;
-  const headerOwnActions: RowAction[] = [
-    ...headerThreadActions,
-    ...(finishWorktreeAvailable
-      ? [
-          ...(headerThreadActions.length ? ['separator' as const] : []),
-          {
-            label: 'Finish worktree…',
-            icon: <FolderCheck />,
-            onSelect: () => setFinishingWorktree(true),
-          },
-        ]
-      : []),
-  ];
-  const headerDelete =
-    !browsing && !creating && selected ? deleteAction(selected) : null;
-  const headerActions: RowAction[] = headerDelete
-    ? [
-        ...headerOwnActions,
-        ...(headerOwnActions.length ? ['separator' as const] : []),
-        headerDelete,
-      ]
-    : headerOwnActions;
-  const showSession = (session: Session, then: () => void) => {
-    const key = entityKey(session);
-    if (key === selectedKey && !browsing && !creating) {
-      then();
-      return;
-    }
-    guardEditor(() => {
-      selectNow(key);
-      then();
-    });
-  };
-  const openSessionFiles = (session: Session) =>
-    showSession(session, () => {
-      diffTrigger.current = panelTrigger();
-      const latest = store.reviews
-        .filter(
-          review =>
-            review.sessionId === session.id && review.hostId === session.hostId,
-        )
-        .sort((a, b) => b.version - a.version)[0];
-      setDiffTarget(latest ? { reviewId: latest.id } : null);
-      setPanel('files');
-    });
-  const openSessionMcp = (session: Session) =>
-    showSession(session, () =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() =>
-          document.querySelector<HTMLElement>('[data-session-mcp]')?.click(),
-        ),
-      ),
-    );
-  const rowCommand = (id: string, action: RowAction): PaletteCommand[] =>
-    action === 'separator'
-      ? []
-      : [
-          {
-            id,
-            label: action.label,
-            icon: action.icon,
-            disabled: action.disabled,
-            run: action.onSelect,
-          },
-        ];
-  const sessionCommands = (session: Session): PaletteCommand[] => {
-    const groupable = isGroupableSession(session);
-    const archived = !!session.archivedAt;
-    const ready = store.hostReady(session.hostId);
-    const busy = session.status === 'running' || session.status === 'stopping';
-    const housekept = groupable && housekeeping.supports(session.hostId);
-    const removal = deleteAction(session);
-    const commands: PaletteCommand[] = [
-      {
-        id: 'rename',
-        label: 'Rename…',
-        icon: <Pencil />,
-        keywords: 'title name',
-        disabled: !ready || !housekeeping.supports(session.hostId),
-        run: () => setRenameTarget(session),
-      },
-    ];
-    if (housekept && !archived)
-      commands.push(
-        {
-          id: 'pin',
-          label: session.pinned ? 'Unpin' : 'Pin',
-          icon: session.pinned ? <PinOff /> : <Pin />,
-          keywords: 'favorite top',
-          disabled: !ready,
-          run: () => void housekeeping.setPinned(session, !session.pinned),
-        },
-        {
-          id: 'move',
-          label: 'Move to group…',
-          icon: <FolderInput />,
-          keywords: 'group folder organize',
-          disabled: !ready,
-          run: () => setMoveTarget(session),
-        },
-      );
-    threadActions(session).forEach((action, index) =>
-      commands.push(...rowCommand(`thread-${index}`, action)),
-    );
-    commands.push(...rowCommand('export', exportAction(session)));
-    if (session.worktree && window.nesvo)
-      commands.push({
-        id: 'finish-worktree',
-        label: 'Finish worktree…',
-        icon: <FolderCheck />,
-        keywords: 'branch checkout keep remove',
-        run: () => showSession(session, () => setFinishingWorktree(true)),
-      });
-    commands.push({
-      id: 'files',
-      label: 'Open files',
-      icon: <FolderOpen />,
-      shortcut: shortcutKeys('files'),
-      keywords: 'explorer tree panel',
-      run: () => openSessionFiles(session),
-    });
-    commands.push({
-      id: 'details',
-      label: 'Session details',
-      icon: <Gauge />,
-      keywords:
-        'computer folder branch worktree workflow limits usage context window',
-      run: () =>
-        showSession(session, () =>
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => openCard(null)),
-          ),
-        ),
-    });
-    if (supportsMcp(session.hostId))
-      commands.push({
-        id: 'mcp',
-        label: 'MCP servers…',
-        icon: <Plug />,
-        keywords: 'tools hooks servers',
-        disabled: !ready,
-        run: () => openSessionMcp(session),
-      });
-    if (housekept)
-      commands.push({
-        id: 'archive',
-        label: archived ? 'Unarchive' : 'Archive',
-        icon: archived ? <ArchiveRestore /> : <Archive />,
-        keywords: 'hide restore',
-        disabled: !ready || (!archived && busy),
-        run: () => void housekeeping.setArchived(session, !archived),
-      });
-    if (removal) commands.push(...rowCommand('delete', removal));
-    return commands.map(command => ({
-      ...command,
-      id: `session-${command.id}`,
-    }));
-  };
-  const paletteSessionActions = (key: string) => {
-    const session = store.sessions.find(item => entityKey(item) === key);
-    if (!session) return [];
-    const commands = sessionCommands(session);
-    const host = store.computers.find(
-      computer => computer.id === session.hostId,
-    );
-    if (
-      !session.parentId &&
-      !session.workflowRunId &&
-      !session.workflowStepId &&
-      !session.scheduledJobId &&
-      !session.archivedAt &&
-      !store.sessions.some(
-        child =>
-          child.hostId === session.hostId && child.parentId === session.id,
-      ) &&
-      host?.capabilities.includes('coordinator-orchestration') &&
-      store.hostReady(session.hostId)
-    ) {
-      commands.push({
-        id: 'enable-coordinator-wake',
-        label: 'Resume when children finish',
-        icon: <FolderOpen />,
-        run: () => {
-          void (async () => {
-            const target = { sessionId: session.id };
-            const state = await window.nesvo.readCoordinatorWake(
-              target,
-              session.hostId,
-            );
-            if (!state.enabled)
-              await window.nesvo.setCoordinatorWake(
-                {
-                  ...target,
-                  enabled: true,
-                  actionId: crypto.randomUUID(),
-                  expectedRevision: state.revision,
-                },
-                session.hostId,
-              );
-          })().catch(error =>
-            setErrors(previous => ({
-              ...previous,
-              [entityKey(session)]: errorDetail(error),
-            })),
-          );
-        },
-      });
-    }
-    return commands;
-  };
-  const forkSource = !browsing && !creating ? selected?.forkOf : null;
-  const runningApps = useRunningApps(
-    store.computers,
-    store.sessions,
-    runningAppsEnabled &&
-      ((sidebarOpen && viewportWidth >= 768) || navigationOpen),
-    runningAppsEnabled && !browsing && !creating ? (selected ?? null) : null,
-  );
+  const { sessionCommands, paletteSessionActions } = createSessionCommands({
+    selectedKey,
+    browsing,
+    creating,
+    guardEditor,
+    selectNow,
+    diffTrigger,
+    panelTrigger,
+    store,
+    setDiffTarget,
+    setPanel,
+    housekeeping,
+    deleteAction,
+    setRenameTarget,
+    setMoveTarget,
+    threadActions,
+    exportAction,
+    setFinishingWorktree,
+    openCard,
+    supportsMcp,
+    setErrors,
+  });
+  const { forkSource, runningApps } = useWorkspaceRunningApps({
+    runningAppsEnabled,
+    browsing,
+    creating,
+    selected,
+    store,
+    sidebarOpen,
+    viewportWidth,
+    navigationOpen,
+  });
   const { checkMessageFile, selectedApps, portOwner } = useMessageFileLinks({
     selected,
     store,
@@ -1695,138 +1015,66 @@ export function Workspace({
     runningApps,
     hostSessions,
   });
-  const sidebarProps = {
+  const { sidebarProps } = getSidebarProps({
     runningApps,
     profilesFor,
     accountLabel,
     threadActions,
     deleteAction,
     housekeeping,
-    onCleanUp: cleanupAvailable ? openCleanup : undefined,
-    resumableCount: bulkResumeCandidates.filter(
-      candidate => !candidate.restartOnly,
-    ).length,
-    onResumeSessions: () => {
-      setNavigationOpen(false);
-      setBulkResumeOpen(true);
-    },
-    loading: store.loading,
-    currentHostId: creating ? threadSetup.hostId : selectedHostId,
-    sessions: store.sessions,
-    workflowRuns: store.workflowRuns,
-    computers: store.computers,
-    hostName: selectedComputer?.name ?? 'Local',
-    onComputers: () => {
-      setNavigationOpen(false);
-      setSettingsPage('computers');
-    },
-    onSettings: () => {
-      setNavigationOpen(false);
-      setSettingsPage('general');
-    },
-    pendingActions: countPendingActions({
-      store,
-      inboxGateRules,
-      inboxRules,
-      automations,
-      routeOf,
-    }),
-    selectedId:
-      creating || costsView || workflowsView || pullRequestsView || automation
-        ? ''
-        : selectedKey,
+    cleanupAvailable,
+    openCleanup,
+    bulkResumeCandidates,
+    setNavigationOpen,
+    setBulkResumeOpen,
+    store,
+    creating,
+    threadSetup,
+    selectedHostId,
+    selectedComputer,
+    setSettingsPage,
+    inboxGateRules,
+    inboxRules,
+    automations,
+    routeOf,
+    costsView,
+    workflowsView,
+    pullRequestsView,
+    automation,
+    selectedKey,
     unreadKeys,
-    reviewKeys: new Set(
-      store.reviews.flatMap(review =>
-        review.status === 'pending'
-          ? [hostKey(review.sessionId, review.hostId)]
-          : [],
-      ),
-    ),
     inbox,
-    workflows: workflowsView,
-    onSelect: select,
-    onSearchHistory: openHistorySearch,
-    onInbox: openInbox,
-    onWorkflows: openWorkflows,
-    onCreate: openCreate,
-    scheduledJobs: automations.jobs,
-    automations: !!automation,
-    automationsAvailable: automationComputers.length > 0,
-    onAutomations: () => openAutomations(),
-    pullRequests: pullRequestsView,
-    onPullRequests: pullRequestsAvailable ? openPullRequests : undefined,
-    filter: sessionFilter,
+    select,
+    openHistorySearch,
+    openInbox,
+    openWorkflows,
+    openCreate,
+    automationComputers,
+    openAutomations,
+    pullRequestsAvailable,
+    openPullRequests,
+    sessionFilter,
     filterKeys,
-    onFilterChange: setSessionFilter,
-  };
-  const sessionOrder = () => {
-    const visible = sidebarSessionKeys();
-    if (visible.length > 0) return visible;
-    return store.sessions
-      .filter(
-        session =>
-          !session.archivedAt &&
-          !session.scheduledJobId &&
-          (sessionFilter === 'all' ||
-            filterKeys[sessionFilter].has(entityKey(session))),
-      )
-      .map(entityKey);
-  };
-  const goToSession = (key: string) => {
-    const followFocus = isSidebarSessionFocused();
-    select(key);
-    if (followFocus)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => focusSidebarSession(key)),
-      );
-  };
-  const stepSession = (direction: 1 | -1) => {
-    const order = sessionOrder();
-    const index = order.indexOf(selectedKey);
-    const next =
-      index === -1
-        ? order[direction === 1 ? 0 : order.length - 1]
-        : order[index + direction];
-    if (next) goToSession(next);
-  };
-  const nextNeedsMe = () => {
-    const needs = filterKeys['needs-me'];
-    const visible = sidebarSessionKeys();
-    const order = [
-      ...visible,
-      ...store.sessions.map(entityKey).filter(key => !visible.includes(key)),
-    ].filter(key => needs.has(key));
-    const next = order[(order.indexOf(selectedKey) + 1) % order.length];
-    if (next && (next !== selectedKey || browsing || creating))
-      goToSession(next);
-  };
-  const lastSession = () => {
-    const key = lastSelection.current.previous;
-    if (key && store.sessions.some(session => entityKey(session) === key))
-      goToSession(key);
-  };
-  const isWide = () => window.matchMedia('(min-width: 768px)').matches;
-  const jumpToSection = (index: number) => {
-    const jump = () => {
-      const target = sidebarSection(index);
-      const key = target?.sessionKey;
-      if (!key) {
-        target?.heading?.focus();
-        return;
-      }
-      select(key);
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => focusSidebarSession(key)),
-      );
-    };
-    if (readSidebarOpen() || !isWide()) {
-      jump();
-      return;
-    }
-    setSidebarOpen(true);
-    requestAnimationFrame(() => requestAnimationFrame(jump));
-  };
+    setSessionFilter,
+  });
+  const {
+    goToSession,
+    stepSession,
+    nextNeedsMe,
+    lastSession,
+    isWide,
+    jumpToSection,
+  } = useSessionNavigation({
+    store,
+    sessionFilter,
+    filterKeys,
+    select,
+    selectedKey,
+    browsing,
+    creating,
+    lastSelection,
+    setSidebarOpen,
+  });
   const sessionPanels = !browsing && !creating && !!selected;
   const { reviewingSessionPullRequest, reviewSessionPullRequest } =
     getSessionPullRequest({
@@ -1838,1057 +1086,308 @@ export function Workspace({
       pullRequestTarget,
       reviewPullRequest,
     });
-  const toggleHeaderPanel = (
-    kind: 'terminal' | 'context',
-    trigger: HTMLElement | null,
-  ) => {
-    if (panel === kind) {
-      closeDiff();
-      return;
-    }
-    diffTrigger.current = trigger;
-    setPanel(kind);
-  };
-  const headerMenuActions: RowAction[] = compactSessionHeader
-    ? [
-        ...(!cardRun
-          ? [
-              {
-                label: 'Session details',
-                icon: <Gauge />,
-                onSelect: () => {
-                  const trigger = headerActionsTrigger.current;
-                  if (trigger) toggleCard(trigger);
-                },
-              },
-            ]
-          : []),
-        {
-          label: 'Open skills',
-          icon: <BookOpen />,
-          onSelect: () => {
-            openSkills();
-            diffTrigger.current = headerActionsTrigger.current;
-          },
-        },
-        ...(supportsSessionChanges(selectedHostId)
-          ? [
-              {
-                label: 'Open changes',
-                icon: <GitCompareArrows />,
-                onSelect: () => {
-                  openChanges();
-                  diffTrigger.current = headerActionsTrigger.current;
-                },
-              },
-            ]
-          : []),
-        ...(selected?.provider === 'Claude Code' &&
-        isFeatureVisible('session-terminal')
-          ? [
-              {
-                label: 'Open Claude terminal',
-                icon: <SquareTerminal />,
-                onSelect: () =>
-                  toggleHeaderPanel('terminal', headerActionsTrigger.current),
-              },
-            ]
-          : []),
-        {
-          label: 'Open context',
-          icon: <PanelRight />,
-          onSelect: () =>
-            toggleHeaderPanel('context', headerActionsTrigger.current),
-        },
-        ...(headerActions.length ? ['separator' as const] : []),
-        ...headerActions,
-      ]
-    : headerActions;
-  useWorkspaceShortcuts({
+  const { toggleHeaderPanel, headerMenuActions } = createHeaderMenu({
+    isFeatureVisible,
+    panel,
+    closeDiff,
+    diffTrigger,
+    setPanel,
+    compactSessionHeader,
+    cardRun,
+    headerActionsTrigger,
+    toggleCard,
+    openSkills,
+    supportsSessionChanges,
+    selectedHostId,
+    openChanges,
+    selected,
+    headerActions,
+  });
+  useHeaderShortcuts({
     openPalette,
-    openHistorySearch: () => openHistorySearch(),
-    toggleSidebar: () => {
-      if (isWide()) toggleSidebar(!readSidebarOpen());
-    },
-    newSession: openCreate,
-    openSettings: () => setSettingsPage('general'),
-    openFiles: () => {
-      if (sessionPanels) openFiles();
-    },
-    reviewPullRequest: () => {
-      if (reviewingSessionPullRequest) closeDiff();
-      else reviewSessionPullRequest?.();
-    },
+    openHistorySearch,
+    isWide,
+    toggleSidebar,
+    openCreate,
+    setSettingsPage,
+    sessionPanels,
+    openFiles,
+    reviewingSessionPullRequest,
+    closeDiff,
+    reviewSessionPullRequest,
     stepSession,
     nextNeedsMe,
     lastSession,
     jumpToSection,
-    interruptComposer: () => {
-      if (panel && visiblePanel) {
-        if (panel === 'details') closeCard();
-        else closeDiff();
-        return true;
-      }
-      if (selected?.status !== 'running' || !selected.runId) return false;
-      void stop(selected);
-      return true;
-    },
-    focusComposer: () => {
-      const composer = document.getElementById('message-input');
-      if (!composer) return false;
-      composer.focus();
-      return true;
-    },
+    panel,
+    visiblePanel,
+    closeCard,
+    selected,
+    stop,
   });
-  const paletteCommands = () => {
-    const latestReview = selected
-      ? store.reviews
-          .filter(
-            review =>
-              review.sessionId === selected.id &&
-              review.hostId === selectedHostId,
-          )
-          .sort((a, b) => b.version - a.version)[0]
-      : undefined;
-    return workspaceCommands({
-      newSession: openCreate,
-      inbox: openInbox,
-      workflows: openWorkflows,
-      flows: openFlows,
-      automations:
-        automationComputers.length > 0 ? () => openAutomations() : undefined,
-      pullRequests: pullRequestsAvailable ? openPullRequests : undefined,
-      costs: window.nesvo ? openCosts : undefined,
-      settings: () => setSettingsPage('general'),
-      detectSetup: () => setSettingsPage('your-setup'),
-      shortcuts: () => setSettingsPage('shortcuts'),
-      gettingStarted: () => guardEditor(onOpenOnboarding),
-      toggleSidebar: isWide() ? () => toggleSidebar(!sidebarOpen) : undefined,
-      files: sessionPanels ? openFiles : undefined,
-      diff:
-        sessionPanels && latestReview
-          ? () => openDiff(latestReview.id)
-          : undefined,
-      skills: sessionPanels ? openSkills : undefined,
-      reviewPullRequest: reviewSessionPullRequest,
-      searchHistory: () => openHistorySearch(),
-      cleanUp: cleanupAvailable ? openCleanup : undefined,
-      resumeSessions: bulkResumeCandidates.length
-        ? () => setBulkResumeOpen(true)
-        : undefined,
-      openInTerminal:
-        !browsing && !creating && selected && canOpenInTerminal(selected)
-          ? () => void openInTerminal(selected)
-          : undefined,
-      nextNeedsMe,
-      needsMeCount: filterKeys['needs-me'].size,
-      lastSession,
-      conversation:
-        !sessionPanels && !browsing && !creating && selected
-          ? sessionConversationActions(selected).map(action => ({
-              id: action.id,
-              label: action.label,
-              icon: action.icon,
-              keywords: `${action.keywords} current session`,
-              disabled: action.disabled,
-              run: action.run,
-            }))
-          : [],
-    }).concat(
-      sessionPanels && selected
-        ? sessionCommands(selected)
-            .filter(command => command.id !== 'session-files')
-            .map(command => ({
-              ...command,
-              group: 'Current session',
-              keywords: [command.keywords, 'session current'].join(' '),
-            }))
-        : [],
-    );
-  };
-  const readBranch = window.nesvo
-    ? (hostId: string, directory: string) =>
-        desktopApi(hostId).readGitBranch({ directory })
-    : undefined;
-  const showingNewThread =
-    creating || (!browsing && !selected && !store.loading && !store.error);
-  const breadcrumbDirectory = showingNewThread
-    ? threadSetup.directory.trim()
-    : !browsing && selected
-      ? (selected.worktree?.projectDirectory ?? selected.directory)
-      : null;
-  const breadcrumbHostId = showingNewThread
-    ? threadSetup.hostId
-    : selectedHostId;
+  const { paletteCommands } = createPaletteCommands({
+    selected,
+    store,
+    selectedHostId,
+    openCreate,
+    openInbox,
+    openWorkflows,
+    openFlows,
+    automationComputers,
+    openAutomations,
+    pullRequestsAvailable,
+    openPullRequests,
+    openCosts,
+    setSettingsPage,
+    guardEditor,
+    onOpenOnboarding,
+    isWide,
+    toggleSidebar,
+    sidebarOpen,
+    sessionPanels,
+    openFiles,
+    openDiff,
+    openSkills,
+    reviewSessionPullRequest,
+    openHistorySearch,
+    cleanupAvailable,
+    openCleanup,
+    bulkResumeCandidates,
+    setBulkResumeOpen,
+    browsing,
+    creating,
+    canOpenInTerminal,
+    openInTerminal,
+    nextNeedsMe,
+    filterKeys,
+    lastSession,
+    sessionConversationActions,
+    sessionCommands,
+  });
+  const { showingNewThread, breadcrumbDirectory, breadcrumbHostId } =
+    useWorkspaceHeading({
+      creating,
+      browsing,
+      selected,
+      store,
+      threadSetup,
+      selectedHostId,
+    });
   const { setupComputer, setupDrift, setupChangedHere } = useSettingsSetup({
     store,
     breadcrumbHostId,
     settingsPage,
     changedSetupHosts,
   });
-  const branchReadable =
-    !!window.nesvo &&
-    store.hostReady(breadcrumbHostId) &&
-    !!store.computers
-      .find(computer => computer.id === breadcrumbHostId)
-      ?.capabilities.includes('git-branch');
-  const headerWorktree =
-    !showingNewThread && !browsing ? selected?.worktree : undefined;
-  const branch = useGitBranch({
-    hostId: breadcrumbHostId,
-    directory: breadcrumbDirectory ?? '',
-    enabled: branchReadable && !headerWorktree,
-    api: window.nesvo ? desktopApi(breadcrumbHostId) : undefined,
+  const {
+    readBranch,
+    headerWorktree,
+    branch,
+    finishedWorktree,
+    providerIssue,
+  } = useWorkspaceHeader({
+    store,
+    breadcrumbHostId,
+    showingNewThread,
+    browsing,
+    selected,
+    breadcrumbDirectory,
+    parentSession,
+    creating,
+    selectedProviderState,
   });
-  const sessionWorktree = selected?.worktree ?? parentSession?.worktree;
-  const finishedWorktree =
-    !!sessionWorktree && sessionWorktree.state !== 'active';
-  const providerIssue =
-    !browsing &&
-    !creating &&
-    selectedProviderState &&
-    (selectedProviderState.error ||
-      selectedProviderState.status?.status !== 'ready')
-      ? selectedProviderState
-      : null;
-  const sidebarToggleButton = (
-    <IconButton
-      ref={sidebarToggle}
-      size={macWindowed && sidebarOpen ? 28 : 32}
-      className={cn(
-        'no-drag-region',
-        macWindowed && !sidebarOpen && 'hidden md:inline-flex',
-      )}
-      label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-      shortcut={shortcutKeys('toggleSidebar')}
-      aria-pressed={sidebarOpen}
-      tone="sidebar"
-      tooltipSide={macWindowed && sidebarOpen ? 'bottom' : 'right'}
-      onClick={() => toggleSidebar(!sidebarOpen)}
-    >
-      <PanelLeft />
-    </IconButton>
-  );
+  const { sidebarToggleButton } = createSidebarToggle({
+    sidebarToggle,
+    macWindowed,
+    sidebarOpen,
+    toggleSidebar,
+  });
   const workspace = (
-    <div
-      data-mac-windowed={macWindowed || undefined}
-      className={cn(
-        'relative flex h-dvh min-h-0 overflow-hidden bg-background',
-        sidebar.moving &&
-          '[transition-property:--sidebar-extent] duration-slow ease-out',
-      )}
-      onTransitionEnd={settleSidebar}
-      style={
-        {
-          '--sidebar-extent': sidebarOpen ? `${visibleSidebarWidth}px` : '0px',
-        } as CSSProperties
-      }
+    <WorkspaceFrame
+      macWindowed={macWindowed}
+      sidebar={sidebar}
+      settleSidebar={settleSidebar}
+      sidebarOpen={sidebarOpen}
+      visibleSidebarWidth={visibleSidebarWidth}
     >
-      {palette && (
-        <CommandPalette
-          initialMode={palette.mode}
-          returnFocus={palette.returnFocus}
-          commands={visibleCommands(paletteCommands(), isFeatureVisible)}
-          sessions={paletteSessions(
-            store.sessions,
-            store.computers,
-            store.groups,
-            filterKeys,
-          )}
-          sessionActions={key =>
-            visibleCommands(paletteSessionActions(key), isFeatureVisible)
-          }
-          onOpenSession={goToSession}
-          onClose={() => setPalette(null)}
-        />
-      )}
-      {forkTarget && (
-        <ForkWorktreeDialog
-          key={entityKey(forkTarget)}
-          title={forkTarget.title}
-          onFork={worktree => forkSession(forkTarget, worktree)}
-          onClose={() => setForkTarget(null)}
-        />
-      )}
-      {resumeTarget && (
-        <ResumeSessionDialog
-          key={`${entityKey(resumeTarget.session)}/${resumeTarget.messageId}`}
-          session={resumeTarget.session}
-          error={resumeError}
-          onResume={(text, skill) =>
-            resumeSession(
-              store.sessions.find(
-                session =>
-                  entityKey(session) === entityKey(resumeTarget.session),
-              ) ?? resumeTarget.session,
-              resumeTarget.messageId,
-              text,
-              skill,
-            )
-          }
-          onRestart={() => {
-            const target = resumeTarget.session;
-            setResumeTarget(null);
-            setRestartError('');
-            setRestartTarget(target);
-          }}
-          onClose={() => setResumeTarget(null)}
-        />
-      )}
-      <ConfirmDialog
-        open={!!restartTarget}
-        onOpenChange={open => {
-          if (!open) setRestartTarget(null);
-        }}
-        title="Restart session?"
-        description={`Your next message in “${restartTarget?.title ?? ''}” starts a fresh ${restartTarget?.provider ?? 'provider'} conversation without the earlier context. The history, folder and permission mode stay in this session.`}
-        confirmLabel="Restart session"
-        pendingLabel="Restarting…"
-        tone="default"
-        onConfirm={() => (restartTarget ? restartSession(restartTarget) : true)}
-      >
-        {restartError && (
-          <StatusMessage tone="error">{restartError}</StatusMessage>
-        )}
-      </ConfirmDialog>
-      <TerminalCommandDialog
-        open={!!terminalCommand}
-        onOpenChange={open => {
-          if (!open) setTerminalCommand(null);
-        }}
-        computerName={
-          store.computers.find(
-            computer => computer.id === terminalCommand?.session.hostId,
-          )?.name ?? 'that computer'
-        }
-        command={terminalCommand?.command ?? ''}
-        error={terminalCommandError}
-        onConfirm={handOffToTerminal}
+      <WorkspaceCommandPalette
+        isFeatureVisible={isFeatureVisible}
+        palette={palette}
+        paletteCommands={paletteCommands}
+        store={store}
+        filterKeys={filterKeys}
+        paletteSessionActions={paletteSessionActions}
+        goToSession={goToSession}
+        setPalette={setPalette}
       />
-      <RenameSessionDialog
-        session={renameTarget}
-        onClose={() => setRenameTarget(null)}
-        onRename={housekeeping.renameSession}
+      <SessionActionDialogs
+        forkTarget={forkTarget}
+        forkSession={forkSession}
+        setForkTarget={setForkTarget}
+        resumeTarget={resumeTarget}
+        resumeError={resumeError}
+        resumeSession={resumeSession}
+        store={store}
+        setResumeTarget={setResumeTarget}
+        setRestartError={setRestartError}
+        setRestartTarget={setRestartTarget}
+        restartTarget={restartTarget}
+        restartSession={restartSession}
+        restartError={restartError}
+        terminalCommand={terminalCommand}
+        setTerminalCommand={setTerminalCommand}
+        terminalCommandError={terminalCommandError}
+        handOffToTerminal={handOffToTerminal}
+        renameTarget={renameTarget}
+        setRenameTarget={setRenameTarget}
+        housekeeping={housekeeping}
+        moveTarget={moveTarget}
+        setMoveTarget={setMoveTarget}
+        bulkResumeOpen={bulkResumeOpen}
+        setBulkResumeOpen={setBulkResumeOpen}
+        bulkResumeCandidates={bulkResumeCandidates}
+        resumeFromList={resumeFromList}
+        cleanupOpen={cleanupOpen}
+        setCleanupOpen={setCleanupOpen}
+        cleanupBusyKeys={cleanupBusyKeys}
+        mergedCleanup={mergedCleanup}
+        mergeTarget={mergeTarget}
+        latestSession={latestSession}
+        setMergeTarget={setMergeTarget}
+        deleteTarget={deleteTarget}
+        setDeleteTarget={setDeleteTarget}
+        compactTarget={compactTarget}
+        compactError={compactError}
+        compactSession={compactSession}
+        setCompactTarget={setCompactTarget}
+        historySearch={historySearch}
+        setHistorySearch={setHistorySearch}
+        guardEditor={guardEditor}
+        selectNow={selectNow}
+        setMessageTarget={setMessageTarget}
+        setTranscriptImport={setTranscriptImport}
+        transcriptImport={transcriptImport}
+        profilesFor={profilesFor}
+        select={select}
       />
-      <MoveToGroupDialog
-        key={moveTarget ? entityKey(moveTarget) : 'closed'}
-        open={!!moveTarget}
-        onOpenChange={open => {
-          if (!open) setMoveTarget(null);
-        }}
-        title={`Move “${moveTarget?.title ?? ''}” to`}
-        groups={moveTarget ? store.groups(moveTarget.hostId) : []}
-        currentId={moveTarget?.groupId ?? null}
-        rootLabel="Ungrouped"
-        isAllowed={() => true}
-        onMove={groupId => {
-          if (moveTarget) void housekeeping.moveSession(moveTarget, groupId, 0);
-        }}
-        onCreate={name => {
-          const target = moveTarget;
-          if (!target) return;
-          void housekeeping
-            .createGroup(target.hostId, null, name)
-            .then(groupId => {
-              if (groupId) void housekeeping.moveSession(target, groupId, 0);
-            });
-        }}
+      <AppSidebar
+        multipleComputers={store.computers.length > 1}
+        sidebarOpen={sidebarOpen}
+        macWindowed={macWindowed}
+        sidebarToggleButton={sidebarToggleButton}
+        sidebarProps={sidebarProps}
+        costsView={costsView}
+        openCosts={openCosts}
+        computerAutonomy={computerAutonomy}
+        selectedHostId={selectedHostId}
+        setAccountSettingsHostId={setAccountSettingsHostId}
+        setSettingsPage={setSettingsPage}
+        usageProps={usageProps}
+        sidebarShown={sidebarShown}
+        visibleSidebarWidth={visibleSidebarWidth}
+        readBranch={readBranch}
+        setSidebarWidth={setSidebarWidth}
+        viewportWidth={viewportWidth}
       />
-      <ResumeSessionsDialog
-        open={bulkResumeOpen}
-        onOpenChange={setBulkResumeOpen}
-        candidates={bulkResumeCandidates}
-        computers={store.computers}
-        resume={resumeFromList}
-      />
-      <SessionCleanup
-        open={cleanupOpen}
-        onOpenChange={setCleanupOpen}
-        sessions={store.sessions}
-        computers={store.computers}
-        busyKeys={cleanupBusyKeys}
-        isEligibleHost={hostId =>
-          housekeeping.supports(hostId) && store.hostReady(hostId)
-        }
-        setArchived={housekeeping.setArchived}
-        merged={mergedCleanup.candidates.length > 0 ? mergedCleanup : undefined}
-      />
-      {mergeTarget && (
-        <FinishAfterMergeDialog
-          key={entityKey(mergeTarget)}
-          session={latestSession(mergeTarget)}
-          api={desktopApi(mergeTarget.hostId)}
-          onClose={() => setMergeTarget(null)}
-        />
-      )}
-      {window.nesvo && (
-        <SessionDeletion
-          target={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-          api={desktopApi}
-          onDeleted={deletion =>
-            store.remove(deletion.hostId, deletion.sessionIds)
-          }
-          onRestored={session => store.merge([session])}
-        />
-      )}
-      {compactTarget && (
-        <CompactInstructionsDialog
-          key={entityKey(compactTarget)}
-          title={compactTarget.title}
-          error={compactError}
-          onCompact={instructions =>
-            compactSession(compactTarget, instructions)
-          }
-          onClose={() => setCompactTarget(null)}
-        />
-      )}
-      {historySearch && (
-        <HistorySearchDialog
-          computers={store.computers}
-          initialQuery={historySearch.query}
-          returnFocus={historySearch.returnFocus}
-          onClose={() => setHistorySearch(null)}
-          onOpenResult={(hostId, result) => {
-            setHistorySearch(null);
-            guardEditor(() => {
-              selectNow(hostKey(result.sessionId, hostId));
-              if (result.messageId) setMessageTarget({ id: result.messageId });
-            });
-          }}
-          onOpenTranscript={(hostId, { provider, providerSessionId }) => {
-            setHistorySearch(null);
-            setTranscriptImport({
-              hostId,
-              conversation: { provider, providerSessionId },
-            });
-          }}
-        />
-      )}
-      {transcriptImport && (
-        <ImportConversation
-          key={[
-            transcriptImport.hostId,
-            transcriptImport.conversation.provider,
-            transcriptImport.conversation.providerSessionId,
-          ].join(':')}
-          open
-          onOpenChange={open => {
-            if (!open) setTranscriptImport(null);
-          }}
-          computer={store.computers.find(
-            computer => computer.id === transcriptImport.hostId,
-          )}
-          profiles={profilesFor(transcriptImport.hostId)}
-          api={desktopApi(transcriptImport.hostId)}
-          initialSelection={transcriptImport.conversation}
-          onAdopted={session => {
-            store.merge([session]);
-            guardEditor(() => select(entityKey(session)));
-          }}
-        />
-      )}
-      <div className="hidden h-full shrink-0 md:flex">
-        <NavigationRail
-          sidebarOpen={sidebarOpen}
-          sidebarToggle={macWindowed ? undefined : sidebarToggleButton}
-          dragTopBar={!macWindowed || sidebarOpen}
-          pendingActions={sidebarProps.pendingActions}
-          inbox={sidebarProps.inbox}
-          workflows={sidebarProps.workflows}
-          automations={sidebarProps.automations}
-          automationsAvailable={sidebarProps.automationsAvailable}
-          hostName={sidebarProps.hostName}
-          multipleComputers={store.computers.length > 1}
-          onCreate={sidebarProps.onCreate}
-          onInbox={sidebarProps.onInbox}
-          onWorkflows={sidebarProps.onWorkflows}
-          onAutomations={sidebarProps.onAutomations}
-          pullRequests={sidebarProps.pullRequests}
-          onPullRequests={sidebarProps.onPullRequests}
-          costs={costsView}
-          onCosts={window.nesvo ? openCosts : undefined}
-          onSettings={sidebarProps.onSettings}
-          onComputers={sidebarProps.onComputers}
-          autonomy={
-            <AutonomyIndicator
-              view={computerAutonomy.view(selectedHostId)}
-              computerName={sidebarProps.hostName}
-              onOpen={() => {
-                setAccountSettingsHostId(selectedHostId);
-                setSettingsPage('autonomy');
-              }}
-            />
-          }
-          usage={
-            <ProviderUsage
-              key={`${selectedHostId}/rail`}
-              layout="column"
-              popoverSide="top"
-              {...usageProps}
-            />
-          }
-        />
-      </div>
-      <aside
-        aria-label="Sidebar"
-        data-state={sidebarOpen ? 'expanded' : 'collapsed'}
-        className={cn(
-          'relative hidden w-(--sidebar-extent) shrink-0 bg-sidebar',
-          sidebarShown && 'md:block',
-        )}
-      >
-        {sidebarShown && (
-          <>
-            <div className="h-full overflow-hidden" inert={!sidebarOpen}>
-              <div
-                className="h-full"
-                style={{ width: visibleSidebarWidth - 1 }}
-              >
-                <SessionSidebar
-                  {...sidebarProps}
-                  header={
-                    macWindowed &&
-                    sidebarOpen && (
-                      <>
-                        <BrandWordmark className="select-none" />
-                        {sidebarToggleButton}
-                      </>
-                    )
-                  }
-                  navigation="rail"
-                  readBranch={readBranch}
-                />
-              </div>
-            </div>
-            <Separator
-              orientation="vertical"
-              className="absolute inset-y-0 right-0 bg-sidebar-border"
-            />
-            {sidebarOpen && (
-              <SidebarResizer
-                width={visibleSidebarWidth}
-                onResize={width =>
-                  setSidebarWidth(clampSidebarWidth(width, viewportWidth))
-                }
-              />
-            )}
-          </>
-        )}
-      </aside>
-      {!macWindowed && (
-        <div className="pointer-events-none absolute top-0 left-(--rail-width) hidden h-(--shell-topbar-height) items-center pl-(--shell-brand-start) select-none md:flex">
-          <BrandWordmark />
-        </div>
-      )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-        <header
-          ref={headerRef}
-          className={cn(
-            'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))] pl-[calc(0.5rem+var(--titlebar-inset-left))]',
-            macWindowed
-              ? sidebarOpen
-                ? 'md:pl-(--sidebar-inset)'
-                : 'md:pl-(--mac-titlebar-padding)'
-              : 'md:pl-[max(0.5rem,calc(var(--shell-brand-end)-var(--sidebar-extent)))]',
-            visiblePanel === 'pull-request'
-              ? 'gap-0.5 pr-(--shell-gutter)'
-              : visiblePanel &&
-                  'min-[1200px]:gap-0.5 min-[1200px]:pr-(--shell-gutter)',
-          )}
-        >
-          {macWindowed && !sidebarOpen && (
-            <>
-              {sidebarToggleButton}
-              <BrandWordmark className="mr-2 hidden select-none md:block" />
-            </>
-          )}
-          <div className="md:hidden">
-            <ProviderUsage
-              key={`${selectedHostId}/compact`}
-              layout="account"
-              popoverSide="bottom"
-              {...usageProps}
-            />
-          </div>
-          <Dialog open={navigationOpen} onOpenChange={setNavigationOpen}>
-            <DialogTrigger asChild>
-              <IconButton
-                ref={navigationToggle}
-                size={32}
-                className="md:hidden"
-                label="Open sessions"
-              >
-                <Menu />
-              </IconButton>
-            </DialogTrigger>
-            <DialogContent placement="left">
-              <DialogTitle visuallyHidden>Navigation</DialogTitle>
-              <DialogDescription visuallyHidden>
-                Sessions and inbox.
-              </DialogDescription>
-              <SessionSidebar
-                {...sidebarProps}
-                footerStart={<UpdateRailItem />}
-              />
-            </DialogContent>
-          </Dialog>
-          {parentSession && !browsing && !creating && (
-            <IconButton
-              size={32}
-              label="Back to parent session"
-              onClick={() => select(entityKey(parentSession))}
-            >
-              <ArrowLeft />
-            </IconButton>
-          )}
-          <Breadcrumb
-            aria-label="Breadcrumb"
-            className={cn(
-              '@container/breadcrumb flex-1 px-1',
-              panelBesideSession ? 'min-w-48' : 'min-w-24',
-            )}
-          >
-            <BreadcrumbList>
-              {creating && branch && (
-                <BreadcrumbItem className="min-w-0 shrink-0">
-                  <BranchChip branch={branch} worktree={headerWorktree} />
-                </BreadcrumbItem>
-              )}
-              {breadcrumbDirectory !== null && !creating && (
-                <>
-                  <BreadcrumbItem
-                    className={cn(
-                      'hidden min-w-0 max-w-[min(20rem,50%)] shrink-0 items-center gap-1.5 text-muted-foreground',
-                      panelBesideSession
-                        ? '@min-[28rem]/breadcrumb:flex'
-                        : '@min-[10rem]/breadcrumb:flex',
-                    )}
-                  >
-                    {breadcrumbDirectory ? (
-                      <ProjectChip
-                        label={directoryLabel(breadcrumbDirectory)}
-                      />
-                    ) : (
-                      <SquareDashed
-                        className="size-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="truncate">
-                      {breadcrumbDirectory
-                        ? directoryLabel(breadcrumbDirectory)
-                        : 'No project'}
-                    </span>
-                    <BranchChip branch={branch} worktree={headerWorktree} />
-                    {sessionPanels && selected && (
-                      <RunningAppsChip
-                        apps={selectedApps}
-                        owner={portOwner}
-                        local={selected.hostId === 'local'}
-                      />
-                    )}
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator
-                    className={cn(
-                      'hidden',
-                      panelBesideSession
-                        ? '@min-[28rem]/breadcrumb:block'
-                        : '@min-[10rem]/breadcrumb:block',
-                    )}
-                  />
-                </>
-              )}
-              {automationView === 'detail' && (
-                <>
-                  <BreadcrumbItem className="shrink-0">
-                    <BreadcrumbLink asChild>
-                      <Button
-                        type="button"
-                        variant="quiet"
-
-                        onClick={() => openAutomations()}
-                      >
-                        Automations
-                      </Button>
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                </>
-              )}
-              {workflowPage === 'flows' && (
-                <>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink asChild>
-                      <Button
-                        type="button"
-                        variant="quiet"
-
-                        onClick={() => setWorkflowPage('workflows')}
-                      >
-                        Workflows
-                      </Button>
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                </>
-              )}
-              <BreadcrumbItem className="flex min-w-0 flex-1 items-center gap-3">
-                <BreadcrumbPage asChild>
-                  <h1
-                    title={!browsing && !creating ? selected?.title : undefined}
-                    className={cn(
-                      'truncate text-ui font-semibold',
-                      panelBesideSession
-                        ? 'min-w-[min(10rem,100%)]'
-                        : 'min-w-12',
-                    )}
-                  >
-                    {costsView
-                      ? 'Costs'
-                      : creating
-                        ? creationGroupName
-                          ? `New thread · ${creationGroupName}`
-                          : 'New thread'
-                        : workflowsView
-                          ? workflowsEditor
-                            ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
-                            : workflowPage === 'flows'
-                              ? 'Flows'
-                              : 'Workflows'
-                          : pullRequestsView
-                            ? 'Pull requests'
-                            : inbox
-                              ? 'Inbox'
-                              : automationView === 'detail'
-                                ? automationJob?.name
-                                : automationView === 'list'
-                                  ? 'Automations'
-                                  : (selected?.title ?? 'New thread')}
-                  </h1>
-                </BreadcrumbPage>
-                {selected && forkSource && (
-                  <Button
-                    asChild
-                    variant="quiet"
-                    size="inline"
-                    className="min-w-0 shrink text-2xs"
-                  >
-                    <a
-                      href={
-                        forkSource.messageId
-                          ? `#message-${forkSource.messageId}`
-                          : '#'
-                      }
-                      onClick={event => {
-                        event.preventDefault();
-                        selectNow(
-                          hostKey(forkSource.sessionId, selected.hostId),
-                        );
-                        if (forkSource.messageId)
-                          setMessageTarget({ id: forkSource.messageId });
-                      }}
-                    >
-                      <span className="truncate">
-                        Forked from {forkSource.title}
-                      </span>
-                    </a>
-                  </Button>
-                )}
-                {!browsing &&
-                  !creating &&
-                  selected &&
-                  sessionRoleLabel(selected) && (
-                    <span className="hidden text-2xs text-muted-foreground @min-[14rem]/breadcrumb:inline">
-                      {sessionRoleLabel(selected)}
-                    </span>
-                  )}
-                {!browsing && !creating && selected && window.nesvo && (
-                  <SessionPullRequest
-                    key={selectedKey}
-                    session={selected}
-                    unavailableReason={pullRequestBlockedReason(
-                      selected.hostId,
-                    )}
-                    api={desktopApi(selected.hostId)}
-                    reviewing={reviewingSessionPullRequest}
-                    triggerSize={headerIconSize}
-                    onOpen={reference =>
-                      reviewingSessionPullRequest
-                        ? closeDiff()
-                        : reviewPullRequest({
-                            hostId: selected.hostId,
-                            reference,
-                          })
-                    }
-                    onLinked={session => store.merge([session])}
-                    onFinishAfterMerge={
-                      offersFinishAfterMerge(selected)
-                        ? () => setMergeTarget(selected)
-                        : undefined
-                    }
-                  />
-                )}
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-          {!browsing && !creating && selectedAccount && (
-            <Hint label={`Account: ${selectedAccount}`}>
-              <Badge className={cn('max-w-28', panelBesideSession && 'shrink')}>
-                <span className="truncate">{selectedAccount}</span>
-              </Badge>
-            </Hint>
-          )}
-          {sessionPanels &&
-            (selectedHostId !== 'local' ||
-              !store.hostReady(selectedHostId)) && (
-              <span className="max-w-32 truncate text-2xs text-muted-foreground">
-                {selectedHostId !== 'local'
-                  ? (selectedComputer?.name ?? 'Remote')
-                  : ''}
-                {!store.hostReady(selectedHostId) ? ' · Offline' : ''}
-              </span>
-            )}
-          {!browsing &&
-            !creating &&
-            selected &&
-            (sessionAttention ||
-              (selected.status !== 'ready' &&
-                !showsRunStatus(selected, selectedRun))) && (
-              <span
-                className={cn(
-                  'hidden shrink-0 text-2xs sm:inline',
-                  sessionAttention
-                    ? 'text-warning-foreground'
-                    : 'text-muted-foreground',
-                )}
-              >
-                {sessionAttention || sessionStatusLabel(selected)}
-              </span>
-            )}
-          {!browsing &&
-            !creating &&
-            !wakeControl.state?.pending &&
-            selected?.coordinatorWait && (
-              <CoordinatorWait
-                key={selectedKey}
-                session={selected}
-                sessions={workers}
-                enabled={
-                  store.hostReady(selectedHostId) &&
-                  !!selectedComputer?.capabilities.includes(
-                    'coordinator-workers',
-                  )
-                }
-                onContinue={() => continueCoordinator(selected)}
-              />
-            )}
-          {finishingWorktree && headerWorktree && selected && window.nesvo && (
-            <FinishWorktreeDialog
-              key={selectedKey}
-              sessionId={selected.id}
-              worktree={headerWorktree}
-              setupAvailable={
-                store.hostReady(selectedHostId) &&
-                !!selectedComputer?.capabilities.includes(
-                  'session-worktree-tools',
-                )
-              }
-              api={desktopApi(selectedHostId)}
-              blockedReason={
-                !store.hostReady(selectedHostId)
-                  ? 'Connect this computer to finish the worktree.'
-                  : !selectedComputer?.capabilities.includes(
-                        'session-worktrees',
-                      )
-                    ? 'Update the host and reconnect to finish the worktree.'
-                    : folderBusy || sending
-                      ? 'Wait for active work in this folder to finish.'
-                      : ''
-              }
-              onFinished={(session, choice) => {
-                store.merge([session]);
-                if (choice === 'pull-request') openPullRequestsNow(session);
-              }}
-              onClose={() => setFinishingWorktree(false)}
-            />
-          )}
-          <IconButton
-            size={32}
-            className="md:hidden"
-            label="New session"
-            shortcut={shortcutKeys('newSession')}
-            onClick={openCreate}
-          >
-            <Plus />
-          </IconButton>
-          {headerMenuActions.length > 0 && (
-            <RowActionsMenu
-              headerSize={headerIconSize}
-              label="Session actions"
-              actions={headerMenuActions}
-              triggerRef={headerActionsTrigger}
-            />
-          )}
-          {cardRun ? (
-            <WorkflowStatus
-              run={cardRun}
-              open={cardOpen}
-              onToggle={toggleCard}
-            />
-          ) : (
-            !compactSessionHeader && (
-              <IconButton
-                size={headerIconSize}
-                label="Session details"
-                pressed={cardOpen}
-                aria-controls={cardOpen ? 'session-card' : undefined}
-                data-session-card-trigger
-                onClick={event => toggleCard(event.currentTarget)}
-              >
-                <Gauge />
-              </IconButton>
-            )
-          )}
-          {sessionPanels && !compactSessionHeader && (
-            <IconButton
-              size={headerIconSize}
-              label="Open skills"
-              pressed={panel === 'skills'}
-              data-skills-trigger
-              onClick={openSkills}
-            >
-              <BookOpen />
-            </IconButton>
-          )}
-          {!browsing && !creating && selected && (
-            <IconButton
-              size={headerIconSize}
-              label="Open files"
-              shortcut={shortcutKeys('files')}
-              pressed={panel === 'files'}
-              onClick={openFiles}
-            >
-              <FolderOpen />
-            </IconButton>
-          )}
-          {!browsing &&
-            !creating &&
-            selected &&
-            !compactSessionHeader &&
-            supportsSessionChanges(selectedHostId) && (
-              <IconButton
-                size={headerIconSize}
-                label="Open changes"
-                pressed={panel === 'changes'}
-                onClick={openChanges}
-              >
-                <GitCompareArrows />
-              </IconButton>
-            )}
-          {sessionPanels &&
-            !compactSessionHeader &&
-            selected?.provider === 'Claude Code' &&
-            isFeatureVisible('session-terminal') && (
-              <IconButton
-                size={headerIconSize}
-                label="Open Claude terminal"
-                pressed={panel === 'terminal'}
-                onClick={event =>
-                  toggleHeaderPanel('terminal', event.currentTarget)
-                }
-              >
-                <SquareTerminal />
-              </IconButton>
-            )}
-          {!browsing && !creating && selected && selectedReviews.length > 0 && (
-            <SessionReviews
-              key={selectedKey}
-              {...reviewDecisionProps}
-              open={resultsOpen}
-              onOpenChange={open => {
-                setResultsOpen(open);
-                if (!open && sessionTarget.startsWith('review-'))
-                  setSessionTarget('');
-              }}
-              triggerRef={resultsTrigger}
-              triggerSize={headerIconSize}
-              reviews={selectedReviews}
-              allReviews={hostReviews}
-              focusedId={
-                sessionTarget.startsWith('review-')
-                  ? sessionTarget.slice(7)
-                  : ''
-              }
-              onSession={select}
-              onOpenDiff={(reviewId, path) => {
-                openDiff(reviewId, path);
-                diffTrigger.current = resultsTrigger.current;
-                setResultsOpen(false);
-              }}
-            />
-          )}
-          {sessionPanels && !compactSessionHeader && (
-            <IconButton
-              size={headerIconSize}
-              label="Open context"
-              ref={contextTrigger}
-              pressed={panel === 'context'}
-              onClick={event =>
-                toggleHeaderPanel('context', event.currentTarget)
-              }
-            >
-              <PanelRight />
-            </IconButton>
-          )}
-        </header>
-        {store.error && (
-          <PanelStrip className="flex max-h-32 flex-wrap items-center gap-3 overflow-y-auto px-5 py-2.5">
-            <StatusMessage tone="error">{store.error}</StatusMessage>
-            <Button variant="ghost" onClick={() => window.location.reload()}>
-              Reload window
-            </Button>
-          </PanelStrip>
-        )}
-        {providerIssue && selected && (
-          <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-2">
-            <StatusMessage tone={providerIssue.error ? 'error' : 'warning'}>
-              {providerIssue.error ||
-                providerStatusLabel(selected.provider, providerIssue)}
-            </StatusMessage>
-            <Button
-              size="xs"
-              variant="quiet"
-
-              onClick={() => setSettingsPage('general')}
-            >
-              View status
-            </Button>
-          </div>
-        )}
-        {setupChangedHere && isFeatureVisible('agent-configuration') && (
-          <PanelStrip className="flex flex-wrap items-center gap-3 px-5">
-            <StatusMessage>
-              Setup changed on {setupComputer?.name ?? 'this computer'}.
-              {setupDrift.count > 0 &&
-                ` ${setupDrift.count} ${setupDrift.count === 1 ? 'finding' : 'findings'} changed.`}
-            </StatusMessage>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setupDrift.markViewed();
-                setChangedSetupHosts(previous =>
-                  previous.filter(hostId => hostId !== breadcrumbHostId),
-                );
-                setAccountSettingsHostId(breadcrumbHostId);
-                setSettingsPage('your-setup');
-              }}
-            >
-              Review setup changes
-            </Button>
-          </PanelStrip>
-        )}
+        <SessionHeader
+          isFeatureVisible={isFeatureVisible}
+          headerRef={headerRef}
+          macWindowed={macWindowed}
+          sidebarOpen={sidebarOpen}
+          visiblePanel={visiblePanel}
+          sidebarToggleButton={sidebarToggleButton}
+          selectedHostId={selectedHostId}
+          usageProps={usageProps}
+          navigationOpen={navigationOpen}
+          setNavigationOpen={setNavigationOpen}
+          navigationToggle={navigationToggle}
+          sidebarProps={sidebarProps}
+          parentSession={parentSession}
+          browsing={browsing}
+          creating={creating}
+          select={select}
+          panelBesideSession={panelBesideSession}
+          branch={branch}
+          headerWorktree={headerWorktree}
+          breadcrumbDirectory={breadcrumbDirectory}
+          sessionPanels={sessionPanels}
+          selected={selected}
+          selectedApps={selectedApps}
+          portOwner={portOwner}
+          automationView={automationView}
+          openAutomations={openAutomations}
+          workflowPage={workflowPage}
+          setWorkflowPage={setWorkflowPage}
+          costsView={costsView}
+          creationGroupName={creationGroupName}
+          workflowsView={workflowsView}
+          workflowsEditor={workflowsEditor}
+          pullRequestsView={pullRequestsView}
+          inbox={inbox}
+          automationJob={automationJob}
+          forkSource={forkSource}
+          selectNow={selectNow}
+          setMessageTarget={setMessageTarget}
+          selectedKey={selectedKey}
+          pullRequestBlockedReason={pullRequestBlockedReason}
+          reviewingSessionPullRequest={reviewingSessionPullRequest}
+          headerIconSize={headerIconSize}
+          closeDiff={closeDiff}
+          reviewPullRequest={reviewPullRequest}
+          store={store}
+          offersFinishAfterMerge={offersFinishAfterMerge}
+          setMergeTarget={setMergeTarget}
+          selectedAccount={selectedAccount}
+          selectedComputer={selectedComputer}
+          sessionAttention={sessionAttention}
+          selectedRun={selectedRun}
+          wakeControl={wakeControl}
+          workers={workers}
+          continueCoordinator={continueCoordinator}
+          finishingWorktree={finishingWorktree}
+          folderBusy={folderBusy}
+          sending={sending}
+          openPullRequestsNow={openPullRequestsNow}
+          setFinishingWorktree={setFinishingWorktree}
+          openCreate={openCreate}
+          headerMenuActions={headerMenuActions}
+          headerActionsTrigger={headerActionsTrigger}
+          cardRun={cardRun}
+          cardOpen={cardOpen}
+          toggleCard={toggleCard}
+          compactSessionHeader={compactSessionHeader}
+          panel={panel}
+          openSkills={openSkills}
+          openFiles={openFiles}
+          supportsSessionChanges={supportsSessionChanges}
+          openChanges={openChanges}
+          toggleHeaderPanel={toggleHeaderPanel}
+          selectedReviews={selectedReviews}
+          reviewDecisionProps={reviewDecisionProps}
+          resultsOpen={resultsOpen}
+          setResultsOpen={setResultsOpen}
+          sessionTarget={sessionTarget}
+          setSessionTarget={setSessionTarget}
+          resultsTrigger={resultsTrigger}
+          hostReviews={hostReviews}
+          openDiff={openDiff}
+          contextTrigger={contextTrigger}
+          rememberDiffTrigger={rememberDiffTrigger}
+        />
+        <ShellBanners
+          isFeatureVisible={isFeatureVisible}
+          store={store}
+          providerIssue={providerIssue}
+          selected={selected}
+          setSettingsPage={setSettingsPage}
+          setupChangedHere={setupChangedHere}
+          setupComputer={setupComputer}
+          setupDrift={setupDrift}
+          setChangedSetupHosts={setChangedSetupHosts}
+          breadcrumbHostId={breadcrumbHostId}
+          setAccountSettingsHostId={setAccountSettingsHostId}
+        />
         <HiddenFeatureNotice
           className="mx-5 my-2 shrink-0"
           areas={[
@@ -3360,7 +1859,7 @@ export function Workspace({
         setLeaveEditor={setLeaveEditor}
         setEditorDirty={setEditorDirty}
       />
-    </div>
+    </WorkspaceFrame>
   );
   return (
     <AuthoritySettingsProvider
