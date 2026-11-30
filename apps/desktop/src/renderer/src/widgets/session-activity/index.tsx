@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -57,9 +58,9 @@ function ActivityItem({ item }: { item: Activity }) {
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{item.title}</span>
-          <span className="shrink-0 text-muted-foreground">
+          <Text tone="muted" className="shrink-0">
             {activityStatusLabels[item.status]}
-          </span>
+          </Text>
         </span>
       }
       contentClassName="space-y-2 pt-1 pb-2 pl-12"
@@ -113,9 +114,9 @@ function ActivityDetails({ item }: { item: Activity }) {
         />
       )}
       {item.truncated && (
-        <p className="text-2xs">
+        <Text as="p" size="2xs">
           Only a bounded part of this activity was saved.
-        </p>
+        </Text>
       )}
     </>
   );
@@ -195,9 +196,9 @@ export function SessionActivity({
         title={
           <span className={live ? 'text-foreground' : 'text-muted-foreground'}>
             {summary && (
-              <span className="mr-2 font-medium text-foreground">
+              <Text tone="default" weight="medium" className="mr-2">
                 Activity · {summary}
-              </span>
+              </Text>
             )}
             <span
               className="activity-shimmer tabular-nums"
@@ -214,14 +215,14 @@ export function SessionActivity({
               </time>
             )}
             {running && (
-              <span className="ml-2 text-xs" data-activity-current>
+              <Text size="xs" className="ml-2" data-activity-current>
                 · {running.title}
-              </span>
+              </Text>
             )}
             {failures > 0 && (
-              <span className="ml-2 text-2xs text-error-foreground">
+              <Text size="2xs" tone="error" className="ml-2">
                 {failures} failed
-              </span>
+              </Text>
             )}
           </span>
         }
@@ -264,9 +265,9 @@ function ActivityRows({
         <p className="px-2 py-1">No saved tool activity for this turn.</p>
       )}
       {truncated && (
-        <p className="px-2 py-1 text-2xs">
+        <Text as="p" size="2xs" className="px-2 py-1">
           Some session activity was omitted by the saved-history limit.
-        </p>
+        </Text>
       )}
     </>
   );

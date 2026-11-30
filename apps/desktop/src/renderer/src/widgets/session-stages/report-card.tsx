@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { StageReport } from '@nesvo/contracts';
 import { ArrowUpRight } from 'lucide-react';
@@ -27,13 +28,13 @@ export function ReportCard({ id, report, source }: Props) {
         <Badge tone={report.status === 'ok' ? 'success' : 'error'}>
           {report.status === 'ok' ? 'OK' : 'Failed'}
         </Badge>
-        <span className="text-2xs text-muted-foreground">
+        <Text size="2xs" tone="muted">
           {source === 'tool' ? 'Sent with the stage tool' : 'From the answer'}
-        </span>
+        </Text>
       </div>
-      <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <Text as="p" size="ui" breakAnywhere className="whitespace-pre-wrap">
         {report.summary}
-      </p>
+      </Text>
       {report.links.length > 0 && (
         <ul aria-label="Links" className="space-y-1">
           {report.links.map(link => (

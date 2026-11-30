@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
+import { Text } from '@/shared/ui/text';
 import { InlineCode } from '@/shared/ui/inline-code';
 import {
   createContext,
@@ -209,7 +218,9 @@ function CodeBlock({ children, node }: ComponentProps<'pre'> & ExtraProps) {
       className="overflow-hidden rounded-surface border bg-code-background"
     >
       <figcaption className="flex h-8 items-center justify-between gap-2 pr-1 pl-3 text-2xs text-muted-foreground">
-        <span className="truncate font-mono">{language || 'text'}</span>
+        <Text mono className="truncate">
+          {language || 'text'}
+        </Text>
         <span className="flex items-center gap-0.5">
           <IconButton
             label={copied ? 'Copied' : 'Copy code'}
@@ -271,7 +282,9 @@ const components: Components = {
   ),
   p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
   strong: ({ children }) => (
-    <strong className="font-semibold">{children}</strong>
+    <Text as="strong" weight="semibold">
+      {children}
+    </Text>
   ),
   ul: ({ children, className }) => (
     <ul
@@ -338,30 +351,12 @@ const components: Components = {
       </MarkdownLink>
     );
   },
-  table: ({ children }) => (
-    <div className="max-w-full overflow-x-auto rounded-surface border">
-      <table className="w-full border-collapse text-left [overflow-wrap:normal]">
-        {children}
-      </table>
-    </div>
-  ),
-  thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
-  tbody: ({ children }) => (
-    <tbody className="[&>tr:last-child>td]:border-b-0">{children}</tbody>
-  ),
-  th: ({ children, style }) => (
-    <th
-      style={style}
-      className="border-b px-3 py-1.5 font-semibold text-foreground"
-    >
-      {children}
-    </th>
-  ),
-  td: ({ children, style }) => (
-    <td style={style} className="border-b px-3 py-1.5 align-top">
-      {children}
-    </td>
-  ),
+  table: ({ children }) => <Table framed>{children}</Table>,
+  thead: ({ children }) => <TableHeader>{children}</TableHeader>,
+  tbody: ({ children }) => <TableBody>{children}</TableBody>,
+  tr: ({ children }) => <TableRow>{children}</TableRow>,
+  th: ({ children, style }) => <TableHead style={style}>{children}</TableHead>,
+  td: ({ children, style }) => <TableCell style={style}>{children}</TableCell>,
 };
 
 export const MessageBody = memo(function MessageBody({

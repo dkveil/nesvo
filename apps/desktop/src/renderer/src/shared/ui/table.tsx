@@ -1,0 +1,107 @@
+import type { ComponentProps } from 'react';
+import { cn } from '@/shared/lib/cn';
+
+export function Table({
+  dense = false,
+  framed = false,
+  className,
+  containerClassName,
+  ...props
+}: ComponentProps<'table'> & {
+  dense?: boolean;
+  framed?: boolean;
+  containerClassName?: string;
+}) {
+  return (
+    <div
+      data-slot="table-container"
+      className={cn(
+        'relative w-full min-w-0 overflow-x-auto',
+        framed && 'max-w-full rounded-surface border',
+        containerClassName,
+      )}
+    >
+      <table
+        data-slot="table"
+        className={cn(
+          'w-full border-collapse text-left',
+          dense ? 'text-xs' : 'text-ui',
+          framed &&
+            '[overflow-wrap:normal] [&_td]:px-3 [&_td]:align-top [&_th]:px-3 [&_th]:text-ui [&_th]:font-semibold [&_th]:text-foreground [&_thead]:bg-muted',
+          className,
+        )}
+        {...props}
+      />
+    </div>
+  );
+}
+
+export function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn('[&_tr]:border-b', className)}
+      {...props}
+    />
+  );
+}
+
+export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
+  return (
+    <tbody
+      data-slot="table-body"
+      className={cn('[&_tr:last-child]:border-0', className)}
+      {...props}
+    />
+  );
+}
+
+export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
+  return (
+    <tr
+      data-slot="table-row"
+      className={cn('h-9 border-b border-border', className)}
+      {...props}
+    />
+  );
+}
+
+type CellProps = { numeric?: boolean };
+
+export function TableHead({
+  numeric = false,
+  className,
+  ...props
+}: ComponentProps<'th'> & CellProps) {
+  return (
+    <th
+      data-slot="table-head"
+      className={cn(
+        'h-8 px-2 align-middle text-2xs font-medium whitespace-nowrap text-muted-foreground first:pl-0 last:pr-0',
+        numeric && 'text-right',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TableCell({
+  numeric = false,
+  muted = false,
+  className,
+  ...props
+}: ComponentProps<'td'> & CellProps & { muted?: boolean }) {
+  return (
+    <td
+      data-slot="table-cell"
+      className={cn(
+        'px-2 py-1.5 align-middle first:pl-0 last:pr-0',
+        numeric && 'text-right whitespace-nowrap tabular-nums',
+        muted && 'text-muted-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}

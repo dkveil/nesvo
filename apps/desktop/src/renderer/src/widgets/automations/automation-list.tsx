@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { CalendarClock, Pause, Play, Plus, Zap } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
@@ -62,11 +64,11 @@ export function AutomationList({
     <ScrollArea className="min-h-0 min-w-0 flex-1">
       <PageColumn as="section" aria-label="Automations" className="py-4">
         <div className="mb-3 flex items-center justify-between gap-3 px-2">
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <Text size="xs" tone="muted" tabular>
             {jobs.length === 0
               ? 'No automations'
               : `${activeCount} active · ${jobs.length - activeCount} paused`}
-          </span>
+          </Text>
           <DisabledHint reason={createBlockedReason}>
             <Button
               type="button"
@@ -80,9 +82,9 @@ export function AutomationList({
           </DisabledHint>
         </div>
         {notices.map(notice => (
-          <p key={notice} className="helper-text mb-2 px-2">
+          <HelperText key={notice} className="mb-2 px-2">
             {notice}
-          </p>
+          </HelperText>
         ))}
         {loading && jobs.length === 0 && (
           <SkeletonList
@@ -120,15 +122,18 @@ export function AutomationList({
                       >
                         <span className="truncate">{job.name}</span>
                         {added && <AddedByAssistantBadge />}
-                        <span className="text-ui font-normal text-muted-foreground">
+                        <Text size="ui" tone="muted" weight="normal">
                           {job.active && job.nextRunAt
                             ? `Next ${formatUntil(job.nextRunAt, now)}`
                             : 'Paused'}
-                        </span>
+                        </Text>
                       </span>
                     }
                     description={
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <Text
+                        size="xs"
+                        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+                      >
                         <ScheduleChip job={job} />
                         <ComputerChip computer={computer} />
                         <FolderChip directory={job.directory} />
@@ -140,16 +145,16 @@ export function AutomationList({
                               : 'From profile'}
                           </span>
                         )}
-                      </span>
+                      </Text>
                     }
                     trailing={
-                      <span className="flex items-center text-ui">
+                      <Text size="ui" className="flex items-center">
                         {run ? (
                           <RunStatus run={run} className="max-w-56 text-ui" />
                         ) : (
                           <span>No runs yet</span>
                         )}
-                      </span>
+                      </Text>
                     }
                     actions={
                       <>

@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { useId, useState } from 'react';
 import { CircleArrowDown } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
@@ -80,7 +81,7 @@ function ReadyUpdate({
           <h2 id={titleId} className="text-title font-medium">
             Nesvo {version} is ready
           </h2>
-          <p className="helper-text">Local sessions stop before restart.</p>
+          <HelperText>Local sessions stop before restart.</HelperText>
         </div>
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
         <div className="flex items-center justify-between gap-2">

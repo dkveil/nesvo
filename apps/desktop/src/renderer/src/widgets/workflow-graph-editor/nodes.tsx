@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   Handle,
@@ -245,12 +246,14 @@ export function StepNodeView({
             >
               <StepGlyph type={step.type} className="size-4.5 text-current" />
             </span>
-            <span
+            <Text
               data-node-title
-              className="min-w-0 truncate text-ui font-medium"
+              size="ui"
+              weight="medium"
+              className="min-w-0 truncate"
             >
               {step.name}
-            </span>
+            </Text>
             {isDraftStep(step) && (
               <Badge appearance="outline" size="xs">
                 New
@@ -264,40 +267,42 @@ export function StepNodeView({
               className="ml-auto flex shrink-0 items-center"
             >
               {run ? (
-                <span
-                  className="flex items-center gap-1 text-2xs tabular-nums"
+                <Text
+                  size="2xs"
+                  tabular
+                  className="flex items-center gap-1"
                   aria-label={`${stepStateLabels[run.state]}${run.attempts > 1 ? `, attempt ${run.attempts}` : ''}`}
                 >
                   {run.attempts > 1 && (
-                    <span className="text-muted-foreground">
-                      ×{run.attempts}
-                    </span>
+                    <Text tone="muted">×{run.attempts}</Text>
                   )}
                   <StepStateIcon state={run.state} className="size-4" />
-                </span>
+                </Text>
               ) : errors > 0 || warnings > 0 ? (
-                <span className="flex items-center gap-1.5 text-2xs tabular-nums">
+                <Text size="2xs" tabular className="flex items-center gap-1.5">
                   {errors > 0 && (
-                    <span
+                    <Text
                       role="img"
                       aria-label={`${errors} ${errors === 1 ? 'error' : 'errors'}`}
-                      className="inline-flex items-center gap-0.5 text-error-foreground"
+                      tone="error"
+                      className="inline-flex items-center gap-0.5"
                     >
                       <StatusIcon status="error" />
                       {errors}
-                    </span>
+                    </Text>
                   )}
                   {warnings > 0 && (
-                    <span
+                    <Text
                       role="img"
                       aria-label={`${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`}
-                      className="inline-flex items-center gap-0.5 text-warning-foreground"
+                      tone="warning"
+                      className="inline-flex items-center gap-0.5"
                     >
                       <StatusIcon status="warning" />
                       {warnings}
-                    </span>
+                    </Text>
                   )}
-                </span>
+                </Text>
               ) : (
                 <StatusDot size="md" tone={tone} />
               )}
@@ -405,9 +410,9 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
           <span data-node-glyph className={cn(glyph, 'text-primary')}>
             <Zap aria-hidden="true" className="size-4.5" />
           </span>
-          <span data-node-title className="text-ui font-medium">
+          <Text data-node-title size="ui" weight="medium">
             Start
-          </span>
+          </Text>
         </div>
         <div className="truncate pl-7 text-2xs leading-4 text-muted-foreground">
           {triggers}

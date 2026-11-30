@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GitFork, Globe, ListChecks } from 'lucide-react';
 import {
@@ -685,7 +686,7 @@ export function NewThread({
           />
         ) : (
           <header className="space-y-1 text-center">
-            <h2 className="text-title font-semibold">What should we build?</h2>
+            <Heading level="page">What should we build?</Heading>
             {project && (
               <Hint label={setup.directory.trim()}>
                 <p data-thread-project className="helper-text truncate">

@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 type ListGroupProps = HTMLAttributes<HTMLElement> & {
-  as?: 'ul' | 'ol' | 'dl' | 'div' | 'nav' | 'section' | 'tbody';
+  as?: 'ul' | 'ol' | 'div' | 'nav' | 'section';
   variant?: 'divided' | 'bordered';
 };
 

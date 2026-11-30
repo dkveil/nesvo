@@ -1,3 +1,5 @@
+import { Heading } from '@/shared/ui/heading';
+import { HelperText } from '@/shared/ui/helper-text';
 import {
   directoryLabel,
   formatAgo,
@@ -56,7 +58,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
   return (
     <div className="space-y-5 p-5">
       <section aria-label="Session details" className="space-y-4">
-        <h2 className="text-ui font-medium">Session</h2>
+        <Heading>Session</Heading>
         {session.browser && (
           <Badge
             appearance="outline"
@@ -109,7 +111,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
       {children}
       {usage && (
         <section aria-label="Usage" className="space-y-4">
-          <h2 className="text-ui font-medium">Usage</h2>
+          <Heading>Usage</Heading>
           <KeyValueList
             density="comfortable"
             entries={[
@@ -123,33 +125,31 @@ export function SessionDetails({ session, children, permissions }: Props) {
             ]}
           />
           {usage.unknown > 0 && (
-            <p className="helper-text">
+            <HelperText>
               {usage.unknown} {usage.unknown === 1 ? 'turn' : 'turns'} without
               reported cost
-            </p>
+            </HelperText>
           )}
         </section>
       )}
       {session.scope && (
         <section className="space-y-2">
-          <h2 className="text-ui font-medium">Worker scope</h2>
-          <p className="helper-text whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Heading>Worker scope</Heading>
+          <HelperText breakAnywhere className="whitespace-pre-wrap">
             {session.scope}
-          </p>
+          </HelperText>
         </section>
       )}
       <section className="space-y-2 border-t pt-5">
-        <h2 className="text-ui font-medium">
-          {modeLabel(session.provider, session.mode)}
-        </h2>
-        <p className="helper-text">
+        <Heading>{modeLabel(session.provider, session.mode)}</Heading>
+        <HelperText>
           {modeDescription(session.provider, session.mode)}
-        </p>
+        </HelperText>
         {permissions}
       </section>
       <section className="space-y-2 border-t pt-5">
-        <h2 className="text-ui font-medium">Workers</h2>
-        <p className="helper-text">
+        <Heading>Workers</Heading>
+        <HelperText>
           {session.parentId
             ? 'This worker returns its result to the parent session. Stop affects this worker only. Workers cannot delegate.'
             : session.delegationEnabled
@@ -159,7 +159,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
               : session.provider === 'Claude Code'
                 ? 'Worker delegation is not available for Claude Code here.'
                 : 'Start a new session to delegate workers. This existing provider thread keeps its original capabilities.'}
-        </p>
+        </HelperText>
       </section>
     </div>
   );

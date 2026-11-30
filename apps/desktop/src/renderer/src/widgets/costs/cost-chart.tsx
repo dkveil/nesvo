@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import type { CostPeriod, CostReport } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
 import { formatCost } from '@/shared/lib/format-cost';
@@ -96,12 +97,15 @@ export function CostChart({
   const last = dayLabel.format(new Date(slots.at(-1)!.date));
   return (
     <figure aria-label="Transcript cost by date" className="space-y-1.5">
-      <div
+      <Text
         aria-hidden="true"
-        className="flex justify-between text-micro text-muted-foreground"
+        as="div"
+        size="2xs"
+        tone="muted"
+        className="flex justify-between"
       >
         <span>Daily cost</span>
-      </div>
+      </Text>
       <div className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
         <div
           aria-hidden="true"

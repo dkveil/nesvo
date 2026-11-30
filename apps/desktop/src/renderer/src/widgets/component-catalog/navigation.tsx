@@ -541,15 +541,12 @@ export function NavigationSection() {
               dropIndicator="after"
             />
           </ListGroup>
-          <ListGroup as="dl" aria-label="Sample metadata">
-            <div className="flex gap-2 py-1 text-ui">
-              <dt>Branch</dt>
-              <dd>main</dd>
-            </div>
-            <div className="flex gap-2 py-1 text-ui">
-              <dt>Computer</dt>
-              <dd>Local</dd>
-            </div>
+          <ListGroup as="ol" aria-label="Sample ordered items">
+            <ListRow title="Step one" density="compact" />
+            <ListRow title="Step two" density="compact" />
+          </ListGroup>
+          <ListGroup variant="bordered" aria-label="Sample bordered items">
+            <ListRow title="Bordered item" density="compact" />
           </ListGroup>
           <ListGroup as="nav" aria-label="Catalog navigation samples">
             <SectionLabel as="p">Catalog links</SectionLabel>
@@ -566,28 +563,6 @@ export function NavigationSection() {
               onCheckedChange={() => undefined}
             />
           </ListGroup>
-          <table aria-label="Sample usage table" className="w-full text-ui">
-            <thead>
-              <tr>
-                <th scope="col" className="text-left">
-                  Period
-                </th>
-                <th scope="col" className="text-right">
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <ListGroup as="tbody">
-              <tr>
-                <td>Today</td>
-                <td className="py-1 text-right">3</td>
-              </tr>
-              <tr>
-                <td>This week</td>
-                <td className="py-1 text-right">9</td>
-              </tr>
-            </ListGroup>
-          </table>
         </div>
       </Specimen>
       <Specimen

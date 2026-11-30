@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useId, useRef, useState } from 'react';
 import type { SessionMode } from '@nesvo/contracts';
 import {
@@ -76,10 +77,13 @@ export function ModeSwitch({
               <span>{label}</span>
             )}
             {pending && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-info-foreground">
+              <Text
+                tone="info"
+                className="inline-flex shrink-0 items-center gap-1"
+              >
                 <StatusDot tone="info" label="Applies next turn" />
-                <span className="text-2xs">Next turn</span>
-              </span>
+                <Text size="2xs">Next turn</Text>
+              </Text>
             )}
           </Chip>
         </PopoverTrigger>
@@ -99,7 +103,9 @@ export function ModeSwitch({
           setOpen(false);
         }}
       >
-        <p className="helper-text font-medium">Permission mode</p>
+        <Text as="p" size="xs" tone="muted" weight="medium">
+          Permission mode
+        </Text>
         <div
           onKeyDownCapture={event => {
             browsing.current = event.key.startsWith('Arrow');
@@ -125,24 +131,27 @@ export function ModeSwitch({
             }))}
           />
         </div>
-        <div
+        <Text
           id={descriptionId}
-          className="space-y-1 text-xs text-muted-foreground"
+          as="div"
+          size="xs"
+          tone="muted"
+          className="space-y-1"
         >
-          <p className="text-ui text-foreground">
+          <Text as="p" size="ui" tone="default">
             {modeDescription(provider, chosen)}
-          </p>
+          </Text>
           {Object.values(modeRefusals ?? {}).map(reason => (
             <p key={reason} role="note">
               {reason}
             </p>
           ))}
-          <p className="text-2xs" role={readOnlyReason ? 'note' : undefined}>
+          <Text as="p" size="2xs" role={readOnlyReason ? 'note' : undefined}>
             {readOnlyReason
               ? `${readOnlyReason}.`
               : 'Applies from the next turn. Shift+Tab cycles modes.'}
-          </p>
-        </div>
+          </Text>
+        </Text>
         {mode === 'full-access' &&
           modes.includes('full-access') &&
           !pending &&

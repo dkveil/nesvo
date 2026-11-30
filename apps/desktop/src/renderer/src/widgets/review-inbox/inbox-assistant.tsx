@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { useEffect, useRef, useState } from 'react';
 import { MessageSquareText, Square, SquarePen, X } from 'lucide-react';
 import {
@@ -254,7 +255,7 @@ export function InboxAssistant({
         <div className="space-y-4 px-4 py-3">
           {row && context && (
             <section className="space-y-1">
-              <h3 className="text-ui font-medium">Why this is here</h3>
+              <Heading as="h3">Why this is here</Heading>
               <p className="helper-text">{context.explanation}</p>
               {context.route && (
                 <p className="helper-text">

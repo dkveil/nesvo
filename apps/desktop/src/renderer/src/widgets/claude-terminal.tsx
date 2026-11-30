@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useRef } from 'react';
 import { SquareTerminal } from 'lucide-react';
 import type { Session } from '@/entities/session';
@@ -59,12 +60,16 @@ export function ClaudeTerminal({
         )}
         {items.map(item => (
           <div key={item.runId + '/' + item.id} className="space-y-1">
-            <div className="flex items-baseline justify-between gap-2 text-muted-foreground">
+            <Text
+              as="div"
+              tone="muted"
+              className="flex items-baseline justify-between gap-2"
+            >
               <span>{item.title}</span>
               <span>{item.status}</span>
-            </div>
+            </Text>
             {item.detail && (
-              <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <Text as="div" breakAnywhere className="whitespace-pre-wrap">
                 {item.kind === 'command' ? '$ ' : ''}
                 {item.kind === 'command'
                   ? item.detail
@@ -77,32 +82,30 @@ export function ClaudeTerminal({
                           <div key={index}>{line}</div>
                         ),
                       )}
-              </div>
+              </Text>
             )}
             {item.output && (
               <pre className="rounded-surface bg-code-background p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {item.kind === 'file-change'
                   ? item.output.split('\n').map((line, index) => (
-                      <span
+                      <Text
                         key={index}
-                        className={
+                        tone={
                           line.startsWith('+')
-                            ? 'text-success-foreground'
+                            ? 'success'
                             : line.startsWith('-')
-                              ? 'text-error-foreground'
+                              ? 'error'
                               : undefined
                         }
                       >
                         {line}
                         {'\n'}
-                      </span>
+                      </Text>
                     ))
                   : item.output}
               </pre>
             )}
-            {item.truncated && (
-              <span className="text-muted-foreground">Output truncated</span>
-            )}
+            {item.truncated && <Text tone="muted">Output truncated</Text>}
           </div>
         ))}
       </PanelBody>

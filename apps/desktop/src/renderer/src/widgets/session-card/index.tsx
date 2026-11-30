@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import {
   useEffect,
@@ -175,7 +176,7 @@ export function SessionCard({
             <ListRow
               className="flex-1"
               leading={<HostIcon />}
-              title={<span className="text-muted-foreground">{name}</span>}
+              title={<Text tone="muted">{name}</Text>}
               trailing={
                 connection !== 'ready' && (
                   <span
@@ -238,14 +239,16 @@ export function SessionCard({
                 inset
                 as="h2"
                 action={
-                  <span
-                    className="min-w-0 truncate text-2xs text-muted-foreground"
+                  <Text
+                    size="2xs"
+                    tone="muted"
+                    className="min-w-0 truncate"
                     data-assigned-workflow={session.workflow?.name ?? ''}
                   >
                     {session.workflow
                       ? `${session.workflow.name} · ${session.workflow.root === 'project' ? 'Project' : 'Global'}`
                       : 'None'}
-                  </span>
+                  </Text>
                 }
               >
                 Workflow

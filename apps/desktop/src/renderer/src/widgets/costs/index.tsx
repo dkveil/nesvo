@@ -1,3 +1,13 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { Badge } from '@/shared/ui/badge';
 import { pathBasename } from '@/shared/lib/path-basename';
@@ -18,7 +28,6 @@ import type {
   SessionGroupList,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
-import { cn } from '@/shared/lib/cn';
 import { hostKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -84,74 +93,69 @@ function CostTable({
   label: string;
   rows: Array<CostTotals & { key: string; label: string; open?: () => void }>;
 }) {
-  const heading = 'h-7 px-2 text-right text-2xs font-medium whitespace-nowrap';
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead className="border-b text-muted-foreground">
-          <tr>
-            <th className={cn(heading, 'pl-0 text-left')} scope="col">
-              {label}
-            </th>
-            <th className={heading} scope="col">
-              Cost (USD)
-            </th>
-            <th className={heading} scope="col">
-              Input
-            </th>
-            <th className={heading} scope="col">
-              Cached
-            </th>
-            <th className={cn(heading, 'pr-0')} scope="col">
-              Output
-            </th>
-          </tr>
-        </thead>
-        <ListGroup as="tbody" className="tabular-nums">
-          {rows.map(row => (
-            <tr key={row.key} className="h-9">
-              <td className="max-w-0 pr-2 [overflow-wrap:anywhere]">
-                {row.open ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="-ml-2 max-w-full"
-                    onClick={row.open}
-                  >
-                    <span className="truncate">{row.label}</span>
-                  </Button>
-                ) : label === 'Project folder' ? (
-                  <MiddleTruncatedText path value={row.label} />
-                ) : (
-                  row.label
-                )}
-              </td>
-              <td className="w-48 px-2 text-right whitespace-nowrap">
-                {row.costUsd !== null && costCoverage(row) && (
-                  <span className="mr-2 text-2xs text-muted-foreground">
-                    {costCoverage(row)}
-                  </span>
-                )}
-                {row.costUsd === null && row.unknownCostTurns ? (
-                  <span className="text-muted-foreground">Unpriced</span>
-                ) : (
-                  <CostAmount cost={row.costUsd} />
-                )}
-              </td>
-              <td className="w-20 px-2 text-right text-muted-foreground">
-                <TokenCount count={row.inputTokens} />
-              </td>
-              <td className="w-20 px-2 text-right text-muted-foreground">
-                <TokenCount count={row.cachedInputTokens} />
-              </td>
-              <td className="w-20 pl-2 text-right text-muted-foreground">
-                <TokenCount count={row.outputTokens} />
-              </td>
-            </tr>
-          ))}
-        </ListGroup>
-      </table>
-    </div>
+    <Table dense>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">{label}</TableHead>
+          <TableHead numeric scope="col">
+            Cost (USD)
+          </TableHead>
+          <TableHead numeric scope="col">
+            Input
+          </TableHead>
+          <TableHead numeric scope="col">
+            Cached
+          </TableHead>
+          <TableHead numeric scope="col">
+            Output
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(row => (
+          <TableRow key={row.key}>
+            <TableCell className="max-w-0">
+              {row.open ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="-ml-2 max-w-full"
+                  onClick={row.open}
+                >
+                  <span className="truncate">{row.label}</span>
+                </Button>
+              ) : label === 'Project folder' ? (
+                <MiddleTruncatedText path value={row.label} />
+              ) : (
+                <Text breakAnywhere>{row.label}</Text>
+              )}
+            </TableCell>
+            <TableCell numeric className="w-48">
+              {row.costUsd !== null && costCoverage(row) && (
+                <Text size="2xs" tone="muted" className="mr-2">
+                  {costCoverage(row)}
+                </Text>
+              )}
+              {row.costUsd === null && row.unknownCostTurns ? (
+                <Text tone="muted">Unpriced</Text>
+              ) : (
+                <CostAmount cost={row.costUsd} />
+              )}
+            </TableCell>
+            <TableCell numeric muted className="w-20">
+              <TokenCount count={row.inputTokens} />
+            </TableCell>
+            <TableCell numeric muted className="w-20">
+              <TokenCount count={row.cachedInputTokens} />
+            </TableCell>
+            <TableCell numeric muted className="w-20">
+              <TokenCount count={row.outputTokens} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -328,9 +332,9 @@ function ComputerCosts({
                 cost={report.totals.costUsd}
                 className="text-display font-semibold tracking-tight"
               />
-              <span className="text-xs text-muted-foreground">
+              <Text size="xs" tone="muted">
                 {costCoverage(report.totals)}
-              </span>
+              </Text>
             </div>
           )}
         </div>
@@ -371,9 +375,9 @@ function ComputerCosts({
                       <CostAmount cost={report.totals.cacheSavingsUsd} />
                       {report.totals.partialCacheSavings &&
                         report.totals.cacheSavingsUsd !== null && (
-                          <span className="ml-1 text-2xs text-muted-foreground">
+                          <Text size="2xs" tone="muted" className="ml-1">
                             partial
-                          </span>
+                          </Text>
                         )}
                     </dd>
                   </div>
@@ -393,11 +397,11 @@ function ComputerCosts({
             {Object.entries(report.transcripts).map(([provider, status]) =>
               status === 'available' ||
               (status === 'missing' && !report.totals.turnCount) ? null : (
-                <p key={provider} className="helper-text">
+                <HelperText key={provider}>
                   {status === 'missing'
                     ? `No transcripts from ${provider} on this computer.`
                     : `Some ${provider} transcripts could not be read. Totals may be incomplete.`}
-                </p>
+                </HelperText>
               ),
             )}
           </>
@@ -461,9 +465,9 @@ function ComputerCosts({
           >
             Budgets
           </SectionLabel>
-          <p className="helper-text">
+          <HelperText>
             Periods use {budgets.timeZone}. Limits use known transcript costs.
-          </p>
+          </HelperText>
           {budgets.budgets.length === 0 ? (
             <EmptyState
               size="sm"
@@ -496,8 +500,11 @@ function ComputerCosts({
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p
-                            className="min-w-0 truncate text-ui font-medium"
+                          <Text
+                            as="p"
+                            size="ui"
+                            weight="medium"
+                            className="min-w-0 truncate"
                             title={
                               budget.scope === 'directory'
                                 ? budget.target
@@ -505,7 +512,7 @@ function ComputerCosts({
                             }
                           >
                             {target}
-                          </p>
+                          </Text>
                           <Badge
                             appearance="outline"
                             tone={budgetTone(percent, budget.action)}
@@ -514,13 +521,13 @@ function ComputerCosts({
                           </Badge>
                         </div>
                       </div>
-                      <span className="text-xs whitespace-nowrap">
+                      <Text size="xs" className="whitespace-nowrap">
                         <CostAmount cost={spend} />
-                        <span className="text-muted-foreground">
+                        <Text tone="muted">
                           {' / '}
                           <CostAmount cost={limit} />
-                        </span>
-                      </span>
+                        </Text>
+                      </Text>
                       <div className="flex shrink-0 items-center gap-1">
                         <Button
                           size="xs"
@@ -540,10 +547,10 @@ function ComputerCosts({
                         </Button>
                       </div>
                     </div>
-                    <p className="helper-text">
+                    <HelperText>
                       {scopeLabels[budget.scope]} ·{' '}
                       {periodLabels[budget.period]}
-                    </p>
+                    </HelperText>
                     <Progress
                       role="meter"
                       label={label}
@@ -552,7 +559,7 @@ function ComputerCosts({
                       aria-valuetext={`${formatSpend(spend)} / ${formatSpend(limit)}`}
                     />
                     {costCoverage(totals) && (
-                      <p className="helper-text">{costCoverage(totals)}</p>
+                      <HelperText>{costCoverage(totals)}</HelperText>
                     )}
                   </li>
                 );

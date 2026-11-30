@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ProviderSelect } from '@/entities/session/provider-select';
 import { useId, useState } from 'react';
 import {
@@ -510,9 +512,9 @@ export function StepInspectorForm({
           onChange={creating ? scope => update({ scope }) : undefined}
         />
         {shared && (
-          <p className="helper-text">
+          <HelperText>
             {usageText(usedBy.length)}: {usedBy.join(', ')}.
-          </p>
+          </HelperText>
         )}
       </InspectorGroup>
       {reviewFlags.length > 0 && (
@@ -521,9 +523,9 @@ export function StepInspectorForm({
           summary={String(reviewFlags.length)}
         >
           {reviewFlags.map(flag => (
-            <p key={flag.message} className="text-xs leading-5">
+            <Text key={flag.message} as="p" size="xs" relaxed>
               {flag.message}
-            </p>
+            </Text>
           ))}
         </InspectorGroup>
       )}
@@ -855,10 +857,10 @@ export function StepInspectorForm({
           messages={bodyNotes}
           aside={
             step.body.length >= workflowDefinitionLimits.body * 0.9 && (
-              <span className="text-2xs text-muted-foreground tabular-nums">
+              <Text size="2xs" tone="muted" tabular>
                 {step.body.length.toLocaleString()}/
                 {workflowDefinitionLimits.body.toLocaleString()}
-              </span>
+              </Text>
             )
           }
         >

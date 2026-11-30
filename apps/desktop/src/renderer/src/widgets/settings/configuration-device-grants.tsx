@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import type { ConfigurationGrantArea } from '@nesvo/contracts';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SelectField } from '@/shared/ui/select-field';
@@ -31,7 +32,9 @@ function AccessPicker({
   const level = levelOf(grants.find(grant => grant.area === area));
   return (
     <div className="flex h-8 items-center justify-between gap-3">
-      <span className="truncate text-ui">{grantAreaLabels[area]}</span>
+      <Text size="ui" className="truncate">
+        {grantAreaLabels[area]}
+      </Text>
       <SelectField
         value={level}
         onValueChange={value =>
@@ -92,7 +95,9 @@ export function DeviceGrantsEditor({
           return (
             <section key={group.title} className="space-y-1">
               <SectionLabel>{group.title}</SectionLabel>
-              <p className="text-2xs text-subtle-foreground">{group.hint}</p>
+              <Text as="p" size="2xs" tone="subtle">
+                {group.hint}
+              </Text>
               <div className="grid grid-cols-2 gap-x-6">
                 {shown.map(area => (
                   <AccessPicker

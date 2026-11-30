@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -114,9 +115,7 @@ export function ModelPicker({
               triggerClassName,
             )}
           >
-            <span className={cn(!compact && 'font-semibold')}>
-              {shownLabel}
-            </span>
+            <Text weight={compact ? undefined : 'semibold'}>{shownLabel}</Text>
             {effort && !compact && (
               <span className="shrink-0 text-muted-foreground">
                 {effortLabel(effort)}

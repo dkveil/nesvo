@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import type { ReactNode } from 'react';
 import type { PullRequest, PullRequestCheck } from '@nesvo/contracts';
 import { ExternalLink } from 'lucide-react';
@@ -93,7 +94,7 @@ export function SummaryTab({
               ))}
             </ul>
           ) : (
-            <p className="helper-text">No reviewers</p>
+            <HelperText>No reviewers</HelperText>
           )}
         </Section>
         <Section title="Labels">
@@ -106,7 +107,7 @@ export function SummaryTab({
               ))}
             </ul>
           ) : (
-            <p className="helper-text">No labels</p>
+            <HelperText>No labels</HelperText>
           )}
         </Section>
       </div>
@@ -152,7 +153,7 @@ export function SummaryTab({
             className="text-ui leading-6 [&_details]:space-y-2 [&_summary]:cursor-pointer [&_summary]:font-medium"
           />
         ) : (
-          <p className="helper-text">No description.</p>
+          <HelperText>No description.</HelperText>
         )}
       </Section>
       {pullRequest.state === 'open' && (

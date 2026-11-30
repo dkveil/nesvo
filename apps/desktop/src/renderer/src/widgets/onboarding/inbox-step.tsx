@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import {
   inboxRulePresets,
@@ -143,9 +144,9 @@ export function InboxStep({ api, computer }: Props) {
           );
         })}
       </SettingsSection>
-      <p className="px-3 text-2xs text-subtle-foreground">
+      <Text as="p" size="2xs" tone="subtle" className="px-3">
         Edit these rules any time in Settings › Inbox rules.
-      </p>
+      </Text>
     </div>
   );
 }

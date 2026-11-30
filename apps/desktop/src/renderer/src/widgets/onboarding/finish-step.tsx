@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import type { Computer, SetupScan } from '@nesvo/contracts';
 import { providers, type ProviderStates } from '@/entities/session';
@@ -77,12 +78,9 @@ export function FinishStep({
   return (
     <div className="space-y-4 text-center">
       <header className="space-y-3">
-        <h1
-          id="onboarding-title"
-          className="text-display font-semibold tracking-tight"
-        >
+        <Heading as="h1" level="display" id="onboarding-title">
           This is how Nesvo will work
-        </h1>
+        </Heading>
       </header>
       <KeyValueList
         divided

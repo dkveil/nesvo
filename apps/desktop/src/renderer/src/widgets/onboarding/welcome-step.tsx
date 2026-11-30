@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { ListGroup } from '@/shared/ui/list-group';
 import { Inbox, SlidersHorizontal, Workflow } from 'lucide-react';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
@@ -25,9 +26,9 @@ export function WelcomeStep() {
     <div className="space-y-6">
       <header className="space-y-4 text-center">
         <BrandWordmark className="mx-auto h-6" />
-        <h1 id="onboarding-title" className="text-title font-semibold">
+        <Heading as="h1" level="page" id="onboarding-title">
           vibe with full control
-        </h1>
+        </Heading>
         <p className="mx-auto max-w-lg text-ui leading-relaxed text-muted-foreground">
           Work with Claude Code and Codex side by side in one app, on this
           computer and your own servers.

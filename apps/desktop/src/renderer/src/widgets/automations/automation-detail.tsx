@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
@@ -234,11 +236,16 @@ export function AutomationDetail({
               className="space-y-2 border-t pt-3"
             >
               <SectionLabel>Report</SectionLabel>
-              <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <Text
+                as="p"
+                size="ui"
+                breakAnywhere
+                className="whitespace-pre-wrap"
+              >
                 {selectedRun.report}
-              </p>
+              </Text>
               {selectedRun.changes && (
-                <div className="space-y-1 text-xs text-muted-foreground">
+                <Text as="div" size="xs" tone="muted" className="space-y-1">
                   <p>
                     {selectedRun.changes.summaryChanged
                       ? 'Changed since the previous run'
@@ -250,7 +257,7 @@ export function AutomationDetail({
                   {selectedRun.changes.resolved.map(item => (
                     <p key={item}>Resolved: {item}</p>
                   ))}
-                </div>
+                </Text>
               )}
             </section>
           )}
@@ -329,7 +336,7 @@ export function AutomationDetail({
               </p>
             </div>
           </div>
-          <p className="helper-text">{nextRuns(job, now)}</p>
+          <HelperText>{nextRuns(job, now)}</HelperText>
           {dailyRunCap !== undefined && (
             <KeyValueList
               entries={[
@@ -352,9 +359,7 @@ export function AutomationDetail({
                           {formatRunTime(check.at)}
                         </time>
                         {check.detail && (
-                          <span className="text-muted-foreground">
-                            {check.detail}
-                          </span>
+                          <Text tone="muted">{check.detail}</Text>
                         )}
                       </span>
                     ) : (
@@ -386,11 +391,17 @@ export function AutomationDetail({
               ]}
             />
           )}
-          <p className="line-clamp-3 px-2 text-ui whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+          <Text
+            as="p"
+            size="ui"
+            tone="default"
+            breakAnywhere
+            className="line-clamp-3 px-2 whitespace-pre-wrap"
+          >
             {job.workflow
               ? `Workflow ${job.workflow.name} · ${job.workflow.specPath}`
               : job.prompt}
-          </p>
+          </Text>
           <JobAccess job={job} />
           <AutomationApproval
             approval={job.approval}
@@ -425,11 +436,14 @@ export function AutomationDetail({
                     <ListRow
                       density="two-line"
                       title={
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ui">
+                        <Text
+                          size="ui"
+                          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+                        >
                           <RunStatus run={run} className="text-ui" />
-                          <span className="text-muted-foreground">
+                          <Text tone="muted">
                             {run.trigger === 'manual' ? 'Run now' : 'Scheduled'}
-                          </span>
+                          </Text>
                           {at && (
                             <time
                               dateTime={at}
@@ -439,9 +453,9 @@ export function AutomationDetail({
                             </time>
                           )}
                           {duration && (
-                            <span className="text-muted-foreground tabular-nums">
+                            <Text tone="muted" tabular>
                               {duration}
-                            </span>
+                            </Text>
                           )}
                           {review && (
                             <span
@@ -468,7 +482,7 @@ export function AutomationDetail({
                               <ArrowUpRight />
                             </Button>
                           )}
-                        </span>
+                        </Text>
                       }
                       actionsPlacement="visible"
                       actions={
@@ -507,18 +521,18 @@ export function AutomationDetail({
                     )}
                     {run.report && (
                       <div className="px-3 pb-2">
-                        <p className="helper-text line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        <HelperText
+                          breakAnywhere
+                          className="line-clamp-2 whitespace-pre-wrap"
+                        >
                           {run.report}
-                        </p>
+                        </HelperText>
                       </div>
                     )}
                     {runAccessLine(run) && (
-                      <p
-                        className="helper-text px-3 pb-2"
-                        data-run-authority=""
-                      >
+                      <HelperText className="px-3 pb-2" data-run-authority="">
                         {runAccessLine(run)}
-                      </p>
+                      </HelperText>
                     )}
                   </li>
                 );
@@ -527,9 +541,9 @@ export function AutomationDetail({
           ) : (
             !runsLoading &&
             !runsError && (
-              <p className="helper-text px-2 py-2">
+              <HelperText className="px-2 py-2">
                 No runs yet. Use Run now or wait for the schedule.
-              </p>
+              </HelperText>
             )
           )}
           {runsLoading && (

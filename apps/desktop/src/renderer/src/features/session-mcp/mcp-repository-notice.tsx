@@ -1,4 +1,5 @@
-﻿import { Button } from '@/shared/ui/button';
+﻿import { Text } from '@/shared/ui/text';
+import { Button } from '@/shared/ui/button';
 import { errorDetail } from '@/entities/session';
 import { CodeBlock } from '@/shared/ui/code-block';
 import {
@@ -169,26 +170,25 @@ export function RepositoryDecision({
         tabIndex={0}
       >
         {remote && managedReview && (
-          <p className="text-muted-foreground">{remote}</p>
+          <Text as="p" tone="muted">
+            {remote}
+          </Text>
         )}
         {(unavailable || managedReview) &&
           configuration.list?.issues.map(issue => (
-            <p
-              key={issue}
-              className="text-warning-foreground [overflow-wrap:anywhere]"
-            >
+            <Text key={issue} as="p" tone="warning" breakAnywhere>
               {issue}
-            </p>
+            </Text>
           ))}
         {repository.definitions.map(definition => (
           <div
             key={definition.id}
             className="border-b border-border pb-2 last:border-b-0"
           >
-            <div className="text-muted-foreground [overflow-wrap:anywhere]">
-              <strong className="font-medium text-foreground">
+            <Text as="div" tone="muted" breakAnywhere>
+              <Text as="strong" tone="default" weight="medium">
                 {definition.name}
-              </strong>
+              </Text>
               {' · '}
               {definition.detail}
               {definition.change
@@ -204,21 +204,23 @@ export function RepositoryDecision({
                     withheld: 'Withheld',
                     advisory: 'Advisory',
                   }[definition.approval]}
-            </div>
+            </Text>
             {definition.launches?.map((launch, index) => (
               <div key={index} className="mt-1">
                 {launch.kind && (
-                  <div className="font-medium">{launch.kind}</div>
+                  <Text as="div" weight="medium">
+                    {launch.kind}
+                  </Text>
                 )}
                 {launch.containsShellExpansion && (
-                  <p className="text-warning-foreground">
+                  <Text as="p" tone="warning">
                     Contains shell expansion
-                  </p>
+                  </Text>
                 )}
                 {launch.requiresRawReview && (
-                  <p className="text-warning-foreground">
+                  <Text as="p" tone="warning">
                     Review the raw definition
-                  </p>
+                  </Text>
                 )}
                 <dl>
                   {launch.fields.map((field, fieldIndex) => (
@@ -266,12 +268,16 @@ export function RepositoryDecision({
                 >
                   {raw.files.map(file => (
                     <div key={file.path} className="space-y-1">
-                      <p
-                        className="helper-text font-mono [overflow-wrap:anywhere]"
+                      <Text
+                        as="p"
+                        size="xs"
+                        tone="muted"
+                        mono
+                        breakAnywhere
                         dir="ltr"
                       >
                         {file.path}
-                      </p>
+                      </Text>
                       <CodeBlock
                         code={file.text}
                         dir="ltr"

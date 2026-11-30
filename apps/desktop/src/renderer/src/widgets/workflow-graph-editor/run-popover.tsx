@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { useId, useState } from 'react';
 import { Play } from 'lucide-react';
 import {
@@ -185,7 +186,7 @@ export function RunPopover({
         aria-label="Run workflow"
       >
         <div className="space-y-1">
-          <h3 className="text-ui font-semibold">Run {workflowName}</h3>
+          <Heading as="h3">Run {workflowName}</Heading>
           <p className="helper-text">
             Starts a task from a spec using a permission mode reported by the
             author provider. The workflow controls when checks run.

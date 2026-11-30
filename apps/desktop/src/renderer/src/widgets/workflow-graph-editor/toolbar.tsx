@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import {
   Eye,
   BookOpen,
@@ -190,16 +191,24 @@ export function EditorToolbar({
           <ShieldCheck />
           Validate
           {errors > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-error-foreground tabular-nums">
+            <Text
+              tone="error"
+              tabular
+              className="inline-flex items-center gap-0.5"
+            >
               <StatusIcon status="error" />
               {errors}
-            </span>
+            </Text>
           )}
           {warnings > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-warning-foreground tabular-nums">
+            <Text
+              tone="warning"
+              tabular
+              className="inline-flex items-center gap-0.5"
+            >
               <StatusIcon status="warning" />
               {warnings}
-            </span>
+            </Text>
           )}
         </Button>
         {onShare && (

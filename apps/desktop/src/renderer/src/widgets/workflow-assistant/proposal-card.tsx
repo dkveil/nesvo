@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { IssueList } from '@/shared/ui/issue-list';
 import { Panel } from '@/shared/ui/panel';
 import { useEffect, useState } from 'react';
@@ -310,25 +312,34 @@ export function ProposalCard({
           <Badge appearance="outline" size="xs">
             {scopeLabels[change.scope]}
           </Badge>
-          <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">
+          <Text
+            size="xs"
+            weight="medium"
+            mono
+            className="min-w-0 flex-1 truncate"
+          >
             {change.name}
-          </span>
+          </Text>
           {decision === 'applied' && (
-            <span className="flex shrink-0 items-center gap-1 text-2xs text-success-foreground">
+            <Text
+              size="2xs"
+              tone="success"
+              className="flex shrink-0 items-center gap-1"
+            >
               <StatusIcon status="success" />
               Applied
-            </span>
+            </Text>
           )}
           {decision === 'discarded' && (
-            <span className="shrink-0 text-2xs text-muted-foreground">
+            <Text size="2xs" tone="muted" className="shrink-0">
               Discarded
-            </span>
+            </Text>
           )}
         </header>
         {change.summary && (
-          <p className="text-xs leading-5 [overflow-wrap:anywhere]">
+          <Text as="p" size="xs" relaxed breakAnywhere>
             {change.summary}
-          </p>
+          </Text>
         )}
         {!decision && (
           <>
@@ -361,11 +372,11 @@ export function ProposalCard({
             )}
             {base.status === 'ready' && (
               <>
-                <p className="helper-text">{label}</p>
+                <HelperText>{label}</HelperText>
                 {unchanged ? (
-                  <p className="helper-text">
+                  <HelperText>
                     The proposed text matches the current file.
-                  </p>
+                  </HelperText>
                 ) : (
                   <ProposalDiff
                     name={`${change.name}.md`}
@@ -379,9 +390,9 @@ export function ProposalCard({
               <IssueList label="Validation issues" issues={issues} />
             )}
             {errors.length > 0 && (
-              <p className="helper-text">
+              <HelperText>
                 Errors block Apply. Ask the assistant to fix them.
-              </p>
+              </HelperText>
             )}
             {outcome.status === 'conflict' && (
               <StatusMessage

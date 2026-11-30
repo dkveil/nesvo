@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useRef, useState } from 'react';
@@ -135,14 +137,22 @@ function DefinitionStep({
   const meta = stepMeta(step);
   const title = (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="shrink-0 font-medium">{step.name}</span>
-      <span className="min-w-0 flex-1 truncate text-right text-2xs text-muted-foreground">
+      <Text weight="medium" className="shrink-0">
+        {step.name}
+      </Text>
+      <Text
+        size="2xs"
+        tone="muted"
+        className="min-w-0 flex-1 truncate text-right"
+      >
         {meta}
-      </span>
+      </Text>
     </span>
   );
   const leading = (
-    <span className="w-4 text-center text-2xs tabular-nums">{index + 1}</span>
+    <Text size="2xs" tabular className="w-4 text-center">
+      {index + 1}
+    </Text>
   );
   return (
     <li data-definition-step={step.name}>
@@ -167,9 +177,7 @@ function DefinitionStep({
             />
           )}
           {step.notes.map(note => (
-            <p key={note} className="helper-text">
-              {note}
-            </p>
+            <HelperText key={note}>{note}</HelperText>
           ))}
         </div>
       )}
@@ -195,19 +203,17 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
       <div className="space-y-0.5 px-3 py-3">
         <h3 className="text-ui font-semibold">{workflow.name}</h3>
         {workflow.description && (
-          <p className="helper-text">{workflow.description}</p>
+          <HelperText>{workflow.description}</HelperText>
         )}
         <Disclosure
           mode="native"
           title={`${scopeLabels[workflow.source.scope]} definition`}
           triggerTone="muted"
         >
-          <p className="helper-text break-all">{workflow.source.path}</p>
+          <HelperText className="break-all">{workflow.source.path}</HelperText>
         </Disclosure>
         {workflow.notes.map(note => (
-          <p key={note} className="helper-text">
-            {note}
-          </p>
+          <HelperText key={note}>{note}</HelperText>
         ))}
       </div>
       {phases.map(group => (
@@ -318,13 +324,13 @@ export default function WorkflowDefinitions({
     >
       <PageColumn className="space-y-4 py-6 lg:px-8">
         <div className="flex items-center justify-between gap-3 px-2">
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <Text size="xs" tone="muted" tabular>
             {!catalog
               ? 'Workflows are read from the files on the chosen computer'
               : catalog.workflows.length === 0
                 ? 'No workflows'
                 : `${catalog.workflows.length} ${catalog.workflows.length === 1 ? 'workflow' : 'workflows'} · ${catalog.steps.length} ${catalog.steps.length === 1 ? 'step' : 'steps'}${catalog.issues.length ? ` · ${catalog.issues.length} ${catalog.issues.length === 1 ? 'issue' : 'issues'}` : ''}`}
-          </span>
+          </Text>
           <div className="flex items-center gap-1">
             <Button variant="ghost" onClick={onFlows}>
               <Workflow />
@@ -400,10 +406,10 @@ export default function WorkflowDefinitions({
           </Button>
         </form>
         {!connected && (
-          <p className="helper-text">
+          <HelperText>
             {computer?.name ?? 'This computer'} is offline. Connect it to read
             its workflows.
-          </p>
+          </HelperText>
         )}
         {state.status === 'loading' && (
           <StatusMessage tone="loading">Reading workflows…</StatusMessage>
@@ -418,12 +424,17 @@ export default function WorkflowDefinitions({
               title="Workflow locations"
               triggerTone="muted"
             >
-              <div className="space-y-1 text-xs break-all text-muted-foreground">
+              <Text
+                as="div"
+                size="xs"
+                tone="muted"
+                className="space-y-1 break-all"
+              >
                 {catalog.roots.global && <p>Global · {catalog.roots.global}</p>}
                 {catalog.roots.project && (
                   <p>Project · {catalog.roots.project}</p>
                 )}
-              </div>
+              </Text>
             </Disclosure>
             <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
               <ListGroup
@@ -441,9 +452,9 @@ export default function WorkflowDefinitions({
                         leading={<Workflow aria-hidden="true" />}
                         title={
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="truncate font-medium">
+                            <Text weight="medium" className="truncate">
                               {workflow.name}
-                            </span>
+                            </Text>
                             {highlighted.includes(workflow.name) &&
                               !reviewed.includes(workflow.name) && (
                                 <AddedByAssistantBadge />
@@ -453,9 +464,9 @@ export default function WorkflowDefinitions({
                         trailing={
                           <>
                             {count > 0 && (
-                              <span className="text-warning-foreground">
+                              <Text tone="warning">
                                 {count} {count === 1 ? 'issue' : 'issues'}
-                              </span>
+                              </Text>
                             )}
                             <span>
                               {workflow.steps.length}{' '}
