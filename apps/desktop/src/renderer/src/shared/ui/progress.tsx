@@ -31,6 +31,7 @@ export function Progress({
   stale = false,
   indeterminate = false,
   className,
+  'aria-valuetext': valueText,
   ...props
 }: ProgressProps) {
   const unavailable = value === null && !indeterminate;
@@ -44,7 +45,7 @@ export function Progress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : amount}
-      aria-valuetext={unavailable ? 'Unavailable' : undefined}
+      aria-valuetext={valueText ?? (unavailable ? 'Unavailable' : undefined)}
       aria-busy={indeterminate || undefined}
       data-stale={stale ? '' : undefined}
       className={cn(
