@@ -4485,6 +4485,11 @@ async function smokeDesktop() {
   await inboxRulesDialog.waitFor({ state: 'hidden' });
   const inboxRuleFolder = join(directory, 'inbox-rules-project');
   await mkdir(inboxRuleFolder);
+  for (const args of [
+    ['init', '-q', '-b', 'main'],
+    ['remote', 'add', 'origin', 'https://example.invalid/fixture/release.git'],
+  ])
+    await promisify(execFile)('git', ['-C', inboxRuleFolder, ...args]);
   const inboxRuleSession = await page.evaluate(
     input => window.nesvo.createSession(input),
     {
