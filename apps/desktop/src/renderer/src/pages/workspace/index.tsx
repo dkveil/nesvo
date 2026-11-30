@@ -116,12 +116,10 @@ import {
   newAutomationValues,
   type AutomationValues,
 } from '@/features/edit-automation';
-import { ManageComputers } from '@/features/manage-computers';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { HistorySearchDialog } from '@/features/search-history';
 import { ImportConversation } from '@/features/import-conversation';
-import { ManagerImportPicker } from '@/features/import-manager';
 import { ImportWorkflowDialog } from '@/features/import-workflow';
 import {
   ShareWorkflowDialog,
@@ -137,7 +135,6 @@ import { SessionDeletion } from '@/features/delete-session';
 import { RenameSessionDialog } from '@/features/rename-session';
 import { MoveToGroupDialog } from '@/widgets/session-sidebar/move-to-group-dialog';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
-import { MobileAccess } from '@/features/mobile-access';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 import {
   TerminalCommandDialog,
@@ -153,7 +150,6 @@ import {
 } from '@/features/running-apps/running-apps-chip';
 import { useRunningApps } from '@/features/running-apps/use-running-apps';
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
-import { FeatureGate } from '@/features/feature-visibility/feature-gate';
 import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
 import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { useGitBranch } from '@/features/git-branch/use-git-branch';
@@ -193,21 +189,14 @@ import {
   type HostedInboxItem,
 } from '@/features/inbox-rules';
 import { StageRecord, useStageDecisions } from '@/widgets/session-stages';
-import { PermissionSettings } from '@/widgets/settings/permission-settings';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
-import { AutonomySettings } from '@/features/computer-autonomy/autonomy-settings';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { RepositoryTrustSettings } from '@/widgets/settings/repository-trust-settings';
-import { ProviderUsageGateSettings } from '@/widgets/settings/provider-usage-gate-settings';
-import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integrations-settings';
 import { FullAccessDialog } from '@/features/session-mode/full-access-dialog';
 import { PermissionRules } from '@/features/session-mode/permission-rules';
 import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
 import { ClaudeTerminal } from '@/widgets/claude-terminal';
 import { SessionDetails } from '@/widgets/session-details';
-import { WorktreeRecipesSettings } from '@/widgets/worktree-recipes-settings';
-import { WorktreeProviderSettings } from '@/widgets/settings/worktree-provider-settings';
 import {
   useSessionWorktreeRecipe,
   WorktreeRecipeCard,
@@ -237,43 +226,15 @@ import {
 } from '@/widgets/session-card';
 import { SubsessionBar } from '@/widgets/session-subsessions';
 import { ProviderUsage } from '@/widgets/provider-rail';
-import { ProviderProfileSettings } from '@/widgets/provider-rail/provider-profile-settings';
-import { CodeReviewSettings } from '@/widgets/code-review-settings';
-import { TrackedRepositoriesSettings } from '@/widgets/tracked-repositories-settings';
-import { SessionControlSettings } from '@/widgets/session-control-settings';
 import { useSessionIngressHistory } from '@/features/session-ingress/use-session-ingress-history';
-import { ExternalSessionSettings } from '@/widgets/settings/external-session-settings';
-import { SessionWatcherSettings } from '@/widgets/settings/session-watcher-settings';
 import {
   SessionIngressDetails,
   SessionIngressItems,
 } from '@/features/session-ingress/session-ingress-history';
-import { GateRuleSettings } from '@/features/gate-rules/gate-rule-settings';
-import { ProjectBrowserSetting } from '@/features/configuration/project-browser-setting';
-import { LessonsSettings } from '@/widgets/lessons-settings';
 import { LessonInbox } from '@/widgets/lesson-inbox';
-import { InboxRulesSettings } from '@/widgets/inbox-rules-settings';
-import { DevicesSettings } from '@/widgets/settings/devices-settings';
-import {
-  ConfigurationDevicesSettings,
-  ConfigurationHistorySettings,
-} from '@/widgets/settings/configuration-settings';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
 import { Hint } from '@/shared/ui/tooltip';
-import { ComputerSelect } from '@/entities/computer/computer-select';
-import {
-  AboutSettings,
-  AppearanceSettings,
-  DataSettings,
-  DefaultsSettings,
-  FeaturesSettings,
-  GeneralSettings,
-  KeyboardShortcutsSettings,
-  NotificationsSettings,
-  Settings,
-  SharingSettings,
-  type SettingsPage,
-} from '@/widgets/settings';
+import type { SettingsPage } from '@/widgets/settings';
 import { AutomationDetail, AutomationList } from '@/widgets/automations';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { cn } from '@/shared/lib/cn';
@@ -305,19 +266,14 @@ import {
 } from '@/features/attach-files/placement';
 import { McpChip } from '@/features/session-mcp/mcp-chip';
 import { useMcpConnections } from '@/features/session-mcp/use-mcp-connections';
-import { McpSettings } from '@/widgets/settings/mcp-settings';
 import {
   McpRepositoryNotice,
   RepositoryDecision,
 } from '@/features/session-mcp/mcp-repository-notice';
 import { PanelStrip, PanelBody } from '@/shared/ui/panel';
 import { useMcpConfiguration } from '@/features/session-mcp/use-mcp-configuration';
-import { SetupProfileSettings } from '@/widgets/settings/setup-profile-settings';
 import { useSetupDrift } from '@/widgets/settings/use-setup-drift';
-import {
-  NewSessionSetupFinding,
-  SetupFindings,
-} from '@/widgets/settings/setup-findings';
+import { NewSessionSetupFinding } from '@/widgets/settings/setup-findings';
 import {
   AuthoritySettingsContext,
   type SettingsAuthorityReview,
@@ -378,6 +334,8 @@ import {
 import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
 import { assistantAddedNames } from './workflows/assistant-names';
+import { SettingsModal } from './settings/settings-modal';
+import { SettingsComputerSelect } from './settings/settings-computer-select';
 
 const ReviewDiff = lazy(() => import('@/widgets/review-diff'));
 
@@ -401,10 +359,6 @@ const WorkflowAssistantDock = lazy(
 const WorkflowGraphEditor = lazy(
   () => import('@/widgets/workflow-graph-editor'),
 );
-
-const ComponentCatalog = import.meta.env.DEV
-  ? lazy(() => import('@/widgets/component-catalog'))
-  : null;
 
 export function Workspace({
   onOpenOnboarding,
@@ -1331,13 +1285,10 @@ export function Workspace({
     );
   const settingsHostId = settingsComputer?.id ?? 'local';
   const settingsComputerSelect = (
-    <ComputerSelect
-      computers={store.computers}
-      value={settingsHostId}
-      onChange={setAccountSettingsHostId}
-      aria-label="Account computer"
-      className="w-52"
-      hideSingle
+    <SettingsComputerSelect
+      store={store}
+      settingsHostId={settingsHostId}
+      setAccountSettingsHostId={setAccountSettingsHostId}
     />
   );
   const selectedComputer = store.computers.find(
@@ -6786,444 +6737,37 @@ ${text}`
           }}
         />
       )}
-      {settingsPage && (
-        <Settings
-          page={settingsPage}
-          onPageChange={page => {
-            setAuthoritySettings(null);
-            setEditProfileRouting(false);
-            setSetupReviewDirectory(undefined);
-            setSettingsPage(page);
-          }}
-          fallbackFocus={navigationToggle}
-          multipleComputers={store.computers.length > 1}
-          onOpenChange={open => {
-            if (!open) {
-              setAuthoritySettings(null);
-              setEditProfileRouting(false);
-              setSetupReviewDirectory(undefined);
-              setSettingsPage(null);
-            }
-          }}
-        >
-          {(page, onBusyChange) =>
-            page === 'general' ? (
-              <GeneralSettings
-                connection={connection}
-                computer={selectedComputer}
-                hostId={selectedHostId}
-                providerStates={store.providerStates(selectedHostId)}
-                onRefreshConnection={() => void store.refresh(selectedHostId)}
-                onRefreshProvider={provider =>
-                  void store.refreshProvider(provider, selectedHostId)
-                }
-              />
-            ) : page === 'appearance' ? (
-              <AppearanceSettings api={desktopApi()} />
-            ) : page === 'shortcuts' ? (
-              <KeyboardShortcutsSettings />
-            ) : page === 'defaults' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <DefaultsSettings
-                  providerStates={store.providerStates(settingsHostId)}
-                  computerName={settingsComputer?.name ?? 'Local'}
-                  hostId={settingsHostId}
-                  profiles={profilesFor(settingsHostId)}
-                  connected={store.hostReady(settingsHostId)}
-                  api={desktopApi(settingsHostId)}
-                  defaultFolder={defaultFolders.folders[settingsHostId] ?? null}
-                  defaultFolderSupported={defaultFolders.supported(
-                    settingsHostId,
-                  )}
-                  onSaveDefaultFolder={directory =>
-                    defaultFolders.save(settingsHostId, directory)
-                  }
-                />
-              </div>
-            ) : page === 'autonomy' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <AutonomySettings
-                  key={settingsHostId}
-                  view={computerAutonomy.view(settingsHostId)}
-                  loading={computerAutonomy.supported(settingsHostId)}
-                  local={settingsHostId === 'local'}
-                  computerName={settingsComputer?.name ?? 'Local'}
-                  sessions={store.sessions
-                    .filter(
-                      session =>
-                        session.hostId === settingsHostId &&
-                        !session.archivedAt,
-                    )
-                    .map(session => ({ id: session.id, label: session.title }))}
-                  automations={automations.jobs
-                    .filter(job => job.hostId === settingsHostId)
-                    .map(job => ({ id: job.id, label: job.name }))}
-                  onExecute={input =>
-                    computerAutonomy.execute(settingsHostId, input)
-                  }
-                  onHistory={() => {
-                    setSettingsPage(null);
-                    sidebarProps.onInbox();
-                  }}
-                />
-              </div>
-            ) : page === 'permissions' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <PermissionSettings
-                  key={settingsHostId}
-                  hostId={settingsHostId}
-                  ready={supportsAutonomy(settingsHostId)}
-                  onChange={() => {
-                    if (selectedHostId === settingsHostId)
-                      void autonomy
-                        .execute({ action: 'read' })
-                        .catch(() => undefined);
-                  }}
-                />
-                <FeatureGate area="mcp-integrations">
-                  <RepositoryTrustSettings
-                    key={'trust:' + settingsHostId}
-                    hostId={settingsHostId}
-                    ready={
-                      store.hostReady(settingsHostId) &&
-                      !!settingsComputer?.capabilities.includes(
-                        'repository-trust-rules',
-                      )
-                    }
-                  />
-                </FeatureGate>
-                <FeatureGate area="costs">
-                  <ProviderUsageGateSettings
-                    key={'usage:' + settingsHostId}
-                    hostId={settingsHostId}
-                    onEditProfile={() => setSettingsPage('your-setup')}
-                    ready={
-                      store.hostReady(settingsHostId) &&
-                      !!settingsComputer?.capabilities.includes(
-                        'provider-usage-gates',
-                      )
-                    }
-                    profiles={profilesFor(settingsHostId)}
-                  />
-                </FeatureGate>
-                <FeatureGate area="mcp-integrations">
-                  <ReadonlyIntegrationsSettings
-                    key={'integrations:' + settingsHostId}
-                    hostId={settingsHostId}
-                    ready={
-                      store.hostReady(settingsHostId) &&
-                      !!settingsComputer?.capabilities.includes(
-                        'readonly-integration-grants',
-                      )
-                    }
-                    sessions={store.sessions.filter(
-                      session => session.hostId === settingsHostId,
-                    )}
-                  />
-                </FeatureGate>
-              </div>
-            ) : page === 'notifications' ? (
-              <NotificationsSettings />
-            ) : page === 'code-review' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <CodeReviewSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  statuses={store.providerStates(settingsHostId)}
-                  onRefreshProvider={provider =>
-                    void store.refreshProvider(provider, settingsHostId)
-                  }
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'sharing' ? (
-              <SharingSettings api={window.nesvo.sharing} />
-            ) : page === 'import' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <ManagerImportPicker
-                  key={settingsHostId}
-                  api={window.nesvo}
-                  computer={settingsComputer}
-                />
-              </div>
-            ) : page === 'data' ? (
-              <DataSettings api={desktopApi()} computers={store.computers} />
-            ) : page === 'about' ? (
-              <AboutSettings
-                api={desktopApi()}
-                computers={store.computers}
-                onOpenGettingStarted={() => {
-                  setSettingsPage(null);
-                  guardEditor(onOpenOnboarding);
-                }}
-              />
-            ) : page === 'computers' ? (
-              <ManageComputers
-                key={
-                  authoritySettings?.kind === 'computers'
-                    ? authoritySettings.review.id
-                    : 'computers'
-                }
-                review={
-                  authoritySettings?.kind === 'computers'
-                    ? authoritySettings
-                    : undefined
-                }
-                computers={store.computers}
-                defaultFolders={defaultFolders}
-                api={desktopApi()}
-                onBusyChange={onBusyChange}
-              />
-            ) : page === 'phone' ? (
-              <MobileAccess
-                key={
-                  authoritySettings?.kind === 'phone-access'
-                    ? authoritySettings.review.id
-                    : 'phone'
-                }
-                review={
-                  authoritySettings?.kind === 'phone-access'
-                    ? authoritySettings
-                    : undefined
-                }
-                api={desktopApi()}
-              />
-            ) : page === 'devices' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <ConfigurationDevicesSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}:${authoritySettings?.review.id ?? ''}`}
-                  computer={settingsComputer}
-                  review={
-                    authoritySettings?.kind === 'devices' &&
-                    authoritySettings.hostId === settingsHostId
-                      ? authoritySettings
-                      : undefined
-                  }
-                />
-                <DevicesSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'your-setup' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                {settingsComputer?.status === 'connected' &&
-                !settingsComputer.capabilities.includes('setup-profile-v1') &&
-                !settingsComputer.capabilities.includes(
-                  'setup-detection-v1',
-                ) ? (
-                  <StatusMessage>
-                    Update this Nesvo host to use Your setup.
-                  </StatusMessage>
-                ) : (
-                  <>
-                    <SetupProfileSettings
-                      key={`profile:${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                      computer={settingsComputer}
-                      initialEdit={editProfileRouting}
-                    />
-                    <SetupFindings
-                      key={`detection:${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                      computer={settingsComputer}
-                      statuses={store.providerStates(settingsHostId)}
-                      directory={setupReviewDirectory}
-                      openImport={() => setSettingsPage('import')}
-                    />
-                  </>
-                )}
-              </div>
-            ) : page === 'change-history' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <ConfigurationHistorySettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  openSession={id => {
-                    setSettingsPage(null);
-                    select(hostKey(id, settingsHostId));
-                  }}
-                />
-              </div>
-            ) : page === 'worktree-recipes' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <WorktreeProviderSettings
-                  key={'worktree-provider:' + settingsHostId}
-                  hostId={settingsHostId}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'custom-worktree-providers',
-                    )
-                  }
-                />
-                <WorktreeRecipesSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'repositories' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <TrackedRepositoriesSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'inbox-rules' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <InboxRulesSettings
-                  onViewProfile={() => setSettingsPage('your-setup')}
-                  onEditProfile={() => {
-                    setEditProfileRouting(true);
-                    setSettingsPage('your-setup');
-                  }}
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  statuses={store.providerStates(settingsHostId)}
-                  onRefreshProvider={provider =>
-                    void store.refreshProvider(provider, settingsHostId)
-                  }
-                  defaultFolder={defaultFolders.folders[settingsHostId] ?? null}
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'session-control' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <SessionControlSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  api={desktopApi(settingsHostId)}
-                />
-                <FeatureGate area="external-messages">
-                  <ExternalSessionSettings
-                    key={'external:' + settingsHostId}
-                    hostId={settingsHostId}
-                    ready={
-                      store.hostReady(settingsHostId) &&
-                      !!settingsComputer?.capabilities.includes(
-                        'external-session-messages',
-                      )
-                    }
-                    sessions={store.sessions.filter(
-                      session =>
-                        session.hostId === settingsHostId &&
-                        !session.archivedAt,
-                    )}
-                  />
-                </FeatureGate>
-                <FeatureGate area="external-messages">
-                  <SessionWatcherSettings
-                    key={'watchers:' + settingsHostId}
-                    hostId={settingsHostId}
-                    ready={
-                      store.hostReady(settingsHostId) &&
-                      !!settingsComputer?.capabilities.includes(
-                        'session-message-watchers',
-                      )
-                    }
-                    defaultSession={store.sessions.find(
-                      session =>
-                        session.hostId === settingsHostId &&
-                        !session.archivedAt,
-                    )}
-                    sessions={store.sessions.filter(
-                      session =>
-                        session.hostId === settingsHostId &&
-                        !session.archivedAt,
-                    )}
-                    groups={store.groups(settingsHostId)}
-                  />
-                </FeatureGate>
-              </div>
-            ) : page === 'workflows' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <GateRuleSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                />
-                <ProjectBrowserSetting
-                  key={`browser:${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                />
-              </div>
-            ) : page === 'lessons' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <LessonsSettings
-                  onSession={session => {
-                    setSettingsPage(null);
-                    select(session);
-                  }}
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  statuses={store.providerStates(settingsHostId)}
-                  onRefreshProvider={provider =>
-                    void store.refreshProvider(provider, settingsHostId)
-                  }
-                  api={desktopApi(settingsHostId)}
-                />
-              </div>
-            ) : page === 'mcp' ? (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <McpSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  profiles={profileCatalog.catalogs[settingsHostId]?.profiles}
-                />
-                {settingsComputer?.capabilities.includes(
-                  'readonly-integration-grants',
-                ) && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSettingsPage('permissions')}
-                  >
-                    Read-only integrations
-                  </Button>
-                )}
-              </div>
-            ) : page === 'features' ? (
-              <FeaturesSettings />
-            ) : page === 'components' ? (
-              ComponentCatalog && (
-                <Suspense fallback={null}>
-                  <ComponentCatalog />
-                </Suspense>
-              )
-            ) : (
-              <div className="space-y-4">
-                {settingsComputerSelect}
-                <ProviderProfileSettings
-                  key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
-                  computer={settingsComputer}
-                  profiles={profileCatalog.catalogs[settingsHostId]?.profiles}
-                  catalogError={profileCatalog.catalogs[settingsHostId]?.error}
-                  api={desktopApi(settingsHostId)}
-                  onChange={profiles =>
-                    profileCatalog.update(settingsHostId, profiles)
-                  }
-                />
-              </div>
-            )
-          }
-        </Settings>
-      )}
+      {
+        <SettingsModal
+          settingsPage={settingsPage}
+          setAuthoritySettings={setAuthoritySettings}
+          setEditProfileRouting={setEditProfileRouting}
+          setSetupReviewDirectory={setSetupReviewDirectory}
+          setSettingsPage={setSettingsPage}
+          navigationToggle={navigationToggle}
+          connection={connection}
+          selectedComputer={selectedComputer}
+          selectedHostId={selectedHostId}
+          store={store}
+          settingsComputerSelect={settingsComputerSelect}
+          settingsHostId={settingsHostId}
+          settingsComputer={settingsComputer}
+          profilesFor={profilesFor}
+          defaultFolders={defaultFolders}
+          computerAutonomy={computerAutonomy}
+          automations={automations}
+          sidebarProps={sidebarProps}
+          supportsAutonomy={supportsAutonomy}
+          autonomy={autonomy}
+          guardEditor={guardEditor}
+          onOpenOnboarding={onOpenOnboarding}
+          authoritySettings={authoritySettings}
+          editProfileRouting={editProfileRouting}
+          setupReviewDirectory={setupReviewDirectory}
+          select={select}
+          profileCatalog={profileCatalog}
+        />
+      }
       <ConfirmDialog
         open={leaveEditor !== null}
         onOpenChange={open => {
