@@ -5,8 +5,8 @@ import {
   Copy,
   ExternalLink,
   Folder,
-  MessageSquare,
   FolderOpen,
+  MessageSquare,
   Inbox,
   ListEnd,
   ListPlus,
@@ -305,88 +305,97 @@ export function ActionsSection() {
         </SpecimenRow>
       </Specimen>
       <Specimen title="Attachment" source="shared/ui/attachment.tsx">
-        <SpecimenRow
-          label="sm · ready · uploading · failed · no preview"
-          className="gap-3 pt-2"
-        >
-          <Attachment
-            layout="tile"
-            name="screenshot.png"
-            detail="182 KB"
-            src={SAMPLE_IMAGE}
-            onOpen={() => undefined}
-            onRemove={() => undefined}
-          />
-          <Attachment
-            layout="tile"
-            name="uploading.png"
-            src={SAMPLE_IMAGE}
-            status="uploading"
-            onRemove={() => undefined}
-          />
-          <Attachment
-            layout="tile"
-            name="broken.png"
-            detail="Could not attach broken.png"
-            src={SAMPLE_IMAGE}
-            status="failed"
-            onRemove={() => undefined}
-          />
-          <Attachment
-            layout="tile"
-            name="missing.png"
-            detail="Preview unavailable"
-          />
+        <SpecimenRow label="Images · sm" className="items-end gap-3 pt-2">
+          <StateCaption label="Ready">
+            <Attachment
+              layout="tile"
+              name="screenshot.png"
+              detail="182 KB"
+              src={SAMPLE_IMAGE}
+              onOpen={() => undefined}
+              onRemove={() => undefined}
+            />
+          </StateCaption>
+          <StateCaption label="Uploading">
+            <Attachment
+              layout="tile"
+              name="uploading.png"
+              src={SAMPLE_IMAGE}
+              status="uploading"
+              onRemove={() => undefined}
+            />
+          </StateCaption>
+          <StateCaption label="Failed">
+            <Attachment
+              layout="tile"
+              name="broken.png"
+              detail="Could not attach broken.png"
+              src={SAMPLE_IMAGE}
+              status="failed"
+              onRemove={() => undefined}
+            />
+          </StateCaption>
+          <StateCaption label="No preview">
+            <Attachment
+              layout="tile"
+              name="missing.png"
+              detail="Preview unavailable"
+            />
+          </StateCaption>
         </SpecimenRow>
-        <SpecimenRow label="md (history)" className="gap-3">
-          <Attachment
-            layout="tile"
-            name="screenshot.png"
-            detail="182 KB"
-            size="md"
-            src={SAMPLE_IMAGE}
-            onOpen={() => undefined}
-          />
+        <SpecimenRow label="Images · md" className="gap-3">
+          <StateCaption label="Opens preview">
+            <Attachment
+              layout="tile"
+              name="screenshot.png"
+              detail="182 KB"
+              size="md"
+              src={SAMPLE_IMAGE}
+              onOpen={() => undefined}
+            />
+          </StateCaption>
         </SpecimenRow>
-        <SpecimenRow
-          label="file · sm · uploading · failed · md with menu"
-          className="gap-3 pt-2"
-        >
-          <Attachment
-            layout="tile"
-            name="brief.pdf"
-            kind="file"
-            detail="1.2 MB"
-            onRemove={() => undefined}
-          />
-          <Attachment
-            layout="tile"
-            name="archive.zip"
-            kind="file"
-            status="uploading"
-          />
-          <Attachment
-            layout="tile"
-            name="notes.txt"
-            kind="file"
-            detail="Could not attach notes.txt"
-            status="failed"
-          />
-          <Attachment
-            layout="tile"
-            name="report.csv"
-            kind="file"
-            detail="48 KB"
-            size="md"
-            menu={sampleFileMenu}
-          />
+        <SpecimenRow label="Files · sm / md" className="items-end gap-3 pt-2">
+          <StateCaption label="Ready">
+            <Attachment
+              layout="tile"
+              name="brief.pdf"
+              kind="file"
+              detail="1.2 MB"
+              onRemove={() => undefined}
+            />
+          </StateCaption>
+          <StateCaption label="Uploading">
+            <Attachment
+              layout="tile"
+              name="archive.zip"
+              kind="file"
+              status="uploading"
+            />
+          </StateCaption>
+          <StateCaption label="Failed">
+            <Attachment
+              layout="tile"
+              name="notes.txt"
+              kind="file"
+              detail="Could not attach notes.txt"
+              status="failed"
+            />
+          </StateCaption>
+          <StateCaption label="File actions">
+            <Attachment
+              layout="tile"
+              name="report.csv"
+              kind="file"
+              detail="48 KB"
+              size="md"
+              menu={sampleFileMenu}
+            />
+          </StateCaption>
         </SpecimenRow>
       </Specimen>
       <Specimen title="Attachment inline" source="shared/ui/attachment.tsx">
-        <SpecimenRow
-          label="ready · uploading · failed · no preview"
-          className="gap-3"
-        >
+        <SpecimenRow label="Images" className="gap-3">
           <Attachment
             layout="inline"
             name="image.png"
@@ -414,10 +423,7 @@ export function ActionsSection() {
             onRemove={() => {}}
           />
         </SpecimenRow>
-        <SpecimenRow
-          label="file · code · archive · with menu"
-          className="gap-3"
-        >
+        <SpecimenRow label="Files" className="gap-3">
           <Attachment
             layout="inline"
             name="brief.pdf"
@@ -444,7 +450,7 @@ export function ActionsSection() {
             menu={sampleFileMenu}
           />
         </SpecimenRow>
-        <SpecimenRow label="in text · opens preview (history)">
+        <SpecimenRow label="Opens in history">
           <p className="text-sm leading-6">
             Look at{' '}
             <Attachment
