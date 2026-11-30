@@ -8,8 +8,6 @@ import {
 } from '@/shared/ui/breadcrumb';
 import { Badge } from '@/shared/ui/badge';
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -42,7 +40,6 @@ import {
   GitCompareArrows,
   GitFork,
   GitMerge,
-  GitPullRequest,
   Menu,
   PanelLeft,
   PanelRight,
@@ -150,16 +147,8 @@ import {
   canFinishAfterMerge,
   mergedCleanupCandidates,
 } from '@/features/merged-worktree-cleanup/merged-candidates';
-import {
-  cachedPullRequest,
-  pullRequestsUnavailableReason,
-  referenceKey,
-  sameReference,
-  type PullRequestTarget,
-} from '@/entities/pull-request';
+import { cachedPullRequest } from '@/entities/pull-request';
 import { SessionPullRequest } from '@/features/session-pull-request';
-import { PullRequestsView } from '@/widgets/pull-requests';
-import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import { useAttention } from './use-attention';
 import { useBackgroundAttention } from './use-background-attention';
 import { readSidebarOpen, saveSidebarOpen } from './sidebar-preference';
@@ -179,7 +168,6 @@ import {
   visibleCommands,
   workspaceCommands,
 } from './workspace-commands';
-import { PanelPlaceholder } from './panel-placeholder';
 import { SidebarResizer } from './sidebar-resizer';
 import {
   clampSidebarWidth,
@@ -271,8 +259,14 @@ import {
   WorkflowDialogs,
   LeaveWorkflowEditorDialog,
 } from './workflows/workflow-dialogs';
-
-const PullRequestPanel = lazy(() => import('@/widgets/pull-request'));
+import {
+  usePullRequestState,
+  createPullRequestNavigation,
+  usePullRequests,
+  getSessionPullRequest,
+} from './pull-requests/use-pull-requests';
+import { PullRequestsPane } from './pull-requests/pull-requests-pane';
+import { PullRequestSidePanel } from './pull-requests/pull-request-side-panel';
 
 export function Workspace({
   onOpenOnboarding,
@@ -362,13 +356,14 @@ export function Workspace({
     text: string;
     warning: boolean;
   } | null>(null);
-  const [pullRequestHandoff, setPullRequestHandoff] = useState<Session | null>(
-    null,
-  );
-  const [pullRequestTarget, setPullRequestTarget] =
-    useState<PullRequestTarget | null>(null);
-  const [pullRequestLayout, setPullRequestLayout] =
-    useState<PullRequestPanelLayout>('surface');
+  const {
+    pullRequestHandoff,
+    setPullRequestHandoff,
+    pullRequestTarget,
+    setPullRequestTarget,
+    pullRequestLayout,
+    setPullRequestLayout,
+  } = usePullRequestState();
   const {
     definitionsRefresh,
     setDefinitionsRefresh,
@@ -905,23 +900,16 @@ export function Workspace({
       }),
     ]);
   };
-  const openPullRequest = (
-    target: PullRequestTarget,
-    layout: PullRequestPanelLayout = 'surface',
-  ) => {
-    diffTrigger.current = panelTrigger();
-    setPullRequestTarget(target);
-    setPullRequestLayout(layout);
-    setPanel('pull-request');
-  };
-  const reviewPullRequest = (target: PullRequestTarget) =>
-    openPullRequest(target, 'session');
-  const openPullRequestSurface = (target: PullRequestTarget) => {
-    openPullRequestsNow(selected ?? null);
-    setPullRequestTarget(target);
-    setPullRequestLayout('surface');
-    setPanel('pull-request');
-  };
+  const { openPullRequest, reviewPullRequest, openPullRequestSurface } =
+    createPullRequestNavigation({
+      diffTrigger,
+      panelTrigger,
+      setPullRequestTarget,
+      setPullRequestLayout,
+      setPanel,
+      openPullRequestsNow,
+      selected,
+    });
   const {
     assistantChangesFor,
     assistantRefusalsFor,
@@ -1306,60 +1294,29 @@ export function Workspace({
   ];
   const latestRun = (job: ScheduledJob): ScheduledJobRun | undefined =>
     automations.runs(job).runs[0];
-  const pullRequestsAvailable = store.computers.some(computer =>
-    computer.capabilities.includes('pull-requests'),
-  );
-  const pullRequestBlockedReason = (hostId: string) =>
-    pullRequestsUnavailableReason(
-      store.computers.find(computer => computer.id === hostId),
-    ) || (store.hostReady(hostId) ? '' : 'Session history is still loading.');
-  const pullRequestApi = (hostId: string) =>
-    window.nesvo ? desktopApi(hostId) : null;
-  const linkedSessions = pullRequestTarget
-    ? store.sessions.filter(
-        session =>
-          session.hostId === pullRequestTarget.hostId &&
-          sameReference(session.pullRequest, pullRequestTarget.reference),
-      )
-    : [];
-  const checkoutSession =
-    selected && linkedSessions.includes(selected) ? selected : null;
-  const agentReviewBlockedReason = (hostId: string) =>
-    store.computers
-      .find(computer => computer.id === hostId)
-      ?.capabilities.includes('pull-request-reviews')
-      ? ''
-      : 'Update this computer’s Nesvo host and reconnect to review pull requests with an agent.';
-  const reviewDirectory =
-    linkedSessions.find(session => session.worktree)?.worktree
-      ?.projectDirectory ??
-    (selected && selected.hostId === pullRequestTarget?.hostId
-      ? (selected.worktree?.projectDirectory ?? selected.directory)
-      : '');
-  const threadTarget = checkoutSession ?? linkedSessions[0] ?? selected ?? null;
-  const sendToSession = (text: string) => {
-    if (!threadTarget) return;
-    const key = entityKey(threadTarget);
-    const existing = drafts[key]?.trim();
-    changeDraft(
-      key,
-      (existing
-        ? `${existing}
-
-${text}`
-        : text
-      ).slice(0, DRAFT_LIMIT_CHARACTERS),
-    );
-    if (key !== selectedKey || browsing || creating) {
-      selectNow(key);
-      setPanel('pull-request');
-    }
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        document.getElementById('message-input')?.focus(),
-      ),
-    );
-  };
+  const {
+    pullRequestsAvailable,
+    pullRequestBlockedReason,
+    pullRequestApi,
+    linkedSessions,
+    checkoutSession,
+    agentReviewBlockedReason,
+    reviewDirectory,
+    threadTarget,
+    sendToSession,
+  } = usePullRequests({
+    store,
+    pullRequestTarget,
+    selected,
+    drafts,
+    changeDraft,
+    selectedKey,
+    browsing,
+    creating,
+    selectNow,
+    setPanel,
+    draftLimitCharacters: DRAFT_LIMIT_CHARACTERS,
+  });
   const housekeeping = useHousekeeping(store, openCreateInGroup);
   const cleanupAvailable = store.computers.some(computer =>
     housekeeping.supports(computer.id),
@@ -2133,20 +2090,16 @@ ${text}`
     requestAnimationFrame(() => requestAnimationFrame(jump));
   };
   const sessionPanels = !browsing && !creating && !!selected;
-  const sessionPullRequest =
-    sessionPanels && selected?.pullRequest
-      ? { hostId: selected.hostId, reference: selected.pullRequest }
-      : null;
-  const reviewingSessionPullRequest =
-    !!sessionPullRequest &&
-    panel === 'pull-request' &&
-    pullRequestLayout === 'session' &&
-    !pullRequestsView &&
-    pullRequestTarget?.hostId === sessionPullRequest.hostId &&
-    sameReference(pullRequestTarget.reference, sessionPullRequest.reference);
-  const reviewSessionPullRequest = sessionPullRequest
-    ? () => reviewPullRequest(sessionPullRequest)
-    : undefined;
+  const { reviewingSessionPullRequest, reviewSessionPullRequest } =
+    getSessionPullRequest({
+      sessionPanels,
+      selected,
+      panel,
+      pullRequestLayout,
+      pullRequestsView,
+      pullRequestTarget,
+      reviewPullRequest,
+    });
   const toggleHeaderPanel = (
     kind: 'terminal' | 'context',
     trigger: HTMLElement | null,
@@ -3290,33 +3243,16 @@ ${text}`
               refreshAfterAssistant={refreshAfterAssistant}
             />
           ) : pullRequestsView ? (
-            <div className="flex min-h-0 min-w-0 flex-1">
-              <PullRequestsView
-                key={
-                  pullRequestHandoff
-                    ? entityKey(pullRequestHandoff)
-                    : 'pull-requests'
-                }
-                computers={store.computers}
-                hostId={
-                  pullRequestHandoff?.hostId ?? selected?.hostId ?? 'local'
-                }
-                directory={
-                  pullRequestHandoff?.worktree?.projectDirectory ??
-                  selected?.directory ??
-                  ''
-                }
-                initialQuery={
-                  pullRequestHandoff?.worktree
-                    ? `head:${pullRequestHandoff.worktree.branch}`
-                    : undefined
-                }
-                apiFor={pullRequestApi}
-                openTarget={panel === 'pull-request' ? pullRequestTarget : null}
-                onOpen={openPullRequest}
-                onOpenCodeReviewSettings={() => setSettingsPage('code-review')}
-              />
-            </div>
+            <PullRequestsPane
+              pullRequestHandoff={pullRequestHandoff}
+              store={store}
+              selected={selected}
+              pullRequestApi={pullRequestApi}
+              panel={panel}
+              pullRequestTarget={pullRequestTarget}
+              openPullRequest={openPullRequest}
+              setSettingsPage={setSettingsPage}
+            />
           ) : costsView ? (
             <CostsView
               api={window.nesvo}
@@ -3685,63 +3621,32 @@ ${text}`
         fileLink={fileLink}
         rememberDiffTrigger={rememberDiffTrigger}
       />
-      {panel === 'pull-request' &&
-        pullRequestTarget &&
-        !creating &&
-        (pullRequestsView || (!browsing && selected)) &&
-        pullRequestApi(pullRequestTarget.hostId) && (
-          <Suspense
-            fallback={
-              <PanelPlaceholder
-                onClose={closeDiff}
-                kind={
-                  !pullRequestsView && pullRequestLayout === 'session'
-                    ? 'pull-request-review'
-                    : 'pull-request'
-                }
-                icon={GitPullRequest}
-                title="Pull request"
-              >
-                <StatusMessage tone="loading" layout="padded">
-                  Loading pull request…
-                </StatusMessage>
-              </PanelPlaceholder>
-            }
-          >
-            <PullRequestPanel
-              key={`${referenceKey(pullRequestTarget)}:${pullRequestsView ? 'surface' : pullRequestLayout}`}
-              layout={pullRequestsView ? 'surface' : pullRequestLayout}
-              onExpand={() => openPullRequestSurface(pullRequestTarget)}
-              target={pullRequestTarget}
-              api={desktopApi(pullRequestTarget.hostId)}
-              blockedReason={pullRequestBlockedReason(pullRequestTarget.hostId)}
-              reviewBlockedReason={agentReviewBlockedReason(
-                pullRequestTarget.hostId,
-              )}
-              reviewDirectory={reviewDirectory}
-              onOpenSession={sessionId =>
-                select(hostKey(sessionId, pullRequestTarget.hostId))
-              }
-              onOpenCodeReviewSettings={() => setSettingsPage('code-review')}
-              linkedSession={checkoutSession}
-              sendTargetTitle={threadTarget?.title ?? ''}
-              onSendToSession={sendToSession}
-              agentComments={agentCommentsFor(
-                threadTarget,
-                !!(checkoutSession ?? linkedSessions[0]),
-                target => {
-                  const key = entityKey(target);
-                  if (key !== selectedKey || browsing || creating) {
-                    selectNow(key);
-                    setPanel('pull-request');
-                  }
-                },
-              )}
-              onLinked={session => store.merge([session])}
-              onClose={closeDiff}
-            />
-          </Suspense>
-        )}
+      <PullRequestSidePanel
+        panel={panel}
+        pullRequestTarget={pullRequestTarget}
+        creating={creating}
+        pullRequestsView={pullRequestsView}
+        browsing={browsing}
+        selected={selected}
+        pullRequestApi={pullRequestApi}
+        closeDiff={closeDiff}
+        pullRequestLayout={pullRequestLayout}
+        openPullRequestSurface={openPullRequestSurface}
+        pullRequestBlockedReason={pullRequestBlockedReason}
+        agentReviewBlockedReason={agentReviewBlockedReason}
+        reviewDirectory={reviewDirectory}
+        select={select}
+        setSettingsPage={setSettingsPage}
+        checkoutSession={checkoutSession}
+        threadTarget={threadTarget}
+        sendToSession={sendToSession}
+        agentCommentsFor={agentCommentsFor}
+        linkedSessions={linkedSessions}
+        selectedKey={selectedKey}
+        selectNow={selectNow}
+        setPanel={setPanel}
+        store={store}
+      />
       <SessionToolPanels
         panel={panel}
         browsing={browsing}
