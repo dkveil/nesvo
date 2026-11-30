@@ -26,7 +26,10 @@ const sourceLabels: Record<ToolPathSource, string> = {
   fallback: 'Known location',
 };
 
-const loginShellLabels: Record<ToolPathDiagnostics['loginShell']['state'], string> = {
+const loginShellLabels: Record<
+  ToolPathDiagnostics['loginShell']['state'],
+  string
+> = {
   resolved: 'Read',
   failed: 'Not read',
   'timed-out': 'Timed out',
@@ -40,7 +43,11 @@ const linesOf = (text: string) =>
     .map(line => line.trim())
     .filter(Boolean);
 
-function ToolPathDetails({ diagnostics }: { diagnostics: ToolPathDiagnostics }) {
+function ToolPathDetails({
+  diagnostics,
+}: {
+  diagnostics: ToolPathDiagnostics;
+}) {
   const { loginShell } = diagnostics;
   return (
     <div className="space-y-2 px-3 pb-3">
@@ -124,10 +131,7 @@ export function ToolPathSetting({
       result => {
         if (!active) return;
         if (!result.ok) return setError(result.message);
-        if (
-          result.kind !== 'read' ||
-          result.target.value?.kind !== 'tool-path'
-        )
+        if (result.kind !== 'read' || result.target.value?.kind !== 'tool-path')
           return;
         const directories = result.target.value.value;
         setCurrent({ directories, version: result.target.version });

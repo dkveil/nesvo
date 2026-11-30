@@ -275,7 +275,11 @@ export class RepositoryTrustStore {
     };
   }
 
-  deferred(identity: RepositoryIdentity, provider: Provider, fingerprint: string) {
+  deferred(
+    identity: RepositoryIdentity,
+    provider: Provider,
+    fingerprint: string,
+  ) {
     const target = this.target(identity);
     return !!this.database
       .prepare(

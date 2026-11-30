@@ -45,7 +45,13 @@ export const toolPathDiagnosticsSchema = z.strictObject({
     )
     .max(64),
   loginShell: z.strictObject({
-    state: z.enum(['resolved', 'failed', 'timed-out', 'disabled', 'unsupported']),
+    state: z.enum([
+      'resolved',
+      'failed',
+      'timed-out',
+      'disabled',
+      'unsupported',
+    ]),
     shell: z.string().max(4096).nullable(),
     detail: z.string().max(300).nullable(),
     durationMs: z.number().int().nonnegative().nullable(),
