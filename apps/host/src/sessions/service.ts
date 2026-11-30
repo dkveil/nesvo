@@ -1,6 +1,7 @@
 import {
   type BranchLeaseStore,
   leaseOwnerForSession,
+  UnverifiedPushError,
 } from '../workspace/branch-leases';
 import { waitForDiskSpace } from '../workspace/disk-preflight';
 import { gitPushes, wrappedShellScript } from '../providers/claude-bash-rule';
@@ -92,6 +93,7 @@ import {
   stageToolDefinitions,
   claudeCommandRefusal,
   typedClaudeCommand,
+  restrictionDefinitions,
   type ClaudeCommandList,
 } from '@nesvo/contracts';
 import {
@@ -7210,13 +7212,15 @@ export class SessionService {
           directory,
           [unwrappedCommand(command)],
           leaseOwnerForSession(session),
-          this.options.requireVerifiedPush?.() ?? true,
+          this.options.requireVerifiedPush?.() ?? false,
         );
       } catch (error) {
         refusal =
-          error instanceof Error
-            ? error.message
-            : 'The branch lease is unavailable.';
+          error instanceof UnverifiedPushError
+            ? `${error.message} ${restrictionDefinitions['verify-branch-leases'].title} is on for this computer.`
+            : error instanceof Error
+              ? error.message
+              : 'The branch lease is unavailable.';
       }
     }
     if (refusal && automation?.active(session)) {

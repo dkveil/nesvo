@@ -34,7 +34,7 @@ export const restrictionDefinitions = {
     help: 'Allow Full access where the computer and session already approve it.',
   },
   'verify-branch-leases': {
-    default: true,
+    default: false,
     restrictive: true,
     title: 'Verify branch leases',
     help: 'Require a verifiable destination for a push. Full access does not inspect commands, so it cannot enforce leases.',

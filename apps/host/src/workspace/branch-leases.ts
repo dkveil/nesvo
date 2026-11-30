@@ -9,6 +9,7 @@ import { gitPushes, type GitPush } from '../providers/claude-bash-rule';
 import { gitRead, pushDestinations, pushRemote } from './push-target';
 
 export class BranchLeaseError extends Error {}
+export class UnverifiedPushError extends BranchLeaseError {}
 
 export type BranchLeaseTarget = { repository: string; branch: string };
 export type BranchLeaseOwner = {
@@ -156,13 +157,12 @@ export class BranchLeaseStore {
     body: string,
     explicitLocal: boolean,
     owner: BranchLeaseOwner,
-    strict = true,
   ) {
     if (explicitLocal && hasRemoteCommand(body))
       throw new BranchLeaseError(
         'This step declares effect: local. A remote write or transfer requires an external step.',
       );
-    this.claimPushes(directory, [body], owner, strict);
+    this.claimPushes(directory, [body], owner);
   }
 
   claimPushes(
@@ -191,12 +191,15 @@ export class BranchLeaseStore {
           targets.push(...this.targets(directory, push));
       } catch (error) {
         if (
-          strict ||
           this.list().some(
             row => row.owner.kind !== owner.kind || row.owner.id !== owner.id,
           )
         )
           throw error;
+        if (strict)
+          throw error instanceof BranchLeaseError
+            ? new UnverifiedPushError(error.message)
+            : error;
       }
     }
     if (!targets.length) return;

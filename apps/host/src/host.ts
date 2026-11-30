@@ -1542,7 +1542,6 @@ export const serveHost = ({
                   id: execution.run.id,
                   label: execution.run.specTitle,
                 },
-                requireVerifiedPush(),
               );
             } catch (error) {
               return hostResult(

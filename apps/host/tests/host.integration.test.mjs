@@ -7534,12 +7534,6 @@ function bounded(promise, description, timeout = 10_000) {
   ]).finally(() => clearTimeout(timer));
 }
 
-const disableBranchLeaseVerification = directory =>
-  writeFile(
-    join(directory, 'restrictions.lock.json'),
-    JSON.stringify({ 'verify-branch-leases': false }),
-  );
-
 const fixtureEnvironment = (directory, pidFile) => ({
   NESVO_CLAUDE_EXECUTABLE: fixturePath,
   NESVO_FIXTURE_PID_FILE: pidFile,
@@ -32414,7 +32408,6 @@ test('Claude matches and revokes scoped allow rules through the live prompt chan
       },
     }),
   );
-  await disableBranchLeaseVerification(directory);
   const manifest = join(project, 'package.json');
   const setLint = lint =>
     writeFile(manifest, JSON.stringify({ scripts: { lint } }));
@@ -40427,7 +40420,6 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
   const project = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-inbox-project-')),
   );
-  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'fixture.pid');
   const environment = inboxRuleEnvironment(directory);
   const git = promisify(execFile);
@@ -40896,7 +40888,6 @@ Merge {{ pr }}.
 
 test('Inbox rule decisions route to the parent conversation, inform the coordinator and resolve in one place', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'nesvo-inbox-route-'));
-  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'fixture.pid');
   const cwd = await realpath(directory);
   const host = launch(directory, pidFile, inboxRuleEnvironment(directory));
@@ -43285,7 +43276,6 @@ test(
     const directory = await realpath(
       await mkdtemp(join(tmpdir(), 'nesvo-automation-access-')),
     );
-    await disableBranchLeaseVerification(directory);
     const pidFile = join(directory, 'pids.json');
     const remote = join(directory, 'remote.git');
     const repo = join(directory, 'repo');
@@ -44602,7 +44592,6 @@ test('D100 destructive commands keep asking at Auto and resolve at Full', async 
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-autonomy-risk-')),
   );
-  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'pids.json');
   const project = join(directory, 'project');
   await mkdir(project);
@@ -44703,6 +44692,68 @@ test('D100 destructive commands keep asking at Auto and resolve at Full', async 
   await delay(500);
   assert.equal(approvals().length, 3);
   await autonomy({ action: 'set-level', level: 'ask' });
+});
+
+test('Verify branch leases refuses an unverifiable session push and names the setting', async t => {
+  const directory = await realpath(
+    await mkdtemp(join(tmpdir(), 'nesvo-verify-leases-')),
+  );
+  const project = join(directory, 'project');
+  await mkdir(project);
+  const host = launch(directory, join(directory, 'pids.json'));
+  t.after(async () => {
+    if (host.child.exitCode === null) await host.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+  });
+  const target = { area: 'verify-branch-leases', key: 'value' };
+  const before = (await host.request('read-config-target', target)).result;
+  assert.deepEqual(before.target.value, { kind: 'enabled', value: false });
+  const { result: proposed } = await host.request('propose-config-change', {
+    actionId: randomUUID(),
+    target,
+    operation: 'update',
+    baseVersion: before.target.version,
+    draft: { kind: 'enabled', value: true },
+  });
+  assert.ok(proposed.ok, JSON.stringify(proposed));
+  if (proposed.receipt.status === 'pending')
+    assert.equal(
+      (
+        await host.request('decide-config-proposal', {
+          id: proposed.receipt.id,
+          revision: proposed.receipt.revision,
+          actionId: randomUUID(),
+          decision: 'accept',
+        })
+      ).result?.receipt?.status,
+      'applied',
+    );
+  const after = (await host.request('read-config-target', target)).result;
+  assert.deepEqual(after.target.value, { kind: 'enabled', value: true });
+  const created = await host.request('create-session', {
+    title: 'Unverified push',
+    provider: 'Codex',
+    model: 'fixture-codex',
+    mode: 'supervised',
+    directory: project,
+  });
+  assert.equal(created.type, 'session', JSON.stringify(created));
+  const sent = await host.request('send-message', {
+    sessionId: created.session.id,
+    messageId: randomUUID(),
+    text: 'fixture:run git push origin main',
+  });
+  assert.equal(sent.type, 'session', JSON.stringify(sent));
+  const blocked = await host.event(
+    session =>
+      session.id === created.session.id &&
+      session.activities.some(item => item.title === 'Operation blocked'),
+  );
+  assert.deepEqual(blocked.pendingApprovals, []);
+  assert.match(
+    blocked.activities.find(item => item.title === 'Operation blocked').detail,
+    /push destination\. Verify branch leases is on for this computer\.$/,
+  );
 });
 
 test('D100 resolution rule orders level, category, scope and risk', async () => {

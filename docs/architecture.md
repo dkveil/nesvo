@@ -393,7 +393,7 @@ Restart requires confirmation for the current session revision. It clears the pr
 
 ## Settings, backups and export
 
-Settings › General › Restrictions holds individual settings. Phone access and remote computers default to allowed, notifications to Full content, and provider Auto and Full access to available subject to existing permission checks. Verified push destinations are required by default. Declared template limits are optional by default.
+Settings › General › Restrictions holds individual settings. Phone access and remote computers default to allowed, notifications to Full content, and provider Auto and Full access to available subject to existing permission checks. Verify branch leases is off by default: a session push the host cannot verify is refused only while another owner holds a lease on the computer, and workflow step pushes always need a verifiable destination. Turned on, it refuses every unverifiable session push and names the setting. Declared template limits are optional by default.
 
 To pin a setting, place `restrictions.lock.json` in the desktop data directory or in a standalone host's data directory. Its top-level keys are the setting areas in [Configuration coverage](configuration-coverage.md). For example, `{"phone-access-allowed":false,"notification-content":"generic"}`. Omitted keys remain editable. The change service refuses edits and Undo for pinned values. Use filesystem permissions to protect the file. At upgrade the previous combined restriction markers are migrated once into individual pins. Auto is pinned off when previously disabled. The migration preserves generic notifications, the Phone and remote blocks, and the stricter Full access, branch verification and template limit settings.
 
