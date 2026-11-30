@@ -929,6 +929,7 @@ export class TerminalEnvironment {
   }
 
   checkCredentials(force = false) {
+    if (this.captureDisabled()) return Promise.resolve();
     if (this.credentialCheck && !force) return this.credentialCheck;
     this.credentialCheck = (async () => {
       const environment = {
@@ -965,7 +966,7 @@ export class TerminalEnvironment {
           });
           if (input !== undefined) child.stdin?.end(input);
         });
-      const ghState = gh ? await run(gh, ['auth', 'status']) : null;
+      const ghState = gh ? await run(gh, ['auth', 'token']) : null;
       const gitState = git
         ? await run(git, ['credential', 'fill'], 'protocol=https\nhost=github.com\n\n')
         : null;
