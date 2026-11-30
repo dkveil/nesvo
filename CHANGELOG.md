@@ -11,6 +11,17 @@
 - Experimental areas, such as Workflows, Automations and Pull requests, are hidden in the desktop until you show them in Settings › Features, all at once or one by one. They keep running while hidden, and their Inbox items still arrive with a notice that names the area.
 - `nesvo config features` and the `features_list` MCP tool list the areas. CLI and MCP results from an experimental area carry an `experimental` field.
 
+### Setup
+
+- Sessions, automations and checks started from the app opened in the Finder find tools installed with Homebrew, version managers and similar. On macOS and Linux the host reads the `PATH` of your login shell once at start and adds known tool folders that exist. Settings › About › Command line tools lets you add your own directories per computer and shows on demand which directories sessions receive and where each one came from. The `nesvo` CLI, the MCP tools and the setup profile (`toolPath.directories`, reviewed on each computer) reach the same setting.
+- A session whose folder is your home folder no longer scans the whole home folder as a repository or shows "Repository configuration is paused". It loads your user instructions and skills like any other session.
+- Not now on a repository notice is remembered across reloads and restarts until the repository's definitions change.
+
+### Automations
+
+- A shell deny rule such as `git push --force*` no longer refuses almost every command. Nesvo refuses only calls that could hide a matching command, names the rule that refused it and suggests splitting the command or removing a rule that **Can force push** already covers. The editor and the setup profile review warn about this next to the rule.
+- In Auto mode a shell deny rule no longer sends every command to the Inbox; routine commands that cannot match the rule run without asking.
+
 ## 0.0.1-alpha.5
 
 ### Workflows
