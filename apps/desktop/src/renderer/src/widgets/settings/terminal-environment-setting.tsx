@@ -1,0 +1,596 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import {
+  environmentRemovalPatternSchema,
+  environmentToolNameSchema,
+  environmentVariableNameSchema,
+  type Computer,
+  type ConfigurationVersion,
+  type ShellOrigin,
+  type TerminalEnvironmentDiagnostics,
+  type TerminalEnvironmentSetting as Setting,
+} from '@nesvo/contracts';
+import { errorDetail } from '@/entities/session';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { CodeBlock } from '@/shared/ui/code-block';
+import { IconButton } from '@/shared/ui/icon-button';
+import { Input } from '@/shared/ui/input';
+import { KeyValueList } from '@/shared/ui/key-value-list';
+import { ListRow } from '@/shared/ui/list-row';
+import { SettingsRow } from '@/shared/ui/settings-section';
+import { StatusMessage } from '@/shared/ui/status-message';
+import { Switch } from '@/shared/ui/switch';
+import { Textarea } from '@/shared/ui/textarea';
+
+type Current = { setting: Setting; version: ConfigurationVersion };
+
+const originLabels: Record<ShellOrigin, string> = {
+  setting: 'Nesvo setting',
+  profile: 'setup profile',
+  'shell-variable': 'SHELL',
+  account: 'your account',
+  'system-default': 'system default',
+  'windows-terminal': 'Windows Terminal',
+  vscode: 'VS Code',
+  registry: 'registry',
+};
+
+const sourceLabels: Record<TerminalEnvironmentDiagnostics['source'], string> = {
+  'login-shell': 'Shell',
+  launchctl: 'launchctl PATH and known folders',
+  fallback: 'Known folders',
+  terminal: 'App launch',
+  registry: 'Registry',
+  'powershell-profile': 'PowerShell profile',
+};
+
+const audienceLabels: Record<
+  TerminalEnvironmentDiagnostics['sources'][number]['source'],
+  string
+> = {
+  sessions: 'Sessions',
+  'global-workflows': 'Your workflows',
+  'trusted-repository-workflows': 'Workflows from trusted repositories',
+  'untrusted-workflows': 'Workflows from untrusted sources',
+  automations: 'Automations',
+  watchers: 'Watchers',
+  'worktree-providers': 'Worktree providers',
+  recipes: 'Recipes',
+};
+
+const linesOf = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+const shellSummary = (diagnostics: TerminalEnvironmentDiagnostics) =>
+  diagnostics.source === 'login-shell'
+    ? [
+        diagnostics.shell,
+        `from ${originLabels[diagnostics.shellOrigin]}`,
+        diagnostics.durationMs === null
+          ? null
+          : `read in ${diagnostics.durationMs} ms`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : sourceLabels[diagnostics.source];
+
+function EnvironmentNotices({
+  diagnostics,
+}: {
+  diagnostics: TerminalEnvironmentDiagnostics;
+}) {
+  const failed = diagnostics.attempts.find(
+    attempt => attempt.state !== 'resolved',
+  );
+  return (
+    <>
+      {diagnostics.launch.state === 'disk-image' && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="Nesvo runs from a disk image"
+        >
+          Move Nesvo to the Applications folder and open it from there, so
+          updates and your terminal environment work reliably.
+        </StatusMessage>
+      )}
+      {diagnostics.launch.state === 'read-only' && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="Nesvo runs from a read-only folder"
+        >
+          Move Nesvo to the Applications folder and open it from there.
+        </StatusMessage>
+      )}
+      {(diagnostics.source === 'fallback' ||
+        diagnostics.source === 'launchctl') && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="Using known folders"
+        >
+          {`The shell did not report its environment${failed?.detail ? `: ${failed.detail}` : '.'} Sessions get ${sourceLabels[diagnostics.source].toLowerCase()} until the shell answers.`}
+        </StatusMessage>
+      )}
+      {diagnostics.refresh.state === 'failed' && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="The last refresh failed"
+        >
+          {`${diagnostics.refresh.failure ?? 'The shell did not answer.'} New sessions keep the previous environment.`}
+        </StatusMessage>
+      )}
+      {diagnostics.slow && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="Your shell starts slowly"
+        >
+          {`Reading it took ${diagnostics.durationMs} ms. New sessions wait for it after your shell files change.`}
+        </StatusMessage>
+      )}
+    </>
+  );
+}
+
+function EnvironmentDetails({
+  diagnostics,
+}: {
+  diagnostics: TerminalEnvironmentDiagnostics;
+}) {
+  return (
+    <div className="space-y-3 px-3 pb-3">
+      <KeyValueList
+        entries={[
+          {
+            key: 'source',
+            label: 'Source',
+            value: sourceLabels[diagnostics.source],
+          },
+          {
+            key: 'shell',
+            label: 'Shell',
+            value: diagnostics.shell
+              ? `${diagnostics.shell} (from ${originLabels[diagnostics.shellOrigin]})`
+              : 'None',
+          },
+          {
+            key: 'profile',
+            label: 'Shell profile',
+            value: diagnostics.loadShellProfile ? 'Loaded' : 'Not loaded',
+          },
+          {
+            key: 'refreshed',
+            label: 'Read at',
+            value: new Date(diagnostics.capturedAt).toLocaleString(),
+          },
+          {
+            key: 'ssh',
+            label: 'SSH agent',
+            value:
+              diagnostics.sshAgent.state === 'missing'
+                ? (diagnostics.sshAgent.detail ?? 'Not found')
+                : diagnostics.sshAgent.state === 'pipe'
+                  ? 'Named pipe agent'
+                  : 'Socket found',
+          },
+        ]}
+      />
+      <ul aria-label="Tool visibility" className="space-y-0.5">
+        {diagnostics.tools.map(tool => (
+          <li key={tool.name}>
+            <ListRow
+              density="compact"
+              title={<code className="font-mono">{tool.name}</code>}
+              trailing={
+                tool.path ? (
+                  <span className="truncate font-mono text-xs text-muted-foreground">
+                    {tool.path}
+                  </span>
+                ) : (
+                  <Badge size="xs" tone="warning">
+                    Not found
+                  </Badge>
+                )
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <KeyValueList
+        aria-label="Environment by source"
+        entries={diagnostics.sources.map(entry => ({
+          key: entry.source,
+          label: audienceLabels[entry.source],
+          value:
+            entry.environment === 'full'
+              ? 'Full environment'
+              : 'Restricted: secret-named variables are removed and named in the result',
+        }))}
+      />
+      <CodeBlock
+        variant="flat"
+        label={`${diagnostics.variableNames.length} variable names (values are never shown)`}
+        code={diagnostics.variableNames.join('\n')}
+        maxHeightClassName="max-h-40"
+      />
+      {diagnostics.removedNames.length > 0 && (
+        <CodeBlock
+          variant="flat"
+          label="Removed from sessions"
+          code={diagnostics.removedNames.join('\n')}
+          maxHeightClassName="max-h-24"
+        />
+      )}
+    </div>
+  );
+}
+
+export function TerminalEnvironmentSetting({
+  computer,
+  showComputer,
+}: {
+  computer: Computer;
+  showComputer: boolean;
+}) {
+  const { id, name, status } = computer;
+  const connected = status === 'connected';
+  const supported = computer.capabilities.includes('terminal-environment');
+  const [current, setCurrent] = useState<Current>();
+  const [diagnostics, setDiagnostics] =
+    useState<TerminalEnvironmentDiagnostics | null>(null);
+  const [shell, setShell] = useState('');
+  const [removals, setRemovals] = useState('');
+  const [tools, setTools] = useState('');
+  const [variableName, setVariableName] = useState('');
+  const [variableValue, setVariableValue] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [showing, setShowing] = useState(false);
+  const [reload, setReload] = useState(0);
+  const shellId = useId();
+  const profileId = useId();
+  const active = useRef(true);
+
+  useEffect(() => {
+    active.current = true;
+    if (!connected || !supported) return;
+    void window.nesvo.configuration
+      .terminalEnvironment({ action: 'read' }, id)
+      .then(result => {
+        if (!active.current) return;
+        if (!result.ok) return setError(result.message);
+        if (
+          result.kind !== 'read' ||
+          result.target.value?.kind !== 'terminal-environment'
+        )
+          return;
+        const setting = result.target.value.value;
+        setCurrent({ setting, version: result.target.version });
+        setShell(setting.shell);
+        setRemovals(setting.removeVariables.join('\n'));
+        setTools(setting.tools.join('\n'));
+      })
+      .catch(reason => active.current && setError(errorDetail(reason)));
+    void window.nesvo.configuration
+      .terminalEnvironmentDiagnostics({ refresh: false }, id)
+      .then(value => active.current && setDiagnostics(value))
+      .catch(reason => active.current && setError(errorDetail(reason)));
+    return () => {
+      active.current = false;
+    };
+  }, [id, connected, supported, reload]);
+
+  const apply = async (next: Setting) => {
+    if (!current) return;
+    setSaving(true);
+    setError('');
+    try {
+      const proposal = await window.nesvo.configuration.terminalEnvironment(
+        {
+          action: 'propose',
+          setting: next,
+          baseVersion:
+            current.version.type === 'revision'
+              ? current.version
+              : { type: 'revision', revision: 0 },
+          actionId: crypto.randomUUID(),
+        },
+        id,
+      );
+      if (!proposal.ok) return setError(proposal.message);
+      if (proposal.kind !== 'submission') return;
+      const decided = await window.nesvo.configuration.decide(
+        {
+          id: proposal.receipt.id,
+          revision: proposal.receipt.revision,
+          actionId: crypto.randomUUID(),
+          decision: 'accept',
+        },
+        id,
+      );
+      if (!decided.ok) setError(decided.message);
+    } catch (reason) {
+      setError(errorDetail(reason));
+    } finally {
+      setSaving(false);
+      setReload(value => value + 1);
+    }
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setError('');
+    try {
+      setDiagnostics(
+        await window.nesvo.configuration.terminalEnvironmentDiagnostics(
+          { refresh: true },
+          id,
+        ),
+      );
+    } catch (reason) {
+      setError(errorDetail(reason));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const disabled = !connected || !supported || !current || saving;
+  const setting = current?.setting;
+  const removalLines = linesOf(removals);
+  const toolLines = linesOf(tools);
+  const removalsValid = removalLines.every(
+    line => environmentRemovalPatternSchema.safeParse(line).success,
+  );
+  const toolsValid = toolLines.every(
+    line => environmentToolNameSchema.safeParse(line).success,
+  );
+  const nameValid =
+    environmentVariableNameSchema.safeParse(variableName).success &&
+    !setting?.variables.some(
+      variable => variable.name.toUpperCase() === variableName.toUpperCase(),
+    );
+  const suffix = showComputer ? ` · ${name}` : '';
+
+  const unavailable = !connected
+    ? 'Connect to this computer to change its terminal environment.'
+    : !supported
+      ? 'Update the Nesvo host on this computer to manage its terminal environment.'
+      : null;
+
+  return (
+    <div>
+      {diagnostics && (
+        <div className="space-y-2 px-3 pt-2">
+          <EnvironmentNotices diagnostics={diagnostics} />
+        </div>
+      )}
+      <SettingsRow
+        title={`Source shell${suffix}`}
+        htmlFor={shellId}
+        description={
+          error ? (
+            <StatusMessage tone="error">{error}</StatusMessage>
+          ) : (
+            (unavailable ??
+            (diagnostics
+              ? `Sessions get the environment of a new tab in this shell. Now: ${shellSummary(diagnostics)}.`
+              : 'Reading the environment…'))
+          )
+        }
+      >
+        <Input
+          id={shellId}
+          size="sm"
+          className="w-56 font-mono"
+          placeholder="Automatic"
+          spellCheck={false}
+          disabled={disabled}
+          value={shell}
+          onChange={event => setShell(event.target.value)}
+        />
+        <Button
+          variant="outline"
+          disabled={disabled || !setting || shell.trim() === setting.shell}
+          onClick={() =>
+            setting && void apply({ ...setting, shell: shell.trim() })
+          }
+        >
+          Save
+        </Button>
+      </SettingsRow>
+      <SettingsRow
+        title="Load shell profile"
+        htmlFor={profileId}
+        description="Read the same startup files as a new terminal tab, such as .zshrc, .bashrc or your PowerShell profile."
+      >
+        <Switch
+          id={profileId}
+          disabled={disabled}
+          checked={setting?.loadShellProfile ?? true}
+          onCheckedChange={checked =>
+            setting && void apply({ ...setting, loadShellProfile: checked })
+          }
+        />
+      </SettingsRow>
+      <SettingsRow
+        title="Additional variables"
+        description="Added to every session, step and automation on this computer. Values are stored only here and are never shown again."
+      />
+      <ul aria-label="Additional variables" className="px-3">
+        {setting?.variables.map(variable => (
+          <li key={variable.name}>
+            <ListRow
+              density="compact"
+              title={<code className="font-mono">{variable.name}</code>}
+              trailing={
+                <span className="font-mono text-xs text-muted-foreground">
+                  ••••••
+                </span>
+              }
+              actionsPlacement="visible"
+              actions={
+                <IconButton
+                  label={`Remove ${variable.name}`}
+                  size={24}
+                  disabled={disabled}
+                  onClick={() =>
+                    void apply({
+                      ...setting,
+                      variables: setting.variables.filter(
+                        item => item.name !== variable.name,
+                      ),
+                    })
+                  }
+                >
+                  <Trash2 />
+                </IconButton>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-2 px-3 pb-2">
+        <Input
+          size="sm"
+          aria-label="Variable name"
+          aria-invalid={(!!variableName && !nameValid) || undefined}
+          className="w-48 font-mono"
+          placeholder="NAME"
+          spellCheck={false}
+          disabled={disabled}
+          value={variableName}
+          onChange={event => setVariableName(event.target.value)}
+        />
+        <Input
+          size="sm"
+          type="password"
+          aria-label="Variable value"
+          className="min-w-0 flex-1 font-mono"
+          placeholder="Value"
+          autoComplete="off"
+          disabled={disabled}
+          value={variableValue}
+          onChange={event => setVariableValue(event.target.value)}
+        />
+        <Button
+          variant="outline"
+          disabled={disabled || !nameValid || !setting}
+          onClick={() => {
+            if (!setting) return;
+            void apply({
+              ...setting,
+              variables: [
+                ...setting.variables,
+                {
+                  name: variableName,
+                  value: { kind: 'set', value: variableValue },
+                },
+              ],
+            });
+            setVariableName('');
+            setVariableValue('');
+          }}
+        >
+          Add
+        </Button>
+      </div>
+      <SettingsRow
+        title="Variables to remove"
+        description="One name per line. End a name with * to remove every variable with that prefix."
+      >
+        <Button
+          variant="outline"
+          disabled={
+            disabled ||
+            !setting ||
+            !removalsValid ||
+            removalLines.join('\n') === setting.removeVariables.join('\n')
+          }
+          onClick={() =>
+            setting && void apply({ ...setting, removeVariables: removalLines })
+          }
+        >
+          Save
+        </Button>
+      </SettingsRow>
+      <div className="px-3 pb-2">
+        <Textarea
+          aria-label={`Variables to remove on ${name}`}
+          aria-invalid={!removalsValid || undefined}
+          resize="none"
+          rows={2}
+          spellCheck={false}
+          placeholder="AWS_*"
+          className="font-mono"
+          disabled={disabled}
+          value={removals}
+          onChange={event => setRemovals(event.target.value)}
+        />
+      </div>
+      <SettingsRow
+        title="Tools to check"
+        description="Diagnostics always check git, gh, node, npm, bun, claude and codex. Add other programs, one per line."
+      >
+        <Button
+          variant="outline"
+          disabled={
+            disabled ||
+            !setting ||
+            !toolsValid ||
+            toolLines.join('\n') === setting.tools.join('\n')
+          }
+          onClick={() =>
+            setting && void apply({ ...setting, tools: toolLines })
+          }
+        >
+          Save
+        </Button>
+      </SettingsRow>
+      <div className="px-3 pb-2">
+        <Textarea
+          aria-label={`Tools to check on ${name}`}
+          aria-invalid={!toolsValid || undefined}
+          resize="none"
+          rows={2}
+          spellCheck={false}
+          placeholder="jq"
+          className="font-mono"
+          disabled={disabled}
+          value={tools}
+          onChange={event => setTools(event.target.value)}
+        />
+      </div>
+      <SettingsRow
+        title="Diagnostics"
+        description="Which shell was read, PATH, variable names, tools and the SSH agent. Values are never shown."
+      >
+        <Button
+          variant="ghost"
+          disabled={!connected || !supported}
+          aria-expanded={showing}
+          onClick={() => setShowing(value => !value)}
+        >
+          {showing ? 'Hide details' : 'Show details'}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!connected || !supported || refreshing}
+          onClick={() => void refresh()}
+        >
+          {refreshing ? 'Refreshing…' : 'Refresh environment'}
+        </Button>
+      </SettingsRow>
+      {showing && diagnostics && (
+        <EnvironmentDetails diagnostics={diagnostics} />
+      )}
+    </div>
+  );
+}
