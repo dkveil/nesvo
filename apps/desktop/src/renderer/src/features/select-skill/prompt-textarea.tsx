@@ -1,12 +1,13 @@
-import { useRef, type RefObject } from 'react';
+import { useContext, useRef, type RefObject } from 'react';
 import { promptSkillSchema, type PromptSkill } from '@nesvo/contracts';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea, type TextareaProps } from '@/shared/ui/textarea';
 import { SelectSkill, type SkillScope } from './index';
 import { SelectedSkillChip } from './selected-skill-chip';
 import { promptSlashQuery } from './skill-command';
+import { SkillApiContext } from './skill-api-context';
 
-type Props = Omit<TextareaProps, 'onChange' | 'value'> & {
+export type PromptTextareaProps = Omit<TextareaProps, 'onChange' | 'value'> & {
   value: string;
   skill?: PromptSkill;
   scope: SkillScope;
@@ -26,14 +27,15 @@ export function PromptTextarea({
   onChange,
   onKeyDown: onPromptKeyDown,
   ...props
-}: Props) {
+}: PromptTextareaProps) {
+  const api = useContext(SkillApiContext);
   const localRef = useRef<HTMLTextAreaElement>(null);
   const textarea = inputRef ?? localRef;
   const query = promptSlashQuery(value);
   return (
     <SelectSkill
       scope={scope}
-      api={window.nesvo}
+      api={api}
       draft={query}
       selection={skill}
       enabled={available}
