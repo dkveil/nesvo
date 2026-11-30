@@ -7558,6 +7558,7 @@ const fixtureEnvironment = (directory, pidFile) => ({
   CODEX_HOME: join(directory, 'codex-config'),
   NESVO_TEST_SKILLS_HOME: join(directory, 'skills-home'),
   NESVO_TEST_BROWSER_DATA_DIRS: join(directory, 'browser-data'),
+  NESVO_LOGIN_SHELL: 'off',
 });
 
 function reconstruct(history, event) {
@@ -47403,3 +47404,268 @@ test(
   },
 );
 
+
+test(
+  'sessions and automations receive the login shell PATH or the known fallbacks',
+  { skip: process.platform === 'win32', timeout: 120_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-alpha6-path-')),
+    );
+    t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+    const tools = join(root, 'shell-tools');
+    const home = join(root, 'home');
+    const fallbackTools = join(home, '.local', 'bin');
+    const repo = join(root, 'repo');
+    for (const path of [tools, fallbackTools, repo])
+      await mkdir(path, { recursive: true });
+    await promisify(execFile)('git', ['-C', repo, 'init', '-q']);
+    const executable = async (path, text) => {
+      await writeFile(path, text);
+      await chmod(path, 0o755);
+    };
+    await executable(join(tools, 'gh'), '#!/bin/sh\necho "fixture gh $*"\n');
+    await executable(
+      join(fallbackTools, 'fixture-tool'),
+      '#!/bin/sh\necho "fixture tool ran"\n',
+    );
+    const loginShell = join(root, 'login-shell');
+    await executable(
+      loginShell,
+      `#!/bin/sh\nPATH='${tools}:/usr/bin:/bin'\nexport PATH\nexec /bin/sh -c "$4"\n`,
+    );
+    const brokenShell = join(root, 'broken-shell');
+    await executable(brokenShell, '#!/bin/sh\nexit 3\n');
+    const base = {
+      name: 'Dependency report',
+      directory: repo,
+      provider: 'claude',
+      model: 'sonnet',
+      effort: null,
+      schedule: { kind: 'daily', time: '08:30' },
+      timeZone: 'UTC',
+      active: false,
+      ...denyForcePush,
+    };
+    const start = async (name, shell) => {
+      const data = join(root, name);
+      await mkdir(data);
+      const host = launch(data, join(data, 'pids.json'), {
+        NESVO_TEST_MODE: '1',
+        PATH: '/usr/bin:/bin',
+        HOME: home,
+        SHELL: shell,
+        NESVO_LOGIN_SHELL: shell,
+      });
+      t.after(async () => {
+        if (host.child.exitCode === null) await host.stop();
+      });
+      return host;
+    };
+
+    const host = await start('login', loginShell);
+    const { diagnostics } = await host.request('read-tool-path');
+    assert.equal(diagnostics.loginShell.state, 'resolved');
+    assert.ok(
+      diagnostics.entries.some(
+        entry =>
+          entry.directory === tools && entry.sources.includes('login-shell'),
+      ),
+      JSON.stringify(diagnostics.entries),
+    );
+    const { save, run } = automationHarness(host, base);
+    const job = await save({
+      prompt:
+        'fixture:autonomy-run ' +
+        JSON.stringify(['R=x; gh pr list -R $R; echo ---', 'git push --force']),
+    });
+    const finished = await run(job.id);
+    assert.equal(finished.status, 'completed', JSON.stringify(finished));
+    const [listed, pushed] = JSON.parse(finished.report);
+    assert.equal(listed.allowed, true);
+    assert.equal(listed.output, 'fixture gh pr list -R x\n---\n');
+    assert.equal(pushed.allowed, false);
+    assert.match(pushed.output, /deny rule Bash\(git push --force\*\)/);
+
+    const fallback = await start('fallback', brokenShell);
+    const reported = (await fallback.request('read-tool-path')).diagnostics;
+    assert.equal(reported.loginShell.state, 'failed');
+    assert.ok(
+      reported.entries.some(
+        entry =>
+          entry.directory === fallbackTools &&
+          entry.sources.includes('fallback'),
+      ),
+      JSON.stringify(reported.entries),
+    );
+    const tool = automationHarness(fallback, base);
+    const fallbackJob = await tool.save({
+      prompt: 'fixture:autonomy-run ' + JSON.stringify(['fixture-tool']),
+    });
+    const ran = await tool.run(fallbackJob.id);
+    assert.deepEqual(JSON.parse(ran.report), [
+      { allowed: true, output: 'fixture tool ran\n' },
+    ]);
+  },
+);
+
+test(
+  'additional PATH directories are an owner setting reachable through the change service',
+  { timeout: 60_000 },
+  async t => {
+    const directory = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-alpha6-setting-')),
+    );
+    const extra = join(directory, 'extra-bin');
+    await mkdir(extra);
+    const host = launch(directory, join(directory, 'pids.json'));
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const target = { area: 'settings', key: 'tool-path' };
+    const read = async () =>
+      (await host.request('read-config-target', target)).result.target;
+    const before = await read();
+    assert.deepEqual(before.value, { kind: 'tool-path', value: [] });
+    const refused = await host.request('propose-config-change', {
+      target,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: before.version,
+      draft: { kind: 'tool-path', value: ['relative/bin'] },
+    });
+    assert.equal(refused.result.ok, false, JSON.stringify(refused));
+    const proposed = await host.request('propose-config-change', {
+      target,
+      actionId: randomUUID(),
+      operation: 'update',
+      baseVersion: before.version,
+      draft: { kind: 'tool-path', value: [extra] },
+    });
+    assert.equal(
+      proposed.result.change?.classification,
+      'authority',
+      JSON.stringify(proposed),
+    );
+    const accepted = await host.request('decide-config-proposal', {
+      id: proposed.result.receipt.id,
+      revision: proposed.result.receipt.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+      confirmAuthority: true,
+    });
+    assert.equal(
+      accepted.result.receipt?.status,
+      'applied',
+      JSON.stringify(accepted),
+    );
+    assert.deepEqual((await read()).value, {
+      kind: 'tool-path',
+      value: [extra],
+    });
+    const { diagnostics } = await host.request('read-tool-path');
+    assert.equal(diagnostics.entries[0].directory, extra);
+    assert.deepEqual(diagnostics.entries[0].sources, ['setting']);
+    assert.ok(diagnostics.path.startsWith(extra + diagnostics.delimiter));
+  },
+);
+
+
+test(
+  'profile PATH directories wait for review and profile deny rules carry a warning',
+  { timeout: 60_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-alpha6-profile-')),
+    );
+    const extra = join(root, 'profile-bin');
+    const file = join(root, 'profile.yaml');
+    await mkdir(extra);
+    await mkdir(join(root, 'data'));
+    await writeFile(
+      file,
+      JSON.stringify({
+        version: 1,
+        toolPath: { directories: [extra] },
+        automations: [
+          {
+            id: 'report',
+            name: 'Dependency report',
+            timeZone: 'UTC',
+            schedule: '08:00',
+            directory: root,
+            task: { kind: 'ritual', name: 'morning-summary' },
+            mode: 'auto',
+            rules: [{ tool: 'Bash', pattern: 'git push --force*', deny: true }],
+            permissions: { pushBranches: false, forcePush: false },
+          },
+        ],
+      }),
+    );
+    const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_PROFILE_PATH: file,
+      NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+    });
+    const { review } = (
+      await host.request('setup-profile', { action: 'inspect' })
+    ).result;
+    assert.ok(
+      review.warnings.some(
+        warning =>
+          warning.field === 'automations.0.rules' &&
+          /"Can force push" is off/.test(warning.reason),
+      ),
+      JSON.stringify(review.warnings),
+    );
+    assert.equal(
+      review.declarations.find(item => item.key === 'toolPath.directories')
+        ?.state,
+      'pending',
+    );
+    const applied = await host.request('setup-profile', {
+      action: 'apply',
+      file,
+      instanceId: review.instanceId,
+      revision: review.revision,
+      effectiveRevision: review.effectiveRevision,
+      actionId: randomUUID(),
+    });
+    assert.equal(applied.result.ok, true, JSON.stringify(applied));
+    const entries = async () =>
+      (await host.request('read-tool-path')).diagnostics.entries;
+    assert.ok(!(await entries()).some(entry => entry.directory === extra));
+    let proposal;
+    for (let attempt = 0; attempt < 100 && !proposal; attempt++) {
+      const { page } = (
+        await host.request('list-config-changes', { area: 'setup-review' })
+      ).result;
+      proposal = page.changes.find(
+        item => item.target.id === 'toolPath.directories' && item.setupVerified,
+      );
+      if (!proposal) await delay(50);
+    }
+    assert.ok(proposal, 'The PATH directories were not offered for review.');
+    const accepted = await host.request('decide-config-proposal', {
+      id: proposal.id,
+      revision: proposal.revision,
+      actionId: randomUUID(),
+      decision: 'accept',
+      confirmAuthority: true,
+    });
+    assert.equal(
+      accepted.result.receipt?.status,
+      'applied',
+      JSON.stringify(accepted),
+    );
+    const granted = (await entries()).find(
+      entry => entry.directory === extra,
+    );
+    assert.deepEqual(granted?.sources, ['profile']);
+  },
+);

@@ -97,6 +97,7 @@ import {
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
   diskSpaceSettingInputSchema,
+  toolPathSettingInputSchema,
   restrictionSettingInputSchema,
   configurationMutationSchema,
   configurationOwnerFlowFinishSchema,
@@ -204,6 +205,10 @@ import {
   type SaveTextFileInput,
   type SavedTextFile,
 } from './diagnostics';
+import {
+  toolPathDiagnosticsSchema,
+  type ToolPathDiagnostics,
+} from './tool-path';
 import {
   getSessionSchema,
   readSessionMessagesSchema,
@@ -733,6 +738,7 @@ export * from './scheduled-jobs';
 export * from './appearance';
 export * from './attention';
 export * from './diagnostics';
+export * from './tool-path';
 export * from './desktop-updates';
 export * from './workflows';
 export * from './runtime-control';
@@ -1172,6 +1178,10 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
   z.strictObject({
     id: z.uuid(),
     method: z.literal('get-transcript-retention'),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('read-tool-path'),
   }),
   z.strictObject({
     id: z.uuid(),
@@ -2127,6 +2137,11 @@ export const hostResponseSchema = z.discriminatedUnion('type', [
     retention: transcriptRetentionSchema,
   }),
   z.strictObject({
+    type: z.literal('tool-path'),
+    id: z.uuid(),
+    diagnostics: toolPathDiagnosticsSchema,
+  }),
+  z.strictObject({
     type: z.literal('database-backup'),
     id: z.uuid(),
     backup: databaseBackupSchema,
@@ -2612,6 +2627,11 @@ export type DesktopApi = {
       input: z.input<typeof diskSpaceSettingInputSchema>,
       hostId: HostId,
     ) => Promise<ConfigurationResult>;
+    toolPath: (
+      input: z.input<typeof toolPathSettingInputSchema>,
+      hostId: HostId,
+    ) => Promise<ConfigurationResult>;
+    toolPathDiagnostics: (hostId: HostId) => Promise<ToolPathDiagnostics>;
     profile: (
       input: z.input<typeof configurationProfileInputSchema>,
     ) => Promise<ConfigurationProfile>;

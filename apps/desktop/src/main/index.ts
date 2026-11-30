@@ -59,6 +59,7 @@ import {
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
   diskSpaceSettingInputSchema,
+  toolPathSettingInputSchema,
   configurationInboxLookupSchema,
   configurationInboxSendSchema,
   configurationProfileInputSchema,
@@ -1668,6 +1669,28 @@ void app.whenReady().then(async () => {
           );
     },
   );
+  handle('nesvo:tool-path', (event, input: unknown, hostId: unknown) => {
+    authorize(event);
+    const setting = toolPathSettingInputSchema.parse(input);
+    const target = { area: 'settings', key: 'tool-path' } as const;
+    return setting.action === 'read'
+      ? computers.execute('read-config-target', target, route(hostId))
+      : computers.execute(
+          'propose-config-change',
+          {
+            target,
+            actionId: setting.actionId,
+            operation: 'update',
+            baseVersion: setting.baseVersion,
+            draft: { kind: 'tool-path', value: setting.directories },
+          },
+          route(hostId),
+        );
+  });
+  handle('nesvo:tool-path-diagnostics', (event, hostId: unknown) => {
+    authorize(event);
+    return computers.execute('read-tool-path', undefined, route(hostId));
+  });
   handle('nesvo:list-config-devices', (event, hostId: unknown) => {
     authorize(event);
     return computers.execute('list-config-devices', undefined, route(hostId));
