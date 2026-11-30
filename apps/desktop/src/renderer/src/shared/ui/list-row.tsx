@@ -20,6 +20,7 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
   disclosure?: DisclosureState;
   count?: number;
   leading?: ReactNode;
+  labelFor?: string;
   title?: ReactNode;
   meta?: ReactNode;
   description?: ReactNode;
@@ -65,6 +66,7 @@ export function ListRow({
   disclosure,
   count,
   leading,
+  labelFor,
   title,
   meta,
   description,
@@ -89,6 +91,7 @@ export function ListRow({
   ...props
 }: ListRowProps) {
   const interactive = !!onClick;
+  const Main = labelFor ? 'label' : 'div';
   const sidebar = tone === 'sidebar';
   const overlay = !!actions && actionsPlacement === 'overlay';
   const twoLine = density === 'two-line';
@@ -192,12 +195,13 @@ export function ListRow({
         'group/row relative flex min-w-0 items-center rounded-control transition-colors duration-fast',
         tone === 'default' && [
           'text-foreground',
-          interactive && 'not-data-disabled:hover:bg-accent',
+          (interactive || labelFor) && 'not-data-disabled:hover:bg-accent',
           'data-[state=open]:bg-accent data-selected:bg-highlight',
         ],
         sidebar && [
           'text-sidebar-foreground',
-          interactive && 'not-data-disabled:hover:bg-sidebar-row-hover',
+          (interactive || labelFor) &&
+            'not-data-disabled:hover:bg-sidebar-row-hover',
           'data-[state=open]:bg-sidebar-row-hover',
           'data-selected:bg-sidebar-row-selected data-selected:shadow-(--sidebar-row-selected-shadow)',
         ],
@@ -227,9 +231,17 @@ export function ListRow({
           {content}
         </button>
       ) : (
-        <div className={cn(layout, 'pr-2')} style={gridStyle}>
+        <Main
+          htmlFor={labelFor}
+          className={cn(
+            layout,
+            'pr-2',
+            labelFor && (disabled ? 'cursor-not-allowed' : 'cursor-pointer'),
+          )}
+          style={gridStyle}
+        >
           {content}
-        </div>
+        </Main>
       )}
       {actions && (
         <span

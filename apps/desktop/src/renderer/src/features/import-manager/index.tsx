@@ -1,6 +1,8 @@
+import { CheckRow } from '@/shared/ui/check-row';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Folder, RefreshCw } from 'lucide-react';
+import { Folder, RefreshCw } from 'lucide-react';
+import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import {
   managerImportSelectionLimit,
   managerImportSources,
@@ -13,7 +15,6 @@ import {
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
@@ -446,33 +447,33 @@ function ImportRows({
         .join(' · ');
       return (
         <div key={row.key}>
-          <ListRow
+          <CheckRow
             density="two-line"
             level={level}
             title={row.title}
             description={reason ? <span id={reasonId}>{reason}</span> : details}
             meta={isGroup && children ? String(children.length) : undefined}
-            leading={
-              <Checkbox
-                aria-label={`Select ${row.title}${row.profile ? ` in ${row.profile}` : ''}${fallback ? ' and resume in the project folder' : ''}`}
-                aria-describedby={reason ? reasonId : undefined}
-                checked={
-                  checked === items.length
-                    ? true
-                    : checked > 0
-                      ? 'indeterminate'
-                      : false
-                }
-                disabled={
-                  !available(row) ||
-                  importing ||
-                  appending ||
-                  (isGroup && catalog?.nextOffset !== null)
-                }
-                onCheckedChange={value => toggle(items, value === true)}
-              />
+            checkboxProps={{
+              'aria-label': `Select ${row.title}${row.profile ? ` in ${row.profile}` : ''}${fallback ? ' and resume in the project folder' : ''}`,
+              'aria-describedby': reason ? reasonId : undefined,
+            }}
+            checked={
+              checked === items.length
+                ? true
+                : checked > 0
+                  ? 'indeterminate'
+                  : false
             }
-            trailing={
+            disabled={
+              !available(row) ||
+              importing ||
+              appending ||
+              (isGroup && catalog?.nextOffset !== null)
+            }
+            onCheckedChange={value => toggle(items, value === true)}
+
+            actionsPlacement="visible"
+            actions={
               isGroup && children?.length ? (
                 <IconButton
                   label={`${open ? 'Collapse' : 'Expand'} ${row.title}`}
@@ -486,7 +487,7 @@ function ImportRows({
                     })
                   }
                 >
-                  {open ? <ChevronDown /> : <ChevronRight />}
+                  <DisclosureChevron state={open ? 'open' : 'closed'} />
                 </IconButton>
               ) : undefined
             }

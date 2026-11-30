@@ -1,3 +1,4 @@
+import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type {
@@ -11,10 +12,8 @@ import {
 } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { DialogCancel, DialogFooter } from '@/shared/ui/dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { Label } from '@/shared/ui/label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { blockerSummary } from './blocker-summary';
 
@@ -107,25 +106,15 @@ function MergedRow({
   const blocked = !!cleanup && cleanup.blockers.length > 0;
   return (
     <li>
-      <Label
+      <CheckRow
         data-merged-candidate={session.id}
-        className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-1.5 font-normal transition-colors duration-100 hover:bg-accent"
-      >
-        <Checkbox
-          className="mt-0.5"
-          checked={checked}
-          disabled={disabled || !isReady(row)}
-          onCheckedChange={value => onCheckedChange(value === true)}
-        />
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block truncate text-ui leading-5 text-foreground">
-            {session.title}
-          </span>
-          <span className="block truncate text-2xs leading-4 text-muted-foreground">
-            {details.join(' · ')}
-          </span>
-        </span>
-      </Label>
+        density="two-line"
+        title={session.title}
+        checked={checked}
+        disabled={disabled || !isReady(row)}
+        onCheckedChange={value => onCheckedChange(value === true)}
+        description={details.join(' · ')}
+      />
       {(finished || blocked || error) && (
         <div className="space-y-0.5 pb-1.5 pl-8 pr-2.5">
           {finished && (

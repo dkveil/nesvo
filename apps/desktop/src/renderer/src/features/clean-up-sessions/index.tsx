@@ -1,3 +1,4 @@
+import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -13,7 +14,6 @@ import {
 import { entityKey } from '@/shared/lib/host-key';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import {
   Dialog,
   DialogCancel,
@@ -24,7 +24,6 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { Label } from '@/shared/ui/label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { TabPanel, Tabs } from '@/shared/ui/tabs';
 import { MergedWorktreeBatch } from '@/features/merged-worktree-cleanup/merged-worktree-batch';
@@ -91,23 +90,14 @@ function CandidateRow({
   ].filter(Boolean);
   return (
     <li>
-      <Label
+      <CheckRow
         data-cleanup-session={session.id}
-        className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 font-normal transition-colors duration-100 hover:bg-accent"
-      >
-        <Checkbox
-          checked={checked}
-          onCheckedChange={value => onCheckedChange(value === true)}
-        />
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block truncate text-ui leading-5 text-foreground">
-            {session.title}
-          </span>
-          <span className="block truncate text-2xs leading-4 text-muted-foreground">
-            {details.join(' · ')}
-          </span>
-        </span>
-      </Label>
+        density="two-line"
+        title={session.title}
+        checked={checked}
+        onCheckedChange={value => onCheckedChange(value === true)}
+        description={details.join(' · ')}
+      />
     </li>
   );
 }
@@ -281,29 +271,23 @@ export function SessionCleanup({
               </div>
               {candidates.length > 0 ? (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-3 px-2.5">
-                    <Label className="text-xs font-normal">
-                      <Checkbox
-                        aria-label="Select all sessions"
-                        checked={
-                          allSelected
-                            ? true
-                            : selected.length > 0
-                              ? 'indeterminate'
-                              : false
-                        }
-                        onCheckedChange={value => toggleAll(value === true)}
-                      />
-                      Select all
-                    </Label>
-                    <span
-                      className="text-2xs text-muted-foreground tabular-nums"
-                      data-cleanup-count=""
-                    >
-                      {selected.length} of {sessionCount(candidates.length)}{' '}
-                      selected
-                    </span>
-                  </div>
+                  <CheckRow
+                    title="Select all"
+                    checkboxProps={{ 'aria-label': 'Select all sessions' }}
+                    checked={
+                      allSelected
+                        ? true
+                        : selected.length
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={value => toggleAll(value === true)}
+                    trailing={
+                      <span data-cleanup-count="">
+                        {selected.length} of {candidates.length} selected
+                      </span>
+                    }
+                  />
                   <ListGroup
                     variant="bordered"
                     aria-label="Inactive sessions"

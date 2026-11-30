@@ -1,3 +1,4 @@
+import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
@@ -14,7 +15,6 @@ import { formatExpiry } from '@/shared/lib/format-expiry';
 import { savedInHint, savedInLabels } from '@/shared/lib/saved-in';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import {
@@ -28,7 +28,6 @@ import {
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { SectionLabel } from '@/shared/ui/section-label';
 import {
   Select,
@@ -425,16 +424,20 @@ function ImportReview({
         </StatusMessage>
       )}
       {!!different?.length && (
-        <Label className="flex items-center gap-2 text-xs leading-5 font-normal">
-          <Checkbox
-            checked={overwrite}
-            onCheckedChange={value => setOverwrite(value === true)}
-            disabled={saving}
-          />
-          Overwrite{' '}
-          {different.map(file => `${file.kind}s/${file.name}.md`).join(', ')}{' '}
-          with the shared version
-        </Label>
+        <CheckRow
+          checked={overwrite}
+          onCheckedChange={value => setOverwrite(value === true)}
+          disabled={saving}
+          title={
+            <>
+              Overwrite{' '}
+              {different
+                .map(file => `${file.kind}s/${file.name}.md`)
+                .join(', ')}{' '}
+              with the shared version
+            </>
+          }
+        />
       )}
       {saveError && <StatusMessage tone="error">{saveError}</StatusMessage>}
       <DialogFooter>

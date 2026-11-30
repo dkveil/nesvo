@@ -1,3 +1,4 @@
+import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useId, useRef, useState } from 'react';
 import {
@@ -77,30 +78,22 @@ function CandidateRow({
   ].filter(Boolean);
   return (
     <li>
-      <Label
+      <CheckRow
         data-resume-candidate={session.id}
-        className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-control px-2.5 py-1.5 font-normal transition-colors duration-100 hover:bg-accent"
-      >
-        <Checkbox
-          className="mt-0.5"
-          checked={checked}
-          disabled={disabled || restartOnly}
-          onCheckedChange={value => onCheckedChange(value === true)}
-        />
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block truncate text-ui leading-5 text-foreground">
-            {session.title}
-          </span>
-          <span className="block truncate text-2xs leading-4 text-muted-foreground">
-            {details.join(' · ')}
-          </span>
-          {!restartOnly && (
-            <span className="line-clamp-2 text-2xs leading-4 text-muted-foreground">
-              {preview}
-            </span>
-          )}
-        </span>
-      </Label>
+        density="two-line"
+        title={session.title}
+        checked={checked}
+        disabled={disabled || restartOnly}
+        onCheckedChange={value => onCheckedChange(value === true)}
+        description={
+          <>
+            <span className="block truncate">{details.join(' · ')}</span>
+            {!restartOnly && (
+              <span className="line-clamp-2 whitespace-normal">{preview}</span>
+            )}
+          </>
+        }
+      />
       {error && (
         <div className="space-y-0.5 pb-1.5 pl-8 pr-2.5">
           <StatusMessage tone="error">{error}</StatusMessage>
