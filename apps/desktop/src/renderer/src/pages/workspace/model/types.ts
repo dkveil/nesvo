@@ -5,6 +5,18 @@ import type { useSessions } from '../use-sessions';
 import type { useScheduledJobs } from '../use-scheduled-jobs';
 import type { ComponentProps } from 'react';
 
+export type WorkspacePanel =
+  | 'diff'
+  | 'files'
+  | 'skills'
+  | 'pull-request'
+  | 'changes'
+  | 'terminal'
+  | 'details'
+  | 'context'
+  | 'child-work'
+  | null;
+
 export type WorkspaceAutomations = ReturnType<typeof useScheduledJobs>;
 
 export type WorkspaceStore = ReturnType<typeof useSessions>;

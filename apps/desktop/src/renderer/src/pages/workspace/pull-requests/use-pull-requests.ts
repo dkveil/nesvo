@@ -13,7 +13,10 @@ import {
   type PullRequestTarget,
 } from '@/entities/pull-request';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 export function usePullRequestState() {
   const [pullRequestHandoff, setPullRequestHandoff] = useState<Session | null>(
@@ -38,20 +41,7 @@ type CreatePullRequestNavigationInput = {
   panelTrigger: () => HTMLElement | null;
   setPullRequestTarget: Dispatch<SetStateAction<PullRequestTarget | null>>;
   setPullRequestLayout: Dispatch<SetStateAction<PullRequestPanelLayout>>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   openPullRequestsNow: (handoff?: Session | null) => void;
   selected: Session | undefined;
 };
@@ -95,20 +85,7 @@ type UsePullRequestsInput = {
   browsing: boolean;
   creating: boolean;
   selectNow: (id: string, targetId?: string) => void;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   draftLimitCharacters: number;
 };
 
@@ -195,17 +172,7 @@ ${text}`
 type GetSessionPullRequestInput = {
   sessionPanels: boolean;
   selected: Session | undefined;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   pullRequestLayout: PullRequestPanelLayout;
   pullRequestsView: boolean;
   pullRequestTarget: PullRequestTarget | null;

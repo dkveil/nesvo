@@ -1,24 +1,17 @@
 import { useEffect } from 'react';
 import type { DesktopReview as Review } from '@nesvo/contracts';
 import { saveWorkspaceLocation } from '../location';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type UseWorkspaceLocationInput = {
   store: WorkspaceStore;
   selectedKey: string;
   inbox: boolean;
   automation: string;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   diffReview: Review | undefined;
   diffTarget: {
     reviewId: string;

@@ -13,7 +13,10 @@ import { resolveGate } from '@/features/new-thread/workflow-choice';
 import { entityKey } from '@/shared/lib/host-key';
 import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
 import { desktopApi } from '../use-sessions';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type UseWorkflowPageStateInput = {
   workflowsEditor: EditorTarget | null;
@@ -70,20 +73,7 @@ type CreateWorkflowActionsInput = {
   store: WorkspaceStore;
   guardEditor: (proceed: () => void) => void;
   navigationVersion: RefObject<number>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   setDiffTarget: Dispatch<
     SetStateAction<{
       reviewId: string;

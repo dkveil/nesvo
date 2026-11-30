@@ -9,20 +9,13 @@ import type { AgentCommentTarget } from '@/features/code-comments/agent-target';
 import { referenceKey, type PullRequestTarget } from '@/entities/pull-request';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import { PanelPlaceholder } from '../panel-placeholder';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type PullRequestSidePanelProps = {
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   pullRequestTarget: PullRequestTarget | null;
   creating: boolean;
   pullRequestsView: boolean;
@@ -52,20 +45,7 @@ type PullRequestSidePanelProps = {
   linkedSessions: Session[];
   selectedKey: string;
   selectNow: (id: string, targetId?: string) => void;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   store: WorkspaceStore;
 };
 

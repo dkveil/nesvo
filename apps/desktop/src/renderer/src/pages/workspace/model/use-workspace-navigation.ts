@@ -22,7 +22,10 @@ import type { AutomationValues } from '@/features/edit-automation';
 import type { useDefaultSessionFolders } from '@/features/default-session-folder';
 import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { readWorkspaceLocation } from '../location';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type UseNavigationStateInput = {
   initialSessionProvider: 'Claude Code' | 'Codex' | null | undefined;
@@ -82,6 +85,8 @@ export function useNavigationState({
     initialSessionProvider !== undefined,
   );
   const navigationVersion = useRef(0);
+  const browsing =
+    inbox || costsView || workflowsView || pullRequestsView || !!automation;
   return {
     selectedId,
     setSelectedId,
@@ -114,6 +119,7 @@ export function useNavigationState({
     setEditorDirty,
     leaveEditor,
     setLeaveEditor,
+    browsing,
     diffTarget,
     setDiffTarget,
     navigationOpen,
@@ -122,30 +128,6 @@ export function useNavigationState({
     setCreating,
     navigationVersion,
   };
-}
-
-type ResolveAutonomyModeInput = {
-  computerAutonomy: ReturnType<typeof useComputerAutonomy>;
-  store: WorkspaceStore;
-};
-
-export function resolveAutonomyMode({
-  computerAutonomy,
-  store,
-}: ResolveAutonomyModeInput) {
-  const withAutonomyMode = (setup: ThreadSetup): ThreadSetup => {
-    const level = computerAutonomy.view(setup.hostId)?.autonomy.level ?? 'ask';
-    const mode = autonomyTargetModes.auto[setup.provider];
-    return level !== 'ask' &&
-      !readNewSessionDefaults().mode &&
-      providerModes(
-        setup.provider,
-        store.providerStates(setup.hostId)[setup.provider].status,
-      ).includes(mode)
-      ? { ...setup, mode }
-      : setup;
-  };
-  return { withAutonomyMode };
 }
 
 type UseWorkspaceNavigationInput = {
@@ -167,20 +149,7 @@ type UseWorkspaceNavigationInput = {
     } | null>
   >;
   navigationVersion: RefObject<number>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   setDiffTarget: Dispatch<
     SetStateAction<{
       reviewId: string;
@@ -211,18 +180,10 @@ type UseWorkspaceNavigationInput = {
   selected: Session | undefined;
   threadSetup: ThreadSetup;
   setWorkflowsEditor: Dispatch<SetStateAction<EditorTarget | null>>;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   setPullRequestHandoff: Dispatch<SetStateAction<Session | null>>;
+  computerAutonomy: ReturnType<typeof useComputerAutonomy>;
+  store: WorkspaceStore;
   setCreationGroup: Dispatch<
     SetStateAction<{
       hostId: string;
@@ -230,7 +191,6 @@ type UseWorkspaceNavigationInput = {
     } | null>
   >;
   setThreadSetup: Dispatch<SetStateAction<ThreadSetup>>;
-  withAutonomyMode: (setup: ThreadSetup) => ThreadSetup;
   defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
   setShowBudgets: Dispatch<SetStateAction<boolean>>;
 };
@@ -264,9 +224,10 @@ export function useWorkspaceNavigation({
   setWorkflowsEditor,
   panel,
   setPullRequestHandoff,
+  computerAutonomy,
+  store,
   setCreationGroup,
   setThreadSetup,
-  withAutonomyMode,
   defaultFolders,
   setShowBudgets,
 }: UseWorkspaceNavigationInput) {
@@ -370,6 +331,18 @@ export function useWorkspaceNavigation({
     setPullRequestsView(false);
     setAutomation(target);
     setNavigationOpen(false);
+  };
+  const withAutonomyMode = (setup: ThreadSetup): ThreadSetup => {
+    const level = computerAutonomy.view(setup.hostId)?.autonomy.level ?? 'ask';
+    const mode = autonomyTargetModes.auto[setup.provider];
+    return level !== 'ask' &&
+      !readNewSessionDefaults().mode &&
+      providerModes(
+        setup.provider,
+        store.providerStates(setup.hostId)[setup.provider].status,
+      ).includes(mode)
+      ? { ...setup, mode }
+      : setup;
   };
   const openCreate = () =>
     guardEditor(() => {

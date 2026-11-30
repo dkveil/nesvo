@@ -1,7 +1,6 @@
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
 import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
 import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
-import { useState } from 'react';
 import type { Provider } from '@/entities/session';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
@@ -12,7 +11,6 @@ import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
 import {
   useNavigationState,
-  resolveAutonomyMode,
   useWorkspaceNavigation,
 } from './model/use-workspace-navigation';
 import {
@@ -153,145 +151,89 @@ export function Workspace({
 }) {
   const store = useSessions();
   const defaultFolders = useDefaultSessionFolders(store.computers);
+  const navigation = useNavigationState({ initialSessionProvider });
   const {
     selectedId,
-    setSelectedId,
     inbox,
-    setInbox,
     costsView,
-    setCostsView,
     showBudgets,
-    setShowBudgets,
     automation,
-    setAutomation,
     editor,
     setEditor,
     sessionTarget,
-    setSessionTarget,
     panel,
     setPanel,
     pullRequestsView,
-    setPullRequestsView,
     workflowPage,
-    setWorkflowPage,
     workflowsView,
     workflowsSource,
-    setWorkflowsSource,
     workflowsEditor,
     setWorkflowsEditor,
     newWorkflow,
     setNewWorkflow,
-    editorDirty,
     setEditorDirty,
     leaveEditor,
     setLeaveEditor,
+    browsing,
     diffTarget,
     setDiffTarget,
     navigationOpen,
     setNavigationOpen,
     creating,
-    setCreating,
     navigationVersion,
-  } = useNavigationState({ initialSessionProvider });
+  } = navigation;
+  const sessionActionState = useSessionActionState();
   const {
     terminalPending,
-    setTerminalPending,
     terminalNames,
-    setTerminalNames,
-    terminalCommand,
-    setTerminalCommand,
-    terminalCommandError,
-    setTerminalCommandError,
-    transcriptImport,
-    setTranscriptImport,
     errors,
     setErrors,
-    restartTarget,
-    setRestartTarget,
-    resumeTarget,
-    setResumeTarget,
-    resumeError,
-    setResumeError,
-    bulkResumeOpen,
     setBulkResumeOpen,
-    mergeTarget,
     setMergeTarget,
-    forkTarget,
-    setForkTarget,
-    restartError,
-    setRestartError,
     finishingWorktree,
     setFinishingWorktree,
-    renameTarget,
     setRenameTarget,
-    moveTarget,
     setMoveTarget,
-    cleanupOpen,
-    setCleanupOpen,
-    deleteTarget,
-    setDeleteTarget,
     threadActionPending,
     setThreadActionPending,
-  } = useSessionActionState();
-  const [feedbackNotice, setFeedbackNotice] = useState<{
-    key: string;
-    text: string;
-    warning: boolean;
-  } | null>(null);
-  const {
-    pullRequestHandoff,
-    setPullRequestHandoff,
-    pullRequestTarget,
-    setPullRequestTarget,
-    pullRequestLayout,
-    setPullRequestLayout,
-  } = usePullRequestState();
+  } = sessionActionState;
+  const pullRequestState = usePullRequestState();
+  const { setPullRequestHandoff, pullRequestTarget } = pullRequestState;
+  const workflowState = useWorkflowPageState({ workflowsEditor, store });
   const {
     definitionsRefresh,
     setDefinitionsRefresh,
     editorRunOverlay,
     workflowPending,
-    setWorkflowPending,
     workflowErrors,
     setWorkflowErrors,
-    workflowRequests,
-  } = useWorkflowPageState({ workflowsEditor, store });
-  const {
-    shareTarget,
-    setShareTarget,
-    importOffers,
-    setImportOffers,
-    importFolders,
-  } = useWorkflowImports({ workflowsSource, store });
-  const {
-    assistantDrawerHost,
-    setAssistantDrawerHost,
-    editorAssistantAdded,
-    listAssistantAdded,
-  } = useWorkflowAssistant({ workflowsEditor, store, workflowsSource });
-  const browsing =
-    inbox || costsView || workflowsView || pullRequestsView || !!automation;
+  } = workflowState;
+  const workflowImports = useWorkflowImports({ workflowsSource, store });
+  const { setShareTarget } = workflowImports;
+  const workflowAssistant = useWorkflowAssistant({
+    workflowsEditor,
+    store,
+    workflowsSource,
+  });
+  const { assistantDrawerHost, setAssistantDrawerHost, editorAssistantAdded } =
+    workflowAssistant;
   const isFeatureVisible = useFeatureVisibility();
   const [runningAppsSetting] = useRunningAppsEnabled();
   const runningAppsEnabled =
     runningAppsSetting && isFeatureVisible('running-apps');
+  const sidebarLayout = useSidebarLayout();
   const {
     sidebar,
-    setSidebar,
     sidebarOpen,
     macWindowed,
-    sidebarShown,
-    sidebarWidth,
-    setSidebarWidth,
     viewportWidth,
-    setViewportWidth,
     visibleSidebarWidth,
     sidebarToggle,
     navigationToggle,
     headerActionsTrigger,
-  } = useSidebarLayout();
+  } = sidebarLayout;
+  const panelState = useSessionPanelState({ panel });
   const {
-    fileLink,
     setFileLink,
     messageTarget,
     setMessageTarget,
@@ -299,23 +241,18 @@ export function Workspace({
     setChildWork,
     cardTrigger,
     diffTrigger,
-    resultsOpen,
     setResultsOpen,
-    resultsTrigger,
-    contextTrigger,
     cardOpen,
     repositoryReviewKey,
     setRepositoryReviewKey,
     rememberDiffTrigger,
-  } = useSessionPanelState({ panel });
-  const {
-    creationGroup,
-    setCreationGroup,
-    threadRequest,
-    pendingCreation,
-    threadSetup,
-    setThreadSetup,
-  } = useSessionStartState({ initialSessionProvider, defaultFolders });
+  } = panelState;
+  const threadCreation = useSessionStartState({
+    initialSessionProvider,
+    defaultFolders,
+  });
+  const { threadSetup } = threadCreation;
+  const settings = useSettingsState();
   const {
     accountSettingsHostId,
     setAccountSettingsHostId,
@@ -323,26 +260,19 @@ export function Workspace({
     setSettingsPage,
     changedSetupHosts,
     setChangedSetupHosts,
-    editProfileRouting,
-    setEditProfileRouting,
-    setupReviewDirectory,
     setSetupReviewDirectory,
-    authoritySettings,
     setAuthoritySettings,
-  } = useSettingsState();
+  } = settings;
+  const draftState = useDraftState();
   const {
     drafts,
     setDrafts,
-    selectedSkills,
     setSelectedSkills,
-    modelSelections,
     setModelSelections,
-    clearModelSelection,
     modeSelections,
     setModeSelections,
-    clearModeSelection,
-  } = useDraftState();
-  const { seen, setSeen } = useSeenSessions({ store });
+  } = draftState;
+  const seenSessions = useSeenSessions({ store });
   const {
     supportsSessionWorkflow,
     supportsMcp,
@@ -357,147 +287,98 @@ export function Workspace({
     supportsAutonomy,
     hostOffline,
   } = useHostCapabilities({ store });
-  const {
-    compactTarget,
-    setCompactTarget,
-    clearAttempt,
-    clearing,
-    compactError,
-    setCompactError,
-  } = useConversationActionState();
-  const { sending, setSending, sendingRef, sendAttempts, stopping } =
-    useSendState();
-  const {
-    draftVersions,
-    composerAttachments,
-    newThreadDraftKey,
-    newThreadAttachmentKey,
-    newThreadReferenceKey,
-    fileReferences,
-    referenceDraft,
-    attachmentDraft,
-    changeDraft,
-    changeSkill,
-  } = useComposerDrafts({ threadSetup, setDrafts, setSelectedSkills });
+  const conversationActionState = useConversationActionState();
+  const sendState = useSendState();
+  const { feedbackNotice, sending, sendingRef } = sendState;
+  const composer = useComposerDrafts({
+    threadSetup,
+    setDrafts,
+    setSelectedSkills,
+  });
+  const { changeDraft } = composer;
+  const automationState = useAutomationsState({ store });
   const {
     automationPending,
-    setAutomationPending,
     automationErrors,
-    setAutomationErrors,
-    runRequests,
     automations,
-    jobOf,
     isAutomationSession,
-    automationErrorKey,
-    automationLabel,
-  } = useAutomationsState({ store });
+  } = automationState;
   const computerAutonomy = useComputerAutonomy(store.computers);
-  const { inboxLink, setInboxLink, inboxRules, inboxGateRules, parentStages } =
-    useInboxState({ store });
+  const inboxState = useInboxState({ store });
+  const { setInboxLink, inboxRules } = inboxState;
   const { routeOf } = getInboxRoute({ store, inboxRules });
-  const {
-    selected,
-    selectedKey,
-    openSession,
-    loadEarlier,
-    unreadKeys,
-    selectedHostId,
-    selectedComputer,
-    orchestration,
-  } = useSelectedSession({
+  const selection = useSelectedSession({
+    ...seenSessions,
     store,
     selectedId,
     messageTarget,
     browsing,
     creating,
-    setSeen,
-    seen,
   });
-  const { withAutonomyMode } = resolveAutonomyMode({ computerAutonomy, store });
+  const {
+    selected,
+    selectedKey,
+    openSession,
+    selectedHostId,
+    selectedComputer,
+    orchestration,
+  } = selection;
+  const navigationActions = useWorkspaceNavigation({
+    ...navigation,
+    ...threadCreation,
+    workflowsEditor,
+    setResultsOpen,
+    setMessageTarget,
+    setInboxLink,
+    selected,
+    setPullRequestHandoff,
+    computerAutonomy,
+    store,
+    defaultFolders,
+  });
   const {
     guardEditor,
     select,
     selectNow,
     openInbox,
     openInboxNow,
-    openWorkflows,
-    openFlows,
-    openPullRequests,
     openPullRequestsNow,
     openAutomations,
     openCreate,
     openCreateInGroup,
     openCosts,
     openCostsView,
-  } = useWorkspaceNavigation({
-    workflowsView,
-    workflowsEditor,
-    editorDirty,
-    setLeaveEditor,
-    setEditor,
-    setNewWorkflow,
-    navigationVersion,
-    setPanel,
-    setDiffTarget,
-    setCreating,
-    setSelectedId,
-    setSessionTarget,
-    setResultsOpen,
-    setMessageTarget,
-    setInbox,
-    setCostsView,
-    setWorkflowPage,
-    setPullRequestsView,
-    setAutomation,
-    setNavigationOpen,
-    setInboxLink,
-    setWorkflowsSource,
-    creating,
-    selected,
-    threadSetup,
-    setWorkflowsEditor,
-    panel,
-    setPullRequestHandoff,
-    setCreationGroup,
-    setThreadSetup,
-    withAutonomyMode,
-    defaultFolders,
-    setShowBudgets,
-  });
+  } = navigationActions;
   useAttention(store.sessions, key => selectNow(key));
-  const { pendingModeOf, autonomy, fullAccessTarget, setFullAccessTarget } =
-    useConversationAutonomy({
-      selectedHostId,
-      supportsAutonomy,
-      computerAutonomy,
-      supportsModes,
-      modeSelections,
-    });
-  const {
-    workflowAutonomy,
-    workflowFullAccess,
-    setWorkflowFullAccess,
-    confirmedWorkflow,
-    rememberWorkflowConfirmation,
-  } = useWorkflowAutonomy({
+  const conversationAutonomy = useConversationAutonomy({
+    selectedHostId,
+    supportsAutonomy,
+    computerAutonomy,
+    supportsModes,
+    modeSelections,
+  });
+  const { pendingModeOf, autonomy } = conversationAutonomy;
+  const workflowAutonomyState = useWorkflowAutonomy({
     workflowsEditor,
     selectedHostId,
     supportsAutonomy,
   });
-  const { hostReviews, selectedReviews } = useSelectedReviews({
+  const selectedResultReviews = useSelectedReviews({
     selected,
     store,
     selectedHostId,
   });
-  const { profileCatalog, profilesFor, accountLabel, selectedAccount } =
-    useWorkspaceProfiles({ store, selected });
-  const { settingsComputer, settingsHostId } = useSettingsComputer({
+  const { selectedReviews } = selectedResultReviews;
+  const profiles = useWorkspaceProfiles({ store, selected });
+  const { profilesFor, selectedAccount } = profiles;
+  const settingsScope = useSettingsComputer({
     store,
     accountSettingsHostId,
     creating,
     threadSetup,
     selectedHostId,
   });
+  const { settingsHostId } = settingsScope;
   const settingsComputerSelect = (
     <SettingsComputerSelect
       store={store}
@@ -505,13 +386,7 @@ export function Workspace({
       setAccountSettingsHostId={setAccountSettingsHostId}
     />
   );
-  const {
-    coordinatorChildren,
-    wakeControl,
-    flowWake,
-    inspectedChild,
-    inspectChild,
-  } = useCoordinatorContext({
+  const coordinator = useCoordinatorContext({
     selected,
     store,
     orchestration,
@@ -523,37 +398,14 @@ export function Workspace({
     setPanel,
     rememberDiffTrigger,
   });
+  const { wakeControl, flowWake } = coordinator;
   const { usage, usageProps, connection } = useWorkspaceUsage({
     store,
     selectedHostId,
     selected,
     selectedComputer,
   });
-  const {
-    supportsMcpTrust,
-    isolatedMcp,
-    mcpConfiguration,
-    externalReceipt,
-    setExternalReceipt,
-    externalEntries,
-    reviewRepository,
-    mcpConnections,
-    parentSession,
-    workers,
-    hostSessions,
-    subsessions,
-    subsessionActivity,
-    selectedProfileStatus,
-    sessionStatuses,
-    selectedProviderState,
-    activeRun,
-    sessionRecipe,
-    folderBusy,
-    blockingSession,
-    selectedRun,
-    selectedRunSteps,
-    operationEnabled,
-  } = useConversationContext({
+  const conversation = useConversationContext({
     selectedComputer,
     selected,
     selectedHostId,
@@ -561,25 +413,28 @@ export function Workspace({
     supportsMcp,
     store,
   });
-  const { diffReview, visiblePanel, cardSession, cardRun } =
-    useVisibleSessionPanel({
-      browsing,
-      diffTarget,
-      store,
-      selected,
-      selectedHostId,
-      editor,
-      automation,
-      panel,
-      creating,
-      selectedRun,
-    });
   const {
-    headerRef,
-    panelBesideSession,
-    compactSessionHeader,
-    headerIconSize,
-  } = useHeaderSizing({ cardSession, visiblePanel, viewportWidth });
+    parentSession,
+    workers,
+    hostSessions,
+    subsessions,
+    selectedProviderState,
+    sessionRecipe,
+    folderBusy,
+    selectedRun,
+    selectedRunSteps,
+  } = conversation;
+  const sessionPanelsView = useVisibleSessionPanel({
+    ...navigation,
+    store,
+    selected,
+    selectedHostId,
+    selectedRun,
+  });
+  const { diffReview, visiblePanel, cardRun, sessionPanels } =
+    sessionPanelsView;
+  const headerSizing = useHeaderSizing({ ...sessionPanelsView, viewportWidth });
+  const { compactSessionHeader } = headerSizing;
   useWorkspaceLocation({
     store,
     selectedKey,
@@ -590,29 +445,11 @@ export function Workspace({
     diffTarget,
   });
   const { setSidebarOpen, settleSidebar, toggleSidebar } =
-    useSidebarLayoutEffects({
-      sidebarOpen,
-      sidebarWidth,
-      setViewportWidth,
-      setSidebar,
-      sidebarToggle,
-    });
-  const {
-    palette,
-    setPalette,
-    historySearch,
-    setHistorySearch,
-    openHistorySearch,
-    openPalette,
-  } = usePaletteState();
-  const { sessionFilter, setSessionFilter, lastSelection } = useSessionFilter({
-    selectedKey,
-  });
-  const { filterKeys } = useSessionFilterKeys({
-    store,
-    inboxRules,
-    inboxGateRules,
-  });
+    useSidebarLayoutEffects({ ...sidebarLayout });
+  const paletteState = usePaletteState();
+  const { openHistorySearch } = paletteState;
+  const sessionFilterState = useSessionFilter({ selectedKey });
+  const { filterKeys } = useSessionFilterKeys({ ...inboxState, store });
   const { sessionAttention } = getSessionAttention({
     selected,
     filterKeys,
@@ -622,17 +459,7 @@ export function Workspace({
   useBackgroundAttention(store.sessions, filterKeys['needs-me'], key =>
     select(key),
   );
-  const {
-    panelTrigger,
-    openDiff,
-    openFiles,
-    openChanges,
-    closeCard,
-    openCard,
-    toggleCard,
-    closeDiff,
-    openSkills,
-  } = useSessionPanels({
+  const sessionPanelActions = useSessionPanels({
     cardOpen,
     cardTrigger,
     diffTrigger,
@@ -647,88 +474,42 @@ export function Workspace({
     selectedRun,
     setWorkflowErrors,
   });
+  const { panelTrigger, openDiff, openFiles, openCard, closeDiff } =
+    sessionPanelActions;
+  const pullRequestNavigation = createPullRequestNavigation({
+    ...pullRequestState,
+    diffTrigger,
+    panelTrigger,
+    setPanel,
+    openPullRequestsNow,
+    selected,
+  });
   const { openPullRequest, reviewPullRequest, openPullRequestSurface } =
-    createPullRequestNavigation({
-      diffTrigger,
-      panelTrigger,
-      setPullRequestTarget,
-      setPullRequestLayout,
-      setPanel,
-      openPullRequestsNow,
-      selected,
-    });
-  const {
-    assistantChangesFor,
-    assistantRefusalsFor,
-    loadAssistantChanges,
-    stopAssistantSession,
-    undoAssistantChange,
-    assistantAddedAutomations,
-    canOpenAssistantChange,
-    openAssistantChange,
-    assistantDock,
-    refreshAfterAssistant,
-  } = createWorkflowAssistantDock({
+    pullRequestNavigation;
+  const assistantActions = createWorkflowAssistantDock({
+    ...navigation,
     store,
     automations,
     setDefinitionsRefresh,
     openAutomations,
     guardEditor,
-    navigationVersion,
-    setPanel,
-    setDiffTarget,
-    setCreating,
-    setInbox,
-    setCostsView,
-    setAutomation,
-    setWorkflowPage,
-    setPullRequestsView,
-    setNavigationOpen,
-    setWorkflowsSource,
-    setWorkflowsEditor,
     assistantDrawerHost,
-    editor,
-    newWorkflow,
-    automation,
     select,
     openSession,
   });
-  const {
-    assignWorkflow,
-    openWorkflowEditor,
-    runAssignedWorkflow,
-    createWorkflow,
-    controlWorkflow,
-    stopWorkflowRun,
-  } = createWorkflowActions({
+  const { assistantAddedAutomations, assistantDock, refreshAfterAssistant } =
+    assistantActions;
+  const workflowActions = createWorkflowActions({
+    ...navigation,
+    ...workflowState,
     setErrors,
     store,
     guardEditor,
-    navigationVersion,
-    setPanel,
-    setDiffTarget,
-    setCreating,
-    setInbox,
-    setCostsView,
-    setAutomation,
-    setWorkflowPage,
-    setPullRequestsView,
-    setNavigationOpen,
-    setWorkflowsSource,
-    setWorkflowsEditor,
     select,
-    setNewWorkflow,
     selectedRun,
-    workflowRequests,
-    setWorkflowPending,
-    setWorkflowErrors,
   });
-  const {
-    openRuleChanges,
-    openRulePullRequest,
-    openInboxDiff,
-    replyToQuestion,
-  } = createInboxActions({
+  const { assignWorkflow, stopWorkflowRun } = workflowActions;
+  const inboxActions = createInboxActions({
     guardEditor,
     selectNow,
     setPanel,
@@ -736,142 +517,73 @@ export function Workspace({
     openDiff,
     store,
   });
-  const {
-    deliver,
-    canSteerSelected,
-    send,
-    resend,
-    changeQueued,
-    editQueued,
-    stop,
-  } = useSendMessage({
-    sendAttempts,
-    sendingRef,
-    setSending,
-    setFeedbackNotice,
+  const messaging = useSendMessage({
+    ...draftState,
+    ...sendState,
+    ...composer,
+    ...selection,
     setErrors,
     supportsInlineAttachments,
     store,
     selected,
-    orchestration,
-    selectedComputer,
     pendingModeOf,
-    modelSelections,
-    selectedKey,
-    selectedSkills,
-    composerAttachments,
-    fileReferences,
     connection,
     folderBusy,
     selectedProviderState,
-    drafts,
-    draftVersions,
-    setDrafts,
-    clearModelSelection,
-    clearModeSelection,
-    setSelectedSkills,
-    changeDraft,
-    setModelSelections,
-    setModeSelections,
-    stopping,
   });
-  const {
-    startThread,
-    startWorkflowTask,
-    threadBusyReason,
-    creationGroupName,
-  } = useSessionStart({
-    threadSetup,
-    draftVersions,
-    newThreadDraftKey,
-    newThreadReferenceKey,
-    threadRequest,
+  const { deliver, stop } = messaging;
+  const threadStart = useSessionStart({
+    ...composer,
+    ...threadCreation,
     sendingRef,
     store,
     navigationVersion,
-    creationGroup,
-    pendingCreation,
     computerAutonomy,
-    setCreationGroup,
     supportsSessionWorkflow,
     assignWorkflow,
-    composerAttachments,
-    fileReferences,
     setDrafts,
-    newThreadAttachmentKey,
     setSelectedSkills,
     select,
     deliver,
   });
-  const {
-    approvalPending,
-    delegationPending,
-    parentPending,
-    stages,
-    respondApproval,
-    restartingWorkers,
-    workerRestartErrors,
-    continueWorkers,
-    continueCoordinator,
-    decideSessionParent,
-    decideDelegation,
-    decideWorkerPlan,
-  } = useApprovals({ store, setErrors, selectedHostId, autonomy });
+  const { creationGroupName } = threadStart;
+  const approvals = useApprovals({
+    store,
+    setErrors,
+    selectedHostId,
+    autonomy,
+  });
+  const { continueCoordinator } = approvals;
   const { reviewDecisionProps } = useReviewDecisions({
     store,
     sending,
     select,
     setErrors,
   });
-  const {
-    runningAutomations,
-    stopAutomationRun,
-    automationBusy,
-    automationComputers,
-    automationJob,
-    automationView,
-    runBlockedReason,
-    runAutomationNow,
-    decideAutomationStart,
-    resolveAutomation,
-    setAutomationActive,
-    deleteAutomation,
-    openAutomationEditor,
-    createAutomation,
-    editorJob,
-    automationNotices,
-    latestRun,
-  } = createAutomationsPage({
+  const automationActions = createAutomationsPage({
+    ...automationState,
     store,
-    isAutomationSession,
     stopWorkflowRun,
     stop,
-    setAutomationErrors,
-    automationErrorKey,
     setErrors,
-    automationLabel,
     automation,
-    automations,
-    setAutomationPending,
     hostOffline,
-    automationPending,
-    runRequests,
     openAutomations,
     setEditor,
     navigationVersion,
     editor,
   });
   const {
-    pullRequestsAvailable,
-    pullRequestBlockedReason,
-    pullRequestApi,
-    linkedSessions,
-    checkoutSession,
-    agentReviewBlockedReason,
-    reviewDirectory,
-    threadTarget,
-    sendToSession,
-  } = usePullRequests({
+    runningAutomations,
+    automationBusy,
+    automationComputers,
+    automationJob,
+    automationView,
+    decideAutomationStart,
+    resolveAutomation,
+    editorJob,
+  } = automationActions;
+  const pullRequests = usePullRequests({
     store,
     pullRequestTarget,
     selected,
@@ -884,99 +596,67 @@ export function Workspace({
     setPanel,
     draftLimitCharacters: DRAFT_LIMIT_CHARACTERS,
   });
-  const {
-    housekeeping,
-    cleanupAvailable,
-    openCleanup,
-    cleanupBusyKeys,
-    forkSession,
-    chooseFork,
-    restartSession,
-    resumeSession,
-    resumeFromList,
-    bulkResumeCandidates,
-    latestSession,
-    offersFinishAfterMerge,
-    mergedCleanup,
-    openResume,
-  } = useHousekeepingActions({
+  const { pullRequestsAvailable, pullRequestBlockedReason, pullRequestApi } =
+    pullRequests;
+  const housekeepingActions = useHousekeepingActions({
+    ...sessionActionState,
     store,
     openCreateInGroup,
     setNavigationOpen,
-    setCleanupOpen,
     filterKeys,
-    setThreadActionPending,
     select,
-    setErrors,
-    setForkTarget,
-    setRestartError,
     setModeSelections,
     setModelSelections,
-    setRestartTarget,
-    setResumeError,
-    setResumeTarget,
     supportsResume,
     supportsMergedCleanup,
   });
   const {
-    compactSession,
-    managedSession,
-    threadActionBusy,
-    runConversationCommand,
-  } = useConversationActions({
+    housekeeping,
+    cleanupAvailable,
+    openCleanup,
+    chooseFork,
+    bulkResumeCandidates,
+    offersFinishAfterMerge,
+    openResume,
+  } = housekeepingActions;
+  const conversationCommands = useConversationActions({
+    ...conversationActionState,
     setThreadActionPending,
-    setCompactError,
     store,
     setErrors,
     threadActionPending,
     supportsCompaction,
-    clearing,
     navigationVersion,
-    clearAttempt,
     select,
   });
-  const {
-    sessionConversationActions,
-    threadActions,
-    canOpenInTerminal,
-    openInTerminal,
-    handOffToTerminal,
-    returnFromTerminal,
-    exportAction,
-    deleteAction,
-    headerActions,
-  } = createSessionActions({
-    managedSession,
+  const { compactSession, runConversationCommand } = conversationCommands;
+  const sessionActions = createSessionActions({
+    ...sessionActionState,
+    ...conversationCommands,
+    ...conversationActionState,
     supportsCompaction,
     supportsSessionFork,
     supportsResume,
-    threadActionBusy,
     openResume,
-    compactSession,
-    setCompactError,
-    setCompactTarget,
-    setRestartError,
-    setRestartTarget,
     chooseFork,
     offersFinishAfterMerge,
-    setMergeTarget,
-    terminalPending,
     store,
-    setErrors,
-    setTerminalCommandError,
-    setTerminalCommand,
-    setTerminalPending,
-    setTerminalNames,
-    terminalCommand,
-    setDeleteTarget,
     browsing,
     creating,
     selected,
     selectedHostId,
     selectedKey,
-    setFinishingWorktree,
   });
+  const {
+    sessionConversationActions,
+    threadActions,
+    handOffToTerminal,
+    returnFromTerminal,
+    deleteAction,
+    headerActions,
+  } = sessionActions;
   const { sessionCommands, paletteSessionActions } = createSessionCommands({
+    ...sessionActions,
     selectedKey,
     browsing,
     creating,
@@ -988,11 +668,8 @@ export function Workspace({
     setDiffTarget,
     setPanel,
     housekeeping,
-    deleteAction,
     setRenameTarget,
     setMoveTarget,
-    threadActions,
-    exportAction,
     setFinishingWorktree,
     openCard,
     supportsMcp,
@@ -1008,7 +685,7 @@ export function Workspace({
     viewportWidth,
     navigationOpen,
   });
-  const { checkMessageFile, selectedApps, portOwner } = useMessageFileLinks({
+  const messageLinks = useMessageFileLinks({
     selected,
     store,
     selectedHostId,
@@ -1016,138 +693,93 @@ export function Workspace({
     hostSessions,
   });
   const { sidebarProps } = getSidebarProps({
+    ...navigation,
+    ...navigationActions,
+    ...selection,
+    ...inboxState,
+    ...profiles,
+    ...sessionFilterState,
     runningApps,
-    profilesFor,
-    accountLabel,
     threadActions,
     deleteAction,
     housekeeping,
     cleanupAvailable,
     openCleanup,
     bulkResumeCandidates,
-    setNavigationOpen,
     setBulkResumeOpen,
     store,
-    creating,
     threadSetup,
-    selectedHostId,
-    selectedComputer,
     setSettingsPage,
-    inboxGateRules,
-    inboxRules,
     automations,
     routeOf,
-    costsView,
-    workflowsView,
-    pullRequestsView,
-    automation,
-    selectedKey,
-    unreadKeys,
-    inbox,
-    select,
     openHistorySearch,
-    openInbox,
-    openWorkflows,
-    openCreate,
     automationComputers,
-    openAutomations,
     pullRequestsAvailable,
-    openPullRequests,
-    sessionFilter,
     filterKeys,
-    setSessionFilter,
   });
-  const {
-    goToSession,
-    stepSession,
-    nextNeedsMe,
-    lastSession,
-    isWide,
-    jumpToSection,
-  } = useSessionNavigation({
+  const sessionNavigation = useSessionNavigation({
+    ...sessionFilterState,
     store,
-    sessionFilter,
     filterKeys,
     select,
     selectedKey,
     browsing,
     creating,
-    lastSelection,
     setSidebarOpen,
   });
-  const sessionPanels = !browsing && !creating && !!selected;
-  const { reviewingSessionPullRequest, reviewSessionPullRequest } =
-    getSessionPullRequest({
-      sessionPanels,
-      selected,
-      panel,
-      pullRequestLayout,
-      pullRequestsView,
-      pullRequestTarget,
-      reviewPullRequest,
-    });
-  const { toggleHeaderPanel, headerMenuActions } = createHeaderMenu({
-    isFeatureVisible,
+  const { goToSession } = sessionNavigation;
+  const sessionPullRequests = getSessionPullRequest({
+    ...pullRequestState,
+    sessionPanels,
+    selected,
     panel,
-    closeDiff,
+    pullRequestsView,
+    reviewPullRequest,
+  });
+  const { reviewingSessionPullRequest, reviewSessionPullRequest } =
+    sessionPullRequests;
+  const headerMenu = createHeaderMenu({
+    isFeatureVisible,
+    ...sessionPanelActions,
+    panel,
     diffTrigger,
     setPanel,
     compactSessionHeader,
     cardRun,
     headerActionsTrigger,
-    toggleCard,
-    openSkills,
     supportsSessionChanges,
     selectedHostId,
-    openChanges,
     selected,
     headerActions,
   });
   useHeaderShortcuts({
-    openPalette,
-    openHistorySearch,
-    isWide,
+    ...sessionNavigation,
+    ...sessionPanelActions,
+    ...sessionPanelsView,
+    ...paletteState,
+    ...sessionPullRequests,
     toggleSidebar,
     openCreate,
     setSettingsPage,
-    sessionPanels,
-    openFiles,
-    reviewingSessionPullRequest,
-    closeDiff,
-    reviewSessionPullRequest,
-    stepSession,
-    nextNeedsMe,
-    lastSession,
-    jumpToSection,
     panel,
-    visiblePanel,
-    closeCard,
     selected,
     stop,
   });
   const { paletteCommands } = createPaletteCommands({
+    ...navigationActions,
+    ...sessionPanelActions,
+    ...sessionActions,
+    ...sessionNavigation,
     selected,
     store,
     selectedHostId,
-    openCreate,
-    openInbox,
-    openWorkflows,
-    openFlows,
     automationComputers,
-    openAutomations,
     pullRequestsAvailable,
-    openPullRequests,
-    openCosts,
     setSettingsPage,
-    guardEditor,
     onOpenOnboarding,
-    isWide,
     toggleSidebar,
     sidebarOpen,
     sessionPanels,
-    openFiles,
-    openDiff,
-    openSkills,
     reviewSessionPullRequest,
     openHistorySearch,
     cleanupAvailable,
@@ -1156,46 +788,34 @@ export function Workspace({
     setBulkResumeOpen,
     browsing,
     creating,
-    canOpenInTerminal,
-    openInTerminal,
-    nextNeedsMe,
     filterKeys,
-    lastSession,
-    sessionConversationActions,
     sessionCommands,
   });
-  const { showingNewThread, breadcrumbDirectory, breadcrumbHostId } =
-    useWorkspaceHeading({
-      creating,
-      browsing,
-      selected,
-      store,
-      threadSetup,
-      selectedHostId,
-    });
-  const { setupComputer, setupDrift, setupChangedHere } = useSettingsSetup({
+  const heading = useWorkspaceHeading({
+    creating,
+    browsing,
+    selected,
+    store,
+    threadSetup,
+    selectedHostId,
+  });
+  const { showingNewThread, breadcrumbDirectory, breadcrumbHostId } = heading;
+  const setup = useSettingsSetup({
     store,
     breadcrumbHostId,
     settingsPage,
     changedSetupHosts,
   });
-  const {
-    readBranch,
-    headerWorktree,
-    branch,
-    finishedWorktree,
-    providerIssue,
-  } = useWorkspaceHeader({
+  const header = useWorkspaceHeader({
+    ...heading,
     store,
-    breadcrumbHostId,
-    showingNewThread,
     browsing,
     selected,
-    breadcrumbDirectory,
     parentSession,
     creating,
     selectedProviderState,
   });
+  const { readBranch, branch, finishedWorktree, providerIssue } = header;
   const { sidebarToggleButton } = createSidebarToggle({
     sidebarToggle,
     macWindowed,
@@ -1212,68 +832,30 @@ export function Workspace({
     >
       <WorkspaceCommandPalette
         isFeatureVisible={isFeatureVisible}
-        palette={palette}
+        {...paletteState}
         paletteCommands={paletteCommands}
         store={store}
         filterKeys={filterKeys}
         paletteSessionActions={paletteSessionActions}
         goToSession={goToSession}
-        setPalette={setPalette}
       />
       <SessionActionDialogs
-        forkTarget={forkTarget}
-        forkSession={forkSession}
-        setForkTarget={setForkTarget}
-        resumeTarget={resumeTarget}
-        resumeError={resumeError}
-        resumeSession={resumeSession}
+        {...sessionActionState}
+        {...housekeepingActions}
+        {...conversationActionState}
+        {...paletteState}
         store={store}
-        setResumeTarget={setResumeTarget}
-        setRestartError={setRestartError}
-        setRestartTarget={setRestartTarget}
-        restartTarget={restartTarget}
-        restartSession={restartSession}
-        restartError={restartError}
-        terminalCommand={terminalCommand}
-        setTerminalCommand={setTerminalCommand}
-        terminalCommandError={terminalCommandError}
         handOffToTerminal={handOffToTerminal}
-        renameTarget={renameTarget}
-        setRenameTarget={setRenameTarget}
-        housekeeping={housekeeping}
-        moveTarget={moveTarget}
-        setMoveTarget={setMoveTarget}
-        bulkResumeOpen={bulkResumeOpen}
-        setBulkResumeOpen={setBulkResumeOpen}
-        bulkResumeCandidates={bulkResumeCandidates}
-        resumeFromList={resumeFromList}
-        cleanupOpen={cleanupOpen}
-        setCleanupOpen={setCleanupOpen}
-        cleanupBusyKeys={cleanupBusyKeys}
-        mergedCleanup={mergedCleanup}
-        mergeTarget={mergeTarget}
-        latestSession={latestSession}
-        setMergeTarget={setMergeTarget}
-        deleteTarget={deleteTarget}
-        setDeleteTarget={setDeleteTarget}
-        compactTarget={compactTarget}
-        compactError={compactError}
         compactSession={compactSession}
-        setCompactTarget={setCompactTarget}
-        historySearch={historySearch}
-        setHistorySearch={setHistorySearch}
         guardEditor={guardEditor}
         selectNow={selectNow}
         setMessageTarget={setMessageTarget}
-        setTranscriptImport={setTranscriptImport}
-        transcriptImport={transcriptImport}
         profilesFor={profilesFor}
         select={select}
       />
       <AppSidebar
         multipleComputers={store.computers.length > 1}
-        sidebarOpen={sidebarOpen}
-        macWindowed={macWindowed}
+        {...sidebarLayout}
         sidebarToggleButton={sidebarToggleButton}
         sidebarProps={sidebarProps}
         costsView={costsView}
@@ -1283,63 +865,43 @@ export function Workspace({
         setAccountSettingsHostId={setAccountSettingsHostId}
         setSettingsPage={setSettingsPage}
         usageProps={usageProps}
-        sidebarShown={sidebarShown}
-        visibleSidebarWidth={visibleSidebarWidth}
         readBranch={readBranch}
-        setSidebarWidth={setSidebarWidth}
-        viewportWidth={viewportWidth}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <SessionHeader
           isFeatureVisible={isFeatureVisible}
-          headerRef={headerRef}
+          {...navigation}
+          {...panelState}
+          {...sessionPanelActions}
+          {...navigationActions}
+          {...headerSizing}
+          {...selection}
+          {...sessionPanelsView}
+          {...selectedResultReviews}
+          {...messageLinks}
+          {...headerMenu}
+          {...header}
           macWindowed={macWindowed}
           sidebarOpen={sidebarOpen}
-          visiblePanel={visiblePanel}
           sidebarToggleButton={sidebarToggleButton}
-          selectedHostId={selectedHostId}
           usageProps={usageProps}
-          navigationOpen={navigationOpen}
-          setNavigationOpen={setNavigationOpen}
           navigationToggle={navigationToggle}
           sidebarProps={sidebarProps}
           parentSession={parentSession}
-          browsing={browsing}
-          creating={creating}
-          select={select}
-          panelBesideSession={panelBesideSession}
-          branch={branch}
-          headerWorktree={headerWorktree}
           breadcrumbDirectory={breadcrumbDirectory}
-          sessionPanels={sessionPanels}
           selected={selected}
-          selectedApps={selectedApps}
-          portOwner={portOwner}
           automationView={automationView}
-          openAutomations={openAutomations}
-          workflowPage={workflowPage}
-          setWorkflowPage={setWorkflowPage}
-          costsView={costsView}
           creationGroupName={creationGroupName}
-          workflowsView={workflowsView}
           workflowsEditor={workflowsEditor}
-          pullRequestsView={pullRequestsView}
-          inbox={inbox}
           automationJob={automationJob}
           forkSource={forkSource}
-          selectNow={selectNow}
-          setMessageTarget={setMessageTarget}
-          selectedKey={selectedKey}
           pullRequestBlockedReason={pullRequestBlockedReason}
           reviewingSessionPullRequest={reviewingSessionPullRequest}
-          headerIconSize={headerIconSize}
-          closeDiff={closeDiff}
           reviewPullRequest={reviewPullRequest}
           store={store}
           offersFinishAfterMerge={offersFinishAfterMerge}
           setMergeTarget={setMergeTarget}
           selectedAccount={selectedAccount}
-          selectedComputer={selectedComputer}
           sessionAttention={sessionAttention}
           selectedRun={selectedRun}
           wakeControl={wakeControl}
@@ -1348,42 +910,18 @@ export function Workspace({
           finishingWorktree={finishingWorktree}
           folderBusy={folderBusy}
           sending={sending}
-          openPullRequestsNow={openPullRequestsNow}
           setFinishingWorktree={setFinishingWorktree}
-          openCreate={openCreate}
-          headerMenuActions={headerMenuActions}
           headerActionsTrigger={headerActionsTrigger}
-          cardRun={cardRun}
-          cardOpen={cardOpen}
-          toggleCard={toggleCard}
-          compactSessionHeader={compactSessionHeader}
-          panel={panel}
-          openSkills={openSkills}
-          openFiles={openFiles}
           supportsSessionChanges={supportsSessionChanges}
-          openChanges={openChanges}
-          toggleHeaderPanel={toggleHeaderPanel}
-          selectedReviews={selectedReviews}
           reviewDecisionProps={reviewDecisionProps}
-          resultsOpen={resultsOpen}
-          setResultsOpen={setResultsOpen}
-          sessionTarget={sessionTarget}
-          setSessionTarget={setSessionTarget}
-          resultsTrigger={resultsTrigger}
-          hostReviews={hostReviews}
-          openDiff={openDiff}
-          contextTrigger={contextTrigger}
-          rememberDiffTrigger={rememberDiffTrigger}
         />
         <ShellBanners
           isFeatureVisible={isFeatureVisible}
+          {...setup}
           store={store}
           providerIssue={providerIssue}
           selected={selected}
           setSettingsPage={setSettingsPage}
-          setupChangedHere={setupChangedHere}
-          setupComputer={setupComputer}
-          setupDrift={setupDrift}
           setChangedSetupHosts={setChangedSetupHosts}
           breadcrumbHostId={breadcrumbHostId}
           setAccountSettingsHostId={setAccountSettingsHostId}
@@ -1408,85 +946,62 @@ export function Workspace({
         <main className="relative flex min-h-0 min-w-0 flex-1">
           {showingNewThread ? (
             <NewThreadPane
-              threadSetup={threadSetup}
+              {...composer}
+              {...threadCreation}
+              {...threadStart}
               drafts={drafts}
-              newThreadDraftKey={newThreadDraftKey}
-              changeDraft={changeDraft}
-              attachmentDraft={attachmentDraft}
-              newThreadAttachmentKey={newThreadAttachmentKey}
-              referenceDraft={referenceDraft}
-              newThreadReferenceKey={newThreadReferenceKey}
-              setThreadSetup={setThreadSetup}
               store={store}
               defaultFolders={defaultFolders}
               profilesFor={profilesFor}
               setSettingsPage={setSettingsPage}
               setAccountSettingsHostId={setAccountSettingsHostId}
               setSetupReviewDirectory={setSetupReviewDirectory}
-              threadBusyReason={threadBusyReason}
               branch={branch}
-              setCreationGroup={setCreationGroup}
               select={select}
-              startThread={startThread}
-              startWorkflowTask={startWorkflowTask}
             />
           ) : workflowsView && workflowsEditor ? (
             <WorkflowEditorPane
+              {...assistantActions}
+              {...workflowAutonomyState}
               workflowsEditor={workflowsEditor}
               store={store}
-              workflowAutonomy={workflowAutonomy}
               selected={selected}
               setWorkflowsEditor={setWorkflowsEditor}
               setEditorDirty={setEditorDirty}
               setShareTarget={setShareTarget}
-              setWorkflowFullAccess={setWorkflowFullAccess}
               editorRunOverlay={editorRunOverlay}
               openInbox={openInbox}
               select={select}
               editorAssistantAdded={editorAssistantAdded}
-              assistantChangesFor={assistantChangesFor}
-              assistantRefusalsFor={assistantRefusalsFor}
               automations={automations}
               openSession={openSession}
-              stopAssistantSession={stopAssistantSession}
-              undoAssistantChange={undoAssistantChange}
-              canOpenAssistantChange={canOpenAssistantChange}
-              loadAssistantChanges={loadAssistantChanges}
-              openAssistantChange={openAssistantChange}
             />
           ) : workflowPage === 'flows' ? (
             <WorkflowFlowsPane
+              {...inboxState}
               store={store}
               flowWake={flowWake}
-              inboxRules={inboxRules}
               routeOf={routeOf}
               select={select}
-              setInboxLink={setInboxLink}
               openInboxNow={openInboxNow}
             />
           ) : workflowsView ? (
             <WorkflowDefinitionsPane
-              setAssistantDrawerHost={setAssistantDrawerHost}
+              {...navigation}
+              {...workflowAssistant}
               store={store}
-              workflowsSource={workflowsSource}
               definitionsRefresh={definitionsRefresh}
-              listAssistantAdded={listAssistantAdded}
-              setWorkflowsSource={setWorkflowsSource}
-              setWorkflowPage={setWorkflowPage}
-              setNewWorkflow={setNewWorkflow}
-              setWorkflowsEditor={setWorkflowsEditor}
               setShareTarget={setShareTarget}
               assistantDock={assistantDock}
               refreshAfterAssistant={refreshAfterAssistant}
             />
           ) : pullRequestsView ? (
             <PullRequestsPane
-              pullRequestHandoff={pullRequestHandoff}
+              {...pullRequestState}
               store={store}
               selected={selected}
               pullRequestApi={pullRequestApi}
               panel={panel}
-              pullRequestTarget={pullRequestTarget}
               openPullRequest={openPullRequest}
               setSettingsPage={setSettingsPage}
             />
@@ -1499,55 +1014,32 @@ export function Workspace({
             />
           ) : inbox ? (
             <InboxPane
+              {...approvals}
+              {...automationState}
+              {...inboxActions}
+              {...inboxState}
               reviewDecisionProps={reviewDecisionProps}
-              inboxGateRules={inboxGateRules}
-              inboxLink={inboxLink}
-              inboxRules={inboxRules}
-              openRuleChanges={openRuleChanges}
-              openRulePullRequest={openRulePullRequest}
               routeOf={routeOf}
               computerAutonomy={computerAutonomy}
               store={store}
               select={select}
-              automations={automations}
-              automationPending={automationPending}
-              automationErrors={automationErrors}
               openAutomations={openAutomations}
               decideAutomationStart={decideAutomationStart}
               resolveAutomation={resolveAutomation}
               errors={errors}
-              approvalPending={approvalPending}
-              delegationPending={delegationPending}
-              parentPending={parentPending}
-              continueCoordinator={continueCoordinator}
-              openInboxDiff={openInboxDiff}
-              replyToQuestion={replyToQuestion}
-              stages={stages}
-              decideSessionParent={decideSessionParent}
-              respondApproval={respondApproval}
-              decideDelegation={decideDelegation}
-              jobOf={jobOf}
-              isAutomationSession={isAutomationSession}
               runningAutomations={runningAutomations}
               automationBusy={automationBusy}
-              automationErrorKey={automationErrorKey}
               agentReviewSession={isAgentReviewSession}
             />
           ) : automationView ? (
             <AutomationsPane
+              {...automationActions}
               setAssistantDrawerHost={setAssistantDrawerHost}
               automations={automations}
               store={store}
-              latestRun={latestRun}
-              automationNotices={automationNotices}
               automationPending={automationPending}
               automationErrors={automationErrors}
-              automationComputers={automationComputers}
-              runBlockedReason={runBlockedReason}
-              createAutomation={createAutomation}
               openAutomations={openAutomations}
-              runAutomationNow={runAutomationNow}
-              setAutomationActive={setAutomationActive}
               assistantAddedAutomations={assistantAddedAutomations}
               workflowsSource={workflowsSource}
               assistantDock={assistantDock}
@@ -1555,101 +1047,51 @@ export function Workspace({
             />
           ) : selected ? (
             <ConversationPane
+              {...conversation}
+              {...approvals}
+              {...messaging}
+              {...draftState}
+              {...selection}
+              {...composer}
+              {...inboxActions}
+              {...inboxState}
+              {...conversationAutonomy}
+              {...coordinator}
+              {...workflowActions}
+              {...messageLinks}
               visiblePanel={visiblePanel}
-              selectedKey={selectedKey}
               selected={selected}
-              stages={stages}
               sessionTarget={sessionTarget}
               messageTarget={messageTarget}
-              workers={workers}
-              selectedApps={selectedApps}
-              selectedComputer={selectedComputer}
               pullRequestApi={pullRequestApi}
               reviewPullRequest={reviewPullRequest}
               openFiles={openFiles}
               setFileLink={setFileLink}
-              checkMessageFile={checkMessageFile}
               store={store}
               select={select}
-              inboxRules={inboxRules}
               guardEditor={guardEditor}
-              setInboxLink={setInboxLink}
               openInboxNow={openInboxNow}
               openDiff={openDiff}
-              orchestration={orchestration}
-              wakeControl={wakeControl}
-              coordinatorChildren={coordinatorChildren}
-              inspectChild={inspectChild}
               feedbackNotice={feedbackNotice}
-              canSteerSelected={canSteerSelected}
-              subsessionActivity={subsessionActivity}
-              selectedHostId={selectedHostId}
-              stop={stop}
-              sessionRecipe={sessionRecipe}
               routeOf={routeOf}
               reviewDecisionProps={reviewDecisionProps}
-              openInboxDiff={openInboxDiff}
-              replyToQuestion={replyToQuestion}
-              parentStages={parentStages}
-              approvalPending={approvalPending}
-              respondApproval={respondApproval}
-              openRuleChanges={openRuleChanges}
-              openRulePullRequest={openRulePullRequest}
-              operationEnabled={operationEnabled}
-              delegationPending={delegationPending}
-              restartingWorkers={restartingWorkers}
-              workerRestartErrors={workerRestartErrors}
-              continueWorkers={continueWorkers}
-              decideDelegation={decideDelegation}
-              decideWorkerPlan={decideWorkerPlan}
-              drafts={drafts}
-              selectedSkills={selectedSkills}
-              changeSkill={changeSkill}
               sending={sending}
               finishedWorktree={finishedWorktree}
               terminalNames={terminalNames}
               terminalPending={terminalPending}
               returnFromTerminal={returnFromTerminal}
-              folderBusy={folderBusy}
               connection={connection}
-              selectedProviderState={selectedProviderState}
-              blockingSession={blockingSession}
               isAutomationSession={isAutomationSession}
               automationBusy={automationBusy}
               goToSession={goToSession}
-              activeRun={activeRun}
               errors={errors}
               openCostsView={openCostsView}
-              changeDraft={changeDraft}
-              send={send}
               runConversationCommand={runConversationCommand}
-              referenceDraft={referenceDraft}
-              changeQueued={changeQueued}
-              editQueued={editQueued}
-              resend={resend}
-              sessionStatuses={sessionStatuses}
-              selectedProfileStatus={selectedProfileStatus}
-              modelSelections={modelSelections}
-              setModelSelections={setModelSelections}
-              autonomy={autonomy}
-              pendingModeOf={pendingModeOf}
               computerAutonomy={computerAutonomy}
-              setModeSelections={setModeSelections}
-              setFullAccessTarget={setFullAccessTarget}
               supportsModes={supportsModes}
-              attachmentDraft={attachmentDraft}
               supportsSessionWorkflow={supportsSessionWorkflow}
-              assignWorkflow={assignWorkflow}
-              openWorkflowEditor={openWorkflowEditor}
-              loadEarlier={loadEarlier}
               sessionConversationActions={sessionConversationActions}
-              supportsMcpTrust={supportsMcpTrust}
-              isolatedMcp={isolatedMcp}
-              mcpConfiguration={mcpConfiguration}
               setRepositoryReviewKey={setRepositoryReviewKey}
-              externalEntries={externalEntries}
-              setExternalReceipt={setExternalReceipt}
-              mcpConnections={mcpConnections}
               supportsMcp={supportsMcp}
               setAccountSettingsHostId={setAccountSettingsHostId}
               setSettingsPage={setSettingsPage}
@@ -1658,22 +1100,17 @@ export function Workspace({
             <EmptyConversationPane store={store} />
           )}
           <ConversationDetails
+            {...conversation}
             selectedKey={selectedKey}
             repositoryReviewKey={repositoryReviewKey}
             creating={creating}
-            reviewRepository={reviewRepository}
-            mcpConfiguration={mcpConfiguration}
             setRepositoryReviewKey={setRepositoryReviewKey}
-            externalReceipt={externalReceipt}
             selectedHostId={selectedHostId}
-            externalEntries={externalEntries}
-            setExternalReceipt={setExternalReceipt}
           />
         </main>
       </div>
       <AutomationDetailPane
-        automationView={automationView}
-        automationJob={automationJob}
+        {...automationActions}
         editor={editor}
         automation={automation}
         openAutomations={openAutomations}
@@ -1681,99 +1118,56 @@ export function Workspace({
         automations={automations}
         automationPending={automationPending}
         automationErrors={automationErrors}
-        runBlockedReason={runBlockedReason}
         hostOffline={hostOffline}
-        runAutomationNow={runAutomationNow}
         openInbox={openInbox}
-        setAutomationActive={setAutomationActive}
         setAccountSettingsHostId={setAccountSettingsHostId}
         setSettingsPage={setSettingsPage}
-        openAutomationEditor={openAutomationEditor}
-        deleteAutomation={deleteAutomation}
-        stopAutomationRun={stopAutomationRun}
-        resolveAutomation={resolveAutomation}
         select={select}
       />
       <SessionSidePanels
-        cardOpen={cardOpen}
-        selectedComputer={selectedComputer}
+        {...navigation}
+        {...panelState}
+        {...sessionPanelActions}
+        {...selection}
+        {...coordinator}
+        {...sessionPanelsView}
+        {...pullRequestNavigation}
+        {...workflowActions}
+        {...messageLinks}
         connection={connection}
-        cardSession={cardSession}
-        cardRun={cardRun}
         branch={branch}
         pullRequestApi={pullRequestApi}
         pullRequestBlockedReason={pullRequestBlockedReason}
-        reviewPullRequest={reviewPullRequest}
         setSettingsPage={setSettingsPage}
-        openFiles={openFiles}
         supportsAutonomy={supportsAutonomy}
-        contextTrigger={contextTrigger}
-        setPanel={setPanel}
         store={store}
         supportsSessionChanges={supportsSessionChanges}
-        openChanges={openChanges}
-        runAssignedWorkflow={runAssignedWorkflow}
-        closeCard={closeCard}
         selectedRunSteps={selectedRunSteps}
-        selectedHostId={selectedHostId}
         workflowPending={workflowPending}
         workflowErrors={workflowErrors}
-        controlWorkflow={controlWorkflow}
         openInbox={openInbox}
         select={select}
         subsessions={subsessions}
         stop={stop}
-        selectedApps={selectedApps}
-        portOwner={portOwner}
         usage={usage}
-        orchestration={orchestration}
-        coordinatorChildren={coordinatorChildren}
-        wakeControl={wakeControl}
-        panel={panel}
         selected={selected}
-        childWork={childWork}
-        inspectedChild={inspectedChild}
-        closeDiff={closeDiff}
         selectNow={selectNow}
-        setMessageTarget={setMessageTarget}
-        openDiff={openDiff}
-        browsing={browsing}
-        creating={creating}
         autonomy={autonomy}
-        selectedKey={selectedKey}
-        openPullRequestSurface={openPullRequestSurface}
         sessionRecipe={sessionRecipe}
-        diffReview={diffReview}
-        diffTarget={diffTarget}
-        setDiffTarget={setDiffTarget}
         agentCommentsFor={agentCommentsFor}
-        fileLink={fileLink}
-        rememberDiffTrigger={rememberDiffTrigger}
       />
       <PullRequestSidePanel
-        panel={panel}
-        pullRequestTarget={pullRequestTarget}
-        creating={creating}
-        pullRequestsView={pullRequestsView}
-        browsing={browsing}
+        {...pullRequests}
+        {...navigation}
+        {...pullRequestState}
         selected={selected}
-        pullRequestApi={pullRequestApi}
         closeDiff={closeDiff}
-        pullRequestLayout={pullRequestLayout}
         openPullRequestSurface={openPullRequestSurface}
-        pullRequestBlockedReason={pullRequestBlockedReason}
-        agentReviewBlockedReason={agentReviewBlockedReason}
-        reviewDirectory={reviewDirectory}
         select={select}
         setSettingsPage={setSettingsPage}
-        checkoutSession={checkoutSession}
-        threadTarget={threadTarget}
-        sendToSession={sendToSession}
         agentCommentsFor={agentCommentsFor}
-        linkedSessions={linkedSessions}
         selectedKey={selectedKey}
         selectNow={selectNow}
-        setPanel={setPanel}
         store={store}
       />
       <SessionToolPanels
@@ -1789,17 +1183,12 @@ export function Workspace({
         agentCommentsFor={agentCommentsFor}
       />
       <WorkflowDialogs
-        shareTarget={shareTarget}
-        setShareTarget={setShareTarget}
-        importOffers={importOffers}
-        importFolders={importFolders}
-        setImportOffers={setImportOffers}
+        {...workflowImports}
+        {...workflowActions}
         setDefinitionsRefresh={setDefinitionsRefresh}
-        openWorkflowEditor={openWorkflowEditor}
         newWorkflow={newWorkflow}
         store={store}
         setSettingsPage={setSettingsPage}
-        createWorkflow={createWorkflow}
         setNewWorkflow={setNewWorkflow}
       />
       <AutomationEditorDialog
@@ -1814,46 +1203,31 @@ export function Workspace({
         openAutomations={openAutomations}
       />
       <FullAccessDialogs
-        workflowFullAccess={workflowFullAccess}
-        setWorkflowFullAccess={setWorkflowFullAccess}
-        confirmedWorkflow={confirmedWorkflow}
+        {...workflowAutonomyState}
+        {...conversationAutonomy}
         store={store}
-        fullAccessTarget={fullAccessTarget}
-        setFullAccessTarget={setFullAccessTarget}
         setModeSelections={setModeSelections}
-        rememberWorkflowConfirmation={rememberWorkflowConfirmation}
       />
-      {
-        <SettingsModal
-          settingsPage={settingsPage}
-          setAuthoritySettings={setAuthoritySettings}
-          setEditProfileRouting={setEditProfileRouting}
-          setSetupReviewDirectory={setSetupReviewDirectory}
-          setSettingsPage={setSettingsPage}
-          navigationToggle={navigationToggle}
-          connection={connection}
-          selectedComputer={selectedComputer}
-          selectedHostId={selectedHostId}
-          store={store}
-          settingsComputerSelect={settingsComputerSelect}
-          settingsHostId={settingsHostId}
-          settingsComputer={settingsComputer}
-          profilesFor={profilesFor}
-          defaultFolders={defaultFolders}
-          computerAutonomy={computerAutonomy}
-          automations={automations}
-          sidebarProps={sidebarProps}
-          supportsAutonomy={supportsAutonomy}
-          autonomy={autonomy}
-          guardEditor={guardEditor}
-          onOpenOnboarding={onOpenOnboarding}
-          authoritySettings={authoritySettings}
-          editProfileRouting={editProfileRouting}
-          setupReviewDirectory={setupReviewDirectory}
-          select={select}
-          profileCatalog={profileCatalog}
-        />
-      }
+      <SettingsModal
+        {...settings}
+        {...profiles}
+        {...settingsScope}
+        navigationToggle={navigationToggle}
+        connection={connection}
+        selectedComputer={selectedComputer}
+        selectedHostId={selectedHostId}
+        store={store}
+        settingsComputerSelect={settingsComputerSelect}
+        defaultFolders={defaultFolders}
+        computerAutonomy={computerAutonomy}
+        automations={automations}
+        sidebarProps={sidebarProps}
+        supportsAutonomy={supportsAutonomy}
+        autonomy={autonomy}
+        guardEditor={guardEditor}
+        onOpenOnboarding={onOpenOnboarding}
+        select={select}
+      />
       <LeaveWorkflowEditorDialog
         leaveEditor={leaveEditor}
         setLeaveEditor={setLeaveEditor}

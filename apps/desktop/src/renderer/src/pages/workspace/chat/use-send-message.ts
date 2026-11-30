@@ -35,6 +35,11 @@ import {
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 
 export function useSendState() {
+  const [feedbackNotice, setFeedbackNotice] = useState<{
+    key: string;
+    text: string;
+    warning: boolean;
+  } | null>(null);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const sendAttempts = useRef<
@@ -52,7 +57,15 @@ export function useSendState() {
     >
   >({});
   const stopping = useRef(new Set<string>());
-  return { sending, setSending, sendingRef, sendAttempts, stopping };
+  return {
+    feedbackNotice,
+    setFeedbackNotice,
+    sending,
+    setSending,
+    sendingRef,
+    sendAttempts,
+    stopping,
+  };
 }
 
 type UseSendMessageInput = {

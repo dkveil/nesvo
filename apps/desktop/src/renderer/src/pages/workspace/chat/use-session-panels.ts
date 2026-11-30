@@ -12,20 +12,13 @@ import type {
 import type { AutomationValues } from '@/features/edit-automation';
 import { entityKey } from '@/shared/lib/host-key';
 import type { FileTarget } from '@/widgets/conversation/message-link-target';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type UseSessionPanelStateInput = {
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
 };
 
 export function useSessionPanelState({ panel }: UseSessionPanelStateInput) {
@@ -83,20 +76,7 @@ type UseSessionPanelsInput = {
       path?: string;
     } | null>
   >;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   setFileLink: Dispatch<
     SetStateAction<
       (FileTarget & { sessionKey: string; request: string }) | null
@@ -106,17 +86,7 @@ type UseSessionPanelsInput = {
   store: WorkspaceStore;
   selected: Session | undefined;
   selectedHostId: string;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   selectedRun: WorkspaceStore['workflowRuns'][number] | undefined;
   setWorkflowErrors: Dispatch<SetStateAction<Record<string, string>>>;
 };
@@ -238,17 +208,7 @@ type UseVisibleSessionPanelInput = {
     navigation: number;
   } | null;
   automation: string;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   creating: boolean;
   selectedRun: WorkspaceStore['workflowRuns'][number] | undefined;
 };
@@ -280,5 +240,6 @@ export function useVisibleSessionPanel({
     (panel === 'diff' && !diffReview ? null : panel);
   const cardSession = !browsing && !creating && selected ? selected : null;
   const cardRun = cardSession ? selectedRun : undefined;
-  return { diffReview, visiblePanel, cardSession, cardRun };
+  const sessionPanels = !browsing && !creating && !!selected;
+  return { diffReview, visiblePanel, cardSession, cardRun, sessionPanels };
 }

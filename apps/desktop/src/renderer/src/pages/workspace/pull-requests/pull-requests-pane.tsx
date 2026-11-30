@@ -6,24 +6,17 @@ import type { PullRequestTarget } from '@/entities/pull-request';
 import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import type { Dispatch, SetStateAction } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type PullRequestsPaneProps = {
   pullRequestHandoff: Session | null;
   store: WorkspaceStore;
   selected: Session | undefined;
   pullRequestApi: (hostId: string) => ReturnType<typeof desktopApi> | null;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   pullRequestTarget: PullRequestTarget | null;
   openPullRequest: (
     target: PullRequestTarget,

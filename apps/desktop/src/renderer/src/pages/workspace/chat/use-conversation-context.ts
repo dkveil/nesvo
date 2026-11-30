@@ -24,6 +24,7 @@ import { useMcpConnections } from '@/features/session-mcp/use-mcp-connections';
 import { useMcpConfiguration } from '@/features/session-mcp/use-mcp-configuration';
 import type {
   WorkspaceStore,
+  WorkspacePanel,
   ChildWorkTarget,
 } from '@/pages/workspace/model/types';
 
@@ -81,20 +82,7 @@ type UseCoordinatorContextInput = {
     } | null>
   >;
   setChildWork: Dispatch<SetStateAction<ChildWorkTarget | null>>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   rememberDiffTrigger: (trigger: HTMLElement | null) => void;
 };
 

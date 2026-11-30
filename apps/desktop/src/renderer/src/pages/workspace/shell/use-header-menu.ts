@@ -13,7 +13,10 @@ import type { SettingsPage } from '@/widgets/settings';
 import { desktopApi } from '../use-sessions';
 import { readSidebarOpen } from '../sidebar-preference';
 import { useWorkspaceShortcuts } from '../use-workspace-shortcuts';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 import type { ProviderState } from '@/entities/session';
 
 type UseHeaderSizingInput = {
@@ -79,17 +82,7 @@ type UseHeaderShortcutsInput = {
   nextNeedsMe: () => void;
   lastSession: () => void;
   jumpToSection: (index: number) => void;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   visiblePanel:
     | true
     | 'context'

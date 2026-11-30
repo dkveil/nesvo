@@ -24,7 +24,10 @@ import type { useHousekeeping } from '../use-housekeeping';
 import type { SettingsPage } from '@/widgets/settings';
 import { workspaceCommands } from '../workspace-commands';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 import type { ConversationAction } from '@/features/conversation-context/conversation-actions';
 import type { ResumeCandidate } from '@/features/resume-session/resume-candidates';
 
@@ -43,20 +46,7 @@ type CreateSessionCommandsInput = {
       path?: string;
     } | null>
   >;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   housekeeping: ReturnType<typeof useHousekeeping>;
   deleteAction: (session: Session) => RowAction | null;
   setRenameTarget: Dispatch<SetStateAction<Session | null>>;

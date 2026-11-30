@@ -9,37 +9,17 @@ import {
 } from 'lucide-react';
 import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
-import type { WorkflowRunSnapshot } from '@/pages/workspace/model/types';
+import type {
+  WorkspacePanel,
+  WorkflowRunSnapshot,
+} from '@/pages/workspace/model/types';
 
 type CreateHeaderMenuInput = {
   isFeatureVisible: FeatureVisibility;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   closeDiff: () => void;
   diffTrigger: RefObject<HTMLElement | null>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   compactSessionHeader: boolean;
   cardRun: WorkflowRunSnapshot | undefined;
   headerActionsTrigger: RefObject<HTMLButtonElement | null>;

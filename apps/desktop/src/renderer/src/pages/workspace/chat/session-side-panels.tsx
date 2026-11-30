@@ -57,6 +57,7 @@ import { PanelPlaceholder } from '../panel-placeholder';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import type {
   WorkspaceStore,
+  WorkspacePanel,
   WorkflowRunSnapshot,
   ChildWorkTarget,
 } from '@/pages/workspace/model/types';
@@ -75,20 +76,7 @@ type SessionSidePanelsProps = {
   openFiles: () => void;
   supportsAutonomy: (hostId: string) => boolean;
   contextTrigger: RefObject<HTMLButtonElement | null>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   store: WorkspaceStore;
   supportsSessionChanges: (hostId: string) => boolean;
   openChanges: () => void;
@@ -112,17 +100,7 @@ type SessionSidePanelsProps = {
   orchestration: boolean;
   coordinatorChildren: Session[];
   wakeControl: ReturnType<typeof useCoordinatorWake>;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   selected: Session | undefined;
   childWork: ChildWorkTarget | null;
   inspectedChild: Session | null | undefined;
@@ -552,17 +530,7 @@ export function SessionSidePanels({
 }
 
 type SessionToolPanelsProps = {
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   browsing: boolean;
   creating: boolean;
   selected: Session | undefined;

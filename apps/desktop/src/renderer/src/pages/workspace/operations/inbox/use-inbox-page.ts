@@ -11,7 +11,10 @@ import { useInboxItems, type HostedInboxItem } from '@/features/inbox-rules';
 import { useStageDecisions } from '@/widgets/session-stages';
 import { desktopApi } from '../../use-sessions';
 import type { PullRequestTarget } from '@/entities/pull-request';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
+import type {
+  WorkspaceStore,
+  WorkspacePanel,
+} from '@/pages/workspace/model/types';
 
 type UseInboxStateInput = {
   store: WorkspaceStore;
@@ -42,20 +45,7 @@ export function useInboxState({ store }: UseInboxStateInput) {
 type CreateInboxActionsInput = {
   guardEditor: (proceed: () => void) => void;
   selectNow: (id: string, targetId?: string) => void;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   openPullRequestSurface: (target: PullRequestTarget) => void;
   openDiff: (reviewId: string, path?: string) => void;
   store: WorkspaceStore;

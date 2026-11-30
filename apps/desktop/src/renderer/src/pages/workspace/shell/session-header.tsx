@@ -69,6 +69,7 @@ import type {
 } from 'react';
 import type {
   WorkspaceStore,
+  WorkspacePanel,
   WorkflowRunSnapshot,
   WorkspaceUsageProps,
 } from '@/pages/workspace/model/types';
@@ -158,17 +159,7 @@ type SessionHeaderProps = {
   cardOpen: boolean;
   toggleCard: (trigger: HTMLElement) => void;
   compactSessionHeader: boolean;
-  panel:
-    | 'diff'
-    | 'files'
-    | 'skills'
-    | 'pull-request'
-    | 'changes'
-    | 'terminal'
-    | 'details'
-    | 'context'
-    | 'child-work'
-    | null;
+  panel: WorkspacePanel;
   openSkills: () => void;
   openFiles: () => void;
   supportsSessionChanges: (hostId: string) => boolean;

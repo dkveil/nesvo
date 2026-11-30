@@ -12,6 +12,7 @@ import { entityKey, hostKey } from '@/shared/lib/host-key';
 import { desktopApi } from '../use-sessions';
 import type {
   WorkspaceStore,
+  WorkspacePanel,
   WorkspaceAutomations,
 } from '@/pages/workspace/model/types';
 import { WorkflowAssistantDock } from './workflow-assistant';
@@ -23,20 +24,7 @@ type CreateWorkflowAssistantDockInput = {
   openAutomations: (target?: string) => void;
   guardEditor: (proceed: () => void) => void;
   navigationVersion: RefObject<number>;
-  setPanel: Dispatch<
-    SetStateAction<
-      | 'diff'
-      | 'files'
-      | 'skills'
-      | 'pull-request'
-      | 'changes'
-      | 'terminal'
-      | 'details'
-      | 'context'
-      | 'child-work'
-      | null
-    >
-  >;
+  setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   setDiffTarget: Dispatch<
     SetStateAction<{
       reviewId: string;
