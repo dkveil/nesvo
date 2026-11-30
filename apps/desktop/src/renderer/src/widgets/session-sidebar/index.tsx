@@ -67,7 +67,11 @@ import type { ProviderProfile } from '@nesvo/contracts';
 import { Hint } from '@/shared/ui/tooltip';
 import { toDropIndicator } from './drop-indicator';
 import { GroupedSessions } from './grouped-sessions';
-import { RowActionsMenu, type RowAction } from './row-actions-menu';
+import {
+  RowActionsMenu,
+  RowContextMenu,
+  type RowAction,
+} from './row-actions-menu';
 import { SessionIndicatorDot } from './session-indicator-dot';
 import { sessionIndicator, type SessionIndicator } from './session-indicator';
 import type { RowDecoration, SidebarHousekeeping } from './housekeeping';
@@ -503,43 +507,48 @@ export function SessionSidebar({
         key={entityKey(session)}
         className={cn('relative', decoration?.dimmed && 'opacity-90')}
       >
-        <ListRow
-          tone="sidebar"
-          size="sm"
-          density={child ? 'tree' : 'two-line'}
-          level={Math.min(child ? depth + 1 : depth, 2)}
-          leading={leading}
-          title={title}
-          meta={child || indicator.needsYou ? undefined : status}
-          trailing={child ? status : undefined}
-          description={child ? undefined : details}
-          selected={selected}
-          actions={
-            decoration?.menu ??
-            (actions.length > 0 && (
-              <RowActionsMenu
-                label={`Actions for ${session.title}`}
-                actions={actions}
-              />
-            ))
-          }
-          actionsPlacement="overlay"
-          dropIndicator={toDropIndicator(decoration?.indicator)}
-          className={cn(renamingField && 'focus-ring-within')}
-          onClick={
-            renamingField ? undefined : () => onSelect(entityKey(session))
-          }
-          mainProps={{
-            ...{
-              'data-host-id': session.hostId,
-              'data-session-id': session.id,
-            },
-            'aria-current': selected ? 'page' : undefined,
-            'aria-describedby': lifecycleId,
-            'aria-label': `${session.title} · ${directory} · ${indicator.label}${indicator.needsYou ? ' · Needs you' : ''}${unread ? ' · Unread' : ''}${profile ? ` · Account: ${profile}` : ''}${session.mode === 'full-access' ? ' · Full access' : ''}`,
-          }}
-          {...decoration?.item}
-        />
+        <RowContextMenu actions={decoration?.contextActions}>
+          <ListRow
+            tone="sidebar"
+            size="sm"
+            density={child ? 'tree' : 'two-line'}
+            level={Math.min(child ? depth + 1 : depth, 2)}
+            leading={leading}
+            title={title}
+            meta={child || indicator.needsYou ? undefined : status}
+            trailing={child ? status : undefined}
+            description={child ? undefined : details}
+            selected={selected}
+            actions={
+              decoration?.menu ??
+              (actions.length > 0 && (
+                <RowActionsMenu
+                  label={`Actions for ${session.title}`}
+                  actions={actions}
+                />
+              ))
+            }
+            actionsPlacement="overlay"
+            dropIndicator={toDropIndicator(decoration?.indicator)}
+            className={cn(renamingField && 'focus-ring-within')}
+            onClick={
+              renamingField ? undefined : () => onSelect(entityKey(session))
+            }
+            mainProps={{
+              ...{
+                'data-host-id': session.hostId,
+                'data-session-id': session.id,
+              },
+              'aria-current': selected ? 'page' : undefined,
+              'aria-keyshortcuts': decoration?.contextActions
+                ? 'Shift+F10'
+                : undefined,
+              'aria-describedby': lifecycleId,
+              'aria-label': `${session.title} · ${directory} · ${indicator.label}${indicator.needsYou ? ' · Needs you' : ''}${unread ? ' · Unread' : ''}${profile ? ` · Account: ${profile}` : ''}${session.mode === 'full-access' ? ' · Full access' : ''}`,
+            }}
+            {...decoration?.item}
+          />
+        </RowContextMenu>
         <span id={lifecycleId} className="sr-only">
           {lifecycle.join('. ')}
         </span>

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ExternalLink, Inbox, MessageSquare, Monitor } from 'lucide-react';
 import {
   ChecksIcon,
@@ -6,15 +6,15 @@ import {
   visualState,
   visualStateLabels,
 } from '@/entities/pull-request';
-import { Button } from '@/shared/ui/button';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@/shared/ui/context-menu';
 import { Chip } from '@/shared/ui/chip';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/shared/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
 import { StatusDot } from '@/shared/ui/status-dot';
 import {
@@ -101,8 +101,6 @@ function GithubLink({
 }) {
   const scope = useContext(MessageLinkContext);
   const [requested, setRequested] = useState(false);
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
   const reference =
     target.kind === 'pr'
       ? { repository: target.repository, number: target.number }
@@ -123,33 +121,16 @@ function GithubLink({
   const internal = !!reference && !!scope;
   const chip = (
     <Chip
-      ref={trigger}
       size="sm"
       icon={<GithubGlyph />}
       title={internal ? undefined : title}
-      aria-haspopup={internal ? 'dialog' : undefined}
-      aria-expanded={internal ? actionsOpen : undefined}
+      aria-haspopup={internal ? 'menu' : undefined}
       aria-keyshortcuts={internal ? 'Shift+F10' : undefined}
       onFocus={() => setRequested(true)}
       onMouseEnter={() => setRequested(true)}
       onClick={() =>
         internal ? scope.openPullRequest(reference) : openExternal(target.url)
       }
-      onContextMenu={event => {
-        if (!internal) return;
-        event.preventDefault();
-        setActionsOpen(true);
-      }}
-      onKeyDown={event => {
-        if (
-          !internal ||
-          (event.key !== 'ContextMenu' &&
-            !(event.key === 'F10' && event.shiftKey))
-        )
-          return;
-        event.preventDefault();
-        setActionsOpen(true);
-      }}
     >
       <span>
         {label ?? (target.kind === 'pr' ? 'PR #' : 'Issue #') + target.number}
@@ -162,34 +143,17 @@ function GithubLink({
   );
   if (!internal) return chip;
   return (
-    <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
-      <Hint label={title + ' · Right-click or Shift+F10 for GitHub'}>
-        <PopoverAnchor asChild>{chip}</PopoverAnchor>
+    <ContextMenu modal={false}>
+      <Hint label={title + ' ? Right-click or Shift+F10 for GitHub'}>
+        <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
       </Hint>
-      <PopoverContent
-        align="start"
-        surface="solid"
-        size="auto"
-        padding="sm"
-        aria-label="Pull request actions"
-        onEscapeKeyDown={() =>
-          requestAnimationFrame(() => trigger.current?.focus())
-        }
-      >
-        <Button
-          size="xs"
-          variant="ghost"
-          onClick={() => {
-            setActionsOpen(false);
-            trigger.current?.focus();
-            openExternal(target.url);
-          }}
-        >
+      <ContextMenuContent aria-label="Pull request actions">
+        <ContextMenuItem onSelect={() => openExternal(target.url)}>
           <ExternalLink />
           Open on GitHub
-        </Button>
-      </PopoverContent>
-    </Popover>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

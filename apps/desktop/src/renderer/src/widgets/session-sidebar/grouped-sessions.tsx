@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Archive,
   ArchiveRestore,
@@ -31,7 +31,11 @@ import type {
 } from './housekeeping';
 import { InlineNameInput } from './inline-name-input';
 import { MoveToGroupDialog } from './move-to-group-dialog';
-import { RowActionsMenu, type RowAction } from './row-actions-menu';
+import {
+  RowActionsMenu,
+  RowContextMenu,
+  type RowAction,
+} from './row-actions-menu';
 import {
   buildHostTree,
   canNestUnder,
@@ -85,7 +89,6 @@ export function GroupedSessions({
   threadActions,
   deleteAction,
 }: Props) {
-  const [menu, setMenu] = useState<string | null>(null);
   const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null);
   const [defaultsGroup, setDefaultsGroup] = useState<SessionGroup | null>(null);
   const [deleting, setDeleting] = useState<SessionGroup | null>(null);
@@ -155,15 +158,6 @@ export function GroupedSessions({
     item.kind === 'session' && item.hostId === hostId
       ? sessionOf(item.id)
       : undefined;
-  const openMenu = (key: string) => (open: boolean) =>
-    setMenu(open ? key : null);
-  const contextMenu = (key: string) => ({
-    onContextMenu: (event: MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      setMenu(key);
-    },
-  });
   const sessionActions = (session: Session): RowAction[] => {
     const thread = threadActions?.(session) ?? [];
     const removal = deleteAction?.(session);
@@ -244,7 +238,9 @@ export function GroupedSessions({
   ): RowDecoration => {
     const key = `s:${session.id}`;
     const zoneKey = `zone:${key}`;
+    const actions = sessionActions(session);
     return {
+      contextActions: actions,
       depth,
       dimmed: !!session.archivedAt,
       title:
@@ -263,14 +259,11 @@ export function GroupedSessions({
       menu: (
         <RowActionsMenu
           label={`Actions for ${session.title}`}
-          actions={sessionActions(session)}
-          open={menu === key}
-          onOpenChange={openMenu(key)}
+          actions={actions}
         />
       ),
       indicator: drag.indicator(zoneKey),
       item: {
-        ...contextMenu(key),
         ...(reorderable && renaming !== key
           ? drag.source({ kind: 'session', hostId, id: session.id })
           : {}),
@@ -368,99 +361,100 @@ export function GroupedSessions({
     const stored = collapseKey(hostId, group.id);
     const expanded = searching || !isCollapsed(stored);
     const editing = renaming === key;
+    const actions = groupActions(node);
     return (
       <li
         key={key}
         className="flex flex-col gap-0.5"
         data-sidebar-section={depth === 1 ? 'group' : undefined}
       >
-        <ListRow
-          tone="sidebar"
-          size="sm"
-          heading
-          level={depth - 1}
-          data-group-id={group.id}
-          disclosure={expanded ? 'open' : 'closed'}
-          title={
-            editing ? (
-              <InlineNameInput
-                value={group.name}
-                label="Group name"
-                maxLength={80}
-                onSubmit={name => {
-                  onRenamingChange(null);
-                  void housekeeping.renameGroup(hostId, group.id, name);
-                }}
-                onCancel={() => onRenamingChange(null)}
-              />
-            ) : (
-              group.name
-            )
-          }
-          count={
-            (byTopic || !expanded) && node.count > 0 ? node.count : undefined
-          }
-          actionsPlacement="overlay"
-          actions={
-            <>
-              <IconButton
-                label={`New session in ${group.name}`}
-                size={20}
-                tone="sidebar"
-                tooltipSide="bottom"
-                onClick={() => housekeeping.createInGroup(hostId, group)}
-              >
-                <Plus />
-              </IconButton>
-              <RowActionsMenu
-                label={`Actions for ${group.name}`}
-                actions={groupActions(node)}
-                open={menu === key}
-                onOpenChange={openMenu(key)}
-              />
-            </>
-          }
-          dropIndicator={toDropIndicator(drag.indicator(zoneKey))}
-          className={cn(editing && 'focus-ring-within')}
-          mainProps={{
-            'aria-expanded': expanded,
-            'aria-label': `${expanded ? 'Collapse' : 'Expand'} ${group.name}`,
-          }}
-          onClick={
-            editing ? undefined : () => onToggleCollapsed(stored, expanded)
-          }
-          {...contextMenu(key)}
-          {...(editing
-            ? {}
-            : drag.source({ kind: 'group', hostId, id: group.id }))}
-          {...drag.zone({
-            key: zoneKey,
-            accepts: item => {
-              if (draggedSession(item)) return ['into'];
-              const dragged = draggedGroup(item);
-              if (!dragged || dragged.id === group.id) return [];
-              const parent = groupById(group.parentId) ?? null;
-              return [
-                ...(canReparent(dragged, parent, groups)
-                  ? (['before', 'after'] as const)
-                  : []),
-                ...(canReparent(dragged, group, groups)
-                  ? (['into'] as const)
-                  : []),
-              ];
-            },
-            onDrop: (item, where) => {
-              const session = draggedSession(item);
-              if (session) {
-                onToggleCollapsed(stored, false);
-                void housekeeping.moveSession(session, group.id, 0);
-                return;
-              }
-              const dragged = draggedGroup(item);
-              if (dragged) placeGroup(dragged, group, where);
-            },
-          })}
-        />
+        <RowContextMenu actions={actions}>
+          <ListRow
+            tone="sidebar"
+            size="sm"
+            heading
+            level={depth - 1}
+            data-group-id={group.id}
+            disclosure={expanded ? 'open' : 'closed'}
+            title={
+              editing ? (
+                <InlineNameInput
+                  value={group.name}
+                  label="Group name"
+                  maxLength={80}
+                  onSubmit={name => {
+                    onRenamingChange(null);
+                    void housekeeping.renameGroup(hostId, group.id, name);
+                  }}
+                  onCancel={() => onRenamingChange(null)}
+                />
+              ) : (
+                group.name
+              )
+            }
+            count={
+              (byTopic || !expanded) && node.count > 0 ? node.count : undefined
+            }
+            actionsPlacement="overlay"
+            actions={
+              <>
+                <IconButton
+                  label={`New session in ${group.name}`}
+                  size={20}
+                  tone="sidebar"
+                  tooltipSide="bottom"
+                  onClick={() => housekeeping.createInGroup(hostId, group)}
+                >
+                  <Plus />
+                </IconButton>
+                <RowActionsMenu
+                  label={`Actions for ${group.name}`}
+                  actions={actions}
+                />
+              </>
+            }
+            dropIndicator={toDropIndicator(drag.indicator(zoneKey))}
+            className={cn(editing && 'focus-ring-within')}
+            mainProps={{
+              'aria-expanded': expanded,
+              'aria-keyshortcuts': 'Shift+F10',
+              'aria-label': `${expanded ? 'Collapse' : 'Expand'} ${group.name}`,
+            }}
+            onClick={
+              editing ? undefined : () => onToggleCollapsed(stored, expanded)
+            }
+            {...(editing
+              ? {}
+              : drag.source({ kind: 'group', hostId, id: group.id }))}
+            {...drag.zone({
+              key: zoneKey,
+              accepts: item => {
+                if (draggedSession(item)) return ['into'];
+                const dragged = draggedGroup(item);
+                if (!dragged || dragged.id === group.id) return [];
+                const parent = groupById(group.parentId) ?? null;
+                return [
+                  ...(canReparent(dragged, parent, groups)
+                    ? (['before', 'after'] as const)
+                    : []),
+                  ...(canReparent(dragged, group, groups)
+                    ? (['into'] as const)
+                    : []),
+                ];
+              },
+              onDrop: (item, where) => {
+                const session = draggedSession(item);
+                if (session) {
+                  onToggleCollapsed(stored, false);
+                  void housekeeping.moveSession(session, group.id, 0);
+                  return;
+                }
+                const dragged = draggedGroup(item);
+                if (dragged) placeGroup(dragged, group, where);
+              },
+            })}
+          />
+        </RowContextMenu>
         {expanded && (
           <ul aria-label={group.name} className="flex flex-col gap-0.5">
             {node.children.map(groupRow)}

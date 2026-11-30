@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import type { SessionGroup, SessionGroupDefaults } from '@nesvo/contracts';
+import type { RowAction } from './row-actions-menu';
 import type { Session } from '@/entities/session';
 
 export type SidebarHousekeeping = {
@@ -52,6 +53,7 @@ export type DropPlacement = 'before' | 'after' | 'into';
 export type RowDecoration = {
   depth: number;
   menu?: ReactNode;
+  contextActions?: RowAction[];
   title?: ReactNode;
   dimmed?: boolean;
   item?: HTMLAttributes<HTMLElement>;
