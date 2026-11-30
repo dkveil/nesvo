@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { DiffStat, FileGlyph } from '@/entities/file-change';
 import { StatusIcon } from '@/entities/status';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Disclosure, NativeDisclosure } from '@/shared/ui/disclosure';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
@@ -135,7 +135,7 @@ function NavSpecimens() {
             size="md"
             icon={<Inbox />}
             selected
-            trailing={<CountBadge count={3} />}
+            trailing={<Badge count={3} />}
           >
             Inbox
           </NavItem>

@@ -12,7 +12,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Hint } from '@/shared/ui/tooltip';
 
@@ -116,7 +116,7 @@ export function NavigationRail({
         <RailButton label="Inbox" active={inbox} onClick={onInbox}>
           <Inbox />
           {pendingActions > 0 && (
-            <CountBadge
+            <Badge
               count={pendingActions}
               aria-label={`${pendingActions} pending items`}
               className="absolute -top-0.5 -right-0.5"

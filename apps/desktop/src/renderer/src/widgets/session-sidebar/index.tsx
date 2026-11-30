@@ -45,7 +45,7 @@ import {
 } from '@/entities/session';
 import type { WorkflowRun } from '@/entities/workflow';
 import type { ScheduledJob } from '@/entities/scheduled-job';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -736,9 +736,9 @@ export function SessionSidebar({
               icon={<Play />}
               onClick={onResumeSessions}
               trailing={
-                <CountBadge
+                <Badge
                   count={resumableCount}
-                  tone="muted"
+                  emphasis="muted"
                   aria-label={`${resumableCount} sessions to resume`}
                 />
               }
@@ -766,9 +766,9 @@ export function SessionSidebar({
               onClick={onInbox}
               trailing={
                 pendingActions > 0 && (
-                  <CountBadge
+                  <Badge
                     count={pendingActions}
-                    tone="muted"
+                    emphasis="muted"
                     aria-label={`${pendingActions} pending items`}
                   />
                 )

@@ -1,7 +1,7 @@
 import { GitBranch as GitBranchIcon, GitFork } from 'lucide-react';
 import type { GitBranch, SessionWorktree } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
-import { Chip } from '@/shared/ui/chip';
+import { Badge } from '@/shared/ui/badge';
 import { Hint } from '@/shared/ui/tooltip';
 
 export function BranchChip({
@@ -14,16 +14,11 @@ export function BranchChip({
   if (worktree)
     return (
       <Hint label={`Session worktree · ${worktree.branch}`}>
-        <Chip
-          interactive={false}
-          size="sm"
-          data-branch-kind="worktree"
-          icon={<GitFork aria-hidden="true" />}
-          className="max-w-48"
-        >
+        <Badge data-branch-kind="worktree" className="max-w-48">
+          <GitFork aria-hidden="true" />
           <span className="sr-only">Worktree branch </span>
           <span>{worktree.branch}</span>
-        </Chip>
+        </Badge>
       </Hint>
     );
   const shown = branch;
@@ -34,20 +29,15 @@ export function BranchChip({
     : `Git branch ${shown.name}`;
   return (
     <Hint label={label}>
-      <Chip
-        interactive={false}
-        size="sm"
-        data-branch-kind={shown.kind}
-        icon={<GitBranchIcon aria-hidden="true" />}
-        className="max-w-48"
-      >
+      <Badge data-branch-kind={shown.kind} className="max-w-48">
+        <GitBranchIcon aria-hidden="true" />
         <span className="sr-only">
           {detached ? 'Detached HEAD at ' : 'Git branch '}
         </span>
         <span className={cn(detached && 'font-mono')}>
           {detached ? shown.sha : shown.name}
         </span>
-      </Chip>
+      </Badge>
     </Hint>
   );
 }

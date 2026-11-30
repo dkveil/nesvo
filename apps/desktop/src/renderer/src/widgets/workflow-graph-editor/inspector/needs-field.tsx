@@ -1,8 +1,8 @@
+import { Badge } from '@/shared/ui/badge';
 import { useState } from 'react';
 import { workflowDefinitionLimits, stepNeedSchema } from '@nesvo/contracts';
 import { X } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
-import { Chip } from '@/shared/ui/chip';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
@@ -118,23 +118,19 @@ export function NeedsField({
       {variables.length > 0 && (
         <ul aria-label="Environment variables" className="flex flex-wrap gap-1">
           {variables.map(item => (
-            <li key={item}>
-              <Chip
-                size="sm"
-                interactive={false}
-                className="border bg-card pr-0.5 font-mono text-foreground"
+            <li key={item} className="flex items-center gap-0.5">
+              <Badge appearance="outline" className="font-mono">
+                {item}
+              </Badge>
+              <IconButton
+                size={20}
+                label={`Remove ${item}`}
+                onClick={() =>
+                  onChange(needs.filter(existing => existing !== item))
+                }
               >
-                <span>{item}</span>
-                <IconButton
-                  size={20}
-                  label={`Remove ${item}`}
-                  onClick={() =>
-                    onChange(needs.filter(existing => existing !== item))
-                  }
-                >
-                  <X />
-                </IconButton>
-              </Chip>
+                <X />
+              </IconButton>
             </li>
           ))}
         </ul>

@@ -1,5 +1,5 @@
 import { CalendarClock, Plus } from 'lucide-react';
-import { Badge, CountBadge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { InlineNotice } from '@/shared/ui/inline-notice';
@@ -42,7 +42,7 @@ export function FeedbackSection() {
       title="Status and feedback"
       description="Status colour comes from the success, info, warning and error foreground tokens. Destructive is reserved for actions that delete or discard."
     >
-      <Specimen title="Badge and CountBadge" source="shared/ui/badge.tsx">
+      <Specimen title="Badge" source="shared/ui/badge.tsx">
         <SpecimenRow label="soft · sm">
           {BADGE_TONES.map(tone => (
             <Badge key={tone} tone={tone}>
@@ -67,9 +67,9 @@ export function FeedbackSection() {
           </Badge>
         </SpecimenRow>
         <SpecimenRow label="count">
-          <CountBadge count={3} />
-          <CountBadge count={128} />
-          <CountBadge count={7} tone="muted" />
+          <Badge count={3} />
+          <Badge count={128} />
+          <Badge count={7} emphasis="muted" />
         </SpecimenRow>
       </Specimen>
       <div className="grid gap-3 lg:grid-cols-2">

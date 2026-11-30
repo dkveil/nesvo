@@ -38,7 +38,7 @@ import {
 import { MessageBody } from '@/widgets/conversation/message-body';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
 import { useNow } from '@/shared/lib/use-now';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -518,7 +518,7 @@ export default function WorkflowAssistantDock({
           />
         )}
         {unseen > 0 && (
-          <CountBadge
+          <Badge
             aria-hidden="true"
             count={unseen}
             className="absolute -top-1 -right-1 bg-primary text-primary-foreground"

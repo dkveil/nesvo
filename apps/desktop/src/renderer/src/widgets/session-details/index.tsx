@@ -11,10 +11,10 @@ import {
   type Session,
 } from '@/entities/session';
 import { formatCost } from '@/shared/lib/format-cost';
+import { Badge } from '@/shared/ui/badge';
 import { useNow } from '@/shared/lib/use-now';
 import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
-import { Chip } from '@/shared/ui/chip';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 
 type Props = {
@@ -58,15 +58,13 @@ export function SessionDetails({ session, children, permissions }: Props) {
       <section aria-label="Session details" className="space-y-4">
         <h2 className="text-ui font-medium">Session</h2>
         {session.browser && (
-          <Chip
-            interactive={false}
-            size="sm"
-            icon={<Globe aria-hidden="true" />}
-            className="border"
+          <Badge
+            appearance="outline"
             title="This session can open pages in the browser"
           >
+            <Globe aria-hidden="true" />
             <span>Browser</span>
-          </Chip>
+          </Badge>
         )}
         <KeyValueList
           density="comfortable"

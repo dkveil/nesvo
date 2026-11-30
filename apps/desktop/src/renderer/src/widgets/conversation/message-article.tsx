@@ -3,10 +3,10 @@ import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
 import { BookOpen } from 'lucide-react';
 import { statusLabels, type Provider, type Session } from '@/entities/session';
 import { cn } from '@/shared/lib/cn';
+import { Badge } from '@/shared/ui/badge';
 import { MessageAttachments } from '@/features/attach-files/attachment-tray';
 import { InlineAttachment } from '@/features/attach-files/inline-attachment';
 import { CodeCommentCards } from '@/features/code-comments/code-comment-card';
-import { Chip } from '@/shared/ui/chip';
 import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Separator } from '@/shared/ui/separator';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -198,10 +198,7 @@ export const MessageArticle = memo(function MessageArticle({
               )}
               {message.author === 'operator' &&
                 (message.skill || message.skillId) && (
-                  <Chip
-                    interactive={false}
-                    size="sm"
-                    icon={<BookOpen aria-hidden="true" />}
+                  <Badge
                     aria-label={
                       message.skill
                         ? `Requested skill: ${message.skill.name}`
@@ -229,18 +226,19 @@ export const MessageArticle = memo(function MessageArticle({
                     }
                     className="max-w-[70%] bg-highlight"
                   >
+                    <BookOpen aria-hidden="true" />
                     <span>{message.skill?.name ?? 'Requested skill'}</span>
                     {message.skill?.delivery === 'instructions' && (
                       <span>Shared instructions</span>
                     )}
-                  </Chip>
+                  </Badge>
                 )}
               {message.author === 'agent' &&
                 message.state !== 'completed' &&
                 !activity && (
-                  <Chip interactive={false} size="sm">
+                  <Badge>
                     <span>{statusLabels[message.state]}</span>
-                  </Chip>
+                  </Badge>
                 )}
             </div>
             {message.costWarning && (

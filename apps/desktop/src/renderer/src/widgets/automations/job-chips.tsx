@@ -11,21 +11,17 @@ import {
   modelLabel,
   ProviderGlyph,
 } from '@/entities/session';
-import { Chip } from '@/shared/ui/chip';
 import { ProjectChip } from '@/shared/ui/project-chip';
+import { Badge } from '@/shared/ui/badge';
 import { Hint } from '@/shared/ui/tooltip';
 
 export function ComputerChip({ computer }: { computer: Computer | undefined }) {
   const Icon = computer?.kind === 'ssh' ? Cloud : Monitor;
   return (
-    <Chip
-      size="sm"
-      interactive={false}
-      icon={<Icon aria-hidden="true" />}
-      className="px-0"
-    >
+    <Badge>
+      <Icon aria-hidden="true" />
       <span>{computer?.name ?? 'Local'}</span>
-    </Chip>
+    </Badge>
   );
 }
 
@@ -33,20 +29,14 @@ export function FolderChip({ directory }: { directory: string }) {
   const path = directory.trim();
   return (
     <Hint label={path || 'Isolated folder'}>
-      <Chip
-        size="sm"
-        interactive={false}
-        icon={
-          path ? (
-            <ProjectChip label={directoryLabel(path)} />
-          ) : (
-            <SquareDashed aria-hidden="true" />
-          )
-        }
-        className="px-0"
-      >
+      <Badge>
+        {path ? (
+          <ProjectChip label={directoryLabel(path)} />
+        ) : (
+          <SquareDashed aria-hidden="true" />
+        )}
         <span>{path ? directoryLabel(path) : 'Isolated folder'}</span>
-      </Chip>
+      </Badge>
     </Hint>
   );
 }
@@ -61,28 +51,20 @@ export function ModelChip({
     <Hint
       label={`${provider} · ${modelLabel(job.model)}${job.effort ? ` · ${effortLabel(job.effort)}` : ''}`}
     >
-      <Chip
-        size="sm"
-        interactive={false}
-        icon={<ProviderGlyph provider={provider} />}
-        className="px-0"
-      >
+      <Badge>
+        <ProviderGlyph provider={provider} />
         <span>{modelLabel(job.model)}</span>
         {job.effort && <span>{effortLabel(job.effort)}</span>}
-      </Chip>
+      </Badge>
     </Hint>
   );
 }
 
 export function ScheduleChip({ job }: { job: ScheduledJob }) {
   return (
-    <Chip
-      size="sm"
-      interactive={false}
-      icon={<CalendarClock aria-hidden="true" />}
-      className="h-auto min-h-6 max-w-full px-0 [&>span]:whitespace-normal"
-    >
+    <Badge className="h-auto min-h-5 max-w-full [&>span]:whitespace-normal">
+      <CalendarClock aria-hidden="true" />
       <span>{scheduleSummary(job)}</span>
-    </Chip>
+    </Badge>
   );
 }

@@ -1,4 +1,5 @@
 import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
+import { Badge } from '@/shared/ui/badge';
 import {
   lazy,
   Suspense,
@@ -249,7 +250,6 @@ import {
   ConfigurationHistorySettings,
 } from '@/widgets/settings/configuration-settings';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
-import { Chip } from '@/shared/ui/chip';
 import {
   pendingStageQuestion,
   pendingTurnQuestion,
@@ -4939,13 +4939,9 @@ ${text}`
           </nav>
           {!browsing && !creating && selectedAccount && (
             <Hint label={`Account: ${selectedAccount}`}>
-              <Chip
-                size="sm"
-                interactive={false}
-                className={cn('max-w-28', panelBesideSession && 'shrink')}
-              >
+              <Badge className={cn('max-w-28', panelBesideSession && 'shrink')}>
                 <span className="truncate">{selectedAccount}</span>
-              </Chip>
+              </Badge>
             </Hint>
           )}
           {sessionPanels &&

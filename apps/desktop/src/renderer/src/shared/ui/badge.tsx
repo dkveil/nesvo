@@ -7,6 +7,8 @@ type BadgeProps = ComponentProps<'span'> & {
   tone?: BadgeTone;
   appearance?: 'soft' | 'outline';
   size?: 'xs' | 'sm';
+  count?: number;
+  emphasis?: 'strong' | 'muted';
 };
 
 const softTones: Record<BadgeTone, string> = {
@@ -28,10 +30,14 @@ const outlineTones: Record<BadgeTone, string> = {
 function Badge({
   tone = 'neutral',
   appearance = 'soft',
-  size = 'sm',
+  count,
+  size = count === undefined ? 'sm' : 'xs',
+  emphasis = 'strong',
+  children,
   className,
   ...props
 }: BadgeProps) {
+  const numeric = count !== undefined;
   return (
     <span
       data-slot="badge"
@@ -40,39 +46,20 @@ function Badge({
         'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:shrink-0',
         size === 'xs' && 'h-4 px-1.5 text-micro [&>svg]:size-2.5',
         size === 'sm' && 'h-5 px-2 text-2xs [&>svg]:size-3',
+        '[&>span]:min-w-0 [&>span]:truncate',
         appearance === 'soft' ? softTones[tone] : outlineTones[tone],
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-type CountBadgeProps = Omit<ComponentProps<'span'>, 'children'> & {
-  count: number;
-  tone?: 'strong' | 'muted';
-};
-
-function CountBadge({
-  count,
-  tone = 'strong',
-  className,
-  ...props
-}: CountBadgeProps) {
-  return (
-    <span
-      data-slot="count-badge"
-      className={cn(
-        'inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-2xs leading-none font-semibold tabular-nums',
-        tone === 'strong' && 'bg-foreground text-background',
-        tone === 'muted' && 'bg-highlight text-muted-foreground',
+        numeric && 'min-w-4 px-1 leading-none font-semibold tabular-nums',
+        numeric &&
+          (emphasis === 'strong'
+            ? 'bg-foreground text-background'
+            : 'bg-highlight text-muted-foreground'),
         className,
       )}
       {...props}
     >
-      {count > 99 ? '99+' : count}
+      {numeric ? (count > 99 ? '99+' : count) : children}
     </span>
   );
 }
 
-export { Badge, CountBadge, type BadgeTone };
+export { Badge, type BadgeTone };

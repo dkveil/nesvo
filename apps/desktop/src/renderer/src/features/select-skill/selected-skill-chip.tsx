@@ -1,6 +1,6 @@
 import { BookOpen, X } from 'lucide-react';
-import { Chip } from '@/shared/ui/chip';
 import { IconButton } from '@/shared/ui/icon-button';
+import { Badge } from '@/shared/ui/badge';
 import type { SkillReference } from '@nesvo/contracts';
 
 type Props = {
@@ -12,10 +12,7 @@ type Props = {
 export function SelectedSkillChip({ skill, onRemove, disabled }: Props) {
   return (
     <div className="mb-2 flex min-w-0 items-center gap-0.5">
-      <Chip
-        interactive={false}
-        size="sm"
-        icon={<BookOpen aria-hidden="true" />}
+      <Badge
         aria-label={`Selected skill: ${skill.name}`}
         title={[
           skill.description,
@@ -32,11 +29,12 @@ export function SelectedSkillChip({ skill, onRemove, disabled }: Props) {
           .join('\n')}
         className="bg-highlight text-foreground"
       >
+        <BookOpen aria-hidden="true" />
         <span>{skill.name}</span>
         {skill.delivery === 'instructions' && (
           <span className="text-muted-foreground">Shared instructions</span>
         )}
-      </Chip>
+      </Badge>
       <IconButton
         label="Remove skill"
         size={24}

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { DiffStat, FileGlyph, StatusLetter } from '@/entities/file-change';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { CodeBlock } from '@/shared/ui/code-block';
@@ -340,7 +340,7 @@ export function CodeTab({
           >
             <MessageSquareShare />
             Send all open threads
-            <CountBadge count={openThreads.length} tone="muted" />
+            <Badge count={openThreads.length} emphasis="muted" />
           </Button>
         </DisabledHint>
         <WrapToggle />

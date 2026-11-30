@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AddTile } from '@/shared/ui/add-tile';
+import { Badge } from '@/shared/ui/badge';
 import { AttachmentChip } from '@/shared/ui/attachment-chip';
 import { AttachmentToken } from '@/shared/ui/attachment-token';
 import { DropdownMenuItem } from '@/shared/ui/dropdown-menu';
@@ -295,9 +296,10 @@ export function ActionsSection() {
           <Chip size="sm" icon={<Folder />}>
             <span>a-very-long-folder-name-that-truncates-inside-the-chip</span>
           </Chip>
-          <Chip size="sm" interactive={false} icon={<Bot />}>
+          <Badge>
+            <Bot />
             <span>Static chip</span>
-          </Chip>
+          </Badge>
         </SpecimenRow>
       </Specimen>
       <Specimen title="AttachmentChip" source="shared/ui/attachment-chip.tsx">

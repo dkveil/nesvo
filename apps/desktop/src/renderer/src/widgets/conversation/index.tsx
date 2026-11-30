@@ -1,4 +1,5 @@
 import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
+import { Badge } from '@/shared/ui/badge';
 import {
   Fragment,
   useEffect,
@@ -34,7 +35,6 @@ import {
   type Session,
 } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Chip } from '@/shared/ui/chip';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
@@ -1496,9 +1496,9 @@ export function Conversation({
                     className="flex flex-col items-end gap-1"
                   >
                     <Hint label={entry.held ? 'Waiting for Send now' : ''}>
-                      <Chip interactive={false} size="sm">
+                      <Badge>
                         <span>{entry.held ? 'Held' : 'Queued'}</span>
-                      </Chip>
+                      </Badge>
                     </Hint>
                     <MessageBody
                       body={entry.text}

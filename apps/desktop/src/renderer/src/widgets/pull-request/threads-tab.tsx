@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PullRequestThread, PullRequestThreads } from '@nesvo/contracts';
 import { MessageSquareShare, MessagesSquare } from 'lucide-react';
-import { CountBadge } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -87,7 +87,7 @@ export function ThreadsTab({
           >
             <MessageSquareShare />
             Send all open threads
-            <CountBadge count={open.length} tone="muted" />
+            <Badge count={open.length} emphasis="muted" />
           </Button>
         </DisabledHint>
       </Toolbar>
