@@ -144,14 +144,19 @@ export async function loadChildItems(
 export function renderChildTemplate(
   template: string,
   execution: StepExecution,
-  item: WorkflowItem,
+  item: WorkflowItem | undefined,
   index: number,
   maxLength: number,
+  options?: {
+    values?: Readonly<Record<string, () => string>>;
+    allowEmpty?: boolean;
+  },
 ): string {
-  const text = template
-    .replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, expression: string) => {
+  const rendered = template.replace(
+    /\{\{\s*([^{}]*?)\s*\}\}/g,
+    (_, expression: string) => {
       if (expression === 'index') return String(index + 1);
-      if (expression === 'item')
+      if (expression === 'item' && item !== undefined)
         return typeof item === 'string' ? item : JSON.stringify(item);
       if (expression.startsWith('item.') && typeof item === 'object') {
         const key = expression.slice(5);
@@ -162,14 +167,17 @@ export function renderChildTemplate(
         const output = readWorkflowOutput(execution.outputs, ref[1]!, ref[2]!);
         if (output !== undefined) return output;
       }
+      if (options?.values && Object.hasOwn(options.values, expression))
+        return options.values[expression]!();
       throw new Error(
         `No value for template expression "${expression.slice(0, 100)}".`,
       );
-    })
-    .trim();
-  if (!text || text.length > maxLength)
+    },
+  );
+  const text = options?.allowEmpty ? rendered : rendered.trim();
+  if ((!options?.allowEmpty && !text) || text.length > maxLength || text.includes('\0'))
     throw new Error(
-      `The rendered value must contain between 1 and ${maxLength} characters.`,
+      `The rendered value must contain between ${options?.allowEmpty ? 0 : 1} and ${maxLength} characters and no NUL bytes.`,
     );
   return text;
 }

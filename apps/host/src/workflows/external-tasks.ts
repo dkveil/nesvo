@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   externalInboxPostSchema,
+  externalTaskStepSchema,
   externalTaskQuestionSchema,
   parseDurationMs,
   type ExternalTaskQuestion,
@@ -12,6 +13,7 @@ import { SessionError } from '../sessions/session-error';
 import { redactLogMessage } from '../log-redaction';
 import { BranchLeaseStore, targetForBranch } from '../workspace/branch-leases';
 import { loadExternalAdapter } from './external-adapter';
+import { renderChildTemplate } from './child-items';
 import {
   deterministicId,
   type StepExecution,
@@ -490,19 +492,20 @@ export class ExternalTasks {
     const deadline =
       Date.parse(step.startedAt ?? execution.now().toISOString()) +
       (parseDurationMs(definition.timeout) ?? 900000);
-    const resolveInput = (v: string) =>
-      v.replace(
-        /\{\{\s*(topic\.notes|spec\.path|repo\.directory|steps\.([a-z0-9-]+)\.outputs\.([a-zA-Z0-9_]+))\s*\}\}/g,
-        (_, name: string, stepName: string, key: string) => {
-          if (name === 'topic.notes') return this.topic(run.sessionId);
-          if (name === 'spec.path') return run.specPath;
-          if (name === 'repo.directory') return run.directory;
-          const output = execution.outputs.get(stepName)?.[key];
-          if (output === undefined)
-            throw Error('Unresolved adapter input ' + name);
-          return output;
-        },
-      );
+    const resolveInput = (field: string, value: string, limit: number, allowEmpty = false) => {
+      try {
+        return renderChildTemplate(value, execution, mapping.item, 0, limit, {
+          allowEmpty,
+          values: {
+            'topic.notes': () => this.topic(run.sessionId),
+            'spec.path': () => run.specPath,
+            'repo.directory': () => run.directory,
+          },
+        });
+      } catch (error) {
+        throw Error(`Invalid external_task.${field}: ${error instanceof Error ? error.message : 'Template expansion failed.'}`);
+      }
+    };
     try {
       const loaded = await this.load(step.id, mapping.adapter, signal);
       const a = loaded.adapter;
@@ -535,16 +538,22 @@ export class ExternalTasks {
           throw Error(
             'This logical step already started an external task. Reconcile it before retrying.',
           );
-        const inputs = Object.fromEntries(
-          Object.entries(mapping.inputs).map(([k, v]) => [k, resolveInput(v)]),
-        );
+        const { inputs, branch = '' } = externalTaskStepSchema.parse({
+          ...mapping,
+          inputs: Object.fromEntries(
+            Object.entries(mapping.inputs).map(([key, value]) => [
+              key,
+              resolveInput(`inputs.${key}`, value, 8192, true),
+            ]),
+          ),
+          branch: mapping.branch === undefined ? undefined : resolveInput('branch', mapping.branch, 255),
+        });
         if (
           Object.values(inputs).some(value => redactLogMessage(value) !== value)
         )
           throw Error(
             'Adapter inputs must not contain inline credentials. Configure credential access in the approved external tool.',
           );
-        const branch = mapping.branch ? resolveInput(mapping.branch) : '';
         const bindings = {
           ...inputs,
           branch,

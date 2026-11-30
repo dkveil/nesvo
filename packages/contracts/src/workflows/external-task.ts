@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { externalInboxActionsSchema } from '../external-inbox';
 import { directCommandSchema } from '../direct-command';
+import { workflowItemSchema } from './children';
 
 const key = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/);
 const selector = z
@@ -9,6 +10,7 @@ const selector = z
   .regex(/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/);
 export const externalTaskStepSchema = z.strictObject({
   adapter: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  item: workflowItemSchema.optional(),
   inputs: z
     .record(key, z.string().max(8192))
     .refine(v => Object.keys(v).length <= 32)

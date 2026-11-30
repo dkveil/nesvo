@@ -28,8 +28,12 @@ const itemObjectSchema = z
       itemFailureSchema.safeParse(value.on_fail).success,
     'Use continue, stop-remaining or fail-run for an item’s on_fail.',
   );
+export const workflowItemSchema = z.union([
+  z.string().min(1).max(4000),
+  itemObjectSchema,
+]);
 export const workflowItemsSchema = z
-  .array(z.union([z.string().min(1).max(4000), itemObjectSchema]))
+  .array(workflowItemSchema)
   .max(workflowChildItemLimit);
 
 export const workflowItemSourceSchema = z.discriminatedUnion('kind', [
