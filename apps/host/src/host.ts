@@ -44,6 +44,8 @@ import {
 } from './providers/claude';
 import { AutomationAccess } from './scheduled-jobs/authority';
 import { ToolPath } from './process/tool-path';
+import { terminalEnvironment } from './environment/source';
+import { TerminalEnvironmentSettings } from './environment/settings';
 import { inspectCodex } from './providers/codex';
 import { readProviderModelCatalog } from './providers/model-catalog';
 import { ProviderProfiles, profileEnvironment } from './providers/profiles';
@@ -573,13 +575,38 @@ export const serveHost = ({
       const defaultFolder = new DefaultSessionFolder(database);
       const diskSpace = new DiskSpaceSetting(database);
       const toolPath = yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          const value = new ToolPath(database);
-          value.initialize();
-          return value;
-        }),
+        Effect.sync(() => new ToolPath(database)),
         value => Effect.sync(() => value.close()),
       );
+      const environmentSettings = new TerminalEnvironmentSettings(database);
+      terminalEnvironment.reset();
+      terminalEnvironment.configure({
+        shell: () => environmentSettings.shell(),
+        loadProfile: () => environmentSettings.setting().loadShellProfile,
+        pathDirectories: () => ({
+          setting: toolPath.directories(),
+          profile: toolPath.profileDirectories(),
+        }),
+        additions: () => environmentSettings.additions(),
+        removals: () => environmentSettings.removals(),
+        tools: () => environmentSettings.tools(),
+      });
+      toolPath.onChange(() => terminalEnvironment.invalidate());
+      let capturedShell = JSON.stringify([
+        environmentSettings.shell()?.shell ?? null,
+        environmentSettings.setting().loadShellProfile,
+      ]);
+      environmentSettings.onChange(() => {
+        terminalEnvironment.invalidate();
+        const next = JSON.stringify([
+          environmentSettings.shell()?.shell ?? null,
+          environmentSettings.setting().loadShellProfile,
+        ]);
+        if (next === capturedShell) return;
+        capturedShell = next;
+        void terminalEnvironment.refresh('setting');
+      });
+      toolPath.initialize();
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session =>
@@ -2239,6 +2266,11 @@ export const serveHost = ({
           )) ??
           (await usageGates.inspectProfile(profile, declaration, instanceId)) ??
           (await toolPath.inspectProfile(profile, declaration, instanceId)) ??
+          (await environmentSettings.inspectProfile(
+            profile,
+            declaration,
+            instanceId,
+          )) ??
           (await customWorktrees.inspectProfile(probes.controller.signal)(
             profile,
             declaration,
@@ -2272,6 +2304,7 @@ export const serveHost = ({
           watchers.reconcileProfile(profile);
           readonlyGrants.reconcileProfile(profile);
           toolPath.reconcile(profile);
+          environmentSettings.reconcile(profile);
         },
       );
       const setupDetection = new SetupDetection(
@@ -2306,6 +2339,11 @@ export const serveHost = ({
             return diskSpace.configuration();
           if (target.area === 'settings' && target.key === 'tool-path')
             return toolPath.configuration();
+          if (
+            target.area === 'settings' &&
+            target.key === 'terminal-environment'
+          )
+            return environmentSettings.configuration();
           if (
             target.area === 'settings' &&
             target.key === 'workflow-project-browser'
@@ -2829,6 +2867,7 @@ export const serveHost = ({
                 { area, key: 'workflow-project-browser' },
                 { area, key: 'minimum-free-space' },
                 { area, key: 'tool-path' },
+                { area, key: 'terminal-environment' },
                 ...(profile
                   ? [
                       { area, key: 'running-apps' as const },
@@ -5745,6 +5784,47 @@ export const serveHost = ({
                     : error instanceof SessionError
                       ? error.message
                       : 'The attachment could not be stored or read on this computer.',
+              }),
+            )
+            .catch(() => undefined)
+            .finally(() => {
+              probes.pending.delete(pending);
+            });
+          probes.pending.add(pending);
+          continue;
+        }
+        if (
+          request.method === 'read-terminal-environment' ||
+          request.method === 'refresh-terminal-environment'
+        ) {
+          const trigger =
+            request.method === 'refresh-terminal-environment'
+              ? request.input.trigger
+              : null;
+          const pending = (async () => {
+            if (trigger) await terminalEnvironment.refresh(trigger);
+            else await terminalEnvironment.ensureFresh();
+            await send({
+              type: 'terminal-environment',
+              id: request.id,
+              diagnostics: terminalEnvironment.diagnostics(),
+            });
+          })()
+            .catch(() => undefined)
+            .finally(() => {
+              probes.pending.delete(pending);
+            });
+          probes.pending.add(pending);
+          continue;
+        }
+        if (request.method === 'probe-terminal-environment') {
+          const pending = terminalEnvironment
+            .probe(request.input)
+            .then(probe =>
+              send({
+                type: 'terminal-environment-probe',
+                id: request.id,
+                probe,
               }),
             )
             .catch(() => undefined)

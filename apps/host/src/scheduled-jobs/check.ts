@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { scheduledJobLimits, type ScheduledJob } from '@nesvo/contracts';
 import { runOwnedProcess } from '../process/owned-process';
 import { resolveFolder } from '../workspace/folder';
-import { SECRET_VARIABLE } from '../workflows/steps/command';
+import { terminalEnvironment } from '../environment/source';
 
 type Result = { hash: string } | { failure: string };
 
@@ -15,11 +15,8 @@ export async function checkForChange(
   );
   if (!directory) return { failure: 'The automation folder is unavailable.' };
   const [command, ...args] = job.changeTrigger!.argv;
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !SECRET_VARIABLE.test(name) && !/^NESVO_/i.test(name),
-    ),
-  );
+  await terminalEnvironment.ensureFresh();
+  const env = terminalEnvironment.childEnvironment();
   try {
     const result = await runOwnedProcess({
       command,

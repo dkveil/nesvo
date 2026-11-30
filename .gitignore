@@ -47,6 +47,7 @@
 !/apps/host/src/inbox-rules/
 !/apps/host/src/repositories/
 !/apps/host/src/autonomy/
+!/apps/host/src/environment/
 !/apps/host/tests/
 /apps/host/tests/*
 !/apps/host/tests/host.integration.test.mjs
@@ -64,6 +65,7 @@
 !/apps/host/tests/claude-fixture.mjs
 !/apps/host/tests/codex-fixture.mjs
 !/apps/host/tests/workflow-hold-fixture.mjs
+!/apps/host/tests/terminal-environment.test.mjs
 !/packages/
 /packages/*
 !/packages/contracts/

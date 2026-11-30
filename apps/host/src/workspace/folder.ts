@@ -4,6 +4,7 @@ import {
   runOwnedProcess,
   type OwnedProcessResult,
 } from '../process/owned-process';
+import { terminalEnvironment } from '../environment/source';
 
 const FOLDER_CHECK_TIMEOUT_MS = 5000;
 const MAX_CHECK_OUTPUT_BYTES = 64 * 1024;
@@ -38,7 +39,7 @@ function resolveFolderInChild(): void {
 function checkerEnvironment(): NodeJS.ProcessEnv {
   return {
     ELECTRON_RUN_AS_NODE: '1',
-    ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+    ...terminalEnvironment.pick(['SystemRoot']),
   };
 }
 

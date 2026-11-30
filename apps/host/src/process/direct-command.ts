@@ -4,16 +4,8 @@ import { access, open, realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { DirectCommand } from '@nesvo/contracts';
 import { runOwnedProcess } from './owned-process';
+import { terminalEnvironment } from '../environment/source';
 
-const environmentNames = [
-  'PATH',
-  'SystemRoot',
-  'TMP',
-  'TEMP',
-  'TMPDIR',
-  'LANG',
-  'LC_ALL',
-] as const;
 const blockedExecutable =
   /^(?:cmd|powershell|pwsh|sh|ash|bash|zsh|dash|fish|ksh|wsl)(?:\.exe)?$/i;
 const blockedExtension = /\.(?:bat|cmd|ps1|sh|ash|zsh|fish|ksh)$/i;
@@ -167,12 +159,7 @@ export function runDirectCommand(
       throw new Error('A resolved command argument is invalid.');
     return value;
   });
-  const env = Object.fromEntries(
-    environmentNames.flatMap(name => {
-      const value = process.env[name];
-      return value ? [[name, value]] : [];
-    }),
-  );
+  const env = terminalEnvironment.childEnvironment();
   return runOwnedProcess({
     command: verified.executable,
     args: argv,

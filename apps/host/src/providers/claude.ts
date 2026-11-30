@@ -99,6 +99,7 @@ import { PLAN_RECEIVED_MESSAGE } from '../sessions/stages';
 
 import { providerQuestion } from './turn-question';
 import type { TurnQuestion } from '@nesvo/contracts';
+import { terminalEnvironment } from '../environment/source';
 
 export type ClaudeEvent =
   | { type: 'question'; questions: TurnQuestion }
@@ -581,6 +582,7 @@ function ownProcess(
 }
 
 async function executablePath(): Promise<Executable | null> {
+  await terminalEnvironment.ensureFresh();
   const override = process.env.NESVO_CLAUDE_EXECUTABLE;
   if (override && !isAbsolute(override)) {
     throw new Error(
@@ -591,7 +593,8 @@ async function executablePath(): Promise<Executable | null> {
   const candidates = override
     ? [override]
     : [
-        ...(process.env.PATH ?? '')
+        ...terminalEnvironment
+          .path()
           .split(delimiter)
           .flatMap(directory =>
             directory

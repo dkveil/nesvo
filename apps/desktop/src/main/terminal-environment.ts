@@ -1,0 +1,58 @@
+import { accessSync, constants } from 'node:fs';
+import { dirname } from 'node:path';
+import { app } from 'electron';
+import {
+  prepareDesktopEnvironment,
+  terminalEnvironment,
+} from '@nesvo/host/terminal-environment';
+import { log } from './logging';
+
+const bundlePath = () => {
+  const match = /^(.*?\.app)(?:\/|$)/.exec(process.execPath);
+  return match?.[1] ?? dirname(process.execPath);
+};
+
+const isWritable = (path: string) => {
+  try {
+    accessSync(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const launchLocation = () => {
+  if (process.platform !== 'darwin' || !app.isPackaged)
+    return { state: 'not-applicable' as const, location: null };
+  const bundle = bundlePath();
+  if (bundle.startsWith('/Volumes/'))
+    return {
+      state: isWritable(dirname(bundle))
+        ? ('installed' as const)
+        : ('disk-image' as const),
+      location: bundle,
+    };
+  return {
+    state: isWritable(dirname(bundle))
+      ? ('installed' as const)
+      : ('read-only' as const),
+    location: bundle,
+  };
+};
+
+export const hydrateTerminalEnvironment = async () => {
+  const started = performance.now();
+  try {
+    const environment = await prepareDesktopEnvironment(launchLocation());
+    for (const name of Object.keys(process.env))
+      if (!(name in environment) && !/^NESVO_/i.test(name))
+        delete process.env[name];
+    Object.assign(process.env, environment);
+    terminalEnvironment.reset(process.env);
+    log.info(
+      `Terminal environment prepared in ${Math.round(performance.now() - started)} ms.`,
+    );
+  } catch {
+    log.warn('The terminal environment could not be prepared.');
+  }
+};

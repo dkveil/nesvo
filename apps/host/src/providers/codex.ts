@@ -69,6 +69,7 @@ import type {
 
 import { providerQuestion } from './turn-question';
 import type { TurnQuestion } from '@nesvo/contracts';
+import { terminalEnvironment } from '../environment/source';
 
 export type CodexEvent =
   | { type: 'question'; questions: TurnQuestion }
@@ -256,6 +257,7 @@ function ownProcess(
 }
 
 async function executablePath(): Promise<Executable | null> {
+  await terminalEnvironment.ensureFresh();
   const override = process.env.NESVO_CODEX_EXECUTABLE;
   if (override && !isAbsolute(override))
     throw new Error(
@@ -280,7 +282,8 @@ async function executablePath(): Promise<Executable | null> {
   const candidates = override
     ? [override]
     : [
-        ...(process.env.PATH ?? '')
+        ...terminalEnvironment
+          .path()
           .split(delimiter)
           .filter(Boolean)
           .map(directory => join(directory.replace(/^"|"$/g, ''), name)),

@@ -88,6 +88,10 @@ export function configurationRuntime(ports: RuntimePorts) {
         return reply.catalog;
       case 'manager-import-result':
         return reply.result;
+      case 'terminal-environment':
+        return reply.diagnostics;
+      case 'terminal-environment-probe':
+        return reply.probe;
       case 'branch-leases':
         return reply.leases.map(({ repository, branch, owner }) => ({
           repository,
@@ -150,6 +154,18 @@ export function configurationRuntime(ports: RuntimePorts) {
       }
       case 'branch-lease-list':
         return call({ method: 'branch-leases', input: { action: 'list' } });
+      case 'environment-read':
+        return call({ method: 'read-terminal-environment' });
+      case 'environment-refresh':
+        return call({
+          method: 'refresh-terminal-environment',
+          input: { trigger: 'owner' },
+        });
+      case 'environment-probe':
+        return call({
+          method: 'probe-terminal-environment',
+          input: command.input,
+        });
       case 'workflow-list':
         return call({ method: 'list-workflow-runs', input: command.input });
       case 'workflow-get': {

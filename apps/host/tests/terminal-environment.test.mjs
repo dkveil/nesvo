@@ -1,0 +1,474 @@
+import assert from 'node:assert/strict';
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const sources = fileURLToPath(new URL('../src/environment/', import.meta.url));
+const bundle = mkdtempSync(join(tmpdir(), 'nesvo-env-bundle-'));
+execFileSync(
+  process.platform === 'win32' ? 'bun.exe' : 'bun',
+  [
+    'build',
+    ...['shell-syntax', 'capture', 'compose', 'source', 'executables'].map(
+      name => join(sources, name + '.ts'),
+    ),
+    '--target=node',
+    '--outdir',
+    bundle,
+  ],
+  { stdio: 'ignore' },
+);
+const load = name => import(pathToFileURL(join(bundle, name + '.js')).href);
+const {
+  captureArguments,
+  captureMarkers,
+  parseCaptureOutput,
+  parseEnvList,
+  parseJsonEnvironment,
+  shellKindOf,
+} = await load('shell-syntax');
+const {
+  captureLoginShell,
+  CAPTURE_TIMEOUT_MS,
+  listShellCandidates,
+  SLOW_CAPTURE_TIMEOUT_MS,
+} = await load('capture');
+const { childEnvironment, composeEnvironment, mergePath } =
+  await load('compose');
+const { TerminalEnvironment } = await load('source');
+const { executableCandidates, windowsExtensions } = await load('executables');
+process.on('exit', () => {
+  try {
+    execFileSync(process.platform === 'win32' ? 'cmd.exe' : 'rm', process.platform === 'win32' ? ['/d', '/c', 'rmdir', '/s', '/q', bundle] : ['-rf', bundle]);
+  } catch {}
+});
+
+const markers = captureMarkers('0123456789abcdef');
+const posixOnly = {
+  skip:
+    process.platform === 'win32'
+      ? 'Needs a POSIX shell and executable bit; Windows capture is covered by the registry tests.'
+      : false,
+};
+
+const posixOutput = (variables, noise = '') =>
+  noise +
+  markers.start +
+  Object.entries(variables)
+    .map(([name, value]) => `${name}=${value}\0`)
+    .join('') +
+  markers.end +
+  markers.limits +
+  '10240 0022';
+
+test('the POSIX parser ignores profile noise and keeps multi-line and special values', () => {
+  const parsed = parseCaptureOutput(
+    'zsh',
+    posixOutput(
+      {
+        PATH: '/opt/tools/bin:/usr/bin',
+        MULTI: 'first line\nsecond = line',
+        SPECIAL: `quote ' " $HOME \\ ; | & * ?`,
+        EMPTY: '',
+      },
+      'Welcome back!\n\u001b[32mprompt\u001b[0m\n',
+    ),
+    markers,
+  );
+  assert.deepEqual(parsed.variables, {
+    PATH: '/opt/tools/bin:/usr/bin',
+    MULTI: 'first line\nsecond = line',
+    SPECIAL: `quote ' " $HOME \\ ; | & * ?`,
+    EMPTY: '',
+  });
+  assert.equal(parsed.openFiles, 10240);
+  assert.equal(parsed.umask, '0022');
+});
+
+test('the parser refuses output without both markers', () => {
+  assert.equal(parseCaptureOutput('bash', 'noise only', markers), null);
+  assert.equal(
+    parseCaptureOutput('bash', markers.start + 'A=1\0', markers),
+    null,
+  );
+});
+
+test('the parser takes the last end marker when a value repeats it', () => {
+  const output =
+    markers.start + `TRICK=${markers.end}\0B=2\0` + markers.end + 'tail';
+  assert.deepEqual(parseCaptureOutput('bash', output, markers).variables, {
+    TRICK: markers.end,
+    B: '2',
+  });
+});
+
+test('line output from an env without -0 still parses', () => {
+  assert.deepEqual(parseEnvList('A=1\nB=two=parts\n'), {
+    A: '1',
+    B: 'two=parts',
+  });
+});
+
+test('nushell and PowerShell JSON parse, with lists joined by the PATH delimiter', () => {
+  const nushell = parseCaptureOutput(
+    'nushell',
+    `noise${markers.start}${JSON.stringify({
+      PATH: ['/a', '/b'],
+      FOO: 'bar\nbaz',
+      config: { nested: true },
+      NUMBER: 3,
+    })}${markers.end}`,
+    markers,
+  );
+  assert.deepEqual(nushell.variables, {
+    PATH: '/a:/b',
+    FOO: 'bar\nbaz',
+    NUMBER: '3',
+  });
+  assert.deepEqual(
+    parseJsonEnvironment(
+      JSON.stringify([
+        { Name: 'Path', Value: 'C:\\a;C:\\b' },
+        { Name: 'API', Value: 'x"y' },
+      ]),
+      ';',
+    ),
+    { Path: 'C:\\a;C:\\b', API: 'x"y' },
+  );
+});
+
+test('shell kinds and capture arguments follow the shell syntax', () => {
+  assert.equal(shellKindOf('/bin/zsh'), 'zsh');
+  assert.equal(shellKindOf('/opt/homebrew/bin/fish'), 'fish');
+  assert.equal(shellKindOf('/usr/local/bin/nu'), 'nushell');
+  assert.equal(shellKindOf('C:\\Program Files\\PowerShell\\7\\pwsh.exe'), 'powershell');
+  assert.equal(shellKindOf('/bin/dash'), 'sh');
+  const zsh = captureArguments('zsh', markers, { loadProfile: true });
+  assert.deepEqual(zsh.slice(0, 3), ['-i', '-l', '-c']);
+  assert.match(zsh[3], /trap - DEBUG/);
+  assert.match(zsh[3], /env -0/);
+  assert.deepEqual(captureArguments('bash', markers, { loadProfile: false }).slice(0, 2), ['-l', '-c']);
+  const fish = captureArguments('fish', markers, { loadProfile: true, folder: "/it's here" });
+  assert.deepEqual(fish.slice(0, 3), ['-l', '-i', '-c']);
+  assert.match(fish[3], /^cd '\/it'\\''s here'/);
+  assert.match(fish[3], /\(ulimit -n\)/);
+  const nu = captureArguments('nushell', markers, { loadProfile: true });
+  assert.deepEqual(nu.slice(0, 2), ['-l', '-c']);
+  assert.match(nu[2], /\$env \| to json/);
+});
+
+test('shell candidates follow setting, SHELL, account and the system default without duplicates', () => {
+  assert.deepEqual(
+    listShellCandidates({
+      platform: 'darwin',
+      configured: { shell: '/opt/homebrew/bin/fish', origin: 'setting' },
+      environment: { SHELL: '/bin/bash' },
+      account: '/bin/zsh',
+    }),
+    [
+      { shell: '/opt/homebrew/bin/fish', origin: 'setting' },
+      { shell: '/bin/bash', origin: 'shell-variable' },
+      { shell: '/bin/zsh', origin: 'account' },
+    ],
+  );
+  assert.deepEqual(
+    listShellCandidates({
+      platform: 'linux',
+      configured: null,
+      environment: {},
+      account: '',
+    }),
+    [{ shell: '/bin/bash', origin: 'system-default' }],
+  );
+});
+
+test('a timeout during system start is retried once with the longer limit', async t => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-unit-')));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const shell = join(directory, 'slow-shell');
+  await writeFile(shell, '');
+  const calls = [];
+  const run = async (_command, _args, options) => {
+    calls.push(options.timeoutMs);
+    return { state: 'timed-out', stdout: '', code: null, durationMs: options.timeoutMs };
+  };
+  const starting = await captureLoginShell({
+    platform: 'linux',
+    candidates: [{ shell, origin: 'setting' }],
+    start: { HOME: directory },
+    loadProfile: true,
+    allowSlowRetry: true,
+    run,
+    systemUptime: () => 30,
+  });
+  assert.deepEqual(calls, [CAPTURE_TIMEOUT_MS, SLOW_CAPTURE_TIMEOUT_MS]);
+  assert.equal(starting.capture, null);
+  assert.deepEqual(
+    starting.attempts.map(attempt => attempt.state),
+    ['timed-out', 'timed-out'],
+  );
+  calls.length = 0;
+  await captureLoginShell({
+    platform: 'linux',
+    candidates: [{ shell, origin: 'setting' }],
+    start: { HOME: directory },
+    loadProfile: true,
+    allowSlowRetry: true,
+    run,
+    systemUptime: () => 86_400,
+  });
+  assert.deepEqual(calls, [CAPTURE_TIMEOUT_MS]);
+  calls.length = 0;
+  const darwin = await captureLoginShell({
+    platform: 'darwin',
+    candidates: [{ shell, origin: 'setting' }],
+    start: { HOME: directory },
+    loadProfile: true,
+    allowSlowRetry: false,
+    run,
+    readLaunchctlPath: async () => '/usr/bin:/bin:/opt/launchd/bin',
+  });
+  assert.deepEqual(calls, [CAPTURE_TIMEOUT_MS]);
+  assert.equal(darwin.launchctlPath, '/usr/bin:/bin:/opt/launchd/bin');
+  assert.equal(darwin.attempts.at(-1).step, 'launchctl');
+});
+
+test('PATH merging keeps order, drops duplicates and relative entries', () => {
+  const { entries, ignored } = mergePath(
+    [
+      { source: 'setting', directories: ['~/tools', '/opt/a'] },
+      { source: 'login-shell', directories: ['/opt/a', 'relative/bin', '', '/usr/bin/'] },
+      { source: 'inherited', directories: ['/usr/bin', '/bin'] },
+    ],
+    'linux',
+    '/home/me',
+  );
+  assert.deepEqual(
+    entries.map(entry => [entry.directory, entry.sources]),
+    [
+      ['/home/me/tools', ['setting']],
+      ['/opt/a', ['setting', 'login-shell']],
+      ['/usr/bin', ['login-shell', 'inherited']],
+      ['/bin', ['inherited']],
+    ],
+  );
+  assert.equal(ignored[0].directory, 'relative/bin');
+  const windows = mergePath(
+    [
+      { source: 'login-shell', directories: ['C:\\Tools', 'c:\\tools\\', '"C:\\Quoted Dir"'] },
+    ],
+    'win32',
+    'C:\\Users\\me',
+  );
+  assert.equal(windows.entries.length, 2);
+});
+
+const compose = overrides =>
+  composeEnvironment({
+    platform: 'linux',
+    inherited: {
+      PATH: '/usr/bin:/bin',
+      HOME: '/home/me',
+      NESVO_DATA_DIR: '/data',
+      SHELL: '/bin/zsh',
+    },
+    captured: {
+      PATH: '/opt/homebrew/bin:/usr/bin',
+      FOO: 'bar',
+      TERM_PROGRAM: 'iTerm.app',
+      ITERM_SESSION_ID: 'w0',
+      SHLVL: '2',
+      _: '/usr/bin/env',
+      NESVO_SECRET_FROM_SHELL: 'x',
+      SSH_AUTH_SOCK: '/tmp/agent.sock',
+      DISABLE_AUTO_UPDATE: 'true',
+      GH_TOKEN: 'secret',
+    },
+    injected: { DISABLE_AUTO_UPDATE: 'true' },
+    pathLayers: { setting: ['/owner/bin'], profile: [], fallback: [] },
+    removals: [],
+    additions: {},
+    home: '/home/me',
+    ...overrides,
+  });
+
+test('terminal variables, NESVO_* from the shell and capture switches are removed', () => {
+  const { environment, removed } = compose();
+  assert.equal(environment.FOO, 'bar');
+  assert.equal(environment.SSH_AUTH_SOCK, '/tmp/agent.sock');
+  assert.equal(environment.SHELL, '/bin/zsh');
+  assert.equal(environment.GH_TOKEN, 'secret');
+  for (const name of ['TERM_PROGRAM', 'ITERM_SESSION_ID', 'SHLVL', '_', 'NESVO_SECRET_FROM_SHELL', 'DISABLE_AUTO_UPDATE'])
+    assert.equal(environment[name], undefined, name);
+  assert.ok(removed.includes('TERM_PROGRAM'));
+  assert.equal(environment.PATH, '/owner/bin:/opt/homebrew/bin:/usr/bin:/bin');
+  assert.equal(environment.NESVO_DATA_DIR, '/data');
+});
+
+test('owner removals and additions win over the shell, and Nesvo child variables win last', () => {
+  const { environment } = compose({
+    removals: ['FOO', 'AWS_*'],
+    additions: { FOO: 'owner', EXTRA: '1' },
+    captured: { PATH: '/usr/bin', FOO: 'bar', AWS_PROFILE: 'p', AWS_REGION: 'r' },
+  });
+  assert.equal(environment.FOO, 'owner');
+  assert.equal(environment.EXTRA, '1');
+  assert.equal(environment.AWS_PROFILE, undefined);
+  const child = childEnvironment(environment, 'linux', {
+    set: { FOO: 'nesvo', NESVO_SESSION_ID: 's1' },
+  }).environment;
+  assert.equal(child.FOO, 'nesvo');
+  assert.equal(child.NESVO_SESSION_ID, 's1');
+  assert.equal(child.NESVO_DATA_DIR, undefined);
+});
+
+test('only a restricted child loses secret-named variables, and it lists them', () => {
+  const { environment } = compose();
+  const full = childEnvironment(environment, 'linux');
+  assert.equal(full.environment.GH_TOKEN, 'secret');
+  assert.deepEqual(full.withheld, []);
+  const restricted = childEnvironment(environment, 'linux', {
+    restricted: { needs: [] },
+  });
+  assert.equal(restricted.environment.GH_TOKEN, undefined);
+  assert.deepEqual(restricted.withheld, ['GH_TOKEN']);
+  const declared = childEnvironment(environment, 'linux', {
+    restricted: { needs: ['GH_TOKEN'] },
+  });
+  assert.equal(declared.environment.GH_TOKEN, 'secret');
+});
+
+test('Windows keeps one spelling of PATH and of overridden names', () => {
+  const { environment } = composeEnvironment({
+    platform: 'win32',
+    inherited: { Path: 'C:\\Windows', PATH: 'C:\\Dup', SystemRoot: 'C:\\Windows' },
+    captured: null,
+    injected: {},
+    pathLayers: { setting: [], profile: [], fallback: [] },
+    removals: [],
+    additions: { systemroot: 'D:\\Win' },
+    home: 'C:\\Users\\me',
+  });
+  const pathKeys = Object.keys(environment).filter(key => key.toUpperCase() === 'PATH');
+  assert.deepEqual(pathKeys, ['Path']);
+  assert.equal(environment.Path, 'C:\\Windows;C:\\Dup');
+  assert.deepEqual(
+    Object.keys(environment).filter(key => key.toUpperCase() === 'SYSTEMROOT'),
+    ['systemroot'],
+  );
+});
+
+test('PATHEXT decides Windows executable candidates', () => {
+  assert.deepEqual(windowsExtensions('.EXE;.CMD;bogus;.PS1'), ['.exe', '.cmd', '.ps1']);
+  assert.deepEqual(
+    executableCandidates('gh', 'C:\\bin', 'win32', '.EXE;.CMD').map(path => path.slice(-6)),
+    ['gh.exe', 'gh.cmd'],
+  );
+  assert.deepEqual(executableCandidates('gh.cmd', 'C:\\bin', 'win32', '.EXE;.CMD').length, 1);
+  assert.deepEqual(executableCandidates('gh', '/bin', 'linux'), ['/bin/gh']);
+});
+
+test('a changed shell profile invalidates the cache by mtime and hash', posixOnly, async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-unit-')));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const shell = join(home, 'fake-zsh');
+  await writeFile(shell, '#!/bin/sh\n');
+  await chmod(shell, 0o755);
+  await writeFile(join(home, '.zshrc'), 'export FOO=one\n');
+  let value = 'one';
+  let calls = 0;
+  const run = async (_command, args) => {
+    calls += 1;
+    const local = captureMarkers(/__NESVO_ENV_([0-9a-f]+)_START__/.exec(args.at(-1))[1]);
+    return {
+      state: 'exited',
+      code: 0,
+      durationMs: 3,
+      stdout:
+        local.start + `PATH=/usr/bin\0FOO=${value}\0` + local.end,
+    };
+  };
+  const source = new TerminalEnvironment().reset(
+    { HOME: home, PATH: '/usr/bin', SHELL: shell },
+    'linux',
+    { run },
+  );
+  await source.initialize();
+  assert.equal(source.host().FOO, 'one');
+  await source.ensureFresh();
+  assert.equal(calls, 1);
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  await source.ensureFresh();
+  assert.equal(calls, 1, 'an unchanged profile is not read again');
+  value = 'two';
+  await writeFile(join(home, '.zshrc'), 'export FOO=two\n');
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  await source.ensureFresh();
+  assert.equal(calls, 2);
+  assert.equal(source.host().FOO, 'two');
+  assert.equal(source.diagnostics().refresh.trigger, 'profile-change');
+});
+
+test('a failed refresh keeps the last good environment and reports why', posixOnly, async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-unit-')));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const shell = join(home, 'fake-zsh');
+  await writeFile(shell, '#!/bin/sh\n');
+  let fail = false;
+  const run = async (_command, args) => {
+    if (fail) return { state: 'timed-out', code: null, durationMs: 5000, stdout: '' };
+    const local = captureMarkers(/__NESVO_ENV_([0-9a-f]+)_START__/.exec(args.at(-1))[1]);
+    return { state: 'exited', code: 0, durationMs: 3, stdout: local.start + 'PATH=/usr/bin\0FOO=kept\0' + local.end };
+  };
+  const source = new TerminalEnvironment().reset({ HOME: home, PATH: '/usr/bin', SHELL: shell }, 'linux', { run, systemUptime: () => 86_400 });
+  await source.initialize();
+  fail = true;
+  await source.refresh('owner');
+  assert.equal(source.host().FOO, 'kept');
+  const diagnostics = source.diagnostics();
+  assert.equal(diagnostics.source, 'login-shell');
+  assert.equal(diagnostics.refresh.state, 'failed');
+  assert.match(diagnostics.refresh.failure, /did not answer/);
+});
+
+test('a real POSIX shell with a fixture profile reports its environment', posixOnly, async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-unit-')));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  await mkdir(join(home, 'tools'));
+  const shells = ['/bin/zsh', '/bin/bash'];
+  for (const shell of shells) {
+    try {
+      await realpath(shell);
+    } catch {
+      t.diagnostic(`${shell} is not installed on this runner.`);
+      continue;
+    }
+    await writeFile(
+      join(home, '.zshrc'),
+      `echo noisy profile\nexport FIXTURE_ZSH='from zshrc'\nexport PATH="${join(home, 'tools')}:$PATH"\n`,
+    );
+    await writeFile(
+      join(home, '.bashrc'),
+      `echo noisy profile\nexport FIXTURE_BASH="line one\nline two"\nexport PATH="${join(home, 'tools')}:$PATH"\n`,
+    );
+    await writeFile(join(home, '.bash_profile'), '. "$HOME/.bashrc"\n');
+    const source = new TerminalEnvironment().reset(
+      { HOME: home, ZDOTDIR: home, PATH: '/usr/bin:/bin', SHELL: shell, USER: 'fixture' },
+      process.platform,
+    );
+    await source.initialize();
+    const diagnostics = source.diagnostics();
+    assert.equal(diagnostics.source, 'login-shell', JSON.stringify(diagnostics.attempts));
+    assert.equal(diagnostics.shell, shell);
+    const environment = source.host();
+    if (shell.endsWith('zsh')) assert.equal(environment.FIXTURE_ZSH, 'from zshrc');
+    else assert.equal(environment.FIXTURE_BASH, 'line one\nline two');
+    assert.ok(environment.PATH.split(':').includes(join(home, 'tools')));
+    assert.equal(environment.TERM, undefined);
+    assert.ok(diagnostics.variableNames.every(name => !name.includes('=')));
+  }
+});

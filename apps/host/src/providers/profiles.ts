@@ -13,6 +13,7 @@ import {
   type RenameProviderProfileInput,
 } from '@nesvo/contracts';
 import { SessionError } from '../sessions/session-error';
+import { terminalEnvironment } from '../environment/source';
 
 const execute = promisify(execFile);
 const directoryKey = (path: string) =>
@@ -35,7 +36,10 @@ async function ownedDirectory(path: string, signal: AbortSignal) {
           "$ErrorActionPreference = 'Stop'; $acl = Get-Acl -LiteralPath $env:NESVO_PROFILE_DIRECTORY; $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
         ],
         {
-          env: { ...process.env, NESVO_PROFILE_DIRECTORY: canonical },
+          env: {
+            ...terminalEnvironment.pick(['SystemRoot', 'PATH', 'TEMP', 'TMP']),
+            NESVO_PROFILE_DIRECTORY: canonical,
+          },
           signal,
           timeout: 5_000,
           maxBuffer: 4096,
@@ -63,13 +67,10 @@ export const profileEnvironment = (provider: Provider, directory?: string) =>
 export function providerEnvironment(
   overrides?: Readonly<Record<string, string>>,
 ) {
-  const environment = { ...process.env };
-  if (process.platform === 'win32' && overrides) {
-    const names = new Set(Object.keys(overrides).map(key => key.toUpperCase()));
-    for (const key of Object.keys(environment))
-      if (names.has(key.toUpperCase())) delete environment[key];
-  }
-  return { ...environment, ...overrides };
+  return terminalEnvironment.childEnvironment({
+    keepNesvo: ['NESVO_DATA_DIR'],
+    set: overrides,
+  });
 }
 
 const columns = 'id, provider, label, config_directory AS configDirectory';

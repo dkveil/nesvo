@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { terminalEnvironment } from '../environment/source';
 
 const QUERY_TIMEOUT_MS = 10_000;
 
@@ -12,7 +13,13 @@ export const processCreatedAt = async (pid: number): Promise<number | null> => {
     const { stdout } = await run(
       '/bin/ps',
       ['-o', 'lstart=', '-p', String(pid)],
-      { env: { ...process.env, LC_ALL: 'C' }, timeout: QUERY_TIMEOUT_MS },
+      {
+        env: {
+          ...terminalEnvironment.pick(['PATH', 'HOME', 'TMPDIR']),
+          LC_ALL: 'C',
+        },
+        timeout: QUERY_TIMEOUT_MS,
+      },
     );
     const createdAt = Date.parse(stdout.trim());
     return Number.isFinite(createdAt) ? createdAt : null;

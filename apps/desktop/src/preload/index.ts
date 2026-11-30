@@ -20,6 +20,9 @@ import {
   diskSpaceSettingInputSchema,
   toolPathDiagnosticsSchema,
   toolPathSettingInputSchema,
+  terminalEnvironmentDiagnosticsInputSchema,
+  terminalEnvironmentDiagnosticsSchema,
+  terminalEnvironmentInputSchema,
   configurationInboxLookupResultSchema,
   configurationInboxLookupSchema,
   configurationInboxSendResultSchema,
@@ -742,6 +745,22 @@ const api: DesktopApi = {
       toolPathDiagnosticsSchema.parse(
         await ipcRenderer.invoke(
           'nesvo:tool-path-diagnostics',
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    terminalEnvironment: async (input, hostId) =>
+      configurationResultSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:terminal-environment',
+          terminalEnvironmentInputSchema.parse(input),
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    terminalEnvironmentDiagnostics: async (input, hostId) =>
+      terminalEnvironmentDiagnosticsSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:terminal-environment-diagnostics',
+          terminalEnvironmentDiagnosticsInputSchema.parse(input),
           hostIdSchema.parse(hostId),
         ),
       ),

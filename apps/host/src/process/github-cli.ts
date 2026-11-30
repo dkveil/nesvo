@@ -3,35 +3,13 @@ import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { OwnedProcessError, runOwnedProcess } from './owned-process';
+import { terminalEnvironment } from '../environment/source';
 
 const maxConcurrentProcesses = 6;
 const maxQueuedProcesses = 32;
 const installation =
   'Install the GitHub CLI (gh) on this computer and run gh auth login.';
 const signIn = 'Sign in with gh auth login on this computer.';
-const forwarded = [
-  'HOME',
-  'USERPROFILE',
-  'HOMEDRIVE',
-  'HOMEPATH',
-  'APPDATA',
-  'LOCALAPPDATA',
-  'XDG_CONFIG_HOME',
-  'GH_CONFIG_DIR',
-  'GH_HOST',
-  'PATH',
-  'SystemRoot',
-  'WINDIR',
-  'COMSPEC',
-  'PATHEXT',
-  'TEMP',
-  'TMP',
-  'TMPDIR',
-  'DBUS_SESSION_BUS_ADDRESS',
-  'XDG_RUNTIME_DIR',
-  'SSH_AUTH_SOCK',
-];
-
 export class PullRequestError extends Error {
   constructor(
     readonly code: 'invalid-request' | 'unavailable' | 'busy' | 'not-found',
@@ -70,7 +48,7 @@ function ghExecutable(): { command: string; prefix: string[] } {
     throw new PullRequestError('unavailable', installation);
   }
   const name = process.platform === 'win32' ? 'gh.exe' : 'gh';
-  for (const directory of (process.env.PATH ?? '').split(delimiter)) {
+  for (const directory of terminalEnvironment.path().split(delimiter)) {
     const entry = directory.replace(/^"|"$/g, '');
     if (!isAbsolute(entry)) continue;
     const candidate = join(entry, name);
@@ -84,6 +62,7 @@ function ghEnvironment(
   inferHost: boolean,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
+    ...terminalEnvironment.childEnvironment(),
     GH_PROMPT_DISABLED: '1',
     GH_NO_UPDATE_NOTIFIER: '1',
     GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',
@@ -91,10 +70,6 @@ function ghEnvironment(
     NO_COLOR: '1',
     GIT_TERMINAL_PROMPT: '0',
   };
-  for (const name of forwarded) {
-    const value = process.env[name];
-    if (value) env[name] = value;
-  }
   if (!inferHost) env.GH_HOST = 'github.com';
   if (fixture) env.ELECTRON_RUN_AS_NODE = '1';
   return env;

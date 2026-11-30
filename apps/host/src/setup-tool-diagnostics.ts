@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SetupDiagnosticsBatch } from '@nesvo/contracts';
 import { ConfigurationRefusal } from './workflows/configuration-changes';
+import { terminalEnvironment } from './environment/source';
 
 export type DiagnosticProvider = 'claude' | 'codex';
 export type DiagnosticExecutable = {
@@ -179,7 +180,7 @@ export class SetupToolDiagnostics {
             const { stdout } = await run(tool.file.path, ['--version'], {
               cwd,
               env: {
-                SystemRoot: process.env.SystemRoot,
+                ...terminalEnvironment.pick(['SystemRoot']),
                 PATH: dirname(tool.file.path),
                 CLAUDE_CONFIG_DIR: cwd,
                 CODEX_HOME: cwd,

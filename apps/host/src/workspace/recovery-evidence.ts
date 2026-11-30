@@ -2,6 +2,7 @@ import type { SessionInterruption } from '@nesvo/contracts';
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { runOwnedProcess } from '../workflows/steps/process';
+import { terminalEnvironment } from '../environment/source';
 
 type Evidence = NonNullable<SessionInterruption['workspace']>;
 
@@ -26,8 +27,7 @@ export async function recoveryWorkspace(
         cwd,
         signal,
         env: {
-          PATH: process.env.PATH,
-          SystemRoot: process.env.SystemRoot,
+          ...terminalEnvironment.pick(['PATH', 'SystemRoot']),
           GIT_TERMINAL_PROMPT: '0',
         },
         maxOutputBytes: 1024,

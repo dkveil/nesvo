@@ -21,6 +21,7 @@ import {
 } from './sessions';
 import { setupProfileAutonomySchema } from './computer-autonomy';
 import { toolPathDirectoriesSchema } from './tool-path';
+import { setupProfileEnvironmentSchema } from './terminal-environment';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const label = z
@@ -314,6 +315,7 @@ export const setupProfileDocumentSchema = z.strictObject({
   toolPath: z
     .strictObject({ directories: toolPathDirectoriesSchema })
     .optional(),
+  environment: setupProfileEnvironmentSchema.optional(),
   autonomy: setupProfileAutonomySchema.optional(),
   inbox: z
     .strictObject({
