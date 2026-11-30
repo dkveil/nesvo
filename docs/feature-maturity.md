@@ -1,6 +1,6 @@
 # Feature maturity
 
-Every feature area of Nesvo has a maturity status. The registry in `packages/contracts/src/feature-maturity.ts` is the only list. The desktop, the host, the `nesvo` CLI, the MCP tools and the changelog conventions read it. D103 describes the decision.
+Every feature area of Nesvo has a maturity status. The registry in `packages/contracts/src/feature-maturity.ts` is the only list. The desktop, the host, the `nesvo` CLI, the MCP tools and the changelog conventions read it. D104 describes the decision.
 
 ## Statuses
 
@@ -28,11 +28,11 @@ Every feature area of Nesvo has a maturity status. The registry in `packages/con
 | 10  | `session-files`        | Session files                                      | core         |
 | 11  | `automations`          | Automations                                        | experimental |
 | 12  | `subsessions`          | Subsessions and delegation                         | experimental |
-| 13  | `workflows`            | Workflows: definitions, graph editor, runs, gates  | experimental |
+| 13  | `workflows`            | Workflows                                          | experimental |
 | 14  | `lessons-gate-rules`   | Lessons and gate rules                             | experimental |
 | 15  | `pull-requests`        | Pull requests and code review                      | experimental |
 | 16  | `worktree-providers`   | Worktree providers and recipes                     | experimental |
-| 17  | `costs-usage`          | Costs, budgets and provider usage                  | experimental |
+| 17  | `costs`                | Costs and budgets                                  | experimental |
 | 18  | `agent-configuration`  | Setup profile and agent configuration              | experimental |
 | 19  | `mcp-integrations`     | MCP, hooks, integrations and repository trust      | experimental |
 | 20  | `external-messages`    | External messages, watchers and Inbox rules        | experimental |
@@ -41,10 +41,17 @@ Every feature area of Nesvo has a maturity status. The registry in `packages/con
 | 23  | `phone-access`         | Phone access                                       | experimental |
 | 24  | `session-terminal`     | Session terminal                                   | experimental |
 | 25  | `running-apps`         | Running apps                                       | experimental |
-| 26  | `data-privacy`         | Data, privacy and sharing settings                 | experimental |
+| 26  | `privacy-sharing`      | Privacy and sharing settings                       | experimental |
 | 27  | `component-catalog`    | Component catalog and scenario gallery             | dev          |
 
 Renderer folders map to areas in `apps/desktop/src/renderer/src/features/feature-visibility/surface-areas.ts`. Settings pages name their area in `widgets/settings/settings-pages.ts`. The mapping stays in the renderer so the contracts package contains no renderer paths. `apps/desktop/tests/feature-areas.test.mjs` fails when a folder under `widgets/` or `features/`, or a Settings page, belongs to no area, when a mapped folder no longer exists, and when an active area has no surface.
+
+Some surfaces are shared between a core area and an experimental one:
+
+- Basic settings includes the Devices page with configuration devices and CLI and MCP tokens, and data backups on the Data page. Privacy settings on that page belong to Privacy and sharing settings.
+- Onboarding and provider setup includes the provider usage indicator and the account icon in the rail. Costs and budgets covers the Costs view, budgets and provider usage holds.
+- Switching computers is core whenever more than one computer exists: the Computers entry in the rail and sidebar, the Computers settings page with status, Connect and Disconnect, and the computer pickers. Adding, removing and verifying SSH computers, and their installation, belong to Computers and SSH.
+- The MCP chip in the composer appears whenever MCP is shown. While MCP, hooks, integrations and repository trust is hidden, the chip appears only when a configured server needs authorization or failed, and it lists only those servers with their Authorize or Reconnect action.
 
 ## Visibility
 
