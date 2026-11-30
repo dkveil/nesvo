@@ -262,7 +262,10 @@ import {
   type InterfaceZoom,
   type WorkspaceEvent,
 } from '@nesvo/contracts';
-import { hydrateTerminalEnvironment } from './terminal-environment';
+import {
+  hookEnvironmentBroadcast,
+  hydrateTerminalEnvironment,
+} from './terminal-environment';
 
 const WINDOWS_APP_ID = 'app.nesvo.desktop';
 const appName = app.isPackaged ? app.getName() : 'Nesvo';
@@ -571,6 +574,18 @@ void app.whenReady().then(async () => {
             : []),
         ],
       },
+    });
+    hookEnvironmentBroadcast(next, () => {
+      void (async () => {
+        await hydrateTerminalEnvironment();
+        await computers
+          .execute(
+            'refresh-terminal-environment',
+            { trigger: 'system-broadcast' },
+            'local',
+          )
+          .catch(() => undefined);
+      })();
     });
     if (process.platform === 'win32' && app.isPackaged) {
       next.setAppDetails({

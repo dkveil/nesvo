@@ -21,6 +21,7 @@ import { KeyValueList } from '@/shared/ui/key-value-list';
 import { ListRow } from '@/shared/ui/list-row';
 import { SettingsRow } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { SelectField } from '@/shared/ui/select-field';
 import { Switch } from '@/shared/ui/switch';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -127,6 +128,17 @@ function EnvironmentNotices({
           {`${diagnostics.refresh.failure ?? 'The shell did not answer.'} New sessions keep the previous environment.`}
         </StatusMessage>
       )}
+      {diagnostics.platform === 'win32' &&
+        diagnostics.gitBash.state === 'missing' && (
+          <StatusMessage
+            variant="notice"
+            tone="error"
+            title="Git Bash was not found"
+          >
+            Claude Code on Windows needs Git Bash. Install Git for Windows, or
+            add CLAUDE_CODE_GIT_BASH_PATH below, then refresh the environment.
+          </StatusMessage>
+        )}
       {diagnostics.slow && (
         <StatusMessage
           variant="notice"
@@ -171,6 +183,18 @@ function EnvironmentDetails({
             label: 'Read at',
             value: new Date(diagnostics.capturedAt).toLocaleString(),
           },
+          ...(diagnostics.platform === 'win32'
+            ? [
+                {
+                  key: 'git-bash',
+                  label: 'Git Bash',
+                  value:
+                    diagnostics.gitBash.state === 'missing'
+                      ? 'Not found. Claude Code on Windows needs Git Bash.'
+                      : `${diagnostics.gitBash.path} (${diagnostics.gitBash.state === 'configured' ? 'set by you' : 'found'})`,
+                },
+              ]
+            : []),
           {
             key: 'ssh',
             label: 'SSH agent',
@@ -447,6 +471,36 @@ export function TerminalEnvironmentSetting({
           }
         />
       </SettingsRow>
+      {diagnostics?.platform === 'win32' && (
+        <SettingsRow
+          title="Step shell"
+          description="Runs command and action steps of workflows. Approved step definitions keep their text, so a step written for one shell may behave differently in another."
+        >
+          <SelectField
+            aria-label={`Step shell on ${name}`}
+            size="sm"
+            fullWidth={false}
+            disabled={disabled}
+            value={setting?.stepShell ?? 'cmd'}
+            onValueChange={value =>
+              setting &&
+              void apply({
+                ...setting,
+                stepShell: value as Setting['stepShell'],
+              })
+            }
+            options={[
+              { value: 'cmd', label: 'Command Prompt' },
+              { value: 'powershell', label: 'PowerShell' },
+              {
+                value: 'git-bash',
+                label: 'Git Bash',
+                disabled: diagnostics.gitBash.state === 'missing',
+              },
+            ]}
+          />
+        </SettingsRow>
+      )}
       <SettingsRow
         title="Additional variables"
         description="Added to every session, step and automation on this computer. Values are stored only here and are never shown again."

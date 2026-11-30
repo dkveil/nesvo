@@ -1,6 +1,6 @@
 import { accessSync, constants } from 'node:fs';
 import { dirname } from 'node:path';
-import { app } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import {
   prepareDesktopEnvironment,
   terminalEnvironment,
@@ -55,4 +55,20 @@ export const hydrateTerminalEnvironment = async () => {
   } catch {
     log.warn('The terminal environment could not be prepared.');
   }
+};
+
+const WM_SETTINGCHANGE = 0x001a;
+const BROADCAST_DEBOUNCE_MS = 750;
+
+let broadcastTimer: ReturnType<typeof setTimeout> | undefined;
+
+export const hookEnvironmentBroadcast = (
+  window: BrowserWindow,
+  onChange: () => void,
+) => {
+  if (process.platform !== 'win32') return;
+  window.hookWindowMessage(WM_SETTINGCHANGE, () => {
+    clearTimeout(broadcastTimer);
+    broadcastTimer = setTimeout(onChange, BROADCAST_DEBOUNCE_MS);
+  });
 };

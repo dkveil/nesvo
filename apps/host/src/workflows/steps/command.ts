@@ -8,6 +8,8 @@ import {
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { StepShell as StepShellChoice } from '@nesvo/contracts';
+import { terminalEnvironment } from '../../environment/source';
 import { filterResultText } from '../evidence';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { NO_OUTPUTS, parseStepOutputs } from './outputs';
@@ -104,7 +106,23 @@ export type StepShell = {
 const windowsScript = (body: string) =>
   ['@echo off', 'chcp 65001 >nul', ...body.split(/\r?\n/), ''].join('\r\n');
 
-export const prepareShell = async (body: string): Promise<StepShell> => {
+const temporaryScript = async (name: string, content: string) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nesvo-step-'));
+  const dispose = () => rm(directory, { recursive: true, force: true });
+  const script = join(directory, name);
+  try {
+    await writeFile(script, content, { mode: 0o600 });
+  } catch (error) {
+    await dispose().catch(() => undefined);
+    throw error;
+  }
+  return { script, dispose };
+};
+
+export const prepareShell = async (
+  body: string,
+  choice: StepShellChoice = terminalEnvironment.stepShell(),
+): Promise<StepShell> => {
   if (process.platform !== 'win32')
     return {
       command: '/bin/sh',
@@ -112,15 +130,51 @@ export const prepareShell = async (body: string): Promise<StepShell> => {
       windowsVerbatimArguments: false,
       dispose: () => Promise.resolve(),
     };
-  const directory = await mkdtemp(join(tmpdir(), 'nesvo-step-'));
-  const dispose = () => rm(directory, { recursive: true, force: true });
-  const script = join(directory, 'step.cmd');
-  try {
-    await writeFile(script, windowsScript(body), { mode: 0o600 });
-  } catch (error) {
-    await dispose().catch(() => undefined);
-    throw error;
+  if (choice === 'powershell') {
+    const { script, dispose } = await temporaryScript(
+      'step.ps1',
+      '\uFEFF' + body.replace(/\r?\n/g, '\r\n') + '\r\n',
+    );
+    const system = terminalEnvironment.pick(['SystemRoot']).SystemRoot;
+    return {
+      command: join(
+        system ?? 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe',
+      ),
+      args: [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        script,
+      ],
+      windowsVerbatimArguments: false,
+      dispose,
+    };
   }
+  if (choice === 'git-bash') {
+    const bash = terminalEnvironment.gitBashPath();
+    if (!bash)
+      throw new Error(
+        'The step shell is Git Bash, but Git Bash was not found on this computer. Install Git for Windows or choose another step shell in Settings.',
+      );
+    const { script, dispose } = await temporaryScript('step.sh', body + '\n');
+    return {
+      command: bash,
+      args: ['--noprofile', '--norc', script.replaceAll('\\', '/')],
+      windowsVerbatimArguments: false,
+      dispose,
+    };
+  }
+  const { script, dispose } = await temporaryScript(
+    'step.cmd',
+    windowsScript(body),
+  );
   return {
     command: process.env.ComSpec ?? 'cmd.exe',
     args: ['/d', '/s', '/c', `""${script}""`],
@@ -150,7 +204,10 @@ export async function runShellStep(
   let shell: StepShell | null = null;
   try {
     if (invocation?.batch)
-      shell = await prepareShell(['"' + invocation.executable + '"', ...invocation.args].join(' '));
+      shell = await prepareShell(
+        ['"' + invocation.executable + '"', ...invocation.args].join(' '),
+        'cmd',
+      );
     else if (!invocation) shell = await prepareShell(execution.definition.body);
     if (invocation) env.NESVO_SESSION_MODE = invocation.mode;
     result = await runOwnedProcess({

@@ -119,7 +119,7 @@ export const runRecipeCommand = async ({
   };
   let shell: StepShell | null = null;
   try {
-    shell = await prepareShell(command);
+    shell = await prepareShell(command, 'cmd');
     const result = await runOwnedProcess({
       command: shell.command,
       args: shell.args,

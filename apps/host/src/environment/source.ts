@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type {
+  StepShell,
   TerminalEnvironmentProbe,
   TerminalEnvironmentProbeInput,
   EnvironmentAttempt,
@@ -23,6 +24,7 @@ import {
   type ShellCandidate,
 } from './capture';
 import {
+  assign,
   childEnvironment,
   composeEnvironment,
   definedEnvironment,
@@ -33,6 +35,19 @@ import {
 } from './compose';
 import { findExecutable } from './executables';
 import { shellKindOf } from './shell-syntax';
+import {
+  captureWindowsShell,
+  commandlineProgram,
+  composeRegistryEnvironment,
+  detectWindowsShell,
+  findGitBash,
+  MACHINE_ENVIRONMENT_KEY,
+  readRegistryEnvironment,
+  SSH_AGENT_PIPE,
+  sshAgentPipeAnswers,
+  USER_ENVIRONMENT_KEY,
+  type RegistryLocations,
+} from './windows';
 import { fallbackDirectories, profileFilesFor } from './known-locations';
 
 export const HANDOVER_VARIABLE = 'NESVO_ENVIRONMENT_HANDOVER';
@@ -45,6 +60,7 @@ export type EnvironmentConfiguration = {
   pathDirectories: () => { setting: readonly string[]; profile: readonly string[] };
   additions: () => Readonly<Environment>;
   removals: () => readonly string[];
+  stepShell: () => StepShell;
   tools: () => readonly { name: string; origin: 'setting' | 'worktree-provider' | 'recipe' }[];
 };
 
@@ -91,6 +107,7 @@ const emptyConfiguration: EnvironmentConfiguration = {
   pathDirectories: () => ({ setting: [], profile: [] }),
   additions: () => ({}),
   removals: () => [],
+  stepShell: () => 'cmd',
   tools: () => [],
 };
 
@@ -144,6 +161,8 @@ export class TerminalEnvironment {
   };
   private previousMultishell: string | undefined;
   private captureOptions: CaptureOptions = {};
+  private sshPipe = false;
+  private gitBashAdded = false;
   private listeners = new Set<(trigger: EnvironmentRefreshTrigger) => void>();
 
   reset(
@@ -204,6 +223,8 @@ export class TerminalEnvironment {
   }
 
   private home() {
+    if (this.platform === 'win32')
+      return this.inherited.USERPROFILE || accountHome();
     return this.inherited.HOME || accountHome();
   }
 
@@ -294,6 +315,8 @@ export class TerminalEnvironment {
       openFiles: null,
       umask: null,
     };
+    if (this.platform === 'win32' && !this.captureDisabled())
+      return this.captureWindows(base);
     if (this.platform === 'win32' || this.captureDisabled())
       return {
         ...base,
@@ -347,6 +370,176 @@ export class TerminalEnvironment {
     };
   }
 
+  private registryLocations(): RegistryLocations {
+    const override = this.inherited.NESVO_TEST_ENVIRONMENT_REGISTRY;
+    if (override && this.inherited.NESVO_TEST_MODE === '1') {
+      const [machine, user] = override.split('|');
+      if (machine && user) return { machine, user };
+    }
+    return { machine: MACHINE_ENVIRONMENT_KEY, user: USER_ENVIRONMENT_KEY };
+  }
+
+  private async captureWindows(base: {
+    capturedAt: string;
+    capturedBy: 'host';
+    loadProfile: boolean;
+    openFiles: null;
+    umask: null;
+  }): Promise<Captured> {
+    const attempts: EnvironmentAttempt[] = [];
+    const started = performance.now();
+    const registry = await readRegistryEnvironment(
+      this.inherited,
+      this.registryLocations(),
+      this.captureOptions.run,
+    );
+    attempts.push({
+      step: 'registry',
+      program: 'powershell.exe',
+      state: registry.entries
+        ? 'resolved'
+        : registry.result.state === 'timed-out'
+          ? 'timed-out'
+          : 'failed',
+      durationMs: Math.round(performance.now() - started),
+      detail: registry.entries ? null : 'The registry could not be read.',
+    });
+    this.sshPipe = await sshAgentPipeAnswers(
+      this.inherited.NESVO_TEST_MODE === '1' &&
+        this.inherited.NESVO_TEST_SSH_AGENT_PIPE
+        ? this.inherited.NESVO_TEST_SSH_AGENT_PIPE
+        : SSH_AGENT_PIPE,
+    );
+    if (!registry.entries)
+      return {
+        ...base,
+        source: 'fallback',
+        variables: null,
+        fallbackPath: null,
+        shell: null,
+        shellKind: null,
+        shellOrigin: 'registry',
+        durationMs: null,
+        attempts,
+      };
+    const registryEnvironment = composeRegistryEnvironment(
+      registry.entries.machine,
+      registry.entries.user,
+      this.inherited,
+    );
+    const layered: Environment = { ...this.inherited };
+    const inheritedPath = Object.entries(this.inherited)
+      .filter(([name]) => name.toUpperCase() === 'PATH')
+      .map(([, value]) => value)
+      .join(';');
+    assign(layered, registryEnvironment, 'win32');
+    assign(
+      layered,
+      {
+        Path: [registryEnvironment.Path ?? '', inheritedPath]
+          .filter(Boolean)
+          .join(';'),
+      },
+      'win32',
+    );
+    const loadProfile = base.loadProfile;
+    const detected = detectWindowsShell(this.requestedShell(), layered);
+    const result = (
+      source: EnvironmentSource,
+      variables: Environment,
+      shell: string | null,
+      shellKind: ShellKind | null,
+      shellOrigin: ShellOrigin,
+      durationMs: number | null,
+    ): Captured => ({
+      ...base,
+      source,
+      variables,
+      fallbackPath: null,
+      shell,
+      shellKind,
+      shellOrigin,
+      durationMs,
+      attempts,
+    });
+    if (detected) {
+      const captured = await captureWindowsShell(
+        detected,
+        layered,
+        loadProfile,
+        this.captureOptions.run,
+      );
+      attempts.push({
+        step: 'login-shell',
+        program: detected.shell,
+        state: captured.state,
+        durationMs: captured.durationMs,
+        detail: captured.detail,
+      });
+      if (captured.capture) {
+        const merged = { ...layered };
+        const shellPath = Object.entries(captured.capture.parsed.variables)
+          .filter(([name]) => name.toUpperCase() === 'PATH')
+          .map(([, value]) => value)
+          .join(';');
+        assign(merged, captured.capture.parsed.variables, 'win32');
+        assign(
+          merged,
+          { Path: [shellPath, layered.Path].filter(Boolean).join(';') },
+          'win32',
+        );
+        return result(
+          'login-shell',
+          merged,
+          detected.shell,
+          captured.capture.kind,
+          detected.origin,
+          captured.durationMs,
+        );
+      }
+    }
+    if (
+      !findExecutable('node', layered.Path ?? '', 'win32', layered.PATHEXT)
+    ) {
+      const powershell = commandlineProgram('powershell.exe', layered);
+      if (powershell) {
+        const captured = await captureWindowsShell(
+          { shell: powershell, origin: 'registry' },
+          layered,
+          true,
+          this.captureOptions.run,
+        );
+        attempts.push({
+          step: 'powershell-profile',
+          program: powershell,
+          state: captured.state,
+          durationMs: captured.durationMs,
+          detail: captured.detail,
+        });
+        if (captured.capture) {
+          const merged = { ...layered };
+          assign(merged, captured.capture.parsed.variables, 'win32');
+          return result(
+            'powershell-profile',
+            merged,
+            powershell,
+            'powershell',
+            'registry',
+            captured.durationMs,
+          );
+        }
+      }
+    }
+    return result(
+      'registry',
+      layered,
+      null,
+      null,
+      'registry',
+      Math.round(performance.now() - started),
+    );
+  }
+
   private stampFiles() {
     this.files = profileFilesFor(
       this.captured?.shellKind ?? null,
@@ -358,7 +551,7 @@ export class TerminalEnvironment {
 
   async ensureFresh() {
     if (this.inFlight) return this.inFlight;
-    if (this.captureDisabled() || this.platform === 'win32') return;
+    if (this.captureDisabled()) return;
     if (Date.now() - this.checkedAt < FRESHNESS_CHECK_MS) return;
     this.checkedAt = Date.now();
     const changed = this.files.some(file => {
@@ -375,6 +568,34 @@ export class TerminalEnvironment {
 
   invalidate() {
     this.composed = null;
+  }
+
+  private gitBash(
+    environment: Readonly<Environment>,
+  ): TerminalEnvironmentDiagnostics['gitBash'] {
+    if (this.platform !== 'win32') return { state: 'not-applicable', path: null };
+    const configured = environment.CLAUDE_CODE_GIT_BASH_PATH;
+    if (configured)
+      return {
+        state: this.gitBashAdded ? 'found' : 'configured',
+        path: configured,
+      };
+    return { state: 'missing', path: null };
+  }
+
+  stepShell(): StepShell {
+    return this.configuration.stepShell();
+  }
+
+  gitBashPath() {
+    return this.compose().environment.CLAUDE_CODE_GIT_BASH_PATH ?? null;
+  }
+
+  gitBashMissing() {
+    return (
+      this.platform === 'win32' &&
+      !this.compose().environment.CLAUDE_CODE_GIT_BASH_PATH
+    );
   }
 
   private compose() {
@@ -405,6 +626,17 @@ export class TerminalEnvironment {
       additions: this.configuration.additions(),
       home: this.home(),
     });
+    this.gitBashAdded = false;
+    if (
+      this.platform === 'win32' &&
+      !this.composed.environment.CLAUDE_CODE_GIT_BASH_PATH
+    ) {
+      const bash = findGitBash(this.composed.environment);
+      if (bash) {
+        this.composed.environment.CLAUDE_CODE_GIT_BASH_PATH = bash;
+        this.gitBashAdded = true;
+      }
+    }
     return this.composed;
   }
 
@@ -648,8 +880,17 @@ export class TerminalEnvironment {
       removedNames: composed.removed.slice(0, 2048),
       configuredNames: Object.keys(this.configuration.additions()).slice(0, 64),
       tools,
-      gitBash: { state: 'not-applicable', path: null },
-      sshAgent: socketExists
+      gitBash: this.gitBash(environment),
+      sshAgent:
+        this.platform === 'win32'
+          ? this.sshPipe
+            ? { state: 'pipe', detail: null }
+            : {
+                state: 'missing',
+                detail:
+                  'No SSH agent answers on the OpenSSH named pipe. Start the OpenSSH Authentication Agent service or the agent of your password manager.',
+              }
+          : socketExists
         ? { state: 'socket', detail: null }
         : {
             state: 'missing',

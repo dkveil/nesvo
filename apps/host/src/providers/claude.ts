@@ -1733,6 +1733,15 @@ export function startClaude(options: {
         throw new Error(
           inspection.status.detail ?? 'Claude Code is unavailable.',
         );
+      if (
+        inspection.executable.prefix.length === 0 &&
+        terminalEnvironment.gitBashMissing()
+      )
+        return {
+          status: 'failed',
+          error:
+            'Claude Code on Windows needs Git Bash. Install Git for Windows, or add CLAUDE_CODE_GIT_BASH_PATH in Settings › About › Terminal environment, then refresh the environment.',
+        };
       if (!inspection.status.modes.includes(options.mode))
         return {
           status: 'failed',

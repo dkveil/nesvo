@@ -590,6 +590,7 @@ export const serveHost = ({
         }),
         additions: () => environmentSettings.additions(),
         removals: () => environmentSettings.removals(),
+        stepShell: () => environmentSettings.setting().stepShell,
         tools: () => environmentSettings.tools(),
       });
       toolPath.onChange(() => terminalEnvironment.invalidate());
