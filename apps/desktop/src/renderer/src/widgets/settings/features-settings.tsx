@@ -47,11 +47,8 @@ export function FeaturesSettings() {
         description="Experimental areas stay hidden until you show them. Hidden areas keep running, and their Inbox items still arrive. Showing an area never changes permissions."
       >
         <SettingsRow
-          title={
-            <label htmlFor="settings-experimental-all">
-              Show all experimental features
-            </label>
-          }
+          title="Show all experimental features"
+          htmlFor="settings-experimental-all"
           description="Includes areas marked experimental in later versions."
         >
           <Switch
@@ -69,10 +66,7 @@ export function FeaturesSettings() {
           .map(area => {
             const switchId = `settings-feature-${area.id}`;
             return (
-              <SettingsRow
-                key={area.id}
-                title={<label htmlFor={switchId}>{area.label}</label>}
-              >
+              <SettingsRow key={area.id} title={area.label} htmlFor={switchId}>
                 <Switch
                   id={switchId}
                   aria-label={`Show ${area.label}`}
