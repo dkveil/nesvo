@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SidebarResizer } from '@/pages/workspace/sidebar-resizer';
+import { SidebarResizer } from '@/pages/workspace/shell/sidebar-resizer';
 
 export const ResizerHarness = () => {
   const [width, setWidth] = useState(256);

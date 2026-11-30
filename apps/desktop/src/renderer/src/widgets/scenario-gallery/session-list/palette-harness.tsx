@@ -4,7 +4,7 @@ import {
   paletteSessions,
   workspaceCommands,
   type WorkspaceCommandActions,
-} from '@/pages/workspace/workspace-commands';
+} from '@/pages/workspace/shell/workspace-commands';
 import type { ScenarioContext } from '../scenario';
 import { localComputer } from '../fixtures/computers';
 import { DialogHarness } from './dialog-harness';
