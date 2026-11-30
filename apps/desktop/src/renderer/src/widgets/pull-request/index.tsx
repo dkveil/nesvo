@@ -773,7 +773,7 @@ export default function PullRequestPanel({
             )}
           </TabPanel>
           {sendTargetTitle && tab !== 'summary' && tab !== 'agent-review' && (
-            <p className="shrink-0 truncate border-t px-3 py-1 text-2xs text-muted-foreground">
+            <p className="helper-text shrink-0 truncate border-t px-3 py-1">
               Comments go to the composer of{' '}
               <span className="text-foreground">{sendTargetTitle}</span>.
               Nothing is sent until you press Send.

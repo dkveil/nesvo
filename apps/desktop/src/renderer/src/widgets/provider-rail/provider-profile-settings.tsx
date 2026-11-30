@@ -92,7 +92,7 @@ export function ProviderProfileSettings({
         className="px-3"
       >
         {selected && (
-          <p className="text-xs text-muted-foreground">
+          <p className="helper-text">
             {selected.label} ·{' '}
             {connected
               ? status.state.loading

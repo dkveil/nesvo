@@ -393,7 +393,7 @@ function ComputerCosts({
             {Object.entries(report.transcripts).map(([provider, status]) =>
               status === 'available' ||
               (status === 'missing' && !report.totals.turnCount) ? null : (
-                <p key={provider} className="text-xs text-muted-foreground">
+                <p key={provider} className="helper-text">
                   {status === 'missing'
                     ? `No transcripts from ${provider} on this computer.`
                     : `Some ${provider} transcripts could not be read. Totals may be incomplete.`}
@@ -461,7 +461,7 @@ function ComputerCosts({
           >
             Budgets
           </SectionLabel>
-          <p className="text-xs text-muted-foreground">
+          <p className="helper-text">
             Periods use {budgets.timeZone}. Limits use known transcript costs.
           </p>
           {budgets.budgets.length === 0 ? (
@@ -540,7 +540,7 @@ function ComputerCosts({
                         </Button>
                       </div>
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="helper-text">
                       {scopeLabels[budget.scope]} ·{' '}
                       {periodLabels[budget.period]}
                     </p>
@@ -552,9 +552,7 @@ function ComputerCosts({
                       aria-valuetext={`${formatSpend(spend)} / ${formatSpend(limit)}`}
                     />
                     {costCoverage(totals) && (
-                      <p className="text-xs text-muted-foreground">
-                        {costCoverage(totals)}
-                      </p>
+                      <p className="helper-text">{costCoverage(totals)}</p>
                     )}
                   </li>
                 );

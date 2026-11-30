@@ -385,9 +385,7 @@ function RowSpecimens() {
               <p className="line-clamp-2 text-muted-foreground">
                 A wrapped summary of the request that needs a decision.
               </p>
-              <p className="text-2xs text-muted-foreground">
-                Result · v2 · Pending
-              </p>
+              <p className="helper-text">Result · v2 · Pending</p>
             </div>
             <div className="flex items-center gap-1.5 self-center">
               <Button variant="secondary">Accept</Button>

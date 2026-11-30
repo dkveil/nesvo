@@ -102,7 +102,7 @@ export function WorkerDiff({
           />
         </div>
       ) : (
-        <p className="px-2 py-4 text-xs text-muted-foreground">
+        <p className="helper-text px-2 py-4">
           {selected
             ? 'No text lines changed.'
             : patch

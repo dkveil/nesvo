@@ -108,7 +108,7 @@ export function CodeReviewSettings({
   const conventions = settings.settings?.conventions ?? [];
   return (
     <div className="space-y-6">
-      <p className="text-xs text-muted-foreground">
+      <p className="helper-text">
         Profiles and conventions are stored on the selected computer.
       </p>
       {settings.status === 'error' && (

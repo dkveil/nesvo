@@ -586,7 +586,7 @@ export function PullRequestsView({
                   ))}
                 </ul>
                 {truncated && (
-                  <p className="px-2 pt-2 text-2xs text-muted-foreground">
+                  <p className="helper-text px-2 pt-2">
                     {isAll
                       ? 'Showing the most recent pull requests of each repository. Search to narrow the list.'
                       : 'Showing the most recent pull requests. Search to narrow the list.'}

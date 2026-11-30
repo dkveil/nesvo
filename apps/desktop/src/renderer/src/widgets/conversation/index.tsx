@@ -1603,7 +1603,7 @@ export function Conversation({
                       padding="sm"
                       aria-label={approval.title}
                     >
-                      <p className="px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      <p className="helper-text px-2 py-1 [overflow-wrap:anywhere]">
                         {approval.directory ?? session.directory}
                       </p>
                       <CodeBlock

@@ -66,10 +66,7 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
         })}
       </ListGroup>
       <div className="flex items-center justify-between gap-3">
-        <p
-          id="onboarding-provider-check"
-          className="text-xs leading-5 text-muted-foreground"
-        >
+        <p id="onboarding-provider-check" className="helper-text">
           {checking
             ? 'Wait for the current check to finish.'
             : missing

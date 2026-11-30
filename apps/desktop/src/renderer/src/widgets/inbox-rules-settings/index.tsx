@@ -310,7 +310,7 @@ export function InboxRulesSettings({
   const names = new Set(catalog?.rules.map(rule => rule.name) ?? []);
   return (
     <div className="space-y-6" data-settings="inbox-rules">
-      <p className="text-xs text-muted-foreground">
+      <p className="helper-text">
         Inbox rules add review gates for this computer or a trusted project.
       </p>
       {error && (
@@ -417,7 +417,7 @@ export function InboxRulesSettings({
             <SkeletonList label="Loading Inbox rules" rows={2} />
           </div>
         ) : catalog.rules.length === 0 ? (
-          <p className="px-3 py-3 text-xs text-muted-foreground">
+          <p className="helper-text px-3 py-3">
             No Inbox rules yet. Add a suggestion below or write one.
           </p>
         ) : (
@@ -590,7 +590,7 @@ export function InboxRulesSettings({
               {proposing ? 'Proposing…' : 'Propose a rule'}
             </Button>
           </div>
-          <p className="text-2xs text-muted-foreground">
+          <p className="helper-text">
             Review the proposed file before saving it.
           </p>
         </div>

@@ -221,7 +221,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
           <header className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-10 pt-2">
             <div className="flex items-center justify-between gap-4">
               <SectionLabel as="p">Getting started</SectionLabel>
-              <p className="text-2xs text-muted-foreground tabular-nums">
+              <p className="helper-text tabular-nums">
                 Step {index + 1} of {visibleSteps.length}
               </p>
             </div>

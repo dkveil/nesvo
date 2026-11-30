@@ -241,7 +241,7 @@ function DetailFacts({
   directory?: string;
 }) {
   return (
-    <p className="flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground">
+    <p className="helper-text flex min-w-0 items-center gap-x-1.5">
       <span className="shrink-0">{facts.filter(Boolean).join(' · ')}</span>
       {directory && (
         <>
@@ -1005,9 +1005,7 @@ export function ReviewInbox({
               <div className="space-y-1">
                 <DetailFacts facts={[launch.agent]} directory={launch.folder} />
                 {launch.prompt && <DetailText>{launch.prompt}</DetailText>}
-                <p className="text-xs text-muted-foreground">
-                  {item.rule?.description}
-                </p>
+                <p className="helper-text">{item.rule?.description}</p>
               </div>
             ) : (
               <InboxRuleSummary
@@ -1310,15 +1308,12 @@ export function ReviewInbox({
                 directory={directory}
               />
               {approval.automation ? (
-                <p
-                  data-automation-refusal=""
-                  className="text-xs text-muted-foreground"
-                >
+                <p data-automation-refusal="" className="helper-text">
                   {automationRefusal(approval.automation)}
                 </p>
               ) : (
                 approval.allowRuleReason && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="helper-text">
                     Always allow unavailable. {approval.allowRuleReason}
                   </p>
                 )

@@ -74,7 +74,7 @@ export default function ComponentCatalog() {
             <h1 className="text-title font-semibold tracking-tight">
               Components
             </h1>
-            <p className="text-xs leading-5 text-muted-foreground">
+            <p className="helper-text">
               Development catalog of shared/ui. See docs/design-system.md for
               rules. Sample copy only.
             </p>

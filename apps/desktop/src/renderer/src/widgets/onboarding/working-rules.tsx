@@ -62,7 +62,7 @@ export function WorkingRules({
         />
         <h2 className="text-ui font-medium">Bring your working rules</h2>
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">
+      <p className="helper-text">
         Get a read-only summary of your user and project instruction files from
         an agent. The selected agent receives their text for the summary.
       </p>
@@ -118,18 +118,16 @@ export function WorkingRules({
             {review.summary}
           </p>
           {review.sources.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {review.sources.join(' · ')}
-            </p>
+            <p className="helper-text">{review.sources.join(' · ')}</p>
           )}
           {review.limited && (
-            <p className="text-xs text-muted-foreground">
+            <p className="helper-text">
               The review covered a limited set of files or excerpts.
             </p>
           )}
         </div>
       )}
-      <p className="text-2xs text-muted-foreground">
+      <p className="helper-text">
         Nesvo proposes lessons from recorded incidents for review in the Inbox.
         Approved lessons guide matching work.
       </p>

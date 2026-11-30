@@ -255,16 +255,14 @@ export function InboxAssistant({
           {row && context && (
             <section className="space-y-1">
               <h3 className="text-ui font-medium">Why this is here</h3>
-              <p className="text-xs text-muted-foreground">
-                {context.explanation}
-              </p>
+              <p className="helper-text">{context.explanation}</p>
               {context.route && (
-                <p className="text-xs text-muted-foreground">
+                <p className="helper-text">
                   Delivery · {routes[context.route]}
                 </p>
               )}
               {context.rule && (
-                <p className="text-xs text-muted-foreground">
+                <p className="helper-text">
                   {context.rule.name} · {context.rule.scope} rule · Current
                   match {context.rule.current}
                 </p>

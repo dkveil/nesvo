@@ -134,14 +134,14 @@ export function GateRuleRow({
               </time>
             </div>
             {row.current && (
-              <p className="text-xs text-muted-foreground line-through [overflow-wrap:anywhere]">
+              <p className="helper-text line-through [overflow-wrap:anywhere]">
                 {row.current.rule}
               </p>
             )}
             <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
               {proposal.body.rule}
             </p>
-            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            <p className="helper-text [overflow-wrap:anywhere]">
               {sourceLabel}: “{proposal.quote}”
             </p>
             {proposal.kind === 'check' && (

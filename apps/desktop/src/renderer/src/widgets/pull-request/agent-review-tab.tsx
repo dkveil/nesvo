@@ -299,9 +299,7 @@ export function AgentReviewTab({
             )}
             {draft.summary && (
               <div className="rounded-surface border bg-card px-3 py-2">
-                <p className="mb-1 text-2xs font-medium text-muted-foreground">
-                  Summary
-                </p>
+                <p className="helper-text mb-1 font-medium">Summary</p>
                 <MessageBody
                   body={draft.summary}
                   className="text-xs leading-5"
@@ -316,7 +314,7 @@ export function AgentReviewTab({
                 </StatusMessage>
               )}
             {draft.filtered > 0 && (
-              <p className="text-2xs text-muted-foreground">
+              <p className="helper-text">
                 {draft.filtered} more{' '}
                 {draft.filtered === 1 ? 'finding was' : 'findings were'} left
                 out by the profile’s types, severity or limit.

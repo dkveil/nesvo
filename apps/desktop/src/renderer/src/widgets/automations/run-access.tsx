@@ -22,7 +22,7 @@ export function JobAccess({ job }: { job: ScheduledJob }) {
   return (
     <section aria-label="Access" className="space-y-1.5" data-job-access="">
       <SectionLabel>Access</SectionLabel>
-      <p className="text-xs text-muted-foreground">{accessSummary(job)}</p>
+      <p className="helper-text">{accessSummary(job)}</p>
       {job.mode !== 'full-access' && job.rules.length > 0 && (
         <p className="flex flex-wrap gap-1" aria-label="Allow rules">
           {job.rules.map(rule => (
@@ -52,7 +52,7 @@ export function RunAccess({ run }: { run: ScheduledJobRun }) {
     >
       <SectionLabel>Rules used</SectionLabel>
       {run.choicesUsed?.length ? (
-        <p className="text-xs text-muted-foreground" data-run-choices="">
+        <p className="helper-text" data-run-choices="">
           Relied on{' '}
           {run.choicesUsed
             .map(name => scheduledJobPermissionLabels[name])

@@ -510,7 +510,7 @@ export function CodeTab({
                     {diff && file.patch ? (
                       renderFileDiff(file, false)
                     ) : (
-                      <p className="px-4 py-3 text-xs text-muted-foreground">
+                      <p className="helper-text px-4 py-3">
                         {file.patch
                           ? 'This change cannot be shown as numbered lines.'
                           : 'No text diff for this file. It may be binary, renamed without changes or too large.'}

@@ -42,9 +42,7 @@ export function WelcomeStep() {
             />
             <div>
               <p className="text-ui font-medium">{title}</p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {detail}
-              </p>
+              <p className="helper-text">{detail}</p>
             </div>
           </li>
         ))}

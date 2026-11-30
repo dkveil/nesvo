@@ -159,7 +159,7 @@ function TimelineEntry({
           </div>
         </>
       ) : (
-        <p className="px-3 py-2 text-2xs text-muted-foreground">No comment.</p>
+        <p className="helper-text px-3 py-2">No comment.</p>
       )}
     </li>
   );

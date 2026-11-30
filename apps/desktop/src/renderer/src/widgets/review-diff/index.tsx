@@ -180,7 +180,7 @@ export default function ReviewDiff({
     />
   );
   const fallback = (
-    <p className="p-4 text-xs leading-6 text-muted-foreground">
+    <p className="helper-text p-4 leading-6">
       This change cannot be displayed as numbered lines. Open the raw patch to
       inspect the saved content.
     </p>
@@ -222,7 +222,7 @@ export default function ReviewDiff({
       </SidePanelHeader>
       <div className="shrink-0 border-b px-3 py-2.5">
         <p className="truncate text-ui font-medium">{review.title}</p>
-        <p className="mt-1 text-2xs text-muted-foreground">
+        <p className="helper-text mt-1">
           Saved changes · Start → end of this turn
         </p>
       </div>
@@ -274,7 +274,7 @@ export default function ReviewDiff({
       )}
       {parsed.metadata.has(path) && (
         <p
-          className="shrink-0 border-b px-4 py-2 text-2xs text-muted-foreground"
+          className="helper-text shrink-0 border-b px-4 py-2"
           aria-label="File metadata"
         >
           {parsed.metadata.get(path)}
@@ -288,16 +288,14 @@ export default function ReviewDiff({
         {selectedFile && selectedFile.unifiedLineCount > 0 ? (
           !fullscreen && renderViewer(selectedFile)
         ) : fileInfo && parsed.metadata.has(path) ? (
-          <p className="p-4 text-xs leading-6 text-muted-foreground">
+          <p className="helper-text p-4 leading-6">
             File metadata changed. No text lines changed. The raw patch
             preserves the exact details.
           </p>
         ) : fileInfo ? (
           fallback
         ) : (
-          <p className="p-4 text-xs text-muted-foreground">
-            No file changes were recorded.
-          </p>
+          <p className="helper-text p-4">No file changes were recorded.</p>
         )}
       </div>
       <DiffFullscreen

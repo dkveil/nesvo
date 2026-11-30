@@ -330,7 +330,7 @@ export function RoutinesStep({
           action={workflowAction}
         />
       </SettingsRows>
-      <p className="text-xs leading-5 text-muted-foreground">
+      <p className="helper-text">
         Everything is optional and editable. Automations are added paused and
         workflows run only after you choose to use them.
       </p>

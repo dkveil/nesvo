@@ -91,10 +91,7 @@ export function WorkerWorktree({ parent, worker, enabled }: Props) {
           {result && (
             <>
               <WorkerDiff patch={result.diff} truncated={result.truncated} />
-              <p
-                className="truncate text-xs text-muted-foreground"
-                title={result.branch}
-              >
+              <p className="helper-text truncate" title={result.branch}>
                 Worker branch · {result.branch}
               </p>
               {result.truncated && (

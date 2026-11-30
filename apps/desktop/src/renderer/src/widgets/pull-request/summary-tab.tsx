@@ -93,7 +93,7 @@ export function SummaryTab({
               ))}
             </ul>
           ) : (
-            <p className="text-2xs text-muted-foreground">No reviewers</p>
+            <p className="helper-text">No reviewers</p>
           )}
         </Section>
         <Section title="Labels">
@@ -106,7 +106,7 @@ export function SummaryTab({
               ))}
             </ul>
           ) : (
-            <p className="text-2xs text-muted-foreground">No labels</p>
+            <p className="helper-text">No labels</p>
           )}
         </Section>
       </div>
@@ -152,7 +152,7 @@ export function SummaryTab({
             className="text-ui leading-6 [&_details]:space-y-2 [&_summary]:cursor-pointer [&_summary]:font-medium"
           />
         ) : (
-          <p className="text-xs text-muted-foreground">No description.</p>
+          <p className="helper-text">No description.</p>
         )}
       </Section>
       {pullRequest.state === 'open' && (

@@ -28,11 +28,7 @@ export function CatalogSection({
         >
           {title}
         </h2>
-        {description && (
-          <p className="max-w-2xl text-xs leading-5 text-muted-foreground">
-            {description}
-          </p>
-        )}
+        {description && <p className="helper-text max-w-2xl">{description}</p>}
       </header>
       <div className="space-y-3">{children}</div>
     </section>

@@ -329,7 +329,7 @@ export function AutomationDetail({
               </p>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{nextRuns(job, now)}</p>
+          <p className="helper-text">{nextRuns(job, now)}</p>
           {dailyRunCap !== undefined && (
             <KeyValueList
               entries={[
@@ -507,14 +507,14 @@ export function AutomationDetail({
                     )}
                     {run.report && (
                       <div className="px-3 pb-2">
-                        <p className="line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                        <p className="helper-text line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
                           {run.report}
                         </p>
                       </div>
                     )}
                     {runAccessLine(run) && (
                       <p
-                        className="px-3 pb-2 text-2xs text-muted-foreground"
+                        className="helper-text px-3 pb-2"
                         data-run-authority=""
                       >
                         {runAccessLine(run)}
@@ -527,7 +527,7 @@ export function AutomationDetail({
           ) : (
             !runsLoading &&
             !runsError && (
-              <p className="px-2 py-2 text-xs text-muted-foreground">
+              <p className="helper-text px-2 py-2">
                 No runs yet. Use Run now or wait for the schedule.
               </p>
             )

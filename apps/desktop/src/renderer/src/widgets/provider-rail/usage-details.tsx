@@ -85,10 +85,7 @@ export function UsageDetails({
         )}
       </header>
       {data?.account?.label && (
-        <p
-          className="truncate text-2xs text-muted-foreground"
-          title={data.account.label}
-        >
+        <p className="helper-text truncate" title={data.account.label}>
           {data.account.label}
         </p>
       )}
@@ -116,7 +113,7 @@ export function UsageDetails({
                   stale={outdated}
                   aria-valuetext={`${formatPercent(window.usedPercent)} used${outdated ? ', stale observation' : ''}`}
                 />
-                <p className="text-2xs text-muted-foreground tabular-nums">
+                <p className="helper-text tabular-nums">
                   {window.resetsAt ? (
                     <Hint label={formatResetTime(window.resetsAt)}>
                       <time
@@ -136,22 +133,20 @@ export function UsageDetails({
           })}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="helper-text">
           {loading && !data
             ? 'Fetching reported account limits…'
             : 'No current quota values are available.'}
         </p>
       )}
       {data?.ordinaryUsageAllowed === false && (
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           The provider reports that ordinary usage is unavailable. Session
           controls remain available.
         </p>
       )}
       {data?.detail && (
-        <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
-          {data.detail}
-        </p>
+        <p className="helper-text [overflow-wrap:anywhere]">{data.detail}</p>
       )}
       {data && (
         <div className="space-y-1 text-2xs text-muted-foreground">

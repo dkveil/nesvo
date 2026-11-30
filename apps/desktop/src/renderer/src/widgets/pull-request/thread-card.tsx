@@ -98,7 +98,7 @@ export function ThreadCard({
         <ListGroup as="ol">
           {thread.comments.map(comment => (
             <li key={comment.id} className="py-2 pr-3">
-              <p className="mb-1 flex items-center gap-2 text-2xs text-muted-foreground">
+              <p className="helper-text mb-1 flex items-center gap-2">
                 <span className="font-medium text-foreground">
                   {comment.author?.login ?? 'unknown'}
                 </span>

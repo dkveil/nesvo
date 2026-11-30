@@ -179,7 +179,7 @@ function PickerSpecimens() {
             onActiveChange={setPreview}
             className="flex-1"
           />
-          <p className="w-28 shrink-0 border-l p-3 text-2xs text-muted-foreground">
+          <p className="helper-text w-28 shrink-0 border-l p-3">
             {MODEL_OPTIONS.find(option => option.value === preview)?.label ??
               'None'}
           </p>
@@ -293,7 +293,7 @@ export function OverlaysSection() {
             </TooltipContent>
           </Tooltip>
         </div>
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           Hover any IconButton for its label · <KeyCombo keys="Tab" /> focus
           shows it, programmatic focus does not
         </p>
@@ -319,7 +319,7 @@ export function OverlaysSection() {
               </PopoverTrigger>
               <PopoverContent surface={surface} size="sm" align="start">
                 <p className="text-ui font-medium">Sample {surface} popover</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                <p className="helper-text mt-1">
                   Size presets replace hand-written width and max-height
                   formulas.
                 </p>

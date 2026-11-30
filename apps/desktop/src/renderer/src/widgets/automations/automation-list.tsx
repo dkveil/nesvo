@@ -80,7 +80,7 @@ export function AutomationList({
           </DisabledHint>
         </div>
         {notices.map(notice => (
-          <p key={notice} className="mb-2 px-2 text-2xs text-muted-foreground">
+          <p key={notice} className="helper-text mb-2 px-2">
             {notice}
           </p>
         ))}
