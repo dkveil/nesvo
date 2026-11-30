@@ -30,7 +30,6 @@ const env = {
   CODEX_HOME: join(directory, 'codex-config'),
 };
 delete env.ELECTRON_RUN_AS_NODE;
-delete env.NESVO_WORK_LAPTOP_MODE;
 
 let application;
 let page;

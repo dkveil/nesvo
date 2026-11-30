@@ -28,7 +28,11 @@ import { smokePortableCheck } from './portable-check-smoke.mjs';
 import { EXPIRED_SHARE_ID, startShareServer } from './share-server-fixture.mjs';
 
 const setupStage = process.env.NESVO_D89_SMOKE_STAGE;
-if (!setupStage && process.env.NESVO_D83_DEMO_ONLY !== '1') {
+if (
+  !setupStage &&
+  process.env.NESVO_D83_DEMO_ONLY !== '1' &&
+  process.env.NESVO_ALPHA5_SMOKE !== '1'
+) {
   await smokeManagerImport();
   await import('./d87-desktop-smoke.mjs');
 }
@@ -76,7 +80,6 @@ const env = {
   NESVO_TEST_AGENT_DECK_ROOT: join(directory, 'empty-agent-deck'),
 };
 delete env.ELECTRON_RUN_AS_NODE;
-delete env.NESVO_WORK_LAPTOP_MODE;
 delete env.NESVO_MOBILE_TLS_CERT;
 delete env.NESVO_MOBILE_TLS_KEY;
 delete env.NESVO_MOBILE_PUBLIC_URL;
@@ -122,6 +125,8 @@ const setupScreenshots = process.env.NESVO_D89_SCREENSHOTS;
 const inboxOutcomeScreenshots = process.env.NESVO_INBOX_OUTCOME_SCREENSHOT_DIR;
 const d88Screenshots = process.env.NESVO_D88_SCREENSHOTS;
 const d83CdpPort = process.env.NESVO_D83_CDP_PORT;
+if (process.env.NESVO_ALPHA5_SMOKE === '1')
+  launchArgs.push('--force-device-scale-factor=1');
 if (setupStage)
   launchArgs.push('--remote-debugging-port=0', '--force-device-scale-factor=1');
 else if (configurationScreenshots)
@@ -1721,7 +1726,215 @@ const waitDead = async pid => {
   assert.equal(alive(pid), false, `Owned process ${pid} must exit`);
   providerPids.delete(pid);
 };
+async function smokeRestrictions() {
+  const shots = process.env.NESVO_ALPHA5_SCREENSHOTS;
+  const screenshot = async (page, name) => {
+    if (!shots) return;
+    await mkdir(shots, { recursive: true });
+    for (const [width, height] of [
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      await application.evaluate(
+        ({ BrowserWindow }, [w, h]) => {
+          const window = BrowserWindow.getAllWindows()[0];
+          window.setContentSize(w, h);
+          window.webContents.setBackgroundThrottling(false);
+          if (!window.isVisible()) window.showInactive();
+        },
+        [width, height],
+      );
+      await page.setViewportSize({ width, height });
+      await page.screenshot({
+        path: join(shots, name + '-' + width + '.png'),
+        animations: 'disabled',
+      });
+    }
+  };
+  application = await launchApplication();
+  const page = await application.firstWindow();
+  await page.getByRole('button', { name: 'Inbox', exact: true }).waitFor();
+  await page.waitForFunction(async () =>
+    (await window.nesvo.listComputers()).some(
+      computer => computer.status === 'connected',
+    ),
+  );
+  hostPid = JSON.parse(await readFile(pidFile, 'utf8')).host;
+  const openRestrictions = async target => {
+    await target.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = target.getByRole('dialog', {
+      name: 'Settings',
+      exact: true,
+    });
+    await dialog.getByRole('button', { name: 'General', exact: true }).click();
+    return dialog.getByRole('region', { name: 'Restrictions' });
+  };
+  const region = await openRestrictions(page);
+  const phone = region.getByRole('switch', {
+    name: 'Phone access allowed',
+    exact: true,
+  });
+  await phone.waitFor();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[aria-label="Phone access allowed"]')
+        ?.getAttribute('aria-checked') === 'true',
+  );
+  await screenshot(page, 'restrictions-normal');
+  await phone.click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('[aria-label="Phone access allowed"]')
+        ?.getAttribute('aria-checked') === 'false',
+  );
+  await assert.rejects(
+    page.evaluate(() => window.nesvo.enableMobile()),
+    /Phone access is disabled/,
+  );
+  const enrollment = await page.evaluate(() =>
+    window.nesvo.configuration.enroll(
+      {
+        name: 'Running apps smoke',
+        grants: [
+          {
+            area: 'settings',
+            verbs: ['read', 'apply'],
+            global: true,
+            projects: [],
+          },
+        ],
+        confirmed: true,
+      },
+      'local',
+    ),
+  );
+  assert.ok(enrollment.token);
+  const config = (...args) =>
+    promisify(execFile)(
+      process.execPath,
+      ['apps/host/dist/cli.js', 'config', ...args, '--json'],
+      {
+        env: {
+          ...env,
+          NESVO_DATA_DIR: join(directory, 'host'),
+          NESVO_CONFIG_TOKEN: enrollment.token,
+          NESVO_CONFIG_CONFIG: '',
+          NESVO_CONFIG_SSH: '',
+          NESVO_CONFIG_COMPUTER: '',
+        },
+        windowsHide: true,
+      },
+    ).then(({ stdout }) => JSON.parse(stdout));
+  const current = await config('get', 'settings', 'running-apps');
+  assert.deepEqual(current.target.value, { kind: 'enabled', value: false });
+  const draft = join(directory, 'running-apps.json');
+  await writeFile(draft, JSON.stringify({ kind: 'enabled', value: true }));
+  const change = await config(
+    'apply',
+    'settings',
+    'running-apps',
+    '--op',
+    'update',
+    '--base',
+    String(current.target.version.revision),
+    '--input-file',
+    draft,
+  );
+  assert.equal(change.receipt.status, 'applied');
+  await page.waitForFunction(
+    () =>
+      document
+        .getElementById('settings-running-apps')
+        ?.getAttribute('aria-checked') === 'true',
+  );
+  await page.keyboard.press('Escape');
+  const project = join(directory, 'preparation-project');
+  const write = async (relative, content) => {
+    const file = join(project, relative);
+    await mkdir(join(file, '..'), { recursive: true });
+    await writeFile(file, content);
+  };
+  await write(
+    '.agents/tasks/review.md',
+    '---\nworkflow: review\ntitle: Release review\n---\nReview the candidate.\n',
+  );
+  await write(
+    '.agents/workflows/workflows/review.md',
+    '---\nname: review\nsteps: [approve]\n---\n',
+  );
+  await write(
+    '.agents/workflows/steps/approve.md',
+    '---\nname: approve\ntype: human\nphase: pre-done\n---\nIs the candidate ready to proceed?\n',
+  );
+  await page.evaluate(
+    directory =>
+      window.nesvo.workflows.startTask('local', {
+        directory,
+        specPath: '.agents/tasks/review.md',
+        workflowName: 'review',
+        provider: 'Claude Code',
+        model: 'sonnet',
+        mode: 'read-only',
+        isolation: 'none',
+        gateProvider: 'Claude Code',
+        gateModel: 'sonnet',
+      }),
+    project,
+  );
+  await page.getByRole('button', { name: 'Inbox', exact: true }).click();
+  const gate = page.getByRole('article', {
+    name: 'Workflow gate: approve',
+    exact: true,
+  });
+  await gate.getByText('Recommend approval', { exact: false }).waitFor();
+  await screenshot(page, 'inbox-preparation');
+  await gate.getByRole('button', { name: 'Preparation', exact: true }).click();
+  await gate
+    .getByText('Reviewed the task context and available check results.', {
+      exact: true,
+    })
+    .waitFor();
+  await screenshot(page, 'inbox-preparation-details');
+  await gate.getByRole('button', { name: 'Accept', exact: true }).click();
+  await gate.waitFor({ state: 'detached' });
+  await application.close();
+  await waitDead(hostPid);
+  hostPid = null;
+  await writeFile(
+    join(directory, 'restrictions.lock.json'),
+    JSON.stringify({
+      'phone-access-allowed': false,
+      'remote-computers-allowed': false,
+      'notification-content': 'generic',
+      'auto-mode-available': false,
+      'full-permission-mode-available': false,
+    }),
+  );
+  application = await launchApplication();
+  const pinned = await application.firstWindow();
+  const pinnedRegion = await openRestrictions(pinned);
+  const locks = pinnedRegion.getByRole('button', {
+    name: 'Pinned by restrictions.lock.json',
+    exact: true,
+  });
+  await locks.first().waitFor();
+  assert.equal(await locks.count(), 5);
+  assert.equal(
+    await pinnedRegion
+      .getByRole('switch', { name: 'Phone access allowed', exact: true })
+      .isDisabled(),
+    true,
+  );
+  await screenshot(pinned, 'restrictions-pinned');
+  console.log(
+    'Restrictions desktop smoke passed: editable and pinned settings, gateway refusal, gate preparation and owner acceptance.',
+  );
+}
+
 async function smokeDesktop() {
+  if (process.env.NESVO_ALPHA5_SMOKE === '1') return smokeRestrictions();
   if (setupStage === 'older') return smokeOlderSetupHost();
   if (setupStage === 'B') return smokeSetupDetection();
   if (setupStage) return smokeSetupProfile();
@@ -1764,7 +1977,7 @@ async function smokeDesktop() {
   const policyDirectory = join(directory, 'policy-data');
   const policyHost = join(policyDirectory, 'host');
   const policyPidFile = join(policyDirectory, 'host-pid.json');
-  const managedPolicy = join(policyDirectory, 'work-laptop-policy');
+  const managedPolicy = join(policyDirectory, 'restrictions.lock.json');
   const providerConfig = join(policyDirectory, 'provider-settings.json');
   const remoteId = randomUUID();
   const target = {
@@ -1778,7 +1991,14 @@ async function smokeDesktop() {
     knownHostsFile: join(directory, 'unused-known-hosts'),
   };
   await mkdir(policyDirectory);
-  await writeFile(managedPolicy, '');
+  const pins = {
+    'phone-access-allowed': false,
+    'remote-computers-allowed': false,
+    'notification-content': 'generic',
+    'auto-mode-available': false,
+    'full-permission-mode-available': false,
+  };
+  await writeFile(managedPolicy, JSON.stringify(pins));
   await writeFile(providerConfig, 'provider-owned settings');
   await writeFile(
     join(policyDirectory, 'computers.json'),
@@ -1810,15 +2030,9 @@ async function smokeDesktop() {
       computer => computer.status === 'connected',
     ),
   );
-  const expectedPolicy = {
-    enabled: true,
-    requested: true,
-    enforced: true,
-    automaticallyEnabled: false,
-  };
   assert.deepEqual(
-    await policyPage.evaluate(() => window.nesvo.workLaptopPolicy()),
-    expectedPolicy,
+    (await policyPage.evaluate(() => window.nesvo.restrictions())).pins,
+    pins,
   );
   assert.deepEqual(
     await policyPage.evaluate(async () =>
@@ -1826,25 +2040,22 @@ async function smokeDesktop() {
     ),
     ['local'],
   );
-  await assert.rejects(
-    policyPage.evaluate(() => window.nesvo.setWorkLaptopPolicy(false)),
-    /enforced by policy/,
-  );
+
   await assert.rejects(
     policyPage.evaluate(() => window.nesvo.enableMobile()),
-    /Work laptop mode blocks/,
+    /Phone access is disabled/,
   );
   await assert.rejects(
     policyPage.evaluate(input => window.nesvo.addComputer(input), target),
-    /Work laptop mode blocks/,
+    /Remote computers are disabled/,
   );
   await assert.rejects(
     policyPage.evaluate(id => window.nesvo.connectComputer(id), remoteId),
-    /Work laptop mode blocks/,
+    /Remote computers are disabled/,
   );
   await assert.rejects(
     policyPage.evaluate(id => window.nesvo.listSessions(id), remoteId),
-    /Work laptop mode blocks/,
+    /Remote computers are disabled/,
   );
   await assert.rejects(
     policyPage.evaluate(() => window.nesvo.deleteLocalData('delete')),
@@ -1873,14 +2084,24 @@ async function smokeDesktop() {
     name: 'Settings',
     exact: true,
   });
-  await settings.getByRole('button', { name: 'Data', exact: true }).click();
-  await settings.getByText('Enforced by policy', { exact: true }).waitFor();
+  await settings.getByRole('button', { name: 'General', exact: true }).click();
   const policySwitch = settings.getByRole('switch', {
-    name: 'Work laptop mode',
+    name: 'Phone access allowed',
     exact: true,
   });
-  assert.equal(await policySwitch.getAttribute('aria-checked'), 'true');
+  await policySwitch.waitFor();
+  assert.equal(await policySwitch.getAttribute('aria-checked'), 'false');
   assert.equal(await policySwitch.isDisabled(), true);
+  if (process.env.NESVO_ALPHA5_SCREENSHOTS) {
+    await policyPage.setViewportSize({ width: 1280, height: 800 });
+    await policyPage.screenshot({
+      path: join(
+        process.env.NESVO_ALPHA5_SCREENSHOTS,
+        'restrictions-pinned.png',
+      ),
+    });
+  }
+  await settings.getByRole('button', { name: 'Data', exact: true }).click();
   const backup = await policyPage.evaluate(() => window.nesvo.backupDatabase());
   const attachment = join(policyHost, 'attachments', 'fixture.txt');
   await mkdir(join(policyHost, 'attachments'), { recursive: true });
@@ -1983,15 +2204,11 @@ async function smokeDesktop() {
   await mkdir(join(userSkillPath, '..'), { recursive: true });
   await writeFile(userSkillPath, userSkillText);
   application = await launchApplication({ NESVO_TEST_SHOW_ONBOARDING: '1' });
-  const defaultPolicy = await (
+  const defaultRestrictions = await (
     await application.firstWindow()
-  ).evaluate(() => window.nesvo.workLaptopPolicy());
-  assert.deepEqual(defaultPolicy, {
-    enabled: false,
-    requested: false,
-    enforced: false,
-    automaticallyEnabled: false,
-  });
+  ).evaluate(() => window.nesvo.restrictions());
+  assert.deepEqual(defaultRestrictions.pins, {});
+  assert.equal(defaultRestrictions.values['phone-access-allowed'], true);
   const page = await application.firstWindow();
   page.setDefaultTimeout(20000);
   await page.emulateMedia({ reducedMotion: 'reduce' });

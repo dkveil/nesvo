@@ -45,7 +45,6 @@ export async function smokeManagerImport() {
           NESVO_SMOKE_TEST: '1',
           NESVO_TEST_MODE: '1',
           NESVO_TEST_SHOW_ONBOARDING: show ? '1' : '0',
-          NESVO_WORK_LAPTOP_MODE: '0',
           NESVO_CLAUDE_EXECUTABLE: resolve(
             'apps/host/tests/claude-fixture.mjs',
           ),
