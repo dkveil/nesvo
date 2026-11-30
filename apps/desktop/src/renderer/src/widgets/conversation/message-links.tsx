@@ -24,10 +24,7 @@ import {
   type MessageLinkTarget,
 } from './message-link-target';
 import { MessageLinkContext } from './message-link-context';
-
-function openExternal(url: string) {
-  void window.nesvo?.openExternal(url)?.catch(() => undefined);
-}
+import { ExternalLinkContext } from './external-link-context';
 
 function GithubGlyph() {
   return (
@@ -100,6 +97,7 @@ function GithubLink({
   label: ReactNode;
 }) {
   const scope = useContext(MessageLinkContext);
+  const openExternal = useContext(ExternalLinkContext);
   const [requested, setRequested] = useState(false);
   const reference =
     target.kind === 'pr'
@@ -165,6 +163,7 @@ export function MessageLink({
   children: ReactNode;
 }) {
   const scope = useContext(MessageLinkContext);
+  const openExternal = useContext(ExternalLinkContext);
   const target = classifyMessageLink(href, scope ?? undefined);
   const content = (
     <MessageLinkContext.Provider value={null}>
@@ -248,6 +247,7 @@ function ExternalMessageLink({
   url: string;
   children: ReactNode;
 }) {
+  const openExternal = useContext(ExternalLinkContext);
   return (
     <a
       href={url}

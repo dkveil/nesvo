@@ -1,11 +1,17 @@
+import { useContext } from 'react';
 import { Text } from '@/shared/ui/text';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { StageReport } from '@nesvo/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { ExternalLinkContext } from '@/widgets/conversation/external-link-context';
 
-type Props = { id?: string; report: StageReport; source: 'tool' | 'answer' };
+export type ReportCardProps = {
+  id?: string;
+  report: StageReport;
+  source: 'tool' | 'answer';
+};
 
 const noteSections = [
   ['deadEnds', 'Dead ends'],
@@ -14,7 +20,8 @@ const noteSections = [
   ['systemRemarks', 'Remarks about the system'],
 ] as const;
 
-export function ReportCard({ id, report, source }: Props) {
+export function ReportCard({ id, report, source }: ReportCardProps) {
+  const openExternal = useContext(ExternalLinkContext);
   return (
     <section
       id={id}
@@ -44,11 +51,7 @@ export function ReportCard({ id, report, source }: Props) {
                 variant="link"
                 size="inline"
                 className="max-w-full justify-start"
-                onClick={() =>
-                  void window.nesvo
-                    ?.openExternal(link.url)
-                    ?.catch(() => undefined)
-                }
+                onClick={() => openExternal(link.url)}
               >
                 <span className="truncate">{link.title ?? link.url}</span>
                 <ArrowUpRight className="size-3 text-muted-foreground" />
