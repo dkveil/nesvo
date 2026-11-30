@@ -12,6 +12,7 @@ import type { StageActions } from '@/widgets/session-stages/use-stage-decisions'
 import { scenarioStageActions } from './decision-actions';
 import type { ScenarioContext } from '../scenario';
 import { buildProviderStates } from '../fixtures/provider-states';
+import { PREVIEW_PNG_BASE64 } from '../fixtures/preview-image';
 import { stubApi } from '../fixtures/stub-api';
 import { messageLinkScope } from './message-link-scope';
 
@@ -130,7 +131,13 @@ export const ConversationHarness = ({
       attachments={{
         items: attachmentItems,
         notice: attachmentNotice,
-        api: stubApi(),
+        api: stubApi({
+          readAttachment: async ({ id }) => ({
+            id,
+            mediaType: 'image/png',
+            data: PREVIEW_PNG_BASE64,
+          }),
+        }),
         onAdd: noop,
         onPlace: noop,
         onRemove: noop,

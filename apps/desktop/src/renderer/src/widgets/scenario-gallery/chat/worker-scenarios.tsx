@@ -488,7 +488,7 @@ export const workerScenarios: Scenario[] = [
   ),
   {
     id: 'WF4',
-    name: 'Workflow gate decision: approve, fix or reject',
+    name: 'Workflow gate decision: Accept, Fix or Reject',
     frame: 'chat',
     height: 360,
     render: context => {

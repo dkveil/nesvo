@@ -4,7 +4,7 @@ import {
   contextMenu,
   openMenu,
   press,
-  previewHover,
+  focusVisible,
   query,
   settle,
   typeInto,
@@ -24,10 +24,10 @@ export const groupRow = (root: HTMLElement, name: string) =>
   rowOf(byLabel(root, `Collapse ${name}`) ?? byLabel(root, `Expand ${name}`));
 
 export const hoverSession = (title: string) => (root: HTMLElement) =>
-  previewHover(sessionRow(root, title));
+  focusVisible(sessionRow(root, title)?.querySelector('button') ?? null);
 
 export const hoverGroup = (name: string) => (root: HTMLElement) =>
-  previewHover(groupRow(root, name));
+  focusVisible(groupRow(root, name)?.querySelector('button') ?? null);
 
 const menuItem = (label: string) =>
   waitFor(() =>

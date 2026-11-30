@@ -73,13 +73,13 @@ const webApp = (session: Session, port: number): RunningApp => ({
 export const rowScenarios: Scenario[] = [
   {
     id: 'SL-16',
-    name: 'Hover reveals the actions overlay',
+    name: 'Focus reveals the actions overlay',
     frame: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 116);
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
     },
-    play: hoverSession('Explain the build script'),
+    play: hoverSession('Router cleanup'),
   },
   {
     id: 'SL-17',
@@ -204,8 +204,8 @@ export const rowScenarios: Scenario[] = [
       return <SidebarHarness sessions={sessions} housekeeping={housekeeping} />;
     },
     play: dragSessionOnto(
-      'Draft release notes',
-      root => sessionRow(root, 'Explain the build script'),
+      'Password strength meter',
+      root => sessionRow(root, 'Login form validation'),
       0.2,
     ),
   },
@@ -258,7 +258,7 @@ export const rowScenarios: Scenario[] = [
   },
   {
     id: 'SL-24',
-    name: 'Group row hover: New session and actions',
+    name: 'Group row focus: New session and actions',
     frame: 'sidebar',
     render: context => {
       const { sessions, housekeeping } = groupedSidebar(context, 132);

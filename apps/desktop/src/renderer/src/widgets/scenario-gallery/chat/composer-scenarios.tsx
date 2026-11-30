@@ -46,6 +46,11 @@ const focusEditor = async (root: HTMLElement) => {
   (await waitFor(() => query(root, '[role="textbox"]')))?.focus();
 };
 
+const typeInEditor = (text: string) => async (root: HTMLElement) => {
+  await focusEditor(root);
+  document.execCommand('insertText', false, text);
+};
+
 const selectedSkill = {
   id: 'project:review-checklist',
   name: 'review-checklist',
@@ -200,15 +205,15 @@ export const composerScenarios: Scenario[] = [
     'MN1',
     'File mention picker while searching',
     721,
-    factory => ({ session: completedConversation(factory), draft: '@login' }),
-    { play: focusEditor },
+    factory => ({ session: completedConversation(factory) }),
+    { play: typeInEditor('@log') },
   ),
   conversationScenario(
     'MN2',
     'Slash picker: skills and local commands',
     722,
-    factory => ({ session: completedConversation(factory), draft: '/' }),
-    { play: focusEditor },
+    factory => ({ session: completedConversation(factory) }),
+    { play: typeInEditor('/') },
   ),
   conversationScenario(
     'MN3',

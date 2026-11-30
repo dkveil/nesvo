@@ -28,7 +28,10 @@ const failedRun = (
   return completedConversation(
     factory,
     { status: 'failed', error, runId, ...overrides },
-    [factory.operator(LOGIN_PROMPT, { runId, state: 'failed' })],
+    [
+      factory.operator(LOGIN_PROMPT, { runId, state: 'failed' }),
+      factory.agent('', { runId, state: 'failed' }),
+    ],
   );
 };
 

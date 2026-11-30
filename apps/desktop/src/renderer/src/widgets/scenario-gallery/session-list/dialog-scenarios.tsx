@@ -79,7 +79,9 @@ export const dialogScenarios: Scenario[] = [
     render: context => <PaletteHarness context={context} mode="all" />,
     play: async () => {
       typeInto(
-        await waitFor(() => document.querySelector('[role="dialog"] input')),
+        await waitFor(() =>
+          [...document.querySelectorAll('[role="dialog"] input')].at(-1),
+        ),
         'kubernetes',
       );
     },
@@ -234,7 +236,9 @@ export const dialogScenarios: Scenario[] = [
     },
     play: async () => {
       typeInto(
-        await waitFor(() => document.querySelector('[role="dialog"] input')),
+        await waitFor(() =>
+          [...document.querySelectorAll('[role="dialog"] input')].at(-1),
+        ),
         '',
       );
     },

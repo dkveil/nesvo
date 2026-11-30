@@ -1,6 +1,7 @@
 import type { Session } from '@/entities/session';
 import type { Scenario } from '../scenario';
 import {
+  APPROVAL_FINGERPRINT,
   commandApproval,
   fileChangeApproval,
   ownerActor,
@@ -145,6 +146,7 @@ export const approvalScenarios: Scenario[] = [
         [
           commandApproval({
             title: 'Run git push origin HEAD',
+            fingerprint: APPROVAL_FINGERPRINT,
             detail: 'git push origin HEAD',
             automation: {
               scheduledJobId: factory.id(),
