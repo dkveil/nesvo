@@ -182,7 +182,7 @@ const routinePrograms = new Set([
   'seq',
 ]);
 const interpreters =
-  /^(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*$/;
+  /^(?:(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*|osa[a-z]+)$/;
 const standardInputPath = /^\/(?:dev\/(?:stdin|fd\/)|proc\/)/;
 const informationFlag = /^(?:--version|--help)$/;
 const gitReads = new Set([
