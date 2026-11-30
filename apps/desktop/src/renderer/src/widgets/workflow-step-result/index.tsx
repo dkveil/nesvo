@@ -31,7 +31,7 @@ import { insideFolder } from '@/shared/lib/inside-folder';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SelectField } from '@/shared/ui/select-field';
@@ -402,7 +402,8 @@ export function StepResult({
         <section aria-label="Attempts" className="space-y-0.5">
           <SectionLabel className="px-0">Attempts</SectionLabel>
           {result.attempts.map(item => (
-            <NativeDisclosure
+            <Disclosure
+              mode="native"
               key={item.attempt}
               className="-mx-2"
               contentClassName="space-y-1.5 pr-2"
@@ -425,7 +426,7 @@ export function StepResult({
                   {finding.text ? ` — ${finding.text}` : ''}
                 </p>
               ))}
-            </NativeDisclosure>
+            </Disclosure>
           ))}
         </section>
       )}

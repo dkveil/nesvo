@@ -1,5 +1,5 @@
 import { ListGroup } from '@/shared/ui/list-group';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { PathInput } from '@/shared/ui/path-input';
 import { FolderPicker } from '@/shared/ui/folder-picker';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -122,7 +122,11 @@ function IssueList({
             )}
           </StatusMessage>
           {!!issue.choices?.length && (
-            <NativeDisclosure title="Allowed values" triggerTone="muted">
+            <Disclosure
+              mode="native"
+              title="Allowed values"
+              triggerTone="muted"
+            >
               <ul className="flex flex-wrap gap-1.5">
                 {issue.choices.map(value => (
                   <li key={value}>
@@ -132,7 +136,7 @@ function IssueList({
                   </li>
                 ))}
               </ul>
-            </NativeDisclosure>
+            </Disclosure>
           )}
         </li>
       ))}

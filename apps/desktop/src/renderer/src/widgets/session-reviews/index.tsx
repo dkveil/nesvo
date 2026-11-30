@@ -15,7 +15,7 @@ import {
 } from '@/features/review-decision';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -266,7 +266,8 @@ function ReviewVersion({
           {decision}
         </>
       )}
-      <NativeDisclosure
+      <Disclosure
+        mode="native"
         lazyContent
         triggerLabel={`Open version ${review.version}`}
         title={latest ? 'Result details' : `Version ${review.version}`}
@@ -279,7 +280,7 @@ function ReviewVersion({
       >
         {details}
         {!latest && decision}
-      </NativeDisclosure>
+      </Disclosure>
     </section>
   );
 }
@@ -366,18 +367,18 @@ export function SessionReviews({
         </h2>
         {renderVersion(latest)}
         {earlier.length > 0 && (
-          <NativeDisclosure
+          <Disclosure
+            mode="native"
             lazyContent
             triggerLabel={earlierLabel}
             title={earlierLabel}
-            variant="flat"
             open={earlierOpen}
             onOpenChange={setEarlierOpen}
             className="border-t pt-1"
             contentClassName="space-y-2 pt-1"
           >
             {earlier.map(renderVersion)}
-          </NativeDisclosure>
+          </Disclosure>
         )}
       </PopoverContent>
     </Popover>

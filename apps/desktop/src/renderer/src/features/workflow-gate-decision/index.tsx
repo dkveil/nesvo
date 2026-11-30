@@ -9,7 +9,7 @@ import type { WorkflowRun, WorkflowStepRecord } from '@/entities/workflow';
 import { Button } from '@/shared/ui/button';
 import { Composer, ComposerInput, ComposerToolbar } from '@/shared/ui/composer';
 import { Input } from '@/shared/ui/input';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type Decision = 'accept' | 'fix' | 'reject';
@@ -112,7 +112,11 @@ export function WorkflowGateDecision({
         />
       )}
       {!editing && (form || run.workflow.decision_memory) && (
-        <NativeDisclosure className="col-span-full" title="Approval note">
+        <Disclosure
+          mode="native"
+          className="col-span-full"
+          title="Approval note"
+        >
           <Input
             size="sm"
             aria-label="Approval note"
@@ -121,7 +125,7 @@ export function WorkflowGateDecision({
             onChange={event => setApprovalNote(event.target.value)}
             disabled={!enabled || busy}
           />
-        </NativeDisclosure>
+        </Disclosure>
       )}
       {editing && (
         <form className="col-span-full max-w-2xl" onSubmit={submit}>

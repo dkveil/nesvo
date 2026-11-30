@@ -4,7 +4,7 @@ import { FileDiff, Folder } from 'lucide-react';
 import { DiffStat } from '@/entities/file-change';
 import type { Review } from '@/entities/review';
 import { Button } from '@/shared/ui/button';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
 import { ListRow } from '@/shared/ui/list-row';
 
@@ -74,7 +74,8 @@ function TreeRows({
   return (
     <>
       {[...node.folders].map(([name, child]) => (
-        <NativeDisclosure
+        <Disclosure
+          mode="native"
           key={name}
           title={name}
           icon={<Folder />}
@@ -84,7 +85,7 @@ function TreeRows({
           lazyContent
         >
           <TreeRows node={child} onOpen={onOpen} />
-        </NativeDisclosure>
+        </Disclosure>
       ))}
       {node.files.map(file => (
         <ListRow

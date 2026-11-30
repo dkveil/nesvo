@@ -16,7 +16,7 @@ import { DiffStat, FileGlyph } from '@/entities/file-change';
 import { StatusIcon } from '@/entities/status';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Disclosure, NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -462,14 +462,15 @@ export function NavigationSection() {
             <Disclosure title="Muted disclosure" triggerTone="muted" meta="12">
               Hidden sample content.
             </Disclosure>
-            <NativeDisclosure
+            <Disclosure
+              mode="native"
               title="Native disclosure with description"
               description="A second muted line previews the collapsed content."
               meta="Pending"
             >
               Rendered with details and summary, so the content stays in the
               document and the open attribute is preserved.
-            </NativeDisclosure>
+            </Disclosure>
           </div>
         </div>
       </Specimen>

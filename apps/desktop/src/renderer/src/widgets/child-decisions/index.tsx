@@ -27,7 +27,7 @@ import { entityKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -211,11 +211,11 @@ export function ChildDecisions({
                   what="Approve feedback"
                   onOpen={() => onOpen(entityKey(child))}
                 />
-                <NativeDisclosure title="Feedback text">
+                <Disclosure mode="native" title="Feedback text">
                   <p className="whitespace-pre-wrap break-words text-ui">
                     {request.text}
                   </p>
-                </NativeDisclosure>
+                </Disclosure>
               </div>
               <SteeringDecisionActions
                 child={child}
@@ -379,11 +379,11 @@ export function ChildDecisions({
                   what="Plan ready"
                   onOpen={() => onOpen(entityKey(child))}
                 />
-                <NativeDisclosure title="Read plan">
+                <Disclosure mode="native" title="Read plan">
                   <p className="max-h-64 overflow-y-auto text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {child.plan?.text}
                   </p>
-                </NativeDisclosure>
+                </Disclosure>
               </div>
               <PlanDecision session={child} actions={stages} compact />
             </ListRow>

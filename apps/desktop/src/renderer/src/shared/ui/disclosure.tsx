@@ -1,5 +1,5 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useState, type HTMLAttributes, type ReactNode } from 'react';
+import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import { cn } from '@/shared/lib/cn';
 import { Collapsible } from 'radix-ui';
 
@@ -11,23 +11,13 @@ type DisclosureRowProps = {
   description?: ReactNode;
 };
 
-type DisclosureProps = Omit<ComponentProps<typeof Collapsible.Root>, 'title'> &
+type DisclosureProps = Omit<HTMLAttributes<HTMLElement>, 'title' | 'onToggle'> &
   DisclosureRowProps & {
-    triggerLabel?: string;
-    triggerTone?: DisclosureTone;
-    contentClassName?: string;
-  };
-
-type NativeDisclosureProps = Omit<
-  ComponentProps<'details'>,
-  'title' | 'open' | 'onToggle'
-> &
-  DisclosureRowProps & {
+    mode?: 'default' | 'native';
     icon?: ReactNode;
     open?: boolean;
     defaultOpen?: boolean;
     lazyContent?: boolean;
-    variant?: 'default' | 'flat';
     onOpenChange?: (open: boolean) => void;
     triggerLabel?: string;
     triggerTone?: DisclosureTone;
@@ -35,9 +25,7 @@ type NativeDisclosureProps = Omit<
   };
 
 const triggerClass =
-  'group/disclosure focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control px-2 text-left text-ui text-foreground transition-colors duration-fast data-disabled:cursor-not-allowed data-disabled:opacity-50';
-
-const triggerHoverClass = 'not-data-disabled:hover:bg-accent';
+  'group/disclosure focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control px-2 text-left text-ui text-foreground transition-colors duration-fast hover:bg-accent';
 
 const mutedTriggerClass = 'text-xs leading-5 font-normal text-muted-foreground';
 
@@ -52,10 +40,9 @@ function DisclosureRow({
 }: DisclosureRowProps & { icon?: ReactNode }) {
   return (
     <>
-      <ChevronRight
-        aria-hidden="true"
+      <DisclosureChevron
         className={cn(
-          'size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-out group-data-[state=open]/disclosure:rotate-90',
+          'text-muted-foreground group-data-[state=open]/disclosure:rotate-90',
           description && 'mt-1.75 self-start',
         )}
       />
@@ -100,89 +87,72 @@ function DisclosureRow({
 export function Disclosure({
   title,
   meta,
-  description,
-  triggerLabel,
-  triggerTone = 'default',
-  className,
-  contentClassName,
-  children,
-  ...props
-}: DisclosureProps) {
-  return (
-    <Collapsible.Root
-      data-slot="disclosure"
-      className={cn('min-w-0', className)}
-      {...props}
-    >
-      <Collapsible.Trigger
-        aria-label={triggerLabel}
-        className={cn(
-          triggerClass,
-          triggerHoverClass,
-          triggerTone === 'muted' && mutedTriggerClass,
-        )}
-      >
-        <DisclosureRow title={title} meta={meta} description={description} />
-      </Collapsible.Trigger>
-      <Collapsible.Content className={cn(contentClass, contentClassName)}>
-        {children}
-      </Collapsible.Content>
-    </Collapsible.Root>
-  );
-}
-
-export function NativeDisclosure({
-  title,
-  meta,
   icon,
   description,
   triggerLabel,
   triggerTone = 'default',
+  mode = 'default',
   open,
   defaultOpen = false,
   lazyContent = false,
-  variant = 'default',
   onOpenChange,
   className,
   contentClassName,
   children,
   ...props
-}: NativeDisclosureProps) {
+}: DisclosureProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen);
   const expanded = open ?? uncontrolled;
-  return (
-    <details
-      data-slot="disclosure"
-      open={expanded}
-      onToggle={event => {
-        const next = event.currentTarget.open;
-        if (next === expanded) return;
-        setUncontrolled(next);
-        onOpenChange?.(next);
-      }}
-      className={cn('min-w-0', className)}
-      {...props}
-    >
-      <summary
-        aria-label={triggerLabel}
-        data-state={expanded ? 'open' : 'closed'}
-        className={cn(
-          triggerClass,
-          triggerTone === 'muted' && mutedTriggerClass,
-          variant === 'default' && triggerHoverClass,
-          'cursor-default list-none [&::-webkit-details-marker]:hidden',
-        )}
+  const onToggle = (next: boolean) => {
+    if (next === expanded) return;
+    setUncontrolled(next);
+    onOpenChange?.(next);
+  };
+  const rootProps = {
+    'data-slot': 'disclosure',
+    className: cn('min-w-0', className),
+    ...props,
+  };
+  const triggerProps = {
+    'aria-label': triggerLabel,
+    className: cn(triggerClass, triggerTone === 'muted' && mutedTriggerClass),
+  };
+  const content = cn(contentClass, contentClassName);
+  const row = (
+    <DisclosureRow
+      title={title}
+      meta={meta}
+      icon={icon}
+      description={description}
+    />
+  );
+  if (mode === 'native') {
+    return (
+      <details
+        {...rootProps}
+        open={expanded}
+        onToggle={event => onToggle(event.currentTarget.open)}
       >
-        <DisclosureRow
-          title={title}
-          meta={meta}
-          icon={icon}
-          description={description}
-        />
-      </summary>
-      {(!lazyContent || expanded) && (
-        <div className={cn(contentClass, contentClassName)}>{children}</div>
-      )}
-    </details>
+        <summary
+          {...triggerProps}
+          data-state={expanded ? 'open' : 'closed'}
+          className={cn(
+            triggerProps.className,
+            'cursor-default list-none [&::-webkit-details-marker]:hidden',
+          )}
+        >
+          {row}
+        </summary>
+        {(!lazyContent || expanded) && (
+          <div className={content}>{children}</div>
+        )}
+      </details>
+    );
+  }
+  return (
+    <Collapsible.Root {...rootProps} open={expanded} onOpenChange={onToggle}>
+      <Collapsible.Trigger {...triggerProps}>{row}</Collapsible.Trigger>
+      <Collapsible.Content className={content}>{children}</Collapsible.Content>
+    </Collapsible.Root>
   );
 }

@@ -11,7 +11,7 @@ import { formatDateTime } from '@/shared/lib/format-date';
 import { hostKey } from '@/shared/lib/host-key';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Field } from '@/shared/ui/field';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import { Input } from '@/shared/ui/input';
@@ -167,7 +167,7 @@ export function GateRuleRow({
                 </Button>
               </div>
             )}
-            <NativeDisclosure title="Proposal details">
+            <Disclosure mode="native" title="Proposal details">
               <p className="mb-1 [overflow-wrap:anywhere]">
                 {proposal.justification}
               </p>
@@ -178,7 +178,7 @@ export function GateRuleRow({
               >
                 {row.origin ? 'Open source session' : 'Open proposal session'}
               </Button>
-            </NativeDisclosure>
+            </Disclosure>
           </>
         }
       >

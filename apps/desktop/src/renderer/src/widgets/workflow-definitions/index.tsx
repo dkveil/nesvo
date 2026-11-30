@@ -14,7 +14,7 @@ import {
   type ResolvedStep,
 } from '@/entities/workflow';
 import { errorDetail } from '@/entities/session';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
@@ -198,14 +198,15 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
             {workflow.description}
           </p>
         )}
-        <NativeDisclosure
+        <Disclosure
+          mode="native"
           title={`${scopeLabels[workflow.source.scope]} definition`}
           triggerTone="muted"
         >
           <p className="text-xs break-all text-muted-foreground">
             {workflow.source.path}
           </p>
-        </NativeDisclosure>
+        </Disclosure>
         {workflow.notes.map(note => (
           <p key={note} className="text-2xs text-muted-foreground">
             {note}
@@ -414,14 +415,18 @@ export default function WorkflowDefinitions({
         )}
         {catalog && (
           <>
-            <NativeDisclosure title="Workflow locations" triggerTone="muted">
+            <Disclosure
+              mode="native"
+              title="Workflow locations"
+              triggerTone="muted"
+            >
               <div className="space-y-1 text-xs break-all text-muted-foreground">
                 {catalog.roots.global && <p>Global · {catalog.roots.global}</p>}
                 {catalog.roots.project && (
                   <p>Project · {catalog.roots.project}</p>
                 )}
               </div>
-            </NativeDisclosure>
+            </Disclosure>
             <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
               <ListGroup
                 aria-label="Workflow definitions"

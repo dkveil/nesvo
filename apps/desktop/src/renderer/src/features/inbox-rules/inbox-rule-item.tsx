@@ -9,7 +9,7 @@ import ReactMarkdown from 'react-markdown';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
@@ -103,7 +103,8 @@ export function InboxRuleSummary({
         </div>
       )}
       {diff && diff.files.length > 0 && (
-        <NativeDisclosure
+        <Disclosure
+          mode="native"
           title={
             <span className="text-2xs text-muted-foreground">
               Changed files
@@ -125,7 +126,7 @@ export function InboxRuleSummary({
               </li>
             ))}
           </ul>
-        </NativeDisclosure>
+        </Disclosure>
       )}
       {presentation.pullRequest && onOpenPullRequest && (
         <Button
@@ -137,7 +138,8 @@ export function InboxRuleSummary({
         </Button>
       )}
       {presentation.plan && (
-        <NativeDisclosure
+        <Disclosure
+          mode="native"
           title={<span className="text-2xs text-muted-foreground">Plan</span>}
           triggerLabel="Show the plan"
           className="-ml-2"
@@ -145,7 +147,7 @@ export function InboxRuleSummary({
           <p className="max-h-60 overflow-y-auto text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
             {presentation.plan}
           </p>
-        </NativeDisclosure>
+        </Disclosure>
       )}
       {presentation.report && (
         <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">

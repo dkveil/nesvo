@@ -6,7 +6,7 @@ import { GateRuleUndo } from '@/features/gate-rules/gate-rule-undo';
 import { RuleUsage } from '@/features/gate-rules/rule-usage';
 import { formatDate } from '@/shared/lib/format-date';
 import { Badge } from '@/shared/ui/badge';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { InspectorGroup } from './group';
 
@@ -101,7 +101,7 @@ export function InspectorGateRules({
                 kind={rule.kind}
                 since={rule.provenance.date}
               />
-              <NativeDisclosure title="Source and check">
+              <Disclosure mode="native" title="Source and check">
                 <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {rule.body.why}
                 </p>
@@ -119,7 +119,7 @@ export function InspectorGateRules({
                     {formatDate(rule.provenance.date)}
                   </time>
                 </p>
-              </NativeDisclosure>
+              </Disclosure>
               {rule.undo && <GateRuleUndo hostId={hostId} input={rule.undo} />}
             </li>
           ))}

@@ -19,7 +19,7 @@ import {
   type SessionActivity as Activity,
 } from '@/entities/activity';
 import { CodeBlock } from '@/shared/ui/code-block';
-import { NativeDisclosure } from '@/shared/ui/disclosure';
+import { Disclosure } from '@/shared/ui/disclosure';
 
 export type SessionActivityProps = {
   runId: string;
@@ -46,7 +46,8 @@ function ActivityItem({ item }: { item: Activity }) {
   const failed = item.status === 'failed';
   const Icon = failed ? CircleAlert : icons[item.kind];
   return (
-    <NativeDisclosure
+    <Disclosure
+      mode="native"
       lazyContent
       data-activity-id={item.id}
       data-activity-kind={item.kind}
@@ -64,7 +65,7 @@ function ActivityItem({ item }: { item: Activity }) {
       contentClassName="space-y-2 pt-1 pb-2 pl-12"
     >
       <ActivityDetails item={item} />
-    </NativeDisclosure>
+    </Disclosure>
   );
 }
 
@@ -186,7 +187,8 @@ export function SessionActivity({
       data-run-id={runId}
       className="min-w-0 text-muted-foreground"
     >
-      <NativeDisclosure
+      <Disclosure
+        mode="native"
         lazyContent
         triggerLabel="Toggle activity"
         className="-mx-2"
@@ -226,7 +228,7 @@ export function SessionActivity({
         contentClassName="max-h-80 space-y-px overflow-y-auto pt-1 pl-2"
       >
         <ActivityRows items={items} truncated={truncated} />
-      </NativeDisclosure>
+      </Disclosure>
     </section>
   );
 }
@@ -243,7 +245,8 @@ function ActivityRows({
           return <ActivityItem key={batch.id} item={batch.items[0]!} />;
         const Icon = icons[batch.kind];
         return (
-          <NativeDisclosure
+          <Disclosure
+            mode="native"
             lazyContent
             key={batch.id}
             triggerLabel={`Toggle ${batch.kind} activity`}
@@ -254,7 +257,7 @@ function ActivityRows({
             {batch.items.map(item => (
               <ActivityItem key={item.id} item={item} />
             ))}
-          </NativeDisclosure>
+          </Disclosure>
         );
       })}
       {items.length === 0 && (
