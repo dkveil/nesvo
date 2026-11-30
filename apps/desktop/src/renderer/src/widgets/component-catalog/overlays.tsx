@@ -35,9 +35,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -62,7 +59,6 @@ import {
   Sheet,
   LeftSheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -153,16 +149,6 @@ function LiveMenu() {
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <FolderInput />
-            Move to
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-44">
-            <DropdownMenuItem>Sample group</DropdownMenuItem>
-            <DropdownMenuItem>Ungrouped</DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
         <DropdownMenuItem variant="destructive">
           <Trash2 />
           Delete
@@ -354,7 +340,7 @@ export function OverlaysSection() {
           <StateCaption label="static preview · highlighted · disabled · destructive">
             <StaticMenu />
           </StateCaption>
-          <StateCaption label="live · checkbox, radio, submenu">
+          <StateCaption label="live · checkbox and radio">
             <LiveMenu />
           </StateCaption>
         </div>
@@ -460,12 +446,6 @@ export function OverlaysSection() {
               <div className="flex-1 px-5 py-4 text-xs text-muted-foreground">
                 Body content.
               </div>
-              <SheetFooter>
-                <Button variant="ghost" size="md">
-                  Cancel
-                </Button>
-                <Button size="md">Save</Button>
-              </SheetFooter>
             </LeftSheetContent>
           </Sheet>
         </div>

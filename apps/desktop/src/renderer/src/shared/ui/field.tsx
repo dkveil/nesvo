@@ -43,7 +43,7 @@ type FieldLabelProps = {
   children: ReactNode;
 };
 
-export function FieldLabel({ id, as = 'label', children }: FieldLabelProps) {
+function FieldLabel({ id, as = 'label', children }: FieldLabelProps) {
   const className = 'text-2xs leading-4 font-medium text-muted-foreground';
   return as === 'label' ? (
     <Label htmlFor={id} className={className}>
