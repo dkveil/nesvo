@@ -1,3 +1,4 @@
+import { PanelBody } from '@/shared/ui/panel';
 import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
@@ -251,196 +252,198 @@ function ImportReview({
           step before you save. Nothing runs now.
         </DialogDescription>
       </DialogHeader>
-      {bundle.description && (
-        <p className="text-xs leading-5">{bundle.description}</p>
-      )}
-      <StatusMessage variant="notice" tone="warning">
-        Commands and actions in this workflow run on your computer, with your
-        account, when you run the workflow. Agent steps send their instructions
-        to your provider. Read them all before you save.
-      </StatusMessage>
-      {result && result.findingCount > 0 && (
-        <section aria-label="Possible secrets" className="space-y-1">
-          <StatusMessage variant="notice" tone="warning">
-            {result.findingCount === 1
-              ? 'One line looks like a secret.'
-              : `${result.findingCount} lines look like secrets.`}{' '}
-            Check them before you use the workflow.
-          </StatusMessage>
-          <ListGroup variant="bordered" className="p-1">
-            {result.findings.map((finding, index) => (
-              <li
-                key={`${finding.fileName}:${finding.line}:${index}`}
-                className="px-2 py-1 font-mono text-2xs break-all text-muted-foreground"
-              >
-                {finding.fileName}:{finding.line} · {finding.label} ·{' '}
-                {finding.excerpt}
-              </li>
-            ))}
-          </ListGroup>
-        </section>
-      )}
-      <section aria-label="Shared steps" className="space-y-2">
-        <SectionLabel inset count={bundle.steps.length}>
-          Steps
-        </SectionLabel>
-        {bundle.steps.map(step => (
-          <div key={step.fileName} className="space-y-1">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-medium">
-                {step.fileName.slice(0, -'.md'.length)}
-              </span>
-              <span className="text-2xs text-muted-foreground">
-                {stepType(step.content)}
-              </span>
-              {stateBadge(fileFor('step', step.fileName))}
-            </div>
-            <CodeBlock
-              label={`steps/${step.fileName}`}
-              code={step.content}
-              wrap
-              maxHeightClassName="max-h-64"
-            />
-          </div>
-        ))}
-      </section>
-      <section aria-label="Shared workflow file" className="space-y-1">
-        <div className="flex items-center gap-2">
-          <SectionLabel inset>Workflow</SectionLabel>
-          {stateBadge(workflowFile)}
-        </div>
-        <CodeBlock
-          label={`workflows/${bundle.workflow.fileName}`}
-          code={bundle.workflow.content}
-          wrap
-          maxHeightClassName="max-h-64"
-        />
-      </section>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          id="import-workflow-location"
-          label="Saved in"
-          hint={savedInHint(
-            location === GLOBAL_LOCATION ? 'global' : 'project',
-          )}
-        >
-          <Select
-            value={location}
-            onValueChange={value => void chooseLocation(value)}
-          >
-            <SelectTrigger
-              id="import-workflow-location"
-              size="md"
-              fullWidth
-              aria-describedby="import-workflow-location-hint"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {choices.map(folder => (
-                <SelectItem
-                  key={folder}
-                  value={`project:${folder}`}
-                  title={folder}
-                >
-                  {savedInLabels.project} · {folderName(folder)}
-                </SelectItem>
-              ))}
-              <SelectItem value={GLOBAL_LOCATION}>
-                {savedInLabels.global}
-              </SelectItem>
-              <SelectSeparator />
-              <SelectItem value={PICK_LOCATION}>
-                <FolderOpen />
-                Choose a folder…
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field
-          id="import-workflow-name"
-          label="Workflow name"
-          messages={
-            validName
-              ? []
-              : [
-                  {
-                    severity: 'error',
-                    message:
-                      'Use lowercase letters, digits and single hyphens.',
-                  },
-                ]
-          }
-        >
-          <Input
-            id="import-workflow-name"
-            size="md"
-            value={name}
-            maxLength={64}
-            aria-invalid={!validName}
-            onChange={event => setName(event.target.value.trim())}
-          />
-        </Field>
-      </div>
-      {result && (
-        <p className="helper-text font-mono break-all">{result.root}</p>
-      )}
-      {plan?.status === 'checking' && (
-        <StatusMessage tone="loading">Checking the location…</StatusMessage>
-      )}
-      {plan?.status === 'error' && (
-        <StatusMessage tone="error">{plan.message}</StatusMessage>
-      )}
-      {errors.length > 0 && (
-        <section aria-label="Import issues" className="space-y-1">
-          <StatusMessage variant="notice" tone="error">
-            The shared files do not pass validation and cannot be saved.
-          </StatusMessage>
-          <ListGroup variant="bordered" className="p-1">
-            {errors.map((issue, index) => (
-              <li key={index} className="px-2 py-1 text-xs">
-                {issue.message}
-              </li>
-            ))}
-          </ListGroup>
-        </section>
-      )}
-      {result && workflowFile?.state === 'different' && (
+      <PanelBody className="space-y-4 overscroll-contain">
+        {bundle.description && (
+          <p className="text-xs leading-5">{bundle.description}</p>
+        )}
         <StatusMessage variant="notice" tone="warning">
-          A different workflow named {name} already exists here.
-          {result.suggestedName && (
-            <>
-              {' '}
-              <Button
-                variant="link"
-                size="inline"
-                onClick={() => setName(result.suggestedName!)}
-              >
-                Save it as {result.suggestedName}
-              </Button>{' '}
-              or overwrite it below.
-            </>
-          )}
+          Commands and actions in this workflow run on your computer, with your
+          account, when you run the workflow. Agent steps send their
+          instructions to your provider. Read them all before you save.
         </StatusMessage>
-      )}
-      {!!different?.length && (
-        <CheckRow
-          checked={overwrite}
-          onCheckedChange={value => setOverwrite(value === true)}
-          disabled={saving}
-          title={
-            <>
-              Overwrite{' '}
-              {different
-                .map(file => `${file.kind}s/${file.name}.md`)
-                .join(', ')}{' '}
-              with the shared version
-            </>
-          }
-        />
-      )}
+        {result && result.findingCount > 0 && (
+          <section aria-label="Possible secrets" className="space-y-1">
+            <StatusMessage variant="notice" tone="warning">
+              {result.findingCount === 1
+                ? 'One line looks like a secret.'
+                : `${result.findingCount} lines look like secrets.`}{' '}
+              Check them before you use the workflow.
+            </StatusMessage>
+            <ListGroup variant="bordered" className="p-1">
+              {result.findings.map((finding, index) => (
+                <li
+                  key={`${finding.fileName}:${finding.line}:${index}`}
+                  className="px-2 py-1 font-mono text-2xs break-all text-muted-foreground"
+                >
+                  {finding.fileName}:{finding.line} · {finding.label} ·{' '}
+                  {finding.excerpt}
+                </li>
+              ))}
+            </ListGroup>
+          </section>
+        )}
+        <section aria-label="Shared steps" className="space-y-2">
+          <SectionLabel inset count={bundle.steps.length}>
+            Steps
+          </SectionLabel>
+          {bundle.steps.map(step => (
+            <div key={step.fileName} className="space-y-1">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-medium">
+                  {step.fileName.slice(0, -'.md'.length)}
+                </span>
+                <span className="text-2xs text-muted-foreground">
+                  {stepType(step.content)}
+                </span>
+                {stateBadge(fileFor('step', step.fileName))}
+              </div>
+              <CodeBlock
+                label={`steps/${step.fileName}`}
+                code={step.content}
+                wrap
+                maxHeightClassName="max-h-64"
+              />
+            </div>
+          ))}
+        </section>
+        <section aria-label="Shared workflow file" className="space-y-1">
+          <div className="flex items-center gap-2">
+            <SectionLabel inset>Workflow</SectionLabel>
+            {stateBadge(workflowFile)}
+          </div>
+          <CodeBlock
+            label={`workflows/${bundle.workflow.fileName}`}
+            code={bundle.workflow.content}
+            wrap
+            maxHeightClassName="max-h-64"
+          />
+        </section>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            id="import-workflow-location"
+            label="Saved in"
+            hint={savedInHint(
+              location === GLOBAL_LOCATION ? 'global' : 'project',
+            )}
+          >
+            <Select
+              value={location}
+              onValueChange={value => void chooseLocation(value)}
+            >
+              <SelectTrigger
+                id="import-workflow-location"
+                size="md"
+                fullWidth
+                aria-describedby="import-workflow-location-hint"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {choices.map(folder => (
+                  <SelectItem
+                    key={folder}
+                    value={`project:${folder}`}
+                    title={folder}
+                  >
+                    {savedInLabels.project} · {folderName(folder)}
+                  </SelectItem>
+                ))}
+                <SelectItem value={GLOBAL_LOCATION}>
+                  {savedInLabels.global}
+                </SelectItem>
+                <SelectSeparator />
+                <SelectItem value={PICK_LOCATION}>
+                  <FolderOpen />
+                  Choose a folder…
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field
+            id="import-workflow-name"
+            label="Workflow name"
+            messages={
+              validName
+                ? []
+                : [
+                    {
+                      severity: 'error',
+                      message:
+                        'Use lowercase letters, digits and single hyphens.',
+                    },
+                  ]
+            }
+          >
+            <Input
+              id="import-workflow-name"
+              size="md"
+              value={name}
+              maxLength={64}
+              aria-invalid={!validName}
+              onChange={event => setName(event.target.value.trim())}
+            />
+          </Field>
+        </div>
+        {result && (
+          <p className="helper-text font-mono break-all">{result.root}</p>
+        )}
+        {plan?.status === 'checking' && (
+          <StatusMessage tone="loading">Checking the location…</StatusMessage>
+        )}
+        {plan?.status === 'error' && (
+          <StatusMessage tone="error">{plan.message}</StatusMessage>
+        )}
+        {errors.length > 0 && (
+          <section aria-label="Import issues" className="space-y-1">
+            <StatusMessage variant="notice" tone="error">
+              The shared files do not pass validation and cannot be saved.
+            </StatusMessage>
+            <ListGroup variant="bordered" className="p-1">
+              {errors.map((issue, index) => (
+                <li key={index} className="px-2 py-1 text-xs">
+                  {issue.message}
+                </li>
+              ))}
+            </ListGroup>
+          </section>
+        )}
+        {result && workflowFile?.state === 'different' && (
+          <StatusMessage variant="notice" tone="warning">
+            A different workflow named {name} already exists here.
+            {result.suggestedName && (
+              <>
+                {' '}
+                <Button
+                  variant="link"
+                  size="inline"
+                  onClick={() => setName(result.suggestedName!)}
+                >
+                  Save it as {result.suggestedName}
+                </Button>{' '}
+                or overwrite it below.
+              </>
+            )}
+          </StatusMessage>
+        )}
+        {!!different?.length && (
+          <CheckRow
+            checked={overwrite}
+            onCheckedChange={value => setOverwrite(value === true)}
+            disabled={saving}
+            title={
+              <>
+                Overwrite{' '}
+                {different
+                  .map(file => `${file.kind}s/${file.name}.md`)
+                  .join(', ')}{' '}
+                with the shared version
+              </>
+            }
+          />
+        )}
+      </PanelBody>
       {saveError && <StatusMessage tone="error">{saveError}</StatusMessage>}
-      <DialogFooter>
+      <DialogFooter className="shrink-0 border-t pt-3">
         <DialogCancel disabled={saving} onClick={onClose} />
         <Button
           size="lg"
@@ -492,7 +495,12 @@ export function ImportWorkflowDialog({
         if (!open) close();
       }}
     >
-      <DialogContent surface="panel" size="xl" scroll>
+      <DialogContent
+        surface="panel"
+        size="xl"
+        scroll="body"
+        className="flex flex-col"
+      >
         {offer?.status === 'refused' && (
           <RefusedLink message={offer.message} onClose={close} />
         )}
