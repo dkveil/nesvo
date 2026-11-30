@@ -149,18 +149,12 @@ import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
 import { LessonInbox } from '@/widgets/lesson-inbox';
 import { Hint } from '@/shared/ui/tooltip';
-import type { SettingsPage } from '@/widgets/settings';
 import { AutomationDetail, AutomationList } from '@/widgets/automations';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { cn } from '@/shared/lib/cn';
 import { desktopApi, useSessions } from './use-sessions';
 import { supportsScheduledJobs, useScheduledJobs } from './use-scheduled-jobs';
 import { PanelStrip } from '@/shared/ui/panel';
-import { useSetupDrift } from '@/widgets/settings/use-setup-drift';
-import {
-  AuthoritySettingsContext,
-  type SettingsAuthorityReview,
-} from '@/features/configuration/authority-review';
 import { CompactInstructionsDialog } from '@/features/conversation-context/compact-instructions-dialog';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
 import { ResumeSessionDialog } from '@/features/resume-session/resume-session-dialog';
@@ -183,7 +177,6 @@ import { PullRequestsView } from '@/widgets/pull-requests';
 import type { PullRequestPanelLayout } from '@/widgets/pull-request';
 import { useAttention } from './use-attention';
 import { useBackgroundAttention } from './use-background-attention';
-import { useProviderProfiles } from './use-provider-profiles';
 import { readSidebarOpen, saveSidebarOpen } from './sidebar-preference';
 import {
   readSessionFilter,
@@ -270,6 +263,13 @@ import {
   SessionToolPanels,
 } from './chat/session-side-panels';
 import { FullAccessDialogs } from './chat/full-access-dialogs';
+import {
+  useSettingsState,
+  useSettingsComputer,
+  useSettingsSetup,
+} from './settings/use-settings-state';
+import { useWorkspaceProfiles } from './model/use-workspace-profiles';
+import { AuthoritySettingsProvider } from './settings/authority-settings-provider';
 
 const PullRequestPanel = lazy(() => import('@/widgets/pull-request'));
 
@@ -765,30 +765,20 @@ export function Workspace({
     threadSetup,
     setThreadSetup,
   } = useSessionStartState({ initialSessionProvider, defaultFolders });
-  const [accountSettingsHostId, setAccountSettingsHostId] = useState<string>();
-  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
-  const [changedSetupHosts, setChangedSetupHosts] = useState<string[]>([]);
-  useEffect(
-    () =>
-      window.nesvo?.subscribe(event => {
-        if (
-          event.type === 'configuration-changed' &&
-          event.change.source.kind === 'system' &&
-          event.change.target.area === 'setup-profile' &&
-          event.change.status === 'applied'
-        )
-          setChangedSetupHosts(previous =>
-            previous.includes(event.hostId)
-              ? previous
-              : [...previous, event.hostId],
-          );
-      }),
-    [],
-  );
-  const [editProfileRouting, setEditProfileRouting] = useState(false);
-  const [setupReviewDirectory, setSetupReviewDirectory] = useState<string>();
-  const [authoritySettings, setAuthoritySettings] =
-    useState<SettingsAuthorityReview | null>(null);
+  const {
+    accountSettingsHostId,
+    setAccountSettingsHostId,
+    settingsPage,
+    setSettingsPage,
+    changedSetupHosts,
+    setChangedSetupHosts,
+    editProfileRouting,
+    setEditProfileRouting,
+    setupReviewDirectory,
+    setSetupReviewDirectory,
+    authoritySettings,
+    setAuthoritySettings,
+  } = useSettingsState();
   const {
     drafts,
     setDrafts,
@@ -1022,26 +1012,15 @@ export function Workspace({
     store,
     selectedHostId,
   });
-  const profileCatalog = useProviderProfiles(store.computers);
-  const profilesFor = (hostId: string) =>
-    profileCatalog.catalogs[hostId]?.profiles ?? [];
-  const accountLabel = (session: Session) => {
-    const profiles = profilesFor(session.hostId).filter(
-      profile => profile.provider === session.provider,
-    );
-    if (!profiles.length) return undefined;
-    return session.profileId
-      ? profiles.find(profile => profile.id === session.profileId)?.label
-      : 'Default account';
-  };
-  const selectedAccount = selected ? accountLabel(selected) : undefined;
-  const settingsComputer =
-    store.computers.find(computer => computer.id === accountSettingsHostId) ??
-    store.computers.find(
-      computer =>
-        computer.id === (creating ? threadSetup.hostId : selectedHostId),
-    );
-  const settingsHostId = settingsComputer?.id ?? 'local';
+  const { profileCatalog, profilesFor, accountLabel, selectedAccount } =
+    useWorkspaceProfiles({ store, selected });
+  const { settingsComputer, settingsHostId } = useSettingsComputer({
+    store,
+    accountSettingsHostId,
+    creating,
+    threadSetup,
+    selectedHostId,
+  });
   const settingsComputerSelect = (
     <SettingsComputerSelect
       store={store}
@@ -2667,15 +2646,12 @@ ${text}`
   const breadcrumbHostId = showingNewThread
     ? threadSetup.hostId
     : selectedHostId;
-  const setupComputer = store.computers.find(
-    computer => computer.id === breadcrumbHostId,
-  );
-  const setupDrift = useSetupDrift(
-    setupComputer,
-    settingsPage !== 'your-setup',
-  );
-  const setupChangedHere =
-    changedSetupHosts.includes(breadcrumbHostId) || setupDrift.count > 0;
+  const { setupComputer, setupDrift, setupChangedHere } = useSettingsSetup({
+    store,
+    breadcrumbHostId,
+    settingsPage,
+    changedSetupHosts,
+  });
   const branchReadable =
     !!window.nesvo &&
     store.hostReady(breadcrumbHostId) &&
@@ -4370,18 +4346,12 @@ ${text}`
     </div>
   );
   return (
-    <AuthoritySettingsContext.Provider
-      value={review =>
-        guardEditor(() => {
-          setAuthoritySettings(review);
-          setAccountSettingsHostId(review.hostId);
-          setSettingsPage(
-            review.kind === 'phone-access' ? 'phone' : review.kind,
-          );
-        })
-      }
-    >
-      {workspace}
-    </AuthoritySettingsContext.Provider>
+    <AuthoritySettingsProvider
+      guardEditor={guardEditor}
+      setAuthoritySettings={setAuthoritySettings}
+      setAccountSettingsHostId={setAccountSettingsHostId}
+      setSettingsPage={setSettingsPage}
+      children={workspace}
+    />
   );
 }

@@ -4,21 +4,13 @@ import { SessionControlSettings } from '@/widgets/session-control-settings';
 import { ExternalSessionSettings } from '@/widgets/settings/external-session-settings';
 import { SessionWatcherSettings } from '@/widgets/settings/session-watcher-settings';
 import { desktopApi } from '../../use-sessions';
-import type { ReactElement } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
-import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
-type ImportPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-};
-
-export function ImportPage({
+export function renderImportPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
-}: ImportPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -31,19 +23,12 @@ export function ImportPage({
   );
 }
 
-type SessionControlPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  store: WorkspaceStore;
-};
-
-export function SessionControlPage({
+export function renderSessionControlPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
   store,
-}: SessionControlPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}

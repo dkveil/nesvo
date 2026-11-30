@@ -6,26 +6,16 @@ import {
   KeyboardShortcutsSettings,
   NotificationsSettings,
   SharingSettings,
-  type SettingsPage,
 } from '@/widgets/settings';
 import { desktopApi } from '../../use-sessions';
-import type { Dispatch, SetStateAction } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
-import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
-type GeneralPageProps = {
-  connection: 'connecting' | 'ready' | 'unavailable';
-  selectedComputer: Computer | undefined;
-  selectedHostId: string;
-  store: WorkspaceStore;
-};
-
-export function GeneralPage({
+export function renderGeneralPage({
   connection,
   selectedComputer,
   selectedHostId,
   store,
-}: GeneralPageProps) {
+}: SettingsPageInputs) {
   return (
     <GeneralSettings
       connection={connection}
@@ -40,43 +30,32 @@ export function GeneralPage({
   );
 }
 
-export function AppearancePage() {
+export function renderAppearancePage() {
   return <AppearanceSettings api={desktopApi()} />;
 }
 
-export function ShortcutsPage() {
+export function renderShortcutsPage() {
   return <KeyboardShortcutsSettings />;
 }
 
-export function NotificationsPage() {
+export function renderNotificationsPage() {
   return <NotificationsSettings />;
 }
 
-export function SharingPage() {
+export function renderSharingPage() {
   return <SharingSettings api={window.nesvo.sharing} />;
 }
 
-type DataPageProps = {
-  store: WorkspaceStore;
-};
-
-export function DataPage({ store }: DataPageProps) {
+export function renderDataPage({ store }: SettingsPageInputs) {
   return <DataSettings api={desktopApi()} computers={store.computers} />;
 }
 
-type AboutPageProps = {
-  store: WorkspaceStore;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  guardEditor: (proceed: () => void) => void;
-  onOpenOnboarding: () => void;
-};
-
-export function AboutPage({
+export function renderAboutPage({
   store,
   setSettingsPage,
   guardEditor,
   onOpenOnboarding,
-}: AboutPageProps) {
+}: SettingsPageInputs) {
   return (
     <AboutSettings
       api={desktopApi()}

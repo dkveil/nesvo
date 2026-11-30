@@ -25,36 +25,40 @@ import type {
   WorkspaceAutomations,
 } from '@/pages/workspace/model/types';
 import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 import {
-  GeneralPage,
-  AppearancePage,
-  ShortcutsPage,
-  NotificationsPage,
-  SharingPage,
-  DataPage,
-  AboutPage,
+  renderGeneralPage,
+  renderAppearancePage,
+  renderShortcutsPage,
+  renderNotificationsPage,
+  renderSharingPage,
+  renderDataPage,
+  renderAboutPage,
 } from './pages/general-pages';
 import {
-  DefaultsPage,
-  AutonomyPage,
-  PermissionsPage,
+  renderDefaultsPage,
+  renderAutonomyPage,
+  renderPermissionsPage,
 } from './pages/access-pages';
 import {
-  CodeReviewPage,
-  WorktreeRecipesPage,
-  RepositoriesPage,
-  WorkflowsPage,
+  renderCodeReviewPage,
+  renderWorktreeRecipesPage,
+  renderRepositoriesPage,
+  renderWorkflowsPage,
 } from './pages/repository-pages';
-import { ImportPage, SessionControlPage } from './pages/session-pages';
 import {
-  ComputersPage,
-  PhonePage,
-  DevicesPage,
-  YourSetupPage,
-  ChangeHistoryPage,
-  InboxRulesPage,
-  LessonsPage,
-  McpPage,
+  renderImportPage,
+  renderSessionControlPage,
+} from './pages/session-pages';
+import {
+  renderComputersPage,
+  renderPhonePage,
+  renderDevicesPage,
+  renderYourSetupPage,
+  renderChangeHistoryPage,
+  renderInboxRulesPage,
+  renderLessonsPage,
+  renderMcpPage,
 } from './pages/integration-pages';
 
 type SettingsModalProps = {
@@ -144,163 +148,81 @@ export function SettingsModal({
           }
         }}
       >
-        {(page, onBusyChange) =>
-          page === 'general' ? (
-            <GeneralPage
-              connection={connection}
-              selectedComputer={selectedComputer}
-              selectedHostId={selectedHostId}
-              store={store}
-            />
+        {(page, onBusyChange) => {
+          const pageInputs: SettingsPageInputs = {
+            connection,
+            selectedComputer,
+            selectedHostId,
+            store,
+            setSettingsPage,
+            guardEditor,
+            onOpenOnboarding,
+            settingsComputerSelect,
+            settingsHostId,
+            settingsComputer,
+            profilesFor,
+            defaultFolders,
+            computerAutonomy,
+            automations,
+            sidebarProps,
+            supportsAutonomy,
+            autonomy,
+            authoritySettings,
+            editProfileRouting,
+            setupReviewDirectory,
+            select,
+            setEditProfileRouting,
+            profileCatalog,
+            onBusyChange,
+          };
+          return page === 'general' ? (
+            renderGeneralPage(pageInputs)
           ) : page === 'appearance' ? (
-            <AppearancePage />
+            renderAppearancePage()
           ) : page === 'shortcuts' ? (
-            <ShortcutsPage />
+            renderShortcutsPage()
           ) : page === 'defaults' ? (
-            <DefaultsPage
-              settingsComputerSelect={settingsComputerSelect}
-              store={store}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              profilesFor={profilesFor}
-              defaultFolders={defaultFolders}
-            />
+            renderDefaultsPage(pageInputs)
           ) : page === 'autonomy' ? (
-            <AutonomyPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              computerAutonomy={computerAutonomy}
-              settingsComputer={settingsComputer}
-              store={store}
-              automations={automations}
-              setSettingsPage={setSettingsPage}
-              sidebarProps={sidebarProps}
-            />
+            renderAutonomyPage(pageInputs)
           ) : page === 'permissions' ? (
-            <PermissionsPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              supportsAutonomy={supportsAutonomy}
-              selectedHostId={selectedHostId}
-              autonomy={autonomy}
-              store={store}
-              settingsComputer={settingsComputer}
-              setSettingsPage={setSettingsPage}
-              profilesFor={profilesFor}
-            />
+            renderPermissionsPage(pageInputs)
           ) : page === 'notifications' ? (
-            <NotificationsPage />
+            renderNotificationsPage()
           ) : page === 'code-review' ? (
-            <CodeReviewPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              store={store}
-            />
+            renderCodeReviewPage(pageInputs)
           ) : page === 'sharing' ? (
-            <SharingPage />
+            renderSharingPage()
           ) : page === 'import' ? (
-            <ImportPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-            />
+            renderImportPage(pageInputs)
           ) : page === 'data' ? (
-            <DataPage store={store} />
+            renderDataPage(pageInputs)
           ) : page === 'about' ? (
-            <AboutPage
-              store={store}
-              setSettingsPage={setSettingsPage}
-              guardEditor={guardEditor}
-              onOpenOnboarding={onOpenOnboarding}
-            />
+            renderAboutPage(pageInputs)
           ) : page === 'computers' ? (
-            <ComputersPage
-              authoritySettings={authoritySettings}
-              store={store}
-              defaultFolders={defaultFolders}
-              onBusyChange={onBusyChange}
-            />
+            renderComputersPage(pageInputs)
           ) : page === 'phone' ? (
-            <PhonePage authoritySettings={authoritySettings} />
+            renderPhonePage(pageInputs)
           ) : page === 'devices' ? (
-            <DevicesPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              authoritySettings={authoritySettings}
-            />
+            renderDevicesPage(pageInputs)
           ) : page === 'your-setup' ? (
-            <YourSetupPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsComputer={settingsComputer}
-              settingsHostId={settingsHostId}
-              editProfileRouting={editProfileRouting}
-              store={store}
-              setupReviewDirectory={setupReviewDirectory}
-              setSettingsPage={setSettingsPage}
-            />
+            renderYourSetupPage(pageInputs)
           ) : page === 'change-history' ? (
-            <ChangeHistoryPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              setSettingsPage={setSettingsPage}
-              select={select}
-            />
+            renderChangeHistoryPage(pageInputs)
           ) : page === 'worktree-recipes' ? (
-            <WorktreeRecipesPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              store={store}
-              settingsComputer={settingsComputer}
-            />
+            renderWorktreeRecipesPage(pageInputs)
           ) : page === 'repositories' ? (
-            <RepositoriesPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-            />
+            renderRepositoriesPage(pageInputs)
           ) : page === 'inbox-rules' ? (
-            <InboxRulesPage
-              settingsComputerSelect={settingsComputerSelect}
-              setSettingsPage={setSettingsPage}
-              setEditProfileRouting={setEditProfileRouting}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              store={store}
-              defaultFolders={defaultFolders}
-            />
+            renderInboxRulesPage(pageInputs)
           ) : page === 'session-control' ? (
-            <SessionControlPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              store={store}
-            />
+            renderSessionControlPage(pageInputs)
           ) : page === 'workflows' ? (
-            <WorkflowsPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-            />
+            renderWorkflowsPage(pageInputs)
           ) : page === 'lessons' ? (
-            <LessonsPage
-              settingsComputerSelect={settingsComputerSelect}
-              setSettingsPage={setSettingsPage}
-              select={select}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              store={store}
-            />
+            renderLessonsPage(pageInputs)
           ) : page === 'mcp' ? (
-            <McpPage
-              settingsComputerSelect={settingsComputerSelect}
-              settingsHostId={settingsHostId}
-              settingsComputer={settingsComputer}
-              profileCatalog={profileCatalog}
-              setSettingsPage={setSettingsPage}
-            />
+            renderMcpPage(pageInputs)
           ) : page === 'features' ? (
             <FeaturesSettings />
           ) : page === 'components' ? (
@@ -323,8 +245,8 @@ export function SettingsModal({
                 }
               />
             </div>
-          )
-        }
+          );
+        }}
       </Settings>
     )
   );

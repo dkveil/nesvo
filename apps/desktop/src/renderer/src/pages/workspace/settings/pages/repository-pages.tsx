@@ -5,23 +5,14 @@ import { TrackedRepositoriesSettings } from '@/widgets/tracked-repositories-sett
 import { GateRuleSettings } from '@/features/gate-rules/gate-rule-settings';
 import { ProjectBrowserSetting } from '@/features/configuration/project-browser-setting';
 import { desktopApi } from '../../use-sessions';
-import type { ReactElement } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
-import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
-type CodeReviewPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  store: WorkspaceStore;
-};
-
-export function CodeReviewPage({
+export function renderCodeReviewPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
   store,
-}: CodeReviewPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -38,19 +29,12 @@ export function CodeReviewPage({
   );
 }
 
-type WorktreeRecipesPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  store: WorkspaceStore;
-  settingsComputer: Computer | undefined;
-};
-
-export function WorktreeRecipesPage({
+export function renderWorktreeRecipesPage({
   settingsComputerSelect,
   settingsHostId,
   store,
   settingsComputer,
-}: WorktreeRecipesPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -71,17 +55,11 @@ export function WorktreeRecipesPage({
   );
 }
 
-type RepositoriesPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-};
-
-export function RepositoriesPage({
+export function renderRepositoriesPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
-}: RepositoriesPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -94,17 +72,11 @@ export function RepositoriesPage({
   );
 }
 
-type WorkflowsPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-};
-
-export function WorkflowsPage({
+export function renderWorkflowsPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
-}: WorkflowsPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}

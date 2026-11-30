@@ -1,5 +1,4 @@
 import { ManageComputers } from '@/features/manage-computers';
-import type { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { MobileAccess } from '@/features/mobile-access';
 import { hostKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
@@ -11,30 +10,18 @@ import {
   ConfigurationDevicesSettings,
   ConfigurationHistorySettings,
 } from '@/widgets/settings/configuration-settings';
-import type { SettingsPage } from '@/widgets/settings';
 import { desktopApi } from '../../use-sessions';
 import { McpSettings } from '@/widgets/settings/mcp-settings';
 import { SetupProfileSettings } from '@/widgets/settings/setup-profile-settings';
 import { SetupFindings } from '@/widgets/settings/setup-findings';
-import type { SettingsAuthorityReview } from '@/features/configuration/authority-review';
-import type { useProviderProfiles } from '../../use-provider-profiles';
-import type { Dispatch, SetStateAction, ReactElement } from 'react';
-import type { WorkspaceStore } from '@/pages/workspace/model/types';
-import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
-type ComputersPageProps = {
-  authoritySettings: SettingsAuthorityReview | null;
-  store: WorkspaceStore;
-  defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
-  onBusyChange: (busy: boolean) => void;
-};
-
-export function ComputersPage({
+export function renderComputersPage({
   authoritySettings,
   store,
   defaultFolders,
   onBusyChange,
-}: ComputersPageProps) {
+}: SettingsPageInputs) {
   return (
     <ManageComputers
       key={
@@ -53,11 +40,7 @@ export function ComputersPage({
   );
 }
 
-type PhonePageProps = {
-  authoritySettings: SettingsAuthorityReview | null;
-};
-
-export function PhonePage({ authoritySettings }: PhonePageProps) {
+export function renderPhonePage({ authoritySettings }: SettingsPageInputs) {
   return (
     <MobileAccess
       key={
@@ -75,19 +58,12 @@ export function PhonePage({ authoritySettings }: PhonePageProps) {
   );
 }
 
-type DevicesPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  authoritySettings: SettingsAuthorityReview | null;
-};
-
-export function DevicesPage({
+export function renderDevicesPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
   authoritySettings,
-}: DevicesPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -110,17 +86,7 @@ export function DevicesPage({
   );
 }
 
-type YourSetupPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsComputer: Computer | undefined;
-  settingsHostId: string;
-  editProfileRouting: boolean;
-  store: WorkspaceStore;
-  setupReviewDirectory: string | undefined;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-};
-
-export function YourSetupPage({
+export function renderYourSetupPage({
   settingsComputerSelect,
   settingsComputer,
   settingsHostId,
@@ -128,7 +94,7 @@ export function YourSetupPage({
   store,
   setupReviewDirectory,
   setSettingsPage,
-}: YourSetupPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -156,21 +122,13 @@ export function YourSetupPage({
   );
 }
 
-type ChangeHistoryPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  select: (id: string, targetId?: string) => void;
-};
-
-export function ChangeHistoryPage({
+export function renderChangeHistoryPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
   setSettingsPage,
   select,
-}: ChangeHistoryPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -186,17 +144,7 @@ export function ChangeHistoryPage({
   );
 }
 
-type InboxRulesPageProps = {
-  settingsComputerSelect: ReactElement;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  setEditProfileRouting: Dispatch<SetStateAction<boolean>>;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  store: WorkspaceStore;
-  defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
-};
-
-export function InboxRulesPage({
+export function renderInboxRulesPage({
   settingsComputerSelect,
   setSettingsPage,
   setEditProfileRouting,
@@ -204,7 +152,7 @@ export function InboxRulesPage({
   settingsComputer,
   store,
   defaultFolders,
-}: InboxRulesPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -227,23 +175,14 @@ export function InboxRulesPage({
   );
 }
 
-type LessonsPageProps = {
-  settingsComputerSelect: ReactElement;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  select: (id: string, targetId?: string) => void;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  store: WorkspaceStore;
-};
-
-export function LessonsPage({
+export function renderLessonsPage({
   settingsComputerSelect,
   setSettingsPage,
   select,
   settingsHostId,
   settingsComputer,
   store,
-}: LessonsPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -264,21 +203,13 @@ export function LessonsPage({
   );
 }
 
-type McpPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  profileCatalog: ReturnType<typeof useProviderProfiles>;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-};
-
-export function McpPage({
+export function renderMcpPage({
   settingsComputerSelect,
   settingsHostId,
   settingsComputer,
   profileCatalog,
   setSettingsPage,
-}: McpPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}

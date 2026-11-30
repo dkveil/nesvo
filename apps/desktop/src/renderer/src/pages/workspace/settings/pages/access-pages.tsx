@@ -1,49 +1,21 @@
 import { FeatureGate } from '@/features/feature-visibility/feature-gate';
-import type { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { PermissionSettings } from '@/widgets/settings/permission-settings';
 import { AutonomySettings } from '@/features/computer-autonomy/autonomy-settings';
-import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { RepositoryTrustSettings } from '@/widgets/settings/repository-trust-settings';
 import { ProviderUsageGateSettings } from '@/widgets/settings/provider-usage-gate-settings';
 import { ReadonlyIntegrationsSettings } from '@/widgets/settings/readonly-integrations-settings';
-import type { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
-import type { SessionSidebar } from '@/widgets/session-sidebar';
-import { DefaultsSettings, type SettingsPage } from '@/widgets/settings';
+import { DefaultsSettings } from '@/widgets/settings';
 import { desktopApi } from '../../use-sessions';
-import type {
-  Dispatch,
-  SetStateAction,
-  ReactElement,
-  ComponentProps,
-} from 'react';
-import type {
-  WorkspaceStore,
-  WorkspaceAutomations,
-} from '@/pages/workspace/model/types';
-import type { Computer } from '@nesvo/contracts';
+import type { SettingsPageInputs } from '@/pages/workspace/settings/settings-page-inputs';
 
-type DefaultsPageProps = {
-  settingsComputerSelect: ReactElement;
-  store: WorkspaceStore;
-  settingsHostId: string;
-  settingsComputer: Computer | undefined;
-  profilesFor: (hostId: string) => {
-    provider: 'Claude Code' | 'Codex';
-    label: string;
-    configDirectory: string;
-    id: string;
-  }[];
-  defaultFolders: ReturnType<typeof useDefaultSessionFolders>;
-};
-
-export function DefaultsPage({
+export function renderDefaultsPage({
   settingsComputerSelect,
   store,
   settingsHostId,
   settingsComputer,
   profilesFor,
   defaultFolders,
-}: DefaultsPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -64,18 +36,7 @@ export function DefaultsPage({
   );
 }
 
-type AutonomyPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  computerAutonomy: ReturnType<typeof useComputerAutonomy>;
-  settingsComputer: Computer | undefined;
-  store: WorkspaceStore;
-  automations: WorkspaceAutomations;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  sidebarProps: Pick<ComponentProps<typeof SessionSidebar>, 'onInbox'>;
-};
-
-export function AutonomyPage({
+export function renderAutonomyPage({
   settingsComputerSelect,
   settingsHostId,
   computerAutonomy,
@@ -84,7 +45,7 @@ export function AutonomyPage({
   automations,
   setSettingsPage,
   sidebarProps,
-}: AutonomyPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
@@ -112,24 +73,7 @@ export function AutonomyPage({
   );
 }
 
-type PermissionsPageProps = {
-  settingsComputerSelect: ReactElement;
-  settingsHostId: string;
-  supportsAutonomy: (hostId: string) => boolean;
-  selectedHostId: string;
-  autonomy: ReturnType<typeof useClaudeAutonomy>;
-  store: WorkspaceStore;
-  settingsComputer: Computer | undefined;
-  setSettingsPage: Dispatch<SetStateAction<SettingsPage | null>>;
-  profilesFor: (hostId: string) => {
-    provider: 'Claude Code' | 'Codex';
-    label: string;
-    configDirectory: string;
-    id: string;
-  }[];
-};
-
-export function PermissionsPage({
+export function renderPermissionsPage({
   settingsComputerSelect,
   settingsHostId,
   supportsAutonomy,
@@ -139,7 +83,7 @@ export function PermissionsPage({
   settingsComputer,
   setSettingsPage,
   profilesFor,
-}: PermissionsPageProps) {
+}: SettingsPageInputs) {
   return (
     <div className="space-y-4">
       {settingsComputerSelect}
