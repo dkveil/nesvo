@@ -1,17 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.0.1-alpha.6
 
-### Setup
+This release fixes problems found when setting up Nesvo on a Mac from the signed app.
 
-- Sessions, automations and checks started from the app opened in the Finder find tools installed with Homebrew, version managers and similar. On macOS and Linux the host reads the `PATH` of your login shell once at start and adds known tool folders that exist. Settings › About › Command line tools lets you add your own directories per computer and shows on demand which directories sessions receive and where each one came from. The `nesvo` CLI, the MCP tools and the setup profile (`toolPath.directories`, reviewed on each computer) reach the same setting.
-- A session whose folder is your home folder no longer scans the whole home folder as a repository or shows "Repository configuration is paused". It loads your user instructions and skills like any other session.
-- Not now on a repository notice is remembered across reloads and restarts until the repository's definitions change.
+### Tools on a packaged Mac
 
-### Automations
+- Sessions, automations and checks started from Nesvo opened in the Finder or the Dock now find the tools you installed with Homebrew, version managers and similar, such as `gh`, `git`, `node` and `jq`. Before, they received only the short system `PATH` and reported `command not found`.
+- On macOS and Linux Nesvo reads the `PATH` of your login shell once when it starts and adds known tool folders that exist. If the shell does not answer in time, Nesvo uses the known folders and shows why.
+- New setting **Additional PATH directories** in Settings › About › Command line tools, per computer. Add folders that sessions should search first, one per line. **Show PATH** lists every folder sessions receive, where it came from and whether it exists. Adding a folder asks for confirmation. The `nesvo` CLI, the MCP tools and the setup profile (`toolPath.directories`, reviewed on each computer) change the same setting.
 
-- A shell deny rule such as `git push --force*` no longer refuses almost every command. Nesvo refuses only calls that could hide a matching command, names the rule that refused it and suggests splitting the command or removing a rule that **Can force push** already covers. The editor and the setup profile review warn about this next to the rule.
-- In Auto mode a shell deny rule no longer sends every command to the Inbox; routine commands that cannot match the rule run without asking.
+### Automation deny rules
+
+- A shell deny rule such as `git push --force*` no longer blocks almost every command. Nesvo now refuses only a call that could hide a matching command, for example through `eval`, `sh -c`, a variable used as a command or `xargs`. Commands such as `R=x; gh pr list -R $R; echo ---`, `which gh` or `ls` run normally.
+- A refusal names the rule that caused it and suggests splitting the command or removing the rule.
+- You do not need a deny rule to stop force pushes: with **Can force push** off, every force push is already refused. The automation editor and the setup profile review point this out next to such a rule.
+- In Auto mode a shell deny rule no longer sends every command to the Inbox. Simple commands from a fixed list of reading and inspecting tools, such as `ls`, `grep`, `jq` and `gh pr list`, run without asking when they cannot match the rule; the run history counts them.
+
+### Sessions in your home folder
+
+- A session whose folder is your home folder no longer scans the whole home folder as a repository or keeps showing "Repository configuration is paused". It loads your own instructions and skills like any other session.
+- **Not now** on a repository notice is remembered after a reload or restart until the repository's definitions change.
 
 ## 0.0.1-alpha.5
 
