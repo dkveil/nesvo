@@ -699,6 +699,8 @@ The renderer grows with a light feature-sliced structure:
 app -> pages/widgets -> features -> entities -> shared
 ```
 
+Within `pages/workspace`, `index.tsx` composes the `chat`, `shell`, `settings`, `workflows`, `pull-requests` and `operations` areas. Each area owns its controller hooks and views. The shared `model` owns selection, surface navigation, host capabilities and cross-area types. The page calls the hooks in one place to preserve effect order and passes snapshots and actions to each surface through typed inputs.
+
 The workspace composes the activity and result widgets through conversation slots. A lazy-loaded saved-diff widget renders the selected review ID with the shared diff viewer described in [Session changes and code comments](#session-changes-and-code-comments). It receives only the saved patch, never current filesystem content. File selection, line wrapping, fullscreen, raw-patch fallback and metadata-only changes stay within that exact version. On wide windows it docks beside the conversation; compact windows hide the covered conversation from keyboard navigation until the panel closes. Accept/correct commands remain in the result and inbox, bound to their existing review revisions. The live working tree has its own Changes panel; no merge is introduced.
 
 Create only the layers needed by actual features. Imports move downward; cross-slice imports use public entry points.
