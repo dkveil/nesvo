@@ -144,7 +144,7 @@ function GithubLink({
   if (!internal) return chip;
   return (
     <ContextMenu modal={false}>
-      <Hint label={title + ' ? Right-click or Shift+F10 for GitHub'}>
+      <Hint label={title + ' · Right-click or Shift+F10 for GitHub'}>
         <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
       </Hint>
       <ContextMenuContent aria-label="Pull request actions">

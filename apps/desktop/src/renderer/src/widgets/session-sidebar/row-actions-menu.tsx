@@ -29,8 +29,6 @@ export type RowAction =
 type Props = {
   label: string;
   actions: RowAction[];
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
   headerSize?: 24 | 32;
   triggerRef?: Ref<HTMLButtonElement>;
 };
@@ -38,14 +36,12 @@ type Props = {
 export function RowActionsMenu({
   label,
   actions,
-  open,
-  onOpenChange,
   headerSize,
   triggerRef,
 }: Props) {
   const header = headerSize !== undefined;
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <IconButton
           ref={triggerRef}
