@@ -215,7 +215,7 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
       </div>
       {phases.map(group => (
         <div key={group.phase} className="p-1">
-          <SectionLabel as="h4" count={group.steps.length}>
+          <SectionLabel inset as="h4" count={group.steps.length}>
             {phaseLabels[group.phase]}
           </SectionLabel>
           <ol className="space-y-px">
@@ -551,7 +551,7 @@ export default function WorkflowDefinitions({
             </div>
             {catalog.issues.length > 0 && (
               <section aria-label="Validation issues" className="space-y-1">
-                <SectionLabel>
+                <SectionLabel inset>
                   {catalog.issues.length} validation{' '}
                   {catalog.issues.length === 1 ? 'issue' : 'issues'}
                 </SectionLabel>

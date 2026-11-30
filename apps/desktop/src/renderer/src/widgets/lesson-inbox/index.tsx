@@ -76,7 +76,7 @@ function LessonGroup({
       className="border-b border-border/55"
     >
       {rows.length > 0 && (
-        <SectionLabel as="h2" count={rows.length}>
+        <SectionLabel inset as="h2" count={rows.length}>
           Lessons
         </SectionLabel>
       )}

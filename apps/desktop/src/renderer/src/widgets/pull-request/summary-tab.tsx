@@ -33,7 +33,7 @@ type SummaryTabProps = {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5">
-      <SectionLabel className="px-0">{title}</SectionLabel>
+      <SectionLabel>{title}</SectionLabel>
       {children}
     </section>
   );

@@ -235,6 +235,7 @@ export function SessionCard({
           {session && (
             <div className={cardSection} data-session-workflow-section>
               <SectionLabel
+                inset
                 as="h2"
                 action={
                   <span

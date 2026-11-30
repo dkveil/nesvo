@@ -78,7 +78,7 @@ export function SubsessionBar({
         scroll
         aria-label="Agents"
       >
-        <SectionLabel as="h2" count={entries.length}>
+        <SectionLabel inset as="h2" count={entries.length}>
           Agents
         </SectionLabel>
         <ul role="list" className="space-y-px">

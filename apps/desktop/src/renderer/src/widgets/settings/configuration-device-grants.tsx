@@ -91,7 +91,7 @@ export function DeviceGrantsEditor({
           if (!shown.length) return null;
           return (
             <section key={group.title} className="space-y-1">
-              <SectionLabel className="px-0">{group.title}</SectionLabel>
+              <SectionLabel>{group.title}</SectionLabel>
               <p className="text-2xs text-subtle-foreground">{group.hint}</p>
               <div className="grid grid-cols-2 gap-x-6">
                 {shown.map(area => (

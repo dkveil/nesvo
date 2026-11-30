@@ -399,6 +399,7 @@ export function PullRequestsView({
         {batch.added.length > 0 && (
           <div>
             <SectionLabel
+              inset
               action={
                 <Button
                   type="button"
@@ -540,6 +541,7 @@ export function PullRequestsView({
             ) : (
               <div>
                 <SectionLabel
+                  inset
                   action={
                     <span className="text-2xs text-muted-foreground tabular-nums">
                       {items.length}

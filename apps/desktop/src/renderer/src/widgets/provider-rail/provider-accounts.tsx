@@ -36,7 +36,7 @@ export function ProviderAccounts({
     <div data-host-id={hostId} className={className}>
       <SectionLabel
         as="h2"
-        className="mb-2 px-0"
+        className="mb-2"
         action={
           <IconButton
             label="Refresh limits"

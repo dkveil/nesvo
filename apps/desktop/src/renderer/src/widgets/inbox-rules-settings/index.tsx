@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import { ListGroup } from '@/shared/ui/list-group';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { PathInput } from '@/shared/ui/path-input';
@@ -97,7 +98,9 @@ function IssueList({
           {(issue.field || issue.line) && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {issue.field && (
-                <code className="text-foreground">{issue.field}</code>
+                <InlineCode className="text-foreground">
+                  {issue.field}
+                </InlineCode>
               )}
               {issue.line &&
                 (onSelectLine ? (
@@ -131,7 +134,7 @@ function IssueList({
                 {issue.choices.map(value => (
                   <li key={value}>
                     <Badge>
-                      <code>{value}</code>
+                      <InlineCode>{value}</InlineCode>
                     </Badge>
                   </li>
                 ))}

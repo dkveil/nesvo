@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import {
   createContext,
   isValidElement,
@@ -316,14 +317,7 @@ const components: Components = {
   hr: () => <hr className="border-border" />,
   code: ({ children, className }) => (
     <InlineFileCode candidate={typeof children === 'string' ? children : ''}>
-      <code
-        className={cn(
-          'rounded-control border bg-code-background px-1 py-px font-mono text-[0.85em]',
-          className,
-        )}
-      >
-        {children}
-      </code>
+      <InlineCode className={className}>{children}</InlineCode>
     </InlineFileCode>
   ),
   pre: CodeBlock,

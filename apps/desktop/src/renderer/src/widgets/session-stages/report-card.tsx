@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import type { StageReport } from '@nesvo/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
@@ -20,7 +21,9 @@ export function ReportCard({ id, report, source }: Props) {
       className="space-y-3 border-t border-border pt-3"
     >
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Report</h2>
+        <SectionLabel as="h2" emphasis>
+          Report
+        </SectionLabel>
         <Badge tone={report.status === 'ok' ? 'success' : 'error'}>
           {report.status === 'ok' ? 'OK' : 'Failed'}
         </Badge>

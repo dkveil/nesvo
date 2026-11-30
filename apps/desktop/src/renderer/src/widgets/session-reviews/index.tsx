@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { ArrowUpRight, ClipboardCheck } from 'lucide-react';
 import {
@@ -96,9 +97,9 @@ function ReviewVersion({
   const details = (
     <div className="space-y-3">
       <header className="space-y-1">
-        <h3 className="text-sm font-medium [overflow-wrap:anywhere]">
+        <SectionLabel as="h3" emphasis>
           {review.title}
-        </h3>
+        </SectionLabel>
         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
           {review.role === 'worker'
             ? 'Worker · '
@@ -112,7 +113,9 @@ function ReviewVersion({
         </p>
       </header>
       <section className="space-y-2">
-        <h4 className="text-xs font-medium">Task</h4>
+        <SectionLabel as="h4" emphasis>
+          Task
+        </SectionLabel>
         <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
           {review.task}
         </p>
@@ -124,14 +127,18 @@ function ReviewVersion({
       </section>
       {!isDelegationReply(review.summary) && (
         <section aria-label="Result summary" className="space-y-2">
-          <h4 className="text-xs font-medium">Summary</h4>
+          <SectionLabel as="h4" emphasis>
+            Summary
+          </SectionLabel>
           <p className="text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
             {review.summary || 'No summary.'}
           </p>
         </section>
       )}
       <section aria-label="File changes" className="space-y-2">
-        <h4 className="text-xs font-medium">File changes</h4>
+        <SectionLabel as="h4" emphasis>
+          File changes
+        </SectionLabel>
         {review.diff.status !== 'not-applicable' && (
           <p className="text-xs leading-relaxed text-muted-foreground">
             Changes between the start and end of this turn. Concurrent edits
@@ -188,7 +195,9 @@ function ReviewVersion({
       </section>
       {review.dependencies.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-medium">Worker results</h4>
+          <SectionLabel as="h4" emphasis>
+            Worker results
+          </SectionLabel>
           <div className="flex flex-wrap gap-2">
             {review.dependencies.map(dependency => {
               const source = allReviews.find(
@@ -225,7 +234,9 @@ function ReviewVersion({
           aria-label="Saved decision"
           className="space-y-2 border-t pt-4"
         >
-          <h4 className="text-xs font-medium">Your decision</h4>
+          <SectionLabel as="h4" emphasis>
+            Your decision
+          </SectionLabel>
           <p className="text-sm">
             {review.decision.decision === 'accept'
               ? 'This version was accepted.'
@@ -358,13 +369,15 @@ export function SessionReviews({
         aria-label="Saved results"
         className="space-y-3"
       >
-        <h2
+        <SectionLabel
+          as="h2"
+          emphasis
           ref={title}
           tabIndex={-1}
-          className="border-b pb-2 text-xs font-medium outline-none"
+          className="border-b pb-2 outline-none"
         >
           Saved results
-        </h2>
+        </SectionLabel>
         {renderVersion(latest)}
         {earlier.length > 0 && (
           <Disclosure

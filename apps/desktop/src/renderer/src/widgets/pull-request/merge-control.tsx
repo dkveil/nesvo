@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import { useState } from 'react';
 import type { PullRequest } from '@nesvo/contracts';
 import { ChevronDown } from 'lucide-react';
@@ -144,9 +145,9 @@ export function MergeControl({
             <DialogTitle>Merge #{pullRequest.number}?</DialogTitle>
             <DialogDescription>
               Merges commit{' '}
-              <code className="rounded-sm bg-accent px-1 font-mono">
+              <InlineCode>
                 {shortSha(pinned?.sha ?? pullRequest.headSha)}
-              </code>{' '}
+              </InlineCode>{' '}
               of <span className="font-mono">{pullRequest.headRefName}</span>{' '}
               into <span className="font-mono">{pullRequest.baseRefName}</span>{' '}
               using {mergeMethodVerbs[pinned?.method ?? 'squash']}. If the

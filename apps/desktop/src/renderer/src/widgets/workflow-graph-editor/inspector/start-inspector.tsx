@@ -121,7 +121,7 @@ export function StartInspectorForm({
       className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3"
     >
       <section aria-label="Manual start" className="space-y-1">
-        <SectionLabel className="px-0">Manual</SectionLabel>
+        <SectionLabel>Manual</SectionLabel>
         <ListRow
           data-start-row="new-thread"
           density="two-line"
@@ -133,7 +133,6 @@ export function StartInspectorForm({
       </section>
       <section aria-label="Automations" className="space-y-1.5">
         <SectionLabel
-          className="px-0"
           action={
             <IconButton
               size={24}

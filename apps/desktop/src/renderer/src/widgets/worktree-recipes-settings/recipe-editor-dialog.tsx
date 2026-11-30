@@ -271,7 +271,9 @@ export function RecipeEditorDialog({
             </Field>
           </div>
           <section aria-label="Files" className="grid gap-3">
-            <SectionLabel as="h3">Files</SectionLabel>
+            <SectionLabel inset as="h3">
+              Files
+            </SectionLabel>
             {area(
               'patterns',
               'Copy from the main checkout',
@@ -284,7 +286,9 @@ export function RecipeEditorDialog({
             </div>
           </section>
           <section aria-label="Commands" className="grid gap-3">
-            <SectionLabel as="h3">Commands</SectionLabel>
+            <SectionLabel inset as="h3">
+              Commands
+            </SectionLabel>
             {area(
               'setupCommand',
               'Setup command',
@@ -311,7 +315,9 @@ export function RecipeEditorDialog({
             )}
           </section>
           <section aria-label="Resources" className="grid gap-3">
-            <SectionLabel as="h3">Resources</SectionLabel>
+            <SectionLabel inset as="h3">
+              Resources
+            </SectionLabel>
             <div className="grid grid-cols-3 gap-3">
               {text('ports', 'Ports', {
                 type: 'number',

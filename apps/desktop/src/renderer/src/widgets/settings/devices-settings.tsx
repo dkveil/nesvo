@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState } from 'react';
 import {
@@ -255,7 +256,7 @@ export function DevicesSettings({ computer, api }: Props) {
                   />
                   <p>
                     Run this in the shell where you want to use{' '}
-                    <code>nesvo</code>.
+                    <InlineCode>nesvo</InlineCode>.
                   </p>
                 </Disclosure>
               }
@@ -277,8 +278,9 @@ export function DevicesSettings({ computer, api }: Props) {
                 >
                   <p>
                     Add the snippet to your client configuration. Supply the
-                    token through <code>NESVO_INBOX_TOKEN</code> or an
-                    owner-only file selected by <code>NESVO_INBOX_CONFIG</code>.
+                    token through <InlineCode>NESVO_INBOX_TOKEN</InlineCode> or
+                    an owner-only file selected by{' '}
+                    <InlineCode>NESVO_INBOX_CONFIG</InlineCode>.
                   </p>
                   <CodeBlock
                     variant="flat"

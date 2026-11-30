@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import type { Tone } from '@/entities/status/tone';
 import { useRef, useState } from 'react';
 import type { PullRequest, PullRequestTimelineItem } from '@nesvo/contracts';
@@ -77,9 +78,9 @@ function TimelineEntry({
           leading={<GitCommitHorizontal />}
           title={
             <>
-              <code className="font-mono text-2xs text-muted-foreground">
+              <InlineCode className="text-muted-foreground">
                 {shortSha(item.oid)}
-              </code>{' '}
+              </InlineCode>{' '}
               {item.headline}
             </>
           }

@@ -190,7 +190,7 @@ export function ChildDecisions({
       aria-label="Decisions from child sessions"
       className="@container/child-decisions space-y-1.5 border-t pt-2"
     >
-      <SectionLabel as="h2" className="px-2">
+      <SectionLabel inset as="h2">
         {count === 1
           ? 'A child session waits for you'
           : `${count} child decisions wait for you`}

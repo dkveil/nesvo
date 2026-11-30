@@ -103,6 +103,7 @@ export function WorkflowSection({
       className={cardSection}
     >
       <SectionLabel
+        inset
         as="h2"
         action={
           <WorkflowMenu

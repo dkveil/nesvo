@@ -57,6 +57,7 @@ export function SubsessionsSection({
   return (
     <section aria-labelledby="session-card-subsessions" className={cardSection}>
       <SectionLabel
+        inset
         as="h2"
         action={
           <DropdownMenu modal={false}>

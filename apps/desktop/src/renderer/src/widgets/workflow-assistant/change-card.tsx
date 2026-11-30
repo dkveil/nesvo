@@ -1,3 +1,4 @@
+import { IconTile } from '@/shared/ui/icon-tile';
 import { useState } from 'react';
 import type {
   AssistantChange,
@@ -89,9 +90,9 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
         undone && 'opacity-50',
       )}
     >
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent text-muted-foreground">
+      <IconTile>
         <Icon className="size-3.5" aria-hidden="true" />
-      </span>
+      </IconTile>
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex min-w-0 items-center gap-1.5 text-xs">
           <span className="shrink-0 text-muted-foreground">

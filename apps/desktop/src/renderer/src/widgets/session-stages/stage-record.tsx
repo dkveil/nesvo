@@ -1,3 +1,4 @@
+import { SectionLabel } from '@/shared/ui/section-label';
 import type { SessionStageRecord } from '@nesvo/contracts';
 import { modeLabel, type Session } from '@/entities/session';
 import { Separator } from '@/shared/ui/separator';
@@ -50,9 +51,9 @@ export function StageRecord({ session, record, actions }: Props) {
         aria-label="Plan"
         className="space-y-3 border-t border-border pt-3"
       >
-        <h2 className="text-sm font-medium">
+        <SectionLabel as="h2" emphasis>
           {record.round > 0 ? `Revised plan ${record.round + 1}` : 'Plan'}
-        </h2>
+        </SectionLabel>
         {answered ? (
           <p className="text-xs text-muted-foreground">
             The plan is the answer above.
@@ -121,9 +122,9 @@ export function StageRecord({ session, record, actions }: Props) {
           ? 'Product question'
           : 'Technical question'}
       </p>
-      <h2 className="text-sm font-medium whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <SectionLabel as="h2" emphasis className="whitespace-pre-wrap">
         {question.question}
-      </h2>
+      </SectionLabel>
       <ul className="space-y-1.5 text-ui">
         {question.options.map(option => (
           <li key={option.label} className="[overflow-wrap:anywhere]">

@@ -97,7 +97,7 @@ function DecisionHistory({
   if (!history.length) return null;
   return (
     <section className="space-y-1.5" aria-label="Decision history">
-      <SectionLabel>Decision history</SectionLabel>
+      <SectionLabel inset>Decision history</SectionLabel>
       <ul className="space-y-1.5">
         {history.map(entry => (
           <li key={entry.id} className="leading-5">
@@ -400,7 +400,7 @@ export function StepResult({
       ))}
       {!!result?.attempts?.length && (
         <section aria-label="Attempts" className="space-y-0.5">
-          <SectionLabel className="px-0">Attempts</SectionLabel>
+          <SectionLabel>Attempts</SectionLabel>
           {result.attempts.map(item => (
             <Disclosure
               mode="native"
@@ -480,7 +480,7 @@ export function StepResult({
       )}
       {outputs.length > 0 && (
         <section aria-label="Outputs" className="space-y-1">
-          <SectionLabel className="px-0">Outputs</SectionLabel>
+          <SectionLabel>Outputs</SectionLabel>
           <KeyValueList
             className="font-mono text-2xs"
             entries={outputs.map(([key, value]) => ({
@@ -493,7 +493,7 @@ export function StepResult({
       )}
       {evidence.length > 0 && (
         <section aria-label="Evidence" className="space-y-1">
-          <SectionLabel className="px-0">Evidence</SectionLabel>
+          <SectionLabel>Evidence</SectionLabel>
           <ul className="space-y-1">
             {evidence.map((item, position) => {
               const Icon = evidenceIcons[item.kind];

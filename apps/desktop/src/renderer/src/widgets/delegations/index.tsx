@@ -127,6 +127,7 @@ export function Delegations({
   return (
     <section aria-label="Workers" data-workers="">
       <SectionLabel
+        inset
         as="h2"
         count={displayed.length + previousChildren.length}
         action={

@@ -233,7 +233,7 @@ export function AutomationDetail({
               aria-label="Run report"
               className="space-y-2 border-t pt-3"
             >
-              <SectionLabel className="px-0">Report</SectionLabel>
+              <SectionLabel>Report</SectionLabel>
               <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {selectedRun.report}
               </p>
@@ -401,7 +401,7 @@ export function AutomationDetail({
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
         </header>
         <section aria-label="Runs" className="space-y-1">
-          <SectionLabel>Runs</SectionLabel>
+          <SectionLabel inset>Runs</SectionLabel>
           {runsError && (
             <div className="flex flex-wrap items-center gap-3 px-2">
               <StatusMessage tone="error">{runsError}</StatusMessage>

@@ -34,9 +34,7 @@ type Props = {
 export function ChildQueue({ items, hostId, onSession }: Props) {
   return (
     <section aria-label="Child sessions" className="space-y-1">
-      <SectionLabel className="px-0" count={items.length}>
-        Child sessions
-      </SectionLabel>
+      <SectionLabel count={items.length}>Child sessions</SectionLabel>
       <ul className="-mx-2">
         {items.map(({ index, title, sessionId, state, reason, report }) => {
           const status = report ? statuses[report.status] : null;

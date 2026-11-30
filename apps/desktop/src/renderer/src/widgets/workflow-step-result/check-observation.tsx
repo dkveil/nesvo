@@ -123,7 +123,7 @@ export function CheckObservation({
   ];
   return (
     <section aria-label="Check evidence" className="space-y-2">
-      <SectionLabel className="px-0">Check evidence</SectionLabel>
+      <SectionLabel>Check evidence</SectionLabel>
       {entries.length > 0 && <KeyValueList entries={entries} />}
       {check.invocations.map((entry, index) => {
         const reason =

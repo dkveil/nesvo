@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import {
   scheduledJobPermissionLabels,
   type ScheduledJobRefusal,
@@ -13,16 +14,14 @@ const refusalOutcomes: Record<ScheduledJobRefusal['outcome'], string> = {
 };
 
 const Rule = ({ pattern }: { pattern: string }) => (
-  <code className="rounded-sm bg-accent px-1 py-0.5 font-mono text-2xs">
-    {pattern}
-  </code>
+  <InlineCode>{pattern}</InlineCode>
 );
 
 export function JobAccess({ job }: { job: ScheduledJob }) {
   if (job.mode === 'read-only') return null;
   return (
     <section aria-label="Access" className="space-y-1.5" data-job-access="">
-      <SectionLabel className="px-0">Access</SectionLabel>
+      <SectionLabel>Access</SectionLabel>
       <p className="text-xs text-muted-foreground">{accessSummary(job)}</p>
       {job.mode !== 'full-access' && job.rules.length > 0 && (
         <p className="flex flex-wrap gap-1" aria-label="Allow rules">
@@ -51,7 +50,7 @@ export function RunAccess({ run }: { run: ScheduledJobRun }) {
       className="space-y-2 border-t pt-3"
       data-run-access=""
     >
-      <SectionLabel className="px-0">Rules used</SectionLabel>
+      <SectionLabel>Rules used</SectionLabel>
       {run.choicesUsed?.length ? (
         <p className="text-xs text-muted-foreground" data-run-choices="">
           Relied on{' '}

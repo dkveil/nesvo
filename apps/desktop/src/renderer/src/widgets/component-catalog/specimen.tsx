@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -56,9 +57,9 @@ export function Specimen({
       <div className="flex h-8 items-center justify-between gap-3 border-b px-3">
         <h3 className="truncate text-ui font-medium">{title}</h3>
         {source && (
-          <code className="truncate font-mono text-2xs text-muted-foreground">
+          <InlineCode className="truncate text-muted-foreground">
             {source}
-          </code>
+          </InlineCode>
         )}
       </div>
       <div className={cn('space-y-3 bg-background p-4', className)}>

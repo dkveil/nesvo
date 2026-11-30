@@ -423,6 +423,7 @@ export function NavigationSection() {
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-control border bg-card p-1">
             <SectionLabel
+              inset
               count={2}
               action={
                 <IconButton label="Section actions" size={20}>

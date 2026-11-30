@@ -143,7 +143,7 @@ export function Settings({
                 {groups.map(group => (
                   <div key={group || 'main'} className="flex shrink-0 flex-col">
                     {group && (
-                      <SectionLabel as="p" className="mt-1">
+                      <SectionLabel inset as="p" className="mt-1">
                         {group}
                       </SectionLabel>
                     )}

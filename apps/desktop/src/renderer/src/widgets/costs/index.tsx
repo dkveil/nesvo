@@ -309,7 +309,7 @@ function ComputerCosts({
         <div>
           <SectionLabel
             as="h2"
-            className="px-0"
+
             action={
               <IconButton
                 label="Refresh costs"
@@ -409,9 +409,7 @@ function ComputerCosts({
       </section>
       {report && report.topSessions.length > 0 && (
         <section aria-label="Top sessions" className="space-y-2">
-          <SectionLabel as="h2" className="px-0">
-            Top sessions
-          </SectionLabel>
+          <SectionLabel as="h2">Top sessions</SectionLabel>
           <CostTable
             label="Session"
             rows={report.topSessions.map(row => ({
@@ -425,9 +423,7 @@ function ComputerCosts({
       )}
       {report && report.totals.turnCount > 0 && (
         <section aria-label="Cost breakdown" className="space-y-2">
-          <SectionLabel as="h2" className="px-0">
-            Cost breakdown
-          </SectionLabel>
+          <SectionLabel as="h2">Cost breakdown</SectionLabel>
           <SegmentedControl
             label="Group costs by"
             value={groupBy}
@@ -451,7 +447,7 @@ function ComputerCosts({
         >
           <SectionLabel
             as="h2"
-            className="px-0"
+
             action={
               <Button
                 size="xs"

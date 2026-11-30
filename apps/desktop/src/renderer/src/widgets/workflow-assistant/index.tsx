@@ -577,7 +577,7 @@ export default function WorkflowAssistantDock({
       </SidePanelHeader>
       {historyOpen ? (
         <PanelBody className="p-3 overscroll-contain">
-          <SectionLabel>Conversations</SectionLabel>
+          <SectionLabel inset>Conversations</SectionLabel>
           <ol aria-label="Earlier conversations" className="space-y-px">
             {assistant.conversations.map(conversation => (
               <li key={conversation.sessionId}>

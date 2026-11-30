@@ -220,9 +220,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
         <div className="mx-auto my-auto flex max-h-[min(46rem,calc(100dvh-2.5rem))] min-h-0 w-full max-w-3xl flex-col">
           <header className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-10 pt-2">
             <div className="flex items-center justify-between gap-4">
-              <SectionLabel as="p" className="px-0">
-                Getting started
-              </SectionLabel>
+              <SectionLabel as="p">Getting started</SectionLabel>
               <p className="text-2xs text-muted-foreground tabular-nums">
                 Step {index + 1} of {visibleSteps.length}
               </p>

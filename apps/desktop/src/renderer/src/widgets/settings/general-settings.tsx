@@ -1,3 +1,4 @@
+import { InlineCode } from '@/shared/ui/inline-code';
 import { providerLabels } from '@/entities/session/provider-labels';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
@@ -113,9 +114,9 @@ export function GeneralSettings({
                   {state.status?.status === 'unauthenticated' && (
                     <p>
                       Sign in on {name} from its terminal with{' '}
-                      <code className="rounded-sm bg-muted px-1 font-mono text-2xs">
+                      <InlineCode>
                         {providerCommands[provider].signIn}
-                      </code>
+                      </InlineCode>
                       , then refresh status.
                     </p>
                   )}
