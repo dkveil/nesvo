@@ -19,6 +19,10 @@ import { serveInboxMcp } from './external-inbox-mcp';
 import { configurationUsage, runConfigurationCli } from './configuration-cli';
 import { profileUsage, runSetupProfileCli } from './setup-profile-cli';
 import { autonomyUsage, runAutonomyCli } from './autonomy/cli';
+import {
+  experimentalMarkerLine,
+  withExperimentalMarker,
+} from './feature-maturity-marker';
 
 const usage = `Usage:
   nesvo adapter inspect|approve <host-data-directory> <name> [reviewed-sha256]
@@ -31,7 +35,8 @@ const usage = `Usage:
     (--text <text> | --text-file <path>) --source <label> --idempotency-key <key>
   nesvo mcp
 
-Inbox commands accept --computer <id> and --json.
+Inbox commands accept --computer <id> and --json. Inbox and session commands
+belong to the experimental feature area external-messages.
 ${configurationUsage}
 ${profileUsage}
 ${autonomyUsage}`;
@@ -124,6 +129,8 @@ async function main(args: string[]) {
       values,
       positionals: [namespace, operation, itemId, ...extra],
     } = parseArgs({ args, options, allowPositionals: true });
+    if ((namespace === 'session' || namespace === 'inbox') && !values.json)
+      process.stderr.write(experimentalMarkerLine('external-messages'));
     if (namespace === 'session') {
       if (
         (operation !== 'send' && operation !== 'notify') ||
@@ -171,7 +178,9 @@ async function main(args: string[]) {
       const receipt = await client(parsed.data);
       process.stdout.write(
         values.json
-          ? JSON.stringify(receipt) + '\n'
+          ? JSON.stringify(
+              withExperimentalMarker(receipt, 'external-messages'),
+            ) + '\n'
           : `${receipt.id} ${receipt.status}${receipt.reason ? ` (${receipt.reason})` : ''}\n`,
       );
       return receipt.status === 'rejected' ? 3 : 0;
@@ -179,7 +188,10 @@ async function main(args: string[]) {
     if (namespace !== 'inbox' || extra.length)
       throw new InboxClientError('Run nesvo --help for usage.');
     const print = (value: unknown) =>
-      process.stdout.write(JSON.stringify(value) + '\n');
+      process.stdout.write(
+        JSON.stringify(withExperimentalMarker(value, 'external-messages')) +
+          '\n',
+      );
     if (operation === 'status' || operation === 'cancel') {
       if (
         !itemId ||

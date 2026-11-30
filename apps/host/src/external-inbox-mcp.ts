@@ -21,6 +21,12 @@ import {
 } from './autonomy/mcp-tools';
 import { AutonomyClientError } from './autonomy/client';
 import { readFrames } from './daemon-channel';
+import {
+  configurationCommandFeatureArea,
+  externalToolFeatureArea,
+  featureAreaListing,
+  withExperimentalMarker,
+} from './feature-maturity-marker';
 import { externalInboxFrameLimit } from './external-inbox-endpoint';
 import {
   createConfigurationClient,
@@ -180,6 +186,13 @@ const tools = [
   })),
   ...autonomyTools,
   {
+    name: 'features_list',
+    description:
+      'List Nesvo feature areas with their maturity status. Desktop visibility of experimental areas is the settings target experimental-features, read and changed with config_get and config_apply. Results from an experimental area carry an experimental field.',
+    inputSchema: z.toJSONSchema(z.strictObject({})),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'session_send',
     description:
       'Queue external data for the next operator-initiated turn of an authorized session.',
@@ -211,11 +224,18 @@ async function callConfiguration(
         : input;
   const command = configurationCommandSchema.parse({ operation, ...payload });
   const client = await createConfigurationClient(process.env, computer);
-  return client(command, signal);
+  return withExperimentalMarker(
+    await client(command, signal),
+    configurationCommandFeatureArea(command),
+  );
 }
 
 async function callTool(name: string, args: unknown, signal: AbortSignal) {
   if (autonomyToolNames.has(name)) return callAutonomyTool(name, args);
+  if (name === 'features_list') {
+    z.strictObject({}).parse(args ?? {});
+    return featureAreaListing();
+  }
   const runtime = runtimeTools.get(name);
   if (runtime) {
     const { computer, ...input } = runtime.schema.parse(args ?? {});
@@ -224,7 +244,10 @@ async function callTool(name: string, args: unknown, signal: AbortSignal) {
       ...input,
       kind: runtime.operation,
     });
-    return client({ operation: 'runtime', command }, signal);
+    return withExperimentalMarker(
+      await client({ operation: 'runtime', command }, signal),
+      configurationCommandFeatureArea({ operation: 'runtime', command }),
+    );
   }
   if (Object.hasOwn(configurationTools, name))
     return callConfiguration(name as ConfigTool, args, signal);
@@ -360,7 +383,13 @@ export function serveInboxMcp() {
           });
       };
       void callTool(name, params?.arguments, controller.signal).then(
-        value => finish(value, 'ok' in value && !value.ok),
+        result => {
+          const value = withExperimentalMarker(
+            result,
+            externalToolFeatureArea(name),
+          );
+          finish(value, 'ok' in value && !value.ok);
+        },
         issue =>
           finish(
             {

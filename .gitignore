@@ -52,6 +52,7 @@
 !/apps/host/tests/running-apps.test.mjs
 !/apps/host/tests/configuration-grants.test.mjs
 !/apps/host/tests/surroundings-decisions.test.mjs
+!/apps/host/tests/feature-maturity.test.mjs
 !/apps/host/tests/provider-profile-directory.mjs
 !/apps/host/tests/manager-import-fixture.mjs
 !/apps/host/tests/privacy-desktop-fixture.mjs

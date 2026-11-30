@@ -34,7 +34,7 @@ export const configurationCoverage: readonly ConfigurationCoverage[] = [
   ...restrictionKeys.map(key => entry(key, restrictionDefinitions[key].title)),
   entry(
     'settings',
-    'Inbox routing, workflow learning, browser in project workflows, minimum free space, notifications, keep running, automatic update downloads, running apps',
+    'Inbox routing, workflow learning, browser in project workflows, minimum free space, notifications, keep running, automatic update downloads, running apps, show experimental features',
   ),
   entry(
     'computer',
@@ -91,6 +91,7 @@ export const configurationCoverageCommands = {
     'config decisions',
     'config decide',
     'config device',
+    'config features',
     ...Object.keys(runtimeOperationSchemas).map(
       name => 'config runtime ' + name,
     ),
@@ -120,5 +121,6 @@ export const configurationCoverageCommands = {
     'autonomy_resolve_waiting',
     'autonomy_apply_to_sessions',
     'autonomy_categories',
+    'features_list',
   ],
 } as const;

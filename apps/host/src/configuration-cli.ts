@@ -23,6 +23,12 @@ import {
   configurationCoverageCommands,
 } from './configuration-coverage';
 import {
+  configurationCommandFeatureArea,
+  experimentalMarkerLine,
+  featureAreaListing,
+  withExperimentalMarker,
+} from './feature-maturity-marker';
+import {
   createConfigurationClient,
   createOperatorClient,
   InboxClientError,
@@ -32,6 +38,7 @@ import {
 export const configurationUsage = `Configuration (device token in NESVO_CONFIG_TOKEN or NESVO_CONFIG_CONFIG):
   nesvo config capabilities
   nesvo config coverage
+  nesvo config features
   nesvo config list <area> [--project <root>] [--cursor <cursor>]
   nesvo config get <area> <target> [--project <root>]
   nesvo config propose <area> <target> --op <create|update|delete>
@@ -56,6 +63,9 @@ export const configurationUsage = `Configuration (device token in NESVO_CONFIG_T
   a name for inbox-rules, workflows, steps, lessons and gate-rules.
   Drafts are JSON from stdin or --input-file. apply without a direct apply grant
   saves a preview for the owner and names the grant that would apply it.
+  features lists feature areas and their maturity. Desktop visibility of
+  experimental areas is the settings target experimental-features. Output for
+  an experimental area carries an experimental field.
 
 Local operator (run on the computer that owns the Nesvo data directory):
   nesvo config device list
@@ -101,6 +111,7 @@ const options = {
 const allowed: Record<string, string[]> = {
   capabilities: [],
   coverage: [],
+  features: [],
   status: [],
   decisions: [],
   runtime: ['input-file'],
@@ -394,6 +405,11 @@ export async function runConfigurationCli(args: string[]) {
       });
       return 0;
     }
+    if (operation === 'features') {
+      if (rest.length) throw invalid();
+      write(featureAreaListing());
+      return 0;
+    }
     if (operation === 'device') {
       if (values.computer)
         throw invalid('Device commands run on the computer that owns them.');
@@ -406,8 +422,12 @@ export async function runConfigurationCli(args: string[]) {
       process.env,
       values.computer,
     );
-    const result = await client(configurationCommandSchema.parse(command));
-    write(result);
+    const parsed = configurationCommandSchema.parse(command);
+    const result = await client(parsed);
+    const area = configurationCommandFeatureArea(parsed);
+    write(withExperimentalMarker(result, area));
+    if (!args.includes('--json'))
+      process.stderr.write(experimentalMarkerLine(area));
     return result.ok ? 0 : 3;
   } catch (error) {
     const detail =
