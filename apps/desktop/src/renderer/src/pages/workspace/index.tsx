@@ -24,10 +24,7 @@ import {
   type DesktopSession as Session,
   type ForkSessionInput,
   type PullRequestReference,
-  type WorkflowImportOffer,
-  type WorkflowRun,
   isGroupableSession,
-  type AssistantChange,
   terminalResume,
   type PromptSkill,
 } from '@nesvo/contracts';
@@ -70,12 +67,6 @@ import {
   type Provider,
 } from '@/entities/session';
 import { showsRunStatus } from '@/entities/workflow';
-import type { AssistantContext } from '@/widgets/workflow-assistant';
-import {
-  NewWorkflowDialog,
-  type NewWorkflowDraft,
-} from '@/features/new-workflow/new-workflow-dialog';
-import { resolveGate } from '@/features/new-thread/workflow-choice';
 import {
   AutomationEditor,
   automationValues,
@@ -87,11 +78,6 @@ import { useDefaultSessionFolders } from '@/features/default-session-folder';
 import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { HistorySearchDialog } from '@/features/search-history';
 import { ImportConversation } from '@/features/import-conversation';
-import { ImportWorkflowDialog } from '@/features/import-workflow';
-import {
-  ShareWorkflowDialog,
-  type ShareTarget,
-} from '@/features/share-workflow';
 import {
   CommandPalette,
   type PaletteCommand,
@@ -135,7 +121,6 @@ import { useStageDecisions } from '@/widgets/session-stages';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import { AutonomyInbox } from '@/features/computer-autonomy/autonomy-inbox';
 import { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
-import { useClaudeAutonomy } from '@/features/session-mode/use-claude-autonomy';
 import { SessionReviews } from '@/widgets/session-reviews';
 import { NavigationRail } from '@/widgets/navigation-rail';
 import { CostsView } from '@/widgets/costs';
@@ -203,7 +188,6 @@ import {
 } from './sidebar-width';
 import { DRAFT_LIMIT_CHARACTERS } from './chat/draft-limit';
 import { isAgentReviewSession } from './pull-requests/agent-review';
-import { assistantAddedNames } from './workflows/assistant-names';
 import {
   useNavigationState,
   resolveAutonomyMode,
@@ -270,22 +254,25 @@ import {
 } from './settings/use-settings-state';
 import { useWorkspaceProfiles } from './model/use-workspace-profiles';
 import { AuthoritySettingsProvider } from './settings/authority-settings-provider';
+import { useWorkflowImports } from './workflows/use-workflow-imports';
+import { useWorkflowAssistant } from './workflows/use-workflow-assistant';
+import { createWorkflowAssistantDock } from './workflows/workflow-assistant-dock';
+import {
+  useWorkflowPageState,
+  createWorkflowActions,
+  useWorkflowAutonomy,
+} from './workflows/use-workflow-pages';
+import {
+  WorkflowEditorPane,
+  WorkflowFlowsPane,
+  WorkflowDefinitionsPane,
+} from './workflows/workflow-pages';
+import {
+  WorkflowDialogs,
+  LeaveWorkflowEditorDialog,
+} from './workflows/workflow-dialogs';
 
 const PullRequestPanel = lazy(() => import('@/widgets/pull-request'));
-
-const WorkflowDefinitions = lazy(
-  () => import('@/widgets/workflow-definitions'),
-);
-
-const WorkflowFlows = lazy(() => import('@/widgets/workflow-flows'));
-
-const WorkflowAssistantDock = lazy(
-  () => import('@/widgets/workflow-assistant'),
-);
-
-const WorkflowGraphEditor = lazy(
-  () => import('@/widgets/workflow-graph-editor'),
-);
 
 export function Workspace({
   onOpenOnboarding,
@@ -340,8 +327,6 @@ export function Workspace({
     hostId: string;
     id: string;
   } | null>(null);
-  const [assistantDrawerHost, setAssistantDrawerHost] =
-    useState<HTMLDivElement | null>(null);
   const [automationPending, setAutomationPending] = useState<
     Record<string, boolean>
   >({});
@@ -384,337 +369,31 @@ export function Workspace({
     useState<PullRequestTarget | null>(null);
   const [pullRequestLayout, setPullRequestLayout] =
     useState<PullRequestPanelLayout>('surface');
-  const [definitionsRefresh, setDefinitionsRefresh] = useState(0);
-  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
-  const [importOffers, setImportOffers] = useState<WorkflowImportOffer[]>([]);
-  useEffect(() => {
-    const sharing = window.nesvo.sharing;
-    const take = () =>
-      void sharing.takeImports().then(
-        offers => {
-          if (offers.length)
-            setImportOffers(current => [...current, ...offers]);
-        },
-        () => undefined,
-      );
-    take();
-    return sharing.onImportAvailable(take);
-  }, []);
-  const assistantChangesFor = (hostId: string) =>
-    store.assistantChanges[hostId] ?? [];
-  const assistantRefusalsFor = (hostId: string) =>
-    store.assistantRefusals[hostId] ?? [];
-  const editorAssistantAdded = useMemo(
-    () =>
-      workflowsEditor
-        ? assistantAddedNames(
-            store.assistantChanges[workflowsEditor.hostId] ?? [],
-            'step',
-            workflowsEditor.directory,
-          )
-        : [],
-    [store.assistantChanges, workflowsEditor],
-  );
-  const listAssistantAdded = useMemo(
-    () =>
-      assistantAddedNames(
-        store.assistantChanges[workflowsSource.hostId] ?? [],
-        'workflow',
-        workflowsSource.directory,
-      ),
-    [store.assistantChanges, workflowsSource],
-  );
-  const loadAssistantChanges = async (
-    hostId: string,
-    conversationId: string,
-  ) => {
-    try {
-      const history = await window.nesvo.workflows.assistantChanges(
-        hostId,
-        conversationId,
-      );
-      for (const change of history.changes)
-        store.recordAssistantChange(hostId, change);
-    } catch {
-      return;
-    }
-  };
-  const stopAssistantSession = async (hostId: string, sessionId: string) => {
-    const session = store.sessions.find(
-      item => item.id === sessionId && item.hostId === hostId,
-    );
-    if (!session?.runId) return;
-    await desktopApi(hostId).stopRun({ sessionId, runId: session.runId });
-  };
-  const undoAssistantChange = async (
-    hostId: string,
-    change: AssistantChange,
-  ) => {
-    const result = await window.nesvo.workflows.assistantUndo(hostId, {
-      conversationId: change.conversationId,
-      changeId: change.changeId,
-    });
-    if (result.status === 'undone') {
-      store.recordAssistantChange(hostId, result.change);
-      if (result.change.kind === 'automation') void automations.reload(hostId);
-      else setDefinitionsRefresh(version => version + 1);
-    }
-    return result;
-  };
-  const assistantAddedAutomations = (hostId: string) =>
-    assistantChangesFor(hostId)
-      .filter(
-        change =>
-          change.status === 'applied' &&
-          change.kind === 'automation' &&
-          change.op === 'create' &&
-          change.target.type === 'automation',
-      )
-      .map(change =>
-        change.target.type === 'automation' ? change.target.automationId : '',
-      );
-  const canOpenAssistantChange =
-    (inEditor: boolean) => (change: AssistantChange) =>
-      change.op !== 'delete' &&
-      (change.kind === 'workflow' ||
-        change.kind === 'automation' ||
-        (inEditor && change.kind === 'step'));
-  const openAssistantChange = (hostId: string, change: AssistantChange) => {
-    if (change.target.type === 'automation') {
-      const job = automations.jobs.find(
-        item =>
-          item.hostId === hostId &&
-          change.target.type === 'automation' &&
-          item.id === change.target.automationId,
-      );
-      if (job) openAutomations(entityKey(job));
-      return;
-    }
-    if (change.kind !== 'workflow' || change.target.type !== 'definition')
-      return;
-    const name = change.target.name;
-    guardEditor(() => {
-      void window.nesvo.workflows
-        .listDefinitions(hostId, { directory: change.directory })
-        .then(catalog => {
-          navigationVersion.current += 1;
-          setPanel(null);
-          setDiffTarget(null);
-          setCreating(false);
-          setInbox(false);
-          setCostsView(false);
-          setAutomation('');
-          setWorkflowPage('workflows');
-          setPullRequestsView(false);
-          setNavigationOpen(false);
-          setWorkflowsSource({ hostId, directory: change.directory });
-          setWorkflowsEditor({
-            hostId,
-            directory: change.directory,
-            workflowName: catalog.workflows.some(item => item.name === name)
-              ? name
-              : null,
-            catalog,
-          });
-        })
-        .catch(() => undefined);
-    });
-  };
-  const assignWorkflow = async (
-    session: Session,
-    workflow: Session['workflow'],
-  ) => {
-    const key = entityKey(session);
-    setErrors(previous => ({ ...previous, [key]: '' }));
-    try {
-      store.merge([
-        await desktopApi(session.hostId).assignSessionWorkflow(
-          { sessionId: session.id, workflow },
-          session.hostId,
-        ),
-      ]);
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [key]: `Could not assign the workflow. ${errorDetail(failure)}`,
-      }));
-    }
-  };
-  const openWorkflowEditor = (
-    hostId: string,
-    directory: string,
-    name: string,
-  ) => {
-    guardEditor(() => {
-      void window.nesvo.workflows
-        .listDefinitions(hostId, { directory })
-        .then(catalog => {
-          navigationVersion.current += 1;
-          setPanel(null);
-          setDiffTarget(null);
-          setCreating(false);
-          setInbox(false);
-          setCostsView(false);
-          setAutomation('');
-          setWorkflowPage('workflows');
-          setPullRequestsView(false);
-          setNavigationOpen(false);
-          setWorkflowsSource({ hostId, directory });
-          setWorkflowsEditor({
-            hostId,
-            directory,
-            workflowName: catalog.workflows.some(item => item.name === name)
-              ? name
-              : null,
-            catalog,
-          });
-        })
-        .catch(() => undefined);
-    });
-  };
-  const runAssignedWorkflow = async (session: Session) => {
-    const key = entityKey(session);
-    const assigned = session.workflow;
-    if (!assigned || !store.hostReady(session.hostId)) return;
-    setErrors(previous => ({ ...previous, [key]: '' }));
-    try {
-      const catalog = await window.nesvo.workflows.listDefinitions(
-        session.hostId,
-        { directory: session.directory },
-      );
-      const spec = catalog.specs.find(
-        item =>
-          item.workflow === assigned.name &&
-          item.source.scope === assigned.root,
-      );
-      if (!spec)
-        throw new Error('No task spec is available for this workflow.');
-      const gate = resolveGate(
-        null,
-        session.provider,
-        store.providerStates(session.hostId),
-      );
-      const run = await window.nesvo.workflows.startTask(session.hostId, {
-        specPath: spec.source.path,
-        workflowName: assigned.name,
-        provider: session.provider,
-        model: session.model,
-        ...(session.effort ? { effort: session.effort } : {}),
-        mode: session.provider === 'Claude Code' ? 'read-only' : session.mode,
-        directory: session.directory,
-        isolation: 'none',
-        gateProvider: gate.provider,
-        gateModel: gate.model,
-      });
-      store.mergeWorkflowRuns([run]);
-      if (!run.sessionId) return;
-      const history = await store.recover(session.hostId);
-      const authored = history.find(item => item.id === run.sessionId);
-      if (authored) select(entityKey(authored));
-    } catch (failure) {
-      setErrors(previous => ({
-        ...previous,
-        [key]: `Could not run the workflow. ${errorDetail(failure)}`,
-      }));
-    }
-  };
-  const assistantDock = (
-    hostId: string,
-    directory: string,
-    context: AssistantContext,
-    onApplied: () => void,
-  ) => (
-    <div
-      data-slot="editor-dock"
-      className="pointer-events-none absolute right-3 bottom-3 z-10 [&>*]:pointer-events-auto"
-    >
-      <Suspense fallback={null}>
-        <WorkflowAssistantDock
-          hostId={hostId}
-          directory={directory}
-          context={context}
-          drawerHost={assistantDrawerHost}
-          blocked={
-            !!editor || !!newWorkflow || (!!automation && automation !== 'list')
-          }
-          statuses={store.providerStates(hostId)}
-          computers={store.computers}
-          sessions={store.sessions}
-          proposals={store.assistantProposals}
-          changes={assistantChangesFor(hostId)}
-          refusals={assistantRefusalsFor(hostId)}
-          onRefreshProvider={provider =>
-            void store.refreshProvider(provider, hostId)
-          }
-          onApplied={onApplied}
-          onOpenSession={sessionId => select(hostKey(sessionId, hostId))}
-          onLoadSession={openSession}
-          onStop={sessionId => stopAssistantSession(hostId, sessionId)}
-          onUndo={change => undoAssistantChange(hostId, change)}
-          onOpenChange={change => openAssistantChange(hostId, change)}
-          canOpenChange={canOpenAssistantChange(false)}
-          onLoadChanges={conversationId =>
-            loadAssistantChanges(hostId, conversationId)
-          }
-        />
-      </Suspense>
-    </div>
-  );
-  const refreshAfterAssistant = (hostId: string) => {
-    setDefinitionsRefresh(version => version + 1);
-    void automations.reload(hostId);
-  };
-  const createWorkflow = async (draft: NewWorkflowDraft) => {
-    const navigation = navigationVersion.current;
-    const catalog = await window.nesvo.workflows.listDefinitions(draft.hostId, {
-      directory: draft.directory,
-    });
-    if (navigationVersion.current !== navigation) return;
-    setWorkflowsSource({ hostId: draft.hostId, directory: draft.directory });
-    setWorkflowsEditor({
-      hostId: draft.hostId,
-      directory: draft.directory,
-      workflowName: null,
-      catalog,
-      draft: {
-        name: draft.name,
-        description: draft.description,
-        body: draft.body,
-        scope: draft.scope,
-      },
-    });
-    setNewWorkflow(null);
-  };
+  const {
+    definitionsRefresh,
+    setDefinitionsRefresh,
+    editorRunOverlay,
+    workflowPending,
+    setWorkflowPending,
+    workflowErrors,
+    setWorkflowErrors,
+    workflowRequests,
+  } = useWorkflowPageState({ workflowsEditor, store });
+  const {
+    shareTarget,
+    setShareTarget,
+    importOffers,
+    setImportOffers,
+    importFolders,
+  } = useWorkflowImports({ workflowsSource, store });
+  const {
+    assistantDrawerHost,
+    setAssistantDrawerHost,
+    editorAssistantAdded,
+    listAssistantAdded,
+  } = useWorkflowAssistant({ workflowsEditor, store, workflowsSource });
   const browsing =
     inbox || costsView || workflowsView || pullRequestsView || !!automation;
-  const editorRun = workflowsEditor?.workflowName
-    ? store.workflowRuns
-        .filter(
-          run =>
-            run.hostId === workflowsEditor.hostId &&
-            run.workflow.name === workflowsEditor.workflowName &&
-            (!workflowsEditor.directory ||
-              run.projectRoot === workflowsEditor.directory ||
-              run.directory === workflowsEditor.directory),
-        )
-        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
-    : undefined;
-  const editorRunOverlay = editorRun
-    ? {
-        run: editorRun,
-        steps: store.workflowSteps.filter(
-          step =>
-            step.runId === editorRun.id && step.hostId === editorRun.hostId,
-        ),
-      }
-    : undefined;
-  const [workflowPending, setWorkflowPending] = useState<
-    Record<string, boolean>
-  >({});
-  const [workflowErrors, setWorkflowErrors] = useState<Record<string, string>>(
-    {},
-  );
-  const workflowRequests = useRef(new Set<string>());
   const isFeatureVisible = useFeatureVisibility();
   const [runningAppsSetting] = useRunningAppsEnabled();
   const runningAppsEnabled =
@@ -921,18 +600,6 @@ export function Workspace({
     setSeen,
     seen,
   });
-  const importFolders = [
-    ...new Set(
-      [
-        workflowsSource.hostId === 'local' ? workflowsSource.directory : '',
-        ...store.sessions
-          .filter(session => session.hostId === 'local')
-          .map(
-            session => session.worktree?.projectDirectory ?? session.directory,
-          ),
-      ].filter(Boolean),
-    ),
-  ].slice(0, 12);
   const { withAutonomyMode } = resolveAutonomyMode({ computerAutonomy, store });
   const {
     guardEditor,
@@ -993,20 +660,17 @@ export function Workspace({
       supportsModes,
       modeSelections,
     });
-  const workflowEditorHost = workflowsEditor?.hostId ?? selectedHostId;
-  const workflowAutonomy = useClaudeAutonomy(
-    workflowEditorHost,
-    Boolean(workflowsEditor) && supportsAutonomy(workflowEditorHost),
-  );
-  const [workflowFullAccess, setWorkflowFullAccess] = useState<{
-    run: WorkflowRun;
-    hostId: string;
-    provider: Provider;
-  } | null>(null);
-  const confirmedWorkflow = useRef<string | null>(null);
-  const rememberWorkflowConfirmation = (runId: string) => {
-    confirmedWorkflow.current = runId;
-  };
+  const {
+    workflowAutonomy,
+    workflowFullAccess,
+    setWorkflowFullAccess,
+    confirmedWorkflow,
+    rememberWorkflowConfirmation,
+  } = useWorkflowAutonomy({
+    workflowsEditor,
+    selectedHostId,
+    supportsAutonomy,
+  });
   const { hostReviews, selectedReviews } = useSelectedReviews({
     selected,
     store,
@@ -1259,6 +923,72 @@ export function Workspace({
     setPanel('pull-request');
   };
   const {
+    assistantChangesFor,
+    assistantRefusalsFor,
+    loadAssistantChanges,
+    stopAssistantSession,
+    undoAssistantChange,
+    assistantAddedAutomations,
+    canOpenAssistantChange,
+    openAssistantChange,
+    assistantDock,
+    refreshAfterAssistant,
+  } = createWorkflowAssistantDock({
+    store,
+    automations,
+    setDefinitionsRefresh,
+    openAutomations,
+    guardEditor,
+    navigationVersion,
+    setPanel,
+    setDiffTarget,
+    setCreating,
+    setInbox,
+    setCostsView,
+    setAutomation,
+    setWorkflowPage,
+    setPullRequestsView,
+    setNavigationOpen,
+    setWorkflowsSource,
+    setWorkflowsEditor,
+    assistantDrawerHost,
+    editor,
+    newWorkflow,
+    automation,
+    select,
+    openSession,
+  });
+  const {
+    assignWorkflow,
+    openWorkflowEditor,
+    runAssignedWorkflow,
+    createWorkflow,
+    controlWorkflow,
+    stopWorkflowRun,
+  } = createWorkflowActions({
+    setErrors,
+    store,
+    guardEditor,
+    navigationVersion,
+    setPanel,
+    setDiffTarget,
+    setCreating,
+    setInbox,
+    setCostsView,
+    setAutomation,
+    setWorkflowPage,
+    setPullRequestsView,
+    setNavigationOpen,
+    setWorkflowsSource,
+    setWorkflowsEditor,
+    select,
+    setNewWorkflow,
+    selectedRun,
+    workflowRequests,
+    setWorkflowPending,
+    setWorkflowErrors,
+  });
+  const {
     deliver,
     canSteerSelected,
     send,
@@ -1325,43 +1055,6 @@ export function Workspace({
     select,
     deliver,
   });
-  const controlWorkflow = async (
-    action: 'stop' | 'resume' | 'confirm',
-    stepId = '',
-  ) => {
-    if (!selectedRun || !store.hostReady(selectedRun.hostId)) return;
-    const run = selectedRun;
-    const key = entityKey(run);
-    if (workflowRequests.current.has(key)) return;
-    workflowRequests.current.add(key);
-    setWorkflowPending(previous => ({ ...previous, [key]: true }));
-    setWorkflowErrors(previous => ({ ...previous, [key]: '' }));
-    try {
-      store.mergeWorkflowRuns([
-        action === 'stop'
-          ? await window.nesvo.workflows.stopRun(run.hostId, run.id)
-          : action === 'resume'
-            ? await window.nesvo.workflows.resumeRun(run.hostId, run.id)
-            : await window.nesvo.workflows.skipStep(run.hostId, {
-                runId: run.id,
-                stepId,
-                reason: 'The operator confirmed that the action already ran.',
-              }),
-      ]);
-    } catch (failure) {
-      setWorkflowErrors(previous => ({
-        ...previous,
-        [key]: `Could not ${action === 'stop' ? 'stop the workflow' : action === 'resume' ? 'resume the workflow' : 'record the decision'}. ${errorDetail(failure)}`,
-      }));
-    } finally {
-      workflowRequests.current.delete(key);
-      setWorkflowPending(previous => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
-    }
-  };
   const {
     approvalPending,
     delegationPending,
@@ -1386,16 +1079,6 @@ export function Workspace({
     session => session.status === 'running' || session.status === 'stopping',
   );
   const runningAutomations = runningSessions.filter(isAutomationSession);
-  const stopWorkflowRun = async (hostId: string, workflowRunId: string) => {
-    try {
-      store.mergeWorkflowRuns([
-        await window.nesvo.workflows.stopRun(hostId, workflowRunId),
-      ]);
-      return '';
-    } catch (failure) {
-      return `Could not stop the workflow. ${errorDetail(failure)}`;
-    }
-  };
   const stopAutomation = async (session: Session, reportKey = '') => {
     const error =
       !session.scheduledJobId && session.workflowRunId
@@ -3558,199 +3241,54 @@ ${text}`
               startWorkflowTask={startWorkflowTask}
             />
           ) : workflowsView && workflowsEditor ? (
-            <Suspense
-              fallback={
-                <StatusMessage tone="loading" layout="padded">
-                  Loading the graph editor…
-                </StatusMessage>
-              }
-            >
-              <WorkflowGraphEditor
-                key={`${workflowsEditor.hostId}:${workflowsEditor.directory}:${workflowsEditor.workflowName ?? ''}`}
-                hostId={workflowsEditor.hostId}
-                directory={workflowsEditor.directory}
-                workflowName={workflowsEditor.workflowName}
-                catalog={workflowsEditor.catalog}
-                draft={workflowsEditor.draft}
-                api={window.nesvo.workflows}
-                scheduledJobsApi={window.nesvo.scheduledJobs}
-                computers={store.computers}
-                statuses={store.providerStates(workflowsEditor.hostId)}
-                runPermissions={{
-                  fullAccessEnabled:
-                    workflowAutonomy.data?.fullAccessEnabled === true,
-                  currentSession:
-                    selected?.hostId === workflowsEditor.hostId &&
-                    selected.directory === workflowsEditor.directory
-                      ? selected
-                      : undefined,
-                }}
-                onClose={() => setWorkflowsEditor(null)}
-                onDirtyChange={setEditorDirty}
-                onRefreshProvider={provider =>
-                  void store.refreshProvider(provider, workflowsEditor.hostId)
-                }
-                onShare={workflowName =>
-                  setShareTarget({
-                    hostId: workflowsEditor.hostId,
-                    directory: workflowsEditor.directory,
-                    workflowName,
-                  })
-                }
-                onRun={async input => {
-                  const run = await window.nesvo.workflows.startTask(
-                    workflowsEditor.hostId,
-                    input,
-                  );
-                  store.mergeWorkflowRuns([run]);
-                  if (run.awaitingFullAccess)
-                    setWorkflowFullAccess({
-                      run,
-                      hostId: workflowsEditor.hostId,
-                      provider: input.provider,
-                    });
-                }}
-                runOverlay={editorRunOverlay}
-                onInbox={openInbox}
-                onSession={select}
-                assistantAdded={editorAssistantAdded}
-                dock={context => (
-                  <Suspense fallback={null}>
-                    <WorkflowAssistantDock
-                      drawerHost={context.drawerHost}
-                      open={context.open}
-                      onDrawerOpenChange={context.onDrawerOpenChange}
-                      hostId={workflowsEditor.hostId}
-                      directory={workflowsEditor.directory}
-                      context={{
-                        view: 'editor',
-                        workflowName: context.workflowName,
-                        document: context.document,
-                        selection: context.selection,
-                        humanGate: context.humanGate,
-                      }}
-                      statuses={store.providerStates(workflowsEditor.hostId)}
-                      computers={store.computers}
-                      sessions={store.sessions}
-                      proposals={store.assistantProposals}
-                      changes={assistantChangesFor(workflowsEditor.hostId)}
-                      refusals={assistantRefusalsFor(workflowsEditor.hostId)}
-                      onRefreshProvider={provider =>
-                        void store.refreshProvider(
-                          provider,
-                          workflowsEditor.hostId,
-                        )
-                      }
-                      onApplied={() => {
-                        context.onApplied();
-                        void automations.reload(workflowsEditor.hostId);
-                      }}
-                      onLoadSession={openSession}
-                      onOpenSession={sessionId =>
-                        select(hostKey(sessionId, workflowsEditor.hostId))
-                      }
-                      onStop={sessionId =>
-                        stopAssistantSession(workflowsEditor.hostId, sessionId)
-                      }
-                      onUndo={async change => {
-                        const result = await undoAssistantChange(
-                          workflowsEditor.hostId,
-                          change,
-                        );
-                        if (result.status === 'undone') context.onApplied();
-                        return result;
-                      }}
-                      canOpenChange={canOpenAssistantChange(true)}
-                      onLoadChanges={conversationId =>
-                        loadAssistantChanges(
-                          workflowsEditor.hostId,
-                          conversationId,
-                        )
-                      }
-                      onOpenChange={change => {
-                        if (
-                          change.kind === 'step' &&
-                          change.target.type === 'definition'
-                        )
-                          context.onFocusStep(change.target.name);
-                        else
-                          openAssistantChange(workflowsEditor.hostId, change);
-                      }}
-                    />
-                  </Suspense>
-                )}
-              />
-            </Suspense>
+            <WorkflowEditorPane
+              workflowsEditor={workflowsEditor}
+              store={store}
+              workflowAutonomy={workflowAutonomy}
+              selected={selected}
+              setWorkflowsEditor={setWorkflowsEditor}
+              setEditorDirty={setEditorDirty}
+              setShareTarget={setShareTarget}
+              setWorkflowFullAccess={setWorkflowFullAccess}
+              editorRunOverlay={editorRunOverlay}
+              openInbox={openInbox}
+              select={select}
+              editorAssistantAdded={editorAssistantAdded}
+              assistantChangesFor={assistantChangesFor}
+              assistantRefusalsFor={assistantRefusalsFor}
+              automations={automations}
+              openSession={openSession}
+              stopAssistantSession={stopAssistantSession}
+              undoAssistantChange={undoAssistantChange}
+              canOpenAssistantChange={canOpenAssistantChange}
+              loadAssistantChanges={loadAssistantChanges}
+              openAssistantChange={openAssistantChange}
+            />
           ) : workflowPage === 'flows' ? (
-            <Suspense
-              fallback={
-                <StatusMessage tone="loading" layout="padded">
-                  Loading flows…
-                </StatusMessage>
-              }
-            >
-              <WorkflowFlows
-                computers={store.computers}
-                sessions={store.sessions}
-                runs={store.workflowRuns}
-                steps={store.workflowSteps}
-                wakeStates={flowWake}
-                reviews={store.reviews}
-                inboxItems={inboxRules.items}
-                routeOf={routeOf}
-                onSession={session => select(entityKey(session))}
-                onDecisionSession={key => select(key)}
-                onInbox={target => {
-                  setInboxLink(target);
-                  openInboxNow();
-                }}
-              />
-            </Suspense>
+            <WorkflowFlowsPane
+              store={store}
+              flowWake={flowWake}
+              inboxRules={inboxRules}
+              routeOf={routeOf}
+              select={select}
+              setInboxLink={setInboxLink}
+              openInboxNow={openInboxNow}
+            />
           ) : workflowsView ? (
-            <Suspense
-              fallback={
-                <StatusMessage tone="loading" layout="padded">
-                  Loading workflows…
-                </StatusMessage>
-              }
-            >
-              <div
-                ref={setAssistantDrawerHost}
-                className="relative flex min-h-0 min-w-0 flex-1 overflow-x-clip"
-              >
-                <WorkflowDefinitions
-                  computers={store.computers}
-                  hostId={workflowsSource.hostId}
-                  directory={workflowsSource.directory}
-                  api={window.nesvo.workflows}
-                  refreshToken={definitionsRefresh}
-                  highlighted={listAssistantAdded}
-                  onSourceChange={setWorkflowsSource}
-                  onFlows={() => setWorkflowPage('flows')}
-                  onEdit={target => {
-                    setNewWorkflow(null);
-                    setWorkflowsSource({
-                      hostId: target.hostId,
-                      directory: target.directory,
-                    });
-                    setWorkflowsEditor(target);
-                  }}
-                  onCreate={setNewWorkflow}
-                  onShare={setShareTarget}
-                />
-                {assistantDock(
-                  workflowsSource.hostId,
-                  workflowsSource.directory,
-                  {
-                    view: 'workflows',
-                    workflowName: null,
-                    document: null,
-                    selection: [],
-                  },
-                  () => refreshAfterAssistant(workflowsSource.hostId),
-                )}
-              </div>
-            </Suspense>
+            <WorkflowDefinitionsPane
+              setAssistantDrawerHost={setAssistantDrawerHost}
+              store={store}
+              workflowsSource={workflowsSource}
+              definitionsRefresh={definitionsRefresh}
+              listAssistantAdded={listAssistantAdded}
+              setWorkflowsSource={setWorkflowsSource}
+              setWorkflowPage={setWorkflowPage}
+              setNewWorkflow={setNewWorkflow}
+              setWorkflowsEditor={setWorkflowsEditor}
+              setShareTarget={setShareTarget}
+              assistantDock={assistantDock}
+              refreshAfterAssistant={refreshAfterAssistant}
+            />
           ) : pullRequestsView ? (
             <div className="flex min-h-0 min-w-0 flex-1">
               <PullRequestsView
@@ -4216,45 +3754,20 @@ ${text}`
         supportsSessionChanges={supportsSessionChanges}
         agentCommentsFor={agentCommentsFor}
       />
-      <ShareWorkflowDialog
-        target={shareTarget}
-        api={window.nesvo.sharing}
-        onOpenChange={open => {
-          if (!open) setShareTarget(null);
-        }}
+      <WorkflowDialogs
+        shareTarget={shareTarget}
+        setShareTarget={setShareTarget}
+        importOffers={importOffers}
+        importFolders={importFolders}
+        setImportOffers={setImportOffers}
+        setDefinitionsRefresh={setDefinitionsRefresh}
+        openWorkflowEditor={openWorkflowEditor}
+        newWorkflow={newWorkflow}
+        store={store}
+        setSettingsPage={setSettingsPage}
+        createWorkflow={createWorkflow}
+        setNewWorkflow={setNewWorkflow}
       />
-      <ImportWorkflowDialog
-        offer={importOffers[0] ?? null}
-        folders={importFolders}
-        api={window.nesvo.sharing}
-        onClose={() => setImportOffers(current => current.slice(1))}
-        onImported={imported => {
-          setImportOffers(current => current.slice(1));
-          setDefinitionsRefresh(version => version + 1);
-          openWorkflowEditor(
-            'local',
-            imported.directory,
-            imported.workflowName,
-          );
-        }}
-      />
-      {newWorkflow && (
-        <NewWorkflowDialog
-          hostId={newWorkflow.hostId}
-          directory={newWorkflow.directory}
-          computers={store.computers}
-          existingNames={async (hostId, directory) =>
-            (
-              await window.nesvo.workflows.listDefinitions(hostId, {
-                directory,
-              })
-            ).workflows.map(workflow => workflow.name)
-          }
-          onManageComputers={() => setSettingsPage('computers')}
-          onCreate={createWorkflow}
-          onClose={() => setNewWorkflow(null)}
-        />
-      )}
       {editor && (
         <AutomationEditor
           key={editor.initial.id}
@@ -4328,20 +3841,10 @@ ${text}`
           profileCatalog={profileCatalog}
         />
       }
-      <ConfirmDialog
-        open={leaveEditor !== null}
-        onOpenChange={open => {
-          if (!open) setLeaveEditor(null);
-        }}
-        title="Leave the graph editor?"
-        description="The workflow has unsaved changes. Leaving drops the edits made since the last save."
-        cancelLabel="Keep editing"
-        confirmLabel="Discard and leave"
-        onConfirm={() => {
-          const proceed = leaveEditor;
-          setEditorDirty(false);
-          proceed?.();
-        }}
+      <LeaveWorkflowEditorDialog
+        leaveEditor={leaveEditor}
+        setLeaveEditor={setLeaveEditor}
+        setEditorDirty={setEditorDirty}
       />
     </div>
   );
