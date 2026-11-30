@@ -5,7 +5,8 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { KeyCombo } from '@/shared/ui/kbd';
 
 type SearchFieldProps = Omit<ComponentProps<'input'>, 'size' | 'type'> & {
-  variant?: 'panel' | 'sidebar' | 'underline' | 'palette';
+  variant?: 'field' | 'bar';
+  tone?: 'default' | 'sidebar';
   onClear?: () => void;
   shortcut?: string;
   icon?: ReactNode;
@@ -14,7 +15,8 @@ type SearchFieldProps = Omit<ComponentProps<'input'>, 'size' | 'type'> & {
 };
 
 export function SearchField({
-  variant = 'panel',
+  variant = 'field',
+  tone = 'default',
   onClear,
   shortcut,
   icon,
@@ -30,23 +32,18 @@ export function SearchField({
       data-slot="search-field"
       className={cn(
         'flex shrink-0 items-center gap-2 text-muted-foreground transition-colors duration-fast',
-        variant === 'panel' &&
-          'focus-ring-within h-8 rounded-control px-2 focus-within:bg-accent hover:bg-accent',
-        variant === 'sidebar' &&
-          'focus-ring-within h-8 rounded-control px-2 text-sidebar-icon focus-within:bg-sidebar-row-hover hover:bg-sidebar-row-hover',
-        variant === 'underline' && 'h-9 border-b px-3 focus-within:border-ring',
-        variant === 'palette' && 'h-11 border-b px-3.5',
+        variant === 'field' && 'focus-ring-within h-8 rounded-control px-2',
+        variant === 'field' &&
+          (tone === 'sidebar'
+            ? 'text-sidebar-icon focus-within:bg-sidebar-row-hover hover:bg-sidebar-row-hover'
+            : 'focus-within:bg-accent hover:bg-accent'),
+        variant === 'bar' && 'h-9 border-b px-3 focus-within:border-ring',
         containerClassName,
       )}
     >
       <span
         aria-hidden="true"
-        className={cn(
-          'flex shrink-0',
-          variant === 'palette'
-            ? '[&_svg:not([class*=size-])]:size-4'
-            : '[&_svg:not([class*=size-])]:size-3.5',
-        )}
+        className="flex shrink-0 [&_svg:not([class*=size-])]:size-3.5"
       >
         {icon ?? <Search />}
       </span>
@@ -54,8 +51,7 @@ export function SearchField({
         type="search"
         value={value}
         className={cn(
-          'min-w-0 flex-1 bg-transparent text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-search-cancel-button]:hidden',
-          variant === 'palette' ? 'text-sm' : 'text-ui',
+          'min-w-0 flex-1 bg-transparent text-ui text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-search-cancel-button]:hidden',
           className,
         )}
         {...props}
@@ -65,7 +61,7 @@ export function SearchField({
           label="Clear search"
           size={20}
           tooltip={false}
-          tone={variant === 'sidebar' ? 'sidebar' : 'default'}
+          tone={tone}
           onClick={onClear}
         >
           <X />

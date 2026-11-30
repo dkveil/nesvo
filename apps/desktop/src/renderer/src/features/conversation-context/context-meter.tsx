@@ -1,7 +1,7 @@
 import type { SessionContext } from '@nesvo/contracts';
 import type { Provider } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Meter } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { ConversationAction } from './conversation-actions';
 import {
@@ -33,7 +33,8 @@ export function ContextMeter({ context, provider, compact }: Props) {
             tabIndex={0}
             className="focus-ring flex h-6 items-center gap-1.5 rounded-control px-1.5 text-2xs text-muted-foreground tabular-nums"
           >
-            <Meter
+            <Progress
+              role="meter"
               value={percent}
               label="Context window"
               tone="warning"

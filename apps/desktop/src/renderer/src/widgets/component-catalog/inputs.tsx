@@ -27,7 +27,7 @@ function SearchFields() {
   const [query, setQuery] = useState('sample');
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <StateCaption label="panel · with clear">
+      <StateCaption label="field · with clear">
         <div className="w-64">
           <SearchField
             aria-label="Search files"
@@ -38,7 +38,7 @@ function SearchFields() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="panel · shortcut">
+      <StateCaption label="field · shortcut">
         <div className="w-64">
           <SearchField
             aria-label="Search settings"
@@ -47,17 +47,17 @@ function SearchFields() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="sidebar">
+      <StateCaption label="field · sidebar">
         <div className="w-64 rounded-control bg-sidebar p-1">
           <SearchField
-            variant="sidebar"
+            tone="sidebar"
             aria-label="Search sessions"
             placeholder="Search sessions"
             shortcut="Ctrl K"
           />
         </div>
       </StateCaption>
-      <StateCaption label="panel · icon · trailing action">
+      <StateCaption label="field · icon · trailing action">
         <div className="w-64">
           <SearchField
             icon={<Link2 />}
@@ -72,19 +72,10 @@ function SearchFields() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="underline">
-        <div className="w-64 rounded-control border bg-popover">
-          <SearchField
-            variant="underline"
-            aria-label="Filter options"
-            placeholder="Filter options"
-          />
-        </div>
-      </StateCaption>
-      <StateCaption label="palette">
+      <StateCaption label="bar">
         <div className="w-96 rounded-surface border bg-popover">
           <SearchField
-            variant="palette"
+            variant="bar"
             aria-label="Search history"
             placeholder="Search all sessions"
           />

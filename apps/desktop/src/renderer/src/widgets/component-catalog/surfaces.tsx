@@ -238,7 +238,6 @@ export function SurfacesSection() {
           </PanelHeader>
           <Toolbar label="File tools">
             <SearchField
-              variant="panel"
               aria-label="Search files"
               placeholder="Search files"
               containerClassName="flex-1"

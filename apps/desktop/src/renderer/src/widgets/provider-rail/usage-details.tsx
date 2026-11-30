@@ -1,7 +1,7 @@
 import { Hint } from '@/shared/ui/tooltip';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
 import type { Provider } from '@/entities/session';
-import { Meter } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import {
   formatPercent,
   formatResetTime,
@@ -109,7 +109,8 @@ export function UsageDetails({
                     {formatPercent(Math.max(0, 100 - window.usedPercent))} left
                   </span>
                 </div>
-                <Meter
+                <Progress
+                  role="meter"
                   label={`${provider} ${window.label} used`}
                   value={Math.min(100, window.usedPercent)}
                   stale={outdated}

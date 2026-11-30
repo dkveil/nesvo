@@ -260,7 +260,7 @@ export function HistorySearchDialog({
       >
         <DialogTitle visuallyHidden>Search all history</DialogTitle>
         <SearchField
-          variant="palette"
+          variant="bar"
           role="combobox"
           aria-label="Search all history"
           aria-autocomplete="list"

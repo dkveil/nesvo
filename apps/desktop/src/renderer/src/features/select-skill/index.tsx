@@ -443,7 +443,7 @@ export function SelectSkill({
           <div className="flex shrink-0 items-center border-b pr-1.5">
             <SearchField
               ref={filter}
-              variant="underline"
+              variant="bar"
               containerClassName="flex-1 border-b-0"
               aria-label="Filter skills"
               placeholder={

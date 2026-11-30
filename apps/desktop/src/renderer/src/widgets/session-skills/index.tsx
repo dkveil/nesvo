@@ -245,7 +245,6 @@ function Catalog({
         </PanelAction>
       </SidePanelHeader>
       <SearchField
-        variant="panel"
         ref={search}
         aria-label="Search skills"
         placeholder="Search skills"

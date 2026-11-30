@@ -320,7 +320,6 @@ export function PullRequestsView({
             onChange={setScope}
           />
           <SearchField
-            variant="panel"
             aria-label="Search pull requests"
             placeholder="Search"
             maxLength={205}

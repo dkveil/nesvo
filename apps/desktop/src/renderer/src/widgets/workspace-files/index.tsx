@@ -483,7 +483,6 @@ export default function WorkspaceFiles({
           <RefreshCw />
         </PanelAction>
         <SearchField
-          variant="panel"
           aria-label="Search files"
           placeholder="Search files"
           maxLength={100}

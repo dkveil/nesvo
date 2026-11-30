@@ -25,7 +25,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { IconButton } from '@/shared/ui/icon-button';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Meter } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { ComputerSelect } from '@/entities/computer/computer-select';
@@ -548,7 +548,8 @@ function ComputerCosts({
                       {scopeLabels[budget.scope]} ·{' '}
                       {periodLabels[budget.period]}
                     </p>
-                    <Meter
+                    <Progress
+                      role="meter"
                       label={label}
                       value={percent}
                       tone={budgetTone(percent, budget.action)}

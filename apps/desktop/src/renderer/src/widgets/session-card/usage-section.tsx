@@ -10,7 +10,7 @@ import {
 } from '@/widgets/provider-rail/usage-state';
 import { useUsageClock } from '@/widgets/provider-rail/use-usage-clock';
 import { cardSection } from '@/shared/ui/card-row-styles';
-import { Meter } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cardRowProps } from './card-row';
 
@@ -87,7 +87,8 @@ export function UsageSection({ states, connected }: Props) {
                     {providerNames[provider]} weekly
                   </span>
                 </span>
-                <Meter
+                <Progress
+                  role="meter"
                   label={`Weekly ${providerNames[provider]} limit`}
                   value={left}
                   stale={faded}

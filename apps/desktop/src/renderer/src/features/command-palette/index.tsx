@@ -237,7 +237,7 @@ export function CommandPalette({
         <DialogTitle visuallyHidden>{label}</DialogTitle>
         <SearchField
           ref={input}
-          variant="palette"
+          variant="bar"
           role="combobox"
           aria-label={label}
           aria-autocomplete="list"

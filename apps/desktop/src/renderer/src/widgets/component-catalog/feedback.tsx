@@ -4,7 +4,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Kbd, KeyCombo } from '@/shared/ui/kbd';
-import { Meter, Progress } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import { Skeleton, SkeletonList } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -149,10 +149,11 @@ export function FeedbackSection() {
           </StateCaption>
         </div>
       </Specimen>
-      <Specimen title="Meter and Progress" source="shared/ui/progress.tsx">
+      <Specimen title="Progress" source="shared/ui/progress.tsx">
         <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
           <StateCaption label="meter · success (sample 72%)">
-            <Meter
+            <Progress
+              role="meter"
               label="Sample allowance"
               value={72}
               tone="success"
@@ -160,7 +161,8 @@ export function FeedbackSection() {
             />
           </StateCaption>
           <StateCaption label="meter · warning (sample 31%)">
-            <Meter
+            <Progress
+              role="meter"
               label="Sample allowance"
               value={31}
               tone="warning"
@@ -168,7 +170,8 @@ export function FeedbackSection() {
             />
           </StateCaption>
           <StateCaption label="meter · error (sample 8%)">
-            <Meter
+            <Progress
+              role="meter"
               label="Sample allowance"
               value={8}
               tone="error"
@@ -176,7 +179,8 @@ export function FeedbackSection() {
             />
           </StateCaption>
           <StateCaption label="meter · stale">
-            <Meter
+            <Progress
+              role="meter"
               label="Sample allowance"
               value={64}
               tone="success"
@@ -185,7 +189,12 @@ export function FeedbackSection() {
             />
           </StateCaption>
           <StateCaption label="meter · unavailable">
-            <Meter label="Sample allowance" value={null} className="w-56" />
+            <Progress
+              role="meter"
+              label="Sample allowance"
+              value={null}
+              className="w-56"
+            />
           </StateCaption>
           <StateCaption label="progress · neutral 40%">
             <Progress label="Sample upload" value={40} className="w-56" />

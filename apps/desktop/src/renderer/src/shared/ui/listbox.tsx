@@ -141,7 +141,7 @@ export function Listbox<T extends string>({
     <div className={cn('flex min-h-0 flex-col', className)}>
       {searchable && (
         <SearchField
-          variant="underline"
+          variant="bar"
           aria-label={searchLabel ?? `Search ${label.toLocaleLowerCase()}`}
           aria-controls={listId}
           aria-activedescendant={activeDescendant}

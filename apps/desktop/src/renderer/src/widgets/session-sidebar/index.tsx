@@ -624,7 +624,7 @@ export function SessionSidebar({
       <div className="space-y-0.5 px-(--sidebar-inset) pb-2">
         <div className="flex items-center gap-0.5">
           <SearchField
-            variant="sidebar"
+            tone="sidebar"
             aria-label="Search sessions"
             placeholder="Search"
             containerClassName="min-w-0 flex-1"

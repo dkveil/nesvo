@@ -3,12 +3,15 @@ import { cn } from '@/shared/lib/cn';
 
 import type { Tone } from '@/entities/status/tone';
 
-type BarProps = Omit<ComponentProps<'div'>, 'children'> & {
+type ProgressProps = Omit<ComponentProps<'div'>, 'children' | 'role'> & {
   value: number | null;
   label: string;
   tone?: Tone;
   stale?: boolean;
-};
+} & (
+    | { role?: 'progressbar'; indeterminate?: boolean }
+    | { role: 'meter'; indeterminate?: never }
+  );
 
 const fillTones: Record<Tone, string> = {
   neutral: 'bg-foreground/70',
@@ -20,103 +23,51 @@ const fillTones: Record<Tone, string> = {
 
 const clamp = (value: number) => Math.min(100, Math.max(0, value));
 
-function BarTrack({
+export function Progress({
+  label,
   value,
+  role = 'progressbar',
   tone = 'neutral',
   stale = false,
-  indeterminate = false,
-}: {
-  value: number | null;
-  tone?: Tone;
-  stale?: boolean;
-  indeterminate?: boolean;
-}) {
-  const hasFill = value !== null;
-  return (
-    <>
-      {indeterminate && (
-        <span
-          className={cn(
-            'absolute inset-y-0 left-0 w-2/5 rounded-full animate-[progress-indeterminate_1.4s_ease-in-out_infinite]',
-            fillTones[tone],
-          )}
-        />
-      )}
-      {!indeterminate && hasFill && (
-        <span
-          className={cn(
-            'absolute inset-y-0 left-0 rounded-full transition-[width] duration-slow ease-out',
-            fillTones[tone],
-            stale && 'opacity-45',
-          )}
-          style={{ width: `${clamp(value)}%` }}
-        />
-      )}
-    </>
-  );
-}
-
-const trackClasses = (empty: boolean) =>
-  cn(
-    'relative h-1 w-full min-w-0 overflow-hidden rounded-full',
-    empty
-      ? 'bg-[repeating-linear-gradient(90deg,var(--usage-ring-track)_0_3px,transparent_3px_6px)]'
-      : 'bg-track',
-  );
-
-export function Meter({
-  value,
-  label,
-  tone,
-  stale,
-  className,
-  ...props
-}: BarProps) {
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={value ?? undefined}
-      aria-valuetext={value === null ? 'Unavailable' : undefined}
-      data-stale={stale ? '' : undefined}
-      className={cn(trackClasses(value === null), className)}
-      {...props}
-    >
-      <BarTrack value={value} tone={tone} stale={stale} />
-    </div>
-  );
-}
-
-type ProgressProps = BarProps & { indeterminate?: boolean };
-
-export function Progress({
-  value,
-  label,
-  tone,
-  stale,
   indeterminate = false,
   className,
   ...props
 }: ProgressProps) {
+  const unavailable = value === null && !indeterminate;
+  const amount = value === null ? undefined : clamp(value);
   return (
     <div
-      role="progressbar"
+      {...props}
+      data-slot="progress"
+      role={role}
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={indeterminate || value === null ? undefined : value}
+      aria-valuenow={indeterminate ? undefined : amount}
+      aria-valuetext={unavailable ? 'Unavailable' : undefined}
       aria-busy={indeterminate || undefined}
-      className={cn(trackClasses(false), className)}
-      {...props}
+      data-stale={stale ? '' : undefined}
+      className={cn(
+        'relative h-1 w-full min-w-0 overflow-hidden rounded-full',
+        unavailable
+          ? 'bg-[repeating-linear-gradient(90deg,var(--usage-ring-track)_0_3px,transparent_3px_6px)]'
+          : 'bg-track',
+        className,
+      )}
     >
-      <BarTrack
-        value={value}
-        tone={tone}
-        stale={stale}
-        indeterminate={indeterminate}
-      />
+      {!unavailable && (
+        <span
+          className={cn(
+            'absolute inset-y-0 left-0 rounded-full',
+            fillTones[tone],
+            stale && 'opacity-45',
+            indeterminate
+              ? 'w-2/5 animate-[progress-indeterminate_1.4s_ease-in-out_infinite]'
+              : 'transition-[width] duration-slow ease-out',
+          )}
+          style={indeterminate ? undefined : { width: amount + '%' }}
+        />
+      )}
     </div>
   );
 }

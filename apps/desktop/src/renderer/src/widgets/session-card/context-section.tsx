@@ -7,7 +7,7 @@ import {
   suggestsCompaction,
 } from '@/features/conversation-context/context-fill';
 import { cardSection } from '@/shared/ui/card-row-styles';
-import { Meter } from '@/shared/ui/progress';
+import { Progress } from '@/shared/ui/progress';
 import { cardRowProps } from './card-row';
 
 type Props = {
@@ -36,7 +36,8 @@ export function ContextSection({ context, provider }: Props) {
         className="focus-ring col-span-3 grid h-6 grid-cols-subgrid items-center rounded-control px-2 text-xs"
       >
         <span className="text-muted-foreground">Context</span>
-        <Meter
+        <Progress
+          role="meter"
           label="Context window"
           value={percent}
           tone={suggestsCompaction(context) ? 'warning' : 'neutral'}
