@@ -11,6 +11,9 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { KeyValueList } from '@/shared/ui/key-value-list';
+import { ListGroup } from '@/shared/ui/list-group';
+import { ListRow } from '@/shared/ui/list-row';
+import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { Field } from '@/shared/ui/field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
@@ -69,31 +72,35 @@ function ToolPathDetails({
           },
         ]}
       />
-      <ul
+      <ListGroup
+        as="div"
+        role="list"
         aria-label="Effective PATH"
-        className="max-h-72 space-y-0.5 overflow-y-auto pr-1"
+        className="max-h-72 overflow-y-auto"
       >
         {diagnostics.entries.map(entry => (
-          <li
+          <ListRow
             key={entry.directory}
-            className="flex min-h-6 items-center gap-2 text-xs"
-          >
-            <code className="min-w-0 flex-1 truncate font-mono text-foreground">
-              {entry.directory}
-            </code>
-            {!entry.exists && (
-              <Badge size="xs" tone="warning">
-                Missing
-              </Badge>
-            )}
-            {entry.sources.map(source => (
-              <Badge key={source} size="xs" appearance="outline">
-                {sourceLabels[source]}
-              </Badge>
-            ))}
-          </li>
+            role="listitem"
+            density="compact"
+            title={<MiddleTruncatedText path value={entry.directory} />}
+            trailing={
+              <>
+                {!entry.exists && (
+                  <Badge size="xs" tone="warning">
+                    Missing
+                  </Badge>
+                )}
+                {entry.sources.map(source => (
+                  <Badge key={source} size="xs" appearance="outline">
+                    {sourceLabels[source]}
+                  </Badge>
+                ))}
+              </>
+            }
+          />
         ))}
-      </ul>
+      </ListGroup>
       {diagnostics.ignored.map(item => (
         <StatusMessage key={item.source + item.directory} tone="warning">
           {`${item.directory} (${sourceLabels[item.source]}): ${item.reason}`}
@@ -268,7 +275,6 @@ export function ToolPathSetting({
           rows={2}
           spellCheck={false}
           placeholder="~/tools/bin"
-          className="font-mono"
           disabled={disabled}
           value={draft}
           onChange={event => setDraft(event.target.value)}
