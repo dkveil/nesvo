@@ -474,7 +474,7 @@ export function SelectSkill({
         )}
         {error && (
           <div className="flex items-center gap-2 px-3 py-2">
-            <StatusMessage tone="error" layout="fill">
+            <StatusMessage tone="error" className="flex-1">
               {error}
             </StatusMessage>
             <Button type="button" size="xs" variant="outline" onClick={reload}>

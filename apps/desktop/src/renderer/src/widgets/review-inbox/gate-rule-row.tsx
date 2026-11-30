@@ -211,7 +211,7 @@ export function GateRuleRow({
           </Button>
         </div>
         {(error || row.error) && (
-          <StatusMessage layout="full-row" tone="error">
+          <StatusMessage className="col-span-full" tone="error">
             {error || row.error}
           </StatusMessage>
         )}

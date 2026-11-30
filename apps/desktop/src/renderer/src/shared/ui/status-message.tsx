@@ -6,12 +6,8 @@ import { Spinner } from '@/shared/ui/spinner';
 import { toneText, type Tone } from '@/entities/status/tone';
 
 const layouts = {
-  'full-row': 'col-span-full',
-  inset: 'px-2',
   compact: 'px-2 py-1',
   padded: 'p-3',
-  roomy: 'p-6',
-  fill: 'flex-1',
 } as const;
 
 type StatusMessageProps = Omit<ComponentProps<'div'>, 'role' | 'title'> & {

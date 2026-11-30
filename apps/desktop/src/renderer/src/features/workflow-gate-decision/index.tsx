@@ -170,7 +170,7 @@ export function WorkflowGateDecision({
       )}
       {(error || busy || !enabled) && (
         <StatusMessage
-          layout="full-row"
+          className="col-span-full"
           tone={error ? 'error' : busy ? 'loading' : 'info'}
         >
           {error ||

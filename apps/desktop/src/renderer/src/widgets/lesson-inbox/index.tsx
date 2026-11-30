@@ -81,7 +81,7 @@ function LessonGroup({
         </SectionLabel>
       )}
       {lessons.error && (
-        <StatusMessage tone="error" layout="inset">
+        <StatusMessage tone="error" layout="compact">
           {lessons.error}
         </StatusMessage>
       )}

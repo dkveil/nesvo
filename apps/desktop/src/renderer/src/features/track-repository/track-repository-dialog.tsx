@@ -192,7 +192,7 @@ export function TrackRepositoryDialog({
             <div>
               <SectionLabel inset>Suggestions</SectionLabel>
               {suggestions.status === 'loading' && shown.length === 0 ? (
-                <StatusMessage tone="loading" layout="inset">
+                <StatusMessage tone="loading" layout="compact">
                   Looking at session folders…
                 </StatusMessage>
               ) : (

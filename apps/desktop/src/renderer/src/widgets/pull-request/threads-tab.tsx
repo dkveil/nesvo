@@ -29,7 +29,7 @@ export function ThreadsTab({
   if (threads.status === 'error' && !threads.data)
     return (
       <div className="flex flex-wrap items-center gap-2 p-4">
-        <StatusMessage variant="notice" tone="error" layout="fill">
+        <StatusMessage variant="notice" tone="error" className="flex-1">
           {threads.error}
         </StatusMessage>
         <Button type="button" size="xs" variant="ghost" onClick={onRetry}>

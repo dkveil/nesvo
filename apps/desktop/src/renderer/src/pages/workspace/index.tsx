@@ -5229,7 +5229,7 @@ ${text}`
           ) : workflowsView && workflowsEditor ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" layout="roomy">
+                <StatusMessage tone="loading" layout="padded">
                   Loading the graph editor…
                 </StatusMessage>
               }
@@ -5353,7 +5353,7 @@ ${text}`
           ) : workflowPage === 'flows' ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" layout="roomy">
+                <StatusMessage tone="loading" layout="padded">
                   Loading flows…
                 </StatusMessage>
               }
@@ -5378,7 +5378,7 @@ ${text}`
           ) : workflowsView ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" layout="roomy">
+                <StatusMessage tone="loading" layout="padded">
                   Loading workflows…
                 </StatusMessage>
               }

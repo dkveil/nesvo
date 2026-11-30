@@ -374,12 +374,12 @@ export function PullRequestsView({
           />
         </form>
         {referenceError && (
-          <StatusMessage tone="error" layout="inset">
+          <StatusMessage tone="error" layout="compact">
             {referenceError}
           </StatusMessage>
         )}
         {batch.pending > 0 && (
-          <StatusMessage tone="loading" layout="inset">
+          <StatusMessage tone="loading" layout="compact">
             Opening {batch.pending}{' '}
             {batch.pending === 1 ? 'pull request' : 'pull requests'}…
           </StatusMessage>
@@ -388,7 +388,7 @@ export function PullRequestsView({
           <ul aria-label="Pull requests that could not be opened">
             {batch.failures.map((failure, index) => (
               <li key={`${index}:${failure.input}`}>
-                <StatusMessage tone="error" layout="inset">
+                <StatusMessage tone="error" layout="compact">
                   <span className="font-mono">{failure.input}</span>:{' '}
                   {failure.reason}
                 </StatusMessage>
@@ -512,7 +512,7 @@ export function PullRequestsView({
                 >
                   {failedLists.map(list => (
                     <li key={list.trackedId}>
-                      <StatusMessage tone="error" layout="inset">
+                      <StatusMessage tone="error" layout="compact">
                         <span className="font-mono">{list.repository}</span>:{' '}
                         {list.message}
                       </StatusMessage>

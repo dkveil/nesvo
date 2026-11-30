@@ -529,7 +529,7 @@ export default function PullRequestPanel({
       ) : !data ? (
         pullRequest.status === 'error' ? (
           <div className="flex flex-wrap items-center gap-2 p-3">
-            <StatusMessage variant="notice" tone="error" layout="fill">
+            <StatusMessage variant="notice" tone="error" className="flex-1">
               {pullRequest.error}
             </StatusMessage>
             <Button

@@ -87,12 +87,18 @@ export function QuestionAnswer({
         </Composer>
       </form>
       {deciding && (
-        <StatusMessage tone="loading" layout={compact ? 'full-row' : undefined}>
+        <StatusMessage
+          tone="loading"
+          className={compact ? 'col-span-full' : undefined}
+        >
           Sending answer…
         </StatusMessage>
       )}
       {actions.errors[key] && (
-        <StatusMessage tone="error" layout={compact ? 'full-row' : undefined}>
+        <StatusMessage
+          tone="error"
+          className={compact ? 'col-span-full' : undefined}
+        >
           {actions.errors[key]}
         </StatusMessage>
       )}

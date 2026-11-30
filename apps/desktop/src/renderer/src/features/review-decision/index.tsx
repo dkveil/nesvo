@@ -120,25 +120,31 @@ export function ReviewDecision({
         </form>
       )}
       {deciding && (
-        <StatusMessage tone="loading" layout={compact ? 'full-row' : undefined}>
+        <StatusMessage
+          tone="loading"
+          className={compact ? 'col-span-full' : undefined}
+        >
           Saving decision…
         </StatusMessage>
       )}
       {reason && review.status === 'pending' && (
-        <StatusMessage layout={compact ? 'full-row' : undefined}>
+        <StatusMessage className={compact ? 'col-span-full' : undefined}>
           {reason}
         </StatusMessage>
       )}
       {!reason && unavailable && (
-        <StatusMessage tone="warning" layout={compact ? 'full-row' : undefined}>
+        <StatusMessage
+          tone="warning"
+          className={compact ? 'col-span-full' : undefined}
+        >
           Diff unavailable. Request changes before accepting.
         </StatusMessage>
       )}
       {decisionErrors[key] && (
         <StatusMessage
           tone="error"
-          layout={compact ? 'full-row' : undefined}
-          className="whitespace-pre-wrap"
+
+          className={cn('whitespace-pre-wrap', compact && 'col-span-full')}
         >
           {decisionErrors[key]}
         </StatusMessage>

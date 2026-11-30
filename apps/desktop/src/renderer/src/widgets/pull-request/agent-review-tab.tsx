@@ -173,7 +173,7 @@ export function AgentReviewTab({
           <SkeletonList label="Loading agent reviews" rows={3} />
         ) : drafts.status === 'error' && !drafts.drafts.length ? (
           <div className="flex flex-wrap items-center gap-2">
-            <StatusMessage variant="notice" tone="error" layout="fill">
+            <StatusMessage variant="notice" tone="error" className="flex-1">
               {drafts.error}
             </StatusMessage>
             <Button

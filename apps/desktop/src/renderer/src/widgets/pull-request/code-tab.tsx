@@ -281,7 +281,7 @@ export function CodeTab({
   if (files.status === 'error' && !files.data)
     return (
       <div className="flex flex-wrap items-center gap-2 p-4">
-        <StatusMessage variant="notice" tone="error" layout="fill">
+        <StatusMessage variant="notice" tone="error" className="flex-1">
           {files.error}
         </StatusMessage>
         <Button type="button" size="xs" variant="ghost" onClick={onRetry}>
@@ -349,7 +349,7 @@ export function CodeTab({
       )}
       {staleReason && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b py-1 pr-1.5 pl-3">
-          <StatusMessage tone="warning" layout="fill">
+          <StatusMessage tone="warning" className="flex-1">
             {staleReason}
           </StatusMessage>
           <Button type="button" size="xs" variant="ghost" onClick={onRefresh}>

@@ -29,10 +29,8 @@ const messages = {
 } satisfies Record<Tone | 'loading', string>;
 
 const layouts = [
-  ['inset', 'Inset'],
   ['compact', 'Compact'],
   ['padded', 'Padded'],
-  ['roomy', 'Roomy'],
 ] as const;
 
 export function FeedbackSection() {
@@ -252,9 +250,6 @@ export function FeedbackSection() {
         source="shared/ui/status-message.tsx"
       >
         <div className="grid grid-cols-2 gap-2">
-          <StatusMessage layout="full-row" className="rounded-control border">
-            Full grid row
-          </StatusMessage>
           {layouts.map(([layout, label]) => (
             <StatusMessage
               key={layout}
@@ -264,14 +259,6 @@ export function FeedbackSection() {
               {label}
             </StatusMessage>
           ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <StatusMessage layout="fill" className="rounded-control border">
-            Fills the available space in a row
-          </StatusMessage>
-          <Button size="xs" variant="ghost">
-            Refresh
-          </Button>
         </div>
       </Specimen>
       <Specimen title="Toast" source="shared/ui/toast.tsx · ToastRegion">

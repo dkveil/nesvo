@@ -416,7 +416,7 @@ export function ChildDecisions({
         ))}
       </ListGroup>
       {!enabled && (
-        <StatusMessage layout="inset">
+        <StatusMessage layout="compact">
           Reconnect to decide for child sessions.
         </StatusMessage>
       )}
