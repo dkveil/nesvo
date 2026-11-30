@@ -275,6 +275,19 @@ export class RepositoryTrustStore {
     };
   }
 
+  deferred(identity: RepositoryIdentity, provider: Provider, fingerprint: string) {
+    const target = this.target(identity);
+    return !!this.database
+      .prepare(
+        "SELECT 1 FROM repository_trust_actions WHERE json_extract(document, '$.action') = 'defer' AND json_extract(document, '$.provider') = ? AND json_extract(document, '$.fingerprint') = ? AND json_extract(document, '$.target') = ? LIMIT 1",
+      )
+      .get(
+        provider,
+        fingerprint,
+        target?.remote ?? target?.gitDirectory ?? identity.root,
+      );
+  }
+
   private target(identity: RepositoryIdentity) {
     if (identity.status !== 'remote' && identity.status !== 'local')
       return null;

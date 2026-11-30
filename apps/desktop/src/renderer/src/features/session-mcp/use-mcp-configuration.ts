@@ -126,9 +126,11 @@ export function useMcpConfiguration(
       (repository?.status === 'needs-trust' ||
         repository?.status === 'unavailable' ||
         (repository?.status === 'trusted' && repository.changed)) &&
+      !repository.deferred &&
       dismissed !== decisionKey,
     dismiss: () => {
       setDismissed(decisionKey);
+      void trust(undefined, { action: 'defer', actionId: crypto.randomUUID() });
     },
     reopen: () => {
       setDismissed(null);

@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { lstat, opendir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from 'node:path';
 import {
   skillLimits,
   type SkillDiscovery,
@@ -17,6 +24,7 @@ type Root = {
   source: SkillEntry['source'];
   origin: Origin;
   depth: number;
+  base?: string;
 };
 type Library = Pick<SkillDiscovery, 'skills' | 'issues' | 'truncated'>;
 const milliseconds = 3000;
@@ -28,6 +36,11 @@ class LibraryLimit extends Error {}
 
 function keyPath(path: string): string {
   return process.platform === 'win32' ? path.toLowerCase() : path;
+}
+
+function contains(parent: string, child: string): boolean {
+  const path = relative(keyPath(parent), keyPath(child));
+  return path === '' || (!path.startsWith('..') && !isAbsolute(path));
 }
 
 function missing(error: unknown): boolean {
@@ -382,6 +395,10 @@ export async function inspectLocalSkillLibrary(
       }
       cursor = parent;
     }
+    const canonicalHome = await bounded(realpath(home)).catch(error => {
+      if (error instanceof LibraryLimit) throw error;
+      return home;
+    });
     const seen = new Set<string>();
     for (let index = 0; index < roots.length; index++) {
       check();
@@ -402,6 +419,18 @@ export async function inspectLocalSkillLibrary(
         if (error instanceof LibraryLimit) throw error;
         if (!missing(error))
           issue(root.path, 'A local skill directory could not be resolved.');
+        continue;
+      }
+      if (root.depth === 0) root.base = canonical;
+      else if (
+        root.source === 'user' &&
+        !contains(canonicalHome, canonical) &&
+        !(root.base && contains(root.base, canonical))
+      ) {
+        issue(
+          root.path,
+          'A user skill link resolves outside your home folder and was skipped.',
+        );
         continue;
       }
       const key = `${keyPath(canonical)}\0${root.origin}`;

@@ -76,7 +76,14 @@ export async function readClaudeConfiguration(
   const repositoryRoot = folders.at(-1)!;
   const instructionIssues: string[] = [];
   const [instructions, ...layers] = await Promise.all([
-    readClaudeInstructions(repositoryRoot, folders, instructionIssues, signal),
+    folders.length
+      ? readClaudeInstructions(
+          repositoryRoot,
+          folders,
+          instructionIssues,
+          signal,
+        )
+      : Promise.resolve([]),
     ...[...folders].reverse().map(async folder => {
       const mcpPath = join(folder, '.mcp.json');
       const settingsPath = join(folder, '.claude', 'settings.json');
