@@ -1006,8 +1006,7 @@ export function NewThread({
                   <Chip
                     type="button"
                     icon={<GitFork aria-hidden="true" />}
-                    selected={useWorktree}
-                    aria-pressed={useWorktree}
+                    pressed={useWorktree}
                     disabled={pending}
                     onClick={() => setWorktreeChoice(!useWorktree)}
                   >
@@ -1019,8 +1018,7 @@ export function NewThread({
                     <Chip
                       type="button"
                       icon={<ListChecks aria-hidden="true" />}
-                      selected={usePlanFirst}
-                      aria-pressed={usePlanFirst}
+                      pressed={usePlanFirst}
                       disabled={pending}
                       onClick={() => setPlanFirst(!planFirst)}
                     >
@@ -1040,8 +1038,7 @@ export function NewThread({
                     <Chip
                       type="button"
                       icon={<Globe aria-hidden="true" />}
-                      selected={useBrowser}
-                      aria-pressed={useBrowser}
+                      pressed={useBrowser}
                       disabled={pending || !!browserReason}
                       onClick={() => setBrowser(!useBrowser)}
                     >

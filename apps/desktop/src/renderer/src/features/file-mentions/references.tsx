@@ -82,7 +82,7 @@ export const referenceTokens = ({
     offset: item.offset,
     content: (
       <Chip
-        size="inline"
+        size="sm"
         icon={<File />}
         title={item.path}
         aria-label={`Remove reference to ${item.path}`}

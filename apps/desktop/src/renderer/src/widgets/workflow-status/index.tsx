@@ -23,9 +23,8 @@ export function WorkflowStatus({ run, open, onToggle }: Props) {
         data-workflow-status={run.status}
         data-session-card-trigger
         aria-label={`Workflow ${run.workflow.name}: ${label}`}
-        aria-pressed={open}
+        pressed={open}
         aria-controls={open ? 'session-card' : undefined}
-        selected={open}
         icon={<Workflow aria-hidden="true" />}
         onClick={event => onToggle(event.currentTarget)}
         className={cn('font-medium', toneText[runStatusTones[run.status]])}

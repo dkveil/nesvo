@@ -43,7 +43,7 @@ function FileChip({ file }: { file: FileTarget }) {
   const suffix = file.line ? ':' + file.line : '';
   return (
     <Chip
-      size="inline"
+      size="sm"
       icon={<FileTypeIcon name={name} />}
       title={file.path + suffix}
       onClick={() => scope?.openFile(file)}
@@ -124,7 +124,7 @@ function GithubLink({
   const chip = (
     <Chip
       ref={trigger}
-      size="inline"
+      size="sm"
       icon={<GithubGlyph />}
       title={internal ? undefined : title}
       aria-haspopup={internal ? 'dialog' : undefined}
@@ -230,7 +230,7 @@ export function MessageLink({
     if (scope.local)
       return (
         <Chip
-          size="inline"
+          size="sm"
           icon={<Monitor />}
           title={target.url}
           onClick={() => openExternal(target.url)}
@@ -241,7 +241,7 @@ export function MessageLink({
     return (
       <Popover>
         <PopoverTrigger asChild>
-          <Chip size="inline" icon={<Monitor />} title={target.url}>
+          <Chip size="sm" icon={<Monitor />} title={target.url}>
             <span>{label ?? 'Preview :' + target.port}</span>
           </Chip>
         </PopoverTrigger>
@@ -267,7 +267,7 @@ export function MessageLink({
     );
   return (
     <Chip
-      size="inline"
+      size="sm"
       icon={target.kind === 'session' ? <MessageSquare /> : <Inbox />}
       title={destination.label}
       onClick={destination.open}
