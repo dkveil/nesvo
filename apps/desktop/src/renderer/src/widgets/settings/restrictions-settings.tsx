@@ -9,6 +9,7 @@ import {
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import { Disclosure } from '@/shared/ui/disclosure';
 import {
   Select,
   SelectContent,
@@ -16,7 +17,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
-import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
+import {
+  SettingsRow,
+  SettingsRows,
+  SettingsSection,
+} from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
@@ -25,7 +30,36 @@ type Proposal = { id: string; revision: number; key: RestrictionKey };
 type Value = boolean | 'full' | 'generic';
 const local = 'local';
 
-export function RestrictionsSettings() {
+const valueLabel = (value: Value) =>
+  value === true
+    ? 'on'
+    : value === false
+      ? 'off'
+      : value === 'generic'
+        ? 'generic'
+        : 'full';
+
+function restrictionsSummary(status: RestrictionStatus) {
+  const current = (key: RestrictionKey): Value =>
+    status.values[key] ?? restrictionDefinitions[key].default;
+  const changed = restrictionKeys.filter(
+    key => current(key) !== restrictionDefinitions[key].default,
+  );
+  return changed.length
+    ? changed
+        .map(
+          key =>
+            `${restrictionDefinitions[key].title} ${valueLabel(current(key))}`,
+        )
+        .join(' · ')
+    : 'All at their defaults';
+}
+
+export function RestrictionsSettings({
+  onboarding = false,
+}: {
+  onboarding?: boolean;
+}) {
   const [status, setStatus] = useState<RestrictionStatus>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -120,8 +154,8 @@ export function RestrictionsSettings() {
     }
   };
 
-  return (
-    <SettingsSection title="Restrictions">
+  const rows = (
+    <>
       {restrictionKeys.map(key => {
         const { title, help } = restrictionDefinitions[key];
         const pinned = status?.pins[key] !== undefined;
@@ -187,6 +221,22 @@ export function RestrictionsSettings() {
           {error}
         </StatusMessage>
       )}
+    </>
+  );
+
+  return (
+    <>
+      {onboarding ? (
+        <Disclosure
+          title="Restrictions"
+          description={status ? restrictionsSummary(status) : undefined}
+          contentClassName="pl-0 text-ui text-foreground"
+        >
+          <SettingsRows>{rows}</SettingsRows>
+        </Disclosure>
+      ) : (
+        <SettingsSection title="Restrictions">{rows}</SettingsSection>
+      )}
       {confirmation && (
         <ConfirmDialog
           open
@@ -203,6 +253,6 @@ export function RestrictionsSettings() {
           }}
         />
       )}
-    </SettingsSection>
+    </>
   );
 }

@@ -19,6 +19,7 @@ import { PanelBody } from '@/shared/ui/panel';
 import { Progress } from '@/shared/ui/progress';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
+import { AutonomyStep } from './autonomy-step';
 import { ComputersStep } from './computers-step';
 import { FinishStep } from './finish-step';
 import { InboxStep } from './inbox-step';
@@ -59,6 +60,12 @@ const steps = [
     id: 'setup',
     title: 'Your setup',
     description: 'Review a profile and what Nesvo found on this computer.',
+  },
+  {
+    id: 'autonomy',
+    title: 'How much Nesvo decides',
+    description:
+      'You can change all of this later in Settings, the CLI or MCP.',
   },
   {
     id: 'inbox',
@@ -289,6 +296,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
                 </div>
               </SettingsDrawerHost>
             )}
+            {step.id === 'autonomy' && <AutonomyStep computer={local} />}
             {step.id === 'inbox' && <InboxStep api={api} computer={local} />}
             {step.id === 'routines' && (
               <RoutinesStep

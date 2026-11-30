@@ -42,6 +42,7 @@ type AutonomySettingsProps = {
   automations: Target[];
   onExecute: (input: ComputerAutonomyInput) => Promise<ComputerAutonomyResult>;
   onHistory: () => void;
+  onboarding?: boolean;
 };
 
 const levels = computerAutonomyLevelSchema.options;
@@ -77,6 +78,7 @@ export function AutonomySettings({
   automations,
   onExecute,
   onHistory,
+  onboarding = false,
 }: AutonomySettingsProps) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
@@ -154,32 +156,38 @@ export function AutonomySettings({
       ))}
       <SettingsSection
         title="Autonomy level"
-        description={`How much Nesvo decides for you on ${computerName}.`}
+        description={
+          onboarding
+            ? `Applies to ${computerName}.`
+            : `How much Nesvo decides for you on ${computerName}.`
+        }
         action={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label="More autonomy actions" size={24}>
-                <Ellipsis />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                disabled={locked || autonomy.level === 'ask'}
-                onSelect={() => void run({ action: 'resolve-waiting' })}
-              >
-                Resolve waiting items now
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={locked || autonomy.level === 'ask'}
-                onSelect={() => void run({ action: 'apply-to-sessions' })}
-              >
-                Apply to existing sessions
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onHistory}>
-                Open automatic history
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          !onboarding && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton label="More autonomy actions" size={24}>
+                  <Ellipsis />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={locked || autonomy.level === 'ask'}
+                  onSelect={() => void run({ action: 'resolve-waiting' })}
+                >
+                  Resolve waiting items now
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={locked || autonomy.level === 'ask'}
+                  onSelect={() => void run({ action: 'apply-to-sessions' })}
+                >
+                  Apply to existing sessions
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onHistory}>
+                  Open automatic history
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
         }
       >
         <SettingsRow
@@ -209,110 +217,122 @@ export function AutonomySettings({
           </div>
         )}
       </SettingsSection>
-      <Disclosure
-        title="Overrides"
-        meta={autonomy.overrides.length || undefined}
-        contentClassName="space-y-1"
-      >
-        {autonomy.overrides.length ? (
-          autonomy.overrides.map(item => {
-            const name = scopeName(item.scope, sessions, automations);
-            return (
+      {!onboarding && (
+        <>
+          <Disclosure
+            title="Overrides"
+            meta={autonomy.overrides.length || undefined}
+            contentClassName="space-y-1"
+          >
+            {autonomy.overrides.length ? (
+              autonomy.overrides.map(item => {
+                const name = scopeName(item.scope, sessions, automations);
+                return (
+                  <ListRow
+                    key={item.id}
+                    className="font-normal"
+                    actionsPlacement="visible"
+                    title={
+                      <Hint
+                        label={
+                          item.scope.kind === 'project' ? item.scope.root : ''
+                        }
+                      >
+                        <span>
+                          {autonomyScopeLabels[item.scope.kind]}
+                          {name ? ` · ${name}` : ''}
+                          <span className="text-muted-foreground">
+                            {' · '}
+                            {categoryLabel(item)}
+                          </span>
+                        </span>
+                      </Hint>
+                    }
+                    trailing={
+                      <Badge appearance="outline" tone={levelTone(item.level)}>
+                        {computerAutonomyLevelLabels[item.level]}
+                      </Badge>
+                    }
+                    actions={
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <IconButton
+                            label="Override actions"
+                            size={24}
+                            disabled={locked}
+                          >
+                            <Ellipsis />
+                          </IconButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onSelect={() => setDialog({ editing: item })}
+                          >
+                            Change level
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              void run({
+                                action: 'remove-override',
+                                id: item.id,
+                              })
+                            }
+                          >
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    }
+                  />
+                );
+              })
+            ) : (
+              <p className="px-2">
+                Everything follows the level of this computer.
+              </p>
+            )}
+            <div className="px-2 pt-1">
+              <Button
+                variant="secondary"
+                size="xs"
+                disabled={locked}
+                onClick={() => setDialog({ editing: null })}
+              >
+                Add override
+              </Button>
+            </div>
+          </Disclosure>
+          <Disclosure title="What each level answers">
+            {connectedCategories.map(category => (
               <ListRow
-                key={item.id}
+                key={category.id}
                 className="font-normal"
-                actionsPlacement="visible"
                 title={
-                  <Hint
-                    label={item.scope.kind === 'project' ? item.scope.root : ''}
-                  >
-                    <span>
-                      {autonomyScopeLabels[item.scope.kind]}
-                      {name ? ` · ${name}` : ''}
-                      <span className="text-muted-foreground">
-                        {' · '}
-                        {categoryLabel(item)}
-                      </span>
-                    </span>
+                  <Hint label={category.description}>
+                    <span>{category.label}</span>
                   </Hint>
                 }
                 trailing={
-                  <Badge appearance="outline" tone={levelTone(item.level)}>
-                    {computerAutonomyLevelLabels[item.level]}
-                  </Badge>
-                }
-                actions={
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <IconButton
-                        label="Override actions"
-                        size={24}
-                        disabled={locked}
-                      >
-                        <Ellipsis />
-                      </IconButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onSelect={() => setDialog({ editing: item })}
-                      >
-                        Change level
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void run({ action: 'remove-override', id: item.id })
-                        }
-                      >
-                        Remove
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  category.policy === 'hold'
+                    ? 'Holds unless overridden'
+                    : category.from === 'full'
+                      ? `${category.answer} · Full only`
+                      : category.answer
                 }
               />
-            );
-          })
-        ) : (
-          <p className="px-2">Everything follows the level of this computer.</p>
-        )}
-        <div className="px-2 pt-1">
-          <Button
-            variant="secondary"
-            size="xs"
-            disabled={locked}
-            onClick={() => setDialog({ editing: null })}
-          >
-            Add override
-          </Button>
-        </div>
-      </Disclosure>
-      <Disclosure title="What each level answers">
-        {connectedCategories.map(category => (
-          <ListRow
-            key={category.id}
-            className="font-normal"
-            title={
-              <Hint label={category.description}>
-                <span>{category.label}</span>
-              </Hint>
-            }
-            trailing={
-              category.policy === 'hold'
-                ? 'Holds unless overridden'
-                : category.from === 'full'
-                  ? `${category.answer} · Full only`
-                  : category.answer
-            }
-          />
-        ))}
-        <p className="px-2 pt-1">
-          Human workflow gates are owner decisions. Session questions and items
-          posted from outside also wait.
-        </p>
-        <p className="px-2">
-          At Auto, Claude Code decides risky calls in its own Auto mode. Nesvo
-          holds a destructive call only when the provider asks about it.
-        </p>
-      </Disclosure>
+            ))}
+            <p className="px-2 pt-1">
+              Human workflow gates are owner decisions. Session questions and
+              items posted from outside also wait.
+            </p>
+            <p className="px-2">
+              At Auto, Claude Code decides risky calls in its own Auto mode.
+              Nesvo holds a destructive call only when the provider asks about
+              it.
+            </p>
+          </Disclosure>
+        </>
+      )}
       <AutonomyOverrideDialog
         open={!!dialog}
         editing={dialog?.editing ?? null}
