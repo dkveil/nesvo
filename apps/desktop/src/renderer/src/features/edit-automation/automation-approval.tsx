@@ -29,9 +29,7 @@ export function AutomationApproval({
 }: AutomationApprovalProps) {
   if (mode === 'read-only' && approval?.state !== 'withheld')
     return editing ? null : (
-      <p className="text-xs text-muted-foreground">
-        Read-only automations need no approval.
-      </p>
+      <p className="helper-text">Read-only automations need no approval.</p>
     );
   if (approval?.state === 'withheld')
     return (
@@ -61,19 +59,13 @@ export function AutomationApproval({
     );
   if (editing)
     return (
-      <p
-        className="text-xs text-muted-foreground"
-        data-automation-approval="on-save"
-      >
+      <p className="helper-text" data-automation-approval="on-save">
         Saving approves this exact definition.
       </p>
     );
   if (approval?.state !== 'approved' || !approval.approvedAt) return null;
   return (
-    <p
-      className="text-xs text-muted-foreground"
-      data-automation-approval="approved"
-    >
+    <p className="helper-text" data-automation-approval="approved">
       Approved by {approvers[approval.approvedBy ?? 'owner']} on{' '}
       {formatDateTime(approval.approvedAt)}
     </p>

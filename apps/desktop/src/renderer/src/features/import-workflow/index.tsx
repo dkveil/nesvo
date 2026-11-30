@@ -383,9 +383,7 @@ function ImportReview({
         </Field>
       </div>
       {result && (
-        <p className="font-mono text-2xs break-all text-muted-foreground">
-          {result.root}
-        </p>
+        <p className="helper-text font-mono break-all">{result.root}</p>
       )}
       {plan?.status === 'checking' && (
         <StatusMessage tone="loading">Checking the location…</StatusMessage>

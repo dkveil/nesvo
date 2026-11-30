@@ -120,7 +120,7 @@ export function McpChip({
         className="flex flex-col gap-2 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs text-muted-foreground">
+          <p className="helper-text">
             Settings come from {provider} on this computer.
           </p>
           <IconButton

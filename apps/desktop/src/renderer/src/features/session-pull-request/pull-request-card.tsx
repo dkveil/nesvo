@@ -74,7 +74,7 @@ export function PullRequestCard({
   if (!data)
     return (
       <p
-        className="text-2xs text-muted-foreground [overflow-wrap:anywhere]"
+        className="helper-text [overflow-wrap:anywhere]"
         data-pull-request-card-fallback={`${reference.repository}#${reference.number}`}
       >
         Pull request {label}
@@ -101,7 +101,7 @@ export function PullRequestCard({
             {data.title}
           </span>
         </p>
-        <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground">
+        <p className="helper-text flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span>{visualStateLabels[state]}</span>
           <MetaDivider />
           <span className="flex items-center gap-1.5 tabular-nums">

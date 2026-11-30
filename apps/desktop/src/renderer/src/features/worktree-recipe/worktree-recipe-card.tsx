@@ -37,11 +37,11 @@ function ApprovalCard({
       aria-label="Worktree recipe approval"
       className="space-y-3 rounded-surface border bg-card p-4"
     >
-      <p className="text-2xs text-muted-foreground">Worktree recipe</p>
+      <p className="helper-text">Worktree recipe</p>
       <SectionLabel as="h2" emphasis>
         Prepare this worktree with {run.recipe.name}?
       </SectionLabel>
-      <p className="text-xs leading-5 text-muted-foreground">
+      <p className="helper-text">
         Commands run on this computer with the host account’s permissions.
         Approval covers this exact version for this repository checkout; any
         change asks again. Queued messages wait until the recipe finishes or you

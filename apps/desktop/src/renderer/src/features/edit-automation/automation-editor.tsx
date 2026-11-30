@@ -76,10 +76,7 @@ export function AutomationEditor(props: AutomationEditorProps) {
     >
       <PanelBody className="@container overscroll-contain">
         {editor.editing && (
-          <p
-            id={descriptionId}
-            className="px-3 pt-3 text-xs text-muted-foreground"
-          >
+          <p id={descriptionId} className="helper-text px-3 pt-3">
             {automationEditorDescription(editor.values)}
           </p>
         )}

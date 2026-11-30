@@ -94,7 +94,7 @@ export function RecipeContents({
           maxHeightClassName="max-h-40"
         />
       )}
-      <p className="font-mono text-2xs break-all text-muted-foreground">
+      <p className="helper-text font-mono break-all">
         Recipe SHA-256 {recipe.sha256}
         {repositoryScript && (
           <>

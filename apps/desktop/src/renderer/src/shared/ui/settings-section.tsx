@@ -35,9 +35,7 @@ export function SettingsSection({
       >
         {title}
       </SectionLabel>
-      {description && (
-        <p className="px-3 text-xs text-muted-foreground">{description}</p>
-      )}
+      {description && <p className="helper-text px-3">{description}</p>}
       <SettingsRows className={className}>{children}</SettingsRows>
     </section>
   );

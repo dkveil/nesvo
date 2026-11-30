@@ -408,7 +408,7 @@ function ConversationPicker({
             className="h-20 shrink-0 space-y-1 overflow-auto border-t pt-2"
           >
             <p className="text-xs font-medium">Preview</p>
-            <p className="text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-muted-foreground">
+            <p className="helper-text whitespace-pre-wrap [overflow-wrap:anywhere]">
               {selected?.preview || 'Select a conversation to preview it.'}
             </p>
           </section>

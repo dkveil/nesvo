@@ -686,10 +686,7 @@ export function NewThread({
             <h2 className="text-title font-semibold">What should we build?</h2>
             {project && (
               <Hint label={setup.directory.trim()}>
-                <p
-                  data-thread-project
-                  className="truncate text-xs text-muted-foreground"
-                >
+                <p data-thread-project className="helper-text truncate">
                   {project}
                 </p>
               </Hint>
@@ -1124,7 +1121,7 @@ export function NewThread({
                       {worktreePreview.reason}
                     </StatusMessage>
                   ) : (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="helper-text">
                       {worktreePreview?.provider?.name ?? 'Built-in Git'}
                       {worktreePreview?.branch
                         ? ` · ${worktreePreview.branch.replace(/00000000$/, '…')}`

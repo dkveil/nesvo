@@ -242,7 +242,7 @@ export function Listbox<T extends string>({
           </div>
         ))}
         {visible.length === 0 && (
-          <p role="status" className="px-2 py-3 text-xs text-muted-foreground">
+          <p role="status" className="helper-text px-2 py-3">
             {emptyText}
           </p>
         )}

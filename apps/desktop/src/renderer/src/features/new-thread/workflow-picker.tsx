@@ -178,7 +178,7 @@ export function WorkflowPicker({
         className="flex flex-col gap-3 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs font-medium text-muted-foreground">Workflow</p>
+          <p className="helper-text font-medium">Workflow</p>
           <IconButton
             label="Refresh workflows"
             size={24}
@@ -279,9 +279,7 @@ export function WorkflowPicker({
         {value?.workflowName && (
           <>
             <div className="space-y-1 border-t pt-2.5">
-              <p className="px-1 text-xs font-medium text-muted-foreground">
-                Task spec
-              </p>
+              <p className="helper-text px-1 font-medium">Task spec</p>
               {catalog && catalog.specs.length > 0 && (
                 <Listbox
                   label="Task specs"
@@ -329,7 +327,7 @@ export function WorkflowPicker({
               />
             </Field>
             <div className="space-y-1.5 border-t px-1 pt-2.5">
-              <p className="text-xs font-medium text-muted-foreground">Gates</p>
+              <p className="helper-text font-medium">Gates</p>
               <div className="flex items-center gap-2">
                 <SegmentedControl
                   label="Gate provider"
@@ -376,7 +374,7 @@ export function WorkflowPicker({
                   }))}
                 />
               </div>
-              <p className="text-2xs text-muted-foreground">
+              <p className="helper-text">
                 Agent gates run read-only in a fresh session
                 {gateProvider !== authorProvider
                   ? ', on a different provider than the author.'
@@ -384,7 +382,7 @@ export function WorkflowPicker({
               </p>
             </div>
             {selectedWorkflow && (
-              <p className="border-t px-1 pt-2.5 text-2xs text-muted-foreground">
+              <p className="helper-text border-t px-1 pt-2.5">
                 {selectedWorkflow.steps.map(step => step.name).join(' → ')}
               </p>
             )}

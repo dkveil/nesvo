@@ -107,13 +107,11 @@ export function LessonRow({
   const details = (
     <>
       {inboxContext !== undefined && (
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           {due ? 'Lesson due for review' : 'Proposes a lesson to keep'}
         </p>
       )}
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        {lesson.body.rule}
-      </p>
+      <p className="helper-text [overflow-wrap:anywhere]">{lesson.body.rule}</p>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
         {inboxContext !== undefined && checkBadge}
         <span title={lesson.project ?? undefined}>

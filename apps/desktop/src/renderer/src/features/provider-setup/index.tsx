@@ -70,13 +70,11 @@ export function ProviderSetup({
                 </p>
               </div>
               <StatusMessage tone={summary.tone}>{summary.label}</StatusMessage>
-              {state.error && (
-                <p className="text-xs text-muted-foreground">{state.error}</p>
-              )}
+              {state.error && <p className="helper-text">{state.error}</p>}
               {!state.error &&
                 state.status?.detail &&
                 state.status.status !== 'missing' && (
-                  <p className="line-clamp-3 text-xs whitespace-pre-wrap text-muted-foreground">
+                  <p className="helper-text line-clamp-3 whitespace-pre-wrap">
                     {state.status.detail}
                   </p>
                 )}

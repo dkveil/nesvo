@@ -374,7 +374,7 @@ export function ManageComputers({
                   {computer.kind === 'local' ? ' · This computer' : ''}
                 </StatusMessage>
                 {computer.ssh && (
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="helper-text truncate">
                     {computer.ssh.username ? `${computer.ssh.username}@` : ''}
                     {computer.ssh.hostname}:{computer.ssh.port}
                   </p>
@@ -453,7 +453,7 @@ export function ManageComputers({
           ))}
         </SettingsSection>
         {!adding && (
-          <p className="px-3 text-xs leading-5 text-muted-foreground">
+          <p className="helper-text px-3">
             Sessions, files and provider accounts stay on their computer.
           </p>
         )}
@@ -537,7 +537,7 @@ export function ManageComputers({
                   'Use SSH configuration',
                 )}
               </Disclosure>
-              <p className="text-xs leading-5 text-muted-foreground">
+              <p className="helper-text">
                 {pending
                   ? 'Wait for the connection attempt to finish to edit this form.'
                   : 'Enter the host entry and runtime paths on a Linux server with Node installed.'}

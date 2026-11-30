@@ -63,7 +63,7 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
     <div className="space-y-2 border-t pt-3">
       {setup?.script && (
         <>
-          <p className="break-all font-mono text-2xs text-muted-foreground">
+          <p className="helper-text break-all font-mono">
             SHA-256 {setup.script.sha256}
           </p>
           <Button
@@ -90,7 +90,7 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
                 : `Setup failed${result.exitCode === null ? '' : ` with exit code ${result.exitCode}`}.`}
           </StatusMessage>
           {result.sha256 !== setup?.script?.sha256 && (
-            <p className="break-all font-mono text-2xs text-muted-foreground">
+            <p className="helper-text break-all font-mono">
               Last run SHA-256 {result.sha256}
             </p>
           )}
@@ -124,7 +124,7 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
         tone="default"
         onConfirm={() => void run(true)}
       >
-        <p className="break-all font-mono text-2xs text-muted-foreground">
+        <p className="helper-text break-all font-mono">
           {setup?.script?.sha256}
         </p>
       </ConfirmDialog>

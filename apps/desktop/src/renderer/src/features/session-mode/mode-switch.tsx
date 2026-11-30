@@ -99,9 +99,7 @@ export function ModeSwitch({
           setOpen(false);
         }}
       >
-        <p className="text-xs font-medium text-muted-foreground">
-          Permission mode
-        </p>
+        <p className="helper-text font-medium">Permission mode</p>
         <div
           onKeyDownCapture={event => {
             browsing.current = event.key.startsWith('Arrow');

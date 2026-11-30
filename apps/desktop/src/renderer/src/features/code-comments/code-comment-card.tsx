@@ -12,7 +12,7 @@ function CodeCommentCard({ comment }: { comment: CodeComment }) {
       className="min-w-0 rounded-surface border bg-card px-2.5 py-2"
     >
       <Hint label={commentFullLocation(comment)}>
-        <p className="flex min-w-0 items-center gap-1.5 font-mono text-2xs text-muted-foreground">
+        <p className="helper-text flex min-w-0 items-center gap-1.5 font-mono">
           <FileCode2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="truncate">{commentLocation(comment)}</span>
         </p>

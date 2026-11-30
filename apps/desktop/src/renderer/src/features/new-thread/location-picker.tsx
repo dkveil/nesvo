@@ -60,14 +60,14 @@ function LocationForm({
             }
           }}
         />
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           Any folder on {computerName}. A Git repository is not required. Leave
           it blank to start in an isolated folder.
         </p>
         {defaultDirectory && (
           <p
             data-default-folder
-            className="text-2xs [overflow-wrap:anywhere] text-muted-foreground"
+            className="helper-text [overflow-wrap:anywhere]"
           >
             Default folder:{' '}
             <span className="font-mono text-foreground">

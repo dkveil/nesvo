@@ -367,6 +367,10 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 
+@utility helper-text {
+  @apply text-xs text-muted-foreground;
+}
+
 @utility focus-ring {
   outline: none;
   &:focus-visible,

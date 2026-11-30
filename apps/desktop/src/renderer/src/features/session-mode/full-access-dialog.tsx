@@ -66,7 +66,7 @@ export function FullAccessDialog({
             network and access sensitive data available to your account.
           </DialogDescription>
         </DialogHeader>
-        <p className="flex min-w-0 items-center gap-1.5 rounded-control bg-code-background px-3 py-2 text-xs text-muted-foreground">
+        <p className="helper-text flex min-w-0 items-center gap-1.5 rounded-control bg-code-background px-3 py-2">
           <span className="shrink-0">Session folder ·</span>
           <MiddleTruncatedText path value={directory} className="font-mono" />
         </p>

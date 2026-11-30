@@ -220,16 +220,13 @@ export function ApprovalActions({
       )}
       {automation
         ? !compact && (
-            <p
-              data-automation-refusal=""
-              className="text-2xs text-muted-foreground"
-            >
+            <p data-automation-refusal="" className="helper-text">
               {automationRefusal(automation)}
             </p>
           )
         : !compact &&
           approval.allowRuleReason && (
-            <p className="text-2xs text-muted-foreground">
+            <p className="helper-text">
               Always allow unavailable. {approval.allowRuleReason}
             </p>
           )}

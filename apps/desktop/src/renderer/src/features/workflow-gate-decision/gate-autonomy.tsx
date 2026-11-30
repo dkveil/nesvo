@@ -111,7 +111,7 @@ export function GateAutonomy({
       <p className="text-ui font-medium">
         {gate} · Level {settings.level} · {levels[settings.level]}
       </p>
-      <p className="text-xs text-muted-foreground">
+      <p className="helper-text">
         {observations
           ? `${Math.round((100 * agreements) / observations)}% agreement (${agreements} of ${observations})`
           : 'No compared decisions yet'}
@@ -124,13 +124,13 @@ export function GateAutonomy({
         </p>
       )}
       {requested && view.considerNarrowing && (
-        <p className="text-xs text-muted-foreground">
+        <p className="helper-text">
           This gate reviews many files. Consider focusing on the paths the
           recommendation is uncertain about.
         </p>
       )}
       {settings.override && (
-        <p className="text-xs text-muted-foreground">
+        <p className="helper-text">
           Last override · {settings.override.reason}
         </p>
       )}

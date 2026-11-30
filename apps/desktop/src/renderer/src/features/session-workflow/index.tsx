@@ -142,9 +142,7 @@ export function SessionWorkflowChip({
         className="flex flex-col gap-2 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            Workflow for the next run
-          </p>
+          <p className="helper-text font-medium">Workflow for the next run</p>
           <IconButton
             label="Refresh"
             size={24}

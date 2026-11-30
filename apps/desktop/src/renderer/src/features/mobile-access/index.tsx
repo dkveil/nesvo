@@ -226,7 +226,7 @@ export function MobileAccess({ api, review }: Props) {
                 </div>
                 {validPairing ? (
                   <>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="helper-text">
                       Paste this single-use link into Nesvo on your phone. It
                       expires in two minutes.
                     </p>
@@ -254,14 +254,14 @@ export function MobileAccess({ api, review }: Props) {
                     </Button>
                   </>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="helper-text">
                     {pairing
                       ? 'This pairing link expired. Create a new one.'
                       : 'Only pair devices you want to use for your sessions.'}
                   </p>
                 )}
                 {status.url?.startsWith('http:') && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="helper-text">
                     This connection is available locally. Remote phones need a
                     configured HTTPS address.
                   </p>

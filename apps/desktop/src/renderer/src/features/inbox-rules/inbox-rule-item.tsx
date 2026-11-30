@@ -66,9 +66,7 @@ export function InboxRuleSummary({
             {presentation.text}
           </ReactMarkdown>
         </div>
-        {item.note && (
-          <p className="text-2xs text-muted-foreground">{item.note}</p>
-        )}
+        {item.note && <p className="helper-text">{item.note}</p>}
       </div>
     );
   return (
@@ -150,14 +148,12 @@ export function InboxRuleSummary({
         </Disclosure>
       )}
       {presentation.report && (
-        <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="helper-text [overflow-wrap:anywhere]">
           Report {presentation.report.status} · {presentation.report.summary}
         </p>
       )}
       {item.outcome && (
-        <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
-          {item.outcome}
-        </p>
+        <p className="helper-text [overflow-wrap:anywhere]">{item.outcome}</p>
       )}
     </div>
   );

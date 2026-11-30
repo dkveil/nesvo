@@ -267,7 +267,7 @@ export function RepositoryDecision({
                   {raw.files.map(file => (
                     <div key={file.path} className="space-y-1">
                       <p
-                        className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                        className="helper-text font-mono [overflow-wrap:anywhere]"
                         dir="ltr"
                       >
                         {file.path}

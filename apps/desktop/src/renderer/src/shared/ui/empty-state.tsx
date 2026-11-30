@@ -52,11 +52,7 @@ export function EmptyState({
       >
         {title}
       </h2>
-      {description && (
-        <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-          {description}
-        </p>
-      )}
+      {description && <p className="helper-text max-w-sm">{description}</p>}
       {action && <div className="mt-2 flex items-center gap-2">{action}</div>}
     </div>
   );

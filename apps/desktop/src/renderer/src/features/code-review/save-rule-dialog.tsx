@@ -132,7 +132,7 @@ export function SaveRuleDialog({
             </Field>
           )}
           {layer === 'project' && (
-            <p className="text-xs text-muted-foreground">
+            <p className="helper-text">
               Applies to reviews of{' '}
               <span className="font-mono text-foreground">{repository}</span>.
             </p>

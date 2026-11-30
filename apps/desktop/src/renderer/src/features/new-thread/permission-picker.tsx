@@ -58,7 +58,7 @@ export function PermissionPicker({
         padding="sm"
         className="space-y-2 p-2.5"
       >
-        <p className="text-xs font-medium text-muted-foreground">Permissions</p>
+        <p className="helper-text font-medium">Permissions</p>
         <SegmentedControl
           label="Permission mode"
           size="md"

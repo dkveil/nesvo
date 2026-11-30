@@ -82,14 +82,12 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
                 {finding.fileName}:{finding.line}
               </span>
             </p>
-            <p className="font-mono text-2xs break-all text-muted-foreground">
-              {finding.excerpt}
-            </p>
+            <p className="helper-text font-mono break-all">{finding.excerpt}</p>
           </li>
         ))}
       </ListGroup>
       {findingCount > findings.length && (
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           {findingCount - findings.length} more not shown.
         </p>
       )}

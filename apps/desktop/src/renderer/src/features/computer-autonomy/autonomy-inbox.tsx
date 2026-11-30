@@ -174,12 +174,12 @@ export function AutonomyInbox({
                     }
                   />
                   {failed && row.detail && (
-                    <p className="px-2 pb-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="helper-text px-2 pb-1 [overflow-wrap:anywhere]">
                       {row.detail}
                     </p>
                   )}
                   {open && (
-                    <p className="px-2 pb-1 text-xs whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="helper-text px-2 pb-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
                       {more}
                     </p>
                   )}

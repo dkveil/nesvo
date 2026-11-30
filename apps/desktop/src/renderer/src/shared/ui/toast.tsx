@@ -91,11 +91,7 @@ export function Toast({
       )}
       <div className="min-w-0 flex-1 py-0.5">
         <p className="truncate text-foreground">{title}</p>
-        {description && (
-          <p className="truncate text-2xs text-muted-foreground">
-            {description}
-          </p>
-        )}
+        {description && <p className="helper-text truncate">{description}</p>}
       </div>
       {action && (
         <Button

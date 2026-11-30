@@ -80,9 +80,7 @@ function ReadyUpdate({
           <h2 id={titleId} className="text-title font-medium">
             Nesvo {version} is ready
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Local sessions stop before restart.
-          </p>
+          <p className="helper-text">Local sessions stop before restart.</p>
         </div>
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
         <div className="flex items-center justify-between gap-2">

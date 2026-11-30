@@ -183,7 +183,7 @@ export function GateTrust({
         )}
       </div>
       {!view.memoryEnabled && (
-        <p className="text-xs text-muted-foreground">
+        <p className="helper-text">
           Enable decision memory to collect cases for this gate.
         </p>
       )}
@@ -251,7 +251,7 @@ export function GateTrust({
               ? 'Accepted split'
               : 'Split needs review after a definition change'}
           </p>
-          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="helper-text [overflow-wrap:anywhere]">
             Trusted branch {conditionText(record.split.condition)} Other cases
             ask a person.
           </p>
@@ -277,7 +277,7 @@ export function GateTrust({
         </Button>
       )}
       {asked && !proposal && record.dismissed && (
-        <p className="text-xs text-muted-foreground">
+        <p className="helper-text">
           The dismissed suggestion will stay hidden until new decisions are
           recorded.
         </p>
@@ -295,7 +295,7 @@ export function GateTrust({
               Trusted branch {conditionText(proposal.candidate)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground" aria-live="polite">
+          <p className="helper-text" aria-live="polite">
             {proposal.trusted} past cases in the trusted branch,{' '}
             {proposal.human} in the human branch.
           </p>
