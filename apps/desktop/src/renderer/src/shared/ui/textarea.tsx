@@ -2,9 +2,9 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 type TextareaProps = ComponentProps<'textarea'> & {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md';
   variant?: 'default' | 'ghost';
-  resize?: 'none' | 'vertical' | 'both';
+  resize?: 'none';
 };
 
 function Textarea({
@@ -25,15 +25,10 @@ function Textarea({
           'aria-invalid:border-error-foreground',
           size === 'sm' && 'px-2 py-1.5 text-ui',
           size === 'md' && 'px-2.5 py-1.5 text-ui',
-          size === 'lg' && 'px-3 py-2 text-sm',
         ],
-        variant === 'ghost' && [
-          'rounded-none border-0 bg-transparent p-0 shadow-none',
-          size === 'lg' ? 'text-sm' : 'text-ui',
-        ],
+        variant === 'ghost' &&
+          'rounded-none border-0 bg-transparent p-0 text-ui shadow-none',
         resize === 'none' && 'resize-none',
-        resize === 'vertical' && 'resize-y',
-        resize === 'both' && 'resize',
         className,
       )}
       {...props}

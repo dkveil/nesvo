@@ -8,7 +8,6 @@ type DisclosureTone = 'default' | 'muted';
 type DisclosureRowProps = {
   title: ReactNode;
   meta?: ReactNode;
-  icon?: ReactNode;
   description?: ReactNode;
 };
 
@@ -24,6 +23,7 @@ type NativeDisclosureProps = Omit<
   'title' | 'open' | 'onToggle'
 > &
   DisclosureRowProps & {
+    icon?: ReactNode;
     open?: boolean;
     defaultOpen?: boolean;
     lazyContent?: boolean;
@@ -44,7 +44,12 @@ const mutedTriggerClass = 'text-xs leading-5 font-normal text-muted-foreground';
 const contentClass =
   'overflow-hidden pt-1 pb-1 pl-7 text-xs text-muted-foreground';
 
-function DisclosureRow({ title, meta, icon, description }: DisclosureRowProps) {
+function DisclosureRow({
+  title,
+  meta,
+  icon,
+  description,
+}: DisclosureRowProps & { icon?: ReactNode }) {
   return (
     <>
       <ChevronRight
@@ -95,7 +100,6 @@ function DisclosureRow({ title, meta, icon, description }: DisclosureRowProps) {
 export function Disclosure({
   title,
   meta,
-  icon,
   description,
   triggerLabel,
   triggerTone = 'default',
@@ -118,12 +122,7 @@ export function Disclosure({
           triggerTone === 'muted' && mutedTriggerClass,
         )}
       >
-        <DisclosureRow
-          title={title}
-          meta={meta}
-          icon={icon}
-          description={description}
-        />
+        <DisclosureRow title={title} meta={meta} description={description} />
       </Collapsible.Trigger>
       <Collapsible.Content className={cn(contentClass, contentClassName)}>
         {children}

@@ -5,7 +5,7 @@ type DataAttributes = {
   [key: `data-${string}`]: string | number | boolean | undefined;
 };
 
-type ListRowDensity = 'tree' | 'compact' | 'two-line' | 'grid' | 'block';
+type ListRowDensity = 'tree' | 'compact' | 'two-line' | 'block';
 type ListRowSize = 'md' | 'sm';
 
 type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
@@ -38,14 +38,12 @@ const densityClasses: Record<ListRowSize, Record<ListRowDensity, string>> = {
     tree: 'h-5.5 gap-1.5 text-ui',
     compact: 'h-7 gap-2 text-ui',
     'two-line': 'min-h-11 gap-2.5 py-1 text-ui',
-    grid: 'grid h-8 items-center gap-3 text-ui',
     block: 'grid items-start gap-x-5 gap-y-1 py-2.5 text-ui',
   },
   sm: {
     tree: 'h-5.5 gap-1.5 text-xs',
     compact: 'h-7 gap-1.5 text-xs',
     'two-line': 'min-h-10 items-start gap-1.5 py-1 text-ui',
-    grid: 'grid h-7 items-center gap-3 text-xs',
     block: 'grid items-start gap-x-5 gap-y-1 py-2.5 text-xs',
   },
 };
@@ -93,7 +91,7 @@ export function ListRow({
     'aria-controls': ariaControls,
   };
   const inset = BASE_INSET_PX + level * TREE_INDENT_PX;
-  const laidOut = density === 'grid' || density === 'block';
+  const laidOut = density === 'block';
   const content = laidOut ? (
     children
   ) : (

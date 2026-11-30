@@ -23,7 +23,6 @@ const BADGE_TONES: BadgeTone[] = [
   'success',
   'warning',
   'error',
-  'accent',
 ];
 
 const DOT_TONES: StatusDotTone[] = [
@@ -129,11 +128,10 @@ export function FeedbackSection() {
       </div>
       <Specimen title="Skeleton" source="shared/ui/skeleton.tsx">
         <div className="grid gap-x-8 gap-y-3 md:grid-cols-3">
-          <StateCaption label="shapes · line, block, circle">
+          <StateCaption label="shapes · line, block">
             <div className="flex items-center gap-3">
               <Skeleton className="w-24" />
               <Skeleton shape="block" className="h-7 w-16" />
-              <Skeleton shape="circle" className="size-6" />
             </div>
           </StateCaption>
           <StateCaption label="SkeletonList · compact">
@@ -237,16 +235,14 @@ export function FeedbackSection() {
       <Specimen title="Toast" source="shared/ui/toast.tsx · ToastRegion">
         <div className="flex flex-col items-start gap-2">
           <Toast
-            preview
             title="Deleted “Sample session”"
             description="Undo within 30 seconds"
             action={{ label: 'Undo', onClick: () => {} }}
             onDismiss={() => {}}
           />
-          <Toast preview tone="success" title="Restored “Sample session”" />
-          <Toast preview tone="loading" title="Restoring the session…" />
+          <Toast tone="success" title="Restored “Sample session”" />
+          <Toast tone="loading" title="Restoring the session…" />
           <Toast
-            preview
             tone="error"
             title="Sample error: the session could not be restored."
             onDismiss={() => {}}

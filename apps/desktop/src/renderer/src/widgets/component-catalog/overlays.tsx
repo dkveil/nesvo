@@ -331,9 +331,9 @@ export function OverlaysSection() {
           </DisabledHint>
         </div>
       </Specimen>
-      <Specimen title="Popover" source="surface glass · solid · card · panel">
+      <Specimen title="Popover" source="surface glass · solid">
         <div className="flex flex-wrap items-center gap-2">
-          {(['glass', 'solid', 'card', 'panel'] as const).map(surface => (
+          {(['glass', 'solid'] as const).map(surface => (
             <Popover key={surface}>
               <PopoverTrigger asChild>
                 <Button variant="outline">{surface}</Button>

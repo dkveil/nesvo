@@ -24,7 +24,6 @@ type ToastProps = Omit<ComponentProps<'div'>, 'title'> & {
   action?: ToastAction;
   onDismiss?: () => void;
   dismissLabel?: string;
-  preview?: boolean;
 };
 
 const icons = {
@@ -65,7 +64,6 @@ export function Toast({
   action,
   onDismiss,
   dismissLabel = 'Dismiss',
-  preview = false,
   className,
   ...props
 }: ToastProps) {
@@ -79,8 +77,7 @@ export function Toast({
       aria-atomic="true"
       className={cn(
         'pointer-events-auto flex w-full max-w-sm min-w-0 items-center gap-2 rounded-surface border py-1.5 pr-1.5 pl-3 text-ui glass-popover',
-        !preview &&
-          'duration-base ease-out animate-in fade-in-0 slide-in-from-bottom-2',
+        'duration-base ease-out animate-in fade-in-0 slide-in-from-bottom-2',
         className,
       )}
       {...props}

@@ -14,8 +14,8 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-type PopoverSurface = 'glass' | 'solid' | 'card' | 'panel';
-type PopoverSize = 'default' | 'auto' | 'sm' | 'md' | 'lg' | 'trigger';
+type PopoverSurface = 'glass' | 'solid';
+type PopoverSize = 'auto' | 'sm' | 'md' | 'lg' | 'trigger';
 
 type PopoverContentProps = React.ComponentProps<
   typeof PopoverPrimitive.Content
@@ -32,7 +32,7 @@ function PopoverContent({
   sideOffset = 4,
   collisionPadding = 8,
   surface = 'glass',
-  size = 'default',
+  size,
   padding = 'md',
   scroll = false,
   ...props
@@ -50,11 +50,7 @@ function PopoverContent({
           surface === 'glass' && 'glass-popover',
           surface === 'solid' &&
             'border-(--popover-border) bg-popover shadow-(--popover-shadow)',
-          surface === 'card' &&
-            'border-(--popover-border) bg-card text-card-foreground shadow-(--popover-shadow)',
-          surface === 'panel' &&
-            'border-info-panel-border bg-info-panel text-card-foreground shadow-(--popover-shadow)',
-          size === 'default' && 'w-72',
+          size === undefined && 'w-72',
           size === 'sm' && 'w-[min(15rem,calc(100vw-1rem))]',
           size === 'md' && 'w-[min(20rem,calc(100vw-1rem))]',
           size === 'lg' && 'w-[min(26rem,calc(100vw-1rem))]',

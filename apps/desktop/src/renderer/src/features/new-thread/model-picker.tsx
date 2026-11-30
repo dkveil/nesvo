@@ -32,7 +32,6 @@ type Props = {
   lockedProvider?: boolean;
   claudeEffort?: boolean;
   showEffort?: boolean;
-  surface?: 'solid' | 'panel';
   triggerLabel?: string;
   pending?: boolean;
   compact?: boolean;
@@ -52,7 +51,6 @@ export function ModelPicker({
   lockedProvider = false,
   claudeEffort = false,
   showEffort = true,
-  surface = 'solid',
   triggerLabel = 'Choose model',
   pending = false,
   compact = false,
@@ -133,7 +131,7 @@ export function ModelPicker({
         align="end"
         collisionPadding={12}
         aria-label="Model"
-        surface={surface}
+        surface="solid"
         size="lg"
         padding="none"
         className="flex max-h-[min(22rem,var(--radix-popover-content-available-height))] overflow-hidden"

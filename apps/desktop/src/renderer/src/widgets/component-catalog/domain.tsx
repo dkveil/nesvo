@@ -64,7 +64,6 @@ export function DomainSection() {
       >
         <SpecimenRow label="diff stat">
           <DiffStat additions={128} deletions={14} />
-          <DiffStat additions={3} deletions={0} size="sm" />
         </SpecimenRow>
         <SpecimenRow label="status letter" className="gap-3">
           {FILE_STATUSES.map(status => (

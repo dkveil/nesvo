@@ -1,15 +1,12 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
-import { Slot } from 'radix-ui';
 
-type BadgeTone =
-  'neutral' | 'info' | 'success' | 'warning' | 'error' | 'accent';
+type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
 type BadgeProps = ComponentProps<'span'> & {
   tone?: BadgeTone;
   appearance?: 'soft' | 'outline';
   size?: 'xs' | 'sm';
-  asChild?: boolean;
 };
 
 const softTones: Record<BadgeTone, string> = {
@@ -18,7 +15,6 @@ const softTones: Record<BadgeTone, string> = {
   success: 'bg-success-foreground/12 text-success-foreground',
   warning: 'bg-warning-foreground/14 text-warning-foreground',
   error: 'bg-error-foreground/12 text-error-foreground',
-  accent: 'bg-foreground text-background',
 };
 
 const outlineTones: Record<BadgeTone, string> = {
@@ -27,20 +23,17 @@ const outlineTones: Record<BadgeTone, string> = {
   success: 'border-success-foreground/40 text-success-foreground',
   warning: 'border-warning-foreground/40 text-warning-foreground',
   error: 'border-error-foreground/40 text-error-foreground',
-  accent: 'border-foreground/50 text-foreground',
 };
 
 function Badge({
   tone = 'neutral',
   appearance = 'soft',
   size = 'sm',
-  asChild = false,
   className,
   ...props
 }: BadgeProps) {
-  const Comp = asChild ? Slot.Root : 'span';
   return (
-    <Comp
+    <span
       data-slot="badge"
       data-tone={tone}
       className={cn(
@@ -57,13 +50,11 @@ function Badge({
 
 type CountBadgeProps = Omit<ComponentProps<'span'>, 'children'> & {
   count: number;
-  max?: number;
   tone?: 'strong' | 'muted';
 };
 
 function CountBadge({
   count,
-  max = 99,
   tone = 'strong',
   className,
   ...props
@@ -79,7 +70,7 @@ function CountBadge({
       )}
       {...props}
     >
-      {count > max ? `${max}+` : count}
+      {count > 99 ? '99+' : count}
     </span>
   );
 }

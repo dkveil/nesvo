@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 type SkeletonProps = ComponentProps<'div'> & {
-  shape?: 'line' | 'block' | 'circle';
+  shape?: 'line' | 'block';
 };
 
 export function Skeleton({
@@ -18,7 +18,6 @@ export function Skeleton({
         'shrink-0 animate-pulse bg-skeleton',
         shape === 'line' && 'h-2.5 rounded-sm',
         shape === 'block' && 'rounded-control',
-        shape === 'circle' && 'rounded-full',
         className,
       )}
       {...props}
@@ -63,8 +62,10 @@ export function SkeletonList({
         >
           {leading && (
             <Skeleton
-              shape={density === 'compact' ? 'circle' : 'block'}
-              className={density === 'compact' ? 'size-3.5' : 'size-6'}
+              shape="block"
+              className={
+                density === 'compact' ? 'size-3.5 rounded-full' : 'size-6'
+              }
             />
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -375,30 +375,6 @@ function RowSpecimens() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="grid (static)">
-        <div className="w-full rounded-control border bg-card p-1">
-          {(
-            [
-              ['Today', '4', '0:12'],
-              ['This week', '19', '1:47'],
-            ] as const
-          ).map(([period, runs, time]) => (
-            <ListRow
-              key={period}
-              density="grid"
-              columns="minmax(0,1fr) 4rem 4rem"
-            >
-              <span className="truncate">{period}</span>
-              <span className="text-right text-muted-foreground tabular-nums">
-                {runs}
-              </span>
-              <span className="text-right text-muted-foreground tabular-nums">
-                {time}
-              </span>
-            </ListRow>
-          ))}
-        </div>
-      </StateCaption>
       <StateCaption label="block · multi-line with decisions">
         <div className="w-full rounded-control border bg-card p-1">
           <ListRow density="block" columns="minmax(0,1fr) auto">

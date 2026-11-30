@@ -13,8 +13,6 @@ type ResizeOffset = { x: number; y: number };
 
 type ResizeEdge = 'left' | 'right';
 
-type ResizeCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-
 type ResizeHandleProps = Omit<
   ComponentProps<'div'>,
   'role' | 'aria-label' | 'onResize'
@@ -25,16 +23,12 @@ type ResizeHandleProps = Omit<
   onResize: (offset: ResizeOffset) => void;
   onResizeEnd?: () => void;
   onStep?: (direction: ResizeOffset) => void;
-} & (
-    | { variant?: 'edge'; edge?: ResizeEdge; corner?: never }
-    | { variant: 'corner'; corner?: ResizeCorner; edge?: never }
-  );
+  edge?: ResizeEdge;
+};
 
 const ARROW_DIRECTIONS: Record<string, ResizeOffset> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
 };
 
 const edgeClasses: Record<ResizeEdge, string> = {
@@ -42,26 +36,10 @@ const edgeClasses: Record<ResizeEdge, string> = {
   right: '-right-1',
 };
 
-const cornerClasses: Record<ResizeCorner, string> = {
-  'top-left': 'top-0 left-0 cursor-nwse-resize rounded-tl-overlay',
-  'top-right': 'top-0 right-0 cursor-nesw-resize rounded-tr-overlay',
-  'bottom-left': 'bottom-0 left-0 cursor-nesw-resize rounded-bl-overlay',
-  'bottom-right': 'right-0 bottom-0 cursor-nwse-resize rounded-br-overlay',
-};
-
-const cornerCursors: Record<ResizeCorner, string> = {
-  'top-left': 'nwse-resize',
-  'top-right': 'nesw-resize',
-  'bottom-left': 'nesw-resize',
-  'bottom-right': 'nwse-resize',
-};
-
 export function ResizeHandle({
   label,
   hint,
-  variant = 'edge',
   edge = 'left',
-  corner = 'top-left',
   onResizeStart,
   onResize,
   onResizeEnd,
@@ -71,7 +49,6 @@ export function ResizeHandle({
   className,
   ...props
 }: ResizeHandleProps) {
-  const isCorner = variant === 'corner';
   const [dragging, setDragging] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const stopDrag = useRef<(() => void) | null>(null);
@@ -97,9 +74,7 @@ export function ResizeHandle({
       onResizeEnd?.();
     };
     stopDrag.current = stop;
-    document.body.style.cursor = isCorner
-      ? cornerCursors[corner]
-      : 'col-resize';
+    document.body.style.cursor = 'col-resize';
     setDragging(true);
     setHintOpen(false);
     onResizeStart?.();
@@ -112,7 +87,7 @@ export function ResizeHandle({
     onKeyDown?.(event);
     if (event.defaultPrevented || !onStep) return;
     const direction = ARROW_DIRECTIONS[event.key];
-    if (!direction || (!isCorner && direction.x === 0)) return;
+    if (!direction) return;
     event.preventDefault();
     onStep(direction);
   };
@@ -120,36 +95,26 @@ export function ResizeHandle({
     <div
       role="separator"
       aria-label={label}
-      aria-orientation={isCorner ? undefined : 'vertical'}
+      aria-orientation="vertical"
       tabIndex={0}
       data-slot="resize-handle"
-      data-variant={variant}
       onPointerDown={startDrag}
       onKeyDown={handleKeyDown}
       className={cn(
-        'group z-20 touch-none',
-        isCorner
-          ? ['focus-ring absolute size-4', cornerClasses[corner]]
-          : [
-              'absolute inset-y-0 w-2 cursor-col-resize outline-none',
-              edgeClasses[edge],
-            ],
+        'group absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none',
+        edgeClasses[edge],
         className,
       )}
       {...props}
     >
-      {!isCorner && (
-        <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors duration-fast ease-out group-hover:bg-ring/60 group-focus-visible:bg-ring group-active:bg-ring group-data-preview-focus:bg-ring group-data-preview-hover:bg-ring/60" />
-      )}
+      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors duration-fast ease-out group-hover:bg-ring/60 group-focus-visible:bg-ring group-active:bg-ring group-data-preview-focus:bg-ring group-data-preview-hover:bg-ring/60" />
     </div>
   );
   if (!hint) return handle;
   return (
     <Tooltip open={hintOpen && !dragging} onOpenChange={setHintOpen}>
       <TooltipTrigger asChild>{handle}</TooltipTrigger>
-      <TooltipContent side={isCorner ? 'left' : undefined}>
-        {hint}
-      </TooltipContent>
+      <TooltipContent>{hint}</TooltipContent>
     </Tooltip>
   );
 }

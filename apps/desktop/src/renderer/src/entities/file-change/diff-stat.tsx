@@ -4,13 +4,11 @@ import { cn } from '@/shared/lib/cn';
 type DiffStatProps = Omit<ComponentProps<'span'>, 'children'> & {
   additions: number;
   deletions: number;
-  size?: 'xs' | 'sm';
 };
 
 export function DiffStat({
   additions,
   deletions,
-  size = 'xs',
   className,
   ...props
 }: DiffStatProps) {
@@ -19,7 +17,7 @@ export function DiffStat({
       data-slot="diff-stat"
       className={cn(
         'inline-flex shrink-0 gap-1.5 font-mono tabular-nums',
-        size === 'xs' ? 'text-2xs' : 'text-xs',
+        'text-2xs',
         className,
       )}
       {...props}

@@ -114,7 +114,6 @@ type HintProps = {
   label: ReactNode;
   shortcut?: string;
   side?: TooltipContentProps['side'];
-  align?: TooltipContentProps['align'];
   disabled?: boolean;
   children: ReactNode;
 };
@@ -123,7 +122,6 @@ function Hint({
   label,
   shortcut,
   side,
-  align,
   disabled = false,
   children,
 }: HintProps) {
@@ -131,7 +129,7 @@ function Hint({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} align={align} shortcut={shortcut}>
+      <TooltipContent side={side} shortcut={shortcut}>
         {label}
       </TooltipContent>
     </Tooltip>
