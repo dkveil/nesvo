@@ -11,6 +11,10 @@ import {
 } from './scenario';
 
 const DEFAULT_FRAME_HEIGHT_PX = 640;
+const VIEWPORT_RESERVED_REM = 14;
+
+const frameHeight = (height: number) =>
+  `min(${height}px, calc(100vh - ${VIEWPORT_RESERVED_REM}rem))`;
 
 const frameWidths: Record<ScenarioFrame, string> = {
   sidebar: 'w-64',
@@ -71,7 +75,7 @@ const ScenarioBody = ({ scenario, context, stacked }: ScenarioStageProps) => {
       style={
         frame === 'rail' && !scenario.height
           ? undefined
-          : { height: scenario.height ?? DEFAULT_FRAME_HEIGHT_PX }
+          : { height: frameHeight(scenario.height ?? DEFAULT_FRAME_HEIGHT_PX) }
       }
     >
       {rendered}
