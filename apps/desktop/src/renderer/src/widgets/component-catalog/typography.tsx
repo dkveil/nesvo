@@ -38,25 +38,47 @@ function TextSpecimens() {
         <Text>inherits</Text>
       </SpecimenRow>
       <SpecimenRow label="tone">
-        <Text tone="default">default</Text>
-        <Text tone="muted">muted</Text>
-        <Text tone="subtle">subtle</Text>
-        <Text tone="info">info</Text>
-        <Text tone="success">success</Text>
-        <Text tone="warning">warning</Text>
-        <Text tone="error">error</Text>
+        <Text size="ui" tone="default">
+          default
+        </Text>
+        <Text size="ui" tone="muted">
+          muted
+        </Text>
+        <Text size="ui" tone="subtle">
+          subtle
+        </Text>
+        <Text size="ui" tone="info">
+          info
+        </Text>
+        <Text size="ui" tone="success">
+          success
+        </Text>
+        <Text size="ui" tone="warning">
+          warning
+        </Text>
+        <Text size="ui" tone="error">
+          error
+        </Text>
       </SpecimenRow>
       <SpecimenRow label="weight">
-        <Text weight="normal">normal</Text>
-        <Text weight="medium">medium</Text>
-        <Text weight="semibold">semibold</Text>
-        <Text as="strong">strong</Text>
+        <Text size="ui" weight="normal">
+          normal
+        </Text>
+        <Text size="ui" weight="medium">
+          medium
+        </Text>
+        <Text size="ui" weight="semibold">
+          semibold
+        </Text>
+        <Text as="strong" size="ui">
+          strong
+        </Text>
       </SpecimenRow>
       <SpecimenRow label="as · flags">
-        <Text as="span" mono>
+        <Text as="span" size="ui" mono>
           mono span
         </Text>
-        <Text as="span" tabular>
+        <Text as="span" size="ui" tabular>
           1,204 tabular
         </Text>
         <Text as="p" size="xs" relaxed>

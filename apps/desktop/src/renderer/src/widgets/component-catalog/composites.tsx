@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Archive,
+  Inbox,
   MoreHorizontal,
   PanelLeft,
   Pencil,
@@ -83,8 +84,8 @@ function ShellSpecimens() {
         </TopBar>
       </div>
       <div className="overflow-hidden rounded-control border">
-        <TopBar drag={false} macInset controlsInset>
-          <span className="text-ui">macInset · controlsInset</span>
+        <TopBar drag={false} controlsInset>
+          <span className="text-ui">Title bar insets · controlsInset</span>
         </TopBar>
       </div>
       <div className="flex w-12 overflow-hidden rounded-control border bg-sidebar">
@@ -97,7 +98,7 @@ function ShellSpecimens() {
       <SpecimenRow label="Indicator">
         <Indicator indicator={<Badge count={3} />}>
           <IconButton label="Inbox with a count">
-            <MoreHorizontal />
+            <Inbox />
           </IconButton>
         </Indicator>
         <Indicator

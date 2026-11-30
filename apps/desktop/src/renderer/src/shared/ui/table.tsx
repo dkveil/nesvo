@@ -26,8 +26,9 @@ export function Table({
         className={cn(
           'w-full border-collapse text-left',
           dense ? 'text-xs' : 'text-ui',
-          framed &&
-            '[overflow-wrap:normal] [&_td]:px-3 [&_td]:align-top [&_th]:px-3 [&_th]:text-ui [&_th]:font-semibold [&_th]:text-foreground [&_thead]:bg-muted',
+          framed
+            ? '[overflow-wrap:normal] [&_td]:align-top [&_th]:text-ui [&_th]:font-semibold [&_th]:text-foreground [&_thead]:bg-muted [&_tr>*]:px-3'
+            : '[&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0',
           className,
         )}
         {...props}
@@ -77,7 +78,7 @@ export function TableHead({
     <th
       data-slot="table-head"
       className={cn(
-        'h-8 px-2 align-middle text-2xs font-medium whitespace-nowrap text-muted-foreground first:pl-0 last:pr-0',
+        'h-8 px-2 align-middle text-2xs font-medium whitespace-nowrap text-muted-foreground',
         numeric && 'text-right',
         className,
       )}
@@ -96,7 +97,7 @@ export function TableCell({
     <td
       data-slot="table-cell"
       className={cn(
-        'px-2 py-1.5 align-middle first:pl-0 last:pr-0',
+        'px-2 py-1.5 align-middle',
         numeric && 'text-right whitespace-nowrap tabular-nums',
         muted && 'text-muted-foreground',
         className,
