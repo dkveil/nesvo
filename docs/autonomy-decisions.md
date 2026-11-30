@@ -16,7 +16,6 @@ Paths are relative to `apps/host/src` unless they start with `desktop:`, which m
 | Feedback a coordinator sends to a running child (D87)        | `session-control/steering.ts` `decide`                    | `session-control`       | Accept                                                                           |
 | Saved result waiting for review (D84)                        | `sessions/service.ts` `decideReview`                      | `result-acceptance`     | Accept the exact version                                                         |
 | Branch of a worker whose result was accepted (D81)           | `sessions/service.ts` `workerWorktree`                    | `worker-merge`          | Merge the commit the host just read. An unaccepted result is never merged        |
-| Workflow `human` gate without a typed form (D77, D83, D90)   | `host.ts` `decide-workflow-gate`                          | `workflow-gate`         | Approve. A recommendation to escalate waits for Full                             |
 | Gate rule proposal after a run (D77, D90)                    | `workflows/gate-rule-service.ts` `decide`                 | `gate-proposal`         | Accept. A destructive check command waits for Full. Undo stays in Change history |
 | Lesson proposal (D77)                                        | `lessons/service.ts` `decide`                             | `gate-proposal`         | Approve. Undo stays in Settings › Lessons                                        |
 | Ask-first automation start (D74)                             | `scheduled-jobs/service.ts` `decideStart`                 | `automation-start`      | Start                                                                            |
@@ -36,16 +35,16 @@ When a new run encounters a withheld automation definition, `automation-definiti
 
 ## Answered from Full only
 
-| Decision point                                               | Manual path                                    | Category               | Answer                                                               |
-| ------------------------------------------------------------ | ---------------------------------------------- | ---------------------- | -------------------------------------------------------------------- |
-| Destructive provider call, escalated gate, destructive check | as above                                       | as above               | As above                                                             |
-| Configuration proposal that changes authority (D85)          | `workflows/configuration-changes.ts` `decide`  | `configuration-change` | Apply with the authority confirmation, recorded with who proposed it |
-| Setup profile entry from a shared layer or the entry file    | `setup-profile-review-queue.ts`, then `decide` | `profile-authority`    | Approve the entry                                                    |
-| Repository MCP servers and hooks nobody trusted (D70, D88)   | `mcp/service.ts`, `trust-repository-mcp`       | `definition-approval`  | Trust the fingerprint the host just read                             |
-| Full access host switch and session confirmation (D82)       | `sessions/claude-autonomy.ts`                  | `full-access`          | Counts as on and confirmed                                           |
-| Worker interrupted by a host restart (D81)                   | `session-control/router.ts` `continueWorker`   | `recovery-continue`    | One continuation message on the recorded thread                      |
-| Coordinator wait interrupted by a host restart (D81)         | `session-control/router.ts` `continue`         | `recovery-continue`    | One continuation message once no worker is still open                |
-| Child updates a restart held back (D87)                      | `session-control/wake.ts` `continue`           | `recovery-continue`    | Deliver the held batch once                                          |
+| Decision point                                             | Manual path                                    | Category               | Answer                                                               |
+| ---------------------------------------------------------- | ---------------------------------------------- | ---------------------- | -------------------------------------------------------------------- |
+| Destructive provider call or check                         | as above                                       | as above               | As above                                                             |
+| Configuration proposal that changes authority (D85)        | `workflows/configuration-changes.ts` `decide`  | `configuration-change` | Apply with the authority confirmation, recorded with who proposed it |
+| Setup profile entry from a shared layer or the entry file  | `setup-profile-review-queue.ts`, then `decide` | `profile-authority`    | Approve the entry                                                    |
+| Repository MCP servers and hooks nobody trusted (D70, D88) | `mcp/service.ts`, `trust-repository-mcp`       | `definition-approval`  | Trust the fingerprint the host just read                             |
+| Full access host switch and session confirmation (D82)     | `sessions/claude-autonomy.ts`                  | `full-access`          | Counts as on and confirmed                                           |
+| Worker interrupted by a host restart (D81)                 | `session-control/router.ts` `continueWorker`   | `recovery-continue`    | One continuation message on the recorded thread                      |
+| Coordinator wait interrupted by a host restart (D81)       | `session-control/router.ts` `continue`         | `recovery-continue`    | One continuation message once no worker is still open                |
+| Child updates a restart held back (D87)                    | `session-control/wake.ts` `continue`           | `recovery-continue`    | Deliver the held batch once                                          |
 
 A recovery decision found when the host starts at Full is answered then. Its key is the interrupted run, so a second restart cannot send a second message.
 
@@ -63,7 +62,7 @@ Pending changes that widen the workflow launch policy or coordinator limits use 
 
 These need something only the owner can give, at every level:
 
-- a workflow gate with a choice, files or fields form;
+- a human workflow gate, including binary gates. An explicitly activated D90 standing policy for an exact gate can accept its eligible terminal saved result;
 - a question a session asks the owner (D84);
 - an item posted from outside Nesvo (D79) and an Inbox rule ask with options;
 - a configuration proposal that needs details the proposal does not carry: a Claude allow rule pattern, a device scope, a phone pairing or an SSH identity (D85);

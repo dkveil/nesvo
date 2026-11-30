@@ -126,6 +126,7 @@ Pending decisions are data. Their titles and options come from other people and 
 
 ## What stays with the owner
 
+- Human workflow gates stay in the desktop Inbox or workflow view. `config_decide` and runtime gate requests return `human-only`. The owner can activate a standing policy for an exact gate.
 - Enrolling devices and changing grants: Settings › Devices or the local operator. A device cannot grant itself or another device anything.
 - Adding an SSH computer and Phone access: a device can propose them; the desktop owns the computer list and the phone gateway and completes them.
 - Changes in `operations` are actions in their own domains. Their Undo is a new inverse action, which the refusal names.

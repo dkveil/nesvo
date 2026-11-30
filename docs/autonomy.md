@@ -10,9 +10,9 @@ The setting belongs to the computer that owns the work. The desktop, the phone a
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ask   | The default. Nesvo asks before every decision, exactly as it did before this setting existed.                                                                        |
 | Auto  | Nesvo answers its own questions. A call that the host classifies as able to delete data or rewrite Git history still asks, and so does anything marked as escalated. |
-| Full  | Nothing asks. Destructive and escalated decisions are answered too, and the Full access switch of this computer counts as on.                                        |
+| Full  | Eligible destructive and escalated decisions are answered, and the Full access switch counts as on where the mode is available.                                      |
 
-A decision that needs an answer only you can give stays open at every level: a workflow gate with a typed form, a question a session asks you, an item posted from outside Nesvo. These are the only things that still reach you at Full.
+Human workflow gates, session questions and external Inbox items stay with the owner at every level. A D90 standing policy is an explicit owner choice for an exact gate.
 
 Limits you set are not questions. Budgets, provider usage holds and Inbox rule holds keep holding at every level unless you add an override for that category.
 
@@ -36,7 +36,7 @@ Examples:
 
 - The computer is at Full and one project is at Ask: nothing in that project is answered for you.
 - The computer is at Ask and one session is at Auto: only that session runs without questions.
-- The computer is at Auto and the category Workflow gates is at Ask: gates wait, everything else is answered.
+- The computer is at Full and a workflow reaches a human gate. The author session prepares a recommendation and the gate waits for the owner.
 
 ## Turning it on
 
