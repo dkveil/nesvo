@@ -4614,6 +4614,7 @@ ${text}`
           automations={sidebarProps.automations}
           automationsAvailable={sidebarProps.automationsAvailable}
           hostName={sidebarProps.hostName}
+          multipleComputers={store.computers.length > 1}
           onCreate={sidebarProps.onCreate}
           onInbox={sidebarProps.onInbox}
           onWorkflows={sidebarProps.onWorkflows}
@@ -5213,7 +5214,7 @@ ${text}`
                 : pullRequestsView
                   ? 'pull-requests'
                   : costsView
-                    ? 'costs-usage'
+                    ? 'costs'
                     : !inbox && automationView
                       ? 'automations'
                       : undefined,
@@ -6827,6 +6828,7 @@ ${text}`
             setSettingsPage(page);
           }}
           fallbackFocus={navigationToggle}
+          multipleComputers={store.computers.length > 1}
           onOpenChange={open => {
             if (!open) {
               setAuthoritySettings(null);
@@ -6925,7 +6927,7 @@ ${text}`
                     }
                   />
                 </FeatureGate>
-                <FeatureGate area="costs-usage">
+                <FeatureGate area="costs">
                   <ProviderUsageGateSettings
                     key={'usage:' + settingsHostId}
                     hostId={settingsHostId}

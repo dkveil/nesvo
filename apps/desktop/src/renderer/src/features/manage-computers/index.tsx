@@ -9,6 +9,7 @@ import {
   type DesktopApi,
 } from '@nesvo/contracts';
 import { Monitor, Plus, Server } from 'lucide-react';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { errorDetail } from '@/entities/session';
 import {
   DefaultFolderField,
@@ -119,6 +120,7 @@ export function ManageComputers({
   onboarding = false,
   review,
 }: Props) {
+  const manages = useFeatureVisibility()('computers') || !!review;
   const [error, setError] = useState('');
   const { restrictions } = api;
   const [worktree, setWorktree] = useState(
@@ -272,7 +274,8 @@ export function ManageComputers({
           title={onboarding ? 'Available computers' : 'Computers'}
           action={
             restricted === false &&
-            !adding && (
+            !adding &&
+            manages && (
               <Button
                 variant={onboarding ? 'outline' : 'ghost'}
                 size={onboarding ? 'sm' : 'xs'}
@@ -346,7 +349,7 @@ export function ManageComputers({
                             : 'Connect'}
                     </Button>
                   ) : null}
-                  {computer.kind === 'ssh' && (
+                  {computer.kind === 'ssh' && manages && (
                     <Button
                       size="sm"
                       variant="ghost"

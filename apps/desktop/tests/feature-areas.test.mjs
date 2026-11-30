@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
+  featureArea,
   featureAreas,
   isFeatureAreaId,
 } from '../../../packages/contracts/src/feature-maturity.ts';
@@ -96,4 +97,15 @@ test('every active area has a surface and statuses follow the promotion rule', a
       `${area.id}: only verified areas record an acceptance`,
     );
   }
+});
+
+test('owner-chosen core surfaces stay in core areas', async () => {
+  const { pages } = await settingsPageAreas();
+  const pageArea = id => pages.find(page => page.id === id)?.area;
+  assert.equal(pageArea('devices'), 'basic-settings');
+  assert.equal(pageArea('data'), 'basic-settings');
+  assert.equal(pageArea('sharing'), 'privacy-sharing');
+  assert.equal(featureArea(widgetAreas['provider-rail']).status, 'core');
+  assert.equal(featureArea(widgetAreas.costs).status, 'experimental');
+  assert.equal(featureArea('workflows').label, 'Workflows');
 });

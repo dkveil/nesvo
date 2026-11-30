@@ -27,6 +27,7 @@ type Props = {
   automations: boolean;
   automationsAvailable: boolean;
   hostName: string;
+  multipleComputers?: boolean;
   onCreate: () => void;
   onInbox: () => void;
   onWorkflows: () => void;
@@ -69,6 +70,7 @@ export function NavigationRail({
   automations,
   automationsAvailable,
   hostName,
+  multipleComputers = false,
   onCreate,
   onInbox,
   onWorkflows,
@@ -152,7 +154,7 @@ export function NavigationRail({
             <GitPullRequest />
           </RailButton>
         )}
-        {onCosts && isVisible('costs-usage') && (
+        {onCosts && isVisible('costs') && (
           <RailButton label="Costs" active={costs} onClick={onCosts}>
             <ChartNoAxesColumn />
           </RailButton>
@@ -162,7 +164,7 @@ export function NavigationRail({
       <div className="flex flex-col items-center gap-1">
         <UpdateRailItem />
         {autonomy}
-        {isVisible('costs-usage') && usage}
+        {usage}
         <RailButton
           label="Settings"
           shortcut={shortcutKeys('settings')}
@@ -170,7 +172,7 @@ export function NavigationRail({
         >
           <Settings />
         </RailButton>
-        {isVisible('computers') && (
+        {(multipleComputers || isVisible('computers')) && (
           <Hint label={`Computers · ${hostName}`} side="right">
             <RailButton label="Computers" tooltip={false} onClick={onComputers}>
               <Monitor />

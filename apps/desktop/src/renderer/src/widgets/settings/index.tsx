@@ -48,6 +48,7 @@ type Props = {
   onPageChange: (page: SettingsPage) => void;
   onOpenChange: (open: boolean) => void;
   fallbackFocus?: RefObject<HTMLElement | null>;
+  multipleComputers?: boolean;
   children: (
     page: SettingsPage,
     onBusyChange: (busy: boolean) => void,
@@ -59,6 +60,7 @@ export function Settings({
   onPageChange,
   onOpenChange,
   fallbackFocus,
+  multipleComputers = false,
   children,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -74,7 +76,11 @@ export function Settings({
   );
   const search = useRef<HTMLInputElement>(null);
   const isAreaVisible = useFeatureVisibility();
-  const shownPages = settingsPages.filter(entry => isAreaVisible(entry.area));
+  const switchesComputers = (entry: (typeof settingsPages)[number]) =>
+    entry.id === 'computers' && multipleComputers;
+  const shownPages = settingsPages.filter(
+    entry => isAreaVisible(entry.area) || switchesComputers(entry),
+  );
   const visible = shownPages.filter(entry => matchesSettingsPage(entry, query));
   const groups = [...new Set(shownPages.map(entry => entry.group))];
   const searching = query.trim().length > 0 && !busy;
@@ -224,7 +230,7 @@ export function Settings({
                     register={registerDrawer}
                   >
                     <HiddenFeatureNotice
-                      areas={[current.area]}
+                      areas={switchesComputers(current) ? [] : [current.area]}
                       className="mb-4"
                     />
                     {children(page, setBusy)}

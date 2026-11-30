@@ -216,7 +216,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'devices',
-    area: 'agent-configuration',
+    area: 'basic-settings',
     label: 'Devices',
     icon: KeyRound,
     group: 'Connections',
@@ -240,7 +240,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'sharing',
-    area: 'data-privacy',
+    area: 'privacy-sharing',
     label: 'Sharing',
     icon: Share2,
     group: 'Connections',
@@ -264,7 +264,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'data',
-    area: 'data-privacy',
+    area: 'basic-settings',
     label: 'Data',
     icon: Database,
     group: 'System',

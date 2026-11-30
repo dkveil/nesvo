@@ -27,7 +27,7 @@ export const featureAreaIds = [
   'lessons-gate-rules',
   'pull-requests',
   'worktree-providers',
-  'costs-usage',
+  'costs',
   'agent-configuration',
   'mcp-integrations',
   'external-messages',
@@ -36,7 +36,7 @@ export const featureAreaIds = [
   'phone-access',
   'session-terminal',
   'running-apps',
-  'data-privacy',
+  'privacy-sharing',
   'component-catalog',
 ] as const;
 export const featureAreaIdSchema = z.enum(featureAreaIds);
@@ -99,7 +99,7 @@ export const featureAreas: readonly FeatureArea[] = z
     },
     {
       id: 'workflows',
-      label: 'Workflows: definitions, graph editor, runs, gates',
+      label: 'Workflows',
       status: 'experimental',
     },
     {
@@ -118,8 +118,8 @@ export const featureAreas: readonly FeatureArea[] = z
       status: 'experimental',
     },
     {
-      id: 'costs-usage',
-      label: 'Costs, budgets and provider usage',
+      id: 'costs',
+      label: 'Costs and budgets',
       status: 'experimental',
     },
     {
@@ -151,8 +151,8 @@ export const featureAreas: readonly FeatureArea[] = z
     },
     { id: 'running-apps', label: 'Running apps', status: 'experimental' },
     {
-      id: 'data-privacy',
-      label: 'Data, privacy and sharing settings',
+      id: 'privacy-sharing',
+      label: 'Privacy and sharing settings',
       status: 'experimental',
     },
     {
@@ -258,7 +258,7 @@ export const featureAreaOfConfigurationArea: Record<string, FeatureAreaId> = {
   steps: 'workflows',
   lessons: 'lessons-gate-rules',
   'gate-rules': 'lessons-gate-rules',
-  budgets: 'costs-usage',
+  budgets: 'costs',
   automations: 'automations',
   'automation-authority': 'automations',
   watchers: 'external-messages',
@@ -272,7 +272,7 @@ export const featureAreaOfConfigurationArea: Record<string, FeatureAreaId> = {
 export const featureAreaOfConfigurationKey: Record<string, FeatureAreaId> = {
   'repository-trust': 'mcp-integrations',
   'integration-grants': 'mcp-integrations',
-  'usage-holds': 'costs-usage',
+  'usage-holds': 'costs',
   'worktree-providers': 'worktree-providers',
   'worktree-recipes': 'worktree-providers',
   'external-session-routes': 'external-messages',
@@ -282,7 +282,7 @@ export const featureAreaOfConfigurationKey: Record<string, FeatureAreaId> = {
   'workflow-learning': 'lessons-gate-rules',
   'workflow-project-browser': 'workflows',
   'lesson-settings': 'lessons-gate-rules',
-  'transcript-retention': 'data-privacy',
+  'transcript-retention': 'privacy-sharing',
   'coordinator-wake': 'subsessions',
   'running-apps': 'running-apps',
   workflow: 'workflows',

@@ -2,6 +2,7 @@ import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useState } from 'react';
 import type { Computer, DatabaseBackup, DesktopApi } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
+import { FeatureGate } from '@/features/feature-visibility/feature-gate';
 import { OrphanedWorktrees } from '@/features/session-worktree/orphaned-worktrees';
 import { Button } from '@/shared/ui/button';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
@@ -66,13 +67,15 @@ export function DataSettings({ api, computers }: Props) {
   };
   return (
     <div className="space-y-8">
-      <DataPrivacySettings
-        api={api}
-        localConnected={computers.some(
-          computer =>
-            computer.kind === 'local' && computer.status === 'connected',
-        )}
-      />
+      <FeatureGate area="privacy-sharing">
+        <DataPrivacySettings
+          api={api}
+          localConnected={computers.some(
+            computer =>
+              computer.kind === 'local' && computer.status === 'connected',
+          )}
+        />
+      </FeatureGate>
       <SettingsSection title="Backups">
         {computers.map(computer => {
           const state = backups[computer.id] ?? { status: 'idle' };

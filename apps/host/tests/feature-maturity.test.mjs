@@ -170,7 +170,7 @@ test(
       });
       assert.match(
         text.stderr,
-        /^Experimental feature area: Workflows: definitions, graph editor, runs, gates$/m,
+        /^Experimental feature area: Workflows$/m,
       );
       assert.equal(JSON.parse(text.stdout).experimental.area, 'workflows');
       const core = JSON.parse(

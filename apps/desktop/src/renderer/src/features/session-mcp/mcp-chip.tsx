@@ -83,7 +83,16 @@ export function McpChip({
         setEnabledPlanHooks(0),
       );
   };
-  if (!isVisible('mcp-integrations')) return null;
+  const authorizationOnly = !isVisible('mcp-integrations');
+  const attentionKeys = new Set(
+    connections.list?.servers
+      .filter(
+        server =>
+          server.status === 'needs-authorization' || server.status === 'failed',
+      )
+      .map(server => server.key),
+  );
+  if (authorizationOnly && !attentionKeys.size) return null;
   return (
     <Popover
       onOpenChange={open => {
@@ -142,12 +151,22 @@ export function McpChip({
           </StatusMessage>
         )}
         <McpConnectionFeedback connections={connections} />
-        {!supportsTrust && (
+        {authorizationOnly && list && (
+          <div role="group" aria-label="MCP servers that need attention">
+            <McpConnectionRows
+              servers={list.servers.filter(server =>
+                attentionKeys.has(server.key),
+              )}
+              connections={connections}
+            />
+          </div>
+        )}
+        {!authorizationOnly && !supportsTrust && (
           <StatusMessage tone="warning">
             Update this host to review repository MCP servers and hooks.
           </StatusMessage>
         )}
-        {isolated ? (
+        {authorizationOnly ? null : isolated ? (
           <StatusMessage>
             Workers and unattended turns run with MCP servers and hooks
             disabled.
@@ -163,12 +182,12 @@ export function McpChip({
                   : 'Each MCP tool call in Read-only requires a one-time approval.'}
           </StatusMessage>
         ) : null}
-        {paused && (
+        {!authorizationOnly && paused && (
           <StatusMessage tone="warning">
             Repository MCP servers and hooks are paused.
           </StatusMessage>
         )}
-        {!isolated && paused && (
+        {!authorizationOnly && !isolated && paused && (
           <Button
             type="button"
             variant="ghost"
@@ -178,7 +197,7 @@ export function McpChip({
             Review repository configuration
           </Button>
         )}
-        {list && (
+        {!authorizationOnly && list && (
           <>
             <div role="group" aria-label="Configured MCP servers">
               <McpConnectionRows

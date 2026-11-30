@@ -995,7 +995,7 @@ export function SessionSidebar({
           </IconButton>
           {footerStart}
           <div className="min-w-0 flex-1" />
-          {isVisible('computers') && (
+          {(computers.length > 1 || isVisible('computers')) && (
             <Hint label={`Computers · ${hostName}`}>
               <Button
                 variant="quiet"

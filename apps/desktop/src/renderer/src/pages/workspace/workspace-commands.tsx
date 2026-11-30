@@ -72,7 +72,7 @@ const commandAreas: Record<string, FeatureAreaId> = {
   automations: 'automations',
   'pull-requests': 'pull-requests',
   'review-pull-request': 'pull-requests',
-  costs: 'costs-usage',
+  costs: 'costs',
   'detect-setup': 'agent-configuration',
   'open-in-terminal': 'session-terminal',
   'session-mcp': 'mcp-integrations',
