@@ -24,7 +24,6 @@ type Root = {
   source: SkillEntry['source'];
   origin: Origin;
   depth: number;
-  base?: string;
 };
 type Library = Pick<SkillDiscovery, 'skills' | 'issues' | 'truncated'>;
 const milliseconds = 3000;
@@ -395,10 +394,20 @@ export async function inspectLocalSkillLibrary(
       }
       cursor = parent;
     }
-    const canonicalHome = await bounded(realpath(home)).catch(error => {
-      if (error instanceof LibraryLimit) throw error;
-      return home;
-    });
+    const resolved = (path: string) =>
+      bounded(realpath(path)).catch(error => {
+        if (error instanceof LibraryLimit) throw error;
+        return path;
+      });
+    const userBases = [
+      await resolved(home),
+      await resolved(
+        (provider === 'Claude Code' ? profileDirectory : undefined) ??
+          (process.env.CLAUDE_CONFIG_DIR
+            ? resolve(directory, process.env.CLAUDE_CONFIG_DIR)
+            : join(home, '.claude')),
+      ),
+    ];
     const seen = new Set<string>();
     for (let index = 0; index < roots.length; index++) {
       check();
@@ -421,11 +430,11 @@ export async function inspectLocalSkillLibrary(
           issue(root.path, 'A local skill directory could not be resolved.');
         continue;
       }
-      if (root.depth === 0) root.base = canonical;
-      else if (
+      if (root.depth === 0) {
+        if (root.source === 'user') userBases.push(canonical);
+      } else if (
         root.source === 'user' &&
-        !contains(canonicalHome, canonical) &&
-        !(root.base && contains(root.base, canonical))
+        !userBases.some(base => contains(base, canonical))
       ) {
         issue(
           root.path,
