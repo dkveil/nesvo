@@ -207,7 +207,7 @@ export default function ReviewDiff({
         </PanelAction>
         <PanelAction
           label="Wrap diff lines"
-          aria-pressed={wrap}
+          pressed={wrap}
           onClick={() => setWrap(!wrap)}
         >
           <WrapText />

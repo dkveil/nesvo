@@ -570,7 +570,7 @@ export default function WorkspaceFiles({
         {editing && (
           <PanelAction
             label="Wrap file lines"
-            aria-pressed={wrap}
+            pressed={wrap}
             onClick={() => setWrap(value => !value)}
           >
             <WrapText />

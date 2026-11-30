@@ -396,14 +396,19 @@ export default function PullRequestPanel({
         )}
         {inSession && onExpand && (
           <Hint label="Open in Pull requests" side="bottom">
-            <PanelAction aria-label="Open in Pull requests" onClick={onExpand}>
+            <PanelAction
+              label="Open in Pull requests"
+              tooltip={false}
+              onClick={onExpand}
+            >
               <Maximize2 />
             </PanelAction>
           </Hint>
         )}
         <Hint label="Open on GitHub" side="bottom">
           <PanelAction
-            aria-label="Open on GitHub"
+            label="Open on GitHub"
+            tooltip={false}
             onClick={() => openExternal(url)}
           >
             <ExternalLink />
@@ -467,7 +472,8 @@ export default function PullRequestPanel({
         )}
         <Hint label="Review with agent" side="bottom">
           <PanelAction
-            aria-label="Review with agent"
+            label="Review with agent"
+            tooltip={false}
             disabled={!!(blockedReason || reviewBlockedReason)}
             onClick={() => {
               changeTab('agent-review');
@@ -480,7 +486,7 @@ export default function PullRequestPanel({
         <DropdownMenu>
           <Hint label="More" side="bottom">
             <DropdownMenuTrigger asChild>
-              <PanelAction aria-label="More pull request actions">
+              <PanelAction label="More pull request actions" tooltip={false}>
                 <Ellipsis />
               </PanelAction>
             </DropdownMenuTrigger>

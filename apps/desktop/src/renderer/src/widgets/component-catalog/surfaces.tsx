@@ -281,10 +281,10 @@ export function SurfacesSection() {
             <PanelAction label="Refresh">
               <RefreshCw />
             </PanelAction>
-            <PanelAction aria-label="Expand">
+            <PanelAction label="Expand" tooltip={false}>
               <Maximize2 />
             </PanelAction>
-            <PanelAction aria-label="Close">
+            <PanelAction label="Close" tooltip={false}>
               <X />
             </PanelAction>
           </PanelHeader>
@@ -340,7 +340,7 @@ export function SurfacesSection() {
               </>
             }
           >
-            <PanelAction aria-label="Close">
+            <PanelAction label="Close" tooltip={false}>
               <X />
             </PanelAction>
           </PanelHeader>

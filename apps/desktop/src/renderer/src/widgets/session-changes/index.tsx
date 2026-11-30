@@ -275,7 +275,7 @@ export default function SessionChangesPanel({
         </PanelAction>
         <PanelAction
           label="Wrap diff lines"
-          aria-pressed={wrap}
+          pressed={wrap}
           onClick={() => setWrap(!wrap)}
         >
           <WrapText />
