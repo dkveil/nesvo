@@ -1,0 +1,109 @@
+import {
+  desktopScheduledJobSchema,
+  desktopWorkflowRunSchema,
+  type DesktopScheduledJob,
+  type DesktopWorkflowRun,
+  type WorkflowRunStatus,
+} from '@nesvo/contracts';
+import { FIXTURE_HASH } from './fixture-id';
+import type { FixtureClock } from './fixture-clock';
+import { PROJECT_DIRECTORY } from './sessions';
+
+type WorkflowRunInput = {
+  clock: FixtureClock;
+  id: string;
+  sessionId: string;
+  status: WorkflowRunStatus;
+  hostId?: string;
+  attention?: string | null;
+};
+
+const workflowSource = (name: string) => ({
+  scope: 'project' as const,
+  path: `${PROJECT_DIRECTORY}/.agents/workflows/${name}.md`,
+  contentHash: FIXTURE_HASH,
+});
+
+export const buildWorkflowRun = ({
+  clock,
+  id,
+  sessionId,
+  status,
+  hostId = 'local',
+  attention = null,
+}: WorkflowRunInput): DesktopWorkflowRun =>
+  desktopWorkflowRunSchema.parse({
+    id,
+    revision: 1,
+    workflow: {
+      name: 'standard',
+      description: 'Plan review, checks and owner approval.',
+      body: '',
+      source: workflowSource('workflows/standard'),
+      notes: [],
+      steps: [
+        {
+          name: 'typecheck',
+          type: 'command',
+          phase: 'pre-done',
+          skill: null,
+          timeout: '15m',
+          retries: 1,
+          on_fail: 'fix',
+          effect: 'local',
+          needs: [],
+          body: 'bun run typecheck',
+          source: workflowSource('steps/typecheck'),
+          notes: [],
+        },
+      ],
+    },
+    specPath: `${PROJECT_DIRECTORY}/.agents/tasks/login-form.md`,
+    specHash: FIXTURE_HASH,
+    specTitle: 'Login form validation',
+    sessionId,
+    directory: PROJECT_DIRECTORY,
+    projectRoot: PROJECT_DIRECTORY,
+    isolation: null,
+    gateProvider: 'Claude Code',
+    gateModel: 'sonnet',
+    status,
+    phase: 'pre-done',
+    currentStepIndex: 0,
+    attention,
+    createdAt: clock.hoursAgo(2),
+    updatedAt: clock.minutesAgo(3),
+    finishedAt: null,
+    hostId,
+  });
+
+type ScheduledJobInput = {
+  clock: FixtureClock;
+  id: string;
+  name: string;
+  hostId?: string;
+};
+
+export const buildScheduledJob = ({
+  clock,
+  id,
+  name,
+  hostId = 'local',
+}: ScheduledJobInput): DesktopScheduledJob =>
+  desktopScheduledJobSchema.parse({
+    id,
+    revision: 1,
+    name,
+    prompt: 'Triage new issues and label them.',
+    directory: PROJECT_DIRECTORY,
+    provider: 'codex',
+    model: 'gpt-5.5',
+    effort: null,
+    schedule: { kind: 'daily', time: '09:00' },
+    timeZone: 'Europe/Warsaw',
+    active: true,
+    nextRunAt: clock.minutesAhead(600),
+    createdAt: clock.daysAgo(10),
+    updatedAt: clock.daysAgo(1),
+    hostId,
+  });
