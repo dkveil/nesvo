@@ -394,6 +394,7 @@ export class AutomationAccess {
     session: Pick<Session, 'id' | 'mode' | 'directory'>,
     tool: string,
     input: Record<string, unknown>,
+    blockedPath: unknown,
   ): boolean {
     const access = this.current(session);
     if (
@@ -411,7 +412,7 @@ export class AutomationAccess {
       tool,
       { ...input, command },
       {},
-      undefined,
+      blockedPath,
       this.lifts(session),
     );
     if (

@@ -1666,7 +1666,11 @@ export function startClaude(options: {
     lifts?: () => BashLifts;
     shell?: boolean;
     askPatterns?: string[];
-    routine?: (tool: string, input: Record<string, unknown>) => boolean;
+    routine?: (
+      tool: string,
+      input: Record<string, unknown>,
+      blockedPath: unknown,
+    ) => boolean;
     unanswered?: (tool: string, input: Record<string, unknown>) => string;
   };
   mcpTurn?: { verify: VerifyMcpTurn; dataDirectory: string };
@@ -2407,6 +2411,7 @@ export function startClaude(options: {
           options.permissionRules?.routine?.(
             String(request.tool_name),
             ask.input,
+            request.blocked_path,
           )
         ) {
           try {

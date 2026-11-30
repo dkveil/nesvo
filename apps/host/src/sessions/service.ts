@@ -6322,8 +6322,12 @@ export class SessionService {
                           ...automation.deniedTools(session),
                         ]),
                       ],
-                      routine: (tool: string, input: Record<string, unknown>) =>
-                        automation.routine(session, tool, input),
+                      routine: (
+                        tool: string,
+                        input: Record<string, unknown>,
+                        blockedPath: unknown,
+                      ) =>
+                        automation.routine(session, tool, input, blockedPath),
                       unanswered: (
                         tool: string,
                         input: Record<string, unknown>,

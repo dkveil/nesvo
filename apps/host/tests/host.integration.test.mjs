@@ -47693,7 +47693,13 @@ test(
             directory: root,
             task: { kind: 'ritual', name: 'morning-summary' },
             mode: 'auto',
-            rules: [{ tool: 'Bash', pattern: 'git push --force*', deny: true }],
+            rules: [
+              {
+                tool: 'Bash',
+                pattern: 'git push --force ' + 'origin/'.repeat(40) + '*',
+                deny: true,
+              },
+            ],
             permissions: { pushBranches: false, forcePush: false },
           },
         ],
