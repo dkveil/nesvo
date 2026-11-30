@@ -783,28 +783,53 @@ export function ReviewInbox({
         run.workflow.steps.find(item => item.name === step.name)?.body.trim() ||
         'Review this step before the workflow continues.';
       const brief = firstLine(body);
+      const preparation = step.recommendation;
+      const preparationLabel = preparation?.unavailable
+        ? preparation.reason
+        : preparation
+          ? `${preparation.outcome === 'would-approve' ? 'Recommend approval' : 'Recommend review'} · ${preparation.reason}`
+          : undefined;
       return wrap(
         <ActionItem
           aria-label={`Workflow gate: ${step.name}`}
           data-host-id={run.hostId}
           data-workflow-step-id={step.id}
-          typeLabel={`Workflow decision · ${step.name}`}
-          title={task?.title ?? run.specTitle ?? run.workflow.name}
+          typeLabel="Workflow gate"
+          title={brief}
+          openLabel={`Open session: ${task?.title ?? run.specTitle}`}
           onOpen={
             run.sessionId
               ? () => onSession(hostKey(run.sessionId!, run.hostId))
               : undefined
           }
           location={location(run.hostId)}
-          summary={brief}
-          fullSummary={body}
-          details={brief === body ? undefined : <DetailText>{body}</DetailText>}
-          detailsLabel="Full step"
+          summary={preparationLabel}
+          hideSummaryWhenExpanded
+          details={
+            preparation || brief !== body ? (
+              <div className="space-y-1">
+                <DetailText>{preparation?.report?.summary ?? body}</DetailText>
+                {preparation?.report?.evidence && (
+                  <DetailText>{preparation.report.evidence}</DetailText>
+                )}
+                {preparation?.report?.references.length ? (
+                  <DetailText>
+                    Evidence: {preparation.report.references.join(', ')}
+                  </DetailText>
+                ) : null}
+                {preparationLabel && (
+                  <DetailText>{preparationLabel}</DetailText>
+                )}
+              </div>
+            ) : undefined
+          }
+          detailsLabel={preparation ? 'Preparation' : 'Full step'}
           meta={[time(row.at)]}
         >
           <WorkflowGateDecision
             run={run}
             step={step}
+            showPreparation={false}
             enabled={isOperationEnabled(run)}
           />
         </ActionItem>,

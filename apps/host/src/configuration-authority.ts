@@ -1,7 +1,6 @@
 import type { ConfigurationTarget, Session } from '@nesvo/contracts';
 import type { DatabaseSync } from 'node:sqlite';
 import { isAbsolute, relative, sep } from 'node:path';
-import { workLaptopRestriction } from '@nesvo/contracts';
 import { reportedClaudeModes } from './providers/claude';
 import { SessionError, type SessionService } from './sessions/service';
 import {
@@ -43,7 +42,6 @@ export function authorityConfiguration(
   database: DatabaseSync,
   sessions: SessionService,
   dataDirectory: string,
-  workLaptopMode: boolean,
   computerId: string,
   desktopProfile: boolean,
   fullAccessEnabled: () => boolean,
@@ -55,8 +53,11 @@ export function authorityConfiguration(
   return {
     kind: 'database',
     open(target) {
-      if (target.area !== 'authority' || workLaptopMode)
-        throw new ConfigurationRefusal('unsupported', workLaptopRestriction);
+      if (target.area !== 'authority')
+        throw new ConfigurationRefusal(
+          'unsupported',
+          'Choose an authority setting.',
+        );
       if (target.subject === 'full-access-switch') {
         if (!fullAccessSwitch || target.id !== computerId)
           throw new ConfigurationRefusal(

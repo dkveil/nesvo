@@ -7,7 +7,12 @@ import {
   retentionDaysSchema,
   runningAppQuerySchema,
 } from '@nesvo/contracts';
-import { workLaptopPolicy } from './work-laptop-policy';
+import { migrateDesktopRestrictions } from './restrictions-migration';
+import {
+  readRestriction,
+  readRestrictions,
+} from '../../../host/src/restrictions';
+import { restrictionSettingInputSchema } from '@nesvo/contracts';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import {
@@ -441,9 +446,10 @@ void app.whenReady().then(async () => {
   nativeTheme.themeSource = appearance.colorScheme;
   let interfaceZoom = appearance.interfaceZoom;
   const hostDirectory = join(app.getPath('userData'), 'host');
-  const policy = await workLaptopPolicy(app.getPath('userData'));
+  const restrictionsDirectory = app.getPath('userData');
+  await migrateDesktopRestrictions(restrictionsDirectory);
   const startLocalHost = () => {
-    const host = startHost(hostDirectory, policy.enabled);
+    const host = startHost(hostDirectory);
     if (smokeTest && process.env.NESVO_TEST_PID_FILE)
       host.child.once('spawn', () => {
         writeFileSync(
@@ -456,12 +462,10 @@ void app.whenReady().then(async () => {
   const computers = new ComputerManager(
     app.getPath('userData'),
     startLocalHost,
-    policy.enabled,
+    () => readRestriction(restrictionsDirectory, 'remote-computers-allowed'),
   );
-  const mobile = mobileAccess(
-    app.getPath('userData'),
-    computers,
-    policy.enabled,
+  const mobile = mobileAccess(app.getPath('userData'), computers, () =>
+    readRestriction(restrictionsDirectory, 'phone-access-allowed'),
   );
   let window: BrowserWindow | null = null;
   const updates = desktopUpdates(smokeTest, status => {
@@ -764,8 +768,18 @@ void app.whenReady().then(async () => {
         },
       }).catch(() => undefined);
     }
-    if (event.type === 'configuration-changed' && event.hostId === 'local')
+    if (event.type === 'configuration-changed' && event.hostId === 'local') {
       void configProfile({ action: 'read' }).catch(() => undefined);
+      if (
+        event.change.status === 'applied' ||
+        event.change.status === 'undone'
+      ) {
+        if (event.change.target.area === 'remote-computers-allowed')
+          void computers.refreshRemoteAccess().catch(() => undefined);
+        if (event.change.target.area === 'phone-access-allowed')
+          void mobile.refreshRestrictions().catch(() => undefined);
+      }
+    }
   });
   handle('nesvo:desktop-configuration-profile', (event, input: unknown) => {
     authorize(event);
@@ -833,7 +847,10 @@ void app.whenReady().then(async () => {
   handle('nesvo:set-attention', (event, attention: unknown) => {
     authorize(event);
     const state = desktopAttentionSchema.parse(attention);
-    if (policy.enabled)
+    if (
+      readRestriction(restrictionsDirectory, 'notification-content') ===
+      'generic'
+    )
       state.sessions = state.sessions.map(item => ({
         ...item,
         title: 'Session needs attention',
@@ -939,15 +956,33 @@ void app.whenReady().then(async () => {
       deleteSessionGroupSchema.optional().parse(topic),
     );
   });
-  handle('nesvo:work-laptop-policy', event => {
+  handle('nesvo:restrictions', event => {
     authorize(event);
-    return policy.status();
+    return readRestrictions(restrictionsDirectory);
   });
-  handle('nesvo:set-work-laptop-policy', (event, enabled: unknown) => {
+  handle('nesvo:restriction-setting', (event, input: unknown) => {
     authorize(event);
-    if (typeof enabled !== 'boolean')
-      throw new Error('Invalid work laptop mode.');
-    return policy.set(enabled);
+    const setting = restrictionSettingInputSchema.parse(input);
+    const target = { area: setting.key, key: 'value' } as const;
+    return setting.action === 'read'
+      ? computers.execute('read-config-target', target, 'local')
+      : computers.execute(
+          'propose-config-change',
+          {
+            target,
+            actionId: setting.actionId,
+            operation: 'update',
+            baseVersion: setting.baseVersion,
+            draft:
+              setting.key === 'notification-content'
+                ? {
+                    kind: 'notification-content',
+                    value: setting.value as 'full' | 'generic',
+                  }
+                : { kind: 'enabled', value: setting.value as boolean },
+          },
+          'local',
+        );
   });
   const sharing = createWorkflowSharing({
     userData: app.getPath('userData'),
@@ -1111,7 +1146,6 @@ void app.whenReady().then(async () => {
         route(hostId),
         computers,
         mobile,
-        policy.enabled,
       );
     },
   );

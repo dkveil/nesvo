@@ -9,7 +9,6 @@ import {
   type ScheduledJob,
   type Session,
   type WorkflowRun,
-  type WorkflowStepRecord,
 } from '@nesvo/contracts';
 import { permissionProject } from '../sessions/claude-autonomy';
 import type { LoopbackSubmit } from './loopback';
@@ -23,7 +22,6 @@ import {
 } from './service';
 import {
   automationDecision,
-  gateDecision,
   reviewDecision,
   sessionDecisions,
   workerMergeDecision,
@@ -38,7 +36,6 @@ export { decideForSeam } from './seam';
 export type { SeamDecision } from './seam';
 
 type Ports = {
-  workLaptopMode?: boolean;
   database: DatabaseSync;
   emit: (event: DesktopEvent) => void;
   submit: LoopbackSubmit;
@@ -47,7 +44,6 @@ type Ports = {
   review: (id: string) => Review | undefined;
   latestReview: (sessionId: string) => Review | undefined;
   workflowRun: (id: string) => WorkflowRun | undefined;
-  workflowStep: (id: string) => WorkflowStepRecord | undefined;
   gatePending: (reviewId: string, version: number) => boolean;
   jobs: () => ScheduledJob[];
   held: (sessionId: string) => boolean;
@@ -58,7 +54,6 @@ type Ports = {
 
 const eventScans: Partial<Record<DesktopEvent['type'], string>> = {
   'review-changed': 'reviews',
-  'workflow-step-changed': 'gates',
   'scheduled-job-changed': 'automations',
   'coordinator-wake-changed': 'wake-deliveries',
   'configuration-changed': 'configuration',
@@ -67,12 +62,7 @@ const eventScans: Partial<Record<DesktopEvent['type'], string>> = {
 };
 
 export function installAutonomy(ports: Ports) {
-  const service = new AutonomyService(
-    ports.database,
-    ports.emit,
-    undefined,
-    ports.workLaptopMode,
-  );
+  const service = new AutonomyService(ports.database, ports.emit, undefined);
   bindAutonomySeam(service);
   const safeProject = (directory: string) => {
     try {
@@ -116,20 +106,6 @@ export function installAutonomy(ports: Ports) {
                 ports.gatePending(review.id, review.version),
               )
             : [];
-        }),
-      gates: () =>
-        ids(
-          "SELECT id FROM workflow_steps WHERE state = 'awaiting-human'",
-        ).flatMap(id => {
-          const step = ports.workflowStep(id);
-          const run = step && ports.workflowRun(step.runId);
-          if (!step || !run) return [];
-          const session = run.sessionId ? ports.session(run.sessionId) : null;
-          return gateDecision(step, run.workflow.name, {
-            ...(session ? subjectOf(session) : {}),
-            project: run.projectRoot,
-            workflow: run.workflow.name,
-          });
         }),
       automations: () => ports.jobs().flatMap(automationDecision),
       'worker-merges': () =>

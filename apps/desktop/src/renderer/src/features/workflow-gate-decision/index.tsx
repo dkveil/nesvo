@@ -18,10 +18,12 @@ export function WorkflowGateDecision({
   run,
   step,
   enabled,
+  showPreparation = true,
 }: {
   run: WorkflowRun;
   step: WorkflowStepRecord;
   enabled: boolean;
+  showPreparation?: boolean;
 }) {
   const [editing, setEditing] = useState<'fix' | 'reject' | null>(null);
   const [comment, setComment] = useState('');
@@ -61,7 +63,7 @@ export function WorkflowGateDecision({
   };
   return (
     <>
-      {step.recommendation && (
+      {showPreparation && step.recommendation && (
         <p className="col-span-full text-ui text-muted-foreground">
           <span className="font-medium text-foreground">
             {step.recommendation.outcome === 'would-approve'

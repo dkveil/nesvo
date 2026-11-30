@@ -110,7 +110,6 @@ export class WorkflowOrchestrator {
       runs: WorkflowRunStore;
       inbox: InboxItemStore;
       policy: () => CoordinatorPolicy;
-      workLaptopMode: boolean;
       modeRefusal: (mode: WorkflowLaunchRequest['mode']) => string | null;
       withSlot: (
         session: Session,
@@ -453,7 +452,7 @@ export class WorkflowOrchestrator {
     if (policy.models.length && !policy.models.includes(binding.model))
       throw forbidden('The coordinator policy does not allow this model.');
     if (
-      (mode !== 'full-access' || this.ports.workLaptopMode) &&
+      mode !== 'full-access' &&
       !policy.childModes.includes(mode)
     )
       throw forbidden(

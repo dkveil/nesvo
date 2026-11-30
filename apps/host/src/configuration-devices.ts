@@ -1,3 +1,4 @@
+import { HUMAN_ONLY } from './workflows/gates';
 import {
   configurationDeviceSchema,
   configurationFileAreaSchema,
@@ -71,6 +72,7 @@ export type ConfigurationPendingDecisions = {
 type RuntimeControl = (
   command: RuntimeCommand,
   authorize: () => void,
+  principal: ConfigurationPrincipal,
 ) => Promise<unknown>;
 
 function fromRow(row: Record<string, unknown>): ConfigurationDevice {
@@ -522,7 +524,7 @@ export class ConfigurationDevices {
             receipt: await this.decide(lookup, command.answer),
           };
         case 'runtime':
-          return await this.controlRuntime(lookup, command.command);
+          return await this.controlRuntime(lookup, command.command, principal);
       }
     } catch (error) {
       return configurationFailure(error);
@@ -532,12 +534,17 @@ export class ConfigurationDevices {
   private async controlRuntime(
     lookup: () => ConfigurationDevice,
     command: RuntimeCommand,
+    principal: ConfigurationPrincipal,
   ): Promise<ConfigurationResult> {
     if (!this.runtime)
       throw new ConfigurationRefusal(
         'unsupported',
         'Runtime control is unavailable.',
       );
+    if (command.kind === 'workflow-gate') {
+      await this.runtime(command, () => undefined, principal);
+      throw new ConfigurationRefusal('unauthorized', HUMAN_ONLY);
+    }
     const actionId = 'actionId' in command ? command.actionId : undefined;
     const verb = actionId ? 'apply' : 'read';
     const authorize = () => {
@@ -554,7 +561,7 @@ export class ConfigurationDevices {
       return {
         ok: true,
         kind: 'runtime',
-        result: await this.runtime(command, authorize),
+        result: await this.runtime(command, authorize, principal),
       };
 
     const fingerprint = configurationHash(JSON.stringify(command));
@@ -587,7 +594,7 @@ export class ConfigurationDevices {
         ok: true,
         kind: 'runtime',
         actionId,
-        result: await this.runtime(command, authorize),
+        result: await this.runtime(command, authorize, principal),
       };
     } catch (error) {
       receipt = configurationFailure(error);
@@ -633,6 +640,10 @@ export class ConfigurationDevices {
   ): Promise<ConfigurationDecisionReceipt> {
     const decisions = this.requireDecisions();
     const device = lookup();
+    if (answer.kind === 'workflow-gate') {
+      await decisions.answer(answer, device);
+      throw new ConfigurationRefusal('unauthorized', HUMAN_ONLY);
+    }
     const fingerprint = configurationHash(JSON.stringify(answer));
     const prior = this.database
       .prepare(
@@ -690,7 +701,7 @@ export class ConfigurationDevices {
   }
 
   private async writeDecisionReceipt(
-    answer: ConfigurationDecisionAnswer,
+    answer: Exclude<ConfigurationDecisionAnswer, { kind: 'workflow-gate' }>,
     device: ConfigurationDevice,
     decisions: ConfigurationPendingDecisions,
     fingerprint: string,

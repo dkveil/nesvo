@@ -46,6 +46,16 @@ const runtimeDescriptions: Record<
   keyof typeof runtimeOperationSchemas,
   string
 > = {
+  'manager-import-sources':
+    'List supported session import sources on this computer.',
+  'manager-import-list':
+    'Inspect an installed session manager catalog and blocked items.',
+  'manager-import-adopt':
+    'Import explicitly selected sessions as paused read-only sessions, preserving the source.',
+  'profile-inspect':
+    'Inspect a setup profile and its current revisions on this computer.',
+  'profile-apply':
+    'Apply the reviewed revision of a setup profile. Authority entries remain in review.',
   'branch-lease-list':
     'List destination branches reserved on this computer and their owners.',
   'workflow-list': 'List recent workflow runs.',
@@ -54,7 +64,7 @@ const runtimeDescriptions: Record<
     'Start a workflow from a task spec using the host workflow checks.',
   'workflow-stop': 'Stop a workflow at the observed run revision.',
   'workflow-gate':
-    'Answer an exact workflow gate, including its review version and required form input.',
+    'Human workflow gates are owner-only and are decided in the desktop Inbox.',
   'automation-list': 'List automations and their revisions and pending starts.',
   'automation-history': 'List recorded runs of one automation.',
   'automation-run':

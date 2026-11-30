@@ -162,6 +162,7 @@ export const stepCommandPrefixSchema = z
 const stepDefinitionShape = {
   external_task: externalTaskStepSchema.optional(),
   delegate: stepNameSchema.optional(),
+  prepare: z.boolean().optional(),
   decision: humanDecisionFormSchema.optional(),
   join: z.enum(['all', 'reached']).optional(),
   required: z.boolean().optional(),
@@ -242,6 +243,7 @@ type StepRuleSubject = Partial<
 > & {
   external_task?: z.infer<typeof externalTaskStepSchema>;
   delegate?: string;
+  prepare?: boolean;
   decision?: z.infer<typeof humanDecisionFormSchema>;
   type: z.infer<typeof stepTypeSchema>;
   skill: string | null;
@@ -335,6 +337,12 @@ const enforceStepRules = (value: StepRuleSubject, context: z.RefinementCtx) => {
       code: 'custom',
       path: ['delegate'],
       message: 'Only human steps can name a gate policy.',
+    });
+  if (value.type !== 'human' && value.prepare !== undefined)
+    context.addIssue({
+      code: 'custom',
+      path: ['prepare'],
+      message: 'Only human steps configure gate preparation.',
     });
   if (value.type !== 'human' && value.decision)
     context.addIssue({

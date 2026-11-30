@@ -40,7 +40,7 @@ import {
 import { log, writeHostOutput } from './logging';
 import { requestTimeoutMs } from './request-timeouts';
 
-export function startHost(directory: string, workLaptopMode: boolean) {
+export function startHost(directory: string) {
   const child = utilityProcess.fork(
     join(import.meta.dirname, 'host-entry.js'),
     [],
@@ -50,7 +50,6 @@ export function startHost(directory: string, workLaptopMode: boolean) {
         ...process.env,
         NESVO_DATA_DIR: directory,
         ...(process.env.NESVO_DATA_DIR ? { NESVO_ISOLATED_PROFILE: '1' } : {}),
-        NESVO_WORK_LAPTOP_MODE: workLaptopMode ? '1' : '0',
       },
       stdio: 'pipe',
     },

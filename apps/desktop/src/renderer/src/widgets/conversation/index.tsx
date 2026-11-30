@@ -990,6 +990,9 @@ export function Conversation({
                       onFiles={addFiles}
                     />
                     <ModeSwitch
+                      modeRefusals={
+                        statuses[session.provider].status?.modeRefusals
+                      }
                       provider={session.provider}
                       modes={modes}
                       mode={session.mode}

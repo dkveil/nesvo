@@ -196,7 +196,7 @@ import {
 } from './workflows/decision-memory';
 import { triageOutputSchema } from './workflows/triage';
 import { workflowTriageSchema } from '@nesvo/contracts';
-import { WorkflowGates } from './workflows/gates';
+import { HUMAN_ONLY, WorkflowGates } from './workflows/gates';
 import { actionExecutor } from './workflows/steps/action';
 import {
   createAgentExecutor,
@@ -270,6 +270,14 @@ import { resumeSession } from './sessions/resume';
 import { MergedWorktreeCleanups } from './sessions/merged-cleanup';
 import { LessonError, LessonService } from './lessons/service';
 import { dirname, join } from 'node:path';
+import {
+  isRestrictionKey,
+  modeRestriction,
+  restrictionKeys,
+} from '@nesvo/contracts';
+import { migrateRestrictions } from './restrictions-migration';
+import { readRestriction } from './restrictions';
+import { restrictionsWriter } from './restrictions-writer';
 import { ExternalTasks } from './workflows/external-tasks';
 import { GateRuleService } from './workflows/gate-rule-service';
 import { GateRuleStore } from './workflows/gate-rule-store';
@@ -474,7 +482,6 @@ const inboxFailure = (error: unknown, message: string) => ({
 type HostTransport = {
   directory: string;
   desktopProfile?: boolean;
-  workLaptopMode?: boolean;
   incoming: AsyncIterable<unknown>;
   send: (response: HostMessage) => Promise<void>;
 };
@@ -498,7 +505,6 @@ const toHostMessage = (
 export const serveHost = ({
   directory,
   desktopProfile = false,
-  workLaptopMode = process.env.NESVO_WORK_LAPTOP_MODE === '1',
   incoming: external,
   send: transport,
 }: HostTransport) =>
@@ -506,15 +512,37 @@ export const serveHost = ({
     Effect.gen(function* () {
       const loopback = createLoopback(external, transport);
       const { incoming, deliver } = loopback;
-      const autoRefusal =
-        workLaptopMode && process.env.NESVO_WORK_LAPTOP_DENY_AUTO === '1'
-          ? 'Auto is disabled by the work laptop policy on this computer.'
-          : null;
+      const restrictionsDirectory = desktopProfile
+        ? dirname(directory)
+        : directory;
+      const modeRefusal = (mode: Session['mode']) =>
+        mode === 'auto' &&
+        !readRestriction(restrictionsDirectory, 'auto-mode-available')
+          ? modeRestriction(mode)
+          : mode === 'full-access' &&
+              !readRestriction(
+                restrictionsDirectory,
+                'full-permission-mode-available',
+              )
+            ? modeRestriction(mode)
+            : null;
+      const requireVerifiedPush = () =>
+        readRestriction(restrictionsDirectory, 'verify-branch-leases');
+      const providerModeRefusals = (modes: Session['mode'][]) =>
+        Object.fromEntries(
+          modes.flatMap(mode => {
+            const reason = modeRefusal(mode);
+            return reason ? [[mode, reason]] : [];
+          }),
+        );
       const autonomy: { current?: Autonomy } = {};
       let windowOf = (session: Session) => toSessionWindow(session);
       const send = (message: HostReply | DesktopEvent) =>
         deliver(toHostMessage(message, windowOf));
       yield* ownDataDirectory(directory);
+      yield* Effect.tryPromise(() =>
+        migrateRestrictions(restrictionsDirectory),
+      );
       yield* Effect.try(() => sweepClaudeRunConfigs(directory));
       const database = yield* openDatabase(directory);
       const backupDatabase = () => {
@@ -541,7 +569,11 @@ export const serveHost = ({
       const defaultFolder = new DefaultSessionFolder(database);
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
-        session => autonomy.current?.fullAccess(session) ?? false,
+        session =>
+          modeRefusal('full-access')
+            ? false
+            : (autonomy.current?.fullAccess(session) ?? false),
+        () => !modeRefusal('full-access'),
       );
       const branchLeases = new BranchLeaseStore(database);
       const automationAccess = new AutomationAccess();
@@ -691,8 +723,8 @@ export const serveHost = ({
                 autonomy: claudeAutonomy,
                 automations: automationAccess,
                 branchLeases,
-                workLaptopMode,
-                autoRefusal,
+                requireVerifiedPush,
+                modeRefusal,
                 notifyAutomationRefusal: (session, command, reason) =>
                   inbox.current?.automationRefused(session, command, reason),
                 control: {
@@ -790,7 +822,7 @@ export const serveHost = ({
                 worktreeFinishing: (sessionId, signal) =>
                   recipes.current?.finishing(sessionId, signal) ??
                   Promise.resolve(),
-                resumeLostReadOnlyTurn: workLaptopMode,
+                resumeLostReadOnlyTurn: true,
                 workflowLimitReset: async (session, signal) => {
                   const home = await profiles.directory(
                     session.provider,
@@ -852,11 +884,7 @@ export const serveHost = ({
                     definition?.type !== 'fan-out'
                   )
                     return null;
-                  return workLaptopMode ||
-                    definition.retry_on ||
-                    definition.retries
-                    ? definition
-                    : null;
+                  return definition;
                 },
                 reportWorkflowRecovery: (session, _cause, detail, index) => {
                   const key =
@@ -1138,7 +1166,7 @@ export const serveHost = ({
         service => Effect.sync(() => service.close()),
       );
       inbox.current = inboxRules;
-      if (workLaptopMode) {
+      {
         for (const session of store.list()) {
           if (
             session.status !== 'interrupted' ||
@@ -1220,7 +1248,6 @@ export const serveHost = ({
       }
       const recipeRuns = new WorktreeRecipeStore(database);
       autonomy.current = installAutonomy({
-        workLaptopMode,
         database,
         emit,
         submit: loopback.submit,
@@ -1229,7 +1256,6 @@ export const serveHost = ({
         review: id => reviewStore.get(id),
         latestReview: sessionId => reviewStore.latest(sessionId),
         workflowRun: id => workflowRunStore.getRun(id),
-        workflowStep: id => workflowRunStore.getStep(id),
         gatePending: (reviewId, version) =>
           workflowRunStore.isGatePending(reviewId, version),
         jobs: () => scheduledJobStore.list(),
@@ -1461,6 +1487,7 @@ export const serveHost = ({
                   id: execution.run.id,
                   label: execution.run.specTitle,
                 },
+                requireVerifiedPush(),
               );
             } catch (error) {
               return hostResult(
@@ -1602,8 +1629,7 @@ export const serveHost = ({
           childRuns.current = children;
           orchestrator = new WorkflowOrchestrator({
             children,
-            workLaptopMode,
-            modeRefusal: mode => (mode === 'auto' ? autoRefusal : null),
+            modeRefusal,
             withSlot: (session, start) =>
               sessionControl.withWorkflowSlot(session, start),
             runs: workflowRunStore,
@@ -1642,7 +1668,8 @@ export const serveHost = ({
                 detail,
                 execution.run.sessionId,
               ),
-            workLaptopMode,
+            () =>
+              readRestriction(restrictionsDirectory, 'require-template-limits'),
           );
           const agentTaskExecutor: StepExecutor = execution =>
             createAgentTaskExecutor({
@@ -1711,13 +1738,7 @@ export const serveHost = ({
             ruleMetrics,
             review: id => reviewStore.latest(id),
             autoDecide: async (execution, run, step) => {
-              if (
-                workLaptopMode ||
-                run.launch ||
-                !step.reviewId ||
-                !step.reviewVersion
-              )
-                return;
+              if (run.launch || !step.reviewId || !step.reviewVersion) return;
               const review = reviewStore.get(step.reviewId);
               if (!review) return;
               if (gateRules.current?.trustedBranch(run, step, review) === false)
@@ -1826,7 +1847,6 @@ export const serveHost = ({
               ),
               human: gated(
                 createHumanExecutor({
-                  requireOperator: workLaptopMode,
                   latest: sessionId => reviewStore.latest(sessionId),
                   recommend: gateRecommendation(gatePorts),
                 }),
@@ -1918,6 +1938,30 @@ export const serveHost = ({
         );
         startAfterFullAccess(run.id);
       };
+      const refuseHumanDecision = (input: {
+        runId: string;
+        stepId: string;
+        decisionId: string;
+      }) => {
+        const step = workflowRunStore.getStep(input.stepId);
+        if (step?.runId !== input.runId || step.type !== 'human') return;
+        const previous = step.decisionRefusals ?? [];
+        if (previous.some(item => item.id === input.decisionId)) return;
+        const next = {
+          ...step,
+          revision: step.revision + 1,
+          decisionRefusals: [
+            ...previous.slice(-15),
+            {
+              id: input.decisionId,
+              reason: 'human-only' as const,
+              at: new Date().toISOString(),
+            },
+          ],
+        };
+        if (workflowRunStore.replaceStep(next, step.revision))
+          emit({ type: 'workflow-step-changed', step: next });
+      };
       const gates = new WorkflowGates({
         store: workflowRunStore,
         runner: workflows,
@@ -1937,8 +1981,8 @@ export const serveHost = ({
               dataDirectory: directory,
               emit,
               beforeCreate: async (input, id, title, signal) => {
-                if (input.mode === 'auto' && autoRefusal)
-                  throw new SessionError('invalid-request', autoRefusal);
+                const reason = modeRefusal(input.mode ?? 'read-only');
+                if (reason) throw new SessionError('invalid-request', reason);
                 if (input.mode === 'full-access') {
                   if (!claudeAutonomy.epoch())
                     throw new SessionError(
@@ -2028,7 +2072,6 @@ export const serveHost = ({
                   codeReviews.startForAutomation(job, runId),
               },
               automationAccess,
-              workLaptopMode,
             ),
             emit,
             undefined,
@@ -2037,7 +2080,6 @@ export const serveHost = ({
             ),
             profileAutomations,
             {
-              workLaptopMode,
               resourceHold: async (job, workspace, signal) => {
                 const disk = await diskSpaceHold(directory, workspace);
                 if (disk || !job.browser) return disk;
@@ -2068,13 +2110,9 @@ export const serveHost = ({
                   },
                 );
               },
-              modeRefusal: ({ provider, mode, permissions }) => {
-                if (mode === 'auto' && autoRefusal) return autoRefusal;
-                if (
-                  workLaptopMode &&
-                  (permissions.forcePush || mode === 'full-access')
-                )
-                  return 'Work laptop mode does not allow force push grants or Full access for automations.';
+              modeRefusal: ({ provider, mode }) => {
+                const reason = modeRefusal(mode);
+                if (reason) return reason;
                 if (mode === 'full-access' && !claudeAutonomy.epoch())
                   return `Full access is off on this computer. Turn on ${FULL_ACCESS_SETTING}, then save this automation again.`;
                 const reported =
@@ -2126,8 +2164,12 @@ export const serveHost = ({
         },
         (source, target) =>
           configurationDevices.canPropose(source.deviceId, target),
-        workLaptopMode,
       );
+      for (const key of restrictionKeys)
+        configuration.register(
+          key,
+          restrictionsWriter(restrictionsDirectory, key),
+        );
       const setupProfile = new SetupProfileService(
         directory,
         database,
@@ -2256,7 +2298,8 @@ export const serveHost = ({
             target.area === 'settings' &&
             (target.key === 'notifications' ||
               target.key === 'keep-running' ||
-              target.key === 'automatic-updates')
+              target.key === 'automatic-updates' ||
+              target.key === 'running-apps')
           )
             return profile.slot(target);
           if (inboxSettings.kind !== 'database')
@@ -2311,9 +2354,7 @@ export const serveHost = ({
         'external-wake',
         'automation-authority',
       ] as const;
-      const authorityAreas = workLaptopMode
-        ? []
-        : (['authority', 'launch-policy'] as const);
+      const authorityAreas = ['authority', 'launch-policy'] as const;
       configuration.register(
         'launch-policy',
         launchPolicyConfiguration({
@@ -2329,7 +2370,6 @@ export const serveHost = ({
           database,
           sessions,
           directory,
-          workLaptopMode,
           computerId,
           Boolean(profile),
           () => Boolean(claudeAutonomy.epoch()),
@@ -2628,6 +2668,8 @@ export const serveHost = ({
                 ...definitionAreas,
                 ...recordAreas,
                 ...authorityAreas,
+                'setup-profile',
+                ...restrictionKeys,
               ]
             : [
                 'settings',
@@ -2639,16 +2681,21 @@ export const serveHost = ({
                 ...definitionAreas,
                 ...recordAreas,
                 ...authorityAreas,
+                'setup-profile',
+                ...restrictionKeys,
               ],
           profile
             ? [
                 { area: 'appearance', key: 'color-scheme' },
                 { area: 'appearance', key: 'interface-size' },
                 { area: 'settings', key: 'notifications' },
+                { area: 'settings', key: 'running-apps' },
               ]
             : [],
           async (area, project, signal) => {
+            if (area === 'setup-profile') return [{ area, key: 'selection' }];
             if (area === 'launch-policy') return launchPolicyTargets;
+            if (isRestrictionKey(area)) return [{ area, key: 'value' }];
             if (area === 'authority') {
               const targets: ConfigurationTarget[] = [
                 { area, subject: 'devices', id: computerId },
@@ -2720,6 +2767,7 @@ export const serveHost = ({
                 { area, key: 'inbox-routing' },
                 { area, key: 'workflow-learning' },
                 { area, key: 'workflow-project-browser' },
+                ...(profile ? [{ area, key: 'running-apps' as const }] : []),
                 ...(desktop?.keepRunning !== undefined
                   ? [{ area, key: 'keep-running' as const }]
                   : []),
@@ -2819,10 +2867,16 @@ export const serveHost = ({
                 'devices',
                 'full-access-switch',
               ],
-          configurationPendingDecisions(sessions, inboxRules, externalMessages),
+          configurationPendingDecisions(
+            sessions,
+            inboxRules,
+            externalMessages,
+            refuseHumanDecision,
+          ),
           directory,
           configurationRuntime({
             submit: loopback.submit,
+            setupProfile,
             sessions,
             automation: scheduledJobs,
             workflow: {
@@ -2832,14 +2886,13 @@ export const serveHost = ({
           }),
         );
       yield* Effect.promise(() => configuration.recover());
-      if (!workLaptopMode)
-        yield* Effect.promise(() =>
-          setupProfile.recoverPendingReviews().catch(() => undefined),
-        );
+      yield* Effect.promise(() =>
+        setupProfile.recoverPendingReviews().catch(() => undefined),
+      );
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           const timer = setInterval(() => {
-            if (probes.controller.signal.aborted || workLaptopMode) return;
+            if (probes.controller.signal.aborted) return;
             void setupProfile.refresh().catch(() => undefined);
           }, 2000);
           timer.unref();
@@ -3253,15 +3306,16 @@ export const serveHost = ({
                       id: request.id,
                       status: claudeStatusSchema.parse({
                         ...status,
-                        ...(autoRefusal
-                          ? { modeRefusals: { auto: autoRefusal } }
-                          : {}),
+                        modeRefusals: providerModeRefusals(status.modes),
                       }),
                     }
                   : {
                       type: 'codex-status',
                       id: request.id,
-                      status: codexStatusSchema.parse(status),
+                      status: codexStatusSchema.parse({
+                        ...status,
+                        modeRefusals: providerModeRefusals(status.modes),
+                      }),
                     },
               ),
             )
@@ -3568,11 +3622,6 @@ export const serveHost = ({
         if (request.method === 'setup-assistant') {
           const { id, input } = request;
           const operation = async (): Promise<SetupAssistantResult> => {
-            if (workLaptopMode && input.action === 'send')
-              throw new ConfigurationRefusal(
-                'unsupported',
-                'The setup assistant is unavailable in Work laptop mode.',
-              );
             return { ok: true, sessionId: await setupAssistant.respond(input) };
           };
           const pending = operation()
@@ -3622,11 +3671,6 @@ export const serveHost = ({
                 review: setupProfile.inspect(),
                 fragment: setupProfile.inspectFragment(input),
               };
-            if (workLaptopMode)
-              throw new ConfigurationRefusal(
-                'unsupported',
-                'Profile changes are unavailable in Work laptop mode.',
-              );
             const result = await (input.action === 'save-as'
               ? setupProfile.saveAs(input)
               : input.action === 'edit-routing'
@@ -4492,17 +4536,14 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'decide-workflow-gate') {
-          if (
-            loopback.internal(request.id) &&
-            (workLaptopMode ||
-              workflowRunStore.getRun(request.input.runId)?.launch)
-          ) {
+          if (loopback.internal(request.id)) {
+            refuseHumanDecision(request.input);
             yield* Effect.tryPromise(() =>
               send({
                 type: 'error',
                 id: request.id,
                 code: 'invalid-request',
-                message: 'human-only: Decide this workflow gate in the Inbox.',
+                message: HUMAN_ONLY,
               }),
             );
             continue;

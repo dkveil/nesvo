@@ -317,6 +317,23 @@ export function StepInspectorForm({
             </Select>
           </div>
         </Field>
+        {human && (
+          <Field
+            id={fieldId('prepare')}
+            label="Prepare for review"
+            layout="inline"
+            className={inlineFieldClass}
+            tip="Ask the workflow session to prepare a read-only summary, evidence and a recommendation for the owner."
+          >
+            <Switch
+              id={fieldId('prepare')}
+              checked={step.prepare !== false}
+              onCheckedChange={checked =>
+                update({ prepare: checked ? undefined : false })
+              }
+            />
+          </Field>
+        )}
         <Field
           id={fieldId('retries')}
           label={isChildWorkflowStep(step.type) ? 'Failure retries' : 'Retries'}

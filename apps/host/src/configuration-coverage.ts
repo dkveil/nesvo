@@ -1,5 +1,7 @@
 import {
   runtimeOperationSchemas,
+  restrictionKeys,
+  restrictionDefinitions,
   type ConfigurationArea,
 } from '@nesvo/contracts';
 
@@ -29,9 +31,10 @@ const entry = (
 });
 
 export const configurationCoverage: readonly ConfigurationCoverage[] = [
+  ...restrictionKeys.map(key => entry(key, restrictionDefinitions[key].title)),
   entry(
     'settings',
-    'Inbox routing, workflow learning, browser in project workflows, notifications, keep running, automatic update downloads',
+    'Inbox routing, workflow learning, browser in project workflows, notifications, keep running, automatic update downloads, running apps',
   ),
   entry(
     'computer',

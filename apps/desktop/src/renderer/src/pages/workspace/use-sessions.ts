@@ -632,6 +632,15 @@ export function useSessions() {
           ...previous.filter(item => item.hostId !== event.hostId),
           ...event.reviews,
         ]);
+      } else if (
+        event.type === 'configuration-changed' &&
+        (event.change.status === 'applied' ||
+          event.change.status === 'undone') &&
+        (event.change.target.area === 'auto-mode-available' ||
+          event.change.target.area === 'full-permission-mode-available')
+      ) {
+        for (const provider of providers)
+          void inspectProvider(provider, event.hostId);
       } else if (event.type === 'computers-changed')
         updateComputers(event.computers);
       else if (event.type === 'host-disconnected')

@@ -28,6 +28,8 @@ export const gatePolicySchema = z.strictObject({
 export const gateRecommendationOutputSchema = z.strictObject({
   recommendation: z.enum(['approve', 'escalate']),
   reason: z.string().trim().min(1).max(600),
+  summary: z.string().trim().min(1).max(400).optional(),
+  evidence: z.string().trim().min(1).max(1600).optional(),
   references: z.array(stepNameSchema).max(16),
   uncertainPaths: z.array(z.string().min(1).max(4096)).max(100).optional(),
 });
@@ -36,6 +38,8 @@ export const gateRecommendationSchema = z.strictObject({
   outcome: z.enum(['would-approve', 'needs-approval']),
   reason: z.string().min(1).max(800),
   policy: stepNameSchema.optional(),
+  unavailable: z.literal(true).optional(),
+  preparationRunId: z.uuid().optional(),
   level: autonomyLevelSchema.optional(),
   precedents: z.array(stepNameSchema).max(4).optional(),
   narrowedPaths: z.array(z.string().min(1).max(4096)).max(100).optional(),

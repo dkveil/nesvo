@@ -70,6 +70,8 @@ const SKIPPABLE_RUNS: readonly WorkflowRunStatus[] = [
   'awaiting-human',
   'needs-attention',
 ];
+export const HUMAN_ONLY = 'human-only: Decide this workflow gate in the Inbox.';
+
 const GATE_OUTCOMES = {
   accept: {
     status: 'pass',
@@ -231,6 +233,7 @@ export class WorkflowGates {
         decision: 'reject',
         feedback: input.reason,
         overridePolicy: true,
+        preparationRunId: this.preparationRunId(step),
       },
       () => {
         this.replace(step, decided, run, next);
@@ -460,6 +463,7 @@ export class WorkflowGates {
           decisionId: input.decisionId,
           decision: REVIEW_DECISIONS[input.decision],
           feedback: input.comment,
+          preparationRunId: this.preparationRunId(step),
           ...(input.answer?.kind === 'files' &&
           input.answer.paths.length !== step.decisionForm?.files?.length
             ? { acknowledgeOnly: true }
@@ -469,6 +473,21 @@ export class WorkflowGates {
       );
     else this.ports.store.transact(write);
     return this.advance(next, [decided]);
+  }
+
+  private preparationRunId(step: WorkflowStepRecord) {
+    return (
+      step.recommendation?.preparationRunId ??
+      this.ports.store
+        .stepsForRun(step.runId)
+        .findLast(
+          item =>
+            item.index < step.index &&
+            item.reviewId === step.reviewId &&
+            item.reviewVersion === step.reviewVersion &&
+            item.recommendation?.preparationRunId,
+        )?.recommendation?.preparationRunId
+    );
   }
 
   private target(

@@ -231,7 +231,6 @@ export class SessionLauncher implements ScheduledJobLauncher {
     private readonly repositories: typeof isRepositoryRoot = isRepositoryRoot,
     private readonly reviews: ScheduledReviews | null = null,
     private readonly access: AutomationAccess | null = null,
-    private readonly workLaptopMode = false,
   ) {
     this.limits = new ProviderLimitGate(usage, () => this.clock.now());
   }
@@ -314,7 +313,6 @@ export class SessionLauncher implements ScheduledJobLauncher {
     operatorStarted?: boolean,
   ): void {
     if (
-      !this.workLaptopMode &&
       job.concurrency !== 'queue' &&
       run.trigger === 'schedule' &&
       !operatorStarted &&

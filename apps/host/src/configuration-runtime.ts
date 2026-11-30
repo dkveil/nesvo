@@ -1,3 +1,4 @@
+import { managerImportSources } from '@nesvo/contracts';
 import type {
   RuntimeCommand,
   ScheduledJob,
@@ -11,11 +12,16 @@ import {
 } from './scheduled-jobs/service';
 import { SessionError, type SessionService } from './sessions/service';
 import { ownerActor } from './sessions/stages';
-import { ConfigurationRefusal } from './workflows/configuration-changes';
+import {
+  ConfigurationRefusal,
+  type ConfigurationPrincipal,
+} from './workflows/configuration-changes';
+import type { SetupProfileService } from './setup-profile-service';
 import { WorkflowRunError } from './workflows/runner';
 
 type RuntimePorts = {
   submit: LoopbackSubmit;
+  setupProfile: Pick<SetupProfileService, 'apply' | 'inspect'>;
   sessions: Pick<SessionService, 'list' | 'snapshot' | 'decideSessionPlan'>;
   automation: Pick<ScheduledJobService, 'list' | 'runNow'>;
   workflow: {
@@ -59,6 +65,7 @@ const stepSummary = (step: WorkflowStepRecord) => ({
   decision: step.decision,
   decisionForm: step.decisionForm,
   recommendation: step.recommendation?.reason,
+  decisionRefusals: step.decisionRefusals,
   result: step.result && {
     status: step.result.status,
     summary: step.result.summary,
@@ -74,6 +81,10 @@ export function configurationRuntime(ports: RuntimePorts) {
   const call = async (request: LoopbackRequest) => {
     const reply = await ports.submit(request);
     switch (reply.type) {
+      case 'manager-import-catalog':
+        return reply.catalog;
+      case 'manager-import-result':
+        return reply.result;
       case 'branch-leases':
         return reply.leases.map(({ repository, branch, owner }) => ({
           repository,
@@ -103,8 +114,36 @@ export function configurationRuntime(ports: RuntimePorts) {
     }
   };
 
-  const execute = async (command: RuntimeCommand) => {
+  const execute = async (
+    command: RuntimeCommand,
+    principal: ConfigurationPrincipal,
+  ) => {
     switch (command.kind) {
+      case 'manager-import-sources':
+        return managerImportSources;
+      case 'manager-import-list':
+        return call({ method: 'list-manager-import', input: command.input });
+      case 'manager-import-adopt':
+        return call({
+          method: 'adopt-manager-import',
+          input: { ...command.input, requestId: command.actionId },
+        });
+      case 'profile-inspect':
+        principal.authorize('read', {
+          area: 'setup-profile',
+          key: 'selection',
+        });
+        return { review: ports.setupProfile.inspect(command.input.file) };
+      case 'profile-apply': {
+        const result = await ports.setupProfile.apply(
+          { ...command.input, action: 'apply', actionId: command.actionId },
+          principal,
+        );
+        return {
+          review: ports.setupProfile.inspect(command.input.file),
+          receipt: result.receipt,
+        };
+      }
       case 'branch-lease-list':
         return call({ method: 'branch-leases', input: { action: 'list' } });
       case 'workflow-list':
@@ -231,10 +270,20 @@ export function configurationRuntime(ports: RuntimePorts) {
         return call({ method: 'decide-worker-plan', input: command.input });
     }
   };
-  return async (command: RuntimeCommand, authorize: () => void) => {
+  return async (
+    command: RuntimeCommand,
+    authorize: () => void,
+    principal: ConfigurationPrincipal,
+  ) => {
     authorize();
     try {
-      return await execute(command);
+      return await execute(command, {
+        ...principal,
+        authorize: (verb, target) => {
+          authorize();
+          principal.authorize(verb, target);
+        },
+      });
     } catch (error) {
       if (
         error instanceof SessionError ||

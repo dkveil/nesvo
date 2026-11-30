@@ -23,6 +23,7 @@ export async function workflowAdvice<T>(
   outputSchema: Record<string, unknown>,
   schema: z.ZodType<T>,
   signal: AbortSignal,
+  authorStarted?: (runId: string) => void,
 ): Promise<T | null> {
   signal.throwIfAborted();
   const origin = run.sessionId ? sessions.snapshot(run.sessionId) : undefined;
@@ -30,7 +31,8 @@ export async function workflowAdvice<T>(
     origin?.provider === run.gateProvider && origin.model === run.gateModel
       ? (origin.effort ?? undefined)
       : undefined;
-  const session = sessions.create(
+  if (authorStarted && !origin) return null;
+  const session = (authorStarted ? origin : undefined) ?? sessions.create(
     {
       title: `${run.workflow.name} / ${title}`.slice(0, 100),
       provider: run.gateProvider,
@@ -41,7 +43,9 @@ export async function workflowAdvice<T>(
     },
     { origin: { kind: 'workflow', runId: run.id } },
   );
-  const stop = () =>
+  let sent = false;
+  const wait = new AbortController();
+  const stop = () => sent &&
     sessions.stopActive(
       session.id,
       signal.reason === 'shutdown' ? 'host-shutdown' : undefined,
@@ -51,7 +55,7 @@ export async function workflowAdvice<T>(
     resolve = complete;
   });
   const release = sessions.onRunFinished(event => {
-    if (event.sessionId === session.id) resolve(event);
+    if (sent && event.sessionId === session.id) resolve(event);
   });
   signal.addEventListener('abort', stop, { once: true });
   try {
@@ -66,21 +70,30 @@ export async function workflowAdvice<T>(
           text,
           outputSchema,
           readOnly: true,
-          ephemeral: true,
+          ephemeral: !authorStarted,
           instructionsOnly: true,
           resultless: true,
         }) === 'sent'
-      )
+      ) {
+        sent = true;
+        const runId = sessions.snapshot(session.id)?.runId;
+        if (runId) authorStarted?.(runId);
         break;
+      }
       await delay(50, undefined, { signal });
     }
-    const event = await finished;
+    const event = await Promise.race([
+      finished,
+      delay(2 ** 30, null, { signal: AbortSignal.any([signal, wait.signal]), ref: false }),
+    ]);
+    if (!event) return null;
     const outcome = await sessions.finished(session.id, event.runId);
     signal.throwIfAborted();
     if (outcome.state !== 'completed') return null;
     const parsed = schema.safeParse(outcome.structured);
     return parsed.success ? parsed.data : null;
   } finally {
+    wait.abort();
     signal.removeEventListener('abort', stop);
     release();
   }

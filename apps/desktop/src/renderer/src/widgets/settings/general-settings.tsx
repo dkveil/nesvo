@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RestrictionsSettings } from './restrictions-settings';
 import { RefreshCw } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
 import {
@@ -56,6 +57,7 @@ export function GeneralSettings({
   };
   return (
     <div className="space-y-8">
+      <RestrictionsSettings />
       <SettingsSection title="Connection">
         <SettingsRow
           title={name}

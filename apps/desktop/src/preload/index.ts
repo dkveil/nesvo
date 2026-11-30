@@ -4,7 +4,8 @@ import {
   desktopUpdateStatusSchema,
   retentionDaysSchema,
   transcriptRetentionSchema,
-  workLaptopPolicySchema,
+  restrictionStatusSchema,
+  restrictionSettingInputSchema,
 } from '@nesvo/contracts';
 import { contextBridge, ipcRenderer as electronIpcRenderer } from 'electron';
 import {
@@ -703,6 +704,13 @@ const api: DesktopApi = {
           hostIdSchema.parse(hostId),
         ),
       ),
+    restriction: async input =>
+      configurationResultSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:restriction-setting',
+          restrictionSettingInputSchema.parse(input),
+        ),
+      ),
     projectBrowser: async (input, hostId) =>
       configurationResultSchema.parse(
         await ipcRenderer.invoke(
@@ -930,13 +938,9 @@ const api: DesktopApi = {
   deleteLocalData: async confirmation => {
     await ipcRenderer.invoke('nesvo:delete-local-data', confirmation);
   },
-  workLaptopPolicy: async () =>
-    workLaptopPolicySchema.parse(
-      await ipcRenderer.invoke('nesvo:work-laptop-policy'),
-    ),
-  setWorkLaptopPolicy: async enabled =>
-    workLaptopPolicySchema.parse(
-      await ipcRenderer.invoke('nesvo:set-work-laptop-policy', enabled),
+  restrictions: async () =>
+    restrictionStatusSchema.parse(
+      await ipcRenderer.invoke('nesvo:restrictions'),
     ),
   backupDatabase: async hostId =>
     databaseBackupSchema.parse(

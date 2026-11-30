@@ -18,7 +18,7 @@ export const computerAutonomyLevelDescriptions: Record<
 > = {
   ask: 'Nesvo asks before every decision, as it always has.',
   auto: 'Nesvo answers its own questions for you. Calls that can delete data or rewrite Git history still ask.',
-  full: 'Nothing asks. Destructive calls run too, and Full access counts as allowed on this computer.',
+  full: 'Nesvo resolves eligible destructive calls, and Full access counts as allowed where available. Human workflow gates stay with you.',
 };
 
 const levelRank: Record<ComputerAutonomyLevel, number> = {
@@ -131,11 +131,11 @@ export const autonomyCategories = [
   {
     id: 'workflow-gate',
     label: 'Workflow gates',
-    description: 'Human steps in a workflow run.',
-    policy: 'level',
-    from: 'auto',
-    answer: 'Follow the recommendation, otherwise approve',
-    stage: 'connected',
+    description: 'Human steps stay with the owner.',
+    policy: 'hold',
+    from: 'full',
+    answer: 'Decide in the Inbox',
+    stage: 'integration',
   },
   {
     id: 'gate-proposal',
@@ -468,7 +468,8 @@ export function resolveAutonomy(
     scope: winner?.scope ?? ({ kind: 'computer' } as const),
     category: winner?.category ?? null,
   };
-  if (level === 'ask') return { ...base, outcome: 'ask' };
+  if (level === 'ask' || decision.category === 'workflow-gate')
+    return { ...base, outcome: 'ask' };
   if (
     autonomyCategory(decision.category).policy === 'hold' &&
     !winner?.category

@@ -305,8 +305,8 @@ export function AutonomySettings({
           />
         ))}
         <p className="px-2 pt-1">
-          A gate form that needs your input, a question a session asks you and
-          items posted from outside always wait.
+          Human workflow gates are owner decisions. Session questions and items
+          posted from outside also wait.
         </p>
         <p className="px-2">
           At Auto, Claude Code decides risky calls in its own Auto mode. Nesvo

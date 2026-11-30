@@ -5,7 +5,6 @@ import {
   type DesktopApi,
   type SessionGroup,
   type TranscriptRetention,
-  type WorkLaptopPolicy,
 } from '@nesvo/contracts';
 import { groupPath } from '../session-sidebar/session-tree';
 import { errorDetail } from '@/entities/session';
@@ -22,7 +21,6 @@ import {
   SelectValue,
 } from '@/shared/ui/select';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Switch } from '@/shared/ui/switch';
 
 export function DataPrivacySettings({
   api,
@@ -31,8 +29,7 @@ export function DataPrivacySettings({
   api: DesktopApi;
   localConnected: boolean;
 }) {
-  const { workLaptopPolicy, transcriptRetention } = api;
-  const [policy, setPolicy] = useState<WorkLaptopPolicy>();
+  const { transcriptRetention } = api;
   const [retention, setRetention] = useState<TranscriptRetention>();
   const [days, setDays] = useState('');
   const [pending, setPending] = useState(false);
@@ -51,11 +48,6 @@ export function DataPrivacySettings({
         .catch(failure => setError(errorDetail(failure)));
   }, [api, localConnected]);
 
-  useEffect(() => {
-    void workLaptopPolicy()
-      .then(setPolicy)
-      .catch(failure => setError(errorDetail(failure)));
-  }, [workLaptopPolicy]);
   useEffect(() => {
     if (!localConnected) return;
     void transcriptRetention()
@@ -91,40 +83,6 @@ export function DataPrivacySettings({
   return (
     <>
       <SettingsSection title="Privacy">
-        <SettingsRow
-          title="Work laptop mode"
-          description={
-            <div className="space-y-1">
-              <p>
-                Blocks Phone access and remote computers. Desktop notifications
-                use generic text.
-              </p>
-              {policy?.enforced && <p>Enforced by policy</p>}
-              {policy?.automaticallyEnabled && (
-                <p>
-                  Turned on because this computer is managed by an organization.
-                </p>
-              )}
-              {policy && policy.enabled !== policy.requested && (
-                <p>
-                  Quit and reopen Nesvo to turn this mode{' '}
-                  {policy.requested ? 'on' : 'off'}.
-                </p>
-              )}
-            </div>
-          }
-        >
-          <Switch
-            aria-label="Work laptop mode"
-            checked={policy?.requested ?? false}
-            disabled={pending || !policy || policy.enforced}
-            onCheckedChange={value =>
-              void action(async () =>
-                setPolicy(await api.setWorkLaptopPolicy(value)),
-              )
-            }
-          />
-        </SettingsRow>
         <SettingsRow
           title="Transcript retention"
           description="Expires inactive archived sessions and old cached transcript search entries on this computer. Leave the field blank to keep forever."

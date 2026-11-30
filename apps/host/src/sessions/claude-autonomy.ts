@@ -60,6 +60,7 @@ export class ClaudeAutonomyStore {
   constructor(
     private readonly database: DatabaseSync,
     private readonly full: (session: Session | null) => boolean = () => false,
+    private readonly available = () => true,
   ) {}
 
   private read(key: string): unknown {
@@ -116,6 +117,7 @@ export class ClaudeAutonomyStore {
   }
 
   epoch() {
+    if (!this.available()) return null;
     return this.settings().epoch ?? (this.full(null) ? autonomyEpoch : null);
   }
 
@@ -160,6 +162,7 @@ export class ClaudeAutonomyStore {
       !session.externalAttachment &&
       !relative(realpathSync(session.directory), session.directory) &&
       implicit &&
+      this.available() &&
       this.full(session)
     )
       return;

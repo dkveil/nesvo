@@ -5,7 +5,6 @@ import {
   desktopConfigurationOwnerInputSchema,
   type DesktopConfigurationOwnerResult,
   type HostId,
-  workLaptopRestriction,
 } from '@nesvo/contracts';
 import type { ComputerManager } from './computer-manager';
 import type { mobileAccess } from './mobile-access';
@@ -15,9 +14,7 @@ export async function completeConfigurationReview(
   hostId: HostId,
   computers: ComputerManager,
   mobile: ReturnType<typeof mobileAccess>,
-  restricted: boolean,
 ): Promise<DesktopConfigurationOwnerResult> {
-  if (restricted) throw new Error(workLaptopRestriction);
   const { review, operation } =
     desktopConfigurationOwnerInputSchema.parse(input);
   if (

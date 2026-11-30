@@ -12,6 +12,13 @@ export type AccessLevel = 'none' | 'read' | 'propose' | 'apply' | 'direct';
 
 export const configurationAreaLabels: Record<ConfigurationArea, string> = {
   settings: 'Settings',
+  'phone-access-allowed': 'Phone access allowed',
+  'remote-computers-allowed': 'Remote computers allowed',
+  'notification-content': 'Notification content',
+  'auto-mode-available': 'Auto mode available',
+  'full-permission-mode-available': 'Full access mode available',
+  'verify-branch-leases': 'Verify branch leases',
+  'require-template-limits': 'Require declared limits for templated values',
   computer: 'Computer settings',
   'session-settings': 'Session settings',
   operations: 'Integrations and trust',

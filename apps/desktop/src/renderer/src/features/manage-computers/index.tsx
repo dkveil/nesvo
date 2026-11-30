@@ -3,7 +3,7 @@ import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   sshComputerInputSchema,
-  workLaptopRestriction,
+  remoteComputersRestriction,
   type Computer,
   type DesktopApi,
 } from '@nesvo/contracts';
@@ -45,7 +45,7 @@ type Props = {
   defaultFolders: DefaultSessionFolders;
   api: Pick<
     DesktopApi,
-    | 'workLaptopPolicy'
+    | 'restrictions'
     | 'chooseDirectory'
     | 'addComputer'
     | 'connectComputer'
@@ -120,16 +120,18 @@ export function ManageComputers({
   review,
 }: Props) {
   const [error, setError] = useState('');
-  const { workLaptopPolicy } = api;
+  const { restrictions } = api;
   const [worktree, setWorktree] = useState(
     () => readNewSessionDefaults().worktree,
   );
   const [restricted, setRestricted] = useState<boolean>();
   useEffect(() => {
-    void workLaptopPolicy()
-      .then(policy => setRestricted(policy.enabled))
+    void restrictions()
+      .then(policy =>
+        setRestricted(policy.values['remote-computers-allowed'] === false),
+      )
       .catch(failure => setError(errorDetail(failure)));
-  }, [workLaptopPolicy]);
+  }, [restrictions]);
   const [adding, setAdding] = useState(Boolean(review));
   const [activeReview, setActiveReview] = useState(review);
   const [revoked, setRevoked] = useState(false);
@@ -283,7 +285,9 @@ export function ManageComputers({
             )
           }
         >
-          {restricted && <InlineNotice>{workLaptopRestriction}</InlineNotice>}
+          {restricted && (
+            <InlineNotice>{remoteComputersRestriction}</InlineNotice>
+          )}
           {computers.map(computer => (
             <section
               key={computer.id}
