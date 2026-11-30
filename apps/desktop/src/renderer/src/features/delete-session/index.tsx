@@ -8,7 +8,7 @@ import { errorDetail, type Session } from '@/entities/session';
 import { hostKey } from '@/shared/lib/host-key';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Toast, ToastRegion } from '@/shared/ui/toast';
+import { Toast } from '@/shared/ui/toast';
 
 type DeletionApi = Pick<DesktopApi, 'deleteSession' | 'restoreSession'>;
 
@@ -134,35 +134,31 @@ export function SessionDeletion({
       >
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
       </ConfirmDialog>
-      {pending.length > 0 && (
-        <ToastRegion>
-          {pending.slice(-VISIBLE_TOASTS).map(item => (
-            <Toast
-              key={item.key}
-              data-session-deletion={item.sessionId}
-              tone={item.error ? 'error' : item.restoring ? 'loading' : 'info'}
-              title={
-                item.error ||
-                (item.restoring
-                  ? `Restoring “${item.title}”…`
-                  : `Deleted “${item.title}”`)
-              }
-              description={
-                item.error || item.restoring
-                  ? undefined
-                  : `Undo within ${secondsLabel(item.expiresAt - Date.now())}`
-              }
-              action={{
-                label: item.error ? 'Try again' : 'Undo',
-                disabled: item.restoring,
-                onClick: () => void undo(item),
-              }}
-              onDismiss={() => dismiss(item.key)}
-              dismissLabel="Dismiss deletion notice"
-            />
-          ))}
-        </ToastRegion>
-      )}
+      {pending.slice(-VISIBLE_TOASTS).map(item => (
+        <Toast
+          key={item.key}
+          data-session-deletion={item.sessionId}
+          tone={item.error ? 'error' : item.restoring ? 'loading' : 'info'}
+          title={
+            item.error ||
+            (item.restoring
+              ? `Restoring “${item.title}”…`
+              : `Deleted “${item.title}”`)
+          }
+          description={
+            item.error || item.restoring
+              ? undefined
+              : `Undo within ${secondsLabel(item.expiresAt - Date.now())}`
+          }
+          action={{
+            label: item.error ? 'Try again' : 'Undo',
+            disabled: item.restoring,
+            onClick: () => void undo(item),
+          }}
+          onDismiss={() => dismiss(item.key)}
+          dismissLabel="Dismiss deletion notice"
+        />
+      ))}
     </>
   );
 }

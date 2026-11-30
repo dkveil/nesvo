@@ -27,7 +27,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { MergedWorktreeBatch } from '@/features/merged-worktree-cleanup/merged-worktree-batch';
-import { Toast, ToastRegion } from '@/shared/ui/toast';
+import { Toast } from '@/shared/ui/toast';
 import {
   cleanupCandidates,
   cleanupPresets,
@@ -342,43 +342,39 @@ export function SessionCleanup({
         </DialogContent>
       </Dialog>
       {finishedCount !== null && finishedCount > 0 && (
-        <ToastRegion>
-          <Toast
-            data-merged-cleanup-toast=""
-            tone="success"
-            title={`Finished ${sessionCount(finishedCount)}`}
-            description="Worktrees removed and sessions archived. History is kept under Archived."
-            onDismiss={() => setFinishedCount(null)}
-            dismissLabel="Dismiss clean-up notice"
-          />
-        </ToastRegion>
+        <Toast
+          data-merged-cleanup-toast=""
+          tone="success"
+          title={`Finished ${sessionCount(finishedCount)}`}
+          description="Worktrees removed and sessions archived. History is kept under Archived."
+          onDismiss={() => setFinishedCount(null)}
+          dismissLabel="Dismiss clean-up notice"
+        />
       )}
       {batch && (
-        <ToastRegion>
-          <Toast
-            data-session-cleanup-toast=""
-            tone={batch.restoring ? 'loading' : 'success'}
-            title={
-              batch.restoring
-                ? `Restoring ${sessionCount(batch.sessions.length)}…`
-                : batch.sessions.length === batch.requested
-                  ? `Archived ${sessionCount(batch.sessions.length)}`
-                  : `Archived ${batch.sessions.length} of ${sessionCount(batch.requested)}`
-            }
-            description={
-              batch.restoring
-                ? undefined
-                : 'History is kept. Find them under Archived.'
-            }
-            action={{
-              label: 'Undo',
-              disabled: batch.restoring,
-              onClick: () => void undo(batch),
-            }}
-            onDismiss={dismissBatch}
-            dismissLabel="Dismiss archive notice"
-          />
-        </ToastRegion>
+        <Toast
+          data-session-cleanup-toast=""
+          tone={batch.restoring ? 'loading' : 'success'}
+          title={
+            batch.restoring
+              ? `Restoring ${sessionCount(batch.sessions.length)}…`
+              : batch.sessions.length === batch.requested
+                ? `Archived ${sessionCount(batch.sessions.length)}`
+                : `Archived ${batch.sessions.length} of ${sessionCount(batch.requested)}`
+          }
+          description={
+            batch.restoring
+              ? undefined
+              : 'History is kept. Find them under Archived.'
+          }
+          action={{
+            label: 'Undo',
+            disabled: batch.restoring,
+            onClick: () => void undo(batch),
+          }}
+          onDismiss={dismissBatch}
+          dismissLabel="Dismiss archive notice"
+        />
       )}
     </>
   );

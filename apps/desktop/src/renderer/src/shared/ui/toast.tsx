@@ -1,4 +1,5 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, useId, type ComponentProps, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { CircleCheck, CircleX, Info, X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -11,10 +12,6 @@ type ToastAction = {
   label: string;
   onClick: () => void;
   disabled?: boolean;
-};
-
-type ToastRegionProps = ComponentProps<'section'> & {
-  label?: string;
 };
 
 type ToastProps = Omit<ComponentProps<'div'>, 'title'> & {
@@ -39,25 +36,24 @@ const iconTone: Record<NonNullable<ToastProps['tone']>, string> = {
   error: 'text-error-foreground',
 };
 
-export function ToastRegion({
-  label = 'Notifications',
-  className,
-  ...props
-}: ToastRegionProps) {
-  return (
-    <section
-      data-slot="toast-region"
-      aria-label={label}
-      className={cn(
-        'pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4',
-        className,
-      )}
-      {...props}
-    />
-  );
+export function Toast(props: ToastProps) {
+  const id = useId();
+  useEffect(() => {
+    toast.custom(() => <ToastContent {...props} />, {
+      id,
+      duration: Infinity,
+      dismissible: false,
+    });
+  }, [id, props]);
+  useEffect(() => {
+    return () => {
+      toast.dismiss(id);
+    };
+  }, [id]);
+  return null;
 }
 
-export function Toast({
+function ToastContent({
   tone = 'info',
   title,
   description,
@@ -76,8 +72,7 @@ export function Toast({
       aria-live={tone === 'error' ? 'assertive' : 'polite'}
       aria-atomic="true"
       className={cn(
-        'pointer-events-auto flex w-full max-w-sm min-w-0 items-center gap-2 rounded-surface border py-1.5 pr-1.5 pl-3 text-ui glass-popover',
-        'duration-base ease-out animate-in fade-in-0 slide-in-from-bottom-2',
+        'flex w-full min-w-0 items-center gap-2 rounded-surface border bg-popover py-1.5 pr-1.5 pl-3 text-ui shadow-lg',
         className,
       )}
       {...props}

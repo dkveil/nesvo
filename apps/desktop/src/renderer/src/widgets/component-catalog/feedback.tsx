@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Tone } from '@/entities/status/tone';
 import { CalendarClock, Plus } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
@@ -264,22 +265,8 @@ export function FeedbackSection() {
           ))}
         </div>
       </Specimen>
-      <Specimen title="Toast" source="shared/ui/toast.tsx · ToastRegion">
-        <div className="flex flex-col items-start gap-2">
-          <Toast
-            title="Deleted “Sample session”"
-            description="Undo within 30 seconds"
-            action={{ label: 'Undo', onClick: () => {} }}
-            onDismiss={() => {}}
-          />
-          <Toast tone="success" title="Restored “Sample session”" />
-          <Toast tone="loading" title="Restoring the session…" />
-          <Toast
-            tone="error"
-            title="Sample error: the session could not be restored."
-            onDismiss={() => {}}
-          />
-        </div>
+      <Specimen title="Toast" source="shared/ui/toast.tsx ? sonner.tsx">
+        <ToastSpecimens />
       </Specimen>
       <Specimen title="EmptyState" source="shared/ui/empty-state.tsx">
         <div className="grid gap-3 md:grid-cols-2">
@@ -308,5 +295,58 @@ export function FeedbackSection() {
         </div>
       </Specimen>
     </CatalogSection>
+  );
+}
+
+function ToastSpecimens() {
+  const [tone, setTone] = useState<'info' | 'success' | 'error' | 'loading'>();
+  const dismiss = () => setTone(undefined);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={() => setTone('info')}>
+        Info with Undo
+      </Button>
+      <Button variant="secondary" onClick={() => setTone('success')}>
+        Success
+      </Button>
+      <Button variant="secondary" onClick={() => setTone('error')}>
+        Error
+      </Button>
+      <Button variant="secondary" onClick={() => setTone('loading')}>
+        Loading
+      </Button>
+      {tone === 'info' && (
+        <Toast
+          tone="info"
+          title="Archived sample session"
+          description="History is kept under Archived."
+          action={{ label: 'Undo', onClick: () => setTone('success') }}
+          onDismiss={dismiss}
+          dismissLabel="Dismiss archive notice"
+        />
+      )}
+      {tone === 'success' && (
+        <Toast
+          tone="success"
+          title="Restored sample session"
+          onDismiss={dismiss}
+        />
+      )}
+      {tone === 'error' && (
+        <Toast
+          tone="error"
+          title="The session could not be restored."
+          onDismiss={dismiss}
+        />
+      )}
+      {tone === 'loading' && (
+        <Toast
+          tone="loading"
+          title="Restoring the session?"
+          action={{ label: 'Undo', onClick: dismiss, disabled: true }}
+          onDismiss={dismiss}
+        />
+      )}
+    </div>
   );
 }
