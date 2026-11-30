@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import type { WorkerWorktreeResult } from '@nesvo/contracts';
+import type {
+  WorkerWorktreeInput,
+  WorkerWorktreeResult,
+} from '@nesvo/contracts';
 import { errorDetail, type Session } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import {
@@ -13,9 +16,24 @@ import {
 import { WorkerDiff } from './worker-diff';
 import { StatusMessage } from '@/shared/ui/status-message';
 
-type Props = { parent: Session; worker: Session; enabled: boolean };
+export type WorkerWorktreeRequest = (
+  input: WorkerWorktreeInput,
+  hostId: string,
+) => Promise<WorkerWorktreeResult>;
 
-export function WorkerWorktree({ parent, worker, enabled }: Props) {
+export type WorkerWorktreeProps = {
+  parent: Session;
+  worker: Session;
+  enabled: boolean;
+  onRequest: WorkerWorktreeRequest;
+};
+
+export function WorkerWorktree({
+  parent,
+  worker,
+  enabled,
+  onRequest,
+}: WorkerWorktreeProps) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<WorkerWorktreeResult | null>(null);
   const [action, setAction] = useState<'merge' | 'discard' | null>(null);
@@ -29,12 +47,7 @@ export function WorkerWorktree({ parent, worker, enabled }: Props) {
     setOpen(true);
     setPending(true);
     try {
-      setResult(
-        await window.nesvo.workerWorktree(
-          { ...target, action: 'read' },
-          parent.hostId,
-        ),
-      );
+      setResult(await onRequest({ ...target, action: 'read' }, parent.hostId));
     } catch (failure) {
       setError(errorDetail(failure));
     } finally {
@@ -46,7 +59,7 @@ export function WorkerWorktree({ parent, worker, enabled }: Props) {
     setPending(true);
     setError('');
     try {
-      await window.nesvo.workerWorktree(
+      await onRequest(
         {
           ...target,
           action,

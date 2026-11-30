@@ -12,15 +12,16 @@ import { useNow } from '@/shared/lib/use-now';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { WorkerItem } from './worker-item';
 import { activeChild } from './worker-status';
-import { WorkerWorktree } from './worker-worktree';
+import { WorkerWorktree, type WorkerWorktreeRequest } from './worker-worktree';
 import { ContinueAllWorkers, WorkerContinue } from './worker-restart';
 import { StatusMessage } from '@/shared/ui/status-message';
 
-type Props = {
+export type DelegationsProps = {
   session: Session;
   children: Session[];
   enabled: boolean;
   worktreeActions?: boolean;
+  onWorkerWorktree: WorkerWorktreeRequest;
   pending: Record<string, boolean>;
   restartEnabled: boolean;
   restartPending: boolean;
@@ -45,6 +46,7 @@ export function Delegations({
   children,
   enabled,
   worktreeActions,
+  onWorkerWorktree,
   pending,
   restartEnabled,
   restartPending,
@@ -53,7 +55,7 @@ export function Delegations({
   onDecision,
   onPlanDecision,
   onSelect,
-}: Props) {
+}: DelegationsProps) {
   const now = useNow(ELAPSED_TICK_MS);
   const agentTurnVisible = session.messages.some(
     message => message.runId === session.runId && message.author === 'agent',
@@ -122,7 +124,12 @@ export function Delegations({
     child.runId &&
     child.status !== 'running' &&
     child.status !== 'stopping' ? (
-      <WorkerWorktree parent={session} worker={child} enabled={enabled} />
+      <WorkerWorktree
+        parent={session}
+        worker={child}
+        enabled={enabled}
+        onRequest={onWorkerWorktree}
+      />
     ) : undefined;
   return (
     <section aria-label="Workers" data-workers="">

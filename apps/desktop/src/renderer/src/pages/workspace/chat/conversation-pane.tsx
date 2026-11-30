@@ -544,6 +544,7 @@ export function ConversationPane({
             worktreeActions={selectedComputer?.capabilities.includes(
               'coordinator-workers',
             )}
+            onWorkerWorktree={window.nesvo.workerWorktree}
             pending={delegationPending}
             restartEnabled={
               operationEnabled &&
