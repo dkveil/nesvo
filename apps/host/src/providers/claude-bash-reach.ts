@@ -18,6 +18,7 @@ type ShellScan = {
   substitutions: string[];
   opaque: boolean;
   heredoc: boolean;
+  grouped: boolean;
 };
 type DenyTarget = { program: string | null; stems: string[] };
 
@@ -308,6 +309,7 @@ function scanShell(source: string): ShellScan | null {
     substitutions: [],
     opaque: false,
     heredoc: false,
+    grouped: false,
   };
   let words: ShellWord[] = [];
   let redirects: ShellRedirect[] = [];
@@ -381,6 +383,7 @@ function scanShell(source: string): ShellScan | null {
     }
     const separator = separators.find(item => rest.startsWith(item));
     if (separator || character === '(' || character === ')') {
+      if (!separator || separator === ';;') scan.grouped = true;
       if (!finishCommand(separator ?? character)) return null;
       index += separator?.length ?? 1;
       continue;
@@ -656,6 +659,7 @@ export function routineBashCommand(
     !scan ||
     scan.opaque ||
     scan.heredoc ||
+    scan.grouped ||
     scan.substitutions.length ||
     reaches(scan, { program: 'git', stems: ['push'] }, 0, false)
   )
