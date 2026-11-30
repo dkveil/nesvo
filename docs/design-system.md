@@ -6,6 +6,8 @@ The desktop renderer has one component library in `apps/desktop/src/renderer/src
 
 Open **Settings → Development → Components** in a development build. The catalog renders shared and entity components in dark and light, including interactive menus, dialogs and notifications. Packaged builds exclude it.
 
+**Scenario galleries.** **Settings → Development → Scenarios** renders every listed situation of the session list and the chat with the production components (SessionSidebar, Conversation, Delegations, ChildDecisions, StageRecord, SessionReviews and the dialogs around them) fed with typed fixtures from `widgets/scenario-gallery/fixtures`. Fixtures are parsed with the shared contract schemas and share one clock, so relative times stay stable when the clock is fixed for screenshots. Each situation keeps its inventory ID (`SL-…`, chat IDs such as `U01` or `P12`, `GA-…`); a lettered suffix marks a variant. Interactive states such as open menus, hover, drag and typed search come from a short play step on the rendered component, never from gallery-only markup. A situation whose component still calls the host directly, or still lacks a fixture, appears as a Not rendered entry that names the file and line to change. **Show all** stacks an area for quick review. Packaged builds exclude the galleries.
+
 ## Review before presenting UI
 
 - [ ] Use one type scale for page titles, section labels, row titles, row descriptions and helper text. Avoid ad-hoc sizes and keep labels no larger than their controls.
