@@ -2142,7 +2142,7 @@ async function smokeDesktop() {
     await readFile(providerConfig, 'utf8'),
     'provider-owned settings',
   );
-  assert.equal(await readFile(managedPolicy, 'utf8'), '');
+  assert.equal(await readFile(managedPolicy, 'utf8'), JSON.stringify(pins));
   console.log(
     JSON.stringify({
       dataPrivacy: 'policy, diagnostics and local erase verified',
