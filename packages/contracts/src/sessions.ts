@@ -299,6 +299,34 @@ export const sessionInterruptionSchema = z.strictObject({
   at: z.iso.datetime(),
 });
 export type SessionInterruption = z.infer<typeof sessionInterruptionSchema>;
+export const sessionFailureCauseSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('sign-in-required'),
+    provider: providerSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('usage-limit'),
+    provider: providerSchema,
+    limitKind: z.enum(['rate', 'account']),
+    resetsAt: z.iso.datetime().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('provider-disconnected'),
+    provider: providerSchema,
+    exitCode: z.int().optional(),
+    signal: z.string().regex(/^SIG[A-Z0-9]+$/).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('interrupted'),
+    reason: z.enum(['operator-stop', 'host-shutdown', 'host-restart']),
+  }),
+  z.strictObject({
+    kind: z.literal('provider-error'),
+    provider: providerSchema,
+    category: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
+  }),
+]);
+export type SessionFailureCause = z.infer<typeof sessionFailureCauseSchema>;
 export const SESSION_BRANCH_PATTERN =
   /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._/-]+(?<![./])(?<!\.lock)$/;
 export const sessionIsolationSchema = z.strictObject({
@@ -602,6 +630,7 @@ export const sessionMessageSchema = z.strictObject({
   skillHash: skillHashSchema.optional(),
   skill: skillReferenceSchema.optional(),
   interruption: sessionInterruptionSchema.nullable().optional(),
+  failureCause: sessionFailureCauseSchema.optional(),
   usage: turnUsageSchema.nullable().default(null),
   costWarning: z.string().max(2000).optional(),
   usageWarning: z.string().max(1000).optional(),
@@ -720,6 +749,7 @@ export const sessionSchema = z.strictObject({
   worktree: sessionWorktreeSchema.optional(),
   status: sessionStateSchema,
   error: z.string().nullable(),
+  failureCause: sessionFailureCauseSchema.optional(),
   interruption: sessionInterruptionSchema.nullable().optional(),
   activity: z.string().nullable(),
   activities: z
