@@ -1,14 +1,11 @@
+import { RelativeTime } from '@/shared/ui/relative-time';
 import {
   desktopSessionSchema,
   providerSchema,
   sessionModeSchema,
   type SubsessionEntry,
 } from '@nesvo/contracts';
-import {
-  ChecksIcon,
-  PullRequestStateIcon,
-  RelativeTime,
-} from '@/entities/pull-request';
+import { ChecksIcon, PullRequestStateIcon } from '@/entities/pull-request';
 import { DecisionRow } from '@/entities/review/decision-row';
 import { ModeIcon, ProviderGlyph, type Session } from '@/entities/session';
 import { SubsessionRow } from '@/entities/session/subsession-row';
@@ -47,7 +44,6 @@ const FILE_STATUSES: FileChangeStatus[] = [
   'renamed',
   'copied',
   'unchanged',
-  'untracked',
   'changed',
 ];
 
@@ -147,7 +143,6 @@ function SessionSpecimens() {
       <SubsessionRow
         entry={running}
         now={SAMPLE_NOW}
-        density="two-line"
         parentDirectory="C:/Projects/sample-app"
         onOpen={() => undefined}
         onStop={() => undefined}
@@ -155,7 +150,7 @@ function SessionSpecimens() {
       <SubsessionRow
         entry={complete}
         now={SAMPLE_NOW}
-        density="compact"
+        compact
         onOpen={() => undefined}
       />
       <SubsessionRow
@@ -174,7 +169,7 @@ function SessionSpecimens() {
       {(['heading', 'summary'] as const).map(alignActions => (
         <DecisionRow
           key={alignActions}
-          alignActions={alignActions}
+          centerActions={alignActions === 'summary'}
           heading="Approve a sample change"
           details="The worker wants to update the review fixture."
         >

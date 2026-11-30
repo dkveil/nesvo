@@ -14,7 +14,7 @@ import { subsessionStatus, type SubsessionStatus } from './subsession-status';
 type SubsessionRowProps = {
   entry: SubsessionEntry<Session>;
   now: number;
-  density?: 'two-line' | 'compact';
+  compact?: boolean;
   parentDirectory?: string;
   stopping?: boolean;
   stopDisabled?: boolean;
@@ -52,7 +52,7 @@ function ProviderMark({
 export function SubsessionRow({
   entry,
   now,
-  density = 'two-line',
+  compact = false,
   parentDirectory,
   stopping = false,
   stopDisabled = false,
@@ -68,7 +68,6 @@ export function SubsessionRow({
     parentDirectory && session.directory !== parentDirectory
       ? directoryLabel(session.directory)
       : '';
-  const compact = density === 'compact';
   const stateWord = status.attention && (
     <span className={status.attention && toneText[status.tone]}>
       {status.state}
@@ -79,7 +78,7 @@ export function SubsessionRow({
   );
   return (
     <ListRow
-      density={density}
+      density={compact ? 'compact' : 'two-line'}
       size={compact ? 'md' : 'sm'}
       data-subsession-row=""
       data-active={active ? '' : undefined}

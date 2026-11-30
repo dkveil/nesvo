@@ -1,11 +1,10 @@
 import { ListGroup } from '@/shared/ui/list-group';
 import { useMemo, useState } from 'react';
 import { parsePatchFiles, type FileDiffMetadata } from '@pierre/diffs';
-import { DiffStat } from '@/entities/file-change';
+import { ChangedFileRow, DiffStat } from '@/entities/file-change';
 import { DiffFileView } from '@/features/diff-viewer/diff-file-view';
 import { WrapToggle } from '@/features/diff-viewer/diff-view-toggles';
 import { useDiffWrap } from '@/features/diff-viewer/use-diff-wrap';
-import { ListRow } from '@/shared/ui/list-row';
 
 const patchFiles = (patch: string) => {
   try {
@@ -67,14 +66,12 @@ export function WorkerDiff({
           className="max-h-32 overflow-auto"
         >
           {files.map(({ file, additions, deletions }) => (
-            <ListRow
+            <ChangedFileRow
               key={file.name}
-              title={file.name}
+              path={file.name}
               selected={selected === file}
-              className="rounded-none data-selected:bg-transparent data-selected:text-info-foreground"
-              trailing={
-                <DiffStat additions={additions} deletions={deletions} />
-              }
+              additions={additions}
+              deletions={deletions}
               mainProps={{
                 'aria-label': `View changes in ${file.name}`,
                 'aria-pressed': selected === file,

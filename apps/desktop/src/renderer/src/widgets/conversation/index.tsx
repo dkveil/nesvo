@@ -1,3 +1,4 @@
+import { Heading } from '@/shared/ui/heading';
 import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
 import { Badge } from '@/shared/ui/badge';
 import {
@@ -86,6 +87,7 @@ import {
 } from '@/features/file-mentions/references';
 import { useFileMentionPicker } from '@/features/file-mentions/use-file-mention-picker';
 import { MessageBody } from './message-body';
+import { MessageBubble } from '@/shared/ui/message-bubble';
 import { interruptionLabels } from './interruption-labels';
 import { MessageArticle } from './message-article';
 import { isDelegationReply } from '@/entities/session/delegation-reply';
@@ -1511,10 +1513,9 @@ export function Conversation({
                         <span>{entry.held ? 'Held' : 'Queued'}</span>
                       </Badge>
                     </Hint>
-                    <MessageBody
-                      body={entry.text}
-                      className="max-w-[85%] rounded-composer border border-dashed px-3.5 py-2 text-ui leading-relaxed"
-                    />
+                    <MessageBubble queued>
+                      <MessageBody body={entry.text} />
+                    </MessageBubble>
                     <div className="flex items-center gap-1">
                       <Button
                         type="button"
@@ -1659,9 +1660,7 @@ export function Conversation({
         </ScrollArea>
         {empty && !finishedWorktree && (
           <div className="mx-auto mt-auto w-full max-w-(--composer-max-width) px-5 pt-10 pb-5 text-center">
-            <h2 className="text-title font-semibold">
-              What would you like to work on?
-            </h2>
+            <Heading level="page">What would you like to work on?</Heading>
           </div>
         )}
         <div

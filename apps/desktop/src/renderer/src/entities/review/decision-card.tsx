@@ -1,10 +1,28 @@
 import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { DecisionRow } from '@/entities/review/decision-row';
+import {
+  ArrowUpRight,
+  Bot,
+  FileCheck2,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import { DecisionRow } from './decision-row';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 
-type ActionItemProps = Omit<ComponentProps<'article'>, 'title' | 'summary'> & {
+type DecisionKind = 'operation' | 'worker' | 'result';
+
+const kindIcons: Record<DecisionKind, LucideIcon> = {
+  operation: ShieldCheck,
+  worker: Bot,
+  result: FileCheck2,
+};
+
+type DecisionCardProps = Omit<
+  ComponentProps<'article'>,
+  'title' | 'summary'
+> & {
+  kind?: DecisionKind;
   openLabel?: string;
   title: string;
   onOpen?: () => void;
@@ -23,7 +41,8 @@ type ActionItemProps = Omit<ComponentProps<'article'>, 'title' | 'summary'> & {
   nested?: boolean;
 };
 
-export function ActionItem({
+export function DecisionCard({
+  kind,
   title,
   onOpen,
   location,
@@ -43,7 +62,8 @@ export function ActionItem({
   openLabel = `Open session: ${title}`,
   className,
   ...props
-}: ActionItemProps) {
+}: DecisionCardProps) {
+  const KindIcon = kind && kindIcons[kind];
   const [uncontrolled, setUncontrolled] = useState(false);
   const open = detailsOpen ?? uncontrolled;
   const toggle = () => {
@@ -73,7 +93,11 @@ export function ActionItem({
     ),
   ].filter(Boolean);
   return (
-    <article {...props} className={cn('@container/inbox-item', className)}>
+    <article
+      {...props}
+      data-decision-kind={kind}
+      className={cn('@container/inbox-item', className)}
+    >
       <DecisionRow
         className={cn(
           '@max-[520px]/inbox-item:[&>div]:flex! @max-[520px]/inbox-item:[&>div]:flex-col @max-[520px]/inbox-item:[&>div]:items-stretch! @max-[520px]/inbox-item:[&_[data-inbox-actions]]:justify-start!',
@@ -81,8 +105,19 @@ export function ActionItem({
         )}
         heading={
           <>
-            {typeLabel && (
-              <span className="shrink-0 text-muted-foreground">
+            {(KindIcon || typeLabel) && (
+              <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                {KindIcon && (
+                  <KindIcon
+                    aria-hidden="true"
+                    className={cn(
+                      'size-3.5',
+                      kind === 'operation' && 'text-warning-foreground',
+                      kind === 'worker' && 'text-info-foreground',
+                      kind === 'result' && 'text-success-foreground',
+                    )}
+                  />
+                )}
                 {typeLabel}
               </span>
             )}

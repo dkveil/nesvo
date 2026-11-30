@@ -1,4 +1,6 @@
-import type { Tone } from '@/entities/status/tone';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
+import { ComputerStatus } from '@/entities/computer/computer-status';
 import { PathInput } from '@/shared/ui/path-input';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -64,15 +66,6 @@ const syncFormat = new Intl.DateTimeFormat('en', {
   timeStyle: 'short',
 });
 
-const statusTones: Record<Computer['status'], Tone | 'loading'> = {
-  connected: 'success',
-  connecting: 'loading',
-  syncing: 'loading',
-  disconnected: 'info',
-  incompatible: 'warning',
-  error: 'warning',
-};
-
 function connectionEntries({ lastSyncedAt, ssh }: Computer): KeyValueEntry[] {
   const entries: Array<[string, string, string | null | undefined]> = [
     [
@@ -101,15 +94,6 @@ function connectionEntries({ lastSyncedAt, ssh }: Computer): KeyValueEntry[] {
       : [],
   );
 }
-
-const statusLabels: Record<Computer['status'], string> = {
-  connected: 'Connected',
-  connecting: 'Connecting…',
-  syncing: 'Syncing…',
-  disconnected: 'Offline',
-  incompatible: 'Update required',
-  error: 'Connection failed',
-};
 
 export function ManageComputers({
   computers,
@@ -306,9 +290,9 @@ export function ManageComputers({
                   <Server className="size-4 shrink-0 text-muted-foreground" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-ui font-medium">
+                  <Text as="p" size="ui" weight="medium" className="truncate">
                     {computer.name}
-                  </p>
+                  </Text>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {computer.status === 'connected' &&
@@ -369,18 +353,14 @@ export function ManageComputers({
               </div>
               <div className="space-y-1 pl-6">
                 {' '}
-                <StatusMessage
-                  className="text-xs"
-                  tone={statusTones[computer.status]}
-                >
-                  {statusLabels[computer.status]}
+                <ComputerStatus status={computer.status}>
                   {computer.kind === 'local' ? ' · This computer' : ''}
-                </StatusMessage>
+                </ComputerStatus>
                 {computer.ssh && (
-                  <p className="helper-text truncate">
+                  <HelperText className="truncate">
                     {computer.ssh.username ? `${computer.ssh.username}@` : ''}
                     {computer.ssh.hostname}:{computer.ssh.port}
-                  </p>
+                  </HelperText>
                 )}
               </div>
               {computer.status === 'connected' && (
@@ -456,9 +436,9 @@ export function ManageComputers({
           ))}
         </SettingsSection>
         {!adding && (
-          <p className="helper-text px-3">
+          <HelperText className="px-3">
             Sessions, files and provider accounts stay on their computer.
-          </p>
+          </HelperText>
         )}
       </div>
       <ConfirmDialog
@@ -540,11 +520,11 @@ export function ManageComputers({
                   'Use SSH configuration',
                 )}
               </Disclosure>
-              <p className="helper-text">
+              <HelperText>
                 {pending
                   ? 'Wait for the connection attempt to finish to edit this form.'
                   : 'Enter the host entry and runtime paths on a Linux server with Node installed.'}
-              </p>
+              </HelperText>
               {activeReview && revoked && (
                 <Field
                   layout="switch"

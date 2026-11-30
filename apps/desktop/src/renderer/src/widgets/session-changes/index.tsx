@@ -8,7 +8,6 @@ import type {
 import { FileDiff, GitCompareArrows, RefreshCw, WrapText } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { ListRow } from '@/shared/ui/list-row';
 import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
@@ -16,7 +15,7 @@ import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { errorDetail, type Session } from '@/entities/session';
-import { DiffStat, StatusLetter } from '@/entities/file-change';
+import { ChangedFileRow, DiffStat, StatusLetter } from '@/entities/file-change';
 import type { AgentCommentTarget } from '@/features/code-comments/agent-target';
 import { CodeCommentForm } from '@/features/diff-viewer/code-comment-form';
 import { DiffFileView } from '@/features/diff-viewer/diff-file-view';
@@ -51,9 +50,6 @@ type SessionChangesPanelProps = {
 };
 
 const DEFAULT_OPEN_FILES = 5;
-const fileName = (path: string) => path.split('/').at(-1) ?? path;
-
-const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 const scopeLabels: Record<SessionChangeScope, string> = {
   uncommitted: 'Uncommitted',
@@ -350,7 +346,6 @@ export default function SessionChangesPanel({
         ) : (
           files.map((file, index) => {
             const open = isOpen(file, index);
-            const folder = folderOf(file.path);
             return (
               <section
                 key={`${scope}:${file.path}`}
@@ -368,36 +363,19 @@ export default function SessionChangesPanel({
                         : file.path
                     }
                   >
-                    <ListRow
+                    <ChangedFileRow
                       onClick={() => toggle(file, index)}
-                      disclosure={open ? 'open' : 'closed'}
+                      expanded={open}
                       leading={
-                        <>
-                          <StatusLetter status={file.status} />
-                        </>
+                        <StatusLetter
+                          status={
+                            file.status === 'untracked' ? 'added' : file.status
+                          }
+                        />
                       }
-                      title={
-                        <>
-                          {folder && (
-                            <span className="text-muted-foreground">
-                              {folder}/
-                            </span>
-                          )}
-                          <span className="font-medium">
-                            {fileName(file.path)}
-                          </span>
-                        </>
-                      }
-                      trailing={
-                        file.additions == null || file.deletions == null ? (
-                          'Binary'
-                        ) : (
-                          <DiffStat
-                            additions={file.additions}
-                            deletions={file.deletions}
-                          />
-                        )
-                      }
+                      path={file.path}
+                      additions={file.additions}
+                      deletions={file.deletions}
                       className="min-w-0 flex-1"
                     />
                   </Hint>

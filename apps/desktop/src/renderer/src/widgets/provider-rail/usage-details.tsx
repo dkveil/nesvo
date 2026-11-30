@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { Hint } from '@/shared/ui/tooltip';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
 import type { Provider } from '@/entities/session';
@@ -9,6 +11,9 @@ import {
   usageWindowLabel,
   isStaleUsage,
   type UsageState,
+  allowanceLevel,
+  allowanceTones,
+  remainingPercent,
 } from './usage-state';
 
 const sourceLabels = {
@@ -75,19 +80,21 @@ export function UsageDetails({
         <h3 className="text-xs font-semibold">
           {provider}
           {data?.account?.plan && (
-            <span className="ml-1.5 font-normal text-muted-foreground">
+            <Text tone="muted" weight="normal" className="ml-1.5">
               {formatPlan(data.account.plan)}
-            </span>
+            </Text>
           )}
         </h3>
         {status && (
-          <span className="text-2xs text-muted-foreground">{status}</span>
+          <Text size="2xs" tone="muted">
+            {status}
+          </Text>
         )}
       </header>
       {data?.account?.label && (
-        <p className="helper-text truncate" title={data.account.label}>
+        <HelperText className="truncate" title={data.account.label}>
           {data.account.label}
-        </p>
+        </HelperText>
       )}
       {usable && data.windows.length > 0 ? (
         <ul className="space-y-1.5">
@@ -98,22 +105,29 @@ export function UsageDetails({
                 data-usage-window={window.id}
                 className="space-y-1"
               >
-                <div className="flex items-baseline justify-between gap-3 text-xs">
+                <Text
+                  as="div"
+                  size="xs"
+                  className="flex items-baseline justify-between gap-3"
+                >
                   <span className="min-w-0 truncate">
                     {usageWindowLabel(window.label)}
                   </span>
-                  <span className="shrink-0 tabular-nums">
+                  <Text tabular className="shrink-0">
                     {formatPercent(Math.max(0, 100 - window.usedPercent))} left
-                  </span>
-                </div>
+                  </Text>
+                </Text>
                 <Progress
                   role="meter"
                   label={`${provider} ${window.label} used`}
                   value={Math.min(100, window.usedPercent)}
+                  tone={
+                    allowanceTones[allowanceLevel(remainingPercent(window))]
+                  }
                   stale={outdated}
                   aria-valuetext={`${formatPercent(window.usedPercent)} used${outdated ? ', stale observation' : ''}`}
                 />
-                <p className="helper-text tabular-nums">
+                <Text as="p" size="xs" tone="muted" tabular>
                   {window.resetsAt ? (
                     <Hint label={formatResetTime(window.resetsAt)}>
                       <time
@@ -127,29 +141,27 @@ export function UsageDetails({
                   ) : (
                     'Reset time not reported'
                   )}
-                </p>
+                </Text>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="helper-text">
+        <HelperText>
           {loading && !data
             ? 'Fetching reported account limits…'
             : 'No current quota values are available.'}
-        </p>
+        </HelperText>
       )}
       {data?.ordinaryUsageAllowed === false && (
-        <p className="helper-text">
+        <HelperText>
           The provider reports that ordinary usage is unavailable. Session
           controls remain available.
-        </p>
+        </HelperText>
       )}
-      {data?.detail && (
-        <p className="helper-text [overflow-wrap:anywhere]">{data.detail}</p>
-      )}
+      {data?.detail && <HelperText breakAnywhere>{data.detail}</HelperText>}
       {data && (
-        <div className="space-y-1 text-2xs text-muted-foreground">
+        <Text as="div" size="2xs" tone="muted" className="space-y-1">
           <p className="flex flex-wrap gap-x-1.5">
             <Hint label={formatResetTime(data.checkedAt)}>
               <time
@@ -169,7 +181,7 @@ export function UsageDetails({
             )}
           </p>
           {outdated && <p>Refresh to verify the current allowance.</p>}
-        </div>
+        </Text>
       )}
     </section>
   );

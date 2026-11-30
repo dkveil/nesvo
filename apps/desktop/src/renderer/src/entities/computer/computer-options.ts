@@ -13,3 +13,12 @@ export const computerOptions = (
       ? computer.name + ' \u00b7 Offline'
       : computer.name,
   }));
+
+export const computerStatusLabels: Record<Computer['status'], string> = {
+  connected: 'Connected',
+  connecting: 'Connecting…',
+  syncing: 'Syncing…',
+  disconnected: 'Offline',
+  incompatible: 'Update required',
+  error: 'Connection failed',
+};

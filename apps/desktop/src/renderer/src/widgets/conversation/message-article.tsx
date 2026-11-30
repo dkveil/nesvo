@@ -1,16 +1,16 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
-import { BookOpen } from 'lucide-react';
 import { statusLabels, type Provider, type Session } from '@/entities/session';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
+import { SkillChip } from '@/entities/skill/skill-chip';
 import { MessageAttachments } from '@/features/attach-files/attachment-tray';
 import { InlineAttachment } from '@/features/attach-files/inline-attachment';
 import { CodeCommentCards } from '@/features/code-comments/code-comment-card';
 import { Separator } from '@/shared/ui/separator';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { isShownInText } from './attachment-markers';
-import { ClampedPrompt } from './clamped-prompt';
+import { MessageBubble } from '@/shared/ui/message-bubble';
 import { CopyMessageButton } from './copy-message-button';
 import { interruptionLabels } from './interruption-labels';
 import { isLongPrompt } from './long-prompt';
@@ -197,40 +197,12 @@ export const MessageArticle = memo(function MessageArticle({
               )}
               {message.author === 'operator' &&
                 (message.skill || message.skillId) && (
-                  <Badge
-                    aria-label={
-                      message.skill
-                        ? `Requested skill: ${message.skill.name}`
-                        : 'Unresolved skill request'
-                    }
-                    title={
-                      message.skill
-                        ? [
-                            `${message.skill.source} · ${message.skill.path}`,
-                            message.skill.origins?.join(', '),
-                            message.skill.delivery === 'instructions'
-                              ? 'Shared instructions · static snapshot for this message'
-                              : message.skill.delivery === 'native'
-                                ? 'Native skill'
-                                : '',
-                            message.skill.contentHash
-                              ? `SHA-256: ${message.skill.contentHash}`
-                              : message.skillHash
-                                ? `SHA-256: ${message.skillHash}`
-                                : '',
-                          ]
-                            .filter(Boolean)
-                            .join('\n')
-                        : 'A skill was requested, but its source was not resolved.'
-                    }
-                    className="max-w-[70%] bg-highlight"
-                  >
-                    <BookOpen aria-hidden="true" />
-                    <span>{message.skill?.name ?? 'Requested skill'}</span>
-                    {message.skill?.delivery === 'instructions' && (
-                      <span>Shared instructions</span>
-                    )}
-                  </Badge>
+                  <SkillChip
+                    skill={message.skill}
+                    hash={message.skillHash}
+                    sent
+                    className="max-w-[70%]"
+                  />
                 )}
               {message.author === 'agent' &&
                 message.state !== 'completed' &&
@@ -259,23 +231,13 @@ export const MessageArticle = memo(function MessageArticle({
                 (message.author === 'operator' &&
                   stripAttachments.length > 0)) &&
               (message.author === 'operator' ? (
-                isLongPrompt(message.body) ? (
-                  <ClampedPrompt>
-                    <MessageBody
-                      body={displayBody ?? message.body}
-                      attachments={message.attachments}
-                      renderAttachment={renderInlineAttachment}
-                      className="rounded-composer bg-message-surface px-3.5 py-2 text-ui leading-relaxed"
-                    />
-                  </ClampedPrompt>
-                ) : (
+                <MessageBubble clamp={isLongPrompt(message.body)}>
                   <MessageBody
                     body={displayBody ?? message.body}
                     attachments={message.attachments}
                     renderAttachment={renderInlineAttachment}
-                    className="max-w-[85%] rounded-composer bg-message-surface px-3.5 py-2 text-ui leading-relaxed"
                   />
-                )
+                </MessageBubble>
               ) : (
                 <MessageBody
                   body={displayBody ?? message.body}

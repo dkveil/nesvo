@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
   Archive,
@@ -57,6 +58,7 @@ import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
+import { TopBar } from '@/shared/ui/top-bar';
 import { ListRow } from '@/shared/ui/list-row';
 import { NavItem } from '@/shared/ui/nav-list';
 import { SearchField } from '@/shared/ui/search-field';
@@ -146,7 +148,9 @@ function SessionMeta({
 }) {
   if (indicator.needsYou)
     return (
-      <span className="font-medium text-warning-foreground">Needs you</span>
+      <Text tone="warning" weight="medium">
+        Needs you
+      </Text>
     );
   if (indicator.state === 'done') return <span>Done</span>;
   return (
@@ -422,14 +426,14 @@ export function SessionSidebar({
           </>
         )}
         {session.pullRequest && (
-          <span className="flex shrink-0 items-center gap-0.5 tabular-nums">
+          <Text tabular className="flex shrink-0 items-center gap-0.5">
             <GitPullRequest
               className="size-2.5 shrink-0 text-sidebar-icon"
               aria-hidden="true"
             />
             <span className="sr-only">Pull request</span>#
             {session.pullRequest.number}
-          </span>
+          </Text>
         )}
         {!grouped && (
           <>
@@ -451,13 +455,13 @@ export function SessionSidebar({
         <span className="min-w-0 flex-1" />
         {session.mode === 'full-access' && (
           <Hint label="Full access">
-            <span className="shrink-0 text-warning-foreground">
+            <Text tone="warning" className="shrink-0">
               <ModeIcon
                 mode="full-access"
                 className="size-3"
                 aria-hidden="true"
               />
-            </span>
+            </Text>
           </Hint>
         )}
         {indicator.needsYou && (
@@ -474,9 +478,10 @@ export function SessionSidebar({
     const details = apps.length ? (
       <span className="block space-y-0.5">
         {metadata}
-        <span
+        <Text
           data-running-apps=""
-          className="flex min-w-0 items-center gap-1 tabular-nums"
+          tabular
+          className="flex min-w-0 items-center gap-1"
           title={apps.map(app => String(app.port)).join(', ')}
         >
           <RadioTower
@@ -485,7 +490,7 @@ export function SessionSidebar({
           />
           <span className="sr-only">Running apps </span>
           {runningAppsSummary(apps)}
-        </span>
+        </Text>
       </span>
     ) : (
       metadata
@@ -607,14 +612,7 @@ export function SessionSidebar({
     hostId === 'local' ? <Monitor /> : <Cloud />;
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
-      <div
-        className={cn(
-          'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-(--sidebar-inset)',
-          header
-            ? 'justify-between pl-(--mac-titlebar-padding)'
-            : 'pl-[calc(0.5rem+var(--titlebar-inset-left))]',
-        )}
-      >
+      <TopBar macInset={!!header} className={cn(header && 'justify-between')}>
         {header}
         {inline && onCollapse && (
           <IconButton
@@ -631,7 +629,7 @@ export function SessionSidebar({
         {inline && (
           <BrandWordmark className={cn('select-none', !onCollapse && 'ml-1')} />
         )}
-      </div>
+      </TopBar>
       <div className="space-y-0.5 px-(--sidebar-inset) pb-2">
         <div className="flex items-center gap-0.5">
           <SearchField
@@ -889,9 +887,9 @@ export function SessionSidebar({
                               trailing={
                                 <>
                                   {working && (
-                                    <span className="font-medium text-info-foreground">
+                                    <Text tone="info" weight="medium">
                                       Working
-                                    </span>
+                                    </Text>
                                   )}
                                 </>
                               }

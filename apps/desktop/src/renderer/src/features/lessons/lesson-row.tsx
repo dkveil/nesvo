@@ -169,7 +169,7 @@ export function LessonRow({
         aria-label={due ? 'Lesson review' : 'Lesson proposal'}
       >
         <DecisionRow
-          alignActions="summary"
+          centerActions
           heading={
             <>
               {inboxContext && (

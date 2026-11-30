@@ -15,6 +15,7 @@ import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
+import { TopBar } from '@/shared/ui/top-bar';
 import { Hint } from '@/shared/ui/tooltip';
 
 type Props = {
@@ -90,14 +91,9 @@ export function NavigationRail({
       aria-label="Primary"
       className="flex h-full w-(--rail-width) shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar pb-2"
     >
-      <div
-        className={cn(
-          'flex h-(--shell-topbar-height) w-full shrink-0 items-center justify-center',
-          dragTopBar && 'drag-region',
-        )}
-      >
+      <TopBar centered drag={dragTopBar}>
         {sidebarToggle}
-      </div>
+      </TopBar>
       <div className="flex flex-col items-center gap-1">
         <div
           inert={sidebarOpen}

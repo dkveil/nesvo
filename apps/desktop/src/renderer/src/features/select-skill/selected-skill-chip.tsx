@@ -1,7 +1,5 @@
-import { BookOpen, X } from 'lucide-react';
-import { IconButton } from '@/shared/ui/icon-button';
-import { Badge } from '@/shared/ui/badge';
 import type { SkillReference } from '@nesvo/contracts';
+import { SkillChip } from '@/entities/skill/skill-chip';
 
 type Props = {
   skill: SkillReference & { description?: string };
@@ -11,38 +9,11 @@ type Props = {
 
 export function SelectedSkillChip({ skill, onRemove, disabled }: Props) {
   return (
-    <div className="mb-2 flex min-w-0 items-center gap-0.5">
-      <Badge
-        aria-label={`Selected skill: ${skill.name}`}
-        title={[
-          skill.description,
-          `${skill.source} · ${skill.path}`,
-          skill.origins?.join(', '),
-          skill.delivery === 'instructions'
-            ? 'Shared instructions · validated static snapshot'
-            : skill.delivery === 'native'
-              ? 'Native skill'
-              : '',
-          skill.contentHash ? `SHA-256: ${skill.contentHash}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n')}
-        className="bg-highlight text-foreground"
-      >
-        <BookOpen aria-hidden="true" />
-        <span>{skill.name}</span>
-        {skill.delivery === 'instructions' && (
-          <span className="text-muted-foreground">Shared instructions</span>
-        )}
-      </Badge>
-      <IconButton
-        label="Remove skill"
-        size={24}
-        disabled={disabled}
-        onClick={onRemove}
-      >
-        <X />
-      </IconButton>
-    </div>
+    <SkillChip
+      skill={skill}
+      onRemove={onRemove}
+      removeDisabled={disabled}
+      className="mb-2"
+    />
   );
 }

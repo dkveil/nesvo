@@ -68,7 +68,7 @@ import {
   type Filter,
 } from './decision-rows';
 import { rowFeatureArea } from './row-feature-area';
-import { ActionItem } from './action-item';
+import { DecisionCard } from '@/entities/review/decision-card';
 import { groupDecisionRows, type DecisionGroup } from './decision-groups';
 import { GateRuleRow } from './gate-rule-row';
 import type { useInboxGateRules } from './use-inbox-gate-rules';
@@ -645,7 +645,7 @@ export function ReviewInbox({
       )
         return frame(
           row.id,
-          <ActionItem
+          <DecisionCard
             aria-label="Gate rule decision"
             title={title}
             location={location(row.hostId)}
@@ -679,7 +679,7 @@ export function ReviewInbox({
                 Close
               </Button>
             </div>
-          </ActionItem>,
+          </DecisionCard>,
           rowMenu(null),
         );
       return wrap(
@@ -718,12 +718,13 @@ export function ReviewInbox({
     if (row.type === 'steering') {
       const { session, request } = row;
       return wrap(
-        <ActionItem
+        <DecisionCard
           title={session.title}
           location={location(session.hostId)}
           {...rowAnchor(session.hostId, row.id)}
           aria-label={`Approve feedback: ${session.title}`}
           data-inbox-kind="decision-needed"
+          kind="worker"
           typeLabel="Feedback for a worker"
           onOpen={() => onSession(entityKey(session))}
           summary={firstLine(request.text)}
@@ -737,13 +738,13 @@ export function ReviewInbox({
             request={request}
             enabled={operationEnabled && isOperationEnabled(session)}
           />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'turn-question') {
       const { session, question } = row;
       return wrap(
-        <ActionItem
+        <DecisionCard
           {...rowAnchor(session.hostId, row.id)}
           aria-label={`Question for you: ${session.title}`}
           data-inbox-kind="question-for-you"
@@ -773,7 +774,7 @@ export function ReviewInbox({
               onReply(session, question.runId, text, messageId)
             }
           />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'workflow-gate') {
@@ -793,10 +794,11 @@ export function ReviewInbox({
           ? `${preparation.outcome === 'would-approve' ? 'Recommend approval' : 'Recommend review'} · ${preparation.reason}`
           : undefined;
       return wrap(
-        <ActionItem
+        <DecisionCard
           aria-label={`Workflow gate: ${step.name}`}
           data-host-id={run.hostId}
           data-workflow-step-id={step.id}
+          kind="result"
           typeLabel="Workflow gate"
           title={brief}
           openLabel={`Open session: ${task?.title ?? run.specTitle}`}
@@ -835,7 +837,7 @@ export function ReviewInbox({
             showPreparation={false}
             enabled={isOperationEnabled(run)}
           />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'review') {
@@ -855,7 +857,7 @@ export function ReviewInbox({
       const reviewError = decisionProps.decisionErrors[entityKey(review)];
       const preview = reviewPreview(review);
       return wrap(
-        <ActionItem
+        <DecisionCard
           {...rowAnchor(review.hostId, row.id)}
           aria-label={`Review result: ${review.title}, version ${review.version}`}
           data-host-id={review.hostId}
@@ -864,6 +866,7 @@ export function ReviewInbox({
               ? origin.slice('Automation · '.length)
               : title
           }
+          kind="result"
           typeLabel={
             review.status === 'pending'
               ? 'Saved result'
@@ -915,7 +918,7 @@ export function ReviewInbox({
               </StatusMessage>
             )
           )}
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'rule') {
@@ -945,7 +948,7 @@ export function ReviewInbox({
                   onRuleOpenPullRequest(item, item.presentation.pullRequest)
           : undefined;
       return wrap(
-        <ActionItem
+        <DecisionCard
           aria-label={
             external
               ? `External Inbox item: ${item.subject}`
@@ -1036,7 +1039,7 @@ export function ReviewInbox({
             }
             onDecide={decision => void onRuleDecision(item, decision)}
           />
-        </ActionItem>,
+        </DecisionCard>,
         [
           ...overflow.map(action => (
             <DropdownMenuItem
@@ -1071,7 +1074,7 @@ export function ReviewInbox({
       const reason =
         (approving ? job.approval?.reason : job.notice?.message) ?? '';
       return wrap(
-        <ActionItem
+        <DecisionCard
           data-inbox-kind={approving ? 'decision-needed' : 'automation-notice'}
           aria-label={`${approving ? 'Automation approval' : 'Automation note'}: ${job.name}`}
           data-host-id={job.hostId}
@@ -1115,7 +1118,7 @@ export function ReviewInbox({
             )}
           </div>
           <OperationStatus deciding={deciding} error={automationErrors[key]} />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'automation') {
@@ -1123,7 +1126,7 @@ export function ReviewInbox({
       const key = entityKey(job);
       const deciding = !!automationPending[key];
       return wrap(
-        <ActionItem
+        <DecisionCard
           aria-label={`Automation start: ${job.name}`}
           data-host-id={job.hostId}
           typeLabel="Automation start"
@@ -1146,7 +1149,7 @@ export function ReviewInbox({
             }
           />
           <OperationStatus deciding={deciding} error={automationErrors[key]} />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     const { session } = row;
@@ -1166,7 +1169,7 @@ export function ReviewInbox({
           180,
         ) || 'Empty plan';
       return wrap(
-        <ActionItem
+        <DecisionCard
           data-inbox-kind="decision-needed"
           typeLabel={plan.round > 0 ? `Plan ${plan.round + 1}` : 'Plan'}
           why="Plan needs your approval"
@@ -1186,13 +1189,13 @@ export function ReviewInbox({
           ]}
         >
           <PlanDecision session={session} actions={stages} compact />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'question') {
       const { record } = row;
       return wrap(
-        <ActionItem
+        <DecisionCard
           typeLabel={
             record.question.kind === 'product'
               ? 'Product question'
@@ -1219,14 +1222,14 @@ export function ReviewInbox({
             actions={stages}
             compact
           />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'parent') {
       const { request } = row;
       const deciding = !!parentPending[row.id];
       return wrap(
-        <ActionItem
+        <DecisionCard
           typeLabel="Coordinator request"
           {...rowAnchor(session.hostId, row.id)}
           aria-label={`Join coordinator: ${session.title}`}
@@ -1255,7 +1258,7 @@ export function ReviewInbox({
             }
           />
           <OperationStatus deciding={deciding} error={operationError} />
-        </ActionItem>,
+        </DecisionCard>,
       );
     }
     if (row.type === 'approval') {
@@ -1278,10 +1281,11 @@ export function ReviewInbox({
             )
           : undefined;
       return wrap(
-        <ActionItem
+        <DecisionCard
           data-inbox-kind="decision-needed"
           {...rowAnchor(session.hostId, row.id)}
           aria-label={`Operation approval: ${session.title}`}
+          kind="operation"
           typeLabel={nested ? undefined : 'Operation approval'}
           nested={nested}
           data-approval-id={approval.id}
@@ -1336,7 +1340,7 @@ export function ReviewInbox({
             onDecide={decision => void respond(decision)}
           />
           <OperationStatus deciding={deciding} error={operationError} />
-        </ActionItem>,
+        </DecisionCard>,
         always
           ? [
               <DropdownMenuItem
@@ -1355,10 +1359,11 @@ export function ReviewInbox({
     const enabled =
       operationEnabled && isOperationEnabled(session) && !deciding;
     return wrap(
-      <ActionItem
+      <DecisionCard
         {...rowAnchor(session.hostId, row.id)}
         aria-label={`Start worker: ${delegation.title}`}
         data-host-id={session.hostId}
+        kind="worker"
         typeLabel="Worker approval"
         title={delegation.title}
         openLabel={`Open session: ${session.title}`}
@@ -1405,7 +1410,7 @@ export function ReviewInbox({
           }}
         />
         <OperationStatus deciding={deciding} error={operationError} />
-      </ActionItem>,
+      </DecisionCard>,
     );
   };
   const renderGroup = (group: DecisionGroup): ReactNode => {
@@ -1464,10 +1469,11 @@ export function ReviewInbox({
         );
       return frame(
         group.id,
-        <ActionItem
+        <DecisionCard
           aria-label={`${plural(count, 'operation approval')} from ${session.title}`}
           data-inbox-group="approval"
           data-inbox-kind="decision-needed"
+          kind="operation"
           typeLabel={`${plural(count, 'operation approval')} from`}
           title={session.title}
           onOpen={() => onSession(entityKey(session))}
@@ -1498,7 +1504,7 @@ export function ReviewInbox({
             </Button>
           </div>
           {status}
-        </ActionItem>,
+        </DecisionCard>,
         rowMenu(null),
         false,
         open && members,
@@ -1576,7 +1582,7 @@ export function ReviewInbox({
     ];
     return frame(
       group.id,
-      <ActionItem
+      <DecisionCard
         aria-label={`${heading} from ${source}`}
         data-inbox-group={group.kind}
         data-inbox-kind="decision-needed"
@@ -1624,7 +1630,7 @@ export function ReviewInbox({
           </div>
         )}
         {status}
-      </ActionItem>,
+      </DecisionCard>,
       rowMenu(
         null,
         offered.slice(VISIBLE_INBOX_RULE_ACTIONS).map(action => (

@@ -47,7 +47,7 @@ export function SubsessionsSection({
       <SubsessionRow
         entry={entry}
         now={now}
-        density="compact"
+        compact
         parentDirectory={parentDirectory}
         mainProps={cardRowProps}
         onOpen={() => onSession(entityKey(entry.session))}

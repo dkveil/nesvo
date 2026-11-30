@@ -69,6 +69,12 @@ export const remainingPercent = (window: UsageWindow) =>
 export const allowanceLevel = (remaining: number): AllowanceLevel =>
   remaining >= 50 ? 'high' : remaining >= 20 ? 'medium' : 'low';
 
+export const allowanceTones = {
+  high: 'success',
+  medium: 'warning',
+  low: 'error',
+} as const satisfies Record<AllowanceLevel, string>;
+
 export const indicatorStateOf = (
   state: UsageState,
   window: UsageWindow | undefined,

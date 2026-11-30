@@ -1,4 +1,9 @@
-import { Cloud, Import, Monitor, Plus } from 'lucide-react';
+import { Import, Monitor, Plus } from 'lucide-react';
+import {
+  ComputerGlyph,
+  ComputerStatus,
+} from '@/entities/computer/computer-status';
+import { computerStatusLabels } from '@/entities/computer/computer-options';
 import type { Computer } from '@nesvo/contracts';
 import {
   DropdownMenu,
@@ -8,7 +13,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Chip } from '@/shared/ui/chip';
@@ -21,15 +25,6 @@ type Props = {
   onChange: (hostId: string) => void;
   onManageComputers?: () => void;
   onImportConversation?: () => void;
-};
-
-const statusLabels: Record<Computer['status'], string> = {
-  connected: '',
-  connecting: 'Connecting…',
-  syncing: 'Syncing…',
-  disconnected: 'Offline',
-  incompatible: 'Update required',
-  error: 'Connection failed',
 };
 
 export function HostPicker({
@@ -54,7 +49,7 @@ export function HostPicker({
           <span>{computer?.name ?? 'Local'}</span>
           {!connected && (
             <span className="shrink-0">
-              · {statusLabels[computer?.status ?? 'disconnected'] || 'Offline'}
+              · {computerStatusLabels[computer?.status ?? 'disconnected']}
             </span>
           )}
         </Chip>
@@ -74,7 +69,7 @@ export function HostPicker({
         >
           {computers.map(item => (
             <DropdownMenuRadioItem key={item.id} value={item.id}>
-              {item.id === 'local' ? <Monitor /> : <Cloud />}
+              <ComputerGlyph remote={item.id !== 'local'} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{item.name}</span>
                 {defaultFolders[item.id] && (
@@ -83,11 +78,7 @@ export function HostPicker({
                   </span>
                 )}
               </span>
-              {statusLabels[item.status] && (
-                <DropdownMenuShortcut>
-                  {statusLabels[item.status]}
-                </DropdownMenuShortcut>
-              )}
+              <ComputerStatus status={item.status} hideConnected />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

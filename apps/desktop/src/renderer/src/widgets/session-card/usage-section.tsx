@@ -1,7 +1,8 @@
-import { cn } from '@/shared/lib/cn';
 import { ProviderGlyph, providers, type Provider } from '@/entities/session';
 import { IndicatorTooltip } from '@/widgets/provider-rail/indicator-tooltip';
 import {
+  allowanceLevel,
+  allowanceTones,
   formatPercent,
   indicatorStateOf,
   remainingPercent,
@@ -9,7 +10,7 @@ import {
   type UsageWindow,
 } from '@/widgets/provider-rail/usage-state';
 import { useUsageClock } from '@/widgets/provider-rail/use-usage-clock';
-import { cardSection } from '@/shared/ui/card-row-styles';
+import { MeterRow, MeterRows } from '@/shared/ui/meter-row';
 import { Progress } from '@/shared/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cardRowProps } from './card-row';
@@ -58,46 +59,32 @@ export function UsageSection({ states, connected }: Props) {
   });
   if (rows.length === 0) return null;
   return (
-    <section
-      aria-label="Usage"
-      className={cn(
-        cardSection,
-        'grid grid-cols-[minmax(0,auto)_minmax(3rem,1fr)_2.25rem] gap-x-3 py-2',
-      )}
-    >
+    <MeterRows aria-label="Usage" className="px-1.5 py-2">
       {rows.map(({ provider, window, indicator }) => {
         const left = remainingPercent(window);
         const faded = indicator === 'stale' || indicator === 'offline';
         return (
           <Tooltip key={provider}>
             <TooltipTrigger asChild>
-              <div
+              <MeterRow
                 tabIndex={0}
                 {...cardRowProps}
                 data-usage-row={provider}
                 data-usage-state={indicator}
-                className="focus-ring col-span-3 grid h-6 grid-cols-subgrid items-center rounded-control px-2 text-xs"
-              >
-                <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                  <ProviderGlyph
-                    provider={provider}
-                    className="size-3.5 text-current"
+                icon={<ProviderGlyph provider={provider} />}
+                label={`${providerNames[provider]} weekly`}
+                meter={
+                  <Progress
+                    role="meter"
+                    label={`Weekly ${providerNames[provider]} limit`}
+                    value={left}
+                    tone={allowanceTones[allowanceLevel(left)]}
+                    stale={faded}
+                    aria-valuetext={`${formatPercent(left)} left${faded ? ', last observation' : ''}`}
                   />
-                  <span className="truncate">
-                    {providerNames[provider]} weekly
-                  </span>
-                </span>
-                <Progress
-                  role="meter"
-                  label={`Weekly ${providerNames[provider]} limit`}
-                  value={left}
-                  stale={faded}
-                  aria-valuetext={`${formatPercent(left)} left${faded ? ', last observation' : ''}`}
-                />
-                <span className="text-right font-semibold tabular-nums">
-                  {formatPercent(Math.round(left))}
-                </span>
-              </div>
+                }
+                value={formatPercent(Math.round(left))}
+              />
             </TooltipTrigger>
             <TooltipContent
               panel
@@ -115,6 +102,6 @@ export function UsageSection({ states, connected }: Props) {
           </Tooltip>
         );
       })}
-    </section>
+    </MeterRows>
   );
 }
