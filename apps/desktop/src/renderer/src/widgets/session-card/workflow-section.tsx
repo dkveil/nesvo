@@ -1,8 +1,6 @@
 import { toneText } from '@/entities/status/tone';
 import { useState } from 'react';
 import type { WorkflowsApi } from '@nesvo/contracts';
-import { ChevronDown } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import {
   canResumeRun,
   isStepComplete,
@@ -160,18 +158,8 @@ export function WorkflowSection({
               <ListRow
                 leading={<StepStateIcon state={state} />}
                 title={label}
-                trailing={
-                  <>
-                    {progress}
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={cn(
-                        'size-3.5 transition-transform duration-base ease-out',
-                        open && 'rotate-180',
-                      )}
-                    />
-                  </>
-                }
+                trailing={progress}
+                disclosure={open ? 'open' : 'closed'}
                 aria-expanded={open}
                 aria-controls={
                   open ? `session-card-phase-${group.phase}` : undefined

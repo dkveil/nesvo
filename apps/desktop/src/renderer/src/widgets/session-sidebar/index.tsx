@@ -2,7 +2,6 @@ import { useState, type ReactNode, type RefObject } from 'react';
 import {
   Archive,
   CalendarClock,
-  ChevronDown,
   CircleAlert,
   Cloud,
   FolderPlus,
@@ -24,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
+import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import { cn } from '@/shared/lib/cn';
 import { entityKey } from '@/shared/lib/host-key';
 import { runningAppsSummary } from '@/features/running-apps/running-apps-summary';
@@ -553,13 +553,7 @@ export function SessionSidebar({
             style={{ left: 2 + (depth + (child ? 1 : 0)) * TREE_INDENT_PX }}
             onClick={onToggle}
           >
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                'transition-transform duration-base ease-out',
-                !expanded && '-rotate-90',
-              )}
-            />
+            <DisclosureChevron state={expanded ? 'open' : 'closed'} />
           </IconButton>
         )}
       </li>
@@ -600,15 +594,6 @@ export function SessionSidebar({
   };
   const hostIcon = (hostId: string) =>
     hostId === 'local' ? <Monitor /> : <Cloud />;
-  const disclosureChevron = (open: boolean) => (
-    <ChevronDown
-      aria-hidden="true"
-      className={cn(
-        'size-3 shrink-0 text-sidebar-icon transition-transform duration-base ease-out',
-        !open && '-rotate-90',
-      )}
-    />
-  );
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
       <div
@@ -847,15 +832,10 @@ export function SessionSidebar({
                     leading={hostIcon(computer.id)}
                     title={computer.name}
                     trailing={
-                      <>
-                        {computer.status !== 'connected' && 'Offline'}
-                        {closed && (
-                          <span>{roots.length + jobGroups.length}</span>
-                        )}
-                        {disclosureChevron(!closed)}
-                      </>
+                      <>{computer.status !== 'connected' && 'Offline'}</>
                     }
-                    mainProps={{ 'aria-expanded': !closed }}
+                    disclosure={!closed ? 'open' : 'closed'}
+                    count={closed ? roots.length + jobGroups.length : undefined}
                     onClick={() =>
                       setClosedHosts(previous =>
                         closed
@@ -890,6 +870,8 @@ export function SessionSidebar({
                               size="sm"
                               heading
                               leading={<CalendarClock />}
+                              count={group.runs.length}
+                              disclosure={expanded ? 'open' : 'closed'}
                               title={
                                 group.name
                                   ? `Automation · ${group.name}`
@@ -902,8 +884,6 @@ export function SessionSidebar({
                                       Working
                                     </span>
                                   )}
-                                  <span>{group.runs.length}</span>
-                                  {disclosureChevron(expanded)}
                                 </>
                               }
                               mainProps={{

@@ -5,12 +5,7 @@ import type {
   PullRequestThread,
   PullRequestThreads,
 } from '@nesvo/contracts';
-import {
-  ChevronRight,
-  FileDiff,
-  MessageSquareShare,
-  PanelLeft,
-} from 'lucide-react';
+import { FileDiff, MessageSquareShare, PanelLeft } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { DiffStat, FileGlyph, StatusLetter } from '@/entities/file-change';
 import { Badge } from '@/shared/ui/badge';
@@ -447,15 +442,9 @@ export function CodeTab({
                         [file.path]: !open,
                       }))
                     }
-                    mainProps={{ 'aria-expanded': open }}
+                    disclosure={open ? 'open' : 'closed'}
                     leading={
                       <>
-                        <ChevronRight
-                          className={cn(
-                            'transition-transform duration-base ease-out',
-                            open && 'rotate-90',
-                          )}
-                        />
                         <StatusLetter status={file.status} />
                       </>
                     }

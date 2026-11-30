@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { ChevronRight, Ellipsis, History, Square } from 'lucide-react';
+import { Ellipsis, History, Square } from 'lucide-react';
 import type { SubsessionEntry } from '@nesvo/contracts';
 import type { Session } from '@/entities/session';
 import { SubsessionRow } from '@/entities/session/subsession-row';
-import { cn } from '@/shared/lib/cn';
 import { entityKey } from '@/shared/lib/host-key';
 import { useNow } from '@/shared/lib/use-now';
 import { cardSection } from '@/shared/ui/card-row-styles';
@@ -96,18 +95,8 @@ export function SubsessionsSection({
             <ListRow
               leading={<History />}
               title={<span className="text-muted-foreground">Previous</span>}
-              trailing={
-                <>
-                  {previous.length}
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      'size-3.5 transition-transform duration-base ease-out',
-                      showPrevious && 'rotate-90',
-                    )}
-                  />
-                </>
-              }
+              count={previous.length}
+              disclosure={showPrevious ? 'open' : 'closed'}
               aria-expanded={showPrevious}
               aria-controls={PREVIOUS_LIST_ID}
               mainProps={{

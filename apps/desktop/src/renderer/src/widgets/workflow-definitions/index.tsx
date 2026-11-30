@@ -1,14 +1,7 @@
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useRef, useState } from 'react';
 import type { Computer, DefinitionScope, WorkflowsApi } from '@nesvo/contracts';
-import {
-  ChevronDown,
-  Plus,
-  RefreshCw,
-  Share2,
-  SquarePen,
-  Workflow,
-} from 'lucide-react';
+import { Plus, RefreshCw, Share2, SquarePen, Workflow } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { StatusIcon } from '@/entities/status';
 import {
@@ -155,17 +148,9 @@ function DefinitionStep({
         <ListRow
           leading={leading}
           title={title}
-          trailing={
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                'size-3.5 transition-transform duration-base ease-out',
-                open && 'rotate-180',
-              )}
-            />
-          }
+          disclosure={open ? 'open' : 'closed'}
           onClick={() => setOpen(value => !value)}
-          mainProps={{ 'aria-expanded': open, title: meta }}
+          mainProps={{ title: meta }}
         />
       ) : (
         <ListRow leading={leading} title={title} />

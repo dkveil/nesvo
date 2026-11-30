@@ -1,4 +1,8 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import {
+  DisclosureChevron,
+  type DisclosureState,
+} from '@/shared/ui/disclosure-chevron';
 import { cn } from '@/shared/lib/cn';
 
 type DataAttributes = {
@@ -13,6 +17,8 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
   size?: ListRowSize;
   tone?: 'default' | 'sidebar';
   heading?: boolean;
+  disclosure?: DisclosureState;
+  count?: number;
   leading?: ReactNode;
   title?: ReactNode;
   meta?: ReactNode;
@@ -56,6 +62,8 @@ export function ListRow({
   size = 'md',
   tone = 'default',
   heading = false,
+  disclosure,
+  count,
   leading,
   title,
   meta,
@@ -73,7 +81,9 @@ export function ListRow({
   className,
   style,
   children,
-  'aria-expanded': ariaExpanded,
+  'aria-expanded': ariaExpanded = disclosure
+    ? disclosure === 'open'
+    : undefined,
   'aria-haspopup': ariaHasPopup,
   'aria-controls': ariaControls,
   ...props
@@ -96,6 +106,15 @@ export function ListRow({
     children
   ) : (
     <>
+      {disclosure && (
+        <DisclosureChevron
+          state={disclosure}
+          className={cn(
+            sidebar ? 'text-sidebar-icon' : mutedText,
+            size === 'sm' && 'size-3',
+          )}
+        />
+      )}
       {leading && (
         <span
           className={cn(
@@ -142,7 +161,7 @@ export function ListRow({
           </span>
         )}
       </span>
-      {trailing && (
+      {(count != null || trailing) && (
         <span
           className={cn(
             'flex shrink-0 items-center gap-1.5 text-2xs tabular-nums',
@@ -150,6 +169,7 @@ export function ListRow({
             overlay && hiddenWhileActionsShow,
           )}
         >
+          {count}
           {trailing}
         </span>
       )}

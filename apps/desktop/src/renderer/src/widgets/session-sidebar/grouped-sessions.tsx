@@ -4,7 +4,6 @@ import {
   ArchiveRestore,
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   FolderInput,
   FolderPlus,
   Pencil,
@@ -381,15 +380,7 @@ export function GroupedSessions({
           heading
           level={depth - 1}
           data-group-id={group.id}
-          leading={
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                'size-3 transition-transform duration-base ease-out',
-                !expanded && '-rotate-90',
-              )}
-            />
-          }
+          disclosure={expanded ? 'open' : 'closed'}
           title={
             editing ? (
               <InlineNameInput
@@ -406,7 +397,7 @@ export function GroupedSessions({
               group.name
             )
           }
-          trailing={
+          count={
             (byTopic || !expanded) && node.count > 0 ? node.count : undefined
           }
           actionsPlacement="overlay"
@@ -531,17 +522,10 @@ export function GroupedSessions({
             size="sm"
             heading
             leading={<Archive />}
-            title={`Archived (${full.archived.length})`}
-            trailing={
-              <ChevronDown
-                aria-hidden="true"
-                className={cn(
-                  'size-3 text-sidebar-icon transition-transform duration-base ease-out',
-                  !archivedOpen && '-rotate-90',
-                )}
-              />
-            }
-            mainProps={{ 'aria-expanded': archivedOpen }}
+            title="Archived"
+            count={full.archived.length}
+            disclosure={archivedOpen ? 'open' : 'closed'}
+            mainProps={{ 'aria-label': `Archived (${full.archived.length})` }}
             onClick={() => onArchivedOpenChange(!archivedOpen)}
           />
           {archivedOpen && (

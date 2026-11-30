@@ -5,13 +5,7 @@ import type {
   SessionChangeScope,
   SessionChangedFile,
 } from '@nesvo/contracts';
-import {
-  ChevronRight,
-  FileDiff,
-  GitCompareArrows,
-  RefreshCw,
-  WrapText,
-} from 'lucide-react';
+import { FileDiff, GitCompareArrows, RefreshCw, WrapText } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
@@ -373,15 +367,9 @@ export default function SessionChangesPanel({
                   >
                     <ListRow
                       onClick={() => toggle(file, index)}
-                      mainProps={{ 'aria-expanded': open }}
+                      disclosure={open ? 'open' : 'closed'}
                       leading={
                         <>
-                          <ChevronRight
-                            className={cn(
-                              'transition-transform duration-base ease-out',
-                              open && 'rotate-90',
-                            )}
-                          />
                           <StatusLetter status={file.status} />
                         </>
                       }

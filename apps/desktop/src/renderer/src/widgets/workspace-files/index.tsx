@@ -128,19 +128,9 @@ function Directory({
               density="tree"
               level={Math.min(level, MAX_TREE_LEVEL)}
               selected={!isDirectory && selectedPath === entry.path}
-              aria-expanded={isDirectory ? open : undefined}
+              disclosure={isDirectory ? (open ? 'open' : 'closed') : undefined}
               leading={
-                isDirectory ? (
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      'transition-transform duration-base ease-out',
-                      open && 'rotate-90',
-                    )}
-                  />
-                ) : (
-                  <FileGlyph name={entry.name} />
-                )
+                isDirectory ? undefined : <FileGlyph name={entry.name} />
               }
               title={entry.name}
               mainProps={{
