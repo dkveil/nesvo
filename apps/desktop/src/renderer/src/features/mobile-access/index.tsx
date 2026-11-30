@@ -14,7 +14,7 @@ import {
   isChangedDeviceGrant,
   type SettingsAuthorityReview,
 } from '@/features/configuration/authority-review';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -110,9 +110,13 @@ export function MobileAccess({ api, review }: Props) {
   };
   return (
     <div className="space-y-8">
-      {error && <InlineNotice tone="error">{error}</InlineNotice>}
+      {error && (
+        <StatusMessage variant="notice" tone="error">
+          {error}
+        </StatusMessage>
+      )}
       {activeReview && (
-        <InlineNotice>
+        <StatusMessage variant="notice">
           {activeReview.action === 'enable'
             ? 'Review the proposal to enable Phone access.'
             : 'Review the proposal to create a one-time pairing link.'}
@@ -125,13 +129,17 @@ export function MobileAccess({ api, review }: Props) {
               I reviewed the proposal after the device grant changed.
             </label>
           )}
-        </InlineNotice>
+        </StatusMessage>
       )}
       {!status ? (
         error ? (
-          <InlineNotice>Phone access is unavailable.</InlineNotice>
+          <StatusMessage variant="notice">
+            Phone access is unavailable.
+          </StatusMessage>
         ) : (
-          <InlineNotice tone="loading">Loading devices…</InlineNotice>
+          <StatusMessage variant="notice" tone="loading">
+            Loading devices…
+          </StatusMessage>
         )
       ) : (
         <>

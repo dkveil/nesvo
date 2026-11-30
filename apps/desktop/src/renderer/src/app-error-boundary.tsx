@@ -95,10 +95,7 @@ export class AppErrorBoundary extends Component<Props, State> {
           }
         />
         {copy !== 'idle' && (
-          <StatusMessage
-            role="status"
-            tone={copy === 'copied' ? 'success' : 'error'}
-          >
+          <StatusMessage tone={copy === 'copied' ? 'success' : 'error'}>
             {copy === 'copied'
               ? 'Details copied.'
               : copy === 'logs-failed'

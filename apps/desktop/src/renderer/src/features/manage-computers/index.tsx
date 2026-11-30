@@ -34,7 +34,6 @@ import {
   readNewSessionDefaults,
   saveNewSessionDefaults,
 } from '@/features/new-thread/new-session-defaults';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
 import { KeyValueList, type KeyValueEntry } from '@/shared/ui/key-value-list';
 import { SettingsSection } from '@/shared/ui/settings-section';
@@ -286,7 +285,9 @@ export function ManageComputers({
           }
         >
           {restricted && (
-            <InlineNotice>{remoteComputersRestriction}</InlineNotice>
+            <StatusMessage variant="notice">
+              {remoteComputersRestriction}
+            </StatusMessage>
           )}
           {computers.map(computer => (
             <section
@@ -551,7 +552,11 @@ export function ManageComputers({
                   I reviewed the proposal after the device grant changed.
                 </label>
               )}
-              {error && <InlineNotice tone="error">{error}</InlineNotice>}
+              {error && (
+                <StatusMessage variant="notice" tone="error">
+                  {error}
+                </StatusMessage>
+              )}
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
@@ -580,7 +585,11 @@ export function ManageComputers({
           </DialogContent>
         </Dialog>
       )}
-      {!adding && error && <InlineNotice tone="error">{error}</InlineNotice>}
+      {!adding && error && (
+        <StatusMessage variant="notice" tone="error">
+          {error}
+        </StatusMessage>
+      )}
     </div>
   );
 }

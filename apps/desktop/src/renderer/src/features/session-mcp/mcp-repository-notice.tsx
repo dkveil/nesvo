@@ -13,7 +13,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import {
   repositoryPatternSchema,
   type McpRepositoryLaunch,
@@ -76,7 +76,7 @@ export function McpRepositoryNotice({
   if (!repository || !configuration.showDecision) return null;
   if (repository.identity && repository.identity.status !== 'unverified')
     return (
-      <InlineNotice tone="warning">
+      <StatusMessage variant="notice" tone="warning">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             {repository.changed
@@ -87,7 +87,7 @@ export function McpRepositoryNotice({
             Review repository
           </Button>
         </div>
-      </InlineNotice>
+      </StatusMessage>
     );
   return (
     <RepositoryDecision
@@ -144,7 +144,7 @@ export function RepositoryDecision({
   };
   return (
     <div className="space-y-2">
-      <InlineNotice tone="warning">
+      <StatusMessage variant="notice" tone="warning">
         <strong className="block text-foreground">
           {unavailable
             ? 'Repository configuration is paused'
@@ -159,7 +159,7 @@ export function RepositoryDecision({
               ? 'Repository definitions changed and are paused until you trust them again.'
               : 'Repository definitions stay paused until you trust them.'}
         </span>
-      </InlineNotice>
+      </StatusMessage>
       <div
         className="max-h-64 space-y-2 overflow-auto px-3 text-xs"
         aria-label="Repository integration details"
@@ -252,7 +252,9 @@ export function RepositoryDecision({
                 </DialogDescription>
               </DialogHeader>
               {rawError ? (
-                <InlineNotice tone="error">{rawError}</InlineNotice>
+                <StatusMessage variant="notice" tone="error">
+                  {rawError}
+                </StatusMessage>
               ) : raw ? (
                 <div
                   className="max-h-[60vh] min-w-0 space-y-4 overflow-auto"
@@ -377,7 +379,9 @@ export function RepositoryDecision({
         )}
       </div>
       {configuration.error && (
-        <InlineNotice tone="error">{configuration.error}</InlineNotice>
+        <StatusMessage variant="notice" tone="error">
+          {configuration.error}
+        </StatusMessage>
       )}
     </div>
   );

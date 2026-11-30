@@ -7,7 +7,6 @@ import { Badge } from '@/shared/ui/badge';
 import { MessageAttachments } from '@/features/attach-files/attachment-tray';
 import { InlineAttachment } from '@/features/attach-files/inline-attachment';
 import { CodeCommentCards } from '@/features/code-comments/code-comment-card';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Separator } from '@/shared/ui/separator';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { isShownInText } from './attachment-markers';
@@ -242,13 +241,15 @@ export const MessageArticle = memo(function MessageArticle({
                 )}
             </div>
             {message.costWarning && (
-              <InlineNotice className="bg-accent">
+              <StatusMessage variant="notice" className="bg-accent">
                 {message.costWarning}
-              </InlineNotice>
+              </StatusMessage>
             )}
             {activity && <SessionActivity {...activity} />}
             {message.usageWarning && (
-              <InlineNotice tone="warning">{message.usageWarning}</InlineNotice>
+              <StatusMessage variant="notice" tone="warning">
+                {message.usageWarning}
+              </StatusMessage>
             )}
             {message.author === 'operator' && !!stripAttachments.length && (
               <MessageAttachments attachments={stripAttachments} />

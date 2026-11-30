@@ -268,11 +268,7 @@ export default function ReviewDiff({
         })}
       </nav>
       {notice && (
-        <StatusMessage
-          tone="success"
-          role="status"
-          className="shrink-0 border-b px-3 py-1"
-        >
+        <StatusMessage tone="success" className="shrink-0 border-b px-3 py-1">
           {notice}
         </StatusMessage>
       )}

@@ -19,7 +19,6 @@ import {
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { formatExpiry } from '@/shared/lib/format-expiry';
@@ -61,14 +60,14 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
   const { findings, findingCount } = prepared.draft;
   return (
     <section aria-label="Possible secrets" className="space-y-2">
-      <InlineNotice tone="error">
+      <StatusMessage variant="notice" tone="error">
         {findingCount === 1
           ? 'One line looks like a secret.'
           : `${findingCount} lines look like secrets.`}{' '}
         Remove each value from its file, for example by naming the variable in{' '}
         <code className="font-mono">needs</code>, then scan again. Nothing is
         uploaded until the files are clean.
-      </InlineNotice>
+      </StatusMessage>
       <ul className="space-y-px rounded-surface border p-1">
         {findings.map((finding, index) => (
           <li
@@ -250,7 +249,9 @@ export function ShareWorkflowDialog({ target, onOpenChange, api }: Props) {
           <Findings prepared={prepared} />
         )}
         {prepared?.sizeIssue && (
-          <InlineNotice tone="error">{prepared.sizeIssue}</InlineNotice>
+          <StatusMessage variant="notice" tone="error">
+            {prepared.sizeIssue}
+          </StatusMessage>
         )}
         {prepared && !blocked && <UploadPreview prepared={prepared} />}
         {state.status === 'upload-failed' && (

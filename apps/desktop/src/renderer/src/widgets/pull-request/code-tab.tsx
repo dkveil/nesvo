@@ -19,7 +19,6 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Label } from '@/shared/ui/label';
 import { ListRow } from '@/shared/ui/list-row';
 import { Toolbar, ToolbarSpacer } from '@/shared/ui/panel';
@@ -287,9 +286,9 @@ export function CodeTab({
   if (files.status === 'error' && !files.data)
     return (
       <div className="flex flex-wrap items-center gap-2 p-4">
-        <InlineNotice tone="error" className="min-w-0 flex-1">
+        <StatusMessage variant="notice" tone="error" layout="fill">
           {files.error}
-        </InlineNotice>
+        </StatusMessage>
         <Button type="button" size="xs" variant="ghost" onClick={onRetry}>
           Try again
         </Button>
@@ -348,7 +347,6 @@ export function CodeTab({
       {agentNotice && (
         <StatusMessage
           tone="success"
-          role="status"
           className="shrink-0 border-b py-1 pr-1.5 pl-3"
         >
           {agentNotice}
@@ -356,7 +354,7 @@ export function CodeTab({
       )}
       {staleReason && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b py-1 pr-1.5 pl-3">
-          <StatusMessage tone="warning" className="min-w-0 flex-1">
+          <StatusMessage tone="warning" layout="fill">
             {staleReason}
           </StatusMessage>
           <Button type="button" size="xs" variant="ghost" onClick={onRefresh}>
@@ -515,10 +513,10 @@ export function CodeTab({
                 {open && (
                   <div className="animate-in duration-base ease-out fade-in-0">
                     {file.patchTruncated && (
-                      <InlineNotice className="m-2">
+                      <StatusMessage variant="notice" className="m-2">
                         This diff is too large to show in full. Open the pull
                         request on GitHub for the rest.
-                      </InlineNotice>
+                      </StatusMessage>
                     )}
                     {diff && file.patch ? (
                       renderFileDiff(file, false)

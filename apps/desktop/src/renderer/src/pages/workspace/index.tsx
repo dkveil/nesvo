@@ -5240,7 +5240,7 @@ ${text}`
           ) : workflowsView && workflowsEditor ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" className="p-6">
+                <StatusMessage tone="loading" layout="roomy">
                   Loading the graph editor…
                 </StatusMessage>
               }
@@ -5364,7 +5364,7 @@ ${text}`
           ) : workflowPage === 'flows' ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" className="p-6">
+                <StatusMessage tone="loading" layout="roomy">
                   Loading flows…
                 </StatusMessage>
               }
@@ -5389,7 +5389,7 @@ ${text}`
           ) : workflowsView ? (
             <Suspense
               fallback={
-                <StatusMessage tone="loading" className="p-6">
+                <StatusMessage tone="loading" layout="roomy">
                   Loading workflows…
                 </StatusMessage>
               }
@@ -6486,7 +6486,7 @@ ${text}`
               icon={FileCode2}
               title="Saved diff"
             >
-              <StatusMessage tone="loading" className="p-3">
+              <StatusMessage tone="loading" layout="padded">
                 Loading saved diff…
               </StatusMessage>
             </PanelPlaceholder>
@@ -6526,7 +6526,7 @@ ${text}`
                 icon={FolderOpen}
                 title="Files"
               >
-                <StatusMessage tone="loading" className="p-3">
+                <StatusMessage tone="loading" layout="padded">
                   Loading files…
                 </StatusMessage>
               </PanelPlaceholder>
@@ -6566,7 +6566,7 @@ ${text}`
                 icon={GitPullRequest}
                 title="Pull request"
               >
-                <StatusMessage tone="loading" className="p-3">
+                <StatusMessage tone="loading" layout="padded">
                   Loading pull request…
                 </StatusMessage>
               </PanelPlaceholder>
@@ -6631,7 +6631,7 @@ ${text}`
                 icon={GitCompareArrows}
                 title="Changes"
               >
-                <StatusMessage tone="loading" className="p-3">
+                <StatusMessage tone="loading" layout="padded">
                   Loading changes…
                 </StatusMessage>
               </PanelPlaceholder>
@@ -6659,7 +6659,7 @@ ${text}`
                 icon={BookOpen}
                 title="Shared library"
               >
-                <StatusMessage tone="loading" className="p-3">
+                <StatusMessage tone="loading" layout="padded">
                   Loading skills…
                 </StatusMessage>
               </PanelPlaceholder>

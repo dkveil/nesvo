@@ -5,7 +5,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Toolbar, ToolbarSpacer } from '@/shared/ui/panel';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SkeletonList } from '@/shared/ui/skeleton';
@@ -29,9 +29,9 @@ export function ThreadsTab({
   if (threads.status === 'error' && !threads.data)
     return (
       <div className="flex flex-wrap items-center gap-2 p-4">
-        <InlineNotice tone="error" className="min-w-0 flex-1">
+        <StatusMessage variant="notice" tone="error" layout="fill">
           {threads.error}
-        </InlineNotice>
+        </StatusMessage>
         <Button type="button" size="xs" variant="ghost" onClick={onRetry}>
           Try again
         </Button>

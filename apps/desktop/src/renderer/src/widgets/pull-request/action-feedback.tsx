@@ -15,7 +15,7 @@ export function ActionFeedback({ state, className }: ActionFeedbackProps) {
     return (
       <StatusMessage
         tone="warning"
-        role="alert"
+        announce="assertive"
         className={cn(appear, 'items-center', className)}
       >
         {state.message}

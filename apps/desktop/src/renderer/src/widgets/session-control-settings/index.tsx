@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
@@ -101,7 +100,8 @@ export function SessionControlSettings({
       current = false;
     };
   }, [api, hostId, unavailable]);
-  if (unavailable) return <InlineNotice>{unavailable}</InlineNotice>;
+  if (unavailable)
+    return <StatusMessage variant="notice">{unavailable}</StatusMessage>;
   if (!policy)
     return error ? (
       <StatusMessage tone="error">{error}</StatusMessage>

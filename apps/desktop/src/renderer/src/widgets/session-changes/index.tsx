@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { ListRow } from '@/shared/ui/list-row';
 import { PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
@@ -200,9 +199,9 @@ export default function SessionChangesPanel({
     return (
       <>
         {patch.truncated && (
-          <InlineNotice className="m-2">
+          <StatusMessage variant="notice" className="m-2">
             This diff is too large to show in full.
-          </InlineNotice>
+          </StatusMessage>
         )}
         <DiffFileView
           diff={diff}
@@ -324,11 +323,7 @@ export default function SessionChangesPanel({
         </StatusMessage>
       )}
       {notice && (
-        <StatusMessage
-          tone="success"
-          role="status"
-          className="shrink-0 border-b px-3 py-1.5"
-        >
+        <StatusMessage tone="success" className="shrink-0 border-b px-3 py-1.5">
           {notice}
         </StatusMessage>
       )}

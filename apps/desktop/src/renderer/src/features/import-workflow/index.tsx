@@ -26,7 +26,6 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SectionLabel } from '@/shared/ui/section-label';
@@ -255,19 +254,19 @@ function ImportReview({
       {bundle.description && (
         <p className="text-xs leading-5">{bundle.description}</p>
       )}
-      <InlineNotice tone="warning">
+      <StatusMessage variant="notice" tone="warning">
         Commands and actions in this workflow run on your computer, with your
         account, when you run the workflow. Agent steps send their instructions
         to your provider. Read them all before you save.
-      </InlineNotice>
+      </StatusMessage>
       {result && result.findingCount > 0 && (
         <section aria-label="Possible secrets" className="space-y-1">
-          <InlineNotice tone="warning">
+          <StatusMessage variant="notice" tone="warning">
             {result.findingCount === 1
               ? 'One line looks like a secret.'
               : `${result.findingCount} lines look like secrets.`}{' '}
             Check them before you use the workflow.
-          </InlineNotice>
+          </StatusMessage>
           <ul className="space-y-px rounded-surface border p-1">
             {result.findings.map((finding, index) => (
               <li
@@ -394,9 +393,9 @@ function ImportReview({
       )}
       {errors.length > 0 && (
         <section aria-label="Import issues" className="space-y-1">
-          <InlineNotice tone="error">
+          <StatusMessage variant="notice" tone="error">
             The shared files do not pass validation and cannot be saved.
-          </InlineNotice>
+          </StatusMessage>
           <ul className="space-y-px rounded-surface border p-1">
             {errors.map((issue, index) => (
               <li key={index} className="px-2 py-1 text-xs">
@@ -407,7 +406,7 @@ function ImportReview({
         </section>
       )}
       {result && workflowFile?.state === 'different' && (
-        <InlineNotice tone="warning">
+        <StatusMessage variant="notice" tone="warning">
           A different workflow named {name} already exists here.
           {result.suggestedName && (
             <>
@@ -422,7 +421,7 @@ function ImportReview({
               or overwrite it below.
             </>
           )}
-        </InlineNotice>
+        </StatusMessage>
       )}
       {!!different?.length && (
         <Label className="flex items-center gap-2 text-xs leading-5 font-normal">

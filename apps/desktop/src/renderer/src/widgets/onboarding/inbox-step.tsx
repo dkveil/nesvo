@@ -6,7 +6,6 @@ import {
   type InboxRulePreset,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
@@ -100,13 +99,22 @@ export function InboxStep({ api, computer }: Props) {
   };
   if (!supported)
     return (
-      <InlineNotice tone="warning">
+      <StatusMessage variant="notice" tone="warning">
         Connect a computer with a current Nesvo host to choose Inbox rules.
-      </InlineNotice>
+      </StatusMessage>
     );
-  if (loadError) return <InlineNotice tone="error">{loadError}</InlineNotice>;
+  if (loadError)
+    return (
+      <StatusMessage variant="notice" tone="error">
+        {loadError}
+      </StatusMessage>
+    );
   if (!states)
-    return <InlineNotice tone="loading">Loading Inbox rules…</InlineNotice>;
+    return (
+      <StatusMessage variant="notice" tone="loading">
+        Loading Inbox rules…
+      </StatusMessage>
+    );
   return (
     <div className="space-y-3">
       <SettingsSection title="Inbox rules">

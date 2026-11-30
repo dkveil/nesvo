@@ -8,7 +8,6 @@ import {
 import type { Session } from '@/entities/session';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
 import { pendingSkillQuery } from '@/features/select-skill/skill-command';
@@ -85,9 +84,9 @@ export function ResumeSessionDialog({
           />
         </Field>
         {blocker && (
-          <InlineNotice tone="warning">
+          <StatusMessage variant="notice" tone="warning">
             {sessionResumeBlockerMessages[blocker]}
-          </InlineNotice>
+          </StatusMessage>
         )}
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
       </div>

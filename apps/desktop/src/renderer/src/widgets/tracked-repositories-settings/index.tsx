@@ -13,7 +13,6 @@ import {
 import { TrackRepositoryDialog } from '@/features/track-repository';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -51,7 +50,8 @@ export function TrackedRepositoriesSettings({
       setPending(false);
     }
   };
-  if (unavailable) return <InlineNotice>{unavailable}</InlineNotice>;
+  if (unavailable)
+    return <StatusMessage variant="notice">{unavailable}</StatusMessage>;
   const repositories = tracked.repositories;
   const loading =
     (tracked.status === 'loading' || tracked.status === 'idle') &&

@@ -20,7 +20,6 @@ import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import {
   Select,
   SelectContent,
@@ -173,14 +172,14 @@ export function AgentReviewTab({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3">
         {blockedReason ? (
-          <InlineNotice>{blockedReason}</InlineNotice>
+          <StatusMessage variant="notice">{blockedReason}</StatusMessage>
         ) : drafts.status === 'loading' && !drafts.drafts.length ? (
           <SkeletonList label="Loading agent reviews" rows={3} />
         ) : drafts.status === 'error' && !drafts.drafts.length ? (
           <div className="flex flex-wrap items-center gap-2">
-            <InlineNotice tone="error" className="min-w-0 flex-1">
+            <StatusMessage variant="notice" tone="error" layout="fill">
               {drafts.error}
-            </InlineNotice>
+            </StatusMessage>
             <Button
               type="button"
               size="xs"
@@ -277,17 +276,20 @@ export function AgentReviewTab({
               draft.status === 'invalid' ||
               draft.status === 'interrupted') &&
               draft.error && (
-                <InlineNotice
+                <StatusMessage
+                  variant="notice"
                   tone={draft.status === 'interrupted' ? 'warning' : 'error'}
                 >
                   {draft.error}
-                </InlineNotice>
+                </StatusMessage>
               )}
             {draft.status === 'ready' && draft.error && (
-              <InlineNotice tone="warning">{draft.error}</InlineNotice>
+              <StatusMessage variant="notice" tone="warning">
+                {draft.error}
+              </StatusMessage>
             )}
             {draft.status === 'published' && draft.published && (
-              <InlineNotice tone="success">
+              <StatusMessage variant="notice" tone="success">
                 Published as {eventLabels[draft.published.event]} ·{' '}
                 {draft.published.inline} line{' '}
                 {draft.published.inline === 1 ? 'comment' : 'comments'},{' '}
@@ -296,14 +298,14 @@ export function AgentReviewTab({
                   ? ' (the pull request had moved past the reviewed commit)'
                   : ''}
                 .
-              </InlineNotice>
+              </StatusMessage>
             )}
             {headMoved && (
-              <InlineNotice tone="warning">
+              <StatusMessage variant="notice" tone="warning">
                 The pull request has new commits since this review. Publishing
                 stays bound to {shortSha(draft.headSha)}; start a new review to
                 cover the latest changes.
-              </InlineNotice>
+              </StatusMessage>
             )}
             {draft.summary && (
               <div className="rounded-surface border bg-card px-3 py-2">

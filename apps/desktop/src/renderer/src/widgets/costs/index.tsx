@@ -23,7 +23,7 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageColumn } from '@/shared/ui/page-column';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Meter } from '@/shared/ui/progress';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
@@ -212,18 +212,18 @@ export function CostsView({
         {!computer ||
         computer.status === 'connecting' ||
         computer.status === 'syncing' ? (
-          <InlineNotice tone="loading">
+          <StatusMessage variant="notice" tone="loading">
             Connecting to {computer?.name ?? 'Local'}…
-          </InlineNotice>
+          </StatusMessage>
         ) : computer.status !== 'connected' ? (
-          <InlineNotice>
+          <StatusMessage variant="notice">
             {computer.name} is offline. Connect it to view costs and budgets.
-          </InlineNotice>
+          </StatusMessage>
         ) : !computer.capabilities.includes('costs') ? (
-          <InlineNotice>
+          <StatusMessage variant="notice">
             Update the Nesvo host on {computer.name}, then reconnect to view
             costs and budgets.
-          </InlineNotice>
+          </StatusMessage>
         ) : (
           <ComputerCosts
             key={hostId}
@@ -351,7 +351,9 @@ function ComputerCosts({
           )}
         </div>
         {error ? (
-          <InlineNotice tone="error">{error}</InlineNotice>
+          <StatusMessage variant="notice" tone="error">
+            {error}
+          </StatusMessage>
         ) : report ? (
           <>
             {report.totals.turnCount ? (
@@ -416,7 +418,9 @@ function ComputerCosts({
             )}
           </>
         ) : (
-          <InlineNotice tone="loading">Loading costs and budgets…</InlineNotice>
+          <StatusMessage variant="notice" tone="loading">
+            Loading costs and budgets…
+          </StatusMessage>
         )}
       </section>
       {report && report.topSessions.length > 0 && (
@@ -449,7 +453,9 @@ function ComputerCosts({
           {result?.key === key ? (
             <CostTable label={groupingLabels[groupBy]} rows={report.groups} />
           ) : (
-            <InlineNotice tone="loading">Loading breakdown…</InlineNotice>
+            <StatusMessage variant="notice" tone="loading">
+              Loading breakdown…
+            </StatusMessage>
           )}
         </section>
       )}

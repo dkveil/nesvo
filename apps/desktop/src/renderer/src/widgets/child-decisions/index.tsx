@@ -412,7 +412,7 @@ export function ChildDecisions({
         ))}
       </div>
       {!enabled && (
-        <StatusMessage className="px-2">
+        <StatusMessage layout="inset">
           Reconnect to decide for child sessions.
         </StatusMessage>
       )}

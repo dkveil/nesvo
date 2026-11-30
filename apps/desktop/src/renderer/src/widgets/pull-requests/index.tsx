@@ -32,7 +32,6 @@ import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { PanelBody } from '@/shared/ui/panel';
 import { PageColumn } from '@/shared/ui/page-column';
 import { SearchField } from '@/shared/ui/search-field';
@@ -392,12 +391,12 @@ export function PullRequestsView({
           />
         </form>
         {referenceError && (
-          <StatusMessage tone="error" className="px-2">
+          <StatusMessage tone="error" layout="inset">
             {referenceError}
           </StatusMessage>
         )}
         {batch.pending > 0 && (
-          <StatusMessage tone="loading" className="px-2">
+          <StatusMessage tone="loading" layout="inset">
             Opening {batch.pending}{' '}
             {batch.pending === 1 ? 'pull request' : 'pull requests'}…
           </StatusMessage>
@@ -406,7 +405,7 @@ export function PullRequestsView({
           <ul aria-label="Pull requests that could not be opened">
             {batch.failures.map((failure, index) => (
               <li key={`${index}:${failure.input}`}>
-                <StatusMessage tone="error" className="px-2">
+                <StatusMessage tone="error" layout="inset">
                   <span className="font-mono">{failure.input}</span>:{' '}
                   {failure.reason}
                 </StatusMessage>
@@ -467,7 +466,7 @@ export function PullRequestsView({
           />
         )}
         {unavailable ? (
-          <InlineNotice>{unavailable}</InlineNotice>
+          <StatusMessage variant="notice">{unavailable}</StatusMessage>
         ) : source.kind === 'pending' ? (
           <SkeletonList
             label="Loading repositories"
@@ -529,7 +528,7 @@ export function PullRequestsView({
                 >
                   {failedLists.map(list => (
                     <li key={list.trackedId}>
-                      <StatusMessage tone="error" className="px-2">
+                      <StatusMessage tone="error" layout="inset">
                         <span className="font-mono">{list.repository}</span>:{' '}
                         {list.message}
                       </StatusMessage>

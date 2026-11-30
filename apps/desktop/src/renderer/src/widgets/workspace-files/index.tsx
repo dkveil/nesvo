@@ -107,13 +107,13 @@ function Directory({
   }, [api, path, sessionId]);
   if (state.loading)
     return (
-      <StatusMessage tone="loading" className="px-2 py-1">
+      <StatusMessage tone="loading" layout="compact">
         Loading folder…
       </StatusMessage>
     );
   if (state.error)
     return (
-      <StatusMessage tone="error" className="px-2 py-1">
+      <StatusMessage tone="error" layout="compact">
         {state.error}
       </StatusMessage>
     );
@@ -218,13 +218,13 @@ function SearchResults({
   }, [api, query, sessionId]);
   if (state.error)
     return (
-      <StatusMessage tone="error" className="px-2 py-1">
+      <StatusMessage tone="error" layout="compact">
         {state.error}
       </StatusMessage>
     );
   if (!state.data)
     return (
-      <StatusMessage tone="loading" className="px-2 py-1">
+      <StatusMessage tone="loading" layout="compact">
         Searching…
       </StatusMessage>
     );

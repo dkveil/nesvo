@@ -12,7 +12,6 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -52,7 +51,8 @@ export function WorktreeRecipesSettings({
       active = false;
     };
   }, [api, unavailable]);
-  if (unavailable) return <InlineNotice>{unavailable}</InlineNotice>;
+  if (unavailable)
+    return <StatusMessage variant="notice">{unavailable}</StatusMessage>;
   const remove = async (recipe: WorktreeRecipe) => {
     setPending(true);
     setError('');

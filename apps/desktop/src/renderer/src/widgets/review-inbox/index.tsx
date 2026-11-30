@@ -299,12 +299,12 @@ function OperationStatus({
   return (
     <>
       {deciding && (
-        <StatusMessage tone="loading" className="col-span-full">
+        <StatusMessage tone="loading" layout="full-row">
           Sending decision…
         </StatusMessage>
       )}
       {error && (
-        <StatusMessage tone="error" className="col-span-full">
+        <StatusMessage tone="error" layout="full-row">
           {error}
         </StatusMessage>
       )}
@@ -900,14 +900,14 @@ export function ReviewInbox({
           ]}
         >
           {awaitingGate ? (
-            <StatusMessage className="col-span-full">
+            <StatusMessage layout="full-row">
               Decide the workflow step before reviewing this result.
             </StatusMessage>
           ) : review.status === 'pending' ? (
             <ReviewDecision compact review={review} {...decisionProps} />
           ) : (
             reviewError && (
-              <StatusMessage tone="error" className="col-span-full">
+              <StatusMessage tone="error" layout="full-row">
                 {reviewError}
               </StatusMessage>
             )
@@ -1431,12 +1431,12 @@ export function ReviewInbox({
     const status = (
       <>
         {busy && (
-          <StatusMessage tone="loading" className="col-span-full">
+          <StatusMessage tone="loading" layout="full-row">
             Sending decisions…
           </StatusMessage>
         )}
         {!busy && failed > 0 && (
-          <StatusMessage tone="error" className="col-span-full">
+          <StatusMessage tone="error" layout="full-row">
             {failed} of {count} could not be sent and still wait below.
           </StatusMessage>
         )}

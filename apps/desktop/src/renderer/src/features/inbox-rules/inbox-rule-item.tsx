@@ -285,18 +285,12 @@ export function InboxRuleDecisions({
         </div>
       )}
       {deciding && (
-        <StatusMessage
-          tone="loading"
-          className={compact ? 'col-span-full' : undefined}
-        >
+        <StatusMessage tone="loading" layout={compact ? 'full-row' : undefined}>
           Sending decision…
         </StatusMessage>
       )}
       {error && (
-        <StatusMessage
-          tone="error"
-          className={compact ? 'col-span-full' : undefined}
-        >
+        <StatusMessage tone="error" layout={compact ? 'full-row' : undefined}>
           {error}
         </StatusMessage>
       )}

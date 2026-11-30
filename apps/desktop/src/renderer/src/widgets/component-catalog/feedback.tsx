@@ -2,7 +2,6 @@ import { CalendarClock, Plus } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Kbd, KeyCombo } from '@/shared/ui/kbd';
 import { Meter, Progress } from '@/shared/ui/progress';
 import { Skeleton, SkeletonList } from '@/shared/ui/skeleton';
@@ -199,10 +198,7 @@ export function FeedbackSection() {
           </StateCaption>
         </div>
       </Specimen>
-      <Specimen
-        title="StatusMessage and InlineNotice"
-        source="status-message.tsx · inline-notice.tsx"
-      >
+      <Specimen title="StatusMessage" source="shared/ui/status-message.tsx">
         <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
           <div className="space-y-1.5">
             <StatusMessage tone="loading">
@@ -220,15 +216,15 @@ export function FeedbackSection() {
             </StatusMessage>
           </div>
           <div className="space-y-2">
-            <InlineNotice>
+            <StatusMessage variant="notice">
               Sample note: this folder has no workflows yet.
-            </InlineNotice>
-            <InlineNotice tone="warning">
+            </StatusMessage>
+            <StatusMessage variant="notice" tone="warning">
               Sample warning: the saved diff is older than the branch.
-            </InlineNotice>
-            <InlineNotice tone="error">
+            </StatusMessage>
+            <StatusMessage variant="notice" tone="error">
               Sample error: the pull request could not be loaded.
-            </InlineNotice>
+            </StatusMessage>
           </div>
         </div>
       </Specimen>

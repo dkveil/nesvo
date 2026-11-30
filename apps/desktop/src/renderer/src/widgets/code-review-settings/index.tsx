@@ -20,7 +20,6 @@ import { errorDetail, modelLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { ConventionForm } from './convention-form';
@@ -93,17 +92,17 @@ export function CodeReviewSettings({
   };
   if (!connected)
     return (
-      <InlineNotice>
+      <StatusMessage variant="notice">
         Connect {computer?.name ?? 'this computer'} to manage its code review
         settings.
-      </InlineNotice>
+      </StatusMessage>
     );
   if (!supported)
     return (
-      <InlineNotice tone="warning">
+      <StatusMessage variant="notice" tone="warning">
         Update this computer’s Nesvo host and reconnect to review pull requests
         with an agent.
-      </InlineNotice>
+      </StatusMessage>
     );
   const profiles = settings.settings?.profiles ?? [];
   const conventions = settings.settings?.conventions ?? [];

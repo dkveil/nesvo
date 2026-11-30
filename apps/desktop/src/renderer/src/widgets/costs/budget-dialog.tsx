@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -234,7 +234,11 @@ export function BudgetDialog({
               />
             </fieldset>
           )}
-          {error && <InlineNotice tone="error">{error}</InlineNotice>}
+          {error && (
+            <StatusMessage variant="notice" tone="error">
+              {error}
+            </StatusMessage>
+          )}
           <DialogFooter>
             <DialogCancel disabled={saving} onClick={onClose} />
             <Button

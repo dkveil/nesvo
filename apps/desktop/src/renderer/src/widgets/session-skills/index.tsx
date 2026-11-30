@@ -273,12 +273,12 @@ function Catalog({
       )}
       <div className="min-h-0 flex-1 space-y-px overflow-y-auto px-1.5 pb-1.5">
         {loading && (
-          <StatusMessage tone="loading" className="p-3">
+          <StatusMessage tone="loading" layout="padded">
             Discovering skills…
           </StatusMessage>
         )}
         {error && (
-          <StatusMessage tone="error" className="p-3">
+          <StatusMessage tone="error" layout="padded">
             {error}
           </StatusMessage>
         )}

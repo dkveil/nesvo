@@ -33,7 +33,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -524,13 +523,15 @@ export default function PullRequestPanel({
         </StatusMessage>
       )}
       {blockedReason ? (
-        <InlineNotice className="m-3">{blockedReason}</InlineNotice>
+        <StatusMessage variant="notice" className="m-3">
+          {blockedReason}
+        </StatusMessage>
       ) : !data ? (
         pullRequest.status === 'error' ? (
           <div className="flex flex-wrap items-center gap-2 p-3">
-            <InlineNotice tone="error" className="min-w-0 flex-1">
+            <StatusMessage variant="notice" tone="error" layout="fill">
               {pullRequest.error}
-            </InlineNotice>
+            </StatusMessage>
             <Button
               type="button"
               size="xs"

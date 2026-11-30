@@ -3,7 +3,7 @@ import {
   type MergedWorktreeCleanup,
 } from '@nesvo/contracts';
 import { blockerSummary } from './blocker-summary';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 
 const stateLabels: Record<
@@ -62,9 +62,9 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
         ]}
       />
       {cleanup.blockers.length > 0 && (
-        <InlineNotice tone="warning">
+        <StatusMessage variant="notice" tone="warning">
           {`${blockerSummary(cleanup)} Nothing is removed or deleted.`}
-        </InlineNotice>
+        </StatusMessage>
       )}
       {changes.length > 0 && (
         <ul

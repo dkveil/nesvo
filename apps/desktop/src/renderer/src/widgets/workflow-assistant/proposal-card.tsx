@@ -363,7 +363,7 @@ export function ProposalCard({
           )}
           {base.status === 'error' && (
             <div className="flex items-center gap-2">
-              <StatusMessage tone="error" className="flex-1">
+              <StatusMessage tone="error" layout="fill">
                 {base.message}
               </StatusMessage>
               <Button

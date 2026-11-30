@@ -88,7 +88,7 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
       className="space-y-2 rounded-surface border bg-card px-3 py-2.5"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusMessage tone={runTone(run)} className="min-w-0 flex-1 text-xs">
+        <StatusMessage tone={runTone(run)} layout="fill">
           {recipeRunStatusLabels[run.status]} · {run.recipe.name}
           {ports.length > 0 && !run.released && (
             <span className="font-mono text-muted-foreground">

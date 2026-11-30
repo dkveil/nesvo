@@ -1,7 +1,7 @@
 import type { ScheduledJobApproval, SessionMode } from '@nesvo/contracts';
 import { formatDateTime } from '@/shared/lib/format-date';
 import { Button } from '@/shared/ui/button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type AutomationApprovalProps = {
   approval: ScheduledJobApproval | undefined;
@@ -35,7 +35,11 @@ export function AutomationApproval({
     );
   if (approval?.state === 'withheld')
     return (
-      <InlineNotice tone="warning" data-automation-approval="withheld">
+      <StatusMessage
+        variant="notice"
+        tone="warning"
+        data-automation-approval="withheld"
+      >
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             Approval needed. {approval.reason}
@@ -53,7 +57,7 @@ export function AutomationApproval({
             </Button>
           )}
         </span>
-      </InlineNotice>
+      </StatusMessage>
     );
   if (editing)
     return (

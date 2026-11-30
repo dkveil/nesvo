@@ -16,7 +16,6 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
 import {
   Select,
@@ -134,10 +133,10 @@ export function StartReviewDialog({
             Loading reviewer profiles…
           </StatusMessage>
         ) : profiles.length === 0 ? (
-          <InlineNotice>
+          <StatusMessage variant="notice">
             Create a reviewer profile in Settings › Code review to choose the
             provider, model and review rules.
-          </InlineNotice>
+          </StatusMessage>
         ) : (
           <div className="grid gap-3">
             <Field id="start-review-profile" label="Reviewer profile">

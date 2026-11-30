@@ -18,7 +18,6 @@ import { errorDetail } from '@/entities/session';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import type { ProviderStates } from '@/entities/session';
 import { ModelPicker } from '@/features/new-thread/model-picker';
@@ -301,14 +300,22 @@ export function InboxRulesSettings({
   };
 
   if (unavailable)
-    return <InlineNotice tone="warning">{unavailable}</InlineNotice>;
+    return (
+      <StatusMessage variant="notice" tone="warning">
+        {unavailable}
+      </StatusMessage>
+    );
   const names = new Set(catalog?.rules.map(rule => rule.name) ?? []);
   return (
     <div className="space-y-6" data-settings="inbox-rules">
       <p className="text-xs text-muted-foreground">
         Inbox rules add review gates for this computer or a trusted project.
       </p>
-      {error && <InlineNotice tone="error">{error}</InlineNotice>}
+      {error && (
+        <StatusMessage variant="notice" tone="error">
+          {error}
+        </StatusMessage>
+      )}
       <SettingsSection title="Routing">
         <SettingsRow
           title="Decisions of child sessions"
@@ -409,10 +416,10 @@ export function InboxRulesSettings({
         )}
         {catalog?.projectTrust === 'untrusted' && (
           <div className="px-3 py-2">
-            <InlineNotice tone="warning">
+            <StatusMessage variant="notice" tone="warning">
               This repository has project rules, but it is not trusted. Trust it
               from a session’s repository notice to apply them.
-            </InlineNotice>
+            </StatusMessage>
           </div>
         )}
         {!catalog ? (

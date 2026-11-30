@@ -23,7 +23,6 @@ import {
 } from '@/features/lessons';
 import { LessonRow } from '@/features/lessons/lesson-row';
 import { Button } from '@/shared/ui/button';
-import { InlineNotice } from '@/shared/ui/inline-notice';
 import { Input } from '@/shared/ui/input';
 import type { ProviderStates } from '@/entities/session';
 import { ModelPicker } from '@/features/new-thread/model-picker';
@@ -81,7 +80,8 @@ export function LessonsSettings({
   const [editing, setEditing] = useState<Lesson | null>(null);
   const [norm, setNorm] = useState<string | null>(null);
   const [now] = useState(() => new Date());
-  if (unavailable) return <InlineNotice>{unavailable}</InlineNotice>;
+  if (unavailable)
+    return <StatusMessage variant="notice">{unavailable}</StatusMessage>;
   const { overview } = lessons;
   if (!overview)
     return lessons.error ? (
