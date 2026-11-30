@@ -94,14 +94,7 @@ export function useMcpConfiguration(
       );
       if (current === generation.current) {
         setState({ key, list });
-        if (decision?.action === 'defer')
-          setDismissed(
-            key +
-              ':' +
-              list.repository?.status +
-              ':' +
-              list.repository?.fingerprint,
-          );
+        if (decision?.action === 'defer') setDismissed(decisionKey);
       }
     } catch (error) {
       if (current !== generation.current) return;
