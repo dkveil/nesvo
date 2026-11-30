@@ -340,7 +340,7 @@ The composer MCP chip opens an inventory Popover with ListRow for server names, 
 
 **ComputerGlyph / ComputerStatus** — `entities/computer/computer-status.tsx`. ComputerGlyph draws the local monitor or, with `remote`, the cloud mark. ComputerStatus is the one label and tone set for `Computer['status']`: Connected (success dot), Connecting… and Syncing… (info spinner), Offline (hollow dot), Update required (warning) and Connection failed (error). `hideConnected` renders nothing while connected; `children` appends detail such as ` · This computer`. `computerStatusLabels` serves plain text.
 
-**SkillChip** — `entities/skill/skill-chip.tsx`. The skill badge with its provenance (source, path, origins, delivery and content hash) in a panel tooltip. `sent` words it for a message that already carried the skill; without `skill` it shows the unresolved request. `onRemove` adds the remove button used by the composer.
+**SkillChip** — `entities/skill/skill-chip.tsx`. The skill badge with its provenance (source, path, origins, delivery and content hash) as the native `title`, which keeps the full multi-line text available. `sent` words it for a message that already carried the skill; without `skill` it shows the unresolved request. `onRemove` adds the remove button used by the composer.
 
 **StepStateIcon** — `entities/workflow/step-state-icon.tsx`. Workflow display states are `pending | running | awaiting-human | passed | failed | blocked | done | error | skipped | interrupted | uncertain | unreached`.
 

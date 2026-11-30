@@ -3,7 +3,6 @@ import { BookOpen, X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 type SkillChipProps = {
   skill?: SkillReference & { description?: string };
@@ -48,24 +47,17 @@ export function SkillChip({
       data-slot="skill-chip"
       className={cn('flex min-w-0 items-center gap-0.5', className)}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Badge
-            tabIndex={0}
-            aria-label={label}
-            className="focus-ring max-w-full min-w-0 bg-highlight text-foreground"
-          >
-            <BookOpen aria-hidden="true" />
-            <span>{skill?.name ?? 'Requested skill'}</span>
-            {skill?.delivery === 'instructions' && (
-              <span className="text-muted-foreground">Shared instructions</span>
-            )}
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent panel className="space-y-0.5 whitespace-pre-line">
-          {details.join('\n')}
-        </TooltipContent>
-      </Tooltip>
+      <Badge
+        aria-label={label}
+        title={details.join('\n')}
+        className="max-w-full min-w-0 bg-highlight text-foreground"
+      >
+        <BookOpen aria-hidden="true" />
+        <span>{skill?.name ?? 'Requested skill'}</span>
+        {skill?.delivery === 'instructions' && (
+          <span className="text-muted-foreground">Shared instructions</span>
+        )}
+      </Badge>
       {onRemove && (
         <IconButton
           label="Remove skill"
