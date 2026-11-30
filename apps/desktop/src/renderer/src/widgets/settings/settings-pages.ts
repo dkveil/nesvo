@@ -4,6 +4,7 @@ import {
   Blocks,
   Database,
   FlaskConical,
+  GalleryVerticalEnd,
   KeyRound,
   FolderGit2,
   GitFork,
@@ -55,7 +56,8 @@ export type SettingsPage =
   | 'import'
   | 'about'
   | 'features'
-  | 'components';
+  | 'components'
+  | 'scenarios';
 
 type SettingsPageEntry = {
   id: SettingsPage;
@@ -297,6 +299,15 @@ export const settingsPages: SettingsPageEntry[] = [
           icon: Blocks,
           group: 'Development',
           keywords: 'design system catalog library ui primitives',
+          wide: true,
+        },
+        {
+          id: 'scenarios' as const,
+          area: 'component-catalog' as const,
+          label: 'Scenarios',
+          icon: GalleryVerticalEnd,
+          group: 'Development',
+          keywords: 'gallery fixtures situations session list chat',
           wide: true,
         },
       ]
