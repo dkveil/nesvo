@@ -20,6 +20,7 @@ execFileSync(
       'source',
       'executables',
       'references',
+      'windows',
     ].map(
       name => join(sources, name + '.ts'),
     ),
@@ -525,3 +526,224 @@ test('a missing program is recognised by exit code and standard shell messages o
   assert.equal(missingProgramHint(0, 'command not found'), null);
   assert.equal(missingProgramHint(2, 'cat: x: No such file or directory'), null);
 });
+
+const {
+  captureWindowsShell,
+  composeRegistryEnvironment,
+  detectWindowsShell,
+  msysRoot,
+  parseRegistryOutput,
+  sshAgentPipeAnswers,
+  stripJsonComments,
+  translateMsysPath,
+  vscodeShell,
+  windowsTerminalShell,
+} = await load('windows');
+
+test('the registry environment expands values and joins PATH machine first', () => {
+  const machine = [
+    { name: 'PATH', value: '%SystemRoot%\\system32;C:\\Tools', kind: 'REG_EXPAND_SZ' },
+    { name: 'FOO', value: 'machine', kind: 'REG_SZ' },
+    { name: 'BINARY', value: '', kind: 'other' },
+  ];
+  const user = [
+    { name: 'Path', value: 'C:\\Tools;%USERPROFILE%\\bin', kind: 'REG_EXPAND_SZ' },
+    { name: 'FOO', value: 'user', kind: 'REG_SZ' },
+    { name: 'TEMP', value: '%USERPROFILE%\\AppData\\Local\\Temp', kind: 'REG_EXPAND_SZ' },
+    { name: 'LITERAL', value: '%USERPROFILE%', kind: 'REG_SZ' },
+  ];
+  const result = composeRegistryEnvironment(machine, user, {
+    SystemRoot: 'C:\\Windows',
+    USERPROFILE: 'C:\\Users\\me',
+  });
+  assert.equal(
+    result.Path,
+    'C:\\Windows\\system32;C:\\Tools;C:\\Tools;C:\\Users\\me\\bin',
+  );
+  assert.equal(result.FOO, 'user');
+  assert.equal(result.TEMP, 'C:\\Users\\me\\AppData\\Local\\Temp');
+  assert.equal(result.LITERAL, '%USERPROFILE%');
+  assert.equal(result.BINARY, undefined);
+  assert.deepEqual(
+    Object.keys(result).filter(key => key.toUpperCase() === 'PATH'),
+    ['Path'],
+  );
+  const merged = composeEnvironment({
+    platform: 'win32',
+    inherited: { Path: 'C:\\Old;C:\\Tools', SystemRoot: 'C:\\Windows' },
+    captured: result,
+    injected: {},
+    pathLayers: { setting: [], profile: [], fallback: [] },
+    removals: [],
+    additions: {},
+    home: 'C:\\Users\\me',
+  }).environment;
+  assert.equal(
+    merged.Path,
+    'C:\\Windows\\system32;C:\\Tools;C:\\Users\\me\\bin;C:\\Old',
+  );
+});
+
+test('registry output is read only between its markers', () => {
+  const nonce = 'abc';
+  assert.deepEqual(
+    parseRegistryOutput(
+      'profile noise__NESVO_REG_abc_START__{"machine":{"name":"A","value":"1","kind":"String"},"user":[{"name":"B","value":"%X%","kind":"ExpandString"}]}__NESVO_REG_abc_END__',
+      nonce,
+    ),
+    {
+      machine: [{ name: 'A', value: '1', kind: 'REG_SZ' }],
+      user: [{ name: 'B', value: '%X%', kind: 'REG_EXPAND_SZ' }],
+    },
+  );
+  assert.equal(parseRegistryOutput('no markers', nonce), null);
+});
+
+const windowsTools = async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-win-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const name of ['pwsh.exe', 'cmd.exe', 'powershell.exe'])
+    await writeFile(join(root, name), '');
+  return root;
+};
+
+test('the Windows Terminal default profile names the source shell', async t => {
+  const tools = await windowsTools(t);
+  const environment = { SystemRoot: 'C:\\Windows', PATH: tools, PATHEXT: '.EXE;.CMD' };
+  const settings = `{
+    // comments and trailing commas are allowed
+    "$help": "https://aka.ms/terminal-documentation",
+    "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+    "profiles": {
+      "list": [
+        { "guid": "{574e775e-4f2a-5b96-ac1e-a2962a402336}", "source": "Windows.Terminal.PowershellCore", },
+        { "guid": "{61C54BBD-C2C6-5271-96E7-009A87FF44BF}", "name": "Windows PowerShell", "commandline": "%SystemRoot%\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe -NoLogo" },
+      ],
+    },
+  }`;
+  assert.equal(
+    windowsTerminalShell(settings, environment),
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  );
+  const core = settings.replace(
+    '{61c54bbd-c2c6-5271-96e7-009a87ff44bf}',
+    '{574e775e-4f2a-5b96-ac1e-a2962a402336}',
+  );
+  assert.equal(windowsTerminalShell(core, environment), join(tools, 'pwsh.exe'));
+  assert.ok(stripJsonComments('{"a":"//kept"}').includes('//kept'));
+  assert.equal(
+    vscodeShell(
+      '{"terminal.integrated.defaultProfile.windows": "Command Prompt"}',
+      environment,
+    ),
+    join(tools, 'cmd.exe'),
+  );
+  const read = path =>
+    path.includes('WindowsTerminal')
+      ? core
+      : path.endsWith('settings.json')
+        ? '{"terminal.integrated.defaultProfile.windows": "Command Prompt"}'
+        : null;
+  const local = join(tools, 'local');
+  await mkdir(join(local, 'Packages', 'Microsoft.WindowsTerminal_8wekyb3d8bbwe'), {
+    recursive: true,
+  });
+  const detectionEnvironment = { ...environment, LOCALAPPDATA: local, APPDATA: tools };
+  assert.deepEqual(detectWindowsShell(null, detectionEnvironment, read), {
+    shell: join(tools, 'pwsh.exe'),
+    origin: 'windows-terminal',
+  });
+  assert.deepEqual(
+    detectWindowsShell(null, detectionEnvironment, path =>
+      path.includes('WindowsTerminal') ? null : read(path),
+    ),
+    { shell: join(tools, 'cmd.exe'), origin: 'vscode' },
+  );
+  assert.deepEqual(
+    detectWindowsShell(
+      { shell: 'D:\\Shells\\nu.exe', origin: 'setting' },
+      detectionEnvironment,
+      read,
+    ),
+    { shell: 'D:\\Shells\\nu.exe', origin: 'setting' },
+  );
+  assert.equal(detectWindowsShell(null, detectionEnvironment, () => null), null);
+});
+
+test('Git Bash paths are translated to Windows paths', () => {
+  assert.equal(msysRoot('C:\\Program Files\\Git\\usr\\bin\\bash.exe'), 'C:\\Program Files\\Git');
+  assert.equal(msysRoot('C:\\Program Files\\Git\\bin\\bash.exe'), 'C:\\Program Files\\Git');
+  assert.equal(
+    translateMsysPath(
+      '/c/Users/me/bin:/usr/bin:/mingw64/bin:/d/x y:/c',
+      'C:\\Program Files\\Git',
+    ),
+    'C:\\Users\\me\\bin;C:\\Program Files\\Git\\usr\\bin;C:\\Program Files\\Git\\mingw64\\bin;D:\\x y;C:\\',
+  );
+});
+
+test('a PowerShell read that hangs stops at the time limit', async () => {
+  const calls = [];
+  const outcome = await captureWindowsShell(
+    { shell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', origin: 'registry' },
+    { SystemRoot: 'C:\\Windows' },
+    true,
+    async (command, args, options) => {
+      calls.push({ args, timeoutMs: options.timeoutMs });
+      return { state: 'timed-out', stdout: '', code: null, durationMs: options.timeoutMs };
+    },
+  );
+  assert.equal(outcome.state, 'timed-out');
+  assert.equal(outcome.capture, null);
+  assert.match(outcome.detail, /5 seconds/);
+  assert.equal(calls[0].timeoutMs, 5000);
+  assert.ok(!calls[0].args.includes('-NoProfile'));
+  const parsed = await captureWindowsShell(
+    { shell: 'C:\\pwsh.exe', origin: 'setting' },
+    {},
+    false,
+    async (_command, args) => {
+      const script = args.at(-1);
+      const start = /'(__NESVO_ENV_[0-9a-f]+_START__)'/.exec(script)[1];
+      const end = /'(__NESVO_ENV_[0-9a-f]+_END__)'/.exec(script)[1];
+      assert.ok(args.includes('-NoProfile'));
+      return {
+        state: 'exited',
+        code: 0,
+        durationMs: 12,
+        stdout:
+          'Loading personal profile...' +
+          start +
+          JSON.stringify([
+            { Name: 'Path', Value: 'C:\\fnm;C:\\Windows' },
+            { Name: 'FNM_DIR', Value: 'C:\\fnm' },
+          ]) +
+          end,
+      };
+    },
+  );
+  assert.equal(parsed.state, 'resolved');
+  assert.deepEqual(parsed.capture.parsed.variables, {
+    Path: 'C:\\fnm;C:\\Windows',
+    FNM_DIR: 'C:\\fnm',
+  });
+});
+
+test(
+  'the SSH agent check answers only when the named pipe accepts a connection',
+  {
+    skip:
+      process.platform === 'win32'
+        ? false
+        : 'Named pipes exist only on Windows; macOS and Linux report SSH_AUTH_SOCK.',
+  },
+  async t => {
+    const { createServer } = await import('node:net');
+    const pipe = `\\\\.\\pipe\\nesvo-test-agent-${process.pid}-${Date.now()}`;
+    assert.equal(await sshAgentPipeAnswers(pipe), false);
+    const server = createServer(socket => socket.end());
+    await new Promise(resolve => server.listen(pipe, resolve));
+    t.after(() => server.close());
+    assert.equal(await sshAgentPipeAnswers(pipe), true);
+  },
+);

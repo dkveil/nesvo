@@ -48417,3 +48417,337 @@ test(
     );
   },
 );
+
+const windowsOnly = {
+  skip:
+    process.platform === 'win32'
+      ? false
+      : 'The registry environment exists only on Windows.',
+};
+
+const powershell = script =>
+  promisify(execFile)(
+    'powershell.exe',
+    ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
+    { windowsHide: true },
+  );
+
+const realUserEnvironment =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.RUNNER_OS === 'Windows' &&
+  process.env.NESVO_CI_REAL_USER_ENVIRONMENT === '1';
+
+test(
+  'a directory added to the user PATH after the host started reaches new sessions and command steps',
+  { ...windowsOnly, timeout: 240_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-env-registry-')),
+    );
+    const first = join(root, 'first-tools');
+    const later = join(root, 'later-tools');
+    const repo = join(root, 'repo');
+    for (const path of [first, later, repo])
+      await mkdir(path, { recursive: true });
+    await writeFile(
+      join(first, 'gh.cmd'),
+      '@echo gh version 9.9.9-fixture\r\n',
+    );
+    await writeFile(join(later, 'nesvo-later.cmd'), '@echo later tool ran\r\n');
+    await promisify(execFile)('git', ['-C', repo, 'init', '-q', '-b', 'main']);
+    const key = `HKCU:\\Software\\Nesvo-Test-${randomUUID()}`;
+    const machineKey = `${key}\\Machine`;
+    const userKey = realUserEnvironment ? 'HKCU:\\Environment' : `${key}\\User`;
+    const original = realUserEnvironment
+      ? (
+          await powershell(
+            "[Environment]::GetEnvironmentVariable('Path','User')",
+          )
+        ).stdout.trim()
+      : null;
+    const setUserPath = value =>
+      powershell(
+        `New-Item -Path '${userKey}' -Force | Out-Null; New-ItemProperty -Path '${userKey}' -Name Path -PropertyType ExpandString -Value '${value.replaceAll("'", "''")}' -Force | Out-Null`,
+      );
+    await powershell(`New-Item -Path '${machineKey}' -Force | Out-Null`);
+    t.after(async () => {
+      await powershell(
+        `Remove-Item -Path '${key}' -Recurse -Force -ErrorAction SilentlyContinue`,
+      );
+      if (realUserEnvironment)
+        await powershell(
+          `[Environment]::SetEnvironmentVariable('Path', '${(original ?? '').replaceAll("'", "''")}', 'User')`,
+        );
+    });
+    await setUserPath(realUserEnvironment ? `${original};${first}` : first);
+    const empty = join(root, 'empty-profile');
+    await mkdir(empty);
+    const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_LOGIN_SHELL: '',
+      NESVO_TEST_ENVIRONMENT_REGISTRY: `${machineKey}|${userKey}`,
+      LOCALAPPDATA: empty,
+      APPDATA: empty,
+      NESVO_FIXTURE_LAUNCH_LOG: join(root, 'launches.jsonl'),
+      NESVO_FIXTURE_REPORT_ENV: 'Path',
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
+    });
+    const { diagnostics } = await whenEnvironmentReady(host);
+    assert.equal(
+      diagnostics.source,
+      'registry',
+      JSON.stringify(diagnostics.attempts),
+    );
+    assert.equal(
+      diagnostics.tools.find(tool => tool.name === 'gh').path?.toLowerCase(),
+      join(first, 'gh.cmd').toLowerCase(),
+    );
+    assert.equal(
+      diagnostics.variableNames.filter(name => name.toUpperCase() === 'PATH')
+        .length,
+      1,
+    );
+
+    await setUserPath(
+      realUserEnvironment
+        ? `${original};${first};${later}`
+        : `${first};${later}`,
+    );
+    if (realUserEnvironment)
+      await powershell(
+        "Add-Type -Namespace Nesvo -Name Broadcast -MemberDefinition '[DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'; $r = [UIntPtr]::Zero; [Nesvo.Broadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r) | Out-Null",
+      );
+    const refreshed = await host.request('refresh-terminal-environment', {
+      trigger: 'system-broadcast',
+    });
+    assert.ok(
+      refreshed.diagnostics.pathEntries.some(
+        entry => entry.directory.toLowerCase() === later.toLowerCase(),
+      ),
+      JSON.stringify(refreshed.diagnostics.pathEntries),
+    );
+    assert.equal(refreshed.diagnostics.refresh.trigger, 'system-broadcast');
+
+    const created = await host.request('create-session', {
+      title: 'Registry change',
+      directory: repo,
+      model: 'sonnet',
+      mode: 'read-only',
+    });
+    assert.equal(created.type, 'session', JSON.stringify(created));
+    const messageId = randomUUID();
+    await host.request('send-message', {
+      sessionId: created.session.id,
+      messageId,
+      text: 'fixture:continue',
+    });
+    await host.event(
+      item =>
+        item.id === created.session.id &&
+        item.messages.some(message => message.id === messageId) &&
+        item.status !== 'running' &&
+        item.status !== 'stopping',
+    );
+    const launches = (await readFile(join(root, 'launches.jsonl'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line));
+    const reported = launches.at(-1).environment.reported.Path.toLowerCase();
+    assert.ok(reported.includes(later.toLowerCase()), reported);
+
+    const write = async (path, content) => {
+      await mkdir(join(path, '..'), { recursive: true });
+      await writeFile(path, content);
+    };
+    await write(
+      join(repo, '.agents', 'workflows', 'steps', 'registry-check.md'),
+      '---\nname: registry-check\ntype: command\nphase: pre-done\n---\ncall gh --version\ncall nesvo-later\n',
+    );
+    await write(
+      join(repo, '.agents', 'workflows', 'workflows', 'registry.md'),
+      '---\nname: registry\nsteps: [registry-check]\n---\n',
+    );
+    await write(
+      join(repo, '.agents', 'tasks', 'registry.md'),
+      '---\nworkflow: registry\ntitle: Registry\n---\nCheck.\n',
+    );
+    const started = await host.request('start-workflow-task', {
+      specPath: join('.agents', 'tasks', 'registry.md'),
+      workflowName: 'registry',
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode: 'read-only',
+      isolation: 'none',
+      directory: repo,
+      gateProvider: 'Claude Code',
+      gateModel: 'sonnet',
+    });
+    assert.equal(started.type, 'workflow-run', JSON.stringify(started));
+    let step;
+    for (let attempt = 0; attempt < 600 && !step?.result; attempt++) {
+      const { detail } = await host.request('get-workflow-run', {
+        runId: started.run.id,
+      });
+      step = detail.steps.find(item => item.name === 'registry-check');
+      if (!step?.result) await delay(100);
+    }
+    assert.ok(step?.result, 'The command step did not finish.');
+    assert.match(step.result.summary, /gh version 9\.9\.9-fixture/);
+    assert.match(step.result.summary, /later tool ran/);
+  },
+);
+
+test(
+  'Git Bash as the source shell provides variables from its .bashrc',
+  { ...windowsOnly, timeout: 120_000 },
+  async t => {
+    const root = await realpath(
+      await mkdtemp(join(tmpdir(), 'nesvo-env-gitbash-')),
+    );
+    const candidates = [
+      join(
+        process.env.ProgramFiles ?? 'C:\\Program Files',
+        'Git',
+        'bin',
+        'bash.exe',
+      ),
+    ];
+    const bash = candidates.find(path => existsSync(path));
+    if (!bash) {
+      await rm(root, { recursive: true, force: true });
+      t.skip('Git for Windows is not installed on this runner.');
+      return;
+    }
+    const home = join(root, 'home');
+    const tools = join(home, 'bash-tools');
+    await mkdir(tools, { recursive: true });
+    await writeFile(join(tools, 'from-bash.cmd'), '@echo from bash path\r\n');
+    const posix = tools
+      .replace(/^([A-Za-z]):/, (_, drive) => '/' + drive.toLowerCase())
+      .replaceAll('\\', '/');
+    await writeFile(
+      join(home, '.bashrc'),
+      `export FIXTURE_BASHRC=from-bashrc\nexport PATH="${posix}:$PATH"\n`,
+    );
+    await writeFile(join(home, '.bash_profile'), '. "$HOME/.bashrc"\n');
+    const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+      NESVO_TEST_MODE: '1',
+      NESVO_LOGIN_SHELL: bash,
+      HOME: home,
+      LOCALAPPDATA: home,
+      APPDATA: home,
+      NESVO_TEST_ENVIRONMENT_REGISTRY: `HKCU:\\Software\\Nesvo-Test-${randomUUID()}\\Machine|HKCU:\\Software\\Nesvo-Test-${randomUUID()}\\User`,
+    });
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
+    });
+    const { diagnostics } = await whenEnvironmentReady(host);
+    assert.equal(
+      diagnostics.source,
+      'login-shell',
+      JSON.stringify(diagnostics.attempts),
+    );
+    assert.equal(diagnostics.shellKind, 'git-bash');
+    assert.ok(diagnostics.variableNames.includes('FIXTURE_BASHRC'));
+    assert.ok(
+      diagnostics.pathEntries.some(
+        entry => entry.directory.toLowerCase() === tools.toLowerCase(),
+      ),
+      JSON.stringify(diagnostics.pathEntries.slice(0, 5)),
+    );
+    assert.equal(diagnostics.gitBash.state, 'found');
+  },
+);
+
+const disposableWindowsRunner = {
+  skip:
+    process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true'
+      ? false
+      : 'Changes the user profile or Command Processor settings, so it runs only on a disposable GitHub Actions Windows runner.',
+};
+
+for (const [label, shell, variable, prepare] of [
+  [
+    'cmd with AutoRun',
+    join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'),
+    'FIXTURE_AUTORUN',
+    async () => {
+      const key = 'HKCU:\\Software\\Microsoft\\Command Processor';
+      const before = (
+        await powershell(
+          `(Get-ItemProperty -Path '${key}' -Name AutoRun -ErrorAction SilentlyContinue).AutoRun`,
+        )
+      ).stdout.trim();
+      await powershell(
+        `New-Item -Path '${key}' -Force | Out-Null; Set-ItemProperty -Path '${key}' -Name AutoRun -Value 'set FIXTURE_AUTORUN=from-autorun'`,
+      );
+      return () =>
+        powershell(
+          before
+            ? `Set-ItemProperty -Path '${key}' -Name AutoRun -Value '${before.replaceAll("'", "''")}'`
+            : `Remove-ItemProperty -Path '${key}' -Name AutoRun -ErrorAction SilentlyContinue`,
+        );
+    },
+  ],
+  [
+    'PowerShell with its profile',
+    join(
+      process.env.SystemRoot ?? 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    ),
+    'FIXTURE_PROFILE',
+    async () => {
+      const profile = (
+        await powershell('$PROFILE.CurrentUserCurrentHost')
+      ).stdout.trim();
+      const existing = existsSync(profile)
+        ? await readFile(profile, 'utf8')
+        : null;
+      await mkdir(join(profile, '..'), { recursive: true });
+      await writeFile(
+        profile,
+        `${existing ?? ''}\r\n$env:FIXTURE_PROFILE = 'from-profile'\r\n`,
+      );
+      return () =>
+        existing === null
+          ? rm(profile, { force: true })
+          : writeFile(profile, existing);
+    },
+  ],
+])
+  test(
+    `${label} as the source shell provides its variables`,
+    { ...disposableWindowsRunner, timeout: 120_000 },
+    async t => {
+      const restore = await prepare();
+      const root = await realpath(
+        await mkdtemp(join(tmpdir(), 'nesvo-env-windows-shell-')),
+      );
+      const host = launch(join(root, 'data'), join(root, 'pids.json'), {
+        NESVO_TEST_MODE: '1',
+        NESVO_LOGIN_SHELL: shell,
+      });
+      t.after(async () => {
+        if (host.child.exitCode === null) await host.stop();
+        await restore();
+        await rm(root, { recursive: true, force: true, maxRetries: 10 });
+      });
+      const { diagnostics } = await whenEnvironmentReady(host);
+      assert.equal(
+        diagnostics.source,
+        'login-shell',
+        JSON.stringify(diagnostics.attempts),
+      );
+      assert.ok(
+        diagnostics.variableNames.includes(variable),
+        JSON.stringify(diagnostics.variableNames),
+      );
+    },
+  );

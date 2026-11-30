@@ -40,6 +40,8 @@ jobs:
       - run: bun run check
         if: runner.os == 'macOS' || github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          NESVO_CI_REAL_USER_ENVIRONMENT: ${{ runner.os == 'Windows' && '1' || '' }}
       - run: bun run package:dir
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
