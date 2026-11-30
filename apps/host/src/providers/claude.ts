@@ -43,6 +43,7 @@ import {
   type ProviderUsage,
   type SessionMode,
   type TurnUsage,
+  type SessionFailureCause,
 } from '@nesvo/contracts';
 import { readFrames } from '../daemon-channel';
 import {
@@ -71,6 +72,7 @@ import {
   parseClaudePermissionRequest,
 } from './claude-approvals';
 import { claudeUsageResult } from './claude-usage';
+import { providerDisconnectCause, providerErrorCause } from './failure-cause';
 import {
   claudeMcpStatus,
   finishNativeMcpCommand,
@@ -117,6 +119,7 @@ export type ClaudeEvent =
 export type ClaudeResult = {
   status: 'completed' | 'stopped' | 'failed' | 'interrupted';
   error: string | null;
+  failureCause?: SessionFailureCause;
   interruption?: 'provider-disconnected';
   processClosureConfirmed?: true;
   usage?: TurnUsage;
@@ -139,6 +142,7 @@ type ClaudeMode = Exclude<SessionMode, 'supervised'>;
 type RecordValue = Record<string, unknown>;
 type ProcessExit = {
   code: number | null;
+  signal: NodeJS.Signals | null;
   error: Error | null;
   confirmed: boolean;
 };
@@ -237,6 +241,28 @@ function object(value: unknown): RecordValue | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as RecordValue)
     : null;
+}
+
+function claudeFailureCause(
+  category: unknown,
+  accountLimit?: { resetsAt: string | null },
+): SessionFailureCause {
+  const provider = 'Claude Code';
+  if (
+    category === 'authentication_failed' ||
+    category === 'authentication_error'
+  )
+    return { kind: 'sign-in-required', provider };
+  if (accountLimit)
+    return {
+      kind: 'usage-limit',
+      provider,
+      limitKind: 'account',
+      ...(accountLimit.resetsAt ? { resetsAt: accountLimit.resetsAt } : {}),
+    };
+  if (category === 'rate_limit' || category === 'rate_limit_error')
+    return { kind: 'usage-limit', provider, limitKind: 'rate' };
+  return providerErrorCause(provider, category);
 }
 
 function textField(input: RecordValue | null, key: string): string {
@@ -533,6 +559,7 @@ function ownProcess(
         if (!hasClosed)
           closeResolve({
             code: null,
+            signal: null,
             error: new Error('Claude process did not close after cleanup.'),
             confirmed: false,
           });
@@ -545,10 +572,10 @@ function ownProcess(
     tree.stopTracking();
     void stop();
   });
-  child.once('close', code => {
+  child.once('close', (code, signal) => {
     hasClosed = true;
     tree.stopTracking();
-    closeResolve({ code, error: processError, confirmed: true });
+    closeResolve({ code, signal, error: processError, confirmed: true });
   });
   return { child, closed, stop };
 }
@@ -1686,6 +1713,14 @@ export function startClaude(options: {
         );
       const inspection = await inspect(() => stopped, options.environment);
       if (stopped) return { status: 'stopped', error: null };
+      if (inspection.status.status === 'unauthenticated')
+        return {
+          status: 'failed',
+          error: safeMessage(
+            inspection.status.detail ?? 'Claude Code is unavailable.',
+          ),
+          failureCause: { kind: 'sign-in-required', provider: 'Claude Code' },
+        };
       if (inspection.status.status !== 'ready' || !inspection.executable)
         throw new Error(
           inspection.status.detail ?? 'Claude Code is unavailable.',
@@ -2058,6 +2093,7 @@ export function startClaude(options: {
       let initialized = false;
       let mcpInventory = new Map<string, string[]>();
       let providerFailure: string | null = null;
+      let providerCategory: unknown;
       let rateLimitFailure: string | null = null;
       let rateLimitResetsAt: string | null = null;
       const fail = (message: string) => {
@@ -2756,6 +2792,8 @@ export function startClaude(options: {
         } else if (value.type === 'assistant') {
           const message = object(value.message);
           if (value.error || message?.error) {
+            const error = value.error ?? message?.error;
+            providerCategory = object(error)?.type ?? error;
             const content = Array.isArray(message?.content)
               ? message.content
                   .map(object)
@@ -2853,6 +2891,8 @@ export function startClaude(options: {
           if (options.outputSchema && 'structured_output' in value)
             structured.output = { value: value.structured_output };
           if (!successful) {
+            providerCategory ??=
+              value.subtype === 'success' ? undefined : value.subtype;
             const errors = Array.isArray(value.errors)
               ? value.errors
                   .filter(error => typeof error === 'string')
@@ -2906,6 +2946,7 @@ export function startClaude(options: {
           }
         } else if (value.type === 'error') {
           const error = object(value.error);
+          providerCategory = error?.type ?? providerCategory;
           providerFailure = safeMessage(
             typeof error?.message === 'string'
               ? error.message
@@ -2995,6 +3036,10 @@ export function startClaude(options: {
           error: providerFailure ?? rateLimitFailure,
           processClosureConfirmed: true,
           ...reported,
+          failureCause: claudeFailureCause(
+            providerCategory,
+            rateLimitFailure ? { resetsAt: rateLimitResetsAt } : undefined,
+          ),
           ...(rateLimitFailure
             ? { limit: { resetsAt: rateLimitResetsAt } }
             : {}),
@@ -3008,6 +3053,7 @@ export function startClaude(options: {
         return {
           status: 'interrupted',
           interruption: 'provider-disconnected',
+          failureCause: providerDisconnectCause('Claude Code', exit),
           processClosureConfirmed: true,
           error:
             'Claude Code disconnected before confirming the turn outcome. Inspect the workspace before continuing.',
@@ -3017,11 +3063,17 @@ export function startClaude(options: {
           'Claude Code process failed. Check the executable and working directory.',
         );
       if (exit.code !== 0)
-        throw new Error(
-          stderr.trim()
-            ? `Claude Code exited with code ${exit.code}: ${safeMessage(stderr.trim())}`
-            : `Claude Code exited with code ${exit.code}.`,
-        );
+        return {
+          status: 'failed',
+          error: safeMessage(
+            stderr.trim()
+              ? `Claude Code exited with code ${exit.code}: ${safeMessage(stderr.trim())}`
+              : `Claude Code exited with code ${exit.code}.`,
+          ),
+          ...(!resultSeen
+            ? { failureCause: providerDisconnectCause('Claude Code', exit) }
+            : {}),
+        };
       if (!resultSeen || !successful)
         throw new Error('Claude Code exited without a successful result.');
       if (options.compact) {
