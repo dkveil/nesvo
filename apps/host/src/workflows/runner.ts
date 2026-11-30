@@ -949,7 +949,7 @@ export class WorkflowRunner {
     const needsSession = workflow.steps.some(
       step =>
         step.phase === phase &&
-        (isChildWorkflowStep(step.type) || step.type === 'check'),
+        (isChildWorkflowStep(step.type) || step.type === 'check' || step.type === 'human'),
     );
     if (needsSession) run.manual = true;
     if (!this.store.insertRun(run))
@@ -1906,7 +1906,8 @@ export class WorkflowRunner {
       if (
         execution &&
         this.autoDecide &&
-        waiting.recommendation?.outcome === 'would-approve'
+        waiting.recommendation?.policyHash &&
+        waiting.recommendation.outcome === 'would-approve'
       )
         this.track(
           this.autoDecide(execution, paused, waiting).catch(() => undefined),

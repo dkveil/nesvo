@@ -141,6 +141,7 @@ const knownFields: Record<Kind, readonly string[]> = {
     'required',
     'decision',
     'delegate',
+    'prepare',
     'skill',
     'prompt_skill',
     'timeout',

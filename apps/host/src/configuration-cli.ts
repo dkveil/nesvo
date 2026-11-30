@@ -43,6 +43,7 @@ export const configurationUsage = `Configuration (device token in NESVO_CONFIG_T
   nesvo config undo <change id> --revision <number> [--action-id <uuid>]
   nesvo config decisions
   nesvo config runtime <operation> [--input-file <path>]
+  nesvo config decide gate <run id>/<step id> --decision <accept|reject|fix>
   nesvo config decide inbox <item id> --decision <approve|decline|answer|dismiss>
     [--option <label>] [--action-id <uuid>]
   nesvo config decide approval <session id>/<run id>/<request id>
@@ -333,6 +334,20 @@ function commandFor(
             option: values.option,
           },
         });
+      if (area === 'gate') {
+        const [runId, stepId, ...extra] = (name ?? '').split('/');
+        if (extra.length) throw invalid();
+        return configurationCommandSchema.parse({
+          operation,
+          answer: {
+            kind: 'workflow-gate',
+            actionId,
+            runId,
+            stepId,
+            decision: values.decision,
+          },
+        });
+      }
       const [sessionId, runId, ...request] = (name ?? '').split('/');
       if (area !== 'approval' || !request.length)
         throw invalid(

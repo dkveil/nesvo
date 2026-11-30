@@ -1053,6 +1053,7 @@ export function NewThread({
                 <PermissionPicker
                   provider={setup.provider}
                   modes={modes}
+                  modeRefusals={providerState.status?.modeRefusals}
                   mode={setup.mode}
                   disabled={pending}
                   onChange={mode => onSetupChange({ ...setup, mode })}

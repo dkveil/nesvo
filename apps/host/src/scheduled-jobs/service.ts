@@ -73,7 +73,6 @@ const AUTHORITY_DEFAULTS = {
 export type AutomationSaveSource = 'owner' | 'assistant' | 'profile' | 'policy';
 
 export type AutomationAuthorityPort = {
-  workLaptopMode?: boolean;
   resourceHold?: (job: ScheduledJob, directory: string | null, signal: AbortSignal) => Promise<string | null>;
   reportResourceWait?: (key: string, title: string, detail: string) => void;
   modeRefusal: (
@@ -968,7 +967,6 @@ export class ScheduledJobService {
     if (this.store.hasActiveRun(job.id) && !this.queues(job))
       return { status: 'skipped', reason: 'overlap', missedCount: skipped };
     if (
-      !this.authority?.workLaptopMode &&
       job.concurrency !== 'queue' &&
       !this.sessions.isIdleFor(OPERATOR_IDLE_MS, now)
     )
@@ -977,7 +975,7 @@ export class ScheduledJobService {
   }
 
   private queues(job: ScheduledJob): boolean {
-    if (this.store.activeRuns(job.id) > 1 && !this.authority?.workLaptopMode) return false;
+    if (this.store.activeRuns(job.id) > 1) return false;
     if (job.concurrency === 'queue') return true;
     return (
       this.decision({

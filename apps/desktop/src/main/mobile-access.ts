@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   desktopSessionSchema,
   runningAppListSchema,
-  workLaptopRestriction,
+  phoneAccessRestriction,
 } from '@nesvo/contracts';
 import {
   createMobileGateway,
@@ -52,7 +52,7 @@ async function networkOptions(): Promise<MobileGatewayOptions['network']> {
 export function mobileAccess(
   directory: string,
   computers: ComputerManager,
-  workLaptopMode: boolean,
+  phoneAllowed: () => boolean,
 ) {
   let gateway: ReturnType<typeof createMobileGateway> | undefined;
   let closing = false;
@@ -101,7 +101,8 @@ export function mobileAccess(
     subscribe: listener => computers.subscribe(listener),
   };
   const get = () => {
-    if (workLaptopMode) return Promise.reject(new Error(workLaptopRestriction));
+    if (!phoneAllowed())
+      return Promise.reject(new Error(phoneAccessRestriction));
     if (closing) return Promise.reject(new Error('Nesvo is closing.'));
     if (!gateway) {
       gateway = networkOptions()
@@ -125,6 +126,9 @@ export function mobileAccess(
     disable: async () => (await get()).stop(),
     pair: async () => (await get()).createPairing(),
     revoke: async (deviceId: string) => (await get()).revoke(deviceId),
+    refreshRestrictions: async () => {
+      if (!phoneAllowed() && gateway) await (await gateway).stop();
+    },
     close: async () => {
       closing = true;
       if (gateway) await (await gateway).stop();

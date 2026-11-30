@@ -30,6 +30,13 @@ export type ConfigurationPendingDecision = z.infer<
 >;
 
 export const configurationDecisionAnswerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('workflow-gate'),
+    actionId: z.uuid(),
+    runId: z.uuid(),
+    stepId: z.uuid(),
+    decision: z.enum(['accept', 'reject', 'fix']),
+  }),
   z
     .strictObject({
       kind: z.literal('inbox-item'),

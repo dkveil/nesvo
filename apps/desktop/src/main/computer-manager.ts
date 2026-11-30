@@ -1,4 +1,4 @@
-import { workLaptopRestriction } from '@nesvo/contracts';
+import { remoteComputersRestriction } from '@nesvo/contracts';
 import { randomUUID } from 'node:crypto';
 import {
   type Computer,
@@ -683,7 +683,7 @@ export class ComputerManager {
   constructor(
     directory: string,
     private readonly startLocal: () => LocalHost,
-    private readonly workLaptopMode: boolean,
+    private readonly remoteAllowed: () => boolean,
   ) {
     this.store = new ComputerStore(directory);
     this.loaded = new Promise(resolve => {
@@ -706,7 +706,7 @@ export class ComputerManager {
 
   async initialize() {
     try {
-      if (!this.workLaptopMode) await this.loadSavedComputers();
+      if (this.remoteAllowed()) await this.loadSavedComputers();
     } finally {
       this.resolveLoaded();
     }
@@ -940,8 +940,31 @@ export class ComputerManager {
     };
   }
 
+  async refreshRemoteAccess(): Promise<void> {
+    await this.loaded;
+    if (this.closing) return;
+    if (this.remoteAllowed()) {
+      if (this.entries.size > 1) return;
+      await this.loadSavedComputers();
+      if (!this.remoteAllowed()) return this.refreshRemoteAccess();
+      this.publishComputers();
+      for (const entry of this.entries.values())
+        if (entry.computer.kind === 'ssh') void this.recover(entry);
+    } else {
+      for (const [id, entry] of this.entries) {
+        if (entry.computer.kind !== 'ssh') continue;
+        this.entries.delete(id);
+        ++entry.generation;
+        clearTimeout(entry.recoveryTimer);
+        entry.unsubscribe?.();
+        void entry.connection?.close().catch(() => undefined);
+      }
+      this.publishComputers();
+    }
+  }
+
   listComputers() {
-    return [...this.entries.values()].map(entry => ({ ...entry.computer }));
+    return this.selected().map(entry => ({ ...entry.computer }));
   }
 
   listSessions(hostId?: string): DesktopSession[] {
@@ -963,7 +986,7 @@ export class ComputerManager {
   }
 
   async addComputer(input: SshComputerInput) {
-    if (this.workLaptopMode) throw new Error(workLaptopRestriction);
+    if (!this.remoteAllowed()) throw new Error(remoteComputersRestriction);
     await this.loaded;
     if (this.closing) throw new Error('Nesvo is closing.');
     if (this.entries.size >= 9)
@@ -1872,15 +1895,17 @@ export class ComputerManager {
   }
 
   private get(hostId: string) {
-    if (this.workLaptopMode && hostId !== 'local')
-      throw new Error(workLaptopRestriction);
+    if (!this.remoteAllowed() && hostId !== 'local')
+      throw new Error(remoteComputersRestriction);
     const entry = this.entries.get(hostId);
     if (!entry) throw new Error('Computer not found.');
     return entry;
   }
   private selected(hostId?: string) {
     return hostId === undefined
-      ? [...this.entries.values()]
+      ? [...this.entries.values()].filter(
+          entry => entry.computer.kind === 'local' || this.remoteAllowed(),
+        )
       : [this.get(hostId)];
   }
   private current(entry: Entry, generation: number) {
@@ -2291,7 +2316,7 @@ export class ComputerManager {
   }
 
   private persistCache() {
-    if (this.workLaptopMode) return Promise.resolve();
+    if (!this.remoteAllowed()) return Promise.resolve();
     const computers: CachedComputer[] = [];
     const value = { version: 2, computers };
     for (const entry of this.entries.values()) {

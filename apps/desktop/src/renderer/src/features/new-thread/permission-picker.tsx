@@ -15,6 +15,7 @@ type Mode = CreateSessionInput['mode'];
 type Props = {
   provider: Provider;
   modes: Mode[];
+  modeRefusals?: Partial<Record<Mode, string>>;
   mode: Mode;
   disabled?: boolean;
   onChange: (mode: Mode) => void;
@@ -25,12 +26,16 @@ const CLAUDE_READ_ONLY_REASON = 'Claude runs read-only analysis in Nesvo';
 export function PermissionPicker({
   provider,
   modes,
+  modeRefusals,
   mode,
   disabled = false,
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const descriptionId = useId();
+  const choices = [
+    ...new Set([...modes, ...(Object.keys(modeRefusals ?? {}) as Mode[])]),
+  ];
   const planOnly =
     provider === 'Claude Code' && modes.every(option => option === 'read-only');
   return (
@@ -61,7 +66,8 @@ export function PermissionPicker({
           describedBy={descriptionId}
           value={mode}
           onChange={onChange}
-          options={modes.map(option => ({
+          options={choices.map(option => ({
+            disabled: !modes.includes(option),
             value: option,
             label: modeLabel(provider, option),
             icon: <ModeIcon mode={option} aria-hidden="true" />,
@@ -72,6 +78,11 @@ export function PermissionPicker({
           className="space-y-1 text-xs text-muted-foreground"
         >
           <p>{modeDescription(provider, mode)}</p>
+          {Object.values(modeRefusals ?? {}).map(reason => (
+            <p key={reason} role="note">
+              {reason}
+            </p>
+          ))}
           {planOnly && <p role="note">{CLAUDE_READ_ONLY_REASON}.</p>}
         </div>
       </PopoverContent>

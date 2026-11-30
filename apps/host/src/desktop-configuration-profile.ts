@@ -21,6 +21,7 @@ const fields = {
   'new-session': 'newSession',
   'interface-size': 'interfaceZoom',
   'automatic-updates': 'automaticUpdates',
+  'running-apps': 'runningApps',
 } as const;
 type Key = keyof typeof fields;
 const metadataKey = (field: keyof ConfigurationProfile) =>
@@ -80,6 +81,8 @@ export class DesktopConfigurationProfile {
         return { kind: 'enabled', value: profile.notifications };
       if (key === 'interface-size' && profile.interfaceZoom !== undefined)
         return { kind: 'interface-size', value: profile.interfaceZoom };
+      if (key === 'running-apps')
+        return { kind: 'enabled', value: profile.runningApps ?? false };
       if (key === 'automatic-updates' && profile.automaticUpdates !== undefined)
         return { kind: 'enabled', value: profile.automaticUpdates };
       throw new ConfigurationRefusal(
@@ -110,6 +113,7 @@ export class DesktopConfigurationProfile {
       },
       (before, after) => {
         if (
+          key === 'running-apps' ||
           key === 'color-scheme' ||
           key === 'notifications' ||
           key === 'interface-size'

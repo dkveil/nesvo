@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { runtimeCommandSchema } from './runtime-control';
+import {
+  restrictionKeys,
+  restrictionKeySchema,
+  notificationContentSchema,
+} from './data-policy';
 import { decisionRouteSchema } from './decision-route';
 import { colorSchemeSchema, interfaceZoomSchema } from './appearance';
 import { providerSchema, sessionModeSchema } from './sessions';
@@ -77,6 +82,7 @@ export const configurationAreaSchema = z.enum([
   'setup-profile',
   'setup-profile-file',
   'setup-review',
+  ...restrictionKeys,
   ...configurationFileAreas,
   ...configurationRecordAreas,
 ]);
@@ -136,6 +142,7 @@ const fileScope = z.discriminatedUnion('kind', [
 ]);
 
 export const configurationTargetSchema = z.discriminatedUnion('area', [
+  z.strictObject({ area: restrictionKeySchema, key: z.literal('value') }),
   z.strictObject({ area: configurationRecordAreaSchema, id: z.uuid() }),
   z.strictObject({
     area: z.literal('authority'),
@@ -151,6 +158,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'notifications',
       'keep-running',
       'automatic-updates',
+      'running-apps',
     ]),
   }),
   z.strictObject({
@@ -226,6 +234,7 @@ export const configurationProfileSchema = z.strictObject({
   newSession: configurationSessionDefaultsSchema.optional(),
   interfaceZoom: interfaceZoomSchema.optional(),
   automaticUpdates: z.boolean().optional(),
+  runningApps: z.boolean().optional(),
 });
 export const configurationProfileInputSchema = z.strictObject({
   action: z.enum(['read', 'seed', 'save']),
@@ -322,6 +331,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
     value: configurationLaunchLimitsSchema,
   }),
   z.strictObject({ kind: z.literal('enabled'), value: z.boolean() }),
+  z.strictObject({
+    kind: z.literal('notification-content'),
+    value: notificationContentSchema,
+  }),
   z.strictObject({ kind: z.literal('folder'), value: path.nullable() }),
   z.strictObject({
     kind: z.literal('color-scheme'),
@@ -459,6 +472,17 @@ export const configurationDecisionSchema = z.strictObject({
   confirmSessionMode: sessionModeConfirmationSchema.optional(),
   reviewRevocation: z.boolean().default(false),
 });
+export const restrictionSettingInputSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('read'), key: restrictionKeySchema }),
+  z.strictObject({
+    action: z.literal('propose'),
+    key: restrictionKeySchema,
+    actionId: z.uuid(),
+    baseVersion: configurationVersionSchema,
+    value: z.union([z.boolean(), notificationContentSchema]),
+  }),
+]);
+
 export const projectBrowserSettingInputSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('read') }),
   z.strictObject({

@@ -156,12 +156,13 @@ export class BranchLeaseStore {
     body: string,
     explicitLocal: boolean,
     owner: BranchLeaseOwner,
+    strict = true,
   ) {
     if (explicitLocal && hasRemoteCommand(body))
       throw new BranchLeaseError(
         'This step declares effect: local. A remote write or transfer requires an external step.',
       );
-    this.claimPushes(directory, [body], owner);
+    this.claimPushes(directory, [body], owner, strict);
   }
 
   claimPushes(

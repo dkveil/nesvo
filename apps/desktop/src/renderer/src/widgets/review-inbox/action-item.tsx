@@ -13,6 +13,7 @@ type ActionItemProps = Omit<ComponentProps<'article'>, 'title' | 'summary'> & {
   why?: string;
   summary?: string;
   fullSummary?: string;
+  hideSummaryWhenExpanded?: boolean;
   meta?: (ReactNode | false)[];
   details?: ReactNode;
   detailsBelow?: boolean;
@@ -30,6 +31,7 @@ export function ActionItem({
   why,
   summary,
   fullSummary,
+  hideSummaryWhenExpanded = false,
   meta,
   details,
   detailsBelow = false,
@@ -50,7 +52,7 @@ export function ActionItem({
   };
   const parts: ReactNode[] = [
     why && <span className="shrink-0">{why}</span>,
-    summary && (
+    summary && (!open || !hideSummaryWhenExpanded) && (
       <span className="min-w-0 truncate" title={fullSummary ?? summary}>
         {summary}
       </span>

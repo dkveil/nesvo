@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { lockDataDirectory } from '@nesvo/host';
 
 const profileData =
-  /^(?:appearance\.json|background\.json|window-state\.json|computers\.json|computer-cache\.json)(?:\.[a-z0-9-]+\.tmp)?$|^(?:mobile|work-laptop-mode)$/i;
+  /^(?:appearance\.json|background\.json|window-state\.json|computers\.json|computer-cache\.json|restrictions\.json)(?:\.[a-z0-9-]+\.tmp)?$|^mobile$/i;
 const hostData =
   /^(?:nesvo\.sqlite(?:-(?:wal|shm|journal))?|nesvo\.sqlite\.(?:v\d+|backup-[\dTZ-]+)\.bak(?:\.[a-z0-9-]+\.tmp)?|attachments|(?:workflow|pipeline)-(?:specs|evidence)|mcp-run-[a-f0-9-]{36})$/i;
 const logData = /^(?:main|host)(?:\.\d+)?\.log$/;

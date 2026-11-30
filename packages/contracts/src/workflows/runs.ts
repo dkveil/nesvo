@@ -218,6 +218,16 @@ export const workflowStepRecordSchema = z.strictObject({
   decision: workflowStepDecisionSchema.nullable().default(null),
   decisionForm: pinnedHumanDecisionSchema.optional(),
   recommendation: gateRecommendationSchema.optional(),
+  decisionRefusals: z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        reason: z.literal('human-only'),
+        at: z.iso.datetime(),
+      }),
+    )
+    .max(16)
+    .optional(),
   policyOverride: z
     .strictObject({
       id: z.uuid(),

@@ -17,6 +17,7 @@ import { Hint } from '@/shared/ui/tooltip';
 type Props = {
   provider: Provider;
   modes: SessionMode[];
+  modeRefusals?: Partial<Record<SessionMode, string>>;
   mode: SessionMode;
   pendingMode: SessionMode | null;
   disabled?: boolean;
@@ -27,6 +28,7 @@ type Props = {
 export function ModeSwitch({
   provider,
   modes,
+  modeRefusals,
   mode,
   pendingMode,
   disabled = false,
@@ -38,8 +40,13 @@ export function ModeSwitch({
   const browsing = useRef(false);
   const chosen = pendingMode ?? mode;
   const pending = chosen !== mode;
-  const offered =
-    modes.includes(mode) || mode === 'full-access' ? modes : [mode, ...modes];
+  const offered = [
+    ...new Set([
+      ...(mode === 'full-access' ? [] : [mode]),
+      ...modes,
+      ...(Object.keys(modeRefusals ?? {}) as SessionMode[]),
+    ]),
+  ];
   const label = modeLabel(provider, chosen);
   const choose = (next: SessionMode) => {
     if (readOnlyReason || !modes.includes(next)) return;
@@ -127,6 +134,11 @@ export function ModeSwitch({
           <p className="text-ui text-foreground">
             {modeDescription(provider, chosen)}
           </p>
+          {Object.values(modeRefusals ?? {}).map(reason => (
+            <p key={reason} role="note">
+              {reason}
+            </p>
+          ))}
           <p className="text-2xs" role={readOnlyReason ? 'note' : undefined}>
             {readOnlyReason
               ? `${readOnlyReason}.`

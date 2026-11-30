@@ -10,6 +10,7 @@ import type { ConfigurationPendingDecisions } from './configuration-devices';
 import { InboxRuleError, type InboxRules } from './inbox-rules/service';
 import { SessionError, type SessionService } from './sessions/service';
 import type { ExternalSessionIngress } from './external-session-ingress';
+import { HUMAN_ONLY } from './workflows/gates';
 
 const text = (value: string, limit = 400) =>
   configurationText(value).slice(0, limit);
@@ -36,6 +37,11 @@ export function configurationPendingDecisions(
   sessions: SessionService,
   inbox: InboxRules,
   external: ExternalSessionIngress,
+  refuseHumanDecision: (input: {
+    runId: string;
+    stepId: string;
+    decisionId: string;
+  }) => void,
 ): ConfigurationPendingDecisions {
   return {
     list() {
@@ -76,6 +82,10 @@ export function configurationPendingDecisions(
       return [...approvals, ...items];
     },
     async answer(answer) {
+      if (answer.kind === 'workflow-gate') {
+        refuseHumanDecision({ ...answer, decisionId: answer.actionId });
+        throw new ConfigurationRefusal('unauthorized', HUMAN_ONLY);
+      }
       if (answer.kind === 'operation-approval') {
         const session = sessions.snapshot(answer.sessionId);
         const approval = session?.pendingApprovals.find(

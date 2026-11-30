@@ -1,6 +1,6 @@
 import { redactLogMessage } from '../log-redaction';
 import { createHash } from 'node:crypto';
-import { gitRead, pushDestinations, pushRemote, protectedBranches, pushesProtectedBranch, type ProtectedBranches } from '../workspace/push-target';
+import { protectedBranches, pushesProtectedBranch, type ProtectedBranches } from '../workspace/push-target';
 export { protectedBranches, pushesProtectedBranch, pushDestinations } from '../workspace/push-target';
 import {
   scheduledJobLimits,
@@ -28,7 +28,6 @@ import {
   gitPushes,
   unverifiableGit,
   wrappedShellScript,
-  workAutomationCommand,
   type BashLifts,
 } from '../providers/claude-bash-rule';
 import {
@@ -311,51 +310,9 @@ export class AutomationAccess {
     tool: string,
     input: Record<string, unknown>,
     directory: string,
-    workLaptop: boolean,
   ): string | null {
     const access = this.current(session);
     if (!access) return null;
-    const command =
-      tool === 'Bash' && typeof input.command === 'string'
-        ? unwrappedCommand(input.command)
-        : null;
-    if (workLaptop && command) {
-      if (directory !== session.directory)
-        return 'The work automation must run this command in its recorded repository.';
-      const reason = workAutomationCommand(
-        command,
-        !!access.job.permissions.publishExternally,
-      );
-      if (reason) return reason;
-      for (const push of gitPushes(command)) {
-        const remote = pushRemote(directory, push);
-        if (
-          !remote ||
-          pushDestinations(directory, push).some(
-            branch =>
-              !branch ||
-              !gitRead(directory, [
-                'show-ref',
-                '--verify',
-                '--hash',
-                'refs/remotes/' + remote + '/' + branch,
-              ]),
-          )
-        )
-          return 'This automation can push only to an existing remote-tracking branch. Fetch the target branch before running it.';
-      }
-      if (
-        /\bgh\s+(?:pr|issue)\s+(?:review|comment)\b/.test(command) &&
-        /(?:^|\s)(?:-R|--repo(?:=|\s)|https?:\/\/)/.test(command) &&
-        !access.job.rules.some(
-          rule =>
-            !rule.deny &&
-            rule.tool === 'Bash' &&
-            rule.pattern === 'Bash(' + command + ')',
-        )
-      )
-        return 'Publishing to another repository requires an exact reviewed automation rule.';
-    }
     const denials = access.job.rules.filter(
       rule =>
         rule.deny && (rule.tool === tool || rule.tool.startsWith('mcp__')),

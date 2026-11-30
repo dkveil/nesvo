@@ -95,6 +95,7 @@ import {
   configurationHistoryInputSchema,
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
+  restrictionSettingInputSchema,
   configurationMutationSchema,
   configurationOwnerFlowFinishSchema,
   configurationOwnerFlowStartSchema,
@@ -130,7 +131,7 @@ import {
   retentionDaysSchema,
   transcriptRetentionSchema,
   type TranscriptRetention,
-  type WorkLaptopPolicy,
+  type RestrictionStatus,
 } from './data-policy';
 export * from './data-policy';
 import {
@@ -2598,6 +2599,9 @@ export type DesktopApi = {
       input: z.input<typeof configurationInspectDraftSchema>,
       hostId: HostId,
     ) => Promise<ConfigurationResult>;
+    restriction: (
+      input: z.input<typeof restrictionSettingInputSchema>,
+    ) => Promise<ConfigurationResult>;
     projectBrowser: (
       input: z.input<typeof projectBrowserSettingInputSchema>,
       hostId: HostId,
@@ -2671,8 +2675,7 @@ export type DesktopApi = {
     groupId: string;
   }) => Promise<TranscriptRetention>;
   deleteLocalData: (confirmation: string) => Promise<void>;
-  workLaptopPolicy: () => Promise<WorkLaptopPolicy>;
-  setWorkLaptopPolicy: (enabled: boolean) => Promise<WorkLaptopPolicy>;
+  restrictions: () => Promise<RestrictionStatus>;
   backupDatabase: (hostId?: HostId) => Promise<DatabaseBackup>;
   focusWindow: () => Promise<void>;
   requestAttention: () => Promise<void>;

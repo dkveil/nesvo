@@ -14,6 +14,12 @@ import {
   startWorkflowTaskSchema,
 } from './workflows/commands';
 
+import {
+  adoptManagerImportSchema,
+  listManagerImportSchema,
+} from './manager-import';
+import { setupProfileInputSchema } from './setup-profile';
+
 const actionId = z.uuid();
 const revision = z.number().int().positive();
 const operation = <
@@ -25,6 +31,26 @@ const operation = <
 ) => z.strictObject({ ...shape, kind: z.literal(kind) });
 
 export const runtimeOperationSchemas = {
+  'manager-import-sources': operation('manager-import-sources', {
+    input: z.strictObject({}),
+  }),
+  'manager-import-list': operation('manager-import-list', {
+    input: listManagerImportSchema.omit({ root: true }),
+  }),
+  'manager-import-adopt': operation('manager-import-adopt', {
+    actionId,
+    input: adoptManagerImportSchema.omit({ requestId: true, root: true }),
+  }),
+  'profile-inspect': operation('profile-inspect', {
+    input: setupProfileInputSchema.options[0].omit({ action: true }),
+  }),
+  'profile-apply': operation('profile-apply', {
+    actionId,
+    input: setupProfileInputSchema.options[3].omit({
+      action: true,
+      actionId: true,
+    }),
+  }),
   'branch-lease-list': operation('branch-lease-list', {
     input: z.strictObject({}),
   }),
@@ -87,6 +113,11 @@ export const runtimeOperationSchemas = {
 };
 
 export const runtimeCommandSchema = z.discriminatedUnion('kind', [
+  runtimeOperationSchemas['manager-import-sources'],
+  runtimeOperationSchemas['manager-import-list'],
+  runtimeOperationSchemas['manager-import-adopt'],
+  runtimeOperationSchemas['profile-inspect'],
+  runtimeOperationSchemas['profile-apply'],
   runtimeOperationSchemas['branch-lease-list'],
   runtimeOperationSchemas['workflow-list'],
   runtimeOperationSchemas['workflow-get'],

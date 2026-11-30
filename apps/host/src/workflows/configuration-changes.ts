@@ -1,7 +1,6 @@
 import {
   configurationLimits,
   configurationMutationSchema,
-  workLaptopRestriction,
   type ConfigurationChange,
   type ConfigurationDecision,
   type ConfigurationError,
@@ -357,7 +356,6 @@ export class ConfigurationChanges {
       source: Extract<ConfigurationSource, { kind: 'device' }>,
       target: ConfigurationTarget,
     ) => boolean,
-    private readonly workLaptopMode = false,
   ) {}
 
   register(
@@ -897,8 +895,6 @@ export class ConfigurationChanges {
 
   startOwnerFlow(input: ConfigurationOwnerFlowStart) {
     return this.serial(async () => {
-      if (this.workLaptopMode)
-        throw new ConfigurationRefusal('unsupported', workLaptopRestriction);
       const action = this.action({ kind: 'owner' }, input.actionId, {
         ownerFlow: input,
       });
@@ -977,8 +973,6 @@ export class ConfigurationChanges {
   }
 
   private confirmAuthority(classification: Classification, confirmed: boolean) {
-    if (classification === 'authority' && this.workLaptopMode)
-      throw new ConfigurationRefusal('unsupported', workLaptopRestriction);
     if (classification === 'authority' && !confirmed)
       throw new ConfigurationRefusal(
         'review-required',

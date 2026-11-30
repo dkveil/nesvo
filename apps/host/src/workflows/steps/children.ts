@@ -37,7 +37,7 @@ function prepare(
   session: WorkflowChildSession,
   source: WorkflowItem,
   index: number,
-  workLaptopMode: boolean,
+  requireTemplateLimits: boolean,
 ): Work {
   const work: Work = {
     source,
@@ -58,10 +58,15 @@ function prepare(
         : renderChildTemplate(value, execution, source, index, limit);
     if (session.mode.includes('{{') && !session.max_mode && !execution.run.workflow.child_limits?.modes?.length)
       throw new Error('A templated child mode needs a declared session.max_mode or child_limits.modes.');
-    if (workLaptopMode && session.model.includes('{{') && !execution.run.workflow.child_limits?.models?.length)
-      throw new Error('A templated child model on a work laptop needs child_limits.models.');
-    if (workLaptopMode && session.repository?.includes('{{') && !execution.run.workflow.child_limits?.repositories?.length)
-      throw new Error('A templated child repository on a work laptop needs child_limits.repositories.');
+    if (requireTemplateLimits) {
+      const limits = execution.run.workflow.child_limits;
+      if (session.provider?.includes('{{') && !limits?.providers?.length)
+        throw new Error('Require declared limits for templated values needs child_limits.providers.');
+      if (session.model.includes('{{') && !limits?.models?.length)
+        throw new Error('Require declared limits for templated values needs child_limits.models.');
+      if (session.repository?.includes('{{') && !limits?.repositories?.length)
+        throw new Error('Require declared limits for templated values needs child_limits.repositories.');
+    }
     const rendered = {
       ...session,
       provider: expand(session.provider, 200),
@@ -176,7 +181,7 @@ export function createChildExecutor(
     provider: ResolvedWorkflowChildSession['provider'],
   ) => Promise<ProviderUsage>,
   reportBrowserWait?: (execution: StepExecution, item: number, detail: string) => void,
-  workLaptopMode = false,
+  requireTemplateLimits = () => false,
 ): StepExecutor {
   return async input => {
     const { definition, step } = input;
@@ -260,7 +265,7 @@ export function createChildExecutor(
           : [''];
         work.push(
           ...items.map((item, index) =>
-            prepare(execution, session, item, index, workLaptopMode),
+            prepare(execution, session, item, index, requireTemplateLimits()),
           ),
         );
         save();

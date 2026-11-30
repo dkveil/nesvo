@@ -505,8 +505,8 @@ export type SessionServiceOptions = {
       ) => void)
     | undefined;
   branchLeases?: BranchLeaseStore;
-  workLaptopMode?: boolean;
-  autoRefusal?: string | null;
+  requireVerifiedPush?: () => boolean;
+  modeRefusal?: (mode: Session['mode']) => string | null;
   notifyAutomationRefusal?: (
     session: Session,
     command: string,
@@ -567,6 +567,7 @@ export const GATE_PENDING_MESSAGE =
   'This result is waiting for its workflow gate';
 
 export type GateReviewDecision = {
+  preparationRunId?: string;
   acknowledgeOnly?: true;
   overridePolicy?: true;
   reviewId: string;
@@ -1056,7 +1057,9 @@ export class SessionService {
     if (turn.resultless && session.runId)
       this.resultlessRuns.add(session.runId);
     if (ephemeral) session.providerSessionId = randomUUID();
-    const superseded = this.reviews.supersededBy(session.id);
+    const superseded = turn.resultless
+      ? []
+      : this.reviews.supersededBy(session.id);
     this.store.saveMany([session], () => this.reviews.saveMany(superseded));
     this.emitSession(session);
     this.emitReviews(superseded);
@@ -1223,6 +1226,7 @@ export class SessionService {
         : input.decision === 'accept'
           ? ['pending', 'accepted']
           : ['pending'],
+      input.preparationRunId,
     );
     const controller = new AbortController();
     const release = this.claimReview(review);
@@ -1300,6 +1304,7 @@ export class SessionService {
     reviewId: string,
     version: number,
     statuses: readonly Review['status'][],
+    preparationRunId?: string,
   ): { review: Review; session: Session } {
     const review = this.reviews.get(reviewId);
     const session = review ? this.store.get(review.sessionId) : undefined;
@@ -1308,8 +1313,14 @@ export class SessionService {
       !session ||
       !statuses.includes(review.status) ||
       review.version !== version ||
-      session.runId !== review.runId ||
-      session.status !== 'completed' ||
+      !(
+        (session.runId === review.runId && session.status === 'completed') ||
+        (preparationRunId &&
+          session.runId === preparationRunId &&
+          ['completed', 'failed', 'stopped', 'interrupted'].includes(
+            session.status,
+          ))
+      ) ||
       this.reviews.latest(session.id)?.id !== review.id
     )
       throw new SessionError(
@@ -1500,8 +1511,8 @@ export class SessionService {
       this.confirmUnchangedProfile(existing, input.profileId ?? null);
       return existing;
     }
-    if (input.mode === 'auto' && this.options.autoRefusal)
-      throw new SessionError('invalid-request', this.options.autoRefusal);
+    const modeRefusal = this.options.modeRefusal?.(input.mode ?? 'read-only');
+    if (modeRefusal) throw new SessionError('invalid-request', modeRefusal);
     if (input.isolation && !options.worktree)
       throw new SessionError(
         'invalid-request',
@@ -4042,11 +4053,15 @@ export class SessionService {
       };
     }
     if (input.action === 'set-full-access') {
+      const reason = input.enabled && this.options.modeRefusal?.('full-access');
+      if (reason) throw new SessionError('invalid-request', reason);
       this.setFullAccess(input.enabled);
     } else if (input.action === 'remove-rule') {
       autonomy.remove(input.id);
     } else if (input.action === 'confirm-full-access') {
       const session = this.acceptingSession(input.sessionId);
+      const reason = this.options.modeRefusal?.('full-access');
+      if (reason) throw new SessionError('invalid-request', reason);
       const epoch = autonomy.epoch();
       if (!epoch)
         throw new SessionError(
@@ -4142,8 +4157,8 @@ export class SessionService {
         : input,
       workflowStart,
     );
-    if (selection.mode === 'auto' && this.options.autoRefusal)
-      throw new SessionError('invalid-request', this.options.autoRefusal);
+    const modeRefusal = this.options.modeRefusal?.(selection.mode);
+    if (modeRefusal) throw new SessionError('invalid-request', modeRefusal);
     if (selection.mode === 'full-access') this.requireFullAccess(session);
     return selection;
   }
@@ -6092,6 +6107,8 @@ export class SessionService {
       const automation = this.options.automations?.active(session)
         ? this.options.automations
         : null;
+      const modeRefusal = this.options.modeRefusal?.(mode);
+      if (modeRefusal) throw new SessionError('invalid-request', modeRefusal);
       if (mode === 'full-access') assertFullAccess();
       const grants = this.options.readonlyGrants;
       const readonlyMcpGrant: ReadonlyMcpApproval | undefined =
@@ -6268,19 +6285,12 @@ export class SessionService {
                         automation.allows(session, candidate),
                       lifts: () => automation.lifts(session),
                       shell: true,
-                      askPatterns: this.options.workLaptopMode
-                        ? [
-                            ...new Set([
-                              'Bash',
-                              ...automation.deniedTools(session),
-                            ]),
-                          ]
-                        : [
-                            ...new Set([
-                              ...automationPushPatterns,
-                              ...automation.deniedTools(session),
-                            ]),
-                          ],
+                      askPatterns: [
+                        ...new Set([
+                          ...automationPushPatterns,
+                          ...automation.deniedTools(session),
+                        ]),
+                      ],
                       unanswered: (
                         tool: string,
                         input: Record<string, unknown>,
@@ -7155,14 +7165,7 @@ export class SessionService {
     directory = session.directory,
   ): string | null {
     const automation = this.options.automations;
-    let refusal =
-      automation?.refusal(
-        session,
-        tool,
-        input,
-        directory,
-        !!this.options.workLaptopMode,
-      ) ?? null;
+    let refusal = automation?.refusal(session, tool, input, directory) ?? null;
     const command =
       tool === 'Bash' && typeof input.command === 'string'
         ? input.command
@@ -7173,7 +7176,7 @@ export class SessionService {
           directory,
           [unwrappedCommand(command)],
           leaseOwnerForSession(session),
-          !!this.options.workLaptopMode,
+          this.options.requireVerifiedPush?.() ?? true,
         );
       } catch (error) {
         refusal =
