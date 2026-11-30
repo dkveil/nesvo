@@ -6565,13 +6565,13 @@ async function smokeDesktop() {
   await connectSteps('smoke-check', 'smoke-report');
   const reportEdge = edgeInspector('smoke-check', 'smoke-report');
   await reportEdge
-    .getByRole('button', { name: 'On success', exact: true, pressed: true })
+    .getByRole('radio', { name: 'On success', exact: true, checked: true })
     .waitFor();
   await reportEdge
-    .getByRole('button', { name: 'On failure', exact: true })
+    .getByRole('radio', { name: 'On failure', exact: true })
     .press('Space');
   await reportEdge
-    .getByRole('button', { name: 'On failure', exact: true, pressed: true })
+    .getByRole('radio', { name: 'On failure', exact: true, checked: true })
     .waitFor();
   await editor
     .locator(
