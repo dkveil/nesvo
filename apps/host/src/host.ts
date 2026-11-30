@@ -43,6 +43,7 @@ import {
   reportedClaudeModes,
 } from './providers/claude';
 import { AutomationAccess } from './scheduled-jobs/authority';
+import { ToolPath } from './process/tool-path';
 import { inspectCodex } from './providers/codex';
 import { readProviderModelCatalog } from './providers/model-catalog';
 import { ProviderProfiles, profileEnvironment } from './providers/profiles';
@@ -571,6 +572,8 @@ export const serveHost = ({
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
       const diskSpace = new DiskSpaceSetting(database);
+      const toolPath = new ToolPath(database);
+      yield* Effect.promise(() => toolPath.initialize());
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session =>
@@ -2229,6 +2232,7 @@ export const serveHost = ({
             instanceId,
           )) ??
           (await usageGates.inspectProfile(profile, declaration, instanceId)) ??
+          (await toolPath.inspectProfile(profile, declaration, instanceId)) ??
           (await customWorktrees.inspectProfile(probes.controller.signal)(
             profile,
             declaration,
@@ -2261,6 +2265,7 @@ export const serveHost = ({
           externalMessages.profile.reconcile(profile);
           watchers.reconcileProfile(profile);
           readonlyGrants.reconcileProfile(profile);
+          toolPath.reconcile(profile);
         },
       );
       const setupDetection = new SetupDetection(
@@ -2293,6 +2298,8 @@ export const serveHost = ({
         open: target => {
           if (target.area === 'settings' && target.key === 'minimum-free-space')
             return diskSpace.configuration();
+          if (target.area === 'settings' && target.key === 'tool-path')
+            return toolPath.configuration();
           if (
             target.area === 'settings' &&
             target.key === 'workflow-project-browser'
@@ -2813,6 +2820,7 @@ export const serveHost = ({
                 { area, key: 'workflow-learning' },
                 { area, key: 'workflow-project-browser' },
                 { area, key: 'minimum-free-space' },
+                { area, key: 'tool-path' },
                 ...(profile ? [{ area, key: 'running-apps' as const }] : []),
                 ...(desktop?.keepRunning !== undefined
                   ? [{ area, key: 'keep-running' as const }]
@@ -5716,6 +5724,16 @@ export const serveHost = ({
               probes.pending.delete(pending);
             });
           probes.pending.add(pending);
+          continue;
+        }
+        if (request.method === 'read-tool-path') {
+          yield* Effect.tryPromise(() =>
+            send({
+              type: 'tool-path',
+              id: request.id,
+              diagnostics: toolPath.refresh(),
+            }),
+          );
           continue;
         }
         if (

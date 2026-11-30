@@ -251,6 +251,7 @@ export type LoadedSetupProfile = {
   routeSource: string | null;
   routeWritePath: string;
   sessionControl?: SetupProfileDocument['sessionControl'];
+  toolPath?: { source: string; directories: string[] };
   autonomy?: { source: string; value: SetupProfileAutonomy };
   autonomyNotes?: { source: string; message: string }[];
   warnings?: NonNullable<SetupProfileReview['warnings']>;
@@ -450,6 +451,7 @@ function mergeProfile(
   let route: Route | null = null;
   let routeSource: string | null = null;
   let sessionControl: SetupProfileDocument['sessionControl'];
+  let toolPath: LoadedSetupProfile['toolPath'];
   let autonomy: LoadedSetupProfile['autonomy'];
   const autonomyNotes: NonNullable<LoadedSetupProfile['autonomyNotes']> = [];
   const inboxRules = new Map<string, SetupInboxRule>();
@@ -502,6 +504,25 @@ function mergeProfile(
         message:
           'Only the machine-local profile layer can set the autonomy level. This entry was ignored.',
       });
+    if (value.toolPath) {
+      toolPath = {
+        source: layer.path,
+        directories: value.toolPath.directories,
+      };
+      overrides.set('toolPath.directories', {
+        key: 'toolPath.directories',
+        label: 'Additional PATH directories',
+        field: 'toolPath.directories',
+        source: layer.path,
+        revision: sha(JSON.stringify(value.toolPath.directories)),
+        state: value.toolPath.directories.length ? 'pending' : 'ordinary',
+        preview:
+          configurationText(value.toolPath.directories.join(', ')).slice(
+            0,
+            300,
+          ) || undefined,
+      });
+    }
     if (value.sessionControl)
       sessionControl = { ...sessionControl, ...value.sessionControl };
     for (const [key, content] of Object.entries(value.sessionControl ?? {})) {
@@ -643,6 +664,7 @@ function mergeProfile(
   });
   const desired: SetupProfileDocument = setupProfileDocumentSchema.parse({
     ...settings,
+    toolPath: toolPath ? { directories: toolPath.directories } : undefined,
     worktrees: collection('worktrees'),
     recipes: collection('recipes'),
     repositoryTrust: collection('repositoryTrust'),
@@ -656,6 +678,7 @@ function mergeProfile(
     files,
     declarations: [...overrides.values()],
     sessionControl,
+    toolPath,
     autonomy,
     autonomyNotes,
     warnings: warnings.slice(0, 20),

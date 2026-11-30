@@ -15,6 +15,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { UpdateSettings } from './update-settings';
 import { DiskSpaceSetting } from './disk-space-setting';
+import { ToolPathSetting } from './tool-path-setting';
 
 type Props = {
   api: Pick<
@@ -159,6 +160,15 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
           </SettingsRow>
         </SettingsSection>
       )}
+      <SettingsSection title="Command line tools">
+        {computers.map(computer => (
+          <ToolPathSetting
+            key={computer.id}
+            computer={computer}
+            showComputer={computers.length > 1}
+          />
+        ))}
+      </SettingsSection>
       <SettingsSection title="Files">
         {computers.map(computer => (
           <DiskSpaceSetting

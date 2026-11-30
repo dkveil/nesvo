@@ -21,6 +21,7 @@ import {
 import { moveSessionGroupSchema, sessionGroupSchema } from './session-groups';
 import { allowScopeSchema } from './claude-autonomy';
 import { setupProfileRecipeSchema } from './setup-profile';
+import { toolPathDirectoriesSchema } from './tool-path';
 import { coordinatorPolicySchema } from './session-control';
 import { workflowLaunchPolicySchema } from './workflow-launch-policy';
 import { sessionMessageWatcherDefinitionSchema } from './session-message-watchers';
@@ -156,6 +157,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'workflow-learning',
       'workflow-project-browser',
       'minimum-free-space',
+      'tool-path',
       'notifications',
       'keep-running',
       'automatic-updates',
@@ -250,6 +252,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('minimum-free-space'),
     value: minimumFreeGbSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('tool-path'),
+    value: toolPathDirectoriesSchema,
   }),
   z.strictObject({ kind: z.literal('authority'), value: authorityValue }),
   z.strictObject({
@@ -399,7 +405,8 @@ export const configurationMutationSchema = z
                     : target.area === 'appearance'
                       ? target.key
                       : target.area === 'defaults' ||
-                          target.key === 'minimum-free-space'
+                          target.key === 'minimum-free-space' ||
+                          target.key === 'tool-path'
                         ? target.key
                         : target.key === 'inbox-routing'
                           ? 'route'
@@ -513,6 +520,16 @@ export const diskSpaceSettingInputSchema = z.discriminatedUnion('action', [
     actionId: z.uuid(),
   }),
 ]);
+export const toolPathSettingInputSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('read') }),
+  z.strictObject({
+    action: z.literal('propose'),
+    directories: toolPathDirectoriesSchema,
+    baseVersion: configurationVersionSchema,
+    actionId: z.uuid(),
+  }),
+]);
+export type ToolPathSettingInput = z.infer<typeof toolPathSettingInputSchema>;
 export const configurationInspectDraftSchema = configurationDecisionSchema.pick(
   { id: true, revision: true },
 );

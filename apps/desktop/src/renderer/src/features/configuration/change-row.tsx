@@ -48,6 +48,7 @@ const settingNames: Record<string, string> = {
   limits: 'Coordinator group limits',
   'workflow-project-browser': 'Browser in project workflows',
   'minimum-free-space': 'Minimum free space',
+  'tool-path': 'Additional PATH directories',
   folder: 'Default session folder',
   notifications: 'Notifications',
 };

@@ -18,6 +18,8 @@ import {
   configurationInspectDraftSchema,
   projectBrowserSettingInputSchema,
   diskSpaceSettingInputSchema,
+  toolPathDiagnosticsSchema,
+  toolPathSettingInputSchema,
   configurationInboxLookupResultSchema,
   configurationInboxLookupSchema,
   configurationInboxSendResultSchema,
@@ -725,6 +727,21 @@ const api: DesktopApi = {
         await ipcRenderer.invoke(
           'nesvo:minimum-free-space',
           diskSpaceSettingInputSchema.parse(input),
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    toolPath: async (input, hostId) =>
+      configurationResultSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:tool-path',
+          toolPathSettingInputSchema.parse(input),
+          hostIdSchema.parse(hostId),
+        ),
+      ),
+    toolPathDiagnostics: async hostId =>
+      toolPathDiagnosticsSchema.parse(
+        await ipcRenderer.invoke(
+          'nesvo:tool-path-diagnostics',
           hostIdSchema.parse(hostId),
         ),
       ),

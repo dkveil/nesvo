@@ -114,6 +114,7 @@ export const hostCapabilitySchema = z.enum([
   'provider-model-catalog',
   'workflow-launch-policy',
   'computer-autonomy',
+  'tool-path',
 ]);
 export type HostCapability = z.infer<typeof hostCapabilitySchema>;
 
