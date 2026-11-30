@@ -86,7 +86,7 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
       data-assistant-change={change.changeId}
       data-assistant-change-status={change.status}
       className={cn(
-        'flex min-w-0 items-start gap-2.5 rounded-surface border px-2.5 py-2',
+        'flex min-w-0 items-start gap-2.5 px-2.5 py-2',
         undone && 'opacity-50',
       )}
     >

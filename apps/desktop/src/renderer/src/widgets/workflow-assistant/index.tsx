@@ -1,3 +1,4 @@
+import { ListGroup } from '@/shared/ui/list-group';
 import { providerModelMatches, type PromptSkill } from '@nesvo/contracts';
 import { createPortal } from 'react-dom';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
@@ -420,10 +421,7 @@ export default function WorkflowAssistantDock({
               </>
             )}
             {entry.changes.length > 0 && (
-              <ol
-                aria-label="Changes made by the assistant"
-                className="space-y-1.5"
-              >
+              <ListGroup as="ol" aria-label="Changes made by the assistant">
                 {entry.changes.map(change => (
                   <li key={change.changeId}>
                     <ChangeCard
@@ -439,7 +437,7 @@ export default function WorkflowAssistantDock({
                     />
                   </li>
                 ))}
-              </ol>
+              </ListGroup>
             )}
             {entry.refusals.map((refusal, index) => (
               <RefusalCard key={`${refusal.at}-${index}`} refusal={refusal} />

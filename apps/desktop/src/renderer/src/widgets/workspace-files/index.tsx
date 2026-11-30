@@ -587,7 +587,7 @@ export default function WorkspaceFiles({
           <PanelStrip
             as="nav"
             aria-label="File path"
-            className="flex h-7 items-center gap-1.5 overflow-hidden text-2xs whitespace-nowrap text-muted-foreground"
+            className="flex h-7 items-center gap-1.5 overflow-hidden py-0 text-2xs whitespace-nowrap text-muted-foreground"
           >
             <span>Current workspace</span>
             <ChevronRight

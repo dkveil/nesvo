@@ -28,8 +28,7 @@ type PullRequestCardProps = {
   onOpen: (reference: PullRequestReference) => void;
 };
 
-const cardClasses =
-  'flex min-w-0 items-center gap-2.5 rounded-surface border px-2.5 py-2';
+const rowClassName = 'flex min-w-0 items-center gap-2.5 border-t px-2.5 py-2';
 
 function MetaDivider() {
   return <span aria-hidden="true">·</span>;
@@ -60,7 +59,7 @@ export function PullRequestCard({
         aria-label={`Loading pull request ${label}`}
         aria-busy="true"
         className={cn(
-          cardClasses,
+          rowClassName,
           '[&>div]:flex [&>div]:items-center [&>div]:gap-2',
         )}
       >
@@ -87,7 +86,7 @@ export function PullRequestCard({
     <section
       aria-label={`Pull request ${label}: ${data.title}`}
       data-pull-request-card={`${reference.repository}#${reference.number}`}
-      className={cardClasses}
+      className={rowClassName}
     >
       <IconTile>
         <PullRequestStateIcon state={state} />

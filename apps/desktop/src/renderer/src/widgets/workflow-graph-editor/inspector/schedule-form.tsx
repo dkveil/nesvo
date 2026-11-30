@@ -123,7 +123,7 @@ export function ScheduleForm({
   return (
     <form
       aria-label="Add schedule"
-      className="space-y-3 p-2.5"
+      className="space-y-3 border-t px-2.5 pt-3"
       onSubmit={event => {
         event.preventDefault();
         void submit();

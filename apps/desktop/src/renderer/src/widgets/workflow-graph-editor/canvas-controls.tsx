@@ -25,7 +25,6 @@ export function CanvasControls({
     <Toolbar
       surface="floating"
       label="Canvas controls"
-
       className="absolute bottom-3 left-3 z-10"
     >
       <ZoomControls
