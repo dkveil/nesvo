@@ -39,6 +39,10 @@ import {
 } from '@/entities/session';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
+import {
+  decideChildSteeringInHost,
+  validateApprovalRuleInHost,
+} from '@/features/session-mode/session-mode-host';
 import { approvalOffersAlways } from '@/features/session-mode/approval-offers-always';
 import { automationRefusal } from '@/features/session-mode/automation-refusal';
 import type { Computer } from '@nesvo/contracts';
@@ -737,6 +741,7 @@ export function ReviewInbox({
             child={session}
             request={request}
             enabled={operationEnabled && isOperationEnabled(session)}
+            onDecide={decideChildSteeringInHost}
           />
         </DecisionCard>,
       );
@@ -1337,6 +1342,7 @@ export function ReviewInbox({
             enabled={enabled}
             denying={denying === row.id}
             onDenyingChange={open => setDenying(open ? row.id : null)}
+            validateRule={validateApprovalRuleInHost}
             onDecide={decision => void respond(decision)}
           />
           <OperationStatus deciding={deciding} error={operationError} />

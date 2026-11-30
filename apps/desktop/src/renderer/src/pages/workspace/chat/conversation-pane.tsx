@@ -67,6 +67,10 @@ import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import type { Dispatch, SetStateAction, ReactElement } from 'react';
 import type { WorkspaceStore } from '@/pages/workspace/model/types';
 import type { ConversationAction } from '@/features/conversation-context/conversation-actions';
+import {
+  decideChildSteeringInHost,
+  validateApprovalRuleInHost,
+} from '@/features/session-mode/session-mode-host';
 
 type ConversationPaneProps = {
   visiblePanel:
@@ -524,6 +528,7 @@ export function ConversationPane({
                 onApproval={(input, hostId) =>
                   void respondApproval(input, hostId)
                 }
+                onSteeringDecision={decideChildSteeringInHost}
                 onOpen={select}
                 onOpenChanges={openRuleChanges}
                 onOpenPullRequest={openRulePullRequest}
@@ -611,6 +616,7 @@ export function ConversationPane({
         }
         approvalsEnabled={operationEnabled}
         approvalPending={approvalPending}
+        validateApprovalRule={validateApprovalRuleInHost}
         onApproval={input =>
           selected.runId &&
           void respondApproval(

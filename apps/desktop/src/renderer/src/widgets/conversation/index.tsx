@@ -57,6 +57,7 @@ import {
 } from '@/features/select-skill/local-commands';
 import { Popover, PopoverTrigger, PopoverContent } from '@/shared/ui/popover';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
+import type { ValidateApprovalRule } from '@/features/session-mode/session-mode-host';
 import { ModeSwitch } from '@/features/session-mode/mode-switch';
 import {
   cycleMode,
@@ -117,7 +118,7 @@ export type ModelSelection = {
   effort: ReasoningEffort | null;
 };
 
-type Props = {
+export type ConversationProps = {
   session: Session;
   focusTarget: string;
   messageTarget: { id: string } | null;
@@ -153,6 +154,7 @@ type Props = {
   otherRunLabel?: ReactNode;
   approvalsEnabled: boolean;
   approvalPending: Record<string, boolean>;
+  validateApprovalRule: ValidateApprovalRule;
   onApproval: (
     decision: Omit<RespondApprovalInput, 'sessionId' | 'runId' | 'fingerprint'>,
   ) => void;
@@ -224,6 +226,7 @@ export function Conversation({
   otherRunLabel,
   approvalsEnabled,
   approvalPending,
+  validateApprovalRule,
   onApproval,
   error,
   onManageBudget,
@@ -257,7 +260,7 @@ export function Conversation({
   onLoadEarlier,
   attachments,
   renderStageRecord,
-}: Props) {
+}: ConversationProps) {
   const bottom = useRef<HTMLDivElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const sessionKey = entityKey(session);
@@ -1620,6 +1623,7 @@ export function Conversation({
                     runId={session.runId ?? ''}
                     hostId={session.hostId}
                     enabled={enabled}
+                    validateRule={validateApprovalRule}
                     onDecide={decision =>
                       onApproval({ requestId: approval.id, ...decision })
                     }

@@ -30,6 +30,7 @@ import type { HostedConfigurationChange } from './use-configuration-changes';
 import { AuthoritySettingsContext } from './authority-review';
 import { FullAccessDialog } from '@/features/session-mode/full-access-dialog';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
+import { validateApprovalRuleInHost } from '@/features/session-mode/session-mode-host';
 
 type Action = 'accept' | 'dismiss' | 'undo';
 const statuses: Record<ConfigurationChange['status'], string> = {
@@ -576,6 +577,7 @@ export function ConfigurationChangeRow({
                 initialScope={effect.scope}
                 onCancel={() => setAuthoritySession(null)}
                 enabled={!working}
+                validateRule={validateApprovalRuleInHost}
                 onDecide={input => {
                   if (
                     input.decision !== 'accept' ||

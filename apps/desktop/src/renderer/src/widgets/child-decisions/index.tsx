@@ -27,6 +27,7 @@ import { entityKey } from '@/shared/lib/host-key';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
+import type { DecideChildSteering } from '@/features/session-mode/session-mode-host';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
@@ -37,7 +38,7 @@ import {
   type StageActions,
 } from '@/widgets/session-stages';
 
-type Props = {
+export type ChildDecisionsProps = {
   parent: Session;
   sessions: Session[];
   items: HostedInboxItem[];
@@ -58,6 +59,7 @@ type Props = {
   onRuleDecision: (item: HostedInboxItem, decision: InboxItemDecision) => void;
   approvalPending: Record<string, boolean>;
   onApproval: (input: RespondApprovalInput, hostId: string) => void;
+  onSteeringDecision: DecideChildSteering;
   onOpen: (sessionKey: string) => void;
   onOpenChanges: (item: HostedInboxItem) => void;
   onOpenPullRequest: (
@@ -112,10 +114,11 @@ export function ChildDecisions({
   onRuleDecision,
   approvalPending,
   onApproval,
+  onSteeringDecision,
   onOpen,
   onOpenChanges,
   onOpenPullRequest,
-}: Props) {
+}: ChildDecisionsProps) {
   const ruleItems = items.filter(
     item =>
       item.status === 'pending' &&
@@ -221,6 +224,7 @@ export function ChildDecisions({
                 child={child}
                 request={request}
                 enabled={enabled}
+                onDecide={onSteeringDecision}
               />
             </ListRow>
           </article>

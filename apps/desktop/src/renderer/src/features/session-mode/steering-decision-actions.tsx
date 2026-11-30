@@ -2,18 +2,23 @@ import { useRef, useState } from 'react';
 import { errorDetail, type Session } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { StatusMessage } from '@/shared/ui/status-message';
+import type { DecideChildSteering } from './session-mode-host';
 
 export type SteeringRequest = NonNullable<Session['steeringRequests']>[number];
+
+export type SteeringDecisionActionsProps = {
+  child: Session;
+  request: SteeringRequest;
+  enabled: boolean;
+  onDecide: DecideChildSteering;
+};
 
 export function SteeringDecisionActions({
   child,
   request,
   enabled,
-}: {
-  child: Session;
-  request: SteeringRequest;
-  enabled: boolean;
-}) {
+  onDecide,
+}: SteeringDecisionActionsProps) {
   const attempts = useRef(new Map<'accept' | 'decline', string>());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -23,7 +28,7 @@ export function SteeringDecisionActions({
     setPending(true);
     setError('');
     try {
-      await window.nesvo.decideChildSteering(
+      await onDecide(
         {
           sessionId: child.id,
           expectedRunId: request.runId,

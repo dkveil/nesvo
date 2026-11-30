@@ -8,6 +8,7 @@ import {
 } from '@nesvo/contracts';
 import { approvalOffersAlways } from './approval-offers-always';
 import { automationRefusal } from './automation-refusal';
+import type { ValidateApprovalRule } from './session-mode-host';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -35,6 +36,21 @@ function patternBody(approval: Approval) {
   return rule.tool === 'WebFetch' ? body.replace(/^domain:/, '') : body;
 }
 
+export type ApprovalActionsProps = {
+  approval: Approval;
+  sessionId: string;
+  runId: string;
+  hostId: string;
+  enabled: boolean;
+  compact?: boolean;
+  initialScope?: AllowScope;
+  denying?: boolean;
+  onDenyingChange?: (denying: boolean) => void;
+  onCancel?: () => void;
+  onDecide: (decision: Decision) => void;
+  validateRule: ValidateApprovalRule;
+};
+
 export function ApprovalActions({
   approval,
   sessionId,
@@ -47,19 +63,8 @@ export function ApprovalActions({
   onDenyingChange,
   onCancel,
   onDecide,
-}: {
-  approval: Approval;
-  sessionId: string;
-  runId: string;
-  hostId: string;
-  enabled: boolean;
-  compact?: boolean;
-  initialScope?: AllowScope;
-  denying?: boolean;
-  onDenyingChange?: (denying: boolean) => void;
-  onCancel?: () => void;
-  onDecide: (decision: Decision) => void;
-}) {
+  validateRule,
+}: ApprovalActionsProps) {
   const fieldId = useId();
   const [ownEditor, setOwnEditor] = useState<AllowScope | 'deny' | null>(
     initialScope ?? null,
@@ -91,44 +96,30 @@ export function ApprovalActions({
     if (!enabled || !scope || !fingerprint || !pattern.trim()) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      void window.nesvo
-        .claudeAutonomy(
-          {
-            action: 'validate-rule',
-            sessionId,
-            runId,
-            requestId: approval.id,
-            fingerprint,
-            scope,
-            pattern,
-          },
-          hostId,
-        )
-        .then(
-          result => {
-            if (current)
-              setChecked({
-                scope,
-                pattern,
-                error:
-                  result.validation?.error ??
-                  (result.validation
-                    ? null
-                    : 'Could not validate this pattern.'),
-              });
-          },
-          error => {
-            if (current)
-              setChecked({
-                scope,
-                pattern,
-                error:
-                  error instanceof Error
-                    ? error.message
-                    : 'Could not validate this pattern.',
-              });
-          },
-        );
+      void validateRule({
+        hostId,
+        sessionId,
+        runId,
+        requestId: approval.id,
+        fingerprint,
+        scope,
+        pattern,
+      }).then(
+        error => {
+          if (current) setChecked({ scope, pattern, error });
+        },
+        error => {
+          if (current)
+            setChecked({
+              scope,
+              pattern,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not validate this pattern.',
+            });
+        },
+      );
     }, 150);
     return () => {
       current = false;
@@ -143,6 +134,7 @@ export function ApprovalActions({
     runId,
     scope,
     sessionId,
+    validateRule,
   ]);
 
   return (
