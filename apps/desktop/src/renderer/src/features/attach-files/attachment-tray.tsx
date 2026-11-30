@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
-import { AttachmentChip } from '@/shared/ui/attachment-chip';
+import { Attachment } from '@/shared/ui/attachment';
 import { useAttachmentFileActions } from './use-attachment-file-actions';
 import { useAttachmentPreview } from './use-attachment-preview';
 import { ImageLightbox } from './image-lightbox';
@@ -36,7 +36,8 @@ function FileChip({
   const actions = useAttachmentFileActions(onRemove ? null : attachment);
   return (
     <li>
-      <AttachmentChip
+      <Attachment
+        layout="tile"
         name={name}
         kind="file"
         status={status}
@@ -77,7 +78,8 @@ function ImageChip({
       : formatBytes(size));
   return (
     <li>
-      <AttachmentChip
+      <Attachment
+        layout="tile"
         name={name}
         src={preview.src}
         status={status === 'ready' && preview.failed ? 'failed' : status}

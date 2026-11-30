@@ -17,8 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AddTile } from '@/shared/ui/add-tile';
-import { AttachmentChip } from '@/shared/ui/attachment-chip';
-import { AttachmentToken } from '@/shared/ui/attachment-token';
+import { Attachment } from '@/shared/ui/attachment';
 import { DropdownMenuItem } from '@/shared/ui/dropdown-menu';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
@@ -298,35 +297,43 @@ export function ActionsSection() {
           </Chip>
         </SpecimenRow>
       </Specimen>
-      <Specimen title="AttachmentChip" source="shared/ui/attachment-chip.tsx">
+      <Specimen title="Attachment" source="shared/ui/attachment.tsx">
         <SpecimenRow
           label="sm · ready · uploading · failed · no preview"
           className="gap-3 pt-2"
         >
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="screenshot.png"
             detail="182 KB"
             src={SAMPLE_IMAGE}
             onOpen={() => undefined}
             onRemove={() => undefined}
           />
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="uploading.png"
             src={SAMPLE_IMAGE}
             status="uploading"
             onRemove={() => undefined}
           />
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="broken.png"
             detail="Could not attach broken.png"
             src={SAMPLE_IMAGE}
             status="failed"
             onRemove={() => undefined}
           />
-          <AttachmentChip name="missing.png" detail="Preview unavailable" />
+          <Attachment
+            layout="tile"
+            name="missing.png"
+            detail="Preview unavailable"
+          />
         </SpecimenRow>
         <SpecimenRow label="md (history)" className="gap-3">
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="screenshot.png"
             detail="182 KB"
             size="md"
@@ -338,20 +345,28 @@ export function ActionsSection() {
           label="file · sm · uploading · failed · md with menu"
           className="gap-3 pt-2"
         >
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="brief.pdf"
             kind="file"
             detail="1.2 MB"
             onRemove={() => undefined}
           />
-          <AttachmentChip name="archive.zip" kind="file" status="uploading" />
-          <AttachmentChip
+          <Attachment
+            layout="tile"
+            name="archive.zip"
+            kind="file"
+            status="uploading"
+          />
+          <Attachment
+            layout="tile"
             name="notes.txt"
             kind="file"
             detail="Could not attach notes.txt"
             status="failed"
           />
-          <AttachmentChip
+          <Attachment
+            layout="tile"
             name="report.csv"
             kind="file"
             detail="48 KB"
@@ -360,28 +375,50 @@ export function ActionsSection() {
           />
         </SpecimenRow>
       </Specimen>
-      <Specimen title="AttachmentToken" source="shared/ui/attachment-token.tsx">
+      <Specimen title="Attachment inline" source="shared/ui/attachment.tsx">
         <SpecimenRow
           label="ready · uploading · failed · no preview"
           className="gap-3"
         >
-          <AttachmentToken name="image.png" detail="13 KB" src={SAMPLE_IMAGE} />
-          <AttachmentToken name="uploading.png" status="uploading" />
-          <AttachmentToken
+          <Attachment
+            layout="inline"
+            name="image.png"
+            detail="13 KB"
+            src={SAMPLE_IMAGE}
+          />
+          <Attachment layout="inline" name="uploading.png" status="uploading" />
+          <Attachment
+            layout="inline"
             name="broken.png"
             detail="Not attached"
             status="failed"
           />
-          <AttachmentToken name="missing.png" detail="26 KB" />
+          <Attachment layout="inline" name="missing.png" detail="26 KB" />
         </SpecimenRow>
         <SpecimenRow
           label="file · code · archive · with menu"
           className="gap-3"
         >
-          <AttachmentToken name="brief.pdf" kind="file" detail="1.2 MB" />
-          <AttachmentToken name="index.ts" kind="file" detail="4 KB" />
-          <AttachmentToken name="logs.zip" kind="file" detail="8.4 MB" />
-          <AttachmentToken
+          <Attachment
+            layout="inline"
+            name="brief.pdf"
+            kind="file"
+            detail="1.2 MB"
+          />
+          <Attachment
+            layout="inline"
+            name="index.ts"
+            kind="file"
+            detail="4 KB"
+          />
+          <Attachment
+            layout="inline"
+            name="logs.zip"
+            kind="file"
+            detail="8.4 MB"
+          />
+          <Attachment
+            layout="inline"
             name="report.csv"
             kind="file"
             detail="48 KB"
@@ -391,7 +428,8 @@ export function ActionsSection() {
         <SpecimenRow label="in text · opens preview (history)">
           <p className="text-sm leading-6">
             Look at{' '}
-            <AttachmentToken
+            <Attachment
+              layout="inline"
               name="image.png"
               detail="13 KB"
               src={SAMPLE_IMAGE}

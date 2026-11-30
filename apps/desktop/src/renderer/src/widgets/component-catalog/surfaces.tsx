@@ -21,7 +21,7 @@ import {
   ComposerToolbar,
 } from '@/shared/ui/composer';
 import { ComposerEditor } from '@/shared/ui/composer-editor';
-import { AttachmentToken } from '@/shared/ui/attachment-token';
+import { Attachment } from '@/shared/ui/attachment';
 import { IconButton } from '@/shared/ui/icon-button';
 import { KeyValueList } from '@/shared/ui/key-value-list';
 import {
@@ -125,7 +125,8 @@ function Composers() {
                 id: token,
                 offset: inlineDraft.offsets[token] ?? 0,
                 content: (
-                  <AttachmentToken
+                  <Attachment
+                    layout="inline"
                     name={`${token}.png`}
                     detail="13 KB"
                     src={SAMPLE_TOKEN_IMAGE}

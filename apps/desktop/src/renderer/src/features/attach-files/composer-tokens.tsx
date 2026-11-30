@@ -1,5 +1,5 @@
 import type { ComposerEditorToken } from '@/shared/ui/composer-editor';
-import { ComposerAttachmentToken } from './inline-attachment';
+import { RemovableAttachment } from './inline-attachment';
 import type { ComposerAttachment } from './use-composer-attachments';
 
 export const composerTokens = (
@@ -14,7 +14,7 @@ export const composerTokens = (
             id: item.localId,
             offset: item.offset,
             content: (
-              <ComposerAttachmentToken
+              <RemovableAttachment
                 item={item}
                 onRemove={
                   item.kind === 'image'

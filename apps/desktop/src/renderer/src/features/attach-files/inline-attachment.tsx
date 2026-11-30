@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
-import { IconButton } from '@/shared/ui/icon-button';
 import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
-import { AttachmentToken } from '@/shared/ui/attachment-token';
+import { Attachment } from '@/shared/ui/attachment';
 import { ImageLightbox } from './image-lightbox';
 import { useAttachmentFileActions } from './use-attachment-file-actions';
 import { useAttachmentPreview } from './use-attachment-preview';
@@ -14,7 +12,7 @@ import {
 const tokenKind = (kind: ComposerAttachment['kind']) =>
   kind === 'image' ? 'image' : 'file';
 
-export function ComposerAttachmentToken({
+export function RemovableAttachment({
   item,
   onRemove,
 }: {
@@ -26,27 +24,17 @@ export function ComposerAttachmentToken({
     item.previewUrl,
   );
   return (
-    <span className="inline-flex items-center gap-0.5 align-middle">
-      <AttachmentToken
-        name={item.name}
-        kind={tokenKind(item.kind)}
-        detail={
-          item.status === 'failed' ? 'Not attached' : formatBytes(item.size)
-        }
-        src={preview.src}
-        status={item.status}
-      />
-      {onRemove && (
-        <IconButton
-          label={`Remove ${item.name}`}
-          size={20}
-          onClick={onRemove}
-          onKeyDown={event => event.stopPropagation()}
-        >
-          <X />
-        </IconButton>
-      )}
-    </span>
+    <Attachment
+      layout="inline"
+      name={item.name}
+      kind={tokenKind(item.kind)}
+      detail={
+        item.status === 'failed' ? 'Not attached' : formatBytes(item.size)
+      }
+      src={preview.src}
+      status={item.status}
+      onRemove={onRemove}
+    />
   );
 }
 
@@ -58,7 +46,8 @@ function InlineImage({ attachment }: { attachment: MessageAttachment }) {
     : formatBytes(attachment.size);
   return (
     <>
-      <AttachmentToken
+      <Attachment
+        layout="inline"
         name={attachment.name}
         detail={formatBytes(attachment.size)}
         src={preview.src}
@@ -82,7 +71,8 @@ function InlineFile({ attachment }: { attachment: MessageAttachment }) {
   const actions = useAttachmentFileActions(attachment);
   return (
     <>
-      <AttachmentToken
+      <Attachment
+        layout="inline"
         name={attachment.name}
         kind="file"
         detail={formatBytes(attachment.size)}
