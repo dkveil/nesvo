@@ -591,6 +591,11 @@ export class SessionStore {
               : { runId: session.runId, reason: 'host-restart', at };
         if (reportInterrupted && session.interruption)
           session.interruption.recovery = 'owner';
+        const reason = session.interruption?.reason ?? 'host-restart';
+        session.failureCause =
+          reason === 'provider-disconnected'
+            ? { kind: 'provider-disconnected', provider: session.provider }
+            : { kind: 'interrupted', reason };
         session.error =
           'The previous run ended before its outcome was confirmed. Inspect the workspace before continuing; no task was replayed.';
         session.activity = null;
@@ -598,9 +603,10 @@ export class SessionStore {
           if (message.state === 'running' || message.state === 'stopping') {
             message.state = 'interrupted';
             message.completedAt = at;
+            message.failureCause = session.failureCause;
             message.interruption = {
               runId: message.runId,
-              reason: session.interruption?.reason ?? 'host-restart',
+              reason,
               ...(session.interruption?.recovery
                 ? { recovery: session.interruption.recovery }
                 : {}),

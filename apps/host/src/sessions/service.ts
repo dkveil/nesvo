@@ -115,6 +115,7 @@ import {
   type ClaudeImage,
   type ClaudeResult,
 } from '../providers/claude';
+import { providerErrorCause } from '../providers/failure-cause';
 import {
   inspectCodex,
   inspectCodexMcp,
@@ -1673,6 +1674,7 @@ export class SessionService {
     session.status = 'ready';
     session.activity = null;
     session.error = null;
+    delete session.failureCause;
     session.interruption = null;
     session.pendingApprovals = [];
     session.externalAttachment = null;
@@ -1714,12 +1716,14 @@ export class SessionService {
       runId: session.runId,
       status: session.status,
       error: session.error,
+      failureCause: session.failureCause,
       interruption: session.interruption ?? null,
     };
     session.runId = randomUUID();
     session.status = 'running';
     delete session.steeringRequests;
     session.error = null;
+    delete session.failureCause;
     session.interruption = null;
     session.pendingApprovals = [];
     session.activity = 'Compacting conversation…';
@@ -1787,7 +1791,10 @@ export class SessionService {
                 environment,
                 onEvent,
               });
-        return provider.done;
+        const result = await provider.done;
+        return result.status === 'failed' && !result.failureCause
+          ? { ...result, failureCause: providerErrorCause(session.provider) }
+          : result;
       }),
       stop: async () => {
         controller.abort();
@@ -1817,6 +1824,8 @@ export class SessionService {
         if (result.status === 'completed' && result.compacted) {
           session.status = previous.status;
           session.error = previous.error;
+          if (previous.failureCause)
+            session.failureCause = previous.failureCause;
           session.compactions = [
             ...session.compactions,
             {
@@ -1835,9 +1844,12 @@ export class SessionService {
         ) {
           session.status = previous.status;
           session.error = previous.error;
+          if (previous.failureCause)
+            session.failureCause = previous.failureCause;
         } else {
           session.status = 'failed';
           session.error = `The conversation was not compacted. ${result.error ?? `${session.provider} did not confirm the compaction.`}`;
+          if (result.failureCause) session.failureCause = result.failureCause;
         }
         this.publish(session);
       })
@@ -1845,6 +1857,7 @@ export class SessionService {
         active.finalizing = true;
         session.runId = previous.runId;
         session.status = 'failed';
+        delete session.failureCause;
         session.error =
           'The compaction result could not be saved. Refresh the session before continuing.';
         session.activity = null;
@@ -4903,6 +4916,7 @@ export class SessionService {
         return;
       }
       if (error instanceof BudgetRefusal) holdQueue(session);
+      delete session.failureCause;
       session.error =
         error instanceof SessionError
           ? error.message
@@ -5625,6 +5639,7 @@ export class SessionService {
     session.runId = runId;
     session.status = 'running';
     session.error = null;
+    delete session.failureCause;
     session.interruption = null;
     session.pendingApprovals = [];
     session.activity = `Starting ${session.provider}…`;
@@ -6346,7 +6361,10 @@ export class SessionService {
               ...(commandRules ? { commandRules } : {}),
               ...(inboxRules ? { gate: inboxRules.gate } : {}),
             });
-      return provider.done;
+      const result = await provider.done;
+      return result.status === 'failed' && !result.failureCause
+        ? { ...result, failureCause: providerErrorCause(session.provider) }
+        : result;
     };
     const handle: ReturnType<typeof startCodex> = {
       done: Promise.resolve().then(async () => {
@@ -6593,6 +6611,17 @@ export class SessionService {
             : privateResponse && result.error
               ? 'The probe review turn ended before returning its structured result.'
               : result.error;
+        if (!active.persistenceError) {
+          const failureCause = shuttingDown
+            ? ({ kind: 'interrupted', reason: 'host-shutdown' } as const)
+            : result.status === 'stopped'
+              ? ({ kind: 'interrupted', reason: 'stopped' } as const)
+              : result.failureCause;
+          if (failureCause) {
+            session.failureCause = failureCause;
+            session.messages.at(-1)!.failureCause = failureCause;
+          }
+        }
         if (privateResponse && session.status === 'completed')
           session.messages.at(-1)!.body =
             'The probe review was returned to the workflow. Open the step result to see its findings and assessments.';
@@ -6658,6 +6687,8 @@ export class SessionService {
         await Promise.all(children.map(child => child.finished));
         this.clearStreamTimer(active);
         session.status = 'failed';
+        delete session.failureCause;
+        delete session.messages.at(-1)!.failureCause;
         session.error =
           'The response could not be saved or finalized. Refresh the session before continuing.';
         session.activity = null;

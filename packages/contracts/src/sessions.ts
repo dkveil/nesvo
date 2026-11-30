@@ -314,16 +314,22 @@ export const sessionFailureCauseSchema = z.discriminatedUnion('kind', [
     kind: z.literal('provider-disconnected'),
     provider: providerSchema,
     exitCode: z.int().optional(),
-    signal: z.string().regex(/^SIG[A-Z0-9]+$/).optional(),
+    signal: z
+      .string()
+      .regex(/^SIG[A-Z0-9]+$/)
+      .optional(),
   }),
   z.strictObject({
     kind: z.literal('interrupted'),
-    reason: z.enum(['operator-stop', 'host-shutdown', 'host-restart']),
+    reason: z.enum(['stopped', 'host-shutdown', 'host-restart']),
   }),
   z.strictObject({
     kind: z.literal('provider-error'),
     provider: providerSchema,
-    category: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
+    category: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,100}$/)
+      .optional(),
   }),
 ]);
 export type SessionFailureCause = z.infer<typeof sessionFailureCauseSchema>;

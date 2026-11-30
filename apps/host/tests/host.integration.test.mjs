@@ -508,7 +508,7 @@ test('topic erasure and scheduled retention preserve active sessions, pending re
   assert.deepEqual(await ids(), new Set([active, pending]));
 });
 
-const currentDatabaseVersion = 47;
+const currentDatabaseVersion = 48;
 const newerDatabaseVersion = currentDatabaseVersion + 1;
 
 test('a disk shortage reaches the Inbox and a host setting releases session creation', async t => {
