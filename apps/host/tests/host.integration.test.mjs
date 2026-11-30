@@ -782,7 +782,7 @@ test(
       JSON.stringify({
         version: 1,
         effect: 'local',
-        start: command('next', '<reviewUrl>'),
+        start: command('next', '<review_url>'),
         wait: command('wait', '<taskId>', '<cursor>'),
         taskId: 'id',
         state: 'state',
@@ -846,7 +846,7 @@ test(
     );
     await writeFile(
       join(stepRoot, 'followup.md'),
-      '---\nname: followup\ntype: external-task\nphase: pre-done\nexternal_task: {adapter: check, inputs: {reviewUrl: "{{ steps.external.outputs.pr_url }}"}}\n---\n',
+      '---\nname: followup\ntype: external-task\nphase: pre-done\nexternal_task: {adapter: check, inputs: {review_url: "{{ steps.external.outputs.pr_url }}"}}\n---\n',
     );
     await writeFile(
       join(flows, 'delivery.md'),

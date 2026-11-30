@@ -145,15 +145,15 @@ export function runDirectCommand(
   extraEnvironment?: Readonly<Record<string, string>>,
   literalPayloads?: ReadonlySet<string>,
 ) {
+  const placeholders = literalPayloads
+    ? /<([a-zA-Z][a-zA-Z0-9_]*)>/g
+    : /<([a-zA-Z][a-zA-Z0-9]*)>/g;
   const argv = definition.argv.map((template, index) => {
-    const value = template.replace(
-      /<([a-zA-Z][a-zA-Z0-9]*)>/g,
-      (_, name: string) => {
-        if (!Object.hasOwn(bindings, name))
-          throw new Error('The command contains an unsupported placeholder.');
-        return bindings[name]!;
-      },
-    );
+    const value = template.replace(placeholders, (_, name: string) => {
+      if (!Object.hasOwn(bindings, name))
+        throw new Error('The command contains an unsupported placeholder.');
+      return bindings[name]!;
+    });
     const literal =
       literalPayloads?.has(template) &&
       definition.argv.indexOf('--') >= 0 &&
