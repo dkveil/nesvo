@@ -3424,6 +3424,7 @@ async function smokeDesktop() {
     'provider-model-catalog',
     'workflow-launch-policy',
     'computer-autonomy',
+    'tool-path',
   ]);
   assert.deepEqual(await scheduledJobCall('list', 'local'), []);
   const savedScheduledJob = await scheduledJobCall(
