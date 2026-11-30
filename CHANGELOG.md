@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.0.1-alpha.5
+
+### Workflows
 
 - Workflow agent steps now run as a turn in the session that runs the workflow, read-only unless the step names a mode. A workflow that relied on a separate verifier keeps it by adding `runs_in: new` to the step, and a `provider` when it should differ from the author's. Nesvo no longer picks the other provider for checks.
 - Give an agent step its own session with a mode, folder or repository, worktree, browser, Session control, optional acceptance criteria with attempts, and typed outputs that a later fan-out can read.
@@ -16,6 +18,37 @@
 - `gh` reads such as `gh pr view` no longer count as external actions. On conditional graphs an external step needs a human step on each route before it, and `waive_human_gate` or `waive_human_gates` lifts that requirement.
 - `command` steps publish JSON outputs like `action` steps.
 - Validation, the step inspector and the Run menu list review flags for every lowered guard.
+- Human workflow steps are always your decision. The session that runs the workflow prepares a summary, the evidence it checked and a recommendation, and you decide in the Inbox.
+- External task steps hand work to tools you approve through adapters. Their questions wait for your answer in the Inbox.
+- A child turn lost to a crash or disconnect resumes in the same conversation, including turns that changed files.
+- Coordinator sessions can start workflows. Launches listed in Settings › Session control start directly, and other launches ask you first.
+
+### Autonomy and control
+
+- Choose how much Nesvo decides on each computer: Ask, Auto or Full, with overrides per category, project, session, automation or workflow. Every automatic decision stays in the Inbox history.
+- Individual Restrictions settings in Settings › General replace the earlier combined mode: phone access, remote computers, notification content, Auto and Full access availability, push verification and template limits. A local lock file can pin them.
+- Branch leases stop two sessions from pushing to the same branch. Verifying every push destination is off by default and can be turned on in Restrictions.
+- A new onboarding step, How much Nesvo decides, sets the autonomy level, the restrictions and the minimum free disk space. You can change all of it later.
+- Configure Nesvo from the `nesvo` command line or through MCP. Each device has its own grants, and every change gets a receipt, a history entry and Undo.
+
+### Automations, Inbox and sessions
+
+- Automations run with the mode, workspace and rules you choose, and a prompt can start with a skill slash command.
+- Watchers that you start route events from outside commands into a session and resume after the last delivered event.
+- Inbox rows are compact, group pending requests and keep the decisions beside the summary.
+- Session groups can keep versioned topic notes that their sessions read from the next turn, edited by the session you choose.
+- Settings › Data removes archived history after a chosen number of days and can delete the archived history of one topic.
+
+### Reliability and releases
+
+- New work waits while the computer has less than the minimum free disk space, 5 GB by default and adjustable in Settings › About.
+- macOS releases are signed and notarized, and the release gate refuses to publish unsigned builds.
+
+### Upgrade notes
+
+- A workflow that relied on a separate verifier session adds `runs_in: new` to that step.
+- `gh` commands that change something, such as `gh pr merge`, now count as external steps and need a human step before them.
+- The autonomy level no longer passes human workflow steps. Decide them in the Inbox, or set up a verified owner policy for a specific gate.
 
 ## 0.0.1-alpha.4
 
