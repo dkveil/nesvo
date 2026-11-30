@@ -215,6 +215,33 @@ export class TerminalEnvironmentSettings {
     return { kind: 'terminal-environment' as const, value: parsed.data };
   };
 
+  private classify(
+    before: ConfigurationValue | null,
+    after: ConfigurationValue,
+  ): 'review' | 'authority' {
+    if (after.kind !== 'terminal-environment') return 'review';
+    const previous =
+      before?.kind === 'terminal-environment' ? before.value : null;
+    const loading = (name: string) =>
+      CODE_LOADING_VARIABLES.some(pattern =>
+        pattern.endsWith('*')
+          ? name.toUpperCase().startsWith(pattern.slice(0, -1))
+          : name.toUpperCase() === pattern,
+      );
+    const valueOf = (setting: TerminalEnvironmentSetting | null, name: string) =>
+      JSON.stringify(
+        setting?.variables.find(variable => variable.name === name)?.value ?? null,
+      );
+    const shellChanged = !!after.value.shell && after.value.shell !== previous?.shell;
+    const loadingChanged = after.value.variables.some(
+      variable =>
+        loading(variable.name) &&
+        (variable.value.kind === 'set' ||
+          valueOf(previous, variable.name) !== JSON.stringify(variable.value)),
+    );
+    return shellChanged || loadingChanged ? 'authority' : 'review';
+  }
+
   private save(value: ConfigurationValue) {
     const setting = this.validate(value).value;
     this.database
@@ -250,7 +277,7 @@ export class TerminalEnvironmentSettings {
           };
         },
         value => this.save(value),
-        () => 'review',
+        (before, after) => this.classify(before, after),
         this.validate,
       ),
       sanitize: this.sanitize,

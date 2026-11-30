@@ -491,6 +491,15 @@ export class TerminalEnvironment {
     }
   }
 
+  knownShells(): string[] {
+    const listed = listShellCandidates({
+      platform: this.platform,
+      configured: this.requestedShell(),
+      environment: this.inherited,
+    }).map(candidate => candidate.shell);
+    return [...new Set([...listed, ...this.installedShells()])];
+  }
+
   async probe(
     input: TerminalEnvironmentProbeInput,
   ): Promise<TerminalEnvironmentProbe> {

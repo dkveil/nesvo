@@ -72,7 +72,12 @@ export class EnvironmentAgentTools {
     return terminalEnvironment.probe(input);
   }
 
-  async refresh() {
+  async refresh(sessionId: string) {
+    if (!(await this.ports.allowed(sessionId)))
+      throw new ConfigurationRefusal(
+        'unauthorized',
+        'A workflow from a source that is not trusted cannot refresh the environment of this computer.',
+      );
     await terminalEnvironment.refresh('owner');
     return { ...summary(), effective: NEXT_TURN };
   }
@@ -94,6 +99,42 @@ export class EnvironmentAgentTools {
       allowSlowRetry: false,
     });
     return outcome.capture?.parsed.variables[name];
+  }
+
+  private async shellDirectories() {
+    const directories = new Set<string>();
+    for (const shell of terminalEnvironment.knownShells().slice(0, 8)) {
+      const outcome = await captureLoginShell({
+        platform: process.platform,
+        candidates: [{ shell, origin: 'setting' }],
+        start: terminalEnvironment.pick([
+          'HOME',
+          'USER',
+          'LOGNAME',
+          'PATH',
+          'SHELL',
+          'TMPDIR',
+          'LANG',
+        ]),
+        loadProfile: true,
+        allowSlowRetry: false,
+        readLaunchctlPath: async () => null,
+      });
+      const variables = outcome.capture?.parsed.variables ?? {};
+      for (const directory of (variables.PATH ?? variables.Path ?? '').split(
+        process.platform === 'win32' ? ';' : ':',
+      ))
+        if (directory) directories.add(directory);
+    }
+    return directories;
+  }
+
+  private requireKnownShell(shell: string) {
+    if (!terminalEnvironment.knownShells().includes(shell))
+      throw new ConfigurationRefusal(
+        'invalid-request',
+        `${shell} is not a shell detected or installed on this computer. A session can choose only such a shell; the owner can choose any shell in Settings.`,
+      );
   }
 
   async change(sessionId: string, callId: string, input: EnvironmentChangeInput) {
@@ -124,6 +165,20 @@ export class EnvironmentAgentTools {
     const current = this.ports.settings.read();
     const setting: TerminalEnvironmentSetting = structuredClone(current.setting);
     let changed = false;
+    if (input.shell) this.requireKnownShell(input.shell);
+    for (const value of Object.values(input.setVariables ?? {}))
+      if ('fromShell' in value) this.requireKnownShell(value.fromShell);
+    if (input.addPathDirectories?.length) {
+      const known = await this.shellDirectories();
+      const unknown = input.addPathDirectories.filter(
+        directory => !known.has(directory),
+      );
+      if (unknown.length > 0)
+        throw new ConfigurationRefusal(
+          'invalid-request',
+          `A session can add only directories that a shell on this computer already has on its PATH; environment_probe lists them. Not found: ${unknown.join(', ')}. The owner can add any directory in Settings.`,
+        );
+    }
     if (input.shell !== undefined) {
       setting.shell = input.shell ?? '';
       changed = true;

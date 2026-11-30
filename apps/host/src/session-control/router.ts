@@ -360,10 +360,19 @@ export class SessionControl {
     caller: SessionControlCaller,
     call: SessionControlCall,
     tool: EnvironmentToolName,
+    signal: AbortSignal,
   ): Promise<SessionControlReply> {
     const tools = this.params.environment();
     if (!tools)
       return refusal('unsupported', 'The terminal environment is not ready.');
+    if (
+      environmentTools[tool].mutation &&
+      (signal.aborted || !this.params.sessions.liveControlCaller(caller))
+    )
+      return refusal(
+        'unsupported',
+        'This tool needs the original running turn.',
+      );
     const parsed = environmentTools[tool].input.safeParse(call.input);
     if (!parsed.success)
       return refusal(
@@ -379,7 +388,7 @@ export class SessionControl {
                 parsed.data as EnvironmentToolInput<'environment_probe'>,
               )
             : tool === 'environment_refresh'
-              ? await tools.refresh()
+              ? await tools.refresh(caller.sessionId)
               : await tools.change(
                   caller.sessionId,
                   call.callId,
@@ -402,7 +411,7 @@ export class SessionControl {
     signal: AbortSignal,
   ): Promise<SessionControlReply> {
     if (isEnvironmentToolName(call.tool))
-      return this.environmentCall(caller, call, call.tool);
+      return this.environmentCall(caller, call, call.tool, signal);
     if (call.tool === 'nesvo_delegate')
       call = { ...call, tool: 'session_delegate' };
     const stage = isStageToolName(call.tool);

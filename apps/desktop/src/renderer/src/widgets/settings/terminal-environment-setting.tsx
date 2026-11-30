@@ -14,6 +14,7 @@ import { errorDetail } from '@/entities/session';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { KeyValueList } from '@/shared/ui/key-value-list';
@@ -258,6 +259,11 @@ export function TerminalEnvironmentSetting({
   const shellId = useId();
   const profileId = useId();
   const active = useRef(true);
+  const decided = useRef('');
+  const [confirm, setConfirm] = useState<{
+    id: string;
+    revision: number;
+  } | null>(null);
 
   useEffect(() => {
     active.current = true;
@@ -288,6 +294,31 @@ export function TerminalEnvironmentSetting({
     };
   }, [id, connected, supported, reload]);
 
+  const decide = async (
+    proposal: { id: string; revision: number },
+    decision: 'accept' | 'dismiss',
+    confirmAuthority = false,
+  ) => {
+    decided.current = proposal.id;
+    try {
+      const result = await window.nesvo.configuration.decide(
+        {
+          ...proposal,
+          actionId: crypto.randomUUID(),
+          decision,
+          confirmAuthority,
+        },
+        id,
+      );
+      if (!result.ok) setError(result.message);
+    } catch (reason) {
+      setError(errorDetail(reason));
+    } finally {
+      setConfirm(null);
+      setReload(value => value + 1);
+    }
+  };
+
   const apply = async (next: Setting) => {
     if (!current) return;
     setSaving(true);
@@ -307,16 +338,12 @@ export function TerminalEnvironmentSetting({
       );
       if (!proposal.ok) return setError(proposal.message);
       if (proposal.kind !== 'submission') return;
-      const decided = await window.nesvo.configuration.decide(
-        {
-          id: proposal.receipt.id,
-          revision: proposal.receipt.revision,
-          actionId: crypto.randomUUID(),
-          decision: 'accept',
-        },
-        id,
-      );
-      if (!decided.ok) setError(decided.message);
+      const pending = {
+        id: proposal.receipt.id,
+        revision: proposal.receipt.revision,
+      };
+      if (proposal.change?.classification === 'authority') setConfirm(pending);
+      else await decide(pending, 'accept');
     } catch (reason) {
       setError(errorDetail(reason));
     } finally {
@@ -590,6 +617,20 @@ export function TerminalEnvironmentSetting({
       </SettingsRow>
       {showing && diagnostics && (
         <EnvironmentDetails diagnostics={diagnostics} />
+      )}
+      {confirm && (
+        <ConfirmDialog
+          open
+          onOpenChange={open => {
+            if (!open && decided.current !== confirm.id)
+              void decide(confirm, 'dismiss');
+          }}
+          title="Change how sessions start"
+          description={`The source shell and variables that load code decide which programs run in every session, step and automation on ${name}.`}
+          tone="default"
+          confirmLabel="Apply"
+          onConfirm={() => decide(confirm, 'accept', true)}
+        />
       )}
     </div>
   );
