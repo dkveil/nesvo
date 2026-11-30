@@ -125,19 +125,20 @@ test('allows only the two exact native exceptions', () => {
   );
 });
 
-test('counts variants by symbol and checks documentation and literal catalog specimens', () => {
+test('counts variants by symbol and checks literal and default specimens in the catalog', () => {
   const report = analyze(
     {
       'shared/ui/control.tsx': [
         'declare function cva(base: string, options: unknown): () => string;',
         'declare function memo<T>(value: T): T;',
-        'const recipe = cva("rounded", { variants: { tone: { normal: "", danger: "", quiet: "" } }, defaultVariants: { tone: "normal" } });',
-        'export const Control = memo(({ size = 1 }: { tone?: "normal" | "danger" | "quiet", size?: 1 | 2 }) => <button className={recipe()}>{size}</button>);',
+        'const recipe = cva("rounded", { variants: { tone: { normal: "", danger: "", quiet: "" }, selected: { true: "", false: "" } }, defaultVariants: { tone: "normal", selected: false } });',
+        'export const Control = memo(({ size = 1 }: { tone?: "normal" | "danger", size?: 1 | 2, selected?: boolean }) => <button className={recipe()}>{size}</button>);',
         'export function Missing() { return <button />; }',
         'export const Settings = { color: "red" };',
       ].join('\n'),
       'shared/ui/index.ts': 'export { Control } from "./control";',
-      'entities/demo/badge.tsx': 'export const Badge = () => <span />;',
+      'entities/demo/badge.tsx':
+        'export const Badge = () => <button className="bg-accent" style={{color: "red"}} />;',
       'features/demo/view.tsx': [
         'import { Control as Alias } from "../../shared/ui";',
         'import * as Ui from "../../shared/ui";',
@@ -150,7 +151,7 @@ test('counts variants by symbol and checks documentation and literal catalog spe
         'import { Control } from "../../shared/ui";',
         'import { Badge } from "../../entities/demo/badge";',
         'declare const tone: "danger";',
-        'export const Specimens = () => <><Control tone="normal" size={1} /><Control tone={tone} size={2} /><Badge /></>;',
+        'export const Specimens = () => <><Control /><Control tone={tone} size={2} /><Control {...{tone, size: 2}} /><Badge /><button className={tone} style={{color: "red"}} /></>;',
       ].join('\n'),
     },
     '## Components\n\n**Control** — a control.\n\n**Badge** — a badge.\n\nMissing is a word in prose.',
@@ -164,18 +165,18 @@ test('counts variants by symbol and checks documentation and literal catalog spe
     Object.fromEntries(
       control.props.map(prop => [
         prop.name,
-        prop.values.map(({ value, uses }) => [value, uses]),
+        prop.values.map(({ value, uses, catalog }) => [value, uses, catalog]),
       ]),
     ),
     {
       size: [
-        [1, 2],
-        [2, 2],
+        [1, 2, 1],
+        [2, 2, 1],
       ],
       tone: [
-        ['danger', 2],
-        ['normal', 2],
-        ['quiet', 0],
+        ['danger', 2, 0],
+        ['normal', 2, 1],
+        ['quiet', 0, 0],
       ],
     },
   );
@@ -191,4 +192,26 @@ test('counts variants by symbol and checks documentation and literal catalog spe
   );
   assert.equal(report.inventory.totals.library, 3);
   assert.equal(report.inventory.totals.catalog, 1);
+});
+
+test('budgets library prop declarations through aliases and mapped types', () => {
+  const report = analyze({
+    'shared/lib/primitive-props.ts': [
+      'export type NativeProps = { type?: "button" | "submit"; "aria-live"?: "polite" | "assertive" };',
+      'export type PrimitiveProps = { orientation?: "horizontal" | "vertical" };',
+    ].join('\n'),
+    'entities/demo/appearance.ts': 'export type Appearance = { size?: 1 | 2 };',
+    'shared/ui/control.tsx': [
+      'import type { Appearance } from "../../entities/demo/appearance";',
+      'import type { NativeProps, PrimitiveProps } from "../lib/primitive-props";',
+      'type Props = Partial<NativeProps> & PrimitiveProps & Pick<Appearance, "size"> & { tone?: "quiet" | "loud"; pressed?: boolean };',
+      'export const Control = (props: Props) => <button {...props} />;',
+    ].join('\n'),
+  });
+  const [control] = report.variantBudget.components;
+  assert.deepEqual(
+    control.props.map(prop => prop.name),
+    ['size', 'tone'],
+  );
+  assert.equal(control.totalValues, 4);
 });

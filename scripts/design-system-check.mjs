@@ -81,7 +81,7 @@ const hints = {
   'doc-missing': 'Add a component entry to docs/design-system.md.',
   'catalog-missing': 'Render this component in the component catalog.',
   'catalog-variant-missing':
-    'Render this value as a literal prop in the component catalog.',
+    'Show this value in the catalog with a literal prop or omit the prop to show its default.',
 };
 
 function isLayoutClass(token) {
@@ -648,14 +648,11 @@ function collectComponents(checker, source) {
   return components;
 }
 
-function literalMembers(type, includeBoolean = false) {
+function literalMembers(type) {
   const members = type.isUnion() ? type.types : [type];
   return members.map(member => {
     if (member.isStringLiteral() || member.isNumberLiteral())
       return member.value;
-    if (includeBoolean && member.flags & ts.TypeFlags.BooleanLiteral) {
-      return member.intrinsicName === 'true';
-    }
     return undefined;
   });
 }
@@ -677,13 +674,19 @@ function propType(checker, component) {
   return props && checker.getTypeOfSymbolAtLocation(props, component.node);
 }
 
-function finiteProps(checker, component) {
+function finiteProps(checker, component, librarySources) {
   const props = new Map();
   const type = propType(checker, component);
   if (!type) return props;
   const types = type.isUnion() ? type.types : [type];
   for (const shape of types) {
     for (const prop of checker.getPropertiesOfType(shape)) {
+      if (
+        !prop
+          .getDeclarations()
+          ?.some(declaration => librarySources.has(declaration.getSourceFile()))
+      )
+        continue;
       const name = prop.name;
       const previous = props.get(name);
       if (previous === null) continue;
@@ -763,8 +766,8 @@ function recipesUsedBy(checker, implementation) {
   return recipes;
 }
 
-function variantProps(checker, component) {
-  const valuesByProp = finiteProps(checker, component);
+function variantProps(checker, component, librarySources) {
+  const valuesByProp = finiteProps(checker, component, librarySources);
   const defaults = new Map();
   for (const recipe of recipesUsedBy(checker, component.implementation)) {
     const configArg = recipe.arguments[1];
@@ -781,9 +784,11 @@ function variantProps(checker, component) {
         const key = propertyName(option.name);
         if (
           key !== undefined &&
+          key !== 'true' &&
+          key !== 'false' &&
           ![...values].some(value => String(value) === key)
         ) {
-          values.add(key === 'true' || key === 'false' ? key === 'true' : key);
+          values.add(key);
         }
       }
       if (values.size) valuesByProp.set(name, values);
@@ -818,7 +823,9 @@ function variantProps(checker, component) {
   return [...valuesByProp]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, values]) => {
-      const defaultValue = defaults.get(name);
+      const candidate = defaults.get(name);
+      const defaultValue =
+        typeof candidate === 'boolean' ? undefined : candidate;
       return {
         name,
         defaultValue: values.has(defaultValue)
@@ -882,11 +889,9 @@ function componentAtTag(checker, components, tag) {
 function countUsage(checker, component, node, catalog) {
   if (catalog) component.specimens += 1;
   for (const prop of component.props) {
-    let values =
-      prop.defaultValue === undefined || catalog ? [] : [prop.defaultValue];
+    let values = prop.defaultValue === undefined ? [] : [prop.defaultValue];
     for (const attribute of node.attributes.properties) {
       if (ts.isJsxSpreadAttribute(attribute)) {
-        if (catalog) continue;
         const type = checker.getTypeAtLocation(attribute.expression);
         const members = type.isUnion() ? type.types : [type];
         if (
@@ -903,8 +908,7 @@ function countUsage(checker, component, node, catalog) {
         const value = attribute.initializer ? literal(expression) : true;
         if (value !== undefined) values = [value];
         else if (catalog || !expression) values = [];
-        else
-          values = literalMembers(checker.getTypeAtLocation(expression), true);
+        else values = literalMembers(checker.getTypeAtLocation(expression));
       }
     }
     for (const value of new Set(values)) {
@@ -960,10 +964,17 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
     files: [],
   };
   const componentsByNode = new Map();
+  const librarySources = new Set();
   for (const { source, file } of sources) {
     const components = collectComponents(checker, source);
     const violatingPositions = [];
-    if (!isLibrary(file)) {
+    const libraryFile = isLibrary(file);
+    const catalogFile = file.startsWith(catalogPath);
+    if (libraryFile) {
+      librarySources.add(source);
+      for (const component of components)
+        componentsByNode.set(component.node, { ...component, file });
+    } else if (!catalogFile) {
       walk(source, node => {
         if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node))
           return;
@@ -972,17 +983,14 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
           violatingPositions.push(node.getStart());
         });
       });
-    } else {
-      for (const component of components)
-        componentsByNode.set(component.node, { ...component, file });
     }
     if (!file.endsWith('.tsx')) continue;
     const items = components.map(component => {
       const { node, name } = component;
       const start = node.getStart();
-      const category = isLibrary(file)
+      const category = libraryFile
         ? 'library'
-        : file.startsWith(catalogPath)
+        : catalogFile
           ? 'catalog'
           : violatingPositions.some(
                 position => position >= start && position < node.end,
@@ -1019,7 +1027,7 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
     [...componentsByNode].filter(([, component]) => component.exports.size),
   );
   for (const component of library.values()) {
-    component.props = variantProps(checker, component);
+    component.props = variantProps(checker, component, librarySources);
     component.specimens = 0;
   }
   for (const { source, file } of sources) {
@@ -1204,7 +1212,7 @@ function markdownReport(report) {
         'Value',
         'Default',
         'Production uses',
-        'Literal specimens',
+        'Catalog specimens',
       ],
       variantRows,
     ),
