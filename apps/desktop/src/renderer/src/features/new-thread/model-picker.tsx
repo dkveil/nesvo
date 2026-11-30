@@ -18,7 +18,7 @@ import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
-import { ComposerChip } from './composer-chip';
+import { Chip } from '@/shared/ui/chip';
 import { ReasoningColumn } from './reasoning-column';
 import { providerModels, selectedOption } from './provider-options';
 import { resolveProviderEffort } from './reasoning-effort';
@@ -103,7 +103,7 @@ export function ModelPicker({
         label={`${provider} · ${chipLabel}${pending ? ' · next turn' : ''}`}
       >
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled}
             aria-label={triggerLabel}
             icon={<ProviderGlyph provider={provider} />}
@@ -123,7 +123,7 @@ export function ModelPicker({
               </span>
             )}
             {pending && <StatusDot tone="info" label="Applies next turn" />}
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

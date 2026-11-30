@@ -6,7 +6,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
-import { ComposerChip } from './composer-chip';
+import { Chip } from '@/shared/ui/chip';
 
 type Props = {
   directory: string;
@@ -127,13 +127,13 @@ export function LocationPicker({
     <Popover open={open} onOpenChange={onOpenChange}>
       <Hint label={directory.trim() || 'Isolated folder on this computer'}>
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled}
             aria-label="Location"
             icon={<FolderOpen aria-hidden="true" />}
           >
             <span>{project || 'Isolated folder'}</span>
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

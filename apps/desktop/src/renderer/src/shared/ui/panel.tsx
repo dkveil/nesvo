@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
-import { SearchField } from '@/shared/ui/search-field';
 
 export function Panel({ className, ...props }: ComponentProps<'section'>) {
   return (
@@ -93,15 +92,6 @@ export function PanelAction({
       className={cn("[&_svg:not([class*='size-'])]:size-3.5", className)}
       {...props}
     />
-  );
-}
-
-export function PanelSearch({
-  className,
-  ...props
-}: Omit<ComponentProps<typeof SearchField>, 'variant'>) {
-  return (
-    <SearchField variant="panel" containerClassName={className} {...props} />
   );
 }
 

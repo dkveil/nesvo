@@ -6,7 +6,7 @@ import {
   modeLabel,
   type Provider,
 } from '@/entities/session';
-import { ComposerChip } from '@/features/new-thread/composer-chip';
+import { Chip } from '@/shared/ui/chip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Badge } from '@/shared/ui/badge';
@@ -60,7 +60,7 @@ export function ModeSwitch({
         label={`Permission mode: ${label}${pending ? ' · next turn' : ''}${readOnlyReason ? ` · ${readOnlyReason}` : ''}`}
       >
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled}
             aria-label="Permission mode"
             size="sm"
@@ -81,7 +81,7 @@ export function ModeSwitch({
                 <span className="text-2xs">Next turn</span>
               </span>
             )}
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

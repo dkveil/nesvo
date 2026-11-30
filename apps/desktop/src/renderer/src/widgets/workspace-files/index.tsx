@@ -36,10 +36,11 @@ import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
-import { PanelAction, PanelSearch, Toolbar } from '@/shared/ui/panel';
+import { PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { TabPanel, Tabs } from '@/shared/ui/tabs';
+import { SearchField } from '@/shared/ui/search-field';
 import { FileGlyph } from './file-glyph';
 
 type Props = {
@@ -491,13 +492,14 @@ export default function WorkspaceFiles({
         >
           <RefreshCw />
         </PanelAction>
-        <PanelSearch
+        <SearchField
+          variant="panel"
           aria-label="Search files"
           placeholder="Search files"
           maxLength={100}
           value={query}
           onChange={event => setQuery(event.target.value)}
-          className="min-w-0 flex-1"
+          containerClassName="min-w-0 flex-1"
         />
         <PanelAction
           label="Collapse folders"

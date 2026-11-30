@@ -8,7 +8,7 @@ import {
 } from '@/entities/session';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import { ComposerChip } from './composer-chip';
+import { Chip } from '@/shared/ui/chip';
 
 type Mode = CreateSessionInput['mode'];
 
@@ -41,13 +41,13 @@ export function PermissionPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <ComposerChip
+        <Chip
           disabled={disabled}
           aria-label="Permissions"
           icon={<ModeIcon mode={mode} aria-hidden="true" />}
         >
           <span>{modeLabel(provider, mode)}</span>
-        </ComposerChip>
+        </Chip>
       </PopoverTrigger>
       <PopoverContent
         side="top"

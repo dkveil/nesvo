@@ -1,7 +1,7 @@
 import { Plug, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { modeLabel, type Provider } from '@/entities/session';
-import { ComposerChip } from '@/features/new-thread/composer-chip';
+import { Chip } from '@/shared/ui/chip';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
@@ -89,7 +89,7 @@ export function McpChip({
     >
       <Hint label={detail || hint}>
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled || unsupported}
             aria-label={hint}
             aria-description={detail || undefined}
@@ -105,7 +105,7 @@ export function McpChip({
                 className="absolute top-0.5 right-0.5"
               />
             )}
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

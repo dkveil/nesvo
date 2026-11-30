@@ -3,7 +3,7 @@ import { ExternalLink, RefreshCw, Workflow } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import type { DefinitionCatalog, Session } from '@nesvo/contracts';
 import { errorDetail, type Provider } from '@/entities/session';
-import { ComposerChip } from '@/features/new-thread/composer-chip';
+import { Chip } from '@/shared/ui/chip';
 import { workflowIssues } from '@/features/new-thread/workflow-choice';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -116,7 +116,7 @@ export function SessionWorkflowChip({
         label={unsupported ? 'Update the host to assign a workflow' : label}
       >
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled || unsupported}
             aria-label={label}
             data-session-workflow={assigned?.name ?? ''}
@@ -127,7 +127,7 @@ export function SessionWorkflowChip({
             {assigned && (
               <StatusDot tone="info" className="absolute top-0.5 right-0.5" />
             )}
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

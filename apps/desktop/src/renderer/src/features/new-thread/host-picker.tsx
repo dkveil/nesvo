@@ -11,7 +11,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { ComposerChip } from './composer-chip';
+import { Chip } from '@/shared/ui/chip';
 
 type Props = {
   computers: Computer[];
@@ -46,7 +46,7 @@ export function HostPicker({
   return (
     <DropdownMenu modal={!onImportConversation}>
       <DropdownMenuTrigger asChild>
-        <ComposerChip
+        <Chip
           disabled={disabled}
           aria-label="Run on"
           icon={<Monitor aria-hidden="true" />}
@@ -57,7 +57,7 @@ export function HostPicker({
               · {statusLabels[computer?.status ?? 'disconnected'] || 'Offline'}
             </span>
           )}
-        </ComposerChip>
+        </Chip>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side="top"

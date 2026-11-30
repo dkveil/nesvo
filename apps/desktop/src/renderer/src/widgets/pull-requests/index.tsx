@@ -33,7 +33,7 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
 import { InlineNotice } from '@/shared/ui/inline-notice';
-import { PanelBody, PanelSearch } from '@/shared/ui/panel';
+import { PanelBody } from '@/shared/ui/panel';
 import { PageColumn } from '@/shared/ui/page-column';
 import { SearchField } from '@/shared/ui/search-field';
 import { SectionLabel } from '@/shared/ui/section-label';
@@ -336,14 +336,15 @@ export function PullRequestsView({
             options={SCOPE_OPTIONS}
             onChange={setScope}
           />
-          <PanelSearch
+          <SearchField
+            variant="panel"
             aria-label="Search pull requests"
             placeholder="Search"
             maxLength={205}
             value={query}
             onChange={event => setQuery(event.target.value)}
             onClear={() => setQuery('')}
-            className="w-40"
+            containerClassName="w-40"
           />
           {reviewable && (
             <IconButton

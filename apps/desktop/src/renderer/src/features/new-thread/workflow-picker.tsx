@@ -28,7 +28,7 @@ import {
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 import { Hint } from '@/shared/ui/tooltip';
-import { ComposerChip } from './composer-chip';
+import { Chip } from '@/shared/ui/chip';
 import { selectedOption } from './provider-options';
 import {
   workflowIssues,
@@ -159,7 +159,7 @@ export function WorkflowPicker({
         }
       >
         <PopoverTrigger asChild>
-          <ComposerChip
+          <Chip
             disabled={disabled}
             aria-label={
               value?.workflowName
@@ -171,7 +171,7 @@ export function WorkflowPicker({
             className={cn(value?.workflowName && 'text-foreground')}
           >
             <span>{value?.workflowName || 'Workflow'}</span>
-          </ComposerChip>
+          </Chip>
         </PopoverTrigger>
       </Hint>
       <PopoverContent

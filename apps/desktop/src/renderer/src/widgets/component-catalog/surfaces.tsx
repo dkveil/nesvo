@@ -29,7 +29,6 @@ import {
   PanelAction,
   PanelBody,
   PanelHeader,
-  PanelSearch,
   Toolbar,
   ToolbarSeparator,
   ToolbarSpacer,
@@ -37,6 +36,7 @@ import {
 import { ListRow } from '@/shared/ui/list-row';
 import { ResizeHandle } from '@/shared/ui/resize-handle';
 import { Separator } from '@/shared/ui/separator';
+import { SearchField } from '@/shared/ui/search-field';
 import { FileGlyph } from '@/entities/file-change';
 import {
   CatalogSection,
@@ -236,10 +236,11 @@ export function SurfacesSection() {
             </PanelAction>
           </PanelHeader>
           <Toolbar label="File tools">
-            <PanelSearch
+            <SearchField
+              variant="panel"
               aria-label="Search files"
               placeholder="Search files"
-              className="flex-1"
+              containerClassName="flex-1"
             />
             <ToolbarSeparator />
             <IconButton label="Wrap lines" pressed>

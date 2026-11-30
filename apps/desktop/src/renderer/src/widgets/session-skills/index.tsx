@@ -11,13 +11,14 @@ import { errorDetail } from '@/entities/session';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { KeyValueList, type KeyValueEntry } from '@/shared/ui/key-value-list';
-import { PanelAction, PanelSearch } from '@/shared/ui/panel';
+import { PanelAction } from '@/shared/ui/panel';
 import {
   SidePanel,
   SidePanelFooter,
   SidePanelHeader,
 } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { SearchField } from '@/shared/ui/search-field';
 
 type Props = {
   session: Session;
@@ -243,14 +244,15 @@ function Catalog({
           <RefreshCw className={cn(loading && 'animate-spin')} />
         </PanelAction>
       </SidePanelHeader>
-      <PanelSearch
+      <SearchField
+        variant="panel"
         ref={search}
         aria-label="Search skills"
         placeholder="Search skills"
         maxLength={200}
         value={query}
         onChange={event => setQuery(event.target.value)}
-        className="m-1.5"
+        containerClassName="m-1.5"
       />
       {catalog && (
         <div className="flex shrink-0 items-center justify-between gap-3 px-3 pt-1 pb-2 text-2xs text-muted-foreground">
