@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
-import { statusTones, toneText, type StatusKind, type Tone } from './tone';
+import { statusTones, toneText, type StatusKind } from './tone';
 
 const statusIcons: Record<StatusKind, LucideIcon> = {
   success: CircleCheck,
@@ -25,13 +25,11 @@ const statusIcons: Record<StatusKind, LucideIcon> = {
 type StatusIconProps = Omit<ComponentProps<'svg'>, 'children'> & {
   status: StatusKind;
   label?: string;
-  tone?: Tone;
 };
 
 export function StatusIcon({
   status,
   label,
-  tone = statusTones[status],
   className,
   ...props
 }: StatusIconProps) {
@@ -43,7 +41,7 @@ export function StatusIcon({
       aria-hidden={label ? undefined : true}
       className={cn(
         'size-3 shrink-0',
-        toneText[tone],
+        toneText[statusTones[status]],
         status === 'running' && 'animate-spin',
         className,
       )}

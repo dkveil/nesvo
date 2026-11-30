@@ -37,7 +37,7 @@ const defaultWidths: Record<PanelKind, (viewport: number) => number> = {
   assistant: viewport => Math.min(536, viewport * 0.42),
 };
 
-type SidePanelProps = Omit<ComponentProps<typeof Panel>, 'ref'> & {
+type SidePanelProps = Omit<ComponentProps<typeof Panel>, 'ref' | 'surface'> & {
   kind: PanelKind;
   resizeLabel: string;
   focusOnOpen?: boolean;
@@ -142,11 +142,11 @@ export function SidePanelHeader({
 export function SidePanelFooter({
   className,
   ...props
-}: ComponentProps<typeof Toolbar>) {
+}: Omit<ComponentProps<typeof Toolbar>, 'surface' | 'bordered'>) {
   return (
     <Toolbar
       {...props}
-      edge="none"
+      bordered={false}
       className={cn('h-10 border-t px-3', className)}
     />
   );

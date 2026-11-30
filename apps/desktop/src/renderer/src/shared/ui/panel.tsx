@@ -37,7 +37,7 @@ export function Panel({
   );
 }
 
-const stripEdges = { bottom: 'border-b', top: 'border-t', none: '' } as const;
+const stripEdges = { bottom: 'border-b', top: 'border-t' } as const;
 type StripEdge = keyof typeof stripEdges;
 
 export function PanelStrip({
@@ -46,7 +46,7 @@ export function PanelStrip({
   className,
   ...props
 }: HTMLAttributes<HTMLElement> & {
-  as?: 'div' | 'header' | 'footer' | 'nav' | 'p';
+  as?: 'div' | 'header';
   edge?: StripEdge;
 }) {
   return (
@@ -127,7 +127,10 @@ export function PanelBody({ className, ...props }: ComponentProps<'div'>) {
 export function PanelAction({
   className,
   ...props
-}: Omit<ComponentProps<typeof IconButton>, 'size'>) {
+}: Omit<
+  ComponentProps<typeof IconButton>,
+  'size' | 'tone' | 'shape' | 'surface' | 'appearance' | 'tooltipSide'
+>) {
   return (
     <IconButton
       size={28}
@@ -139,14 +142,14 @@ export function PanelAction({
 
 type ToolbarProps = ComponentProps<'div'> & {
   label: string;
-  edge?: StripEdge;
+  bordered?: boolean;
   surface?: 'flat' | 'floating';
 };
 
 export function Toolbar({
   label,
   surface = 'flat',
-  edge = surface === 'floating' ? 'none' : 'bottom',
+  bordered = true,
   className,
   ...props
 }: ToolbarProps) {
@@ -157,8 +160,9 @@ export function Toolbar({
       data-slot="toolbar"
       className={cn(
         'flex min-h-9 shrink-0 items-center gap-1 px-1.5',
-        surface === 'floating' && floatingSurface,
-        stripEdges[edge],
+        surface === 'floating'
+          ? floatingSurface
+          : bordered && stripEdges.bottom,
         className,
       )}
       {...props}

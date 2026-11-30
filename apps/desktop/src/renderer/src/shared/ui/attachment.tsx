@@ -185,20 +185,20 @@ export const Attachment = ({
       )}
       {tile && uploading && (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Spinner size="md" label={'Uploading ' + name} />
+          <Spinner className="size-4" label={'Uploading ' + name} />
         </span>
       )}
       {onRemove && (
         <IconButton
           label={'Remove ' + name}
-          size={tile ? 16 : 20}
+          size={20}
           shape={tile ? 'round' : undefined}
           tooltip={!tile}
           onClick={onRemove}
           onKeyDown={tile ? undefined : event => event.stopPropagation()}
           className={
             tile
-              ? 'absolute -top-1.5 -right-1.5 border bg-card text-foreground'
+              ? 'absolute -top-1.5 -right-1.5 size-4 border bg-card text-foreground [&_svg]:size-3'
               : undefined
           }
         >

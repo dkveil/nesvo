@@ -511,8 +511,8 @@ export default function WorkflowFlows({
         >
           <Toolbar
             label="Flows zoom controls"
-            edge="none"
-            className="pointer-events-auto h-auto w-fit gap-0.5 rounded-surface border bg-background p-0.5"
+            surface="floating"
+            className="pointer-events-auto w-fit"
           >
             <ZoomControls
               zoom={zoom}

@@ -69,10 +69,10 @@ import { Hint } from '@/shared/ui/tooltip';
 import { toDropIndicator } from './drop-indicator';
 import { GroupedSessions } from './grouped-sessions';
 import {
-  RowActionsMenu,
-  RowContextMenu,
-  type RowAction,
-} from './row-actions-menu';
+  OverflowMenu,
+  ActionContextMenu,
+  type MenuAction,
+} from '@/shared/ui/overflow-menu';
 import { SessionIndicatorDot } from './session-indicator-dot';
 import { sessionIndicator, type SessionIndicator } from './session-indicator';
 import type { RowDecoration, SidebarHousekeeping } from './housekeeping';
@@ -120,8 +120,8 @@ type Props = {
   filter?: SessionFilter;
   filterKeys?: SessionFilterKeys;
   onFilterChange?: (filter: SessionFilter) => void;
-  threadActions?: (session: Session) => RowAction[];
-  deleteAction?: (session: Session) => RowAction | null;
+  threadActions?: (session: Session) => MenuAction[];
+  deleteAction?: (session: Session) => MenuAction | null;
   onCleanUp?: () => void;
   resumableCount?: number;
   onResumeSessions?: () => void;
@@ -490,7 +490,7 @@ export function SessionSidebar({
     ) : (
       metadata
     );
-    const actions: RowAction[] = removal
+    const actions: MenuAction[] = removal
       ? [...thread, ...(thread.length ? ['separator' as const] : []), removal]
       : thread;
     const leading = (
@@ -509,7 +509,7 @@ export function SessionSidebar({
         key={entityKey(session)}
         className={cn('relative', decoration?.dimmed && 'opacity-90')}
       >
-        <RowContextMenu actions={decoration?.contextActions}>
+        <ActionContextMenu actions={decoration?.contextActions}>
           <ListRow
             tone="sidebar"
             size="sm"
@@ -524,7 +524,7 @@ export function SessionSidebar({
             actions={
               decoration?.menu ??
               (actions.length > 0 && (
-                <RowActionsMenu
+                <OverflowMenu
                   label={`Actions for ${session.title}`}
                   actions={actions}
                 />
@@ -550,7 +550,7 @@ export function SessionSidebar({
             }}
             {...decoration?.item}
           />
-        </RowContextMenu>
+        </ActionContextMenu>
         <span id={lifecycleId} className="sr-only">
           {lifecycle.join('. ')}
         </span>
@@ -635,7 +635,7 @@ export function SessionSidebar({
       <div className="space-y-0.5 px-(--sidebar-inset) pb-2">
         <div className="flex items-center gap-0.5">
           <SearchField
-            tone="sidebar"
+            sidebar
             aria-label="Search sessions"
             placeholder="Search"
             containerClassName="min-w-0 flex-1"
@@ -728,7 +728,6 @@ export function SessionSidebar({
           onResumeSessions && (
             <NavItem
               tone="sidebar"
-              size="md"
               icon={<Play />}
               onClick={onResumeSessions}
               trailing={
@@ -745,7 +744,6 @@ export function SessionSidebar({
         {search.trim() && (
           <NavItem
             tone="sidebar"
-            size="md"
             icon={<Search />}
             onClick={() => onSearchHistory(search)}
           >
@@ -756,7 +754,6 @@ export function SessionSidebar({
           <>
             <NavItem
               tone="sidebar"
-              size="md"
               icon={<Inbox />}
               selected={inbox}
               onClick={onInbox}
@@ -777,7 +774,6 @@ export function SessionSidebar({
               isVisible('automations') && (
                 <NavItem
                   tone="sidebar"
-                  size="md"
                   icon={<CalendarClock />}
                   selected={automations}
                   onClick={onAutomations}
@@ -788,7 +784,6 @@ export function SessionSidebar({
             {isVisible('workflows') && (
               <NavItem
                 tone="sidebar"
-                size="md"
                 icon={<Workflow />}
                 selected={workflows}
                 onClick={onWorkflows}
@@ -799,7 +794,6 @@ export function SessionSidebar({
             {onPullRequests && isVisible('pull-requests') && (
               <NavItem
                 tone="sidebar"
-                size="md"
                 icon={<GitPullRequest />}
                 selected={pullRequests}
                 onClick={onPullRequests}

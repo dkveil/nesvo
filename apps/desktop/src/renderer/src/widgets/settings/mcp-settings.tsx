@@ -1,7 +1,12 @@
-import { ProviderSelect } from '@/entities/session/provider-select';
+import { providerOptions } from '@/entities/session/provider-labels';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import type { Computer, Provider, ProviderProfile } from '@nesvo/contracts';
+import {
+  providerSchema,
+  type Computer,
+  type Provider,
+  type ProviderProfile,
+} from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import {
   McpConnectionFeedback,
@@ -53,10 +58,11 @@ export function McpSettings({
     <>
       <SettingsSection title="Connection">
         <SettingsRow title="Provider">
-          <ProviderSelect
+          <SelectField
             value={provider}
-            onChange={value => {
-              setProvider(value);
+            options={providerOptions()}
+            onValueChange={value => {
+              setProvider(providerSchema.parse(value));
               setSelection('default');
               setTerminalError('');
             }}

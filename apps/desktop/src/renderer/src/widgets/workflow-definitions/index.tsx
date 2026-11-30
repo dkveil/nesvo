@@ -24,8 +24,9 @@ import { Field } from '@/shared/ui/field';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
-import { ComputerSelect } from '@/entities/computer/computer-select';
+import { computerOptions } from '@/entities/computer/computer-options';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { SelectField } from '@/shared/ui/select-field';
 import { Hint } from '@/shared/ui/tooltip';
 import { AddedByAssistantBadge } from '@/widgets/workflow-assistant/added-by-assistant-badge';
 
@@ -356,10 +357,11 @@ export default function WorkflowDefinitions({
           }}
         >
           <Field id="workflows-computer" label="Computer">
-            <ComputerSelect
-              computers={computers}
+            <SelectField
+              options={computerOptions(computers)}
               value={hostId}
-              onChange={value => {
+              fullWidth={false}
+              onValueChange={value => {
                 setHostId(value);
                 load(value, directory);
               }}

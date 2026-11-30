@@ -1,9 +1,16 @@
 import type { Computer } from '@nesvo/contracts';
 import { SelectField, type SelectFieldProps } from '@/shared/ui/select-field';
+import { computerOptions } from './computer-options';
 
 type ComputerSelectProps = Omit<
   SelectFieldProps,
-  'options' | 'value' | 'defaultValue' | 'onValueChange'
+  | 'options'
+  | 'value'
+  | 'defaultValue'
+  | 'onValueChange'
+  | 'size'
+  | 'variant'
+  | 'align'
 > & {
   computers: readonly Pick<Computer, 'id' | 'name' | 'status'>[];
   value: string;
@@ -29,13 +36,7 @@ export function ComputerSelect({
       fullWidth={fullWidth}
       value={value}
       onValueChange={onChange}
-      options={computers.map(computer => ({
-        value: computer.id,
-        label:
-          computer.status === 'disconnected' || computer.status === 'error'
-            ? computer.name + ' \u00b7 Offline'
-            : computer.name,
-      }))}
+      options={computerOptions(computers)}
     />
   );
 }

@@ -33,7 +33,7 @@ export function RunStatus({ run, className }: Props) {
         className,
       )}
     >
-      <StatusIcon status={runStatusKinds[run.status]} tone={tone} />
+      <StatusIcon status={runStatusKinds[run.status]} />
       <span className="truncate">{runSummary(run)}</span>
     </span>
   );

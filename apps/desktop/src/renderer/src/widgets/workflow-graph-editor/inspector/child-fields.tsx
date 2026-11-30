@@ -651,7 +651,7 @@ export function ChildChoice({
           <Input
             id={id}
             size="sm"
-            variant="token"
+            mono
             value={value}
             placeholder={templateExample}
             spellCheck={false}

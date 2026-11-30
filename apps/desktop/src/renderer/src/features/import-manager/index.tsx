@@ -471,8 +471,6 @@ function ImportRows({
               (isGroup && catalog?.nextOffset !== null)
             }
             onCheckedChange={value => toggle(items, value === true)}
-
-            actionsPlacement="visible"
             actions={
               isGroup && children?.length ? (
                 <IconButton

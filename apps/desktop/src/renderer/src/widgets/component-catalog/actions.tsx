@@ -43,8 +43,6 @@ const VARIANTS = [
 
 const SIZES = ['xs', 'sm', 'md', 'lg'] as const;
 
-const ICON_SIZES = [16, 20, 24, 28, 32, 40] as const;
-
 const SAMPLE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#27272a"/><rect x="8" y="10" width="64" height="8" rx="2" fill="#52525b"/><rect x="8" y="26" width="40" height="6" rx="2" fill="#3f3f46"/><rect x="8" y="38" width="52" height="6" rx="2" fill="#3f3f46"/><rect x="8" y="54" width="28" height="14" rx="3" fill="#fafafa"/></svg>',
 )}`;
@@ -97,17 +95,29 @@ export function ActionsSection() {
           <a href="#catalog-foundations">View foundations</a>
         </Button>
         <SpecimenRow label="Tooltip side">
-          {(['top', 'right', 'bottom', 'left'] as const).map(tooltipSide => (
-            <StateCaption key={tooltipSide} label={tooltipSide}>
-              <IconButton
-                label="Copy sample path"
-                shortcut="Ctrl C"
-                tooltipSide={tooltipSide}
-              >
-                <Copy />
-              </IconButton>
-            </StateCaption>
-          ))}
+          <StateCaption label="top (default)">
+            <IconButton label="Copy sample path" shortcut="Ctrl C">
+              <Copy />
+            </IconButton>
+          </StateCaption>
+          <StateCaption label="right">
+            <IconButton
+              label="Copy sample path"
+              shortcut="Ctrl C"
+              tooltipSide="right"
+            >
+              <Copy />
+            </IconButton>
+          </StateCaption>
+          <StateCaption label="bottom">
+            <IconButton
+              label="Copy sample path"
+              shortcut="Ctrl C"
+              tooltipSide="bottom"
+            >
+              <Copy />
+            </IconButton>
+          </StateCaption>
         </SpecimenRow>
       </Specimen>
       <Specimen title="Button · sizes" source="xs 24 · sm 28 · md 32 · lg 36">
@@ -178,13 +188,26 @@ export function ActionsSection() {
       </Specimen>
       <Specimen title="IconButton" source="shared/ui/icon-button.tsx">
         <SpecimenRow label="sizes">
-          {ICON_SIZES.map(size => (
-            <StateCaption key={size} label={`${size}`}>
-              <IconButton label={`More actions (${size}px)`} size={size}>
-                <MoreHorizontal />
-              </IconButton>
-            </StateCaption>
-          ))}
+          <StateCaption label="20">
+            <IconButton label="More actions (20px)" size={20}>
+              <MoreHorizontal />
+            </IconButton>
+          </StateCaption>
+          <StateCaption label="24">
+            <IconButton label="More actions (24px)" size={24}>
+              <MoreHorizontal />
+            </IconButton>
+          </StateCaption>
+          <StateCaption label="28 (default)">
+            <IconButton label="More actions (28px)">
+              <MoreHorizontal />
+            </IconButton>
+          </StateCaption>
+          <StateCaption label="32">
+            <IconButton label="More actions (32px)" size={32}>
+              <MoreHorizontal />
+            </IconButton>
+          </StateCaption>
         </SpecimenRow>
         <SpecimenRow label="states" className="gap-4">
           <StateCaption label="rest">
@@ -257,10 +280,10 @@ export function ActionsSection() {
               <ChevronDown />
             </IconButton>
           </StateCaption>
-          <StateCaption label="40 · floating launcher">
+          <StateCaption label="32 · floating launcher">
             <IconButton
               label="Open assistant"
-              size={40}
+              size={32}
               shape="round"
               surface="floating"
               className="text-foreground"
@@ -269,19 +292,19 @@ export function ActionsSection() {
             </IconButton>
           </StateCaption>
         </SpecimenRow>
-        <SpecimenRow label="send" className="gap-4">
+        <SpecimenRow label="primary" className="gap-4">
           <StateCaption label="ready">
-            <IconButton label="Send message" appearance="send">
+            <IconButton label="Send message" primary shape="round">
               <ArrowUp />
             </IconButton>
           </StateCaption>
           <StateCaption label="idle (disabled)">
-            <IconButton label="Send message" appearance="send" disabled>
+            <IconButton label="Send message" primary shape="round" disabled>
               <ArrowUp />
             </IconButton>
           </StateCaption>
           <StateCaption label="queue">
-            <IconButton label="Queue message" appearance="send">
+            <IconButton label="Queue message" primary shape="round">
               <ListEnd />
             </IconButton>
           </StateCaption>

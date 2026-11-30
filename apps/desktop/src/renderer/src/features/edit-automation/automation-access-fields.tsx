@@ -128,12 +128,7 @@ export function AutomationModeField({ editor }: SectionProps) {
         disabled={pending || values.redCi}
         onValueChange={next => change({ mode: next as SessionMode })}
       >
-        <SelectTrigger
-          id="automation-mode"
-          size="md"
-          fullWidth
-          data-field="mode"
-        >
+        <SelectTrigger id="automation-mode" fullWidth data-field="mode">
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper" side="bottom" align="start">

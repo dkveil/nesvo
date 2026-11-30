@@ -1,5 +1,5 @@
 import { PathInput } from '@/shared/ui/path-input';
-import { ProviderSelect } from '@/entities/session/provider-select';
+import { providerOptions } from '@/entities/session/provider-labels';
 import { useEffect, useState } from 'react';
 import {
   providerSessionModes,
@@ -204,9 +204,9 @@ export function GroupDefaultsDialog({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field id="group-default-provider" label="Provider">
-              <ProviderSelect
+              <SelectField
                 value={draft.provider}
-                onChange={value => {
+                onValueChange={value => {
                   setModelReset(!!draft.model);
                   change({
                     provider: value as Draft['provider'],
@@ -217,7 +217,10 @@ export function GroupDefaultsDialog({
                 }}
                 size="lg"
                 id="group-default-provider"
-                leadingOptions={[{ value: ANY, label: 'No default' }]}
+                options={[
+                  { value: ANY, label: 'No default' },
+                  ...providerOptions(),
+                ]}
               />
             </Field>
             <Field id="group-default-mode" label="Permissions">

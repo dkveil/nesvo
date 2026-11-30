@@ -18,7 +18,7 @@ import {
   sessionMarkdownFileName,
 } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
-import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
+import type { MenuAction } from '@/shared/ui/overflow-menu';
 import { desktopApi } from '../model/use-sessions';
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
 import type { Dispatch, SetStateAction } from 'react';
@@ -115,7 +115,7 @@ export function createSessionActions({
             setRestartTarget(session);
           },
         });
-  const threadActions = (session: Session): RowAction[] => {
+  const threadActions = (session: Session): MenuAction[] => {
     if (!window.nesvo || managedSession(session)) return [];
     const conversation = sessionConversationActions(session).map(action => ({
       label: action.label,
@@ -234,7 +234,7 @@ export function createSessionActions({
       setTerminalPending('');
     }
   };
-  const terminalAction = (session: Session): RowAction[] =>
+  const terminalAction = (session: Session): MenuAction[] =>
     !window.nesvo ||
     session.role === 'worker' ||
     session.workflowStepId ||
@@ -253,7 +253,7 @@ export function createSessionActions({
             onSelect: () => void openInTerminal(session),
           },
         ];
-  const exportAction = (session: Session): RowAction => ({
+  const exportAction = (session: Session): MenuAction => ({
     label: 'Export as Markdown…',
     icon: <FileDown />,
     disabled: !window.nesvo,
@@ -275,7 +275,7 @@ export function createSessionActions({
     !!store.computers
       .find(computer => computer.id === hostId)
       ?.capabilities.includes('session-delete');
-  const deleteAction = (session: Session): RowAction | null =>
+  const deleteAction = (session: Session): MenuAction | null =>
     window.nesvo &&
     supportsDelete(session.hostId) &&
     isGroupableSession(session) &&
@@ -328,7 +328,7 @@ export function createSessionActions({
     !!selected?.worktree &&
     !selected.worktree.workerTargetBranch &&
     !!window.nesvo;
-  const headerOwnActions: RowAction[] = [
+  const headerOwnActions: MenuAction[] = [
     ...headerThreadActions,
     ...(finishWorktreeAvailable
       ? [
@@ -343,7 +343,7 @@ export function createSessionActions({
   ];
   const headerDelete =
     !browsing && !creating && selected ? deleteAction(selected) : null;
-  const headerActions: RowAction[] = headerDelete
+  const headerActions: MenuAction[] = headerDelete
     ? [
         ...headerOwnActions,
         ...(headerOwnActions.length ? ['separator' as const] : []),

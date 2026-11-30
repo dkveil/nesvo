@@ -493,7 +493,7 @@ export default function WorkflowAssistantDock({
   if (collapsed)
     return (
       <IconButton
-        size={40}
+        size={32}
         shape="round"
         data-assistant-toggle
         ref={toggleButton}
@@ -502,7 +502,6 @@ export default function WorkflowAssistantDock({
             ? `Open assistant, ${unseen} new ${unseen === 1 ? 'update' : 'updates'}`
             : 'Open assistant'
         }
-        tooltipSide="left"
         onClick={() => toggle(false)}
         surface="floating"
         className="relative text-foreground"
@@ -686,7 +685,7 @@ export default function WorkflowAssistantDock({
           <Composer variant="compact">
             <PromptTextarea
               inputRef={input}
-              variant="ghost"
+              ghost
               rows={1}
               data-slot="composer-input"
               id="workflow-assistant-input"

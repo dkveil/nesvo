@@ -6,7 +6,7 @@ import { KeyCombo } from '@/shared/ui/kbd';
 
 type SearchFieldProps = Omit<ComponentProps<'input'>, 'size' | 'type'> & {
   variant?: 'field' | 'bar';
-  tone?: 'default' | 'sidebar';
+  sidebar?: boolean;
   onClear?: () => void;
   shortcut?: string;
   icon?: ReactNode;
@@ -16,7 +16,7 @@ type SearchFieldProps = Omit<ComponentProps<'input'>, 'size' | 'type'> & {
 
 export function SearchField({
   variant = 'field',
-  tone = 'default',
+  sidebar = false,
   onClear,
   shortcut,
   icon,
@@ -34,7 +34,7 @@ export function SearchField({
         'flex shrink-0 items-center gap-2 text-muted-foreground transition-colors duration-fast',
         variant === 'field' && 'focus-ring-within h-8 rounded-control px-2',
         variant === 'field' &&
-          (tone === 'sidebar'
+          (sidebar
             ? 'text-sidebar-icon focus-within:bg-sidebar-row-hover hover:bg-sidebar-row-hover'
             : 'focus-within:bg-accent hover:bg-accent'),
         variant === 'bar' && 'h-9 border-b px-3 focus-within:border-ring',
@@ -61,7 +61,7 @@ export function SearchField({
           label="Clear search"
           size={20}
           tooltip={false}
-          tone={tone}
+          tone={sidebar ? 'sidebar' : 'default'}
           onClick={onClear}
         >
           <X />

@@ -73,20 +73,16 @@ export function ContextMenuContent({
 
 export function ContextMenuItem({
   className,
-  variant = 'default',
+  destructive = false,
   ...props
 }: ComponentProps<typeof ContextMenuPrimitive.Item> & {
-  variant?: 'default' | 'destructive';
+  destructive?: boolean;
 }) {
   return (
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
-      data-variant={variant}
-      className={cn(
-        menuItem,
-        variant === 'destructive' && menuItemDestructive,
-        className,
-      )}
+      data-variant={destructive ? 'destructive' : 'default'}
+      className={cn(menuItem, destructive && menuItemDestructive, className)}
       {...props}
     />
   );

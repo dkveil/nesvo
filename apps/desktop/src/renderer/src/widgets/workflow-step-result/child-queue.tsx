@@ -73,7 +73,7 @@ export function ChildQueue({ items, hostId, onSession }: Props) {
                   <TooltipTrigger asChild>
                     <div>{row}</div>
                   </TooltipTrigger>
-                  <TooltipContent variant="panel" side="left" align="start">
+                  <TooltipContent panel side="left" align="start">
                     <span className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
                       {detail}
                     </span>

@@ -5,7 +5,16 @@ import { ListRow } from '@/shared/ui/list-row';
 type CheckboxProps = ComponentProps<typeof Checkbox>;
 type CheckRowProps = Omit<
   ComponentProps<typeof ListRow>,
-  'leading' | 'onClick' | 'mainProps' | 'labelFor' | 'density'
+  | 'leading'
+  | 'onClick'
+  | 'mainProps'
+  | 'labelFor'
+  | 'density'
+  | 'size'
+  | 'tone'
+  | 'disclosure'
+  | 'dropIndicator'
+  | 'actionsPlacement'
 > & {
   density?: 'compact' | 'two-line';
   checked: NonNullable<CheckboxProps['checked']>;
@@ -17,6 +26,7 @@ type CheckRowProps = Omit<
 };
 
 export function CheckRow({
+  density = 'compact',
   checked,
   onCheckedChange,
   checkboxProps,
@@ -27,6 +37,8 @@ export function CheckRow({
   return (
     <ListRow
       labelFor={id}
+      density={density}
+      actionsPlacement="visible"
       disabled={disabled}
       leading={
         <Checkbox

@@ -19,7 +19,7 @@ import { errorDetail, type SessionFilterKeys } from '@/entities/session';
 import type { PaletteCommand } from '@/features/command-palette';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { entityKey } from '@/shared/lib/host-key';
-import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
+import type { MenuAction } from '@/shared/ui/overflow-menu';
 import type { useHousekeeping } from './use-housekeeping';
 import type { SettingsPage } from '@/widgets/settings';
 import { workspaceCommands } from './workspace-commands';
@@ -48,11 +48,11 @@ type CreateSessionCommandsInput = {
   >;
   setPanel: Dispatch<SetStateAction<WorkspacePanel>>;
   housekeeping: ReturnType<typeof useHousekeeping>;
-  deleteAction: (session: Session) => RowAction | null;
+  deleteAction: (session: Session) => MenuAction | null;
   setRenameTarget: Dispatch<SetStateAction<Session | null>>;
   setMoveTarget: Dispatch<SetStateAction<Session | null>>;
-  threadActions: (session: Session) => RowAction[];
-  exportAction: (session: Session) => RowAction;
+  threadActions: (session: Session) => MenuAction[];
+  exportAction: (session: Session) => MenuAction;
   setFinishingWorktree: Dispatch<SetStateAction<boolean>>;
   openCard: (trigger: HTMLElement | null) => void;
   supportsMcp: (hostId: string) => boolean;
@@ -112,7 +112,7 @@ export function createSessionCommands({
         ),
       ),
     );
-  const rowCommand = (id: string, action: RowAction): PaletteCommand[] =>
+  const rowCommand = (id: string, action: MenuAction): PaletteCommand[] =>
     action === 'separator'
       ? []
       : [

@@ -64,7 +64,7 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
-  placement?: 'center' | 'top' | 'fullscreen' | 'left';
+  placement?: 'center' | 'top' | 'fullscreen';
   size?: keyof typeof dialogWidths;
   scroll?: boolean | 'body';
   surface?: 'card' | 'panel';
@@ -85,8 +85,6 @@ function DialogContent({
             'top-[12vh] translate-y-0 gap-0 overflow-hidden p-0',
           placement === 'fullscreen' &&
             'inset-3 flex flex-col overflow-hidden rounded-overlay border data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-          placement === 'left' &&
-            'inset-y-0 left-0 flex w-72 max-w-[calc(100%-2rem)] flex-col border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
           surface === 'panel' &&
             'border-info-panel-border bg-info-panel text-card-foreground',
           scroll && dialogHeight,

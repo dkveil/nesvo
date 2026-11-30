@@ -114,19 +114,17 @@ export function FeedbackSection() {
         <Specimen title="Kbd and Spinner" source="kbd.tsx · spinner.tsx">
           <SpecimenRow label="kbd">
             <Kbd>/</Kbd>
-            <Kbd size="md" tone="tooltip">
-              Esc
-            </Kbd>
+            <Kbd inverse>Esc</Kbd>
             <KeyCombo keys="Ctrl K" />
-            <KeyCombo keys="Shift Tab" size="md" />
+            <KeyCombo keys="Shift Tab" />
             <span className="inline-flex h-6 items-center gap-2 rounded-control bg-tooltip px-2 text-2xs text-tooltip-foreground">
               Tooltip tone
-              <KeyCombo keys="Ctrl B" tone="tooltip" />
+              <KeyCombo keys="Ctrl B" inverse />
             </span>
           </SpecimenRow>
           <SpecimenRow label="spinner">
             <Spinner />
-            <Spinner size="md" />
+            <Spinner className="size-4" />
             <Spinner label="Loading sample" className="text-info-foreground" />
           </SpecimenRow>
         </Specimen>

@@ -1,4 +1,8 @@
-import type { Provider, RuleEntryProvider } from '@nesvo/contracts';
+import {
+  providerSchema,
+  type Provider,
+  type RuleEntryProvider,
+} from '@nesvo/contracts';
 
 export const providerLabels = {
   'Claude Code': 'Claude Code',
@@ -6,3 +10,11 @@ export const providerLabels = {
   claude: 'Claude Code',
   codex: 'Codex',
 } satisfies Record<Provider | RuleEntryProvider, string>;
+
+export const providerOptions = (
+  providers: readonly Provider[] = providerSchema.options,
+) =>
+  providers.map(provider => ({
+    value: provider,
+    label: providerLabels[provider],
+  }));

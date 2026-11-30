@@ -26,6 +26,7 @@ import {
   Plus,
   SquareDashed,
   SquareTerminal,
+  MoreHorizontal,
 } from 'lucide-react';
 import {
   directoryLabel,
@@ -48,10 +49,7 @@ import { CoordinatorWait } from '@/widgets/delegations/coordinator-wait';
 import { WorkflowStatus } from '@/widgets/workflow-status';
 import { SessionReviews } from '@/widgets/session-reviews';
 import type { SessionSidebar } from '@/widgets/session-sidebar';
-import {
-  RowActionsMenu,
-  type RowAction,
-} from '@/widgets/session-sidebar/row-actions-menu';
+import { OverflowMenu, type MenuAction } from '@/shared/ui/overflow-menu';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
 import { Hint } from '@/shared/ui/tooltip';
@@ -153,7 +151,7 @@ type SessionHeaderProps = {
   openPullRequestsNow: (handoff?: Session | null) => void;
   setFinishingWorktree: Dispatch<SetStateAction<boolean>>;
   openCreate: () => void;
-  headerMenuActions: RowAction[];
+  headerMenuActions: MenuAction[];
   headerActionsTrigger: RefObject<HTMLButtonElement | null>;
   cardRun: WorkflowRunSnapshot | undefined;
   cardOpen: boolean;
@@ -594,11 +592,19 @@ export function SessionHeader({
         <Plus />
       </IconButton>
       {headerMenuActions.length > 0 && (
-        <RowActionsMenu
-          headerSize={headerIconSize}
+        <OverflowMenu
           label="Session actions"
           actions={headerMenuActions}
-          triggerRef={headerActionsTrigger}
+          trigger={
+            <IconButton
+              ref={headerActionsTrigger}
+              label="Session actions"
+              size={headerIconSize}
+              tooltipSide="bottom"
+            >
+              <MoreHorizontal />
+            </IconButton>
+          }
         />
       )}
       {cardRun ? (

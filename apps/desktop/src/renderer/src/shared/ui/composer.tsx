@@ -96,7 +96,7 @@ export function ComposerToolbar({
 
 type ComposerSendProps = Omit<
   ComponentProps<typeof IconButton>,
-  'label' | 'appearance' | 'shape'
+  'label' | 'primary' | 'shape' | 'size' | 'tone' | 'surface' | 'tooltipSide'
 > & {
   label?: string;
   pending?: boolean;
@@ -113,7 +113,7 @@ export function ComposerSend({
     <IconButton
       type={type}
       label={pending ? 'Sending' : label}
-      appearance="send"
+      primary
       shape="round"
       size={28}
       {...props}

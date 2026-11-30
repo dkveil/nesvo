@@ -132,7 +132,6 @@ export function RepositorySourcePicker({
       value={sourceKeyOf(source)}
       query={query}
       onQueryChange={setQuery}
-      size="md"
       onOpenChange={open => {
         if (!open) setQuery('');
       }}

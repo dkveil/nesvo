@@ -16,7 +16,7 @@ const LIFECYCLE_CLOCK_MS = 60_000;
 
 function Moment({ at, now }: { at: string; now: number }) {
   return (
-    <Hint label={formatDateTime(at)} side="left">
+    <Hint label={formatDateTime(at)}>
       <time dateTime={at} className="tabular-nums">
         {formatAgo(at, now)}
       </time>

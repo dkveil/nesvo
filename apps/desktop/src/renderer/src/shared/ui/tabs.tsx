@@ -23,7 +23,7 @@ type TabsProps<T extends string> = {
   value: T;
   options: TabOption<T>[];
   onClose?: (value: T) => void;
-  variant?: 'underline' | 'editor';
+  editor?: boolean;
   keepLabelsVisible?: boolean;
   className?: string;
 };
@@ -87,7 +87,7 @@ export function Tabs<T extends string>({
   value,
   options,
   onClose,
-  variant = 'underline',
+  editor = false,
   keepLabelsVisible = false,
   className,
 }: TabsProps<T>) {
@@ -95,6 +95,7 @@ export function Tabs<T extends string>({
     .map(option => `${option.value}:${option.label}:${option.count ?? ''}`)
     .join('|');
   const { list, indicator } = useIndicator(value, layoutKey);
+  const variant = editor ? 'editor' : 'underline';
   const close = (option: T) => {
     const focused = list.current?.contains(document.activeElement);
     onClose?.(option);
@@ -172,12 +173,12 @@ export function Tabs<T extends string>({
             {closable && (
               <span className="flex items-center pr-1.5">
                 <IconButton
-                  size={16}
+                  size={20}
                   tabIndex={-1}
                   label={`Close ${option.label}`}
                   tooltip={false}
                   onClick={() => close(option.value)}
-                  className="opacity-0 group-hover/tab:opacity-100 group-data-selected/tab:opacity-100"
+                  className="size-4 rounded-sm opacity-0 group-hover/tab:opacity-100 group-data-selected/tab:opacity-100"
                 >
                   <X aria-hidden="true" />
                 </IconButton>

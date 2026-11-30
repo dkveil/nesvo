@@ -37,7 +37,8 @@ import { PageColumn } from '@/shared/ui/page-column';
 import { SearchField } from '@/shared/ui/search-field';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import { ComputerSelect } from '@/entities/computer/computer-select';
+import { computerOptions } from '@/entities/computer/computer-options';
+import { SelectField } from '@/shared/ui/select-field';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { PullRequestListProblem } from './pull-request-list-problem';
@@ -279,18 +280,20 @@ export function PullRequestsView({
       <PageColumn
         as="section"
         aria-label="Pull requests"
-        width="narrow"
         className="space-y-2 py-5 lg:px-8"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <ComputerSelect
-            computers={capable}
-            value={hostId}
-            onChange={chooseHost}
-            variant="ghost"
-            className="w-36"
-            hideSingle
-          />
+          {capable.length > 1 && (
+            <SelectField
+              aria-label="Computer"
+              options={computerOptions(capable)}
+              value={hostId}
+              onValueChange={chooseHost}
+              variant="ghost"
+              fullWidth={false}
+              className="w-36"
+            />
+          )}
           <div className="flex min-w-40 flex-1 flex-wrap items-center gap-1">
             <RepositorySourcePicker
               source={source}

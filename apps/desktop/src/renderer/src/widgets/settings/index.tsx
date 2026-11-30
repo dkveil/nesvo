@@ -169,7 +169,6 @@ export function Settings({
                       .map(entry => (
                         <NavItem
                           key={entry.id}
-                          tone="flat"
                           icon={<entry.icon aria-hidden="true" />}
                           selected={!searching && entry.id === page}
                           disabled={busy && entry.id !== page}
@@ -254,7 +253,6 @@ export function Settings({
                       {visible.map(entry => (
                         <NavItem
                           key={entry.id}
-                          size="md"
                           icon={<entry.icon aria-hidden="true" />}
                           trailing={<ChevronRight aria-hidden="true" />}
                           onClick={() => selectPage(entry.id)}

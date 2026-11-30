@@ -100,7 +100,7 @@ export function UsageSection({ states, connected }: Props) {
               </div>
             </TooltipTrigger>
             <TooltipContent
-              variant="panel"
+              panel
               side="left"
               sideOffset={12}
               collisionPadding={12}

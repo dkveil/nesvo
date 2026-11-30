@@ -2,7 +2,6 @@ import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 const widths = {
-  narrow: 'max-w-4xl',
   standard: 'max-w-5xl',
   wide: 'max-w-6xl',
 };

@@ -67,13 +67,13 @@ function TooltipTrigger({
 }
 
 type TooltipContentProps = ComponentProps<typeof TooltipPrimitive.Content> & {
-  variant?: 'label' | 'panel';
+  panel?: boolean;
   shortcut?: string;
 };
 
 function TooltipContent({
   className,
-  variant = 'label',
+  panel = false,
   sideOffset = 10,
   collisionPadding = 8,
   shortcut,
@@ -84,7 +84,7 @@ function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
-        data-variant={variant}
+        data-variant={panel ? 'panel' : 'label'}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
@@ -93,18 +93,18 @@ function TooltipContent({
           'data-[side=bottom]:slide-in-from-top-0.5 data-[side=left]:slide-in-from-right-0.5 data-[side=right]:slide-in-from-left-0.5 data-[side=top]:slide-in-from-bottom-0.5',
           'data-[state=instant-open]:duration-fast',
           'data-[state=closed]:animate-out data-[state=closed]:duration-fast data-[state=closed]:fade-out-0',
-          variant === 'label' && [
+          !panel && [
             'flex h-6 items-center gap-2 rounded-[7px] bg-tooltip pr-1 pl-2 text-2xs leading-none font-medium text-tooltip-foreground shadow-(--tooltip-shadow) select-none',
             !shortcut && 'pr-2',
           ],
-          variant === 'panel' &&
+          panel &&
             'glass-popover max-w-72 rounded-surface border px-3 py-2 text-xs text-popover-foreground',
           className,
         )}
         {...props}
       >
         {children}
-        {shortcut && <KeyCombo keys={shortcut} tone="tooltip" />}
+        {shortcut && <KeyCombo keys={shortcut} inverse />}
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
@@ -113,7 +113,7 @@ function TooltipContent({
 type HintProps = {
   label: ReactNode;
   shortcut?: string;
-  side?: TooltipContentProps['side'];
+  side?: 'right' | 'bottom';
   disabled?: boolean;
   children: ReactNode;
 };

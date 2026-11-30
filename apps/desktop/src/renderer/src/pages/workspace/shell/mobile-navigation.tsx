@@ -44,7 +44,7 @@ export function MobileNavigation({
           <Menu />
         </IconButton>
       </DialogTrigger>
-      <DialogContent placement="left">
+      <DialogContent placement="fullscreen">
         <DialogTitle visuallyHidden>Navigation</DialogTitle>
         <DialogDescription visuallyHidden>
           Sessions and inbox.

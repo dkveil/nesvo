@@ -28,7 +28,6 @@ export function PanelResizer({
     <ResizeHandle
       label={label}
       hint="Drag to resize, double-click to reset"
-      edge="left"
       aria-valuenow={width}
       aria-valuemin={min}
       aria-valuemax={max}

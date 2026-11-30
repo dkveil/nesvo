@@ -7,7 +7,7 @@ import {
   PanelRight,
   SquareTerminal,
 } from 'lucide-react';
-import type { RowAction } from '@/widgets/session-sidebar/row-actions-menu';
+import type { MenuAction } from '@/shared/ui/overflow-menu';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import type {
   WorkspacePanel,
@@ -29,7 +29,7 @@ type CreateHeaderMenuInput = {
   selectedHostId: string;
   openChanges: () => void;
   selected: Session | undefined;
-  headerActions: RowAction[];
+  headerActions: MenuAction[];
 };
 
 export function createHeaderMenu({
@@ -60,7 +60,7 @@ export function createHeaderMenu({
     diffTrigger.current = trigger;
     setPanel(kind);
   };
-  const headerMenuActions: RowAction[] = compactSessionHeader
+  const headerMenuActions: MenuAction[] = compactSessionHeader
     ? [
         ...(!cardRun
           ? [

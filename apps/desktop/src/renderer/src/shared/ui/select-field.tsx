@@ -1,12 +1,14 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { ChevronDownIcon } from 'lucide-react';
+import { Select as SelectPrimitive } from 'radix-ui';
+import { cn } from '@/shared/lib/cn';
 import { Field } from './field';
+import { Select, SelectContent, SelectItem, SelectValue } from './select';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
+  selectTriggerClassName,
+  type SelectTriggerSize,
+  type SelectTriggerVariant,
+} from './select-styles';
 
 export type SelectOption = {
   value: string;
@@ -18,17 +20,18 @@ export type SelectOption = {
 
 type RootProps = Omit<ComponentProps<typeof Select>, 'children' | 'dir'>;
 type TriggerProps = Pick<
-  ComponentProps<typeof SelectTrigger>,
+  ComponentProps<typeof SelectPrimitive.Trigger>,
   | 'id'
-  | 'size'
-  | 'variant'
-  | 'fullWidth'
   | 'className'
   | 'aria-label'
   | 'aria-labelledby'
   | 'aria-describedby'
   | 'aria-invalid'
->;
+> & {
+  size?: SelectTriggerSize;
+  variant?: SelectTriggerVariant;
+  fullWidth?: boolean;
+};
 
 export type SelectFieldProps = RootProps &
   TriggerProps & {
@@ -37,7 +40,7 @@ export type SelectFieldProps = RootProps &
     field?: Omit<ComponentProps<typeof Field>, 'children' | 'id' | 'label'>;
     placeholder?: string;
     valueLabel?: string;
-    align?: ComponentProps<typeof SelectContent>['align'];
+    align?: 'start' | 'end';
     'data-field'?: string;
   };
 
@@ -46,8 +49,8 @@ export function SelectField({
   label,
   field,
   id,
-  size,
-  variant,
+  size = 'sm',
+  variant = 'default',
   fullWidth = true,
   className,
   placeholder,
@@ -72,12 +75,14 @@ export function SelectField({
     .join(' ');
   const control = (
     <Select {...props}>
-      <SelectTrigger
+      <SelectPrimitive.Trigger
+        data-slot="select-trigger"
+        data-size={size}
         id={controlId}
-        size={size}
-        variant={variant}
-        fullWidth={fullWidth}
-        className={className}
+        className={cn(
+          selectTriggerClassName(size, variant, fullWidth),
+          className,
+        )}
         aria-label={ariaLabel}
         aria-labelledby={
           labelledBy ??
@@ -91,7 +96,10 @@ export function SelectField({
         data-field={dataField}
       >
         <SelectValue placeholder={placeholder}>{valueLabel}</SelectValue>
-      </SelectTrigger>
+        <SelectPrimitive.Icon asChild>
+          <ChevronDownIcon className="size-3.5 opacity-60" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
       <SelectContent position="popper" align={align}>
         {options.map(option => (
           <SelectItem

@@ -43,7 +43,7 @@ export function ContextMeter({ context, provider, compact }: Props) {
             {percent}%
           </span>
         </TooltipTrigger>
-        <TooltipContent variant="panel" side="top">
+        <TooltipContent panel side="top">
           <span className="block font-medium text-foreground">
             Context window
           </span>

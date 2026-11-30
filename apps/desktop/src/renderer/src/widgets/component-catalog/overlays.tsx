@@ -228,27 +228,21 @@ function PickerSpecimens() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="Combobox · popover widths">
-        <div className="flex flex-wrap gap-2">
-          {(['sm', 'md', 'lg', 'trigger'] as const).map(size => (
-            <Combobox
-              key={size}
-              size={size}
-              label={`Models (${size})`}
-              searchLabel="Filter by model"
-              searchPlaceholder="Search models"
-              options={MODEL_OPTIONS}
-              value={model}
-              onSelect={setModel}
-              trigger={
-                <Chip icon={<Bot />}>
-                  <span>{size === 'trigger' ? label : size}</span>
-                  <ChevronDown />
-                </Chip>
-              }
-            />
-          ))}
-        </div>
+      <StateCaption label="Combobox">
+        <Combobox
+          label="Models"
+          searchLabel="Filter by model"
+          searchPlaceholder="Search models"
+          options={MODEL_OPTIONS}
+          value={model}
+          onSelect={setModel}
+          trigger={
+            <Chip icon={<Bot />}>
+              <span>{label}</span>
+              <ChevronDown />
+            </Chip>
+          }
+        />
       </StateCaption>
     </div>
   );
@@ -336,34 +330,55 @@ function PopoverSpecimens() {
   const [anchored, setAnchored] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {(['auto', 'sm', 'md', 'lg', 'trigger'] as const).map(size => (
-        <Popover key={size}>
-          <PopoverTrigger asChild>
-            <Button variant="outline">{size}</Button>
-          </PopoverTrigger>
-          <PopoverContent
-            surface={size === 'auto' ? 'glass' : 'solid'}
-            size={size}
-            padding={
-              size === 'auto' ? 'sm' : size === 'trigger' ? 'none' : 'md'
-            }
-            scroll={size === 'lg'}
-            align="start"
-          >
-            {size === 'lg' ? (
-              <ListGroup as="ol">
-                {Array.from({ length: 30 }, (_, index) => (
-                  <li key={index} className="px-2 py-1 text-ui">
-                    Result {index + 1}
-                  </li>
-                ))}
-              </ListGroup>
-            ) : (
-              <p className="p-1 text-ui">Sample {size} popover</p>
-            )}
-          </PopoverContent>
-        </Popover>
-      ))}
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline">default (288)</Button>
+        </PopoverTrigger>
+        <PopoverContent align="start">
+          <p className="p-1 text-ui">Sample default popover</p>
+        </PopoverContent>
+      </Popover>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline">md</Button>
+        </PopoverTrigger>
+        <PopoverContent surface="solid" size="md" padding="sm" align="start">
+          <p className="p-1 text-ui">Sample md popover</p>
+        </PopoverContent>
+      </Popover>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline">lg · scroll</Button>
+        </PopoverTrigger>
+        <PopoverContent
+          surface="solid"
+          size="lg"
+          padding="md"
+          scroll
+          align="start"
+        >
+          <ListGroup as="ol">
+            {Array.from({ length: 30 }, (_, index) => (
+              <li key={index} className="px-2 py-1 text-ui">
+                Result {index + 1}
+              </li>
+            ))}
+          </ListGroup>
+        </PopoverContent>
+      </Popover>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline">trigger</Button>
+        </PopoverTrigger>
+        <PopoverContent
+          surface="glass"
+          size="trigger"
+          padding="none"
+          align="start"
+        >
+          <p className="p-2 text-ui">Trigger width</p>
+        </PopoverContent>
+      </Popover>
       <Popover open={anchored} onOpenChange={setAnchored}>
         <PopoverAnchor asChild>
           <Button
@@ -434,7 +449,7 @@ export function OverlaysSection() {
               <TooltipTrigger asChild>
                 <Button variant="outline">Label tooltip</Button>
               </TooltipTrigger>
-              <TooltipContent variant="label" side="top" hideWhenDetached>
+              <TooltipContent side="top" hideWhenDetached>
                 Copy path
               </TooltipContent>
             </Tooltip>
@@ -454,7 +469,7 @@ export function OverlaysSection() {
               </TooltipTrigger>
               <TooltipContent
                 side="right"
-                variant="panel"
+                panel
                 className="w-56"
                 hideWhenDetached
               >
@@ -464,11 +479,15 @@ export function OverlaysSection() {
             </Tooltip>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(['top', 'left', 'bottom', 'right'] as const).map(side => (
-              <Hint key={side} side={side} label={`Hint on ${side}`}>
-                <Button variant="quiet">{side}</Button>
-              </Hint>
-            ))}
+            <Hint label="Hint on top">
+              <Button variant="quiet">top (default)</Button>
+            </Hint>
+            <Hint side="right" label="Hint on right">
+              <Button variant="quiet">right</Button>
+            </Hint>
+            <Hint side="bottom" label="Hint on bottom">
+              <Button variant="quiet">bottom</Button>
+            </Hint>
           </div>
         </TooltipProvider>
         <p className="helper-text">
@@ -506,13 +525,13 @@ export function OverlaysSection() {
             </Button>
           </ContextMenuTrigger>
           <ContextMenuContent aria-label="Sample row actions">
-            <ContextMenuItem variant="default">
+            <ContextMenuItem>
               <Pencil />
               Rename
             </ContextMenuItem>
             <ContextMenuItem disabled>Duplicate</ContextMenuItem>
             <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive">
+            <ContextMenuItem destructive>
               <Trash2 />
               Delete
             </ContextMenuItem>
@@ -559,22 +578,30 @@ export function OverlaysSection() {
               </DialogContent>
             </Dialog>
           ))}
-          {(['top', 'fullscreen', 'left'] as const).map(placement => (
-            <Dialog key={placement}>
-              <DialogTrigger asChild>
-                <Button variant="outline">Open {placement}</Button>
-              </DialogTrigger>
-              <DialogContent placement={placement}>
-                <DialogTitle visuallyHidden>
-                  Sample {placement} dialog
-                </DialogTitle>
-                <DialogDescription visuallyHidden>
-                  Escape returns to the catalog.
-                </DialogDescription>
-                <p className="p-4 pr-12 text-ui">Sample {placement} dialog</p>
-              </DialogContent>
-            </Dialog>
-          ))}
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline">Open top</Button>
+            </DialogTrigger>
+            <DialogContent placement="top">
+              <DialogTitle visuallyHidden>Sample top dialog</DialogTitle>
+              <DialogDescription visuallyHidden>
+                Escape returns to the catalog.
+              </DialogDescription>
+              <p className="p-4 pr-12 text-ui">Sample top dialog</p>
+            </DialogContent>
+          </Dialog>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline">Open fullscreen</Button>
+            </DialogTrigger>
+            <DialogContent placement="fullscreen">
+              <DialogTitle visuallyHidden>Sample fullscreen dialog</DialogTitle>
+              <DialogDescription visuallyHidden>
+                Escape returns to the catalog.
+              </DialogDescription>
+              <p className="p-4 pr-12 text-ui">Sample fullscreen dialog</p>
+            </DialogContent>
+          </Dialog>
           {([true, 'body'] as const).map(scroll => (
             <Dialog key={String(scroll)}>
               <DialogTrigger asChild>

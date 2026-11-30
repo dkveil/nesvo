@@ -28,7 +28,7 @@ export function DisabledHint({ reason, hint, children }: DisabledHintProps) {
           {children}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom" variant="panel">
+      <TooltipContent side="bottom" panel>
         {reason}
       </TooltipContent>
     </Tooltip>

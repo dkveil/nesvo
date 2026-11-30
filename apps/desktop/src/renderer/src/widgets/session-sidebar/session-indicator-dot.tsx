@@ -63,7 +63,7 @@ export function SessionIndicatorDot({
         <TooltipContent
           side="top"
           align="start"
-          variant="panel"
+          panel
           data-session-lifecycle=""
           className="pointer-events-none space-y-0.5 select-none"
         >

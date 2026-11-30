@@ -13,7 +13,7 @@ import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { menuItem, menuLabel } from '@/shared/ui/menu-styles';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SearchField } from '@/shared/ui/search-field';
-import { Hint } from '@/shared/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 type ListboxOption<T extends string> = {
   value: T;
@@ -234,9 +234,10 @@ export function Listbox<T extends string>({
                   </div>
                 );
                 return (
-                  <Hint key={option.value} label={option.hint} side="left">
-                    {row}
-                  </Hint>
+                  <Tooltip key={option.value}>
+                    <TooltipTrigger asChild>{row}</TooltipTrigger>
+                    <TooltipContent side="left">{option.hint}</TooltipContent>
+                  </Tooltip>
                 );
               })}
           </div>
@@ -259,9 +260,6 @@ type ComboboxProps<T extends string> = Omit<
   onSelect: (value: T) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  align?: 'start' | 'center' | 'end';
-  side?: 'top' | 'right' | 'bottom' | 'left';
-  size?: 'sm' | 'md' | 'lg' | 'trigger';
 };
 
 export function Combobox<T extends string>({
@@ -269,9 +267,6 @@ export function Combobox<T extends string>({
   onSelect,
   open,
   onOpenChange,
-  align = 'start',
-  side,
-  size = 'sm',
   searchable = true,
   ...listbox
 }: ComboboxProps<T>) {
@@ -286,9 +281,8 @@ export function Combobox<T extends string>({
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
-        align={align}
-        side={side}
-        size={size}
+        align="start"
+        size="md"
         surface="solid"
         padding="none"
         className="flex max-h-[min(22rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"

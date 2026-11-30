@@ -203,11 +203,7 @@ export function ReviewFindingCard({
         </div>
       )}
       {editable && !editing && (
-        <PanelStrip
-          as="footer"
-          edge="top"
-          className="flex flex-wrap items-center gap-1"
-        >
+        <PanelStrip edge="top" className="flex flex-wrap items-center gap-1">
           <Button
             type="button"
             variant="ghost"

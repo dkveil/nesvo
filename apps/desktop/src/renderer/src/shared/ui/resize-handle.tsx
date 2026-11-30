@@ -11,8 +11,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 type ResizeOffset = { x: number; y: number };
 
-type ResizeEdge = 'left' | 'right';
-
 type ResizeHandleProps = Omit<
   ComponentProps<'div'>,
   'role' | 'aria-label' | 'onResize'
@@ -23,7 +21,7 @@ type ResizeHandleProps = Omit<
   onResize: (offset: ResizeOffset) => void;
   onResizeEnd?: () => void;
   onStep?: (direction: ResizeOffset) => void;
-  edge?: ResizeEdge;
+  right?: boolean;
 };
 
 const ARROW_DIRECTIONS: Record<string, ResizeOffset> = {
@@ -31,15 +29,10 @@ const ARROW_DIRECTIONS: Record<string, ResizeOffset> = {
   ArrowRight: { x: 1, y: 0 },
 };
 
-const edgeClasses: Record<ResizeEdge, string> = {
-  left: '-left-1',
-  right: '-right-1',
-};
-
 export function ResizeHandle({
   label,
   hint,
-  edge = 'left',
+  right = false,
   onResizeStart,
   onResize,
   onResizeEnd,
@@ -102,7 +95,7 @@ export function ResizeHandle({
       onKeyDown={handleKeyDown}
       className={cn(
         'group absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none outline-none',
-        edgeClasses[edge],
+        right ? '-right-1' : '-left-1',
         className,
       )}
       {...props}

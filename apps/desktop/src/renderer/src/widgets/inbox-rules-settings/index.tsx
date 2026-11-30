@@ -394,9 +394,7 @@ export function InboxRulesSettings({
                             {item.provider} · limited enforcement
                           </span>
                         </TooltipTrigger>
-                        <TooltipContent variant="panel">
-                          {item.detail}
-                        </TooltipContent>
+                        <TooltipContent panel>{item.detail}</TooltipContent>
                       </Tooltip>
                     ))}
                   <IssueList

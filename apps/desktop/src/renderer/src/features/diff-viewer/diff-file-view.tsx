@@ -126,8 +126,8 @@ function GutterCommentButton({ onPress }: { onPress: () => void }) {
     <IconButton
       ref={pressOnPointerDown}
       label="Comment on this line"
-      size={16}
-      appearance="send"
+      size={20}
+      primary
       onClick={event => {
         if (event.detail === 0) onPress();
       }}

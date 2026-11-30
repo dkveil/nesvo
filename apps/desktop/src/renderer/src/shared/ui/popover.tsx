@@ -15,7 +15,7 @@ function PopoverTrigger({
 }
 
 type PopoverSurface = 'glass' | 'solid';
-type PopoverSize = 'auto' | 'sm' | 'md' | 'lg' | 'trigger';
+type PopoverSize = 'md' | 'lg' | 'trigger';
 
 type PopoverContentProps = React.ComponentProps<
   typeof PopoverPrimitive.Content
@@ -51,7 +51,6 @@ function PopoverContent({
           surface === 'solid' &&
             'border-(--popover-border) bg-popover shadow-(--popover-shadow)',
           size === undefined && 'w-72',
-          size === 'sm' && 'w-[min(15rem,calc(100vw-1rem))]',
           size === 'md' && 'w-[min(20rem,calc(100vw-1rem))]',
           size === 'lg' && 'w-[min(26rem,calc(100vw-1rem))]',
           size === 'trigger' && 'w-(--radix-popover-trigger-width)',

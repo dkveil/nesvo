@@ -72,7 +72,7 @@ export function UsageIndicator({
       </TooltipTrigger>
       <TooltipContent
         side={layout === 'row' ? 'top' : 'right'}
-        variant="panel"
+        panel
         className="w-72"
       >
         <IndicatorTooltip

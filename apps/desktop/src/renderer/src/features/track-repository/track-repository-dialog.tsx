@@ -174,7 +174,7 @@ export function TrackRepositoryDialog({
             >
               <PathInput
                 id="track-repository-directory"
-                size="md"
+                size="lg"
                 value={directory}
                 spellCheck={false}
                 maxLength={4096}

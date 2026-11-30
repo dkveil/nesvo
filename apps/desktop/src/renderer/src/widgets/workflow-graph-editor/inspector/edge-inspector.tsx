@@ -93,7 +93,6 @@ export function EdgeInspectorForm({
             label="Runs on"
             value={edge.when}
             options={whenOptions(human)}
-            mode="toggle"
             invalid={notes.length > 0}
             describedBy={notes.length ? notesId(fieldId) : undefined}
             onChange={onChange}

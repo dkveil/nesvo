@@ -175,7 +175,7 @@ export function RestrictionsSettings({
                       <CircleHelp className="size-3.5 text-muted-foreground" />
                     )}
                   </TooltipTrigger>
-                  <TooltipContent variant="panel">
+                  <TooltipContent panel>
                     {pinned ? `Pinned by ${restrictionsLockFile}. ` : ''}
                     {help}
                   </TooltipContent>

@@ -209,7 +209,7 @@ export function MessageLink({
             <span>{label ?? 'Preview :' + target.port}</span>
           </Chip>
         </PopoverTrigger>
-        <PopoverContent surface="solid" size="sm" className="space-y-2 text-xs">
+        <PopoverContent surface="solid" size="md" className="space-y-2 text-xs">
           <p className="font-medium">{scope.hostName}</p>
           <p className="text-muted-foreground">
             This port is on {scope.hostName}. Open it from that computer.

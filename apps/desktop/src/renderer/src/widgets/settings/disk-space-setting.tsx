@@ -118,7 +118,7 @@ export function DiskSpaceSetting({
             onChange={event => setDraft(event.target.value)}
           />
         </TooltipTrigger>
-        <TooltipContent variant="panel">
+        <TooltipContent panel>
           New work waits when this computer has less free space on its data,
           temporary files or workspace volume. Enter 0 to disable the check.
         </TooltipContent>

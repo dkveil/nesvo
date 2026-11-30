@@ -51,7 +51,7 @@ function SearchFields() {
       <StateCaption label="field · sidebar">
         <div className="w-64 rounded-control bg-sidebar p-1">
           <SearchField
-            tone="sidebar"
+            sidebar
             aria-label="Search sessions"
             placeholder="Search sessions"
             shortcut="Ctrl K"
@@ -130,7 +130,7 @@ function Selections() {
             label="View (vertical)"
             iconOnly
             size="md"
-            orientation="vertical"
+            vertical
             value={view}
             onChange={setView}
             options={[
@@ -176,12 +176,11 @@ function Selections() {
             ]}
           />
         </SpecimenRow>
-        <SpecimenRow label="toggle · no selection">
+        <SpecimenRow label="single · no selection">
           <SegmentedControl
             label="Optional view"
-            mode="toggle"
+            mode="single"
             size="sm"
-            orientation="horizontal"
             value={optionalView}
             onChange={setOptionalView}
             describedBy="catalog-optional-view"
@@ -327,9 +326,9 @@ export function InputsSection() {
               className="w-44"
             />
           </StateCaption>
-          <StateCaption label="token (template value)">
+          <StateCaption label="mono (template value)">
             <Input
-              variant="token"
+              mono
               aria-label="Template value"
               defaultValue="{{ item.model }}"
               className="w-44"
@@ -351,7 +350,6 @@ export function InputsSection() {
             aria-label="Sample textarea"
             size="sm"
             resize="none"
-            variant="default"
             placeholder="Describe the check this step runs"
           />
           <Textarea
@@ -361,10 +359,10 @@ export function InputsSection() {
             defaultValue="This sample text is too long for the field."
           />
           <Textarea
-            aria-label="Ghost textarea"
-            variant="ghost"
+            aria-label="Monospaced textarea"
+            mono
             resize="none"
-            placeholder="Add a note"
+            placeholder="KEY=value"
           />
           <Textarea
             aria-label="Disabled textarea"
@@ -491,7 +489,6 @@ export function InputsSection() {
             <ComputerSelect
               id="catalog-field-computer"
               label="Computer"
-              size="md"
               className="w-44"
               value={computer}
               onChange={setComputer}
@@ -503,7 +500,6 @@ export function InputsSection() {
             <ProviderSelect
               id="catalog-field-provider"
               label="Provider"
-              size="md"
               className="w-36"
               value={provider}
               onChange={setProvider}

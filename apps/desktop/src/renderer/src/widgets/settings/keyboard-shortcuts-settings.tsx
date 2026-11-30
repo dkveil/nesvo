@@ -39,7 +39,7 @@ export function KeyboardShortcutsSettings() {
                   .map(([id, shortcut]) => (
                     <div key={id}>
                       <span className="sr-only">{shortcut.keys}</span>
-                      <KeyCombo keys={shortcut.keys} size="md" />
+                      <KeyCombo keys={shortcut.keys} />
                     </div>
                   ))}
               </SettingsRow>

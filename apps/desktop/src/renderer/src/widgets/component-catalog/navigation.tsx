@@ -57,7 +57,6 @@ function TabSpecimens() {
           <TabsRoot value={tab} onChange={setTab}>
             <Tabs
               label="Sample sections"
-              variant="underline"
               keepLabelsVisible
               value={tab}
 
@@ -81,7 +80,7 @@ function TabSpecimens() {
           <TabsRoot value={file} onChange={setFile}>
             <Tabs
               label="Open files"
-              variant="editor"
+              editor
               value={file}
 
               onClose={value => {
@@ -143,40 +142,24 @@ function NavSpecimens() {
           </NavItem>
         </NavList>
       </StateCaption>
-      <StateCaption label="sidebar tone · md">
+      <StateCaption label="sidebar tone">
         <NavList
           label="Sample sidebar"
           className="w-52 rounded-control bg-sidebar p-2"
         >
-          <NavItem tone="sidebar" size="md" icon={<MessageSquare />}>
+          <NavItem tone="sidebar" icon={<MessageSquare />}>
             Sessions
           </NavItem>
           <NavItem
             tone="sidebar"
-            size="md"
             icon={<Inbox />}
             selected
             trailing={<Badge count={3} />}
           >
             Inbox
           </NavItem>
-          <NavItem
-            tone="sidebar"
-            size="md"
-            icon={<Workflow />}
-            data-preview-hover=""
-          >
+          <NavItem tone="sidebar" icon={<Workflow />} data-preview-hover="">
             Workflows
-          </NavItem>
-        </NavList>
-      </StateCaption>
-      <StateCaption label="flat tone · sm">
-        <NavList label="Flat settings navigation" className="w-52 p-2">
-          <NavItem tone="flat" icon={<Settings2 />}>
-            General
-          </NavItem>
-          <NavItem tone="flat" icon={<Folder />} selected>
-            Folders
           </NavItem>
         </NavList>
       </StateCaption>

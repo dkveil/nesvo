@@ -8,7 +8,7 @@ type SectionProps = {
   title: string;
   children: ReactNode;
   action?: ReactNode;
-  actionLayout?: 'inline' | 'stacked';
+  stackAction?: boolean;
   description?: ReactNode;
   className?: string;
 };
@@ -17,7 +17,7 @@ export function SettingsSection({
   title,
   children,
   action,
-  actionLayout = 'inline',
+  stackAction = false,
   description,
   className,
 }: SectionProps) {
@@ -29,7 +29,7 @@ export function SettingsSection({
         action={action}
         className={cn(
           'px-3',
-          actionLayout === 'stacked' &&
+          stackAction &&
             'h-auto flex-col items-start gap-1.5 [&>div]:max-w-full',
         )}
       >

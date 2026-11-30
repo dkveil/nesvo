@@ -1,28 +1,19 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
-type KbdTone = 'default' | 'tooltip';
-
 type KbdProps = ComponentProps<'kbd'> & {
-  size?: 'sm' | 'md';
-  tone?: KbdTone;
+  inverse?: boolean;
 };
 
-export function Kbd({
-  size = 'sm',
-  tone = 'default',
-  className,
-  ...props
-}: KbdProps) {
+export function Kbd({ inverse = false, className, ...props }: KbdProps) {
   return (
     <kbd
       data-slot="kbd"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-sm font-sans leading-none font-medium select-none',
-        size === 'sm' && 'h-4 min-w-4 px-1 text-micro',
-        size === 'md' && 'h-5 min-w-5 px-1.5 text-2xs',
-        tone === 'default' && 'border bg-kbd/60 text-muted-foreground',
-        tone === 'tooltip' && 'bg-tooltip-key text-tooltip-foreground/70',
+        'inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm px-1 font-sans text-micro leading-none font-medium select-none',
+        inverse
+          ? 'bg-tooltip-key text-tooltip-foreground/70'
+          : 'border bg-kbd/60 text-muted-foreground',
         className,
       )}
       {...props}
@@ -32,14 +23,12 @@ export function Kbd({
 
 type KeyComboProps = Omit<ComponentProps<'span'>, 'children'> & {
   keys: string;
-  size?: 'sm' | 'md';
-  tone?: KbdTone;
+  inverse?: boolean;
 };
 
 export function KeyCombo({
   keys,
-  size,
-  tone,
+  inverse,
   className,
   ...props
 }: KeyComboProps) {
@@ -50,7 +39,7 @@ export function KeyCombo({
       {...props}
     >
       {keys.split(' ').map(key => (
-        <Kbd key={key} size={size} tone={tone}>
+        <Kbd key={key} inverse={inverse}>
           {key}
         </Kbd>
       ))}

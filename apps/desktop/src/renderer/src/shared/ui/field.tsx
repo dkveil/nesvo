@@ -64,16 +64,16 @@ function FieldTip({ id, label, children }: FieldTipProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
-            size={16}
+            size={20}
             shape="round"
             tooltip={false}
             label={`About ${label}`}
-            className="text-subtle-foreground"
+            className="size-4 text-subtle-foreground"
           >
             <CircleHelp />
           </IconButton>
         </TooltipTrigger>
-        <TooltipContent variant="panel" side="top" align="start">
+        <TooltipContent panel side="top" align="start">
           {children}
         </TooltipContent>
       </Tooltip>

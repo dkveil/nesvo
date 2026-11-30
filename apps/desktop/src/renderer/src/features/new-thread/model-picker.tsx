@@ -142,7 +142,7 @@ export function ModelPicker({
               label="Provider"
               size="md"
               iconOnly
-              orientation="vertical"
+              vertical
               value={provider}
               onChange={selectProvider}
               options={providers.map(item => ({

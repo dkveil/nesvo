@@ -32,10 +32,10 @@ import type {
 import { InlineNameInput } from './inline-name-input';
 import { MoveToGroupDialog } from './move-to-group-dialog';
 import {
-  RowActionsMenu,
-  RowContextMenu,
-  type RowAction,
-} from './row-actions-menu';
+  OverflowMenu,
+  ActionContextMenu,
+  type MenuAction,
+} from '@/shared/ui/overflow-menu';
 import {
   buildHostTree,
   canNestUnder,
@@ -66,8 +66,8 @@ type Props = {
   onToggleCollapsed: (key: string, value?: boolean) => void;
   renderRoot: (session: Session, decoration: RowDecoration) => ReactNode[];
   automations?: ReactNode;
-  threadActions?: (session: Session) => RowAction[];
-  deleteAction?: (session: Session) => RowAction | null;
+  threadActions?: (session: Session) => MenuAction[];
+  deleteAction?: (session: Session) => MenuAction | null;
 };
 
 export function GroupedSessions({
@@ -158,7 +158,7 @@ export function GroupedSessions({
     item.kind === 'session' && item.hostId === hostId
       ? sessionOf(item.id)
       : undefined;
-  const sessionActions = (session: Session): RowAction[] => {
+  const sessionActions = (session: Session): MenuAction[] => {
     const thread = threadActions?.(session) ?? [];
     const removal = deleteAction?.(session);
     const archived = !!session.archivedAt;
@@ -211,7 +211,7 @@ export function GroupedSessions({
               onSelect: () =>
                 void housekeeping.setPinned(session, !session.pinned),
             },
-          ] satisfies RowAction[])),
+          ] satisfies MenuAction[])),
       'separator',
       ...thread,
       ...(thread.length ? ['separator' as const] : []),
@@ -257,7 +257,7 @@ export function GroupedSessions({
           />
         ) : undefined,
       menu: (
-        <RowActionsMenu
+        <OverflowMenu
           label={`Actions for ${session.title}`}
           actions={actions}
         />
@@ -289,7 +289,7 @@ export function GroupedSessions({
     const id = await housekeeping.createGroup(hostId, parentId, 'New group');
     if (id) onRenamingChange(`g:${id}`);
   };
-  const groupActions = (node: GroupNode): RowAction[] => {
+  const groupActions = (node: GroupNode): MenuAction[] => {
     const { group } = node;
     const siblings = groupSiblings(group.parentId);
     const index = siblings.findIndex(item => item.id === group.id);
@@ -368,7 +368,7 @@ export function GroupedSessions({
         className="flex flex-col gap-0.5"
         data-sidebar-section={depth === 1 ? 'group' : undefined}
       >
-        <RowContextMenu actions={actions}>
+        <ActionContextMenu actions={actions}>
           <ListRow
             tone="sidebar"
             size="sm"
@@ -407,7 +407,7 @@ export function GroupedSessions({
                 >
                   <Plus />
                 </IconButton>
-                <RowActionsMenu
+                <OverflowMenu
                   label={`Actions for ${group.name}`}
                   actions={actions}
                 />
@@ -454,7 +454,7 @@ export function GroupedSessions({
               },
             })}
           />
-        </RowContextMenu>
+        </ActionContextMenu>
         {expanded && (
           <ul aria-label={group.name} className="flex flex-col gap-0.5">
             {node.children.map(groupRow)}

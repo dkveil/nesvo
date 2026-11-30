@@ -1,4 +1,4 @@
-import { ListGroup } from '@/shared/ui/list-group';
+import { KeyValueList } from '@/shared/ui/key-value-list';
 import type { Computer, SetupScan } from '@nesvo/contracts';
 import { providers, type ProviderStates } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
@@ -19,9 +19,6 @@ type Props = {
   onReviewApprovals: () => void;
   onReviewSetup: () => void;
 };
-
-const summaryRow =
-  'grid grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)] items-center gap-4 px-3';
 
 export function FinishStep({
   computers,
@@ -87,47 +84,44 @@ export function FinishStep({
           This is how Nesvo will work
         </h1>
       </header>
-      <ListGroup as="dl" className="mx-auto max-w-lg text-left">
-        {summary.map(({ label, value, path }) => (
-          <div key={label} className={`${summaryRow} py-2`}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 text-right text-ui">
-              {path ? (
-                <MiddleTruncatedText
-                  path
-                  value={path}
-                  className="justify-end"
-                />
-              ) : (
-                <p className="truncate" title={value}>
-                  {value}
-                </p>
-              )}
-            </dd>
-          </div>
-        ))}
-        {approvalCount > 0 && (
-          <div className={`${summaryRow} py-1`}>
-            <dt className="text-xs text-muted-foreground">
-              {approvalCount} local{' '}
-              {approvalCount === 1 ? 'approval' : 'approvals'} to review
-            </dt>
-            <dd className="flex justify-end">
-              <Button
-                size="xs"
-                variant="ghost"
-                aria-controls={
-                  approvalsOpen ? 'onboarding-local-approvals' : undefined
-                }
-                aria-expanded={approvalsOpen}
-                onClick={onReviewApprovals}
-              >
-                Review
-              </Button>
-            </dd>
-          </div>
-        )}
-      </ListGroup>
+      <KeyValueList
+        divided
+        className="mx-auto max-w-lg text-left"
+        entries={[
+          ...summary.map(({ label, value, path }) => ({
+            key: label,
+            label,
+            value: path ? (
+              <MiddleTruncatedText path value={path} className="justify-end" />
+            ) : (
+              <span className="truncate" title={value}>
+                {value}
+              </span>
+            ),
+          })),
+          ...(approvalCount > 0
+            ? [
+                {
+                  key: 'approvals',
+                  label: `${approvalCount} local ${approvalCount === 1 ? 'approval' : 'approvals'} to review`,
+                  value: (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      aria-controls={
+                        approvalsOpen ? 'onboarding-local-approvals' : undefined
+                      }
+                      aria-expanded={approvalsOpen}
+                      onClick={onReviewApprovals}
+                    >
+                      Review
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
       {error && (
         <div className="mx-auto flex max-w-lg flex-wrap items-center justify-center gap-2">
           <StatusMessage tone="error">{error}</StatusMessage>

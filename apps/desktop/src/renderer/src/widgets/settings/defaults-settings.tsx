@@ -1,6 +1,10 @@
-import { ProviderSelect } from '@/entities/session/provider-select';
+import { providerOptions } from '@/entities/session/provider-labels';
 import { useState } from 'react';
-import type { DesktopApi, ProviderProfile } from '@nesvo/contracts';
+import {
+  providerSchema,
+  type DesktopApi,
+  type ProviderProfile,
+} from '@nesvo/contracts';
 import { DefaultFolderField } from '@/features/default-session-folder';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
@@ -145,17 +149,21 @@ export function DefaultsSettings({
           htmlFor="defaults-provider"
           description={providerHint}
         >
-          <ProviderSelect
+          <SelectField
             id="defaults-provider"
             aria-label="Default provider"
             size="md"
             className="w-52"
             align="end"
             value={provider ?? LAST_USED}
-            leadingOptions={[{ value: LAST_USED, label: 'Last used' }]}
-            onChange={next =>
+            options={[
+              { value: LAST_USED, label: 'Last used' },
+              ...providerOptions(),
+            ]}
+            onValueChange={next =>
               update({
-                provider: next === LAST_USED ? null : next,
+                provider:
+                  next === LAST_USED ? null : providerSchema.parse(next),
                 model: null,
                 mode: null,
               })

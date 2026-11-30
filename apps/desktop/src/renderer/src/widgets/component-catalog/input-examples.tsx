@@ -32,17 +32,12 @@ export function SelectSpecimens() {
       <SpecimenRow label="Select">
         {(
           [
-            { position: 'item-aligned', size: 'sm', variant: 'default' },
-            { position: 'popper', size: 'md', variant: 'ghost' },
-            { position: 'popper', size: 'lg', variant: 'default' },
+            { position: 'item-aligned', key: 'aligned' },
+            { position: 'popper', key: 'popper' },
           ] as const
-        ).map(({ position, size, variant }) => (
-          <Select key={size} defaultValue="main">
-            <SelectTrigger
-              size={size}
-              variant={variant}
-              aria-label={`Branch (${position}, ${size})`}
-            >
+        ).map(({ position, key }) => (
+          <Select key={key} defaultValue="main">
+            <SelectTrigger aria-label={`Branch (${position})`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent position={position}>
@@ -171,13 +166,7 @@ export function RelatedFields() {
           layout="inline"
           size="md"
         />
-        <SavedInField
-          id="catalog-scope-disabled"
-          scope="project"
-          disabled
-          layout="switch"
-          size="lg"
-        />
+        <SavedInField id="catalog-scope-disabled" scope="project" disabled />
         <Field
           id="catalog-policy"
           label="Validation"

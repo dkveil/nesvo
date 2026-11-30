@@ -207,7 +207,6 @@ export function StepInspectorForm({
         value={provider}
         onChange={value => setCatalogProvider(providerSchema.parse(value))}
         id={fieldId('skill-provider')}
-        size="sm"
       />
     </Field>
   );

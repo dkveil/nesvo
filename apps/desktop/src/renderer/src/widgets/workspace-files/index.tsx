@@ -474,7 +474,7 @@ export default function WorkspaceFiles({
           : 'min-w-0 flex-1',
       )}
     >
-      <Toolbar label="File tools" edge="none">
+      <Toolbar label="File tools" bordered={false}>
         <PanelAction
           label="Refresh files"
           onClick={() => setRefresh(value => value + 1)}
@@ -571,7 +571,7 @@ export default function WorkspaceFiles({
         {editing && (
           <>
             <Tabs
-              variant="editor"
+              editor
               label="Open files"
               value={path}
 
@@ -584,7 +584,7 @@ export default function WorkspaceFiles({
               }))}
             />
             <PanelStrip
-              as="nav"
+              role="navigation"
               aria-label="File path"
               className="flex h-7 items-center gap-1.5 overflow-hidden py-0 text-2xs whitespace-nowrap text-muted-foreground"
             >

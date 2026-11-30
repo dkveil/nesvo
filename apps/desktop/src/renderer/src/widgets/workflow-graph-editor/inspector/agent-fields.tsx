@@ -226,7 +226,6 @@ export function AgentFields({
                     effort: undefined,
                   })
                 }
-                size="sm"
                 id={fieldId('provider')}
                 leadingOptions={[
                   { value: NONE, label: 'Same as the workflow' },

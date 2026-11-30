@@ -30,7 +30,7 @@ export function SidebarResizer({ width, onResize }: Props) {
     <ResizeHandle
       label="Resize sidebar"
       hint="Drag to resize, double-click to reset"
-      edge="right"
+      right
       aria-valuenow={width}
       aria-valuemin={SIDEBAR_MIN_WIDTH_PX}
       aria-valuemax={sidebarMaxWidth()}

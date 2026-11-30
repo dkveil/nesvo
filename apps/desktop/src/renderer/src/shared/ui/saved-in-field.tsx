@@ -2,31 +2,29 @@ import type { ComponentProps } from 'react';
 import { definitionScopeSchema, type DefinitionScope } from '@nesvo/contracts';
 import { savedInHint, savedInLabels } from '@/shared/lib/saved-in';
 import { Field } from './field';
-import { SelectField, type SelectFieldProps } from './select-field';
+import { SelectField } from './select-field';
 
-type Props = Pick<
-  ComponentProps<typeof Field>,
-  'id' | 'layout' | 'className'
-> & {
+type Props = Pick<ComponentProps<typeof Field>, 'id' | 'className'> & {
+  layout?: 'stacked' | 'inline';
   scope: DefinitionScope;
   onChange?: (scope: DefinitionScope) => void;
   disabled?: boolean;
   projectDisabled?: boolean;
   projectPath?: string;
-  size?: SelectFieldProps['size'];
+  size?: 'sm' | 'md';
   triggerClassName?: string;
 };
 
 export function SavedInField({
   id,
-  layout,
+  layout = 'stacked',
   className,
   scope,
   onChange,
   disabled,
   projectDisabled,
   projectPath,
-  size,
+  size = 'sm',
   triggerClassName,
 }: Props) {
   const hint = savedInHint(scope, projectPath);

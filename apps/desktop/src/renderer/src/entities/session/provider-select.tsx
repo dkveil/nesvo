@@ -4,11 +4,17 @@ import {
   type SelectFieldProps,
   type SelectOption,
 } from '@/shared/ui/select-field';
-import { providerLabels } from './provider-labels';
+import { providerOptions } from './provider-labels';
 
 type ProviderSelectProps<Extra extends string> = Omit<
   SelectFieldProps,
-  'options' | 'value' | 'defaultValue' | 'onValueChange'
+  | 'options'
+  | 'value'
+  | 'defaultValue'
+  | 'onValueChange'
+  | 'size'
+  | 'variant'
+  | 'align'
 > & {
   providers?: readonly Provider[];
   value: Provider | NoInfer<Extra> | '';
@@ -33,13 +39,7 @@ export function ProviderSelect<Extra extends string = never>({
         if (provider) onChange(provider);
         else if (extra) onChange(extra.value);
       }}
-      options={[
-        ...leadingOptions,
-        ...providers.map(provider => ({
-          value: provider,
-          label: providerLabels[provider],
-        })),
-      ]}
+      options={[...leadingOptions, ...providerOptions(providers)]}
     />
   );
 }

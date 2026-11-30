@@ -197,7 +197,7 @@ function ResizeHandles() {
           <ResizeHandle
             label="Resize sample panel"
             hint="Drag to resize"
-            edge="right"
+            right
             aria-valuenow={width}
             aria-valuemin={SAMPLE_EDGE_MIN_PX}
             aria-valuemax={SAMPLE_EDGE_MAX_PX}
@@ -213,7 +213,6 @@ function ResizeHandles() {
         <div className="relative h-28 w-24 rounded-surface border bg-background">
           <ResizeHandle
             label="Focused sample handle"
-            edge="left"
             data-preview-focus=""
             onResize={() => undefined}
           />
@@ -229,16 +228,23 @@ function LayoutSpecimens() {
     <>
       <Specimen title="BrandWordmark and PageColumn" source="shared/ui">
         <BrandWordmark />
-        {(['narrow', 'standard', 'wide'] as const).map(width => (
-          <PageColumn
-            key={width}
-            as={width === 'narrow' ? 'section' : 'div'}
-            width={width}
-            className="rounded-control bg-info-panel py-2 text-xs"
-          >
-            {width}
-          </PageColumn>
-        ))}
+        <PageColumn className="rounded-control bg-info-panel py-2 text-xs">
+          standard (default)
+        </PageColumn>
+        <PageColumn
+          as="section"
+          width="wide"
+          className="rounded-control bg-info-panel py-2 text-xs"
+        >
+          wide · section
+        </PageColumn>
+        <PageColumn
+          as="div"
+          width="standard"
+          className="rounded-control bg-info-panel py-2 text-xs"
+        >
+          standard · div
+        </PageColumn>
       </Specimen>
       <Specimen title="ScrollArea and ZoomControls" source="shared/ui">
         <Toolbar label="Sample graph zoom">
@@ -319,7 +325,7 @@ export function SurfacesSection() {
               ),
             )}
           </PanelBody>
-          <Toolbar label="Footer" edge="top">
+          <Toolbar label="Footer" bordered={false}>
             <span className="text-2xs text-muted-foreground">
               4 sample files
             </span>
@@ -357,7 +363,7 @@ export function SurfacesSection() {
               Proposed changes
             </PanelStrip>
             <p className="helper-text py-2">Update the validation step.</p>
-            <PanelStrip as="footer" edge="top" className="px-0 pb-0">
+            <PanelStrip edge="top" className="px-0 pb-0">
               Ready to review
             </PanelStrip>
           </Panel>
@@ -372,7 +378,7 @@ export function SurfacesSection() {
           <Panel surface="floating" className="p-2">
             <p className="helper-text">Sample overlay</p>
           </Panel>
-          <Toolbar edge="none" label="Borderless sample tools">
+          <Toolbar bordered={false} label="Borderless sample tools">
             <IconButton label="Refresh">
               <RefreshCw />
             </IconButton>
@@ -383,12 +389,16 @@ export function SurfacesSection() {
         <PanelStrip as="div" edge="bottom" className="text-ui">
           Summary
         </PanelStrip>
-        <PanelStrip as="nav" edge="none" aria-label="Catalog surface examples">
+        <PanelStrip
+          as="header"
+          role="navigation"
+          aria-label="Catalog surface examples"
+        >
           <Button asChild size="inline" variant="link">
             <a href="#catalog-domain">Domain examples</a>
           </Button>
         </PanelStrip>
-        <PanelStrip as="p" edge="top" className="helper-text">
+        <PanelStrip edge="top" className="helper-text">
           Updated from the latest sample run.
         </PanelStrip>
       </Specimen>
@@ -438,12 +448,12 @@ export function SurfacesSection() {
           title="SettingsSection"
           source="shared/ui/settings-section.tsx"
         >
-          <SettingsSection title="Appearance" actionLayout="inline">
+          <SettingsSection title="Appearance">
             <SettingsRow title="Color scheme" description="System" />
           </SettingsSection>
           <SettingsSection
             title="Devices"
-            actionLayout="stacked"
+            stackAction
             action={<Button size="xs">Add device</Button>}
           >
             <SettingsRow title="Release runner" />

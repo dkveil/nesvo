@@ -20,7 +20,7 @@ type SegmentedBaseProps<T extends string> = {
   size?: 'sm' | 'md';
   fullWidth?: boolean;
   iconOnly?: boolean;
-  orientation?: 'horizontal' | 'vertical';
+  vertical?: boolean;
   disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
@@ -28,7 +28,7 @@ type SegmentedBaseProps<T extends string> = {
 };
 
 type SegmentedSingleProps<T extends string> = SegmentedBaseProps<T> & {
-  mode?: 'single' | 'toggle';
+  mode?: 'single';
   value: T | null;
   onChange: (value: T) => void;
 };
@@ -68,13 +68,14 @@ export function SegmentedControl<T extends string>(
     size = 'sm',
     fullWidth = false,
     iconOnly = false,
-    orientation = 'horizontal',
+    vertical = false,
+    mode = 'single',
     disabled = false,
     invalid = false,
     describedBy,
     className,
   } = props;
-  const mode = props.mode ?? 'single';
+  const orientation = vertical ? 'vertical' : 'horizontal';
   const radio = mode === 'single';
   const isOn = (value: T) =>
     props.mode === 'multiple'
@@ -118,7 +119,7 @@ export function SegmentedControl<T extends string>(
       className={cn(
         'inline-flex shrink-0 gap-0.5 rounded-surface bg-segment-track p-0.5',
         fullWidth && 'flex w-full',
-        orientation === 'vertical' && 'flex-col',
+        vertical && 'flex-col',
         invalid && 'outline-1 outline-error-foreground',
         className,
       )}
@@ -130,7 +131,7 @@ export function SegmentedControl<T extends string>(
           <ToggleGroupPrimitive.Item
             data-slot="toggle-group-item"
             value={option.value}
-            role={radio ? 'radio' : mode === 'toggle' ? 'button' : undefined}
+            role={radio ? 'radio' : undefined}
             data-value={option.value}
             data-selected={on ? '' : undefined}
             aria-checked={radio ? on : undefined}
