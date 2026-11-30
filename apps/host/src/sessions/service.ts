@@ -6807,7 +6807,7 @@ export class SessionService {
       try {
         this.store.saveMany([session], () => {
           this.reviews.saveMany(reviews);
-          this.options.control?.captureTerminal?.(session);
+          if (!resultless) this.options.control?.captureTerminal?.(session);
         });
         this.emitSession(session);
         this.emitReviews(reviews);
