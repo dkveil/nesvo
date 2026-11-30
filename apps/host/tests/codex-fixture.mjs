@@ -1503,11 +1503,24 @@ if (args.length === 1 && args[0] === '--version') {
         if (variant === 'steering') void requestWorkerFeedback();
       } else if (
         command === 'fixture:disconnect' ||
+        command === 'fixture:writable-disconnect' ||
         (process.env.NESVO_FIXTURE_RECOVERY_DISCONNECT === '1' &&
-          command.startsWith('Continue the interrupted read-only assignment'))
+          /^Continue the interrupted (?:read-only|writable) assignment/.test(
+            command,
+          ))
       ) {
+        if (command === 'fixture:writable-disconnect')
+          writeFileSync(
+            join(thread.cwd, 'partial.txt'),
+            'Work before interruption',
+          );
         delta('Codex fixture disconnected.');
         await new Promise(resolve => process.stdout.write('', resolve));
+        if (
+          command === 'fixture:writable-disconnect' ||
+          command.startsWith('Continue the interrupted writable assignment')
+        )
+          process.kill(process.pid);
         process.exit(73);
       } else if (command === 'fixture:context') {
         tokenUsage(

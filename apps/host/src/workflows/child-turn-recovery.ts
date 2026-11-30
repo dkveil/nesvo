@@ -24,8 +24,10 @@ export async function recoverWorkflowTurn(input: {
   originalWorkspace: SessionInterruption['workspace'] | null;
   signal: AbortSignal;
   notify: (cause: Reason, detail: string, index: number) => void;
-  resume: (prompt: string) => Promise<CodexResult>;
+  resume: (prompt: string, index: number) => Promise<CodexResult>;
   limitReset?: () => Promise<string | null>;
+  writable?: boolean;
+  pushRecorded?: () => boolean;
 }): Promise<CodexResult> {
   let result = input.initial;
   let lost = 0;
@@ -49,7 +51,11 @@ export async function recoverWorkflowTurn(input: {
       ? (parseDurationMs(policy.retry_backoff) ?? 0)
       : 0;
     if (cause === 'lost') {
-      if (lost++) break;
+      if (lost++)
+        return {
+          ...result,
+          error: 'The provider disconnected again after one recovery attempt. Review both attempts in the session before continuing.',
+        };
     } else if (cause === 'failed') {
       if (failures++ >= policy.retries) break;
     } else {
@@ -79,20 +85,31 @@ export async function recoverWorkflowTurn(input: {
       });
     }
     if (!input.eligible()) break;
-    const workspace = await recoveryWorkspace(input.directory, input.signal);
+    const workspace = await recoveryWorkspace(input.directory, input.signal, input.writable);
     if (
       !input.eligible() ||
-      !sameRecoveryWorkspace(input.originalWorkspace, workspace)
+      !workspace ||
+      (input.writable
+        ? input.originalWorkspace?.identity !== workspace.identity
+        : !sameRecoveryWorkspace(input.originalWorkspace, workspace))
     )
       break;
     result = await input.resume(
-      'Continue the interrupted read-only assignment on this same thread. The workflow coordinator verified the host workspace. No tool calls or external operations were observed. Recovery facts: ' +
+      (input.writable
+        ? 'Continue the interrupted writable assignment on this same thread and workspace. Inspect the recorded state before acting. Do not repeat commands, writes, pushes or decisions from the interrupted attempt. Recovery facts: '
+        : 'Continue the interrupted read-only assignment on this same thread. The workflow coordinator verified the host workspace. No tool calls or external operations were observed. Recovery facts: ') +
         JSON.stringify({
           cause,
           directory: input.directory,
-          head: workspace!.head,
-          upstreamTrackingCommit: workspace!.upstream,
+          head: workspace.head,
+          upstreamTrackingCommit: workspace.upstream,
+          ...(input.writable ? {
+            branch: workspace.branch,
+            dirty: workspace.dirty,
+            pushRecorded: input.pushRecorded?.() ?? false,
+          } : {}),
         }),
+      notices,
     );
   }
   return result;

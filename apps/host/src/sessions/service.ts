@@ -3,6 +3,7 @@ import {
   leaseOwnerForSession,
 } from '../workspace/branch-leases';
 import { waitForDiskSpace } from '../workspace/disk-preflight';
+import { gitPushes } from '../providers/claude-bash-rule';
 import { ClaudeAutonomyStore } from './claude-autonomy';
 import { rememberControlReply, type ControlReplies } from '../review/summary';
 import {
@@ -5726,6 +5727,7 @@ export class SessionService {
         ? this.options.topicNotes?.(groupId)
         : null;
     let sawProviderAction = false;
+    let pushRecorded = false;
     let initializedThread: string | null = null;
     const instructed = [
       prompt,
@@ -5747,6 +5749,14 @@ export class SessionService {
       onEvent: (event: ClaudeEvent | CodexEvent) => {
         if (event.type === 'init') initializedThread = event.sessionId;
         else if (event.type !== 'text') sawProviderAction = true;
+        if (
+          event.type === 'tool-activity' &&
+          event.activity.kind === 'command' &&
+          event.activity.status === 'completed' &&
+          event.activity.detail &&
+          gitPushes(event.activity.detail).length
+        )
+          pushRecorded = true;
         if (!privateResponse || event.type === 'init')
           this.update(session, event);
       },
@@ -5988,7 +5998,7 @@ export class SessionService {
               };
         }
       }
-      if (isWritableSessionMode(mode))
+      if (!recovering && isWritableSessionMode(mode))
         baseline = await captureWorkspace(session.directory, controller.signal);
       if (controller.signal.aborted) return { status: 'stopped', error: null };
       let images: TurnAttachments;
@@ -6335,18 +6345,20 @@ export class SessionService {
     const handle: ReturnType<typeof startCodex> = {
       done: Promise.resolve().then(async () => {
         const workflowPolicy = this.options.workflowRetryPolicy?.(session);
+        const writableWorkflow =
+          !!workflowPolicy && isWritableSessionMode(mode);
         const originalWorkspace =
-          mode === 'read-only' &&
-          (workflowPolicy || this.options.resumeLostReadOnlyTurn)
+          writableWorkflow ||
+          (mode === 'read-only' &&
+            (workflowPolicy || this.options.resumeLostReadOnlyTurn))
             ? await recoveryWorkspace(session.directory, controller.signal)
             : null;
         const first = await runAttempt();
-        const eligible = () =>
+        const eligible = (writable = false) =>
           Boolean(
             initializedThread &&
             initializedThread === session.providerSessionId &&
-            mode === 'read-only' &&
-            !sawProviderAction &&
+            (writable || (mode === 'read-only' && !sawProviderAction)) &&
             !controller.signal.aborted &&
             !this.closing &&
             session.status === 'running' &&
@@ -6375,9 +6387,11 @@ export class SessionService {
             initial: first,
             directory: session.directory,
             originalWorkspace,
+            writable: writableWorkflow,
+            pushRecorded: () => pushRecorded,
             signal: controller.signal,
             eligible: () =>
-              eligible() &&
+              eligible(writableWorkflow) &&
               Boolean(originalWorkspace) &&
               Boolean(this.options.workflowRetryPolicy?.(session)),
             notify: (cause, detail, index) => {
@@ -6398,7 +6412,23 @@ export class SessionService {
                 index,
               );
             },
-            resume: runAttempt,
+            resume: (continuation, index) => {
+              if (writableWorkflow)
+                this.update(session, {
+                  type: 'tool-activity',
+                  activity: makeActivity({
+                    id: derivedUuid(
+                      session.runId!,
+                      'workflow-continuation:' + index,
+                    ),
+                    kind: 'tool',
+                    title: 'Host continuation',
+                    detail: continuation,
+                    status: 'completed',
+                  }),
+                });
+              return runAttempt(continuation);
+            },
             limitReset: () =>
               this.options.workflowLimitReset?.(session, controller.signal) ??
               Promise.resolve(null),
