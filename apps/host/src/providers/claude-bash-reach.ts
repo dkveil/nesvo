@@ -113,52 +113,85 @@ const packageRunners = new Set([
   'bunx',
   'deno',
 ]);
-const stateBuiltins = new Set([
-  'export',
-  'declare',
-  'typeset',
-  'local',
-  'readonly',
-  'set',
-  'unset',
-  'shopt',
-  'hash',
-  'enable',
-  'ulimit',
-  'umask',
-  'cd',
-  'pushd',
-  'popd',
-]);
-const fileRunners = new Set([
-  ...shells,
-  ...packageRunners,
-  'make',
-  'gmake',
-  'just',
-  'task',
-  'cargo',
-  'go',
-  'gradle',
-  'gradlew',
-  'mvn',
-  'mvnw',
-  'dotnet',
-  'java',
-  'rake',
-  'bundle',
-  'composer',
-  'pip',
-  'pip3',
-  'pipx',
-  'uv',
-  'uvx',
-  'poetry',
-  'docker',
-  'podman',
+const routinePrograms = new Set([
+  'ls',
+  'cat',
+  'head',
+  'tail',
+  'wc',
+  'grep',
+  'egrep',
+  'fgrep',
+  'rg',
+  'fd',
+  'find',
+  'which',
+  'echo',
+  'printf',
+  'pwd',
+  'date',
+  'jq',
+  'yq',
+  'sort',
+  'uniq',
+  'cut',
+  'tr',
+  'sed',
+  'awk',
+  'gawk',
+  'diff',
+  'cmp',
+  'comm',
+  'file',
+  'stat',
+  'du',
+  'df',
+  'basename',
+  'dirname',
+  'realpath',
+  'readlink',
+  'test',
+  '[',
+  'true',
+  'false',
+  'sleep',
+  'git',
+  'gh',
+  'tree',
+  'mkdir',
+  'touch',
+  'cp',
+  'mv',
+  'tee',
+  'xxd',
+  'od',
+  'base64',
+  'sha1sum',
+  'sha256sum',
+  'shasum',
+  'md5sum',
+  'uname',
+  'whoami',
+  'id',
+  'hostname',
+  'ps',
+  'curl',
+  'wget',
+  'tar',
+  'zip',
+  'unzip',
+  'gzip',
+  'gunzip',
+  'column',
+  'paste',
+  'nl',
+  'rev',
+  'seq',
 ]);
 const interpreters =
-  /^(?:node|nodejs|bun|deno|ruby|perl|python\d*(?:\.\d+)?|php|lua|tclsh|rscript)$/;
+  /^(?:node|nodejs|bun|deno|ruby|perl|python|pypy|php|lua|luajit|tclsh|rscript|tsx|ts-node)[\d.]*$/;
+const standardInputPath = /^\/(?:dev\/(?:stdin|fd\/)|proc\/)/;
+const informationFlag = /^(?:-v|-V|--version|-h|--help)$/;
 const awkFamily = new Set(['awk', 'gawk', 'mawk', 'nawk']);
 const inlineCode =
   /^(?:-[A-Za-z]*[ecrp]|--(?:eval|print|exec|command)(?:=|$)|-command$|-encodedcommand$|eval$)/i;
@@ -483,9 +516,16 @@ const mentions = (text: string, program: string) =>
     'i',
   ).test(text);
 
-const readsStandardInput = (args: readonly ShellWord[]) =>
-  args.every(arg => arg.text.startsWith('-')) ||
-  args.some(arg => arg.text === '-');
+const readsUnnamedProgram = (
+  args: readonly ShellWord[],
+  redirects: readonly ShellRedirect[],
+  piped: boolean,
+) =>
+  piped ||
+  redirects.some(redirect => redirect.operator.startsWith('<')) ||
+  args.some(arg => arg.text === '-' || standardInputPath.test(arg.text)) ||
+  (args.every(arg => arg.text.startsWith('-')) &&
+    !args.some(arg => informationFlag.test(arg.text)));
 
 const containsStems = (text: string, stems: string[]) => {
   const lowered = text.toLowerCase();
@@ -503,12 +543,13 @@ function reaches(
     const inner = scanShell(text);
     if (!inner || reaches(inner, target, depth + 1, false)) return true;
   }
-  for (const command of scan.commands) {
+  for (const [index, command] of scan.commands.entries()) {
     const words = effectiveWords(command);
     if (!words.length) continue;
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic) return true;
     const name = commandName(head.text);
+    const previous = scan.commands[index - 1]?.separator;
     const argumentText = args.map(arg => arg.text).join(' ');
     const dynamicArgument = args.some(arg => arg.dynamic);
     if (target.program === null || name === target.program) {
@@ -523,10 +564,11 @@ function reaches(
     }
     if (
       interpreters.test(name) &&
-      (readsStandardInput(args) ||
-        command.redirects.some(redirect =>
-          ['<<', '<<-', '<<<'].includes(redirect.operator),
-        ))
+      readsUnnamedProgram(
+        args,
+        command.redirects,
+        previous === '|' || previous === '|&',
+      )
     )
       return true;
     if (shells.has(name)) {
@@ -546,7 +588,10 @@ function reaches(
     if (textRunners.has(name)) return true;
     if (interpreters.test(name) && args.some(arg => inlineCode.test(arg.text)))
       return true;
-    if (awkFamily.has(name) && (dynamicArgument || /system|\|/.test(argumentText)))
+    if (
+      awkFamily.has(name) &&
+      (dynamicArgument || /system|\|/.test(argumentText))
+    )
       return true;
     if (packageRunners.has(name) && !expandedScripts) return true;
     if (
@@ -625,13 +670,7 @@ export function routineBashCommand(
     const [head, ...args] = words as [ShellWord, ...ShellWord[]];
     if (head.dynamic || head.tilde || /[\\/]/.test(head.text)) return null;
     const name = commandName(head.text);
-    if (
-      stateBuiltins.has(name) ||
-      fileRunners.has(name) ||
-      interpreters.test(name) ||
-      args.some(arg => arg.tilde)
-    )
-      return null;
+    if (!routinePrograms.has(name) || args.some(arg => arg.tilde)) return null;
     if (args.some(arg => arg.dynamic) && argumentSensitive.has(name))
       return null;
     const kept = entry.redirects.filter(
@@ -659,7 +698,10 @@ export function routineBashCommand(
         : entry.separator,
     );
   }
-  while (parts.length && [';', '&&', '||', '|', ';;', '(', ')'].includes(parts.at(-1)!))
+  while (
+    parts.length &&
+    [';', '&&', '||', '|', ';;', '(', ')'].includes(parts.at(-1)!)
+  )
     parts.pop();
   if (parts.some(part => ['(', ')', ';;'].includes(part))) return null;
   return parts.length ? parts.join(' ') : null;
