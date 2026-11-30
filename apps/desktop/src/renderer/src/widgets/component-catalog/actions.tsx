@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   Folder,
+  MessageSquare,
   FolderOpen,
   Inbox,
   ListEnd,
@@ -284,6 +285,12 @@ export function ActionsSection() {
           <Chip disabled>
             <span>Disabled</span>
           </Chip>
+          <Chip data-state="open" icon={<Folder />}>
+            <span>Open picker</span>
+          </Chip>
+          <Chip data-preview-active="">
+            <span>Active</span>
+          </Chip>
         </SpecimenRow>
         <SpecimenRow label="sm (h-6)" className="gap-1">
           <Chip size="sm" icon={<Folder />}>
@@ -394,6 +401,18 @@ export function ActionsSection() {
             status="failed"
           />
           <Attachment layout="inline" name="missing.png" detail="26 KB" />
+          <Attachment
+            layout="inline"
+            name="notes.ts:12"
+            label="Code comment"
+            icon={<MessageSquare />}
+          />
+          <Attachment
+            layout="inline"
+            name="remove.png"
+            src={SAMPLE_IMAGE}
+            onRemove={() => {}}
+          />
         </SpecimenRow>
         <SpecimenRow
           label="file · code · archive · with menu"

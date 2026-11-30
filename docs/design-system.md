@@ -21,7 +21,7 @@ The development build lists **Settings → Development → Components**, a catal
 - [ ] Describe only features that exist. Explain how to enable disabled controls.
 - [ ] Review screenshots at 1280 × 800 and 1920 × 1080 against this checklist before presenting the change.
 
-Use the inline Chip in messages for supported destinations. Keep labels on the text line, give icon-only actions accessible names, and use the existing file and diff drawers. Put turn changes and child sessions in flat rows below the assistant response.
+Use the small Chip in messages for supported destinations. Keep labels on the text line, give icon-only actions accessible names, and use the existing file and diff drawers. Put turn changes and child sessions in flat rows below the assistant response.
 
 ## Tokens
 
@@ -146,13 +146,13 @@ Paths are relative to `apps/desktop/src/renderer/src`.
 
 **IconButton** — `shared/ui/icon-button.tsx`. Glyph-only commands. `label` is required and becomes the accessible name and the tooltip (`tooltip={false}` when a parent already shows one; `shortcut` adds a key hint). Sizes `16 20 24 28 32 40` (default 28; 40 is for floating launchers such as the workflow assistant, usually `shape="round"` with `glass-popover border`), `tone` `default | sidebar | danger`, `shape` `square | round`, `appearance="send"` for the round primary send button with idle disabled colours, `pressed` for toggles. `current` marks a navigation destination (`aria-current="page"`, selected look); `marker` adds the navigation rail's 2 px bar beside the button while it is current. Not for text buttons.
 
-**Chip** — `shared/ui/chip.tsx`. Compact triggers in composers, filters and toolbars. Sizes `inline` (20), `sm` (24) and `md` (28, default), optional `icon`, `selected`, `interactive={false}` for a static span. Wrap the label in a `<span>` so it truncates at 224 px.
+**Chip** — `shared/ui/chip.tsx`. A compact button for opening a picker, following a destination or toggling an option. Sizes `sm` (24 px, including message links) and `md` (28 px, default). `icon` supplies the leading glyph. `selected` applies the selected appearance, and `pressed` gives a toggle that appearance and sets `aria-pressed`. Wrap the label in a span so it truncates at the chip’s 224 px maximum width.
 
-**AttachmentChip** — `shared/ui/attachment-chip.tsx`. An attachment tile in the composer strip (`size="sm"`, 48 px) and in history (`md`, 80 px). `kind` `image` (default) shows the thumbnail from `src`, or a placeholder glyph without one; `file` shows a FileTypeIcon and the extension. `name` and `detail` (size, error) form the accessible name and the tooltip. `status` `ready | uploading | failed`: uploading dims the content under a Spinner, failed draws an error border. `onOpen` makes the tile a button that opens the image (the composer and history open a Dialog lightbox); `menu` (DropdownMenu items) makes it a menu trigger named `File actions for <name> · <detail>` instead; `onRemove` adds a 16 px round remove IconButton on the corner. Not for file names in a toolbar (use Chip).
+**Attachment** — `shared/ui/attachment.tsx`. `layout="tile"` renders a 48 px tile at `size="sm"` (default) or an 80 px tile at `size="md"`. `layout="inline"` renders a 20 px attachment in text with the file name and optional `detail`. `kind="image"` (default) uses a thumbnail from `src` or an image glyph. `kind="file"` uses FileTypeIcon and shows the extension on tiles. Both layouts support `status="ready" | "uploading" | "failed"`. Uploads show a spinner and suspend open and menu actions. Failure colours the tile border or inline file name.
 
-**AttachmentToken** — `shared/ui/attachment-token.tsx`. An attachment reference inside text: a 14 px thumbnail (`kind="image"`, or an image glyph without `src`), a FileTypeIcon (`kind="file"`) or a Spinner while uploading, then the file name and a muted `detail` such as the size, on a `bg-muted` 20 px pill that sits on the text line. Without `onOpen` or `menu` it is a static `role="img"` named `Image <name>, <detail>` or `File <name>, <detail>` (the composer); with `onOpen` it is a button named `Open <name>, <detail>` that opens the image, and with `menu` a DropdownMenu trigger named `File actions for <name>, <detail>` (history: Open, Show in folder). `status` `failed` colours the name as an error. Not a replacement for the strip (AttachmentChip). `icon` replaces the image glyph and `label` the `Image`/`File` prefix of the accessible name, so a code comment token (`label="Code comment"`, a file glyph, `file:lines` in mono) uses the same pill.
+Supply `onOpen` for a lightbox trigger or `menu` for file actions. `onRemove` adds a corner button on tiles and an adjacent button inline. `icon` overrides the leading visual and `label` sets the prefix of the static accessible name. A code comment uses a file glyph and `label="Code comment"`. Without an open or menu action the attachment preview is a named image. Accessible names include the file name and any detail.
 
-**FileTypeIcon** — `shared/ui/file-type-icon.tsx`. A muted file glyph chosen from the file name's extension (image, document, spreadsheet, data, archive, audio, video, program, code, other; the mapping lives in `shared/lib/file-category.ts`). Size it with `className`. Used by AttachmentChip and AttachmentToken; use it wherever a file name needs a type hint.
+**FileTypeIcon** — `shared/ui/file-type-icon.tsx`. A muted file glyph chosen from the file name's extension (image, document, spreadsheet, data, archive, audio, video, program, code, other; the mapping lives in `shared/lib/file-category.ts`). Size it with `className`. Used by Attachment; use it wherever a file name needs a type hint.
 
 **Input / Textarea** — `shared/ui/input.tsx`, `shared/ui/textarea.tsx`. Input sizes are `sm`, `md` and `lg`. Textarea sizes are `sm` and `md`. Both support `variant="ghost"` for fields whose container shows focus, such as inline titles and the workflow assistant composer. Set `resize="none"` to disable resizing in a Textarea. Input also has `variant="token"`: a filled, monospaced field for a value that is a template such as `{{ item.model }}`, shown in place of a picker with an IconButton beside it that returns to a fixed value. Invalid uses `aria-invalid`, which draws an error border.
 
@@ -166,7 +166,7 @@ Paths are relative to `apps/desktop/src/renderer/src`.
 
 **Tabs** — `shared/ui/tabs.tsx`. `variant="underline"` with a sliding indicator for panel sections; `variant="editor"` for open documents with `closable` tabs (`onClose`, middle click, Delete). Render content in `TabPanel` with the same `idPrefix` so ARIA wiring matches.
 
-**NavList / NavItem** — `shared/ui/nav-list.tsx`. Vertical navigation (settings sections, sidebar destinations). `selected` sets `aria-current="page"`; `trailing` holds a CountBadge; tones `default`, `sidebar` and `flat`; sizes `sm` (28) and `md` (32).
+**NavList / NavItem** — `shared/ui/nav-list.tsx`. Vertical navigation (settings sections, sidebar destinations). `selected` sets `aria-current="page"`; `trailing` can hold a numeric Badge; tones `default`, `sidebar` and `flat`; sizes `sm` (28) and `md` (32).
 
 **Tooltip / Hint** — `shared/ui/tooltip.tsx`. `TooltipContent` variants `label` (single line, optional `shortcut`) and `panel` (short explanation). `Hint` wraps any trigger in one line. Do not use for essential information.
 
@@ -182,9 +182,9 @@ Paths are relative to `apps/desktop/src/renderer/src`.
 
 **ConfirmDialog** — `shared/ui/confirm-dialog.tsx`. Confirmation before an action that cannot be undone from the same place: removing a computer, revoking a device, deleting an automation. An `alertdialog` with `title`, `description`, optional `children` for extra context, a ghost Cancel that takes the initial focus and a `confirmLabel` button (`tone` `destructive` default, or `default`). `onConfirm` may return a promise; while it runs both buttons are disabled, `pendingLabel` replaces the label, Escape and the backdrop do nothing, and the dialog closes when it settles, unless `onConfirm` resolves to `false`: then it stays open so `children` can show the error. Reversible actions (archive, move) do not ask. Name the confirm button with the verb and object, not "OK". Triggers carry `aria-haspopup="dialog"`. Confirmations use the default card surface.
 
-**Badge / CountBadge** — `shared/ui/badge.tsx`. Short status labels. `tone` `neutral | info | success | warning | error`, `appearance` `soft | outline`, `size` `xs | sm`. CountBadge shows numbers above 99 as `99+` and supports `strong` and `muted` tones. Not for interactive filters (use Chip).
+**Badge** — `shared/ui/badge.tsx`. The static pill for short labels and counts. Labels accept a `tone` from `Tone` (default `neutral`), `appearance="soft" | "outline"` and `size="xs" | "sm"` (default `sm`). Pass a numeric `count` for navigation or action totals. Counts default to `xs`, display values above 99 as `99+` and support `emphasis="strong" | "muted"` (default `strong`). Use Chip for a filter or toggle.
 
-**StatusDot** — `shared/ui/status-dot.tsx`. A 6 or 8 px dot with the Badge tones plus `accent` and `strong`. Use `pulse` for live activity and `ringClassName` to cut the dot out of a surface. `variant` `solid` (default), `hollow` (a 1.5 px ring for a muted or unreachable state such as an offline computer) and `spinner` (a Spinner in the tone's colour that takes the same layout box as the dot, so rows keep their alignment; the global reduced-motion rule stops the rotation and leaves a static arc). Give it a `label` when the dot is the only signal. It accepts a `ref`, so it can be a tooltip trigger.
+**StatusDot** — `shared/ui/status-dot.tsx`. A 6 or 8 px dot with a `Tone`. Use `pulse` for live activity and `ringClassName` to cut the dot out of a surface. `variant` `solid` (default), `hollow` (a 1.5 px ring for a muted or unreachable state such as an offline computer) and `spinner` (a Spinner in the tone's colour that takes the same layout box as the dot, so rows keep their alignment; the global reduced-motion rule stops the rotation and leaves a static arc). Give it a `label` when the dot is the only signal. It accepts a `ref`, so it can be a tooltip trigger.
 
 Session rows use one StatusDot (`md`) as their only status glyph, mapped in `widgets/session-sidebar/session-indicator.ts`:
 
@@ -225,7 +225,9 @@ Hovering the dot or, after a short delay, the row, or focusing the row from the 
 
 **EmptyState** — `shared/ui/empty-state.tsx`. Icon tile, `text-title` title, description and actions; `size` `md` for whole views, `sm` inside lists and popovers.
 
-**StatusMessage / InlineNotice** — `shared/ui/status-message.tsx`, `shared/ui/inline-notice.tsx`. Replaces ad-hoc `role="status"` and `role="alert"` paragraphs. Tones `info | loading | success | warning | error`; error uses `role="alert"`, the others `role="status"`. `variant="inline"` is 11 px toned text; `variant="notice"` (InlineNotice) is a 12 px muted block with a toned icon and an accent background for anything but info.
+**StatusMessage** — `shared/ui/status-message.tsx`. `variant="inline"` (default) is an 11 px line with toned text. `variant="notice"` is a padded 12 px block with a toned icon and a subtle fill for success, warning and error. `tone` accepts `Tone` (default `neutral`) or `loading` for a spinner. Use `icon={false}` for a text-only line or a named loading placeholder. A notice can have a `title` above the description and `actions` beside it. Actions wrap when the row runs out of room. Errors use `role="alert"`. The other tones use `role="status"` unless `announce="assertive"` is set for a warning or validation group that must be announced immediately.
+
+Omit `layout` for the variant’s spacing. Use `full-row` to span a grid, `fill` to occupy the remaining flex space, `inset` for a horizontal inset, `compact` for a small inset on both axes, and `padded` or `roomy` for stand-alone panel content.
 
 **Toast / ToastRegion** — `shared/ui/toast.tsx`. A transient confirmation of something that just happened, with at most one action such as Undo. ToastRegion is the fixed bottom-centre `section` named Notifications that stacks toasts; Toast is a glass row with a toned icon (`tone` `info | success | error | loading`), a `title`, an optional muted `description`, an `action` (`label`, `onClick`, `disabled`) shown as a small ghost Button and an optional `onDismiss` close button. It is `role="status"` with `aria-live="polite"`, or `role="alert"` for errors, and never takes focus, so its action is reached with Tab. It fades and slides in over `duration-base`, which the global reduced-motion rule removes. The caller owns the timer and removes the toast when its action expires. Not for errors that need a decision (use ConfirmDialog or StatusMessage) or for permanent state.
 
@@ -249,17 +251,17 @@ Hovering the dot or, after a short delay, the row, or focusing the row from the 
 
 **SettingsSection / SettingsRow** — `shared/ui/settings-section.tsx`. Settings pages. SettingsSection heads flat rows with a SectionLabel (`action` sits on its right). Subtle dividers separate rows on the canvas. The page title lives in the Settings header. SettingsRow aligns the title and controls on one line and puts the `text-xs` description below them. SettingsRows provides the same flat dividers for rows under an existing heading, such as Starter routines. Put status lines in the description as StatusMessage. Use Field for stacked settings inputs, with a muted label and subtle hint below the input. Set `resize="none"` on settings textareas to keep content-driven height without a resize handle.
 
-The composer MCP chip opens an inventory Popover with ListRow for server names, scopes and transports, and StatusMessage for availability and configuration errors. Show the hook policy in a separate row. Place the repository trust InlineNotice above the session composer with the definition summary and Trust and Not now actions. The MCP popover can reopen a dismissed notice. The new-session form omits the MCP field.
+The composer MCP chip opens an inventory Popover with ListRow for server names, scopes and transports, and StatusMessage for availability and configuration errors. Show the hook policy in a separate row. Place the repository trust StatusMessage above the session composer. Its Review repository action opens the definition review with Trust and Not now. The MCP popover can reopen a dismissed notice. The new-session form omits the MCP field.
 
 ### Domain glyphs
 
-**StatusIcon** and the tone map — `entities/status`. `status` `success | error | warning | info | pending | running | idle`; `statusTones` maps each to a `Tone`, `toneText` maps a tone to its text class. Session rows use the StatusDot mapping above; workflow tones re-export the same map. ChecksIcon is built on StatusIcon.
+**Tone** — `entities/status/tone.ts` exports `neutral | info | success | warning | error` and the `toneText` class map. Badge, StatusDot, StatusMessage, Meter and Progress share the type. Toast uses its existing subset (`info | success | error`) and its loading state. StatusIcon uses `statusTones` to map `success | error | warning | info | pending | running | idle` to Tone. ChecksIcon is built on StatusIcon.
 
 **DiffStat, StatusLetter, FileGlyph** — `entities/file-change`. `+N −N` counts, the A/M/D/R letter for a changed file and the coloured file-type glyph. `widgets/workspace-files/file-glyph.tsx` re-exports FileGlyph.
 
 **SubsessionRow** — `entities/session/subsession-row.tsx`. One row for a worker or workflow step session, shared by the Agents panel (`widgets/session-subsessions`, a Popover with `surface="solid"` anchored to the quiet activity line above the composer) and the session card's Subsessions section. `density="two-line"` (`size="sm"`, Agents panel): a StatusDot (`info` spinner while working, `warning` when it needs approval, `error` when failed or interrupted, `success`, otherwise neutral), the title, the state word only for warning and error, the live elapsed time in muted tabular numbers, and a muted 2xs line with the provider mark and model plus the folder basename when it differs from `parentDirectory`; a 24 px danger IconButton Stop is revealed on hover and focus. `density="compact"` (session card): the provider mark with a StatusDot badge cut out of the `info-panel` surface (spinner, warning or error), the truncated title and the elapsed time right-aligned. Finished rows are dimmed to 60 % opacity. The status mapping lives in `entities/session/subsession-status.ts`; the conversation's worker list (`widgets/delegations`) reuses it for its own rows, which add an on-demand details disclosure and inline worker decisions.
 
-**ProjectChip** — `shared/ui/project-chip.tsx`. Hash-coloured project swatch for the header breadcrumb and automation chips; it carries no domain type, so it stays in shared. Session rows do not use it: the leading slot holds the status dot and the directory label identifies the project.
+**ProjectChip** — `shared/ui/project-chip.tsx`. A hash-coloured swatch based on the project name. The breadcrumb uses it beside the project name and automation rows use it inside a Badge. It is a decorative glyph with no visible label of its own.
 
 ### Live workflow graphs
 
@@ -267,19 +269,23 @@ Flows uses the workflow editor's step cards and connections in read-only mode. U
 
 ## Migrating existing code
 
-Later iterations move feature widgets onto the library area by area. Use these replacements:
+Use the shared components for these patterns.
 
 | Hand-rolled pattern                                                           | Library                                                            |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `cardIconButton` or a raw `<button className="size-6 …">`                     | `<IconButton size={24} label="…">`                                 |
 | Round send `Button` with `disabled:bg-send-idle …`                            | `<ComposerSend />` or `<IconButton appearance="send" shape="round">` |
 | `size="sm" className="h-7"` on Button                                         | `size="sm"` (now 28 px)                                            |
-| Raw `<button>` toggles with `aria-pressed:bg-highlight`                       | `<IconButton pressed>` or `<SegmentedControl mode="toggle">`       |
+| Labelled pill toggle                                                          | `<Chip pressed={isOn}>`                                             |
+| Static label or numeric pill                                                    | `<Badge>` or `<Badge count={total}>`                                  |
+| File or image preview in a strip or a message                                   | `<Attachment layout="tile">` or `<Attachment layout="inline">`        |
+| Notice with an action                                                           | `<StatusMessage variant="notice" actions={button}>`                   |
+| Notice with repeated panel or grid spacing                                      | Choose a StatusMessage `layout`.                                     |
 | `widgets/workflow-graph-editor/inspector/fields.tsx` `Segmented`              | `<SegmentedControl fullWidth mode="single" | "toggle">`            |
 | `PanelTabs` and other `role="tablist"` rows                                   | `<Tabs variant="underline">` + `<TabPanel>`                        |
 | Settings nav buttons, sidebar nav buttons                                     | `<NavList>` + `<NavItem tone="default" | "sidebar" | "flat">`               |
 | Hand-styled tree and session rows                                             | Choose the tree, compact or two-line density in ListRow.          |
-| `<p role="status" className="text-[11px] …">`                                 | `<StatusMessage tone="info" | "loading">`                          |
+| `<p role="status" className="text-[11px] …">`                                 | `<StatusMessage>` or `<StatusMessage tone="loading">`                          |
 | `<p role="alert" className="text-destructive …">`                             | `<StatusMessage tone="error">`                                     |
 | Icon tile + title + description empty views                                   | `<EmptyState>`                                                     |
 | `UsageBar`, cost bars, `h-1 rounded-full` fills                               | `<Meter>` or `<Progress>`                                          |

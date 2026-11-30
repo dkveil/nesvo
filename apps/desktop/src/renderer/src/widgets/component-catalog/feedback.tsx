@@ -17,7 +17,23 @@ import {
   StateCaption,
 } from './specimen';
 
-const BADGE_TONES: Tone[] = ['neutral', 'info', 'success', 'warning', 'error'];
+const TONES: Tone[] = ['neutral', 'info', 'success', 'warning', 'error'];
+
+const messages = {
+  neutral: 'This folder has no workflows yet.',
+  info: 'Applies from the next turn.',
+  success: 'Workflow saved.',
+  warning: 'The computer runs an older host.',
+  error: 'Could not reach the computer.',
+  loading: 'Loading branches…',
+} satisfies Record<Tone | 'loading', string>;
+
+const layouts = [
+  ['inset', 'Inset'],
+  ['compact', 'Compact'],
+  ['padded', 'Padded'],
+  ['roomy', 'Roomy'],
+] as const;
 
 export function FeedbackSection() {
   return (
@@ -28,21 +44,23 @@ export function FeedbackSection() {
     >
       <Specimen title="Badge" source="shared/ui/badge.tsx">
         <SpecimenRow label="soft · sm">
-          {BADGE_TONES.map(tone => (
+          {TONES.map(tone => (
             <Badge key={tone} tone={tone}>
               {tone}
             </Badge>
           ))}
         </SpecimenRow>
         <SpecimenRow label="outline · sm">
-          {BADGE_TONES.map(tone => (
+          {TONES.map(tone => (
             <Badge key={tone} tone={tone} appearance="outline">
               {tone}
             </Badge>
           ))}
         </SpecimenRow>
         <SpecimenRow label="xs">
-          <Badge size="xs">Plan first</Badge>
+          <Badge size="xs">
+            <CalendarClock /> Scheduled
+          </Badge>
           <Badge size="xs" tone="info" appearance="outline">
             Project
           </Badge>
@@ -59,7 +77,7 @@ export function FeedbackSection() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Specimen title="StatusDot" source="shared/ui/status-dot.tsx">
           <SpecimenRow label="sm · md">
-            {BADGE_TONES.map(tone => (
+            {TONES.map(tone => (
               <StateCaption key={tone} label={tone}>
                 <span className="flex items-center gap-1.5">
                   <StatusDot tone={tone} />
@@ -184,33 +202,67 @@ export function FeedbackSection() {
         </div>
       </Specimen>
       <Specimen title="StatusMessage" source="shared/ui/status-message.tsx">
-        <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <StatusMessage tone="loading">
-              Loading sample branches…
+        <div className="grid gap-3 md:grid-cols-2">
+          <StateCaption label="Inline">
+            {([...TONES, 'loading'] as const).map(tone => (
+              <StatusMessage key={tone} tone={tone}>
+                {messages[tone]}
+              </StatusMessage>
+            ))}
+            <StatusMessage icon={false}>No leading icon</StatusMessage>
+          </StateCaption>
+          <StateCaption label="Notice">
+            {([...TONES, 'loading'] as const).map(tone => (
+              <StatusMessage
+                key={tone}
+                tone={tone}
+                variant="notice"
+                className="w-full"
+              >
+                {messages[tone]}
+              </StatusMessage>
+            ))}
+          </StateCaption>
+        </div>
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          announce="assertive"
+          title="The file changed"
+          actions={
+            <Button variant="outline" size="xs">
+              Reload
+            </Button>
+          }
+        >
+          Compare the current file before applying the changes.
+        </StatusMessage>
+      </Specimen>
+      <Specimen
+        title="StatusMessage layouts"
+        source="shared/ui/status-message.tsx"
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <StatusMessage layout="full-row" className="rounded-control border">
+            Full grid row
+          </StatusMessage>
+          {layouts.map(([layout, label]) => (
+            <StatusMessage
+              key={layout}
+              layout={layout}
+              className="rounded-control border"
+            >
+              {label}
             </StatusMessage>
-            <StatusMessage tone="info">
-              Applies from the next turn.
-            </StatusMessage>
-            <StatusMessage tone="success">Saved sample workflow.</StatusMessage>
-            <StatusMessage tone="warning">
-              The sample computer runs an older host.
-            </StatusMessage>
-            <StatusMessage tone="error">
-              Could not reach the sample computer.
-            </StatusMessage>
-          </div>
-          <div className="space-y-2">
-            <StatusMessage variant="notice">
-              Sample note: this folder has no workflows yet.
-            </StatusMessage>
-            <StatusMessage variant="notice" tone="warning">
-              Sample warning: the saved diff is older than the branch.
-            </StatusMessage>
-            <StatusMessage variant="notice" tone="error">
-              Sample error: the pull request could not be loaded.
-            </StatusMessage>
-          </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <StatusMessage layout="fill" className="rounded-control border">
+            Fills the available space in a row
+          </StatusMessage>
+          <Button size="xs" variant="ghost">
+            Refresh
+          </Button>
         </div>
       </Specimen>
       <Specimen title="Toast" source="shared/ui/toast.tsx · ToastRegion">
