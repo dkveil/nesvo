@@ -263,6 +263,11 @@ export const gapScenarios: Scenario[] = [
       };
     },
   ),
+  alias(
+    'A05',
+    'GA-23',
+    'Message links: file, GitHub, preview and session chips',
+  ),
   alias('RC5', 'GA-24', 'Workers section: interrupted workers with Continue'),
   alias('RV3b', 'GA-25', 'Saved diff panel: incomplete diff warning'),
   alias('RV4b', 'GA-26', 'Session changes panel: error'),
