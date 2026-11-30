@@ -66,6 +66,7 @@
 !/apps/host/tests/codex-fixture.mjs
 !/apps/host/tests/workflow-hold-fixture.mjs
 !/apps/host/tests/terminal-environment.test.mjs
+!/apps/host/tests/environment-spawn-sites.test.mjs
 !/packages/
 /packages/*
 !/packages/contracts/

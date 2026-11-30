@@ -27,6 +27,19 @@ import type { ShellCandidate } from './capture';
 export const ENVIRONMENT_DECLARATION = 'environment';
 const SETTING_KEY = 'terminal-environment';
 const VALUE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+export const CODE_LOADING_VARIABLES = [
+  'NODE_OPTIONS',
+  'LD_*',
+  'DYLD_*',
+  'BASH_ENV',
+  'ENV',
+  'GIT_SSH_COMMAND',
+  'GIT_CONFIG_*',
+  'PYTHONPATH',
+  'PYTHONSTARTUP',
+  'PERL5OPT',
+  'RUBYOPT',
+] as const;
 
 const stored = z
   .strictObject({
@@ -237,7 +250,7 @@ export class TerminalEnvironmentSettings {
           };
         },
         value => this.save(value),
-        () => 'direct',
+        () => 'review',
         this.validate,
       ),
       sanitize: this.sanitize,
@@ -262,8 +275,16 @@ export class TerminalEnvironmentSettings {
       description: [
         'Terminal environment for sessions and automations on this computer:',
         ...(value.shell ? ['• Source shell: ' + value.shell] : []),
-        ...Object.keys(value.variables ?? {}).map(
-          name => '• Adds variable ' + name,
+        ...Object.keys(value.variables ?? {}).map(name =>
+          CODE_LOADING_VARIABLES.some(pattern =>
+            pattern.endsWith('*')
+              ? name.startsWith(pattern.slice(0, -1))
+              : name === pattern,
+          )
+            ? '• Adds variable ' +
+              name +
+              ' (it changes which code programs load)'
+            : '• Adds variable ' + name,
         ),
         ...(value.removeVariables ?? []).map(name => '• Removes ' + name),
         ...(value.tools ?? []).map(name => '• Checks tool ' + name),

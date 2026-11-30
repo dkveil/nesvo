@@ -447,10 +447,7 @@ export class TerminalEnvironment {
   }
 
   child(options: ChildOptions = {}) {
-    return childEnvironment(this.compose().environment, this.platform, {
-      testMode: this.inherited.NESVO_TEST_MODE === '1',
-      ...options,
-    });
+    return childEnvironment(this.compose().environment, this.platform, options);
   }
 
   childEnvironment(options: ChildOptions = {}): Environment {

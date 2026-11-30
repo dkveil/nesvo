@@ -227,7 +227,6 @@ export type ChildOptions = {
   restricted?: { needs: readonly string[] } | false;
   set?: Readonly<Record<string, string | undefined>>;
   keepNesvo?: readonly string[];
-  testMode?: boolean;
 };
 
 export const childEnvironment = (
@@ -242,7 +241,7 @@ export const childEnvironment = (
     if (
       /^NESVO_/i.test(name) &&
       !options.keepNesvo?.includes(name) &&
-      !(options.testMode && TEST_PASSTHROUGH.test(name))
+      !TEST_PASSTHROUGH.test(name)
     )
       continue;
     if (
