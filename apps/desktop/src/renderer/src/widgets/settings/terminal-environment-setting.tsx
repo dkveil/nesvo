@@ -119,6 +119,15 @@ function EnvironmentNotices({
           {`The shell did not report its environment${failed?.detail ? `: ${failed.detail}` : '.'} Sessions get ${sourceLabels[diagnostics.source].toLowerCase()} until the shell answers.`}
         </StatusMessage>
       )}
+      {diagnostics.source === 'registry' && failed?.step === 'login-shell' && (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title="Using the registry environment"
+        >
+          {`${failed.program ?? 'The shell'} did not report its environment${failed.detail ? `: ${failed.detail}` : '.'} Sessions get the Windows registry environment without your shell profile.`}
+        </StatusMessage>
+      )}
       {diagnostics.refresh.state === 'failed' && (
         <StatusMessage
           variant="notice"

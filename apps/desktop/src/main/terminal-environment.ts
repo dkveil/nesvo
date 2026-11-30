@@ -21,7 +21,16 @@ const isWritable = (path: string) => {
   }
 };
 
+const testLaunchStates = ['disk-image', 'read-only', 'installed'] as const;
+
 export const launchLocation = () => {
+  const testState = testLaunchStates.find(
+    state =>
+      process.env.NESVO_TEST_MODE === '1' &&
+      process.env.NESVO_TEST_LAUNCH_STATE === state,
+  );
+  if (testState)
+    return { state: testState, location: '/Volumes/Nesvo/Nesvo.app' };
   if (process.platform !== 'darwin' || !app.isPackaged)
     return { state: 'not-applicable' as const, location: null };
   const bundle = bundlePath();
