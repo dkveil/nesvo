@@ -2362,7 +2362,9 @@ if (args.length === 1 && args[0] === '--version') {
       const answer = await nextFrame();
       assert.equal(answer.response.request_id, requestId);
       const allowed = answer.response.response.behavior === 'allow';
-      let output = allowed ? null : answer.response.response.message;
+      let output = allowed
+        ? null
+        : String(answer.response.response.message).slice(0, 100);
       if (allowed && process.platform !== 'win32')
         try {
           output = execFileSync('/bin/sh', ['-c', shellCommand], {
