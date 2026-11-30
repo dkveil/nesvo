@@ -13,7 +13,14 @@ execFileSync(
   process.platform === 'win32' ? 'bun.exe' : 'bun',
   [
     'build',
-    ...['shell-syntax', 'capture', 'compose', 'source', 'executables'].map(
+    ...[
+      'shell-syntax',
+      'capture',
+      'compose',
+      'source',
+      'executables',
+      'references',
+    ].map(
       name => join(sources, name + '.ts'),
     ),
     '--target=node',
@@ -41,6 +48,12 @@ const { childEnvironment, composeEnvironment, mergePath } =
   await load('compose');
 const { TerminalEnvironment } = await load('source');
 const { executableCandidates, windowsExtensions } = await load('executables');
+const {
+  missingProgramHint,
+  referencedVariables,
+  restrictedReferences,
+  withheldNotice,
+} = await load('references');
 process.on('exit', () => {
   try {
     execFileSync(process.platform === 'win32' ? 'cmd.exe' : 'rm', process.platform === 'win32' ? ['/d', '/c', 'rmdir', '/s', '/q', bundle] : ['-rf', bundle]);
@@ -471,4 +484,44 @@ test('a real POSIX shell with a fixture profile reports its environment', posixO
     assert.equal(environment.TERM, undefined);
     assert.ok(diagnostics.variableNames.every(name => !name.includes('=')));
   }
+});
+
+test('step text references are found in every shell syntax', () => {
+  assert.deepEqual(
+    referencedVariables(
+      'echo $GH_TOKEN ${NPM_TOKEN:-x} %API_KEY% $env:AZURE_SECRET $1 $$',
+    ).sort(),
+    ['API_KEY', 'AZURE_SECRET', 'GH_TOKEN', 'NPM_TOKEN'],
+  );
+  assert.deepEqual(
+    restrictedReferences('gh pr list --repo $REPO; echo $GH_TOKEN $NPM_TOKEN', [
+      'NPM_TOKEN',
+    ]),
+    ['GH_TOKEN'],
+  );
+  assert.match(
+    withheldNotice(['GH_TOKEN', 'NPM_TOKEN']),
+    /^Nesvo removed GH_TOKEN, NPM_TOKEN because .* needs: \[env:GH_TOKEN, env:NPM_TOKEN\]/,
+  );
+  assert.equal(withheldNotice([]), null);
+});
+
+test('a missing program is recognised by exit code and standard shell messages only', () => {
+  assert.ok(missingProgramHint(127, ''));
+  assert.ok(missingProgramHint(1, 'zsh: command not found: gh'));
+  assert.ok(missingProgramHint(1, 'sh: 1: gh: not found'));
+  assert.ok(
+    missingProgramHint(
+      1,
+      "'gh' is not recognized as an internal or external command,",
+    ),
+  );
+  assert.ok(
+    missingProgramHint(
+      1,
+      "gh : The term 'gh' is not recognized as a name of a cmdlet, function, script file, or executable program.",
+    ),
+  );
+  assert.equal(missingProgramHint(0, 'command not found'), null);
+  assert.equal(missingProgramHint(2, 'cat: x: No such file or directory'), null);
 });

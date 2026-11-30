@@ -104,6 +104,7 @@ export type StepExecution = {
   signal: AbortSignal;
   evidence: StepEvidence;
   environment: NodeJS.ProcessEnv;
+  environmentTrust?: 'full' | 'restricted';
   now: () => Date;
   link: (sessionId: string) => void;
   saveDeliveredRules?: (
@@ -197,6 +198,7 @@ export type RunnerPorts = {
   stopChildren?: (runId: string) => void;
   createManualSession?: (run: WorkflowRun) => string;
   environment?: NodeJS.ProcessEnv;
+  environmentTrust?: (run: WorkflowRun) => Promise<'full' | 'restricted'>;
   browserSteps?: boolean;
   projectBrowser?: () => boolean;
   ruleMetrics?: {
@@ -859,6 +861,9 @@ export class WorkflowRunner {
   private readonly stopChildren: RunnerPorts['stopChildren'];
   private readonly createManualSession: RunnerPorts['createManualSession'];
   private readonly environmentPort: NodeJS.ProcessEnv | undefined;
+  private readonly environmentTrust:
+    | ((run: WorkflowRun) => Promise<'full' | 'restricted'>)
+    | undefined;
 
   private get environment(): NodeJS.ProcessEnv {
     return this.environmentPort ?? terminalEnvironment.host();
@@ -889,6 +894,7 @@ export class WorkflowRunner {
     this.stopChildren = ports.stopChildren;
     this.createManualSession = ports.createManualSession;
     this.environmentPort = ports.environment;
+    this.environmentTrust = ports.environmentTrust;
     this.browserSteps = ports.browserSteps === true;
     this.projectBrowser = ports.projectBrowser ?? (() => false);
     this.ruleMetrics = ports.ruleMetrics;
@@ -1699,8 +1705,14 @@ export class WorkflowRunner {
       .then(() =>
         this.environmentPort ? undefined : terminalEnvironment.ensureFresh(),
       )
-      .then(() => {
+      .then(async () => {
         execution.environment = this.environment;
+        execution.environmentTrust =
+          run.workflow.source.scope === 'global'
+            ? 'full'
+            : ((await this.environmentTrust?.(execution.run).catch(
+                () => 'restricted' as const,
+              )) ?? 'full');
         return executor(execution);
       })
       .catch((): StepOutcome => ({

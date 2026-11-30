@@ -48110,3 +48110,160 @@ test(
     }
   },
 );
+
+test(
+  'untrusted repository steps run without secret-named variables and say so, trusted sources keep them',
+  { ...posixShellFixture, timeout: 180_000 },
+  async t => {
+    const fixture = await environmentFixture('nesvo-env-trust-');
+    t.after(() =>
+      rm(fixture.root, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    await fixture.executable(
+      fixture.shell,
+      [
+        '#!/bin/sh',
+        `PATH='${fixture.tools}:/usr/bin:/bin'`,
+        'FIXTURE_TOKEN=token-from-shell',
+        'export PATH FIXTURE_TOKEN',
+        'exec /bin/sh -c "$4"',
+        '',
+      ].join('\n'),
+    );
+    const workflowsHome = join(fixture.root, 'global-workflows');
+    const host = launch(
+      join(fixture.root, 'data'),
+      join(fixture.root, 'pids.json'),
+      {
+        NESVO_TEST_MODE: '1',
+        PATH: '/usr/bin:/bin',
+        HOME: fixture.home,
+        SHELL: fixture.shell,
+        NESVO_LOGIN_SHELL: fixture.shell,
+        NESVO_WORKFLOWS_HOME: workflowsHome,
+      },
+    );
+    t.after(async () => {
+      if (host.child.exitCode === null) await host.stop();
+    });
+    await whenEnvironmentReady(host);
+    const write = async (path, content) => {
+      await mkdir(join(path, '..'), { recursive: true });
+      await writeFile(path, content);
+    };
+    const step = (name, body, needs = '') =>
+      `---\nname: ${name}\ntype: command\nphase: pre-done\n${needs}---\n${body}\n`;
+    const project = join(fixture.repo, '.agents', 'workflows');
+    await write(
+      join(project, 'steps', 'secret-read.md'),
+      step('secret-read', 'echo "token:${FIXTURE_TOKEN:-missing}"; exit 3'),
+    );
+    await write(
+      join(project, 'steps', 'secret-declared.md'),
+      step(
+        'secret-declared',
+        'echo "token:${FIXTURE_TOKEN:-missing}"',
+        'needs: [env:FIXTURE_TOKEN]\n',
+      ),
+    );
+    await write(
+      join(project, 'steps', 'missing-tool.md'),
+      step('missing-tool', 'definitely-missing-nesvo-tool --version'),
+    );
+    for (const name of ['secret-read', 'secret-declared', 'missing-tool']) {
+      await write(
+        join(project, 'workflows', `${name}-flow.md`),
+        `---
+name: ${name}-flow
+steps: [${name}]
+---
+`,
+      );
+      await write(
+        join(fixture.repo, '.agents', 'tasks', `${name}.md`),
+        `---
+workflow: ${name}-flow
+title: ${name}
+---
+Check.
+`,
+      );
+    }
+    await write(
+      join(workflowsHome, 'steps', 'global-read.md'),
+      step('global-read', 'echo "token:${FIXTURE_TOKEN:-missing}"'),
+    );
+    await write(
+      join(workflowsHome, 'workflows', 'global-trust.md'),
+      '---\nname: global-trust\nsteps: [global-read]\n---\n',
+    );
+    await write(
+      join(fixture.repo, '.agents', 'tasks', 'global.md'),
+      '---\nworkflow: global-trust\ntitle: Global\n---\nCheck global.\n',
+    );
+    const runSteps = async (spec, workflowName) => {
+      const started = await host.request('start-workflow-task', {
+        specPath: join('.agents', 'tasks', spec),
+        workflowName,
+        provider: 'Claude Code',
+        model: 'sonnet',
+        mode: 'read-only',
+        isolation: 'none',
+        directory: fixture.repo,
+        gateProvider: 'Claude Code',
+        gateModel: 'sonnet',
+      });
+      assert.equal(started.type, 'workflow-run', JSON.stringify(started));
+      for (let attempt = 0; attempt < 900; attempt++) {
+        const { detail } = await host.request('get-workflow-run', {
+          runId: started.run.id,
+        });
+        if (detail.run.finishedAt || detail.run.status === 'failed')
+          return detail.steps;
+        if (
+          detail.steps.length > 0 &&
+          detail.steps.every(item => item.result || item.state === 'skipped')
+        )
+          return detail.steps;
+        await delay(100);
+      }
+      assert.fail('The workflow did not settle.');
+    };
+    const named = (steps, name) =>
+      steps.filter(item => item.name === name).at(-1)?.result;
+    const read = named(
+      await runSteps('secret-read.md', 'secret-read-flow'),
+      'secret-read',
+    );
+    assert.ok(read);
+    assert.match(
+      read.summary.split('\n')[0],
+      /^Nesvo removed FIXTURE_TOKEN because this workflow comes from a source that is not trusted\. Add needs: \[env:FIXTURE_TOKEN\]/,
+    );
+    assert.match(read.summary, /token:missing/);
+    const declared = named(
+      await runSteps('secret-declared.md', 'secret-declared-flow'),
+      'secret-declared',
+    );
+    assert.ok(declared);
+    assert.ok(!declared.summary.includes('Nesvo removed'), declared.summary);
+    assert.ok(!declared.summary.includes('token:missing'), declared.summary);
+    const missing = named(
+      await runSteps('missing-tool.md', 'missing-tool-flow'),
+      'missing-tool',
+    );
+    assert.ok(missing);
+    assert.match(
+      missing.summary,
+      /A program was not found in the environment this step received/,
+    );
+    const global = await runSteps('global.md', 'global-trust');
+    const globalRead = named(global, 'global-read');
+    assert.ok(globalRead);
+    assert.ok(!globalRead.summary.includes('Nesvo removed'));
+    assert.ok(
+      !globalRead.summary.includes('token:missing'),
+      globalRead.summary,
+    );
+  },
+);

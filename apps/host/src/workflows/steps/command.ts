@@ -12,13 +12,18 @@ import { filterResultText } from '../evidence';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { NO_OUTPUTS, parseStepOutputs } from './outputs';
 import {
+  missingProgramHint,
+  withheldNotice,
+} from '../../environment/references';
+import {
   OwnedProcessError,
   TailBuffer,
   runOwnedProcess,
   type OwnedProcessResult,
 } from './process';
 
-export const SECRET_VARIABLE = /(^|_)(KEY|TOKEN|SECRET|PASSWORD)$/i;
+export { SECRET_NAME as SECRET_VARIABLE } from '../../environment/compose';
+import { SECRET_NAME as SECRET_VARIABLE } from '../../environment/compose';
 export const STEP_OUTPUT_BYTES = workflowLimits.evidenceBytesPerStep;
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000;
@@ -29,6 +34,7 @@ export type ShellRun = {
   failure: string | null;
   log: string;
   secrets: string[];
+  withheld: string[];
   evidence: Evidence[];
   finishedAt: string;
 };
@@ -39,6 +45,7 @@ const envName = (value: string) =>
 export function stepEnvironment(execution: StepExecution): {
   env: NodeJS.ProcessEnv;
   secrets: string[];
+  withheld: string[];
 } {
   const inherited = execution.environment;
   const allowed = new Set(
@@ -46,15 +53,20 @@ export function stepEnvironment(execution: StepExecution): {
       .filter(need => need.startsWith('env:'))
       .map(need => need.slice('env:'.length)),
   );
+  const restricted = execution.environmentTrust === 'restricted';
   const env: NodeJS.ProcessEnv = {};
   const secrets: string[] = [];
+  const withheld: string[] = [];
   for (const [name, value] of Object.entries(inherited)) {
     if (value == null) continue;
     const listed = allowed.has(name);
     if (!listed && name.startsWith('NESVO_')) continue;
     if (SECRET_VARIABLE.test(name)) {
-      if (!listed) continue;
-      secrets.push(value);
+      if (restricted && !listed) {
+        withheld.push(name);
+        continue;
+      }
+      if (value) secrets.push(value);
     }
     env[name] = value;
   }
@@ -78,6 +90,7 @@ export function stepEnvironment(execution: StepExecution): {
       GIT_TERMINAL_PROMPT: '0',
     },
     secrets,
+    withheld: withheld.sort(),
   };
 }
 
@@ -129,7 +142,7 @@ export async function runShellStep(
   execution: StepExecution,
   invocation?: LocalInvocation,
 ): Promise<ShellRun | null> {
-  const { env, secrets } = stepEnvironment(execution);
+  const { env, secrets, withheld } = stepEnvironment(execution);
   const combined = new TailBuffer(STEP_OUTPUT_BYTES);
   let result: OwnedProcessResult | null = null;
   let failure: string | null = null;
@@ -178,6 +191,7 @@ export async function runShellStep(
     failure: failure ? filterResultText(failure, secrets) : null,
     log,
     secrets,
+    withheld,
     evidence: [{ kind: 'log', label: 'Output', path: file, text: null, url: null }],
     finishedAt: execution.now().toISOString(),
   };
@@ -196,7 +210,15 @@ export function outcomeSummary(
         ? `Exit code ${run.process.code}.`
         : `Ended by signal ${run.process?.signal ?? 'unknown'}.`;
   const tail = run.log.trimEnd().slice(-SUMMARY_TAIL_CHARS).trim();
-  const summary = [head, ...extra, ...(tail ? [`Last output:\n${tail}`] : [])].join(
+  const withheld = withheldNotice(run.withheld);
+  const missing = missingProgramHint(run.process?.code ?? null, run.log);
+  const summary = [
+    ...(withheld ? [withheld] : []),
+    head,
+    ...(missing ? [missing] : []),
+    ...extra,
+    ...(tail ? [`Last output:\n${tail}`] : []),
+  ].join(
     '\n\n',
   );
   return summary.length > stepResultLimits.summary

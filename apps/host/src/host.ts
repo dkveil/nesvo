@@ -1831,6 +1831,20 @@ export const serveHost = ({
               ) ?? null,
           };
           const runner = new WorkflowRunner({
+            environmentTrust: async run => {
+              for (const provider of ['Claude Code', 'Codex'] as const)
+                if (
+                  (await mcpPolicy
+                    .repositoryStatus(
+                      provider,
+                      run.projectRoot,
+                      probes.controller.signal,
+                    )
+                    .catch(() => 'unavailable')) === 'trusted'
+                )
+                  return 'full';
+              return 'restricted';
+            },
             store: workflowRunStore,
             emit,
             evidence,
