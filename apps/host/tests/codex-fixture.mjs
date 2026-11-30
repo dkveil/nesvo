@@ -1498,6 +1498,18 @@ if (args.length === 1 && args[0] === '--version') {
             join(thread.cwd, 'partial.txt'),
             'Work before interruption',
           );
+        if (
+          command === 'fixture:writable-disconnect' &&
+          process.env.NESVO_FIXTURE_RECOVERY_DISCONNECT === '1'
+        )
+          tool(
+            'completed',
+            commandItem('fixture-push', {
+              command: "bash -lc 'git push origin fixture'",
+              status: 'completed',
+              exitCode: 0,
+            }),
+          );
         delta('Codex fixture disconnected.');
         await new Promise(resolve => process.stdout.write('', resolve));
         if (

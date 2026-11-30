@@ -3459,11 +3459,11 @@ test(
     );
     assert.equal(secondLoss.interruption.recovery, 'owner');
     assert.match(secondLoss.error, /disconnected again/);
-    assert.equal(
-      secondLoss.activities.filter(item => item.title === 'Host continuation')
-        .length,
-      1,
+    const continuations = secondLoss.activities.filter(
+      item => item.title === 'Host continuation',
     );
+    assert.equal(continuations.length, 1);
+    assert.match(continuations[0].detail, /"pushRecorded":true/);
     assert.equal(
       secondLoss.activities.filter(item =>
         item.id.startsWith('workflow-recovery-'),
