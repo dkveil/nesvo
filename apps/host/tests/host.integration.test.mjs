@@ -47310,6 +47310,10 @@ test(
     );
     const tool = automationHarness(fallback, base);
     const fallbackJob = await tool.save({
+      rules: [
+        ...denyForcePush.rules,
+        { tool: 'Bash', pattern: 'fixture-tool *' },
+      ],
       prompt: 'fixture:autonomy-run ' + JSON.stringify(['fixture-tool']),
     });
     const ran = await tool.run(fallbackJob.id);
