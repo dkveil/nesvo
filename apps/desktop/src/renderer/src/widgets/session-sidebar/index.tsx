@@ -26,6 +26,7 @@ import type { Computer } from '@nesvo/contracts';
 import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import { cn } from '@/shared/lib/cn';
 import { entityKey } from '@/shared/lib/host-key';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { runningAppsSummary } from '@/features/running-apps/running-apps-summary';
 import type { RunningAppsBySession } from '@/features/running-apps/use-running-apps';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
@@ -208,6 +209,7 @@ export function SessionSidebar({
   resumableCount = 0,
   onResumeSessions,
 }: Props) {
+  const isVisible = useFeatureVisibility();
   const [search, setSearch] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [archivedHosts, setArchivedHosts] = useState<string[]>([]);
@@ -770,27 +772,31 @@ export function SessionSidebar({
             >
               Inbox
             </NavItem>
-            {automationsAvailable && onAutomations && (
+            {automationsAvailable &&
+              onAutomations &&
+              isVisible('automations') && (
+                <NavItem
+                  tone="sidebar"
+                  size="md"
+                  icon={<CalendarClock />}
+                  selected={automations}
+                  onClick={onAutomations}
+                >
+                  Automations
+                </NavItem>
+              )}
+            {isVisible('workflows') && (
               <NavItem
                 tone="sidebar"
                 size="md"
-                icon={<CalendarClock />}
-                selected={automations}
-                onClick={onAutomations}
+                icon={<Workflow />}
+                selected={workflows}
+                onClick={onWorkflows}
               >
-                Automations
+                Workflows
               </NavItem>
             )}
-            <NavItem
-              tone="sidebar"
-              size="md"
-              icon={<Workflow />}
-              selected={workflows}
-              onClick={onWorkflows}
-            >
-              Workflows
-            </NavItem>
-            {onPullRequests && (
+            {onPullRequests && isVisible('pull-requests') && (
               <NavItem
                 tone="sidebar"
                 size="md"
@@ -989,18 +995,20 @@ export function SessionSidebar({
           </IconButton>
           {footerStart}
           <div className="min-w-0 flex-1" />
-          <Hint label={`Computers · ${hostName}`}>
-            <Button
-              variant="quiet"
-              size="sm"
-              className="max-w-28 min-w-0 shrink"
-              aria-label="Computers"
-              onClick={onComputers}
-            >
-              <Monitor />
-              <span className="truncate">{hostName}</span>
-            </Button>
-          </Hint>
+          {isVisible('computers') && (
+            <Hint label={`Computers · ${hostName}`}>
+              <Button
+                variant="quiet"
+                size="sm"
+                className="max-w-28 min-w-0 shrink"
+                aria-label="Computers"
+                onClick={onComputers}
+              >
+                <Monitor />
+                <span className="truncate">{hostName}</span>
+              </Button>
+            </Hint>
+          )}
         </div>
       )}
     </div>

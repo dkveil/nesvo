@@ -1,7 +1,9 @@
+import type { FeatureAreaId } from '@nesvo/contracts';
 import {
   Bell,
   Blocks,
   Database,
+  FlaskConical,
   KeyRound,
   FolderGit2,
   GitFork,
@@ -52,10 +54,12 @@ export type SettingsPage =
   | 'data'
   | 'import'
   | 'about'
+  | 'features'
   | 'components';
 
 type SettingsPageEntry = {
   id: SettingsPage;
+  area: FeatureAreaId;
   label: string;
   icon: LucideIcon;
   group: string;
@@ -66,6 +70,7 @@ type SettingsPageEntry = {
 export const settingsPages: SettingsPageEntry[] = [
   {
     id: 'general',
+    area: 'basic-settings',
     label: 'General',
     icon: Settings2,
     group: '',
@@ -74,6 +79,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'appearance',
+    area: 'basic-settings',
     label: 'Appearance',
     icon: Palette,
     group: '',
@@ -81,6 +87,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'shortcuts',
+    area: 'basic-settings',
     label: 'Keyboard shortcuts',
     icon: Keyboard,
     group: '',
@@ -88,6 +95,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'defaults',
+    area: 'basic-settings',
     label: 'Defaults',
     icon: SlidersHorizontal,
     group: '',
@@ -95,6 +103,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'autonomy',
+    area: 'autonomy-permissions',
     label: 'Autonomy',
     icon: Zap,
     group: '',
@@ -103,6 +112,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'permissions',
+    area: 'autonomy-permissions',
     label: 'Permissions',
     icon: ShieldCheck,
     group: '',
@@ -110,6 +120,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'worktree-recipes',
+    area: 'worktree-providers',
     label: 'Worktrees',
     icon: GitFork,
     group: '',
@@ -118,6 +129,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'notifications',
+    area: 'basic-settings',
     label: 'Notifications',
     icon: Bell,
     group: '',
@@ -125,6 +137,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'mcp',
+    area: 'mcp-integrations',
     label: 'MCP',
     icon: Plug,
     group: '',
@@ -133,6 +146,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'code-review',
+    area: 'pull-requests',
     label: 'Code review',
     icon: ScanSearch,
     group: '',
@@ -141,6 +155,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'session-control',
+    area: 'subsessions',
     label: 'Session control',
     icon: Network,
     group: '',
@@ -149,6 +164,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'workflows',
+    area: 'workflows',
     label: 'Workflows',
     icon: Blocks,
     group: '',
@@ -157,6 +173,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'lessons',
+    area: 'lessons-gate-rules',
     label: 'Lessons',
     icon: Lightbulb,
     group: '',
@@ -165,6 +182,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'inbox-rules',
+    area: 'external-messages',
     label: 'Inbox rules',
     icon: Inbox,
     group: '',
@@ -173,6 +191,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'computers',
+    area: 'computers',
     label: 'Computers',
     icon: Monitor,
     group: 'Connections',
@@ -180,6 +199,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'your-setup',
+    area: 'agent-configuration',
     label: 'Your setup',
     icon: ScanSearch,
     group: '',
@@ -188,6 +208,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'change-history',
+    area: 'agent-configuration',
     label: 'Change history',
     icon: History,
     group: '',
@@ -195,6 +216,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'devices',
+    area: 'agent-configuration',
     label: 'Devices',
     icon: KeyRound,
     group: 'Connections',
@@ -202,6 +224,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'phone',
+    area: 'phone-access',
     label: 'Phone access',
     icon: Smartphone,
     group: 'Connections',
@@ -209,6 +232,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'repositories',
+    area: 'pull-requests',
     label: 'Tracked repositories',
     icon: FolderGit2,
     group: 'Connections',
@@ -216,6 +240,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'sharing',
+    area: 'data-privacy',
     label: 'Sharing',
     icon: Share2,
     group: 'Connections',
@@ -223,6 +248,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'account',
+    area: 'onboarding-providers',
     label: 'Account and limits',
     icon: UserRound,
     group: 'Account',
@@ -230,6 +256,7 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'import',
+    area: 'conversation-import',
     label: 'Import',
     icon: Import,
     group: 'System',
@@ -237,13 +264,24 @@ export const settingsPages: SettingsPageEntry[] = [
   },
   {
     id: 'data',
+    area: 'data-privacy',
     label: 'Data',
     icon: Database,
     group: 'System',
     keywords: 'backup database export markdown sqlite',
   },
   {
+    id: 'features',
+    area: 'basic-settings',
+    label: 'Features',
+    icon: FlaskConical,
+    group: 'System',
+    keywords:
+      'experimental maturity verified core hidden show feature areas preview',
+  },
+  {
     id: 'about',
+    area: 'basic-settings',
     label: 'About',
     icon: Info,
     group: 'System',
@@ -254,6 +292,7 @@ export const settingsPages: SettingsPageEntry[] = [
     ? [
         {
           id: 'components' as const,
+          area: 'component-catalog' as const,
           label: 'Components',
           icon: Blocks,
           group: 'Development',

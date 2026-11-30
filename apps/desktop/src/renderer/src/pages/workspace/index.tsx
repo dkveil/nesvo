@@ -154,6 +154,9 @@ import {
 } from '@/features/running-apps/running-apps-chip';
 import { useRunningApps } from '@/features/running-apps/use-running-apps';
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
+import { FeatureGate } from '@/features/feature-visibility/feature-gate';
+import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { useGitBranch } from '@/features/git-branch/use-git-branch';
 import { FinishWorktreeDialog } from '@/features/session-worktree/finish-worktree';
 import { ForkWorktreeDialog } from '@/features/session-worktree/fork-worktree';
@@ -269,6 +272,7 @@ import {
   AppearanceSettings,
   DataSettings,
   DefaultsSettings,
+  FeaturesSettings,
   GeneralSettings,
   KeyboardShortcutsSettings,
   NotificationsSettings,
@@ -365,7 +369,11 @@ import {
   sidebarSessionKeys,
 } from './sidebar-order';
 import { useWorkspaceShortcuts } from './use-workspace-shortcuts';
-import { paletteSessions, workspaceCommands } from './workspace-commands';
+import {
+  paletteSessions,
+  visibleCommands,
+  workspaceCommands,
+} from './workspace-commands';
 import { PanelPlaceholder } from './panel-placeholder';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SidebarResizer } from './sidebar-resizer';
@@ -888,7 +896,10 @@ export function Workspace({
   const reviewRequests = useRef(new Set<string>());
   const reviewAttempts = useRef<Record<string, DecideReviewInput>>({});
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [runningAppsEnabled] = useRunningAppsEnabled();
+  const isFeatureVisible = useFeatureVisibility();
+  const [runningAppsSetting] = useRunningAppsEnabled();
+  const runningAppsEnabled =
+    runningAppsSetting && isFeatureVisible('running-apps');
   const [sidebar, setSidebar] = useState(() => ({
     open: readSidebarOpen(),
     moving: false,
@@ -4184,7 +4195,8 @@ ${text}`
               },
             ]
           : []),
-        ...(selected?.provider === 'Claude Code'
+        ...(selected?.provider === 'Claude Code' &&
+        isFeatureVisible('session-terminal')
           ? [
               {
                 label: 'Open Claude terminal',
@@ -4391,14 +4403,16 @@ ${text}`
         <CommandPalette
           initialMode={palette.mode}
           returnFocus={palette.returnFocus}
-          commands={paletteCommands()}
+          commands={visibleCommands(paletteCommands(), isFeatureVisible)}
           sessions={paletteSessions(
             store.sessions,
             store.computers,
             store.groups,
             filterKeys,
           )}
-          sessionActions={paletteSessionActions}
+          sessionActions={key =>
+            visibleCommands(paletteSessionActions(key), isFeatureVisible)
+          }
           onOpenSession={goToSession}
           onClose={() => setPalette(null)}
         />
@@ -5088,7 +5102,8 @@ ${text}`
             )}
           {sessionPanels &&
             !compactSessionHeader &&
-            selected?.provider === 'Claude Code' && (
+            selected?.provider === 'Claude Code' &&
+            isFeatureVisible('session-terminal') && (
               <IconButton
                 size={headerIconSize}
                 label="Open Claude terminal"
@@ -5165,7 +5180,7 @@ ${text}`
             </Button>
           </div>
         )}
-        {setupChangedHere && (
+        {setupChangedHere && isFeatureVisible('agent-configuration') && (
           <PanelStrip className="flex flex-wrap items-center gap-3 px-5">
             <StatusMessage>
               Setup changed on {setupComputer?.name ?? 'this computer'}.
@@ -5188,6 +5203,22 @@ ${text}`
             </Button>
           </PanelStrip>
         )}
+        <HiddenFeatureNotice
+          className="mx-5 my-2 shrink-0"
+          areas={[
+            showingNewThread
+              ? undefined
+              : workflowsView
+                ? 'workflows'
+                : pullRequestsView
+                  ? 'pull-requests'
+                  : costsView
+                    ? 'costs-usage'
+                    : !inbox && automationView
+                      ? 'automations'
+                      : undefined,
+          ]}
+        />
         <main className="relative flex min-h-0 min-w-0 flex-1">
           {showingNewThread ? (
             <NewThread
@@ -6881,41 +6912,47 @@ ${text}`
                         .catch(() => undefined);
                   }}
                 />
-                <RepositoryTrustSettings
-                  key={'trust:' + settingsHostId}
-                  hostId={settingsHostId}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'repository-trust-rules',
-                    )
-                  }
-                />
-                <ProviderUsageGateSettings
-                  key={'usage:' + settingsHostId}
-                  hostId={settingsHostId}
-                  onEditProfile={() => setSettingsPage('your-setup')}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'provider-usage-gates',
-                    )
-                  }
-                  profiles={profilesFor(settingsHostId)}
-                />
-                <ReadonlyIntegrationsSettings
-                  key={'integrations:' + settingsHostId}
-                  hostId={settingsHostId}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'readonly-integration-grants',
-                    )
-                  }
-                  sessions={store.sessions.filter(
-                    session => session.hostId === settingsHostId,
-                  )}
-                />
+                <FeatureGate area="mcp-integrations">
+                  <RepositoryTrustSettings
+                    key={'trust:' + settingsHostId}
+                    hostId={settingsHostId}
+                    ready={
+                      store.hostReady(settingsHostId) &&
+                      !!settingsComputer?.capabilities.includes(
+                        'repository-trust-rules',
+                      )
+                    }
+                  />
+                </FeatureGate>
+                <FeatureGate area="costs-usage">
+                  <ProviderUsageGateSettings
+                    key={'usage:' + settingsHostId}
+                    hostId={settingsHostId}
+                    onEditProfile={() => setSettingsPage('your-setup')}
+                    ready={
+                      store.hostReady(settingsHostId) &&
+                      !!settingsComputer?.capabilities.includes(
+                        'provider-usage-gates',
+                      )
+                    }
+                    profiles={profilesFor(settingsHostId)}
+                  />
+                </FeatureGate>
+                <FeatureGate area="mcp-integrations">
+                  <ReadonlyIntegrationsSettings
+                    key={'integrations:' + settingsHostId}
+                    hostId={settingsHostId}
+                    ready={
+                      store.hostReady(settingsHostId) &&
+                      !!settingsComputer?.capabilities.includes(
+                        'readonly-integration-grants',
+                      )
+                    }
+                    sessions={store.sessions.filter(
+                      session => session.hostId === settingsHostId,
+                    )}
+                  />
+                </FeatureGate>
               </div>
             ) : page === 'notifications' ? (
               <NotificationsSettings />
@@ -7099,39 +7136,46 @@ ${text}`
                   computer={settingsComputer}
                   api={desktopApi(settingsHostId)}
                 />
-                <ExternalSessionSettings
-                  key={'external:' + settingsHostId}
-                  hostId={settingsHostId}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'external-session-messages',
-                    )
-                  }
-                  sessions={store.sessions.filter(
-                    session =>
-                      session.hostId === settingsHostId && !session.archivedAt,
-                  )}
-                />
-                <SessionWatcherSettings
-                  key={'watchers:' + settingsHostId}
-                  hostId={settingsHostId}
-                  ready={
-                    store.hostReady(settingsHostId) &&
-                    !!settingsComputer?.capabilities.includes(
-                      'session-message-watchers',
-                    )
-                  }
-                  defaultSession={store.sessions.find(
-                    session =>
-                      session.hostId === settingsHostId && !session.archivedAt,
-                  )}
-                  sessions={store.sessions.filter(
-                    session =>
-                      session.hostId === settingsHostId && !session.archivedAt,
-                  )}
-                  groups={store.groups(settingsHostId)}
-                />
+                <FeatureGate area="external-messages">
+                  <ExternalSessionSettings
+                    key={'external:' + settingsHostId}
+                    hostId={settingsHostId}
+                    ready={
+                      store.hostReady(settingsHostId) &&
+                      !!settingsComputer?.capabilities.includes(
+                        'external-session-messages',
+                      )
+                    }
+                    sessions={store.sessions.filter(
+                      session =>
+                        session.hostId === settingsHostId &&
+                        !session.archivedAt,
+                    )}
+                  />
+                </FeatureGate>
+                <FeatureGate area="external-messages">
+                  <SessionWatcherSettings
+                    key={'watchers:' + settingsHostId}
+                    hostId={settingsHostId}
+                    ready={
+                      store.hostReady(settingsHostId) &&
+                      !!settingsComputer?.capabilities.includes(
+                        'session-message-watchers',
+                      )
+                    }
+                    defaultSession={store.sessions.find(
+                      session =>
+                        session.hostId === settingsHostId &&
+                        !session.archivedAt,
+                    )}
+                    sessions={store.sessions.filter(
+                      session =>
+                        session.hostId === settingsHostId &&
+                        !session.archivedAt,
+                    )}
+                    groups={store.groups(settingsHostId)}
+                  />
+                </FeatureGate>
               </div>
             ) : page === 'workflows' ? (
               <div className="space-y-4">
@@ -7183,6 +7227,8 @@ ${text}`
                   </Button>
                 )}
               </div>
+            ) : page === 'features' ? (
+              <FeaturesSettings />
             ) : page === 'components' ? (
               ComponentCatalog && (
                 <Suspense fallback={null}>

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -81,6 +82,7 @@ export function NavigationRail({
   usage,
   autonomy,
 }: Props) {
+  const isVisible = useFeatureVisibility();
   return (
     <nav
       aria-label="Primary"
@@ -123,7 +125,7 @@ export function NavigationRail({
             />
           )}
         </RailButton>
-        {automationsAvailable && onAutomations && (
+        {automationsAvailable && onAutomations && isVisible('automations') && (
           <RailButton
             label="Automations"
             active={automations}
@@ -132,10 +134,16 @@ export function NavigationRail({
             <CalendarClock />
           </RailButton>
         )}
-        <RailButton label="Workflows" active={workflows} onClick={onWorkflows}>
-          <Workflow />
-        </RailButton>
-        {onPullRequests && (
+        {isVisible('workflows') && (
+          <RailButton
+            label="Workflows"
+            active={workflows}
+            onClick={onWorkflows}
+          >
+            <Workflow />
+          </RailButton>
+        )}
+        {onPullRequests && isVisible('pull-requests') && (
           <RailButton
             label="Pull requests"
             active={pullRequests}
@@ -144,7 +152,7 @@ export function NavigationRail({
             <GitPullRequest />
           </RailButton>
         )}
-        {onCosts && (
+        {onCosts && isVisible('costs-usage') && (
           <RailButton label="Costs" active={costs} onClick={onCosts}>
             <ChartNoAxesColumn />
           </RailButton>
@@ -154,7 +162,7 @@ export function NavigationRail({
       <div className="flex flex-col items-center gap-1">
         <UpdateRailItem />
         {autonomy}
-        {usage}
+        {isVisible('costs-usage') && usage}
         <RailButton
           label="Settings"
           shortcut={shortcutKeys('settings')}
@@ -162,11 +170,13 @@ export function NavigationRail({
         >
           <Settings />
         </RailButton>
-        <Hint label={`Computers · ${hostName}`} side="right">
-          <RailButton label="Computers" tooltip={false} onClick={onComputers}>
-            <Monitor />
-          </RailButton>
-        </Hint>
+        {isVisible('computers') && (
+          <Hint label={`Computers · ${hostName}`} side="right">
+            <RailButton label="Computers" tooltip={false} onClick={onComputers}>
+              <Monitor />
+            </RailButton>
+          </Hint>
+        )}
       </div>
     </nav>
   );

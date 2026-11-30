@@ -9,6 +9,8 @@ import { PanelStrip } from '@/shared/ui/panel';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ChevronRight, Search, X } from 'lucide-react';
+import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { cn } from '@/shared/lib/cn';
 import {
   Dialog,
@@ -35,6 +37,7 @@ export { AboutSettings } from './about-settings';
 export { AppearanceSettings } from './appearance-settings';
 export { DataSettings } from './data-settings';
 export { DefaultsSettings } from './defaults-settings';
+export { FeaturesSettings } from './features-settings';
 export { NotificationsSettings } from './notifications-settings';
 export { SharingSettings } from './sharing-settings';
 export { GeneralSettings } from './general-settings';
@@ -70,10 +73,10 @@ export function Settings({
       : null,
   );
   const search = useRef<HTMLInputElement>(null);
-  const visible = settingsPages.filter(entry =>
-    matchesSettingsPage(entry, query),
-  );
-  const groups = [...new Set(settingsPages.map(entry => entry.group))];
+  const isAreaVisible = useFeatureVisibility();
+  const shownPages = settingsPages.filter(entry => isAreaVisible(entry.area));
+  const visible = shownPages.filter(entry => matchesSettingsPage(entry, query));
+  const groups = [...new Set(shownPages.map(entry => entry.group))];
   const searching = query.trim().length > 0 && !busy;
   const selectPage = (next: SettingsPage) => {
     setQuery('');
@@ -155,7 +158,7 @@ export function Settings({
                         {group}
                       </SectionLabel>
                     )}
-                    {settingsPages
+                    {shownPages
                       .filter(entry => entry.group === group)
                       .map(entry => (
                         <NavItem
@@ -220,6 +223,10 @@ export function Settings({
                     element={drawerElement}
                     register={registerDrawer}
                   >
+                    <HiddenFeatureNotice
+                      areas={[current.area]}
+                      className="mb-4"
+                    />
                     {children(page, setBusy)}
                   </SettingsDrawerHost>
                 </section>

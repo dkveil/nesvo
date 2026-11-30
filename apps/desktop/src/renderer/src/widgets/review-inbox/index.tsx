@@ -13,6 +13,7 @@ import { Ellipsis, Inbox, MessageSquareText } from 'lucide-react';
 import type { ConfigurationInboxSubject, HostId } from '@nesvo/contracts';
 import { ConfigurationChangeRow } from '@/features/configuration/change-row';
 import { useConfigurationChanges } from '@/features/configuration/use-configuration-changes';
+import { HiddenFeatureNotice } from '@/features/feature-visibility/hidden-feature-notice';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,6 +67,7 @@ import {
   type ActionRow,
   type Filter,
 } from './decision-rows';
+import { rowFeatureArea } from './row-feature-area';
 import { ActionItem } from './action-item';
 import { groupDecisionRows, type DecisionGroup } from './decision-groups';
 import { GateRuleRow } from './gate-rule-row';
@@ -1674,6 +1676,12 @@ export function ReviewInbox({
           />
         </div>
         {notice}
+        {filter !== 'history' && (
+          <HiddenFeatureNotice
+            areas={rows.map(rowFeatureArea)}
+            className="mb-2"
+          />
+        )}
         {filter !== 'all' &&
           automatic?.(filter === 'history', () => setFilter('history'))}
         {filter !== 'history' && lessons}

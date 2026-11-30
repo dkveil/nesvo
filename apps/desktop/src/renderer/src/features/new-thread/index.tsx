@@ -34,6 +34,7 @@ import {
   type TypedSubmission,
 } from '@/features/select-skill';
 import { SelectedSkillChip } from '@/features/select-skill/selected-skill-chip';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import {
   localCommandOf,
   type LocalCommand,
@@ -167,6 +168,7 @@ export function NewThread({
   onAdopted,
   onStartWorkflow,
 }: Props) {
+  const isVisible = useFeatureVisibility();
   const [modelOpen, setModelOpen] = useState(false);
   const removePromptText = (start: number, end: number) => {
     setText(text.slice(0, start) + text.slice(end));
@@ -851,18 +853,20 @@ export function NewThread({
                               onFiles={addFiles}
                             />
                           )}
-                          <WorkflowPicker
-                            key={`${setup.hostId}:${setup.directory.trim()}`}
-                            hostId={setup.hostId}
-                            directory={setup.directory}
-                            connected={connected}
-                            authorProvider={setup.provider}
-                            statuses={statuses}
-                            api={hostApi.workflows}
-                            value={workflow}
-                            disabled={pending}
-                            onChange={changeWorkflow}
-                          />
+                          {isVisible('workflows') && (
+                            <WorkflowPicker
+                              key={`${setup.hostId}:${setup.directory.trim()}`}
+                              hostId={setup.hostId}
+                              directory={setup.directory}
+                              connected={connected}
+                              authorProvider={setup.provider}
+                              statuses={statuses}
+                              api={hostApi.workflows}
+                              value={workflow}
+                              disabled={pending}
+                              onChange={changeWorkflow}
+                            />
+                          )}
                           <span className="min-w-0 truncate">
                             {pending ? 'Starting…' : blockedReason}
                           </span>
@@ -956,8 +960,14 @@ export function NewThread({
                           : accountFor(hostId, setup.provider),
                     });
                   }}
-                  onManageComputers={onManageComputers}
-                  onImportConversation={() => setImportOpen(true)}
+                  onManageComputers={
+                    isVisible('computers') ? onManageComputers : undefined
+                  }
+                  onImportConversation={
+                    isVisible('conversation-import')
+                      ? () => setImportOpen(true)
+                      : undefined
+                  }
                 />
                 {(profiles.some(
                   profile => profile.provider === setup.provider,

@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import type { DefinitionCatalog, Session } from '@nesvo/contracts';
 import { errorDetail, type Provider } from '@/entities/session';
 import { Chip } from '@/shared/ui/chip';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { workflowIssues } from '@/features/new-thread/workflow-choice';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -73,6 +74,7 @@ export function SessionWorkflowChip({
   onAssign,
   onOpenEditor,
 }: Props) {
+  const isVisible = useFeatureVisibility();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<CatalogState>({ status: 'idle' });
   const request = useRef(0);
@@ -104,6 +106,7 @@ export function SessionWorkflowChip({
     if (!sameWorkflow(workflow, assigned)) onAssign(workflow);
   };
   const label = assigned ? `Workflow: ${assigned.name}` : 'No workflow';
+  if (!assigned && !isVisible('workflows')) return null;
   return (
     <Popover
       open={open && !disabled && !unsupported}

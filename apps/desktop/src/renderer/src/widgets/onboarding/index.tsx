@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, SquarePen } from 'lucide-react';
 import {
   managerImportSources,
+  type FeatureAreaId,
   type ManagerImportSource,
   type SetupScan,
 } from '@nesvo/contracts';
@@ -9,6 +10,7 @@ import { providers, providerUsable, type Provider } from '@/entities/session';
 import { ConfigurationChangeRow } from '@/features/configuration/change-row';
 import { useConfigurationChanges } from '@/features/configuration/use-configuration-changes';
 import { useDefaultSessionFolders } from '@/features/default-session-folder';
+import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import {
   ManagerImportPicker,
   type DetectedImports,
@@ -80,9 +82,20 @@ const steps = [
   { id: 'finish' },
 ] as const;
 
+type StepId = (typeof steps)[number]['id'];
+
+const stepAreas: Partial<Record<StepId, FeatureAreaId>> = {
+  import: 'conversation-import',
+  computers: 'computers',
+  setup: 'agent-configuration',
+  inbox: 'external-messages',
+  routines: 'automations',
+};
+
 export function Onboarding({ onStartSession, onClose }: Props) {
   const api = window.nesvo;
-  const [stepId, setStepId] = useState<(typeof steps)[number]['id']>('welcome');
+  const isVisible = useFeatureVisibility();
+  const [stepId, setStepId] = useState<StepId>('welcome');
   const [editingComputer, setEditingComputer] = useState(false);
   const [detected, setDetected] = useState<DetectedImports>();
   const [importSource, setImportSource] = useState<ManagerImportSource>();
@@ -105,8 +118,13 @@ export function Onboarding({ onStartSession, onClose }: Props) {
     useOnboardingComputers(api);
   const defaultFolders = useDefaultSessionFolders(computers);
   const visibleSteps = steps.filter(
-    step => step.id !== 'import' || Object.keys(detected ?? {}).length,
+    step =>
+      isVisible(stepAreas[step.id]) &&
+      (step.id !== 'import' || Object.keys(detected ?? {}).length),
   );
+  const stepAfterImport = steps
+    .slice(steps.findIndex(step => step.id === 'import') + 1)
+    .find(step => isVisible(stepAreas[step.id]))!.id;
   const index = visibleSteps.findIndex(step => step.id === stepId);
   const step = visibleSteps[index] ?? steps[0];
   const foundSource =
@@ -144,7 +162,11 @@ export function Onboarding({ onStartSession, onClose }: Props) {
   }, [stepId]);
 
   const advance = async () => {
-    if (stepId !== 'providers' || detected) {
+    if (
+      stepId !== 'providers' ||
+      detected ||
+      !isVisible('conversation-import')
+    ) {
       const next = visibleSteps[index + 1];
       if (next) setStepId(next.id);
       return;
@@ -153,7 +175,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
       local?.status !== 'connected' ||
       !local.capabilities.includes('manager-import')
     ) {
-      setStepId('computers');
+      setStepId(stepAfterImport);
       return;
     }
     setCheckingImports(true);
@@ -175,7 +197,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
     }
     setDetected(sources);
     setCheckingImports(false);
-    setStepId(Object.keys(sources).length ? 'import' : 'computers');
+    setStepId(Object.keys(sources).length ? 'import' : stepAfterImport);
   };
 
   const finish = async (action: () => void) => {
@@ -277,6 +299,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
                     statuses={statuses}
                     onCompleteScan={setSetupScan}
                     openImport={
+                      isVisible('conversation-import') &&
                       local?.capabilities.includes('manager-import')
                         ? () => setSetupImports(!setupImports)
                         : undefined

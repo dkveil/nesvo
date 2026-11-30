@@ -14,6 +14,7 @@ import {
   type ProviderStates,
 } from '@/entities/session';
 import { HostStatus } from '@/features/host-status';
+import { FeatureGate } from '@/features/feature-visibility/feature-gate';
 import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-enabled';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -134,19 +135,21 @@ export function GeneralSettings({
           );
         })}
       </SettingsSection>
-      <SettingsSection title="Running apps">
-        <SettingsRow
-          title="Show running apps"
-          htmlFor="settings-running-apps"
-          description="Shows the ports of apps that sessions started, such as development servers, next to each session. Every connected computer reads its own listening ports every few seconds; Nesvo never stops or restarts them."
-        >
-          <Switch
-            id="settings-running-apps"
-            checked={runningApps}
-            onCheckedChange={setRunningApps}
-          />
-        </SettingsRow>
-      </SettingsSection>
+      <FeatureGate area="running-apps">
+        <SettingsSection title="Running apps">
+          <SettingsRow
+            title="Show running apps"
+            htmlFor="settings-running-apps"
+            description="Shows the ports of apps that sessions started, such as development servers, next to each session. Every connected computer reads its own listening ports every few seconds; Nesvo never stops or restarts them."
+          >
+            <Switch
+              id="settings-running-apps"
+              checked={runningApps}
+              onCheckedChange={setRunningApps}
+            />
+          </SettingsRow>
+        </SettingsSection>
+      </FeatureGate>
       <SettingsSection title="Diagnostics">
         <SettingsRow
           title="Logs"

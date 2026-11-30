@@ -1,4 +1,4 @@
-import type { Computer, SessionGroup } from '@nesvo/contracts';
+import type { Computer, FeatureAreaId, SessionGroup } from '@nesvo/contracts';
 import {
   Archive,
   BookOpen,
@@ -31,6 +31,7 @@ import type {
   PaletteCommand,
   PaletteSession,
 } from '@/features/command-palette';
+import type { FeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { entityKey } from '@/shared/lib/host-key';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 
@@ -64,6 +65,24 @@ export type WorkspaceCommandActions = {
 };
 
 type CommandSpec = Omit<PaletteCommand, 'run'> & { run: Action };
+
+const commandAreas: Record<string, FeatureAreaId> = {
+  workflows: 'workflows',
+  flows: 'workflows',
+  automations: 'automations',
+  'pull-requests': 'pull-requests',
+  'review-pull-request': 'pull-requests',
+  costs: 'costs-usage',
+  'detect-setup': 'agent-configuration',
+  'open-in-terminal': 'session-terminal',
+  'session-mcp': 'mcp-integrations',
+  'enable-coordinator-wake': 'subsessions',
+};
+
+export const visibleCommands = (
+  commands: PaletteCommand[],
+  isVisible: FeatureVisibility,
+) => commands.filter(command => isVisible(commandAreas[command.id]));
 
 const available = (command: CommandSpec): command is PaletteCommand =>
   !!command.run;

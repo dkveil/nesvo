@@ -19,7 +19,7 @@ type Props = {
   hostId: string;
   disabled?: boolean;
   onChange: (hostId: string) => void;
-  onManageComputers: () => void;
+  onManageComputers?: () => void;
   onImportConversation?: () => void;
 };
 
@@ -98,10 +98,12 @@ export function HostPicker({
             Import conversation…
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={onManageComputers}>
-          <Plus />
-          Add to another machine
-        </DropdownMenuItem>
+        {onManageComputers && (
+          <DropdownMenuItem onSelect={onManageComputers}>
+            <Plus />
+            Add to another machine
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
