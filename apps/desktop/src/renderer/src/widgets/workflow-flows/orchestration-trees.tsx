@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { Inbox } from 'lucide-react';
 import type { Computer, DesktopSession } from '@nesvo/contracts';
 import { elapsedLabel } from '@/entities/activity';
@@ -7,7 +8,7 @@ import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { ListRow } from '@/shared/ui/list-row';
 import { Panel, PanelHeader } from '@/shared/ui/panel';
-import { StatusDot, type StatusDotTone } from '@/shared/ui/status-dot';
+import { StatusDot } from '@/shared/ui/status-dot';
 import {
   orchestrationAnchor,
   type InboxTarget,
@@ -21,7 +22,7 @@ type TreeActions = {
   onDecisionSession: (key: string) => void;
 };
 
-const tones: Record<OrchestrationNode['status'], StatusDotTone> = {
+const tones: Record<OrchestrationNode['status'], Tone> = {
   Running: 'info',
   'Waiting for you': 'warning',
   Queued: 'neutral',

@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import {
   pendingStageQuestion,
   pendingTurnQuestion,
@@ -6,7 +7,7 @@ import {
 import type { Session } from '@/entities/session';
 import type { WorkflowRun } from '@/entities/workflow';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
-import type { StatusDotTone, StatusDotVariant } from '@/shared/ui/status-dot';
+import type { StatusDotVariant } from '@/shared/ui/status-dot';
 
 export type SessionIndicatorState =
   'running' | 'attention' | 'failed' | 'done' | 'idle' | 'offline';
@@ -30,7 +31,7 @@ const FAILURE_REASON_MAX_LENGTH = 80;
 
 export const indicatorDots: Record<
   SessionIndicatorState,
-  { tone: StatusDotTone; variant: StatusDotVariant }
+  { tone: Tone; variant: StatusDotVariant }
 > = {
   running: { tone: 'info', variant: 'spinner' },
   attention: { tone: 'warning', variant: 'solid' },

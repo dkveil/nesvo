@@ -3,7 +3,7 @@ import { CircleCheck, CircleX, Info, TriangleAlert } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { Spinner } from '@/shared/ui/spinner';
 
-type StatusTone = 'info' | 'error' | 'warning' | 'success' | 'loading';
+import { toneText, type Tone } from '@/entities/status/tone';
 
 const layouts = {
   'full-row': 'col-span-full',
@@ -15,7 +15,7 @@ const layouts = {
 } as const;
 
 type StatusMessageProps = Omit<ComponentProps<'div'>, 'role' | 'title'> & {
-  tone?: StatusTone;
+  tone?: Tone | 'loading';
   variant?: 'inline' | 'notice';
   icon?: boolean;
   layout?: keyof typeof layouts;
@@ -25,22 +25,15 @@ type StatusMessageProps = Omit<ComponentProps<'div'>, 'role' | 'title'> & {
 };
 
 const icons = {
+  neutral: Info,
   info: Info,
   error: CircleX,
   warning: TriangleAlert,
   success: CircleCheck,
 } as const;
 
-const toneText: Record<StatusTone, string> = {
-  info: 'text-muted-foreground',
-  loading: 'text-muted-foreground',
-  error: 'text-error-foreground',
-  warning: 'text-warning-foreground',
-  success: 'text-success-foreground',
-};
-
 export const StatusMessage = ({
-  tone = 'info',
+  tone = 'neutral',
   variant = 'inline',
   icon = true,
   layout,
@@ -52,6 +45,7 @@ export const StatusMessage = ({
   ...props
 }: StatusMessageProps) => {
   const Icon = tone === 'loading' ? null : icons[tone];
+  const textColor = toneText[tone === 'loading' ? 'neutral' : tone];
   const notice = variant === 'notice';
   return (
     <div
@@ -64,9 +58,12 @@ export const StatusMessage = ({
         notice
           ? [
               'gap-2 rounded-control px-3 py-2 text-xs leading-5 text-muted-foreground',
-              tone !== 'info' && tone !== 'loading' && 'bg-accent',
+              tone !== 'neutral' &&
+                tone !== 'info' &&
+                tone !== 'loading' &&
+                'bg-accent',
             ]
-          : ['text-2xs leading-4', toneText[tone]],
+          : ['text-2xs leading-4', textColor],
         layout && layouts[layout],
         className,
       )}
@@ -81,7 +78,7 @@ export const StatusMessage = ({
           className={cn(
             'shrink-0',
             notice ? 'mt-0.5 size-3.5' : 'mt-0.5 size-3',
-            notice && tone !== 'info' && toneText[tone],
+            notice && textColor,
           )}
         />
       )}
@@ -97,5 +94,3 @@ export const StatusMessage = ({
     </div>
   );
 };
-
-export type { StatusTone };

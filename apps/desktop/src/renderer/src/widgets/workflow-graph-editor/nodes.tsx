@@ -34,7 +34,6 @@ import { StatusDot } from '@/shared/ui/status-dot';
 import { AddedByAssistantBadge } from '@/widgets/workflow-assistant/added-by-assistant-badge';
 import { HOVER_LINGER_MS } from './canvas-types';
 import { StepGlyph } from './step-glyph';
-import { dotTones } from './tone-dot';
 
 export type RunBadge = { state: StepDisplayState; attempts: number };
 
@@ -300,7 +299,7 @@ export function StepNodeView({
                   )}
                 </span>
               ) : (
-                <StatusDot size="md" tone={dotTones[tone]} />
+                <StatusDot size="md" tone={tone} />
               )}
             </div>
           </div>

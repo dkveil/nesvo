@@ -1,9 +1,9 @@
+import { toneText } from '@/entities/status/tone';
 import { Workflow } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import {
   runStatusLabel,
   runStatusTones,
-  toneText,
   type WorkflowRun,
 } from '@/entities/workflow';
 import { Chip } from '@/shared/ui/chip';

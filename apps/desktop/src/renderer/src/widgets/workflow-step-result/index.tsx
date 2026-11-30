@@ -1,3 +1,4 @@
+import { toneText } from '@/entities/status/tone';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkflowDecisionRefusal, WorkflowsApi } from '@nesvo/contracts';
 import {
@@ -17,7 +18,6 @@ import {
   workflowSteps,
   stepStateLabels,
   stepStateTones,
-  toneText,
   type Evidence,
   type WorkflowEvidence,
   type WorkflowRun,

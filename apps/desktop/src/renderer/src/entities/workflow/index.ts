@@ -7,7 +7,7 @@ import type {
   StepPhase,
 } from '@nesvo/contracts';
 import { sessionStatusLabel, type Session } from '@/entities/session';
-import type { Tone as WorkflowTone } from '@/entities/status';
+import type { Tone } from '@/entities/status';
 
 export type {
   DefinitionCatalog,
@@ -24,8 +24,6 @@ export type {
   StepResult,
   TaskSpecSummary,
 } from '@nesvo/contracts';
-
-export { toneText, type Tone as WorkflowTone } from '@/entities/status';
 
 export const phaseLabels: Record<StepPhase, string> = {
   plan: 'Plan',
@@ -52,8 +50,8 @@ export const stepStateLabels: Record<StepDisplayState, string> = {
   unreached: 'Not reached',
 };
 
-export const stepStateTones: Record<StepDisplayState, WorkflowTone> = {
-  pending: 'muted',
+export const stepStateTones: Record<StepDisplayState, Tone> = {
+  pending: 'neutral',
   running: 'info',
   'awaiting-human': 'warning',
   passed: 'success',
@@ -61,10 +59,10 @@ export const stepStateTones: Record<StepDisplayState, WorkflowTone> = {
   blocked: 'warning',
   done: 'success',
   error: 'error',
-  skipped: 'muted',
-  interrupted: 'muted',
+  skipped: 'neutral',
+  interrupted: 'neutral',
   uncertain: 'warning',
-  unreached: 'muted',
+  unreached: 'neutral',
 };
 
 const runStatusLabels: Record<WorkflowRunStatus, string> = {
@@ -82,8 +80,8 @@ const runStatusLabels: Record<WorkflowRunStatus, string> = {
   interrupted: 'Interrupted',
 };
 
-export const runStatusTones: Record<WorkflowRunStatus, WorkflowTone> = {
-  pending: 'muted',
+export const runStatusTones: Record<WorkflowRunStatus, Tone> = {
+  pending: 'neutral',
   planning: 'info',
   implementing: 'info',
   checking: 'info',
@@ -93,8 +91,8 @@ export const runStatusTones: Record<WorkflowRunStatus, WorkflowTone> = {
   failed: 'error',
   rejected: 'error',
   'needs-attention': 'warning',
-  stopped: 'muted',
-  interrupted: 'muted',
+  stopped: 'neutral',
+  interrupted: 'neutral',
 };
 
 export const runStatusLabel = (status: WorkflowRunStatus) =>

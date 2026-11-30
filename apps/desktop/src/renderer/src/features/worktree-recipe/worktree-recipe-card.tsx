@@ -1,8 +1,9 @@
+import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import type { WorktreeRecipeRun } from '@nesvo/contracts';
 import { recipeRunStatusLabels } from '@/entities/worktree-recipe';
 import { Button } from '@/shared/ui/button';
-import { StatusMessage, type StatusTone } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { RecipeContents } from './recipe-contents';
 import { RecipeSteps } from './recipe-steps';
 import type { SessionWorktreeRecipe } from './use-session-worktree-recipe';
@@ -12,7 +13,7 @@ type WorktreeRecipeCardProps = SessionWorktreeRecipe & {
   enabled: boolean;
 };
 
-const runTone = (run: WorktreeRecipeRun): StatusTone =>
+const runTone = (run: WorktreeRecipeRun): Tone | 'loading' =>
   run.status === 'running'
     ? 'loading'
     : run.status === 'ready'

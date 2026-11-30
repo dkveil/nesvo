@@ -1,3 +1,4 @@
+import { toneText } from '@/entities/status/tone';
 import {
   CircleCheck,
   CircleDashed,
@@ -12,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
-import { stepStateTones, toneText, type StepDisplayState } from './index';
+import { stepStateTones, type StepDisplayState } from './index';
 
 const stateIcons: Record<StepDisplayState, LucideIcon> = {
   pending: CircleDashed,

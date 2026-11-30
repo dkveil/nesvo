@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import {
   pendingStageQuestion,
   type DesktopSession,
@@ -14,7 +15,7 @@ import {
   stepStateLabels,
   stepStateTones,
 } from '@/entities/workflow';
-import type { StatusDotTone, StatusDotVariant } from '@/shared/ui/status-dot';
+import type { StatusDotVariant } from '@/shared/ui/status-dot';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
 
 type LiveRun = {
@@ -29,7 +30,7 @@ export type FlowRow = {
   depth: number;
   detail?: string;
   state: string;
-  tone: StatusDotTone;
+  tone: Tone;
   variant: StatusDotVariant;
   startedAt: string;
   finishedAt: string | null;
@@ -136,7 +137,7 @@ function flowRow(
     depth,
     detail,
     state,
-    tone: tone === 'muted' ? 'neutral' : tone,
+    tone,
     variant: tone === 'info' ? 'spinner' : 'solid',
     startedAt: step?.startedAt ?? step?.updatedAt ?? run.updatedAt,
     finishedAt: step?.result?.finishedAt ?? run.finishedAt,

@@ -8,7 +8,6 @@ import {
 } from '@/entities/workflow-graph';
 import { Badge } from '@/shared/ui/badge';
 import { StatusDot } from '@/shared/ui/status-dot';
-import { dotTones } from './tone-dot';
 
 type Props = { nodes: readonly EditorNode[] };
 
@@ -40,7 +39,7 @@ export function PhaseFrames({ nodes }: Props) {
           }}
         >
           <span className="absolute top-2 left-3 flex items-center gap-1.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-            <StatusDot tone={dotTones[phaseTones[frame.phase]]} />
+            <StatusDot tone={phaseTones[frame.phase]} />
             {phaseLabels[frame.phase]}
           </span>
         </div>

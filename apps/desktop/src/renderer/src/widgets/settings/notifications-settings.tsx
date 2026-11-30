@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { useEffect, useState } from 'react';
 import notificationIcon from '../../../../../build/icons/256x256.png';
 import {
@@ -6,10 +7,10 @@ import {
 } from '@/shared/lib/notification-preference';
 import { Button } from '@/shared/ui/button';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
-import { StatusMessage, type StatusTone } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
-type TestResult = { tone: StatusTone; message: string } | null;
+type TestResult = { tone: Tone | 'loading'; message: string } | null;
 
 const backgroundDescription =
   document.documentElement.dataset.platform === 'mac'

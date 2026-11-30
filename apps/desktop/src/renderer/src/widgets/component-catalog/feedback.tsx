@@ -1,12 +1,13 @@
+import type { Tone } from '@/entities/status/tone';
 import { CalendarClock, Plus } from 'lucide-react';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Kbd, KeyCombo } from '@/shared/ui/kbd';
 import { Meter, Progress } from '@/shared/ui/progress';
 import { Skeleton, SkeletonList } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
-import { StatusDot, type StatusDotTone } from '@/shared/ui/status-dot';
+import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Toast } from '@/shared/ui/toast';
 import {
@@ -16,23 +17,7 @@ import {
   StateCaption,
 } from './specimen';
 
-const BADGE_TONES: BadgeTone[] = [
-  'neutral',
-  'info',
-  'success',
-  'warning',
-  'error',
-];
-
-const DOT_TONES: StatusDotTone[] = [
-  'neutral',
-  'info',
-  'success',
-  'warning',
-  'error',
-  'accent',
-  'strong',
-];
+const BADGE_TONES: Tone[] = ['neutral', 'info', 'success', 'warning', 'error'];
 
 export function FeedbackSection() {
   return (
@@ -74,7 +59,7 @@ export function FeedbackSection() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Specimen title="StatusDot" source="shared/ui/status-dot.tsx">
           <SpecimenRow label="sm · md">
-            {DOT_TONES.map(tone => (
+            {BADGE_TONES.map(tone => (
               <StateCaption key={tone} label={tone}>
                 <span className="flex items-center gap-1.5">
                   <StatusDot tone={tone} />

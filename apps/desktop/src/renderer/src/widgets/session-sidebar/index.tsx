@@ -491,7 +491,7 @@ export function SessionSidebar({
       <span className="relative flex">
         {unread && (
           <StatusDot
-            tone="strong"
+            tone="neutral"
             className="absolute top-1/2 -left-2 -translate-y-1/2"
           />
         )}

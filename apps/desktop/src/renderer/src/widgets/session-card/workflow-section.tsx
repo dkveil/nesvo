@@ -1,3 +1,4 @@
+import { toneText } from '@/entities/status/tone';
 import { useState } from 'react';
 import type { WorkflowsApi } from '@nesvo/contracts';
 import { ChevronDown } from 'lucide-react';
@@ -13,7 +14,6 @@ import {
   runStatusLabel,
   runStatusTones,
   stepStateLabels,
-  toneText,
   type WorkflowPhaseView,
   type WorkflowRun,
   type WorkflowStepRecord,

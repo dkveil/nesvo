@@ -6,17 +6,15 @@ import {
   type DesktopScheduledJobRun as ScheduledJobRun,
   type ScheduledJobDefinition,
 } from '@nesvo/contracts';
-import type { WorkflowTone } from '@/entities/workflow';
+import type { Tone } from '@/entities/status/tone';
 import type { Provider } from '@/entities/session';
 
 export type {
   DesktopScheduledJob as ScheduledJob,
   DesktopScheduledJobRun as ScheduledJobRun,
 } from '@nesvo/contracts';
-export { toneText } from '@/entities/workflow';
 
 export type JobProvider = ScheduledJob['provider'];
-export type RunTone = WorkflowTone;
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -90,14 +88,14 @@ export const runStatusLabels: Record<ScheduledJobRun['status'], string> = {
   unavailable: 'Unavailable',
 };
 
-export const runTones: Record<ScheduledJobRun['status'], RunTone> = {
+export const runTones: Record<ScheduledJobRun['status'], Tone> = {
   starting: 'info',
   running: 'info',
   completed: 'success',
   failed: 'error',
-  stopped: 'muted',
-  interrupted: 'muted',
-  skipped: 'muted',
+  stopped: 'neutral',
+  interrupted: 'neutral',
+  skipped: 'neutral',
   unavailable: 'warning',
 };
 

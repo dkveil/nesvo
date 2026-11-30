@@ -1,9 +1,9 @@
+import { toneText } from '@/entities/status/tone';
 import { cn } from '@/shared/lib/cn';
 import { StatusIcon, type StatusKind } from '@/entities/status';
 import {
   runSummary,
   runTones,
-  toneText,
   type ScheduledJobRun,
 } from '@/entities/scheduled-job';
 

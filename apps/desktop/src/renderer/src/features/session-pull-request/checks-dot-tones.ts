@@ -1,10 +1,7 @@
+import type { Tone } from '@/entities/status/tone';
 import type { PullRequestSummary } from '@nesvo/contracts';
-import type { StatusDotTone } from '@/shared/ui/status-dot';
 
-export const checksDotTones: Record<
-  PullRequestSummary['checks'],
-  StatusDotTone
-> = {
+export const checksDotTones: Record<PullRequestSummary['checks'], Tone> = {
   none: 'neutral',
   pending: 'warning',
   passing: 'success',

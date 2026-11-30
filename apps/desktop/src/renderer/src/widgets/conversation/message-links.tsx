@@ -87,7 +87,7 @@ export function InlineFileCode({
 
 const stateTones = {
   open: 'success',
-  merged: 'accent',
+  merged: 'info',
   closed: 'error',
   draft: 'neutral',
 } as const;

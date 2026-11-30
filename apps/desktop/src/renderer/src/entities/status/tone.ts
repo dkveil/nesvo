@@ -1,11 +1,11 @@
-export type Tone = 'success' | 'error' | 'warning' | 'info' | 'muted';
+export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
 export const toneText: Record<Tone, string> = {
   success: 'text-success-foreground',
   error: 'text-error-foreground',
   warning: 'text-warning-foreground',
   info: 'text-info-foreground',
-  muted: 'text-muted-foreground',
+  neutral: 'text-muted-foreground',
 };
 
 export type StatusKind =
@@ -18,5 +18,5 @@ export const statusTones: Record<StatusKind, Tone> = {
   info: 'info',
   pending: 'warning',
   running: 'info',
-  idle: 'muted',
+  idle: 'neutral',
 };

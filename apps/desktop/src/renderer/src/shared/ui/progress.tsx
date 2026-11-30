@@ -1,16 +1,16 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
-type BarTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
+import type { Tone } from '@/entities/status/tone';
 
 type BarProps = Omit<ComponentProps<'div'>, 'children'> & {
   value: number | null;
   label: string;
-  tone?: BarTone;
+  tone?: Tone;
   stale?: boolean;
 };
 
-const fillTones: Record<BarTone, string> = {
+const fillTones: Record<Tone, string> = {
   neutral: 'bg-foreground/70',
   info: 'bg-info-foreground',
   success: 'bg-success-foreground',
@@ -27,7 +27,7 @@ function BarTrack({
   indeterminate = false,
 }: {
   value: number | null;
-  tone?: BarTone;
+  tone?: Tone;
   stale?: boolean;
   indeterminate?: boolean;
 }) {
@@ -120,5 +120,3 @@ export function Progress({
     </div>
   );
 }
-
-export type { BarTone };

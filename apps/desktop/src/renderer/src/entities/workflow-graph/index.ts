@@ -20,7 +20,8 @@ import {
   type StepPhase,
   type StepType,
 } from '@nesvo/contracts';
-import { phaseOrder, type WorkflowTone } from '@/entities/workflow';
+import { phaseOrder } from '@/entities/workflow';
+import type { Tone } from '@/entities/status/tone';
 
 export type { EdgeCondition, GraphIssue } from '@nesvo/contracts';
 
@@ -131,14 +132,14 @@ export const stepTypeOrder: StepType[] = [
   'fan-out',
 ];
 
-export const phaseTones: Record<StepPhase, WorkflowTone> = {
+export const phaseTones: Record<StepPhase, Tone> = {
   plan: 'info',
   'pre-done': 'success',
   'pre-push': 'warning',
 };
 
-export const edgeTones: Record<EdgeCondition, WorkflowTone> = {
-  success: 'muted',
+export const edgeTones: Record<EdgeCondition, Tone> = {
+  success: 'neutral',
   failure: 'error',
   any: 'info',
 };
@@ -814,10 +815,10 @@ export const connectionRefusal = (
   return after.find(issue => !seen.has(issue.message))?.message ?? null;
 };
 
-export const toneColor: Record<WorkflowTone, string> = {
+export const toneColor: Record<Tone, string> = {
   success: 'var(--success-foreground)',
   error: 'var(--error-foreground)',
   warning: 'var(--warning-foreground)',
   info: 'var(--info-foreground)',
-  muted: 'var(--muted-foreground)',
+  neutral: 'var(--muted-foreground)',
 };

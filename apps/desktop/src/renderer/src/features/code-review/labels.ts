@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import type {
   ReviewConventionLayer,
   ReviewDraft,
@@ -6,7 +7,6 @@ import type {
   ReviewSeverity,
   ReviewTone,
 } from '@nesvo/contracts';
-import type { BadgeTone } from '@/shared/ui/badge';
 
 export const severityLabels: Record<ReviewSeverity, string> = {
   info: 'Info',
@@ -15,7 +15,7 @@ export const severityLabels: Record<ReviewSeverity, string> = {
   critical: 'Critical',
 };
 
-export const severityTones: Record<ReviewSeverity, BadgeTone> = {
+export const severityTones: Record<ReviewSeverity, Tone> = {
   info: 'neutral',
   minor: 'info',
   major: 'warning',

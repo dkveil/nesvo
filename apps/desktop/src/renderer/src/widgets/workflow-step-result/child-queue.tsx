@@ -1,12 +1,10 @@
-import type { ComponentProps } from 'react';
+import type { Tone } from '@/entities/status/tone';
 import type { WorkflowChildItem, WorkflowChildReport } from '@nesvo/contracts';
 import { hostKey } from '@/shared/lib/host-key';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-
-type Tone = NonNullable<ComponentProps<typeof StatusDot>['tone']>;
 
 const states = {
   waiting: 'Waiting',

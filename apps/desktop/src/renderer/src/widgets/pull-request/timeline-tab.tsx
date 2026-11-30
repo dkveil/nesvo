@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { useRef, useState } from 'react';
 import type { PullRequest, PullRequestTimelineItem } from '@nesvo/contracts';
 import {
@@ -8,7 +9,7 @@ import {
 } from 'lucide-react';
 import { RelativeTime, shortSha } from '@/entities/pull-request';
 import { MessageBody } from '@/widgets/conversation/message-body';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
@@ -41,7 +42,7 @@ type TimelineTabProps = {
   onSend: (item: TimelineDiscussion) => void;
 };
 
-const REVIEW_STATE_TONES: Record<ReviewState, BadgeTone> = {
+const REVIEW_STATE_TONES: Record<ReviewState, Tone> = {
   approved: 'success',
   'changes-requested': 'error',
   commented: 'neutral',

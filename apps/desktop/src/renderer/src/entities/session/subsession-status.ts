@@ -1,8 +1,9 @@
-import type { StatusDotTone, StatusDotVariant } from '@/shared/ui/status-dot';
+import type { Tone } from '@/entities/status/tone';
+import type { StatusDotVariant } from '@/shared/ui/status-dot';
 import { sessionStatusLabel, type Session } from './index';
 
 export type SubsessionStatus = {
-  tone: StatusDotTone;
+  tone: Tone;
   variant: StatusDotVariant;
   state: string;
   attention: boolean;
@@ -27,8 +28,3 @@ export function subsessionStatus(
     return { tone: 'success', variant: 'solid', state, attention: false };
   return { tone: 'neutral', variant: 'solid', state, attention: false };
 }
-
-export const statusTextTones: Partial<Record<StatusDotTone, string>> = {
-  warning: 'text-warning-foreground',
-  error: 'text-error-foreground',
-};

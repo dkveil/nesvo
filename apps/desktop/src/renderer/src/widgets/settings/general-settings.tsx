@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import { RestrictionsSettings } from './restrictions-settings';
 import { RefreshCw } from 'lucide-react';
@@ -15,7 +16,7 @@ import { useRunningAppsEnabled } from '@/features/running-apps/use-running-apps-
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
-import { StatusMessage, type StatusTone } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
 type Props = {
@@ -32,7 +33,7 @@ const syncFormat = new Intl.DateTimeFormat('en', {
   timeStyle: 'short',
 });
 
-function providerTone(state: ProviderState): StatusTone {
+function providerTone(state: ProviderState): Tone | 'loading' {
   if (state.loading) return 'loading';
   if (state.status?.status === 'ready') return 'success';
   return 'warning';

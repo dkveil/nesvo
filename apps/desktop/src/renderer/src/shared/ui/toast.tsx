@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Spinner } from '@/shared/ui/spinner';
 
-type ToastTone = 'info' | 'success' | 'error' | 'loading';
+import type { Tone } from '@/entities/status/tone';
 
 type ToastAction = {
   label: string;
@@ -18,7 +18,7 @@ type ToastRegionProps = ComponentProps<'section'> & {
 };
 
 type ToastProps = Omit<ComponentProps<'div'>, 'title'> & {
-  tone?: ToastTone;
+  tone?: Exclude<Tone, 'neutral' | 'warning'> | 'loading';
   title: ReactNode;
   description?: ReactNode;
   action?: ToastAction;
@@ -32,7 +32,7 @@ const icons = {
   error: CircleX,
 } as const;
 
-const iconTone: Record<ToastTone, string> = {
+const iconTone: Record<NonNullable<ToastProps['tone']>, string> = {
   info: 'text-muted-foreground',
   loading: 'text-muted-foreground',
   success: 'text-success-foreground',

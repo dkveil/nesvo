@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { PathInput } from '@/shared/ui/path-input';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -37,7 +38,7 @@ import {
 import { Input } from '@/shared/ui/input';
 import { KeyValueList, type KeyValueEntry } from '@/shared/ui/key-value-list';
 import { SettingsSection } from '@/shared/ui/settings-section';
-import { StatusMessage, type StatusTone } from '@/shared/ui/status-message';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   computers: Computer[];
@@ -62,7 +63,7 @@ const syncFormat = new Intl.DateTimeFormat('en', {
   timeStyle: 'short',
 });
 
-const statusTones: Record<Computer['status'], StatusTone> = {
+const statusTones: Record<Computer['status'], Tone | 'loading'> = {
   connected: 'success',
   connecting: 'loading',
   syncing: 'loading',

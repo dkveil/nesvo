@@ -1,33 +1,33 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/shared/lib/cn';
 
-type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
+import { toneText, type Tone } from '@/entities/status/tone';
 
 type BadgeProps = ComponentProps<'span'> & {
-  tone?: BadgeTone;
+  tone?: Tone;
   appearance?: 'soft' | 'outline';
   size?: 'xs' | 'sm';
   count?: number;
   emphasis?: 'strong' | 'muted';
 };
 
-const softTones: Record<BadgeTone, string> = {
-  neutral: 'bg-highlight text-secondary-foreground',
-  info: 'bg-info-foreground/12 text-info-foreground',
-  success: 'bg-success-foreground/12 text-success-foreground',
-  warning: 'bg-warning-foreground/14 text-warning-foreground',
-  error: 'bg-error-foreground/12 text-error-foreground',
+const softTones: Record<Tone, string> = {
+  neutral: 'bg-highlight',
+  info: 'bg-info-foreground/12',
+  success: 'bg-success-foreground/12',
+  warning: 'bg-warning-foreground/14',
+  error: 'bg-error-foreground/12',
 };
 
-const outlineTones: Record<BadgeTone, string> = {
-  neutral: 'border-border text-muted-foreground',
-  info: 'border-info-foreground/40 text-info-foreground',
-  success: 'border-success-foreground/40 text-success-foreground',
-  warning: 'border-warning-foreground/40 text-warning-foreground',
-  error: 'border-error-foreground/40 text-error-foreground',
+const outlineTones: Record<Tone, string> = {
+  neutral: 'border-border',
+  info: 'border-info-foreground/40',
+  success: 'border-success-foreground/40',
+  warning: 'border-warning-foreground/40',
+  error: 'border-error-foreground/40',
 };
 
-function Badge({
+const Badge = ({
   tone = 'neutral',
   appearance = 'soft',
   count,
@@ -36,7 +36,7 @@ function Badge({
   children,
   className,
   ...props
-}: BadgeProps) {
+}: BadgeProps) => {
   const numeric = count !== undefined;
   return (
     <span
@@ -48,6 +48,9 @@ function Badge({
         size === 'sm' && 'h-5 px-2 text-2xs [&>svg]:size-3',
         '[&>span]:min-w-0 [&>span]:truncate',
         appearance === 'soft' ? softTones[tone] : outlineTones[tone],
+        tone === 'neutral' && appearance === 'soft'
+          ? 'text-secondary-foreground'
+          : toneText[tone],
         numeric && 'min-w-4 px-1 leading-none font-semibold tabular-nums',
         numeric &&
           (emphasis === 'strong'
@@ -60,6 +63,6 @@ function Badge({
       {numeric ? (count > 99 ? '99+' : count) : children}
     </span>
   );
-}
+};
 
-export { Badge, type BadgeTone };
+export { Badge };

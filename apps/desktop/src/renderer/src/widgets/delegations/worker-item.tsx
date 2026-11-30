@@ -1,3 +1,4 @@
+import { toneText } from '@/entities/status/tone';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type {
@@ -5,7 +6,6 @@ import type {
   DecideWorkerPlanInput,
 } from '@nesvo/contracts';
 import { modelLabel, modeLabel, type Session } from '@/entities/session';
-import { statusTextTones } from '@/entities/session/subsession-status';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
@@ -90,7 +90,7 @@ export function WorkerItem({
               <span
                 className={cn(
                   'text-ui leading-5',
-                  statusTextTones[status.tone],
+                  status.attention && toneText[status.tone],
                 )}
               >
                 {resultLabel}

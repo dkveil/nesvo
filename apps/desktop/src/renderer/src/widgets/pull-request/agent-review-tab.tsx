@@ -1,3 +1,4 @@
+import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
 import type {
   DesktopApi,
@@ -17,7 +18,7 @@ import {
 import { RelativeTime } from '@/entities/pull-request';
 import { errorDetail } from '@/entities/session';
 import { MessageBody } from '@/widgets/conversation/message-body';
-import { Badge, type BadgeTone } from '@/shared/ui/badge';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import {
@@ -57,7 +58,7 @@ type AgentReviewTabProps = {
   onOpenSettings?: () => void;
 };
 
-const statusTones: Record<DesktopReviewDraft['status'], BadgeTone> = {
+const statusTones: Record<DesktopReviewDraft['status'], Tone> = {
   queued: 'neutral',
   running: 'info',
   ready: 'success',

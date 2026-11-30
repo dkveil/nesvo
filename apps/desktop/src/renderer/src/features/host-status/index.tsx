@@ -1,4 +1,5 @@
-import { StatusMessage, type StatusTone } from '@/shared/ui/status-message';
+import type { Tone } from '@/entities/status/tone';
+import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = {
   connection: 'connecting' | 'ready' | 'unavailable';
@@ -6,7 +7,7 @@ type Props = {
   local?: boolean;
 };
 
-const connectionTones: Record<Props['connection'], StatusTone> = {
+const connectionTones: Record<Props['connection'], Tone | 'loading'> = {
   connecting: 'loading',
   ready: 'success',
   unavailable: 'warning',

@@ -1,8 +1,9 @@
+import type { Tone } from '@/entities/status/tone';
 import type { PullRequest } from '@nesvo/contracts';
 
 type MergeHint = {
   label: string;
-  tone: 'success' | 'warning' | 'error' | 'muted';
+  tone: Tone;
 };
 
 const STATUS_HINTS: Record<string, MergeHint> = {
@@ -12,7 +13,7 @@ const STATUS_HINTS: Record<string, MergeHint> = {
   blocked: { label: 'Blocked by branch rules', tone: 'warning' },
   behind: { label: 'Behind the base branch', tone: 'warning' },
   dirty: { label: 'Merge conflicts', tone: 'error' },
-  draft: { label: 'Draft', tone: 'muted' },
+  draft: { label: 'Draft', tone: 'neutral' },
 };
 
 export function mergeHint(pullRequest: PullRequest): MergeHint | null {
@@ -31,6 +32,6 @@ export function mergeHint(pullRequest: PullRequest): MergeHint | null {
     return { label: 'Review required', tone: 'warning' };
   if (known) return known;
   return pullRequest.mergeable === 'unknown'
-    ? { label: 'Checking mergeability', tone: 'muted' }
+    ? { label: 'Checking mergeability', tone: 'neutral' }
     : null;
 }

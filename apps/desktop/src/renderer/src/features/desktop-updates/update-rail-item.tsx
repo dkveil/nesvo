@@ -62,7 +62,7 @@ function ReadyUpdate({
         >
           <CircleArrowDown />
           <StatusDot
-            tone="accent"
+            tone="info"
             className="absolute top-1.5 right-1.5 size-1.5"
           />
         </IconButton>

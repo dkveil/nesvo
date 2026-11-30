@@ -1,16 +1,16 @@
+import type { Tone } from '@/entities/status/tone';
 import {
   providerCommands,
   type Provider,
   type ProviderState,
 } from '@/entities/session';
-import type { StatusTone } from '@/shared/ui/status-message';
 
 type Step = { label: string; code: string };
 
 export function providerSummary(
   provider: Provider,
   { status, error, loading }: ProviderState,
-): { tone: StatusTone; label: string } {
+): { tone: Tone | 'loading'; label: string } {
   if (loading) return { tone: 'loading', label: `Checking ${provider}…` };
   if (error) return { tone: 'error', label: 'Could not check' };
   const version = status?.version ? ` · ${status.version}` : '';

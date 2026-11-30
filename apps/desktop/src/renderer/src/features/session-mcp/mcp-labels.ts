@@ -1,5 +1,5 @@
+import type { Tone } from '@/entities/status/tone';
 import type { McpConnectionList, McpConnectionStatus } from '@nesvo/contracts';
-import type { StatusDotTone } from '@/shared/ui/status-dot';
 import {
   mcpServerNameOf,
   type McpScope,
@@ -50,7 +50,7 @@ export const connectionTones = {
   'needs-authorization': 'warning',
   failed: 'error',
   unavailable: 'neutral',
-} as const satisfies Record<McpConnectionStatus, StatusDotTone>;
+} as const satisfies Record<McpConnectionStatus, Tone>;
 
 export function connectionSummary(list: McpConnectionList | undefined) {
   const statuses = new Set(list?.servers.map(server => server.status));

@@ -1,3 +1,4 @@
+import { toneText } from '@/entities/status/tone';
 import type { ComponentProps } from 'react';
 import { Square } from 'lucide-react';
 import type { SubsessionEntry } from '@nesvo/contracts';
@@ -8,11 +9,7 @@ import { ListRow } from '@/shared/ui/list-row';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { ProviderGlyph } from './provider-glyph';
 import { directoryLabel, modelLabel, type Session } from './index';
-import {
-  statusTextTones,
-  subsessionStatus,
-  type SubsessionStatus,
-} from './subsession-status';
+import { subsessionStatus, type SubsessionStatus } from './subsession-status';
 
 type SubsessionRowProps = {
   entry: SubsessionEntry<Session>;
@@ -73,7 +70,9 @@ export function SubsessionRow({
       : '';
   const compact = density === 'compact';
   const stateWord = status.attention && (
-    <span className={statusTextTones[status.tone]}>{status.state}</span>
+    <span className={status.attention && toneText[status.tone]}>
+      {status.state}
+    </span>
   );
   const elapsedText = elapsed && (
     <span className="text-muted-foreground tabular-nums">{elapsed}</span>
