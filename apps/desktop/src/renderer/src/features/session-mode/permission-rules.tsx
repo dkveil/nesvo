@@ -51,9 +51,9 @@ export function PermissionRules({
             }
           >
             <Button
-              variant="ghost"
+              variant="destructive"
               size="sm"
-              className="text-error-foreground"
+
               disabled={removing !== null}
               aria-label={'Remove ' + rule.pattern}
               onClick={() => void remove(rule.id)}

@@ -97,7 +97,7 @@ export function Toast({
         <Button
           variant="ghost"
           size="sm"
-          className="shrink-0 font-medium"
+          className="shrink-0"
           disabled={action.disabled}
           onClick={action.onClick}
         >

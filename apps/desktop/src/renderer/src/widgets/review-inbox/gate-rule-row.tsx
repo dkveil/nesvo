@@ -99,7 +99,7 @@ export function GateRuleRow({
             <Button
               variant="link"
               size="inline"
-              className="min-w-0 max-w-full text-ui text-foreground"
+              className="min-w-0 max-w-full text-ui"
               onClick={() =>
                 onSession(hostKey(row.taskSessionId ?? row.sessionId, hostId))
               }

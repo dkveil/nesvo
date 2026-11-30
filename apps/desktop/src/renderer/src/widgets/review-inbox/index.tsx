@@ -887,9 +887,9 @@ export function ReviewInbox({
             origin && <span data-origin="automation">{origin}</span>,
             review.diff.files.length > 0 && (
               <Button
-                variant="link"
+                variant="quiet"
                 size="inline"
-                className="text-xs font-normal"
+                className="text-xs"
                 onClick={() => onDiff(review)}
               >
                 Open diff

@@ -82,7 +82,7 @@ function CardHeader({
       <Button
         variant="link"
         size="inline"
-        className="min-w-0 max-w-full items-baseline justify-start text-left text-ui whitespace-normal text-foreground"
+        className="min-w-0 max-w-full items-baseline justify-start text-left text-ui whitespace-normal"
         aria-label={`Open session: ${title}`}
         onClick={onOpen}
       >

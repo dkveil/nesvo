@@ -97,9 +97,9 @@ export default function ComponentCatalog() {
           {SECTIONS.map(([id, label]) => (
             <Button
               key={id}
-              variant="ghost"
+              variant="quiet"
               size="xs"
-              className="text-muted-foreground"
+
               onClick={() => scrollToSection(id)}
             >
               {label}

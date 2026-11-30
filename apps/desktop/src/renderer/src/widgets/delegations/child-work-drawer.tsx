@@ -185,8 +185,8 @@ export function ChildWorkDrawer({
                     <>
                       <Button
                         size="inline"
-                        variant="ghost"
-                        className="text-xs text-muted-foreground hover:text-foreground"
+                        variant="quiet"
+                        className="text-xs"
                         onClick={() => onOpen(item.id)}
                       >
                         {item.actor === 'nesvo'

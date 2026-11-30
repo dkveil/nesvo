@@ -126,9 +126,9 @@ export function LessonRow({
             <span aria-hidden="true">·</span>
             {item.sessionId ? (
               <Button
-                variant="link"
+                variant="quiet"
                 size="inline"
-                className="text-muted-foreground"
+
                 title={item.summary}
                 aria-label={`Open session: ${item.summary}`}
                 onClick={() => onSession(hostKey(item.sessionId!, hostId))}

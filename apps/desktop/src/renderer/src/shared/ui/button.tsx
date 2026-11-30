@@ -18,6 +18,8 @@ const buttonVariants = cva(
           'bg-secondary text-secondary-foreground not-disabled:hover:bg-highlight',
         ghost:
           'not-disabled:hover:bg-accent not-disabled:hover:text-accent-foreground data-selected:bg-highlight data-selected:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
+        quiet:
+          'font-normal text-muted-foreground not-disabled:hover:bg-accent not-disabled:hover:text-foreground data-selected:bg-highlight data-selected:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
         link: 'text-primary underline-offset-4 not-disabled:hover:underline',
       },
       size: {
@@ -28,6 +30,14 @@ const buttonVariants = cva(
         inline: 'h-auto gap-1 rounded-sm p-0',
       },
     },
+    compoundVariants: [
+      {
+        variant: 'quiet',
+        size: 'inline',
+        className:
+          'underline-offset-4 not-disabled:hover:bg-transparent not-disabled:hover:underline',
+      },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'sm',

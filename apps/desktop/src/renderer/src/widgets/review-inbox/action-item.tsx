@@ -62,9 +62,9 @@ export function ActionItem({
       .map(fact => <span className="flex shrink-0 items-center">{fact}</span>),
     details && (
       <Button
-        variant="link"
+        variant="quiet"
         size="inline"
-        className="shrink-0 text-xs font-normal text-muted-foreground not-disabled:hover:text-foreground"
+        className="shrink-0 text-xs"
         aria-expanded={open}
         onClick={toggle}
       >
@@ -90,7 +90,7 @@ export function ActionItem({
               <Button
                 variant="link"
                 size="inline"
-                className="max-w-full min-w-0 justify-start text-ui text-foreground"
+                className="max-w-full min-w-0 justify-start text-ui"
                 aria-label={openLabel}
                 onClick={onOpen}
               >

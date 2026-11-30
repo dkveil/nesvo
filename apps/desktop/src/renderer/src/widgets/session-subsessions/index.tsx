@@ -48,9 +48,9 @@ export function SubsessionBar({
           {hasChildren ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="xs"
-              className="min-w-0 justify-start font-normal text-muted-foreground"
+              className="min-w-0 justify-start"
               aria-label={`${label}, show agents`}
               aria-haspopup="dialog"
               aria-expanded={open}

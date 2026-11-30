@@ -103,7 +103,7 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
               type="button"
               variant="link"
               size="xs"
-              className="min-w-0 px-0 font-mono text-foreground"
+              className="min-w-0 px-0 font-mono"
               onClick={() => onOpen(change)}
             >
               <span className="truncate">{changeName(change)}</span>
@@ -120,9 +120,9 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
       {!undone && (
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           size="xs"
-          className="shrink-0 text-muted-foreground"
+          className="shrink-0"
           disabled={busy}
           aria-label={`Undo: ${change.summary}`}
           onClick={() => void undo()}

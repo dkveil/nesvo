@@ -982,9 +982,9 @@ export function SessionSidebar({
           <div className="min-w-0 flex-1" />
           <Hint label={`Computers · ${hostName}`}>
             <Button
-              variant="ghost"
+              variant="quiet"
               size="sm"
-              className="max-w-28 min-w-0 shrink text-sidebar-muted-foreground"
+              className="max-w-28 min-w-0 shrink"
               aria-label="Computers"
               onClick={onComputers}
             >

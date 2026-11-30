@@ -24,10 +24,10 @@ export function ClampedPrompt({ children }: Props) {
       </div>
       <Button
         type="button"
-        variant="ghost"
+        variant="quiet"
         size="xs"
         aria-expanded={expanded}
-        className="text-muted-foreground"
+
         onClick={() => setExpanded(value => !value)}
       >
         {expanded ? 'Show less' : 'Show more'}

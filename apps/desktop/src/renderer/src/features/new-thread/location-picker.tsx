@@ -81,9 +81,9 @@ function LocationForm({
           {defaultDirectory && draft.trim() !== defaultDirectory && (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="xs"
-              className="text-muted-foreground"
+
               onClick={() => {
                 update(defaultDirectory);
                 onDone();
@@ -94,9 +94,9 @@ function LocationForm({
           )}
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="xs"
-            className="text-muted-foreground"
+
             onClick={() => {
               update('');
               onDone();

@@ -115,13 +115,7 @@ export function EdgeInspectorForm({
         </Field>
       </PanelBody>
       <SidePanelFooter label="Connection actions">
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={onDelete}
-          className="text-muted-foreground"
-        >
+        <Button type="button" variant="quiet" size="xs" onClick={onDelete}>
           Remove connection
         </Button>
       </SidePanelFooter>

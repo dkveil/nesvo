@@ -200,11 +200,11 @@ function Summary({ text }: { text: string }) {
       {long && (
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           size="xs"
           aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}
-          className="-ml-2 text-muted-foreground"
+          className="-ml-2"
         >
           {expanded ? 'Show less' : 'Show more'}
         </Button>

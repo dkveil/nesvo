@@ -153,8 +153,8 @@ export function DataPrivacySettings({
           description="Permanently removes local sessions, backups, attachments, logs and Nesvo settings, then closes the app."
         >
           <Button
-            variant="outline"
-            className="text-error-foreground"
+            variant="destructive"
+
             disabled={pending}
             onClick={() => setDialog('delete')}
           >

@@ -550,8 +550,8 @@ export default function WorkspaceFiles({
         {savedVersion !== undefined && (
           <Button
             type="button"
-            variant="ghost"
-            className="text-muted-foreground"
+            variant="quiet"
+
             aria-label={`Open saved result version ${savedVersion}`}
             onClick={onSavedDiff}
           >

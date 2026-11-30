@@ -4799,8 +4799,8 @@ ${text}`
                   <li className="shrink-0">
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="font-normal text-muted-foreground"
+                      variant="quiet"
+
                       onClick={() => openAutomations()}
                     >
                       Automations
@@ -4816,8 +4816,8 @@ ${text}`
                   <li>
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="font-normal text-muted-foreground"
+                      variant="quiet"
+
                       onClick={() => setWorkflowPage('workflows')}
                     >
                       Workflows
@@ -4864,9 +4864,9 @@ ${text}`
                 {selected && forkSource && (
                   <Button
                     asChild
-                    variant="link"
+                    variant="quiet"
                     size="inline"
-                    className="min-w-0 shrink text-2xs text-muted-foreground"
+                    className="min-w-0 shrink text-2xs"
                   >
                     <a
                       href={
@@ -5151,8 +5151,8 @@ ${text}`
             </StatusMessage>
             <Button
               size="xs"
-              variant="ghost"
-              className="text-muted-foreground"
+              variant="quiet"
+
               onClick={() => setSettingsPage('general')}
             >
               View status

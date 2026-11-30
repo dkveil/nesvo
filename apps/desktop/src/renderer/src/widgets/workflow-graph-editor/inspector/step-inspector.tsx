@@ -976,13 +976,7 @@ export function StepInspectorForm({
       </PanelBody>
       <SidePanelFooter label="Step actions">
         {onDelete && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onDelete}
-            className="text-muted-foreground"
-          >
+          <Button type="button" variant="quiet" size="xs" onClick={onDelete}>
             {mode === 'create' ? 'Discard step' : 'Remove from workflow'}
           </Button>
         )}

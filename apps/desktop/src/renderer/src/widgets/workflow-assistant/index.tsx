@@ -150,11 +150,11 @@ function ShowReply({ reply }: { reply: string }) {
     <div className="space-y-1.5">
       <Button
         type="button"
-        variant="ghost"
+        variant="quiet"
         size="xs"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
-        className="-ml-2 text-muted-foreground"
+        className="-ml-2"
       >
         {open ? 'Hide reply' : 'Show reply'}
       </Button>
@@ -642,7 +642,7 @@ export default function WorkflowAssistantDock({
                         setDraft(suggestion);
                         input.current?.focus();
                       }}
-                      className="w-full justify-start font-normal text-muted-foreground"
+                      className="w-full justify-start"
                     >
                       <span className="truncate">{suggestion}</span>
                     </Button>

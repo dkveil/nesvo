@@ -144,9 +144,9 @@ export function ProviderUsage({
           {selected !== 'all' && (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="xs"
-              className="mb-2 -ml-1.5 text-muted-foreground"
+              className="mb-2 -ml-1.5"
               onClick={() => setSelected('all')}
             >
               <ChevronLeft />

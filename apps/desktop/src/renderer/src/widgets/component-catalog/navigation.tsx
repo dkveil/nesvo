@@ -379,7 +379,7 @@ function RowSpecimens() {
         <div className="w-full rounded-control border bg-card p-1">
           <ListRow density="block" columns="minmax(0,1fr) auto">
             <div className="min-w-0 space-y-1">
-              <Button variant="link" size="inline" className="text-foreground">
+              <Button variant="link" size="inline">
                 Sample session
               </Button>
               <p className="line-clamp-2 text-muted-foreground">

@@ -78,9 +78,9 @@ export function AutonomyInbox({
         data-autonomy-undelivered={undelivered ? '' : undefined}
       >
         <Button
-          variant="link"
+          variant="quiet"
           size="inline"
-          className="text-xs font-normal text-muted-foreground"
+          className="text-xs"
           onClick={onHistory}
         >
           {[

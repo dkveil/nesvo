@@ -156,10 +156,10 @@ export function Toolbar({
         {overlay.available && (
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             aria-pressed={overlay.on}
             selected={overlay.on}
-            className="text-muted-foreground"
+
             onClick={overlay.onToggle}
           >
             <Eye />
@@ -168,10 +168,10 @@ export function Toolbar({
         )}
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           aria-pressed={settingsOpen}
           selected={settingsOpen}
-          className="text-muted-foreground"
+
           onClick={() =>
             state.select(settingsOpen ? { kind: 'none' } : { kind: 'workflow' })
           }
@@ -181,10 +181,10 @@ export function Toolbar({
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           aria-pressed={issuesOpen}
           selected={issuesOpen}
-          className="text-muted-foreground"
+
           onClick={onToggleIssues}
         >
           <ShieldCheck />
@@ -206,8 +206,8 @@ export function Toolbar({
           <DisabledHint reason={shareBlocked}>
             <Button
               type="button"
-              variant="ghost"
-              className="text-muted-foreground"
+              variant="quiet"
+
               disabled={!!shareBlocked}
               onClick={() => onShare(state.document.name)}
             >

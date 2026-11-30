@@ -36,6 +36,7 @@ const VARIANTS = [
   'secondary',
   'outline',
   'ghost',
+  'quiet',
   'destructive',
   'link',
 ] as const;
