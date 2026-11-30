@@ -1274,6 +1274,22 @@ if (args.length === 1 && args[0] === '--version') {
         );
         return;
       }
+      if (requestPrompt.startsWith('Prepare this gate for the owner')) {
+        assert.equal(params.sandboxPolicy.type, 'readOnly');
+        assert.equal(params.approvalPolicy, 'never');
+        assert.equal(params.outputSchema?.type, 'object');
+        complete(
+          JSON.stringify({
+            recommendation: 'approve',
+            reason: 'The evidence supports this result.',
+            summary: 'Decide whether the workflow is ready to proceed.',
+            evidence: 'Reviewed the task context and available check results.',
+            references: [],
+            uncertainPaths: [],
+          }),
+        );
+        return;
+      }
       const verdictMode =
         requestPrompt.startsWith(
           'Complete this workflow step and finish with the JSON verdict.',

@@ -53,7 +53,6 @@ test(
       NESVO_WORKFLOWS_HOME: home,
       NESVO_GH_EXECUTABLE: gh,
       NESVO_MAX_CHILD_SESSIONS: '1',
-      NESVO_WORK_LAPTOP_MODE: '1',
       NESVO_FIXTURE_CHATTY_MS: '1200',
     });
     t.after(async () => {
@@ -283,7 +282,6 @@ test('message and command secrets stay out of saved Markdown, command evidence, 
   const host = launch(join(root, 'data'), join(root, 'pid'), {
     NESVO_WORKFLOWS_HOME: home,
     NESVO_TEST_MODE: '1',
-    NESVO_WORK_LAPTOP_MODE: '1',
   });
   t.after(async () => {
     await host.stop();
@@ -359,7 +357,6 @@ test('topic erasure and scheduled retention preserve active sessions, pending re
   const open = interval =>
     launch(data, join(root, 'pids'), {
       NESVO_TEST_MODE: '1',
-      NESVO_WORK_LAPTOP_MODE: '1',
       ...(interval ? { NESVO_TEST_RETENTION_INTERVAL_MS: '80' } : {}),
     });
   let host = open(false);
@@ -3147,7 +3144,6 @@ test(
       },
     ];
     const host = launch(data, join(root, 'pid'), {
-      NESVO_WORK_LAPTOP_MODE: '1',
       NESVO_TEST_MODE: '1',
       NESVO_WORKFLOWS_HOME: home,
     });
@@ -3257,7 +3253,6 @@ test(
     await mkdir(join(home, 'workflows'));
     const startHost = () =>
       launch(join(root, 'data'), join(root, 'pid'), {
-        NESVO_WORK_LAPTOP_MODE: '1',
         NESVO_TEST_MODE: '1',
         NESVO_WORKFLOWS_HOME: home,
         NESVO_FIXTURE_RECOVERY_DISCONNECT: '1',
@@ -5151,8 +5146,38 @@ test(
     });
     try {
       const request = { source: 'agent-deck' };
+      const { enrollment } = await host.request('enroll-config-device', {
+        name: 'Import fixture',
+        confirmed: true,
+        grants: [
+          {
+            area: 'runtime',
+            verbs: ['read', 'apply'],
+            global: true,
+            projects: [],
+          },
+        ],
+      });
+      const env = {
+        ...process.env,
+        NESVO_DATA_DIR: directory,
+        NESVO_CONFIG_TOKEN: enrollment.token,
+        NESVO_CONFIG_CONFIG: '',
+        NESVO_CONFIG_SSH: '',
+        NESVO_CONFIG_COMPUTER: '',
+      };
+      const sources = await callRuntimeMcp(
+        env,
+        'runtime_manager_import_sources',
+        { input: {} },
+      );
+      assert.ok(sources.result.includes('agent-deck'));
+      const scanned = await callRuntimeMcp(env, 'runtime_manager_import_list', {
+        input: request,
+      });
       const catalog = (await host.request('list-manager-import', request))
         .catalog;
+      assert.deepEqual(scanned.result.rows, catalog.rows);
       const row = title => catalog.rows.find(item => item.title === title);
       const coordinator = row('Release coordinator');
       const stage = row('Release stage');
@@ -5160,13 +5185,29 @@ test(
       assert.equal(stage.disposition, 'ready', stage.reason);
       const choose = rows =>
         rows.map(({ key, revision }) => ({ key, revision }));
+      const command = {
+        input: { ...request, selected: choose([stage]) },
+        actionId: randomUUID(),
+      };
       const first = (
-        await host.request('adopt-manager-import', {
-          ...request,
-          requestId: randomUUID(),
-          selected: choose([stage]),
-        })
+        await callRuntimeMcp(env, 'runtime_manager_import_adopt', command)
       ).result;
+      const commandFile = join(directory, 'import-command.json');
+      await writeFile(commandFile, JSON.stringify(command));
+      const replay = await promisify(execFile)(
+        process.execPath,
+        [
+          'apps/host/dist/cli.js',
+          'config',
+          'runtime',
+          'manager-import-adopt',
+          '--input-file',
+          commandFile,
+          '--json',
+        ],
+        { env },
+      );
+      assert.deepEqual(JSON.parse(replay.stdout).result, first);
       assert.equal(first.relations, 0);
       assert.match(
         first.notTransferred.find(item => item.key === stage.key).reason,
@@ -5250,9 +5291,37 @@ test('the profile repository section tracks a repository and its checkout after 
         ],
       }),
     );
-    const { review } = (
-      await host.request('setup-profile', { action: 'inspect' })
-    ).result;
+    const { enrollment } = await host.request('enroll-config-device', {
+      name: 'Setup fixture',
+      confirmed: true,
+      grants: [
+        {
+          area: 'runtime',
+          verbs: ['read', 'apply'],
+          global: true,
+          projects: [],
+        },
+        {
+          area: 'setup-profile',
+          verbs: ['read', 'apply'],
+          global: true,
+          projects: [],
+        },
+      ],
+    });
+    const env = {
+      ...process.env,
+      NESVO_DATA_DIR: join(root, 'data'),
+      NESVO_CONFIG_TOKEN: enrollment.token,
+      NESVO_CONFIG_CONFIG: '',
+      NESVO_CONFIG_SSH: '',
+      NESVO_CONFIG_COMPUTER: '',
+    };
+    const {
+      result: { review },
+    } = await callRuntimeMcp(env, 'runtime_profile_inspect', {
+      input: { file },
+    });
     const declaration = review.declarations.find(
       entry => entry.key === 'github/project',
     );
@@ -5262,12 +5331,13 @@ test('the profile repository section tracks a repository and its checkout after 
       /Track org\/project with the local checkout/,
     );
     const applied = (
-      await host.request('setup-profile', {
-        action: 'apply',
-        file,
-        instanceId: review.instanceId,
-        revision: review.revision,
-        effectiveRevision: review.effectiveRevision,
+      await callRuntimeMcp(env, 'runtime_profile_apply', {
+        input: {
+          file,
+          instanceId: review.instanceId,
+          revision: review.revision,
+          effectiveRevision: review.effectiveRevision,
+        },
         actionId: randomUUID(),
       })
     ).result;
@@ -6065,18 +6135,17 @@ test('setup assistant uses isolated evidence and writes recipes only after a rev
   }
 });
 
-test('configuration permission proposals require exact owner confirmation and honor managed policy', async () => {
+test('configuration permission proposals require exact owner confirmation', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-config-authority-')),
   );
   const directory = join(root, 'host');
   const workspace = join(root, 'workspace');
   await mkdir(workspace);
-  const open = managed =>
+  const open = () =>
     launch(directory, join(root, 'pids.json'), {
       NESVO_TEST_MODE: '1',
       NESVO_TEST_FULL_ACCESS: '1',
-      NESVO_WORK_LAPTOP_MODE: managed ? '1' : '0',
       NESVO_WORKFLOWS_HOME: join(root, 'workflows'),
     });
   let host = open(false);
@@ -6413,39 +6482,6 @@ test('configuration permission proposals require exact owner confirmation and ho
       newDevice.device.id,
     );
     assert.ok(!JSON.stringify(afterRestart).includes(newDevice.token));
-    assert.equal(
-      (
-        await decide(pending, {
-          confirmSessionMode: confirm(pending),
-        })
-      ).code,
-      'unsupported',
-    );
-    const caps = await request('configuration', {
-      token: enrollment.token,
-      command: { operation: 'capabilities' },
-    });
-    assert.deepEqual(caps.capabilities.authoritySubjects, []);
-    const group = await request('propose-config-change', {
-      target: { area: 'session-groups', id: randomUUID() },
-      actionId: randomUUID(),
-      operation: 'create',
-      baseVersion: { type: 'absent' },
-      draft: {
-        kind: 'session-groups',
-        value: {
-          name: 'Review group',
-          parentId: null,
-          position: 0,
-          defaults: { provider: 'Codex', mode: 'supervised' },
-        },
-      },
-    });
-    assert.equal(group.change.classification, 'authority');
-    assert.equal(
-      (await decide(group.change, { confirmAuthority: true })).code,
-      'unsupported',
-    );
   } finally {
     await host.stop();
     await rm(root, { recursive: true, force: true });
@@ -6659,6 +6695,11 @@ test(
     assert.deepEqual(
       catalog.tools.map(tool => tool.name),
       [
+        'runtime_manager_import_sources',
+        'runtime_manager_import_list',
+        'runtime_manager_import_adopt',
+        'runtime_profile_inspect',
+        'runtime_profile_apply',
         'runtime_branch_lease_list',
         'runtime_workflow_list',
         'runtime_workflow_get',
@@ -7334,6 +7375,12 @@ function bounded(promise, description, timeout = 10_000) {
     }),
   ]).finally(() => clearTimeout(timer));
 }
+
+const disableBranchLeaseVerification = directory =>
+  writeFile(
+    join(directory, 'restrictions.lock.json'),
+    JSON.stringify({ 'verify-branch-leases': false }),
+  );
 
 const fixtureEnvironment = (directory, pidFile) => ({
   NESVO_CLAUDE_EXECUTABLE: fixturePath,
@@ -17065,9 +17112,23 @@ test(
     );
 
     await t.test(
-      'actions pass outputs, secrets are filtered and missing executors skip',
+      'actions pass outputs, secrets are filtered and the human gate waits',
       async () => {
         const run = await start(project, 'full');
+        const waiting = await waitFor(
+          run.id,
+          ({ run }) => run.status === 'awaiting-human',
+          'Human gate did not wait',
+        );
+        const gate = stepNamed(waiting, 'approve');
+        await host.request('decide-workflow-gate', {
+          runId: run.id,
+          stepId: gate.id,
+          reviewId: gate.reviewId,
+          version: gate.reviewVersion,
+          decisionId: randomUUID(),
+          decision: 'accept',
+        });
         const current = await settled(run.id);
         assert.equal(current.run.status, 'passed', JSON.stringify(current));
         const emit = stepNamed(current, 'emit');
@@ -17103,13 +17164,7 @@ test(
         assert.equal(review.state, 'passed', review.result?.summary);
         assert.ok(review.sessionId);
         assert.equal(review.result.evidence.length, 2);
-        const skipped = stepNamed(current, 'approve');
-        assert.equal(skipped.state, 'skipped');
-        assert.equal(skipped.result, null);
-        assert.equal(
-          skipped.skip.reason,
-          'Runs without a task session do not wait for a human decision',
-        );
+        assert.equal(stepNamed(current, 'approve').state, 'passed');
       },
     );
 
@@ -17630,7 +17685,7 @@ test(
             { name: 'check', status: 'pass', evidenceKinds: ['log'] },
           ],
           'pre-push': [
-            { name: 'approve', status: 'skipped', evidenceKinds: [] },
+            { name: 'approve', status: 'pass', evidenceKinds: ['text'] },
           ],
         };
         const actual = {};
@@ -17641,6 +17696,28 @@ test(
             phase,
           });
           assert.equal(response.type, 'workflow-run', JSON.stringify(response));
+
+          if (phase === 'pre-push') {
+            const waiting = await waitFor(
+              response.run.id,
+              ({ run }) => run.status === 'awaiting-human',
+              'Human gate did not wait',
+            );
+            const gate = stepNamed(waiting, 'approve');
+            const accepted = await host.request('decide-workflow-gate', {
+              runId: response.run.id,
+              stepId: gate.id,
+              reviewId: gate.reviewId,
+              version: gate.reviewVersion,
+              decisionId: randomUUID(),
+              decision: 'accept',
+            });
+            assert.equal(
+              accepted.type,
+              'workflow-run',
+              JSON.stringify(accepted),
+            );
+          }
           const current = await settled(response.run.id);
           assert.equal(current.run.status, 'passed');
           actual[phase] = current.steps.map(step => ({
@@ -20645,7 +20722,9 @@ test(
         const session = await sessionOf(run.sessionId);
         const requests = operatorMessages(session);
         assert.deepEqual(
-          requests.map(message => message.id),
+          requests
+            .filter(message => message.id !== requests[1].id)
+            .map(message => message.id),
           [workflowTurnId(run.id, 'plan'), workflowTurnId(run.id, 'implement')],
         );
         const plan = session.messages.find(
@@ -20657,13 +20736,14 @@ test(
           requests[0].body,
           /Produce a plan for this task\. Do not change files\.$/,
         );
-        assert.ok(requests[1].body.includes(`Plan:\n${plan.body}`));
+        assert.match(requests[1].body, /Prepare this gate for the owner/);
+        assert.ok(requests[2].body.includes(`Plan:\n${plan.body}`));
         const turns = await codexTurns(session);
         assert.deepEqual(
           turns.map(turn => turn.sandbox),
-          ['readOnly', 'workspaceWrite'],
+          ['readOnly', 'readOnly', 'workspaceWrite'],
         );
-        assert.ok(turns[1].prompt.includes(plan.body));
+        assert.ok(turns[2].prompt.includes(plan.body));
         const reviews = (await host.request('list-reviews')).reviews.filter(
           item => item.sessionId === session.id,
         );
@@ -20738,7 +20818,7 @@ test(
     );
 
     await t.test(
-      'typed gates reject undeclared answers and safely escalate without an owner policy',
+      'typed gates validate owner answers and prepare without an owner policy',
       async () => {
         const workflowRoot = join(repository, '.agents', 'workflows');
         await write(
@@ -20774,7 +20854,8 @@ test(
         );
         const gate = stepNamed(pending, 'choose-review');
         assert.equal(gate.decisionForm.form.kind, 'choice');
-        assert.equal(gate.recommendation.outcome, 'needs-approval');
+        assert.equal(gate.recommendation.report.recommendation, 'approve');
+        assert.equal(gate.recommendation.policyHash, undefined);
         const input = {
           runId: run.id,
           stepId: gate.id,
@@ -20891,8 +20972,8 @@ test(
         });
         await settled(assisted.id);
         const stats = (await readAutonomy()).overview.autonomy;
-        assert.equal(stats.observations, 1);
-        assert.equal(stats.agreements, 1);
+        assert.equal(stats.observations, 2);
+        assert.equal(stats.agreements, 2);
         assert.equal(stats.proposal, 2);
         const dismiss = await host.request('gate-rules', {
           action: 'autonomy-set',
@@ -23311,11 +23392,36 @@ test(
               },
             },
           });
+          assert.match(passed.structuredContent.message, /human-only/);
+          const deviceDecision = await rpc(9, 'tools/call', {
+            name: 'config_decide',
+            arguments: {
+              answer: {
+                kind: 'workflow-gate',
+                runId: gateRun.id,
+                stepId: gate.id,
+                actionId: randomUUID(),
+                decision: 'accept',
+              },
+            },
+          });
+          assert.match(deviceDecision.structuredContent.message, /human-only/);
+          const refreshed = (
+            await host.request('get-workflow-run', { runId: gateRun.id })
+          ).detail;
           assert.equal(
-            passed.structuredContent.kind,
-            'runtime',
-            JSON.stringify(passed),
+            stepNamed(refreshed, 'runtime-choice').decisionRefusals.length,
+            2,
           );
+          await host.request('decide-workflow-gate', {
+            runId: gateRun.id,
+            stepId: gate.id,
+            reviewId: gate.reviewId,
+            version: gate.reviewVersion,
+            decisionId: randomUUID(),
+            decision: 'accept',
+            answer: { kind: 'choice', option: 'inspect' },
+          });
           assert.equal((await settled(gateRun.id)).run.status, 'passed');
         } finally {
           mcp.stdin.end();
@@ -32140,6 +32246,7 @@ test('Claude matches and revokes scoped allow rules through the live prompt chan
       },
     }),
   );
+  await disableBranchLeaseVerification(directory);
   const manifest = join(project, 'package.json');
   const setLint = lint =>
     writeFile(manifest, JSON.stringify({ scripts: { lint } }));
@@ -36628,12 +36735,11 @@ test('topic notes bind coordinator edits to the assigned group and version', asy
   assert.equal(after.success, false);
 });
 
-test('a work laptop reports a lost child to the coordinator and Inbox before recovery', async t => {
+test('a lost child is reported to the coordinator and Inbox before recovery', async t => {
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-child-recovery-')),
   );
   const host = launch(directory, join(directory, 'fixture.pid'), {
-    NESVO_WORK_LAPTOP_MODE: '1',
     NESVO_FIXTURE_RECOVERY_DISCONNECT: '1',
   });
   t.after(async () => {
@@ -40153,6 +40259,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
   const project = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-inbox-project-')),
   );
+  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'fixture.pid');
   const environment = inboxRuleEnvironment(directory);
   const git = promisify(execFile);
@@ -40621,6 +40728,7 @@ Merge {{ pr }}.
 
 test('Inbox rule decisions route to the parent conversation, inform the coordinator and resolve in one place', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'nesvo-inbox-route-'));
+  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'fixture.pid');
   const cwd = await realpath(directory);
   const host = launch(directory, pidFile, inboxRuleEnvironment(directory));
@@ -42994,6 +43102,7 @@ test(
     const directory = await realpath(
       await mkdtemp(join(tmpdir(), 'nesvo-automation-access-')),
     );
+    await disableBranchLeaseVerification(directory);
     const pidFile = join(directory, 'pids.json');
     const remote = join(directory, 'remote.git');
     const repo = join(directory, 'repo');
@@ -44310,6 +44419,7 @@ test('D100 destructive commands keep asking at Auto and resolve at Full', async 
   const directory = await realpath(
     await mkdtemp(join(tmpdir(), 'nesvo-autonomy-risk-')),
   );
+  await disableBranchLeaseVerification(directory);
   const pidFile = join(directory, 'pids.json');
   const project = join(directory, 'project');
   await mkdir(project);
@@ -44458,8 +44568,26 @@ test('D100 resolution rule orders level, category, scope and risk', async () => 
     true,
   );
   const holds = autonomyCategories
-    .filter(category => category.policy === 'hold')
+    .filter(
+      category => category.policy === 'hold' && category.id !== 'workflow-gate',
+    )
     .map(category => category.id);
+  assert.equal(
+    outcome(
+      {
+        level: 'full',
+        overrides: [
+          {
+            scope: { kind: 'computer' },
+            category: 'workflow-gate',
+            level: 'full',
+          },
+        ],
+      },
+      { category: 'workflow-gate' },
+    ),
+    'ask',
+  );
   assert.deepEqual(holds, ['limit-hold', 'external-item']);
   for (const category of followsLevel) {
     assert.equal(outcome({ level: 'ask', overrides: [] }, { category }), 'ask');
@@ -45153,7 +45281,7 @@ test('D100 every wired category takes its manual path at the level that resolves
       .resolved;
   };
 
-  assert.equal(await resolve('auto'), 15);
+  assert.equal(await resolve('auto'), 14);
   assert.equal(autonomy.service.check(routine).outcome, 'allow');
   assert.equal(autonomy.service.check(requiresPermission).outcome, 'ask');
   assert.deepEqual(
@@ -45170,7 +45298,6 @@ test('D100 every wired category takes its manual path at the level that resolves
       'decide-session-worktree-recipe',
       'decide-child-steering',
       'decide-worker-plan',
-      'decide-workflow-gate',
       'gate-rules',
       'respond-approval',
       'worker-worktree',
@@ -45198,7 +45325,6 @@ test('D100 every wired category takes its manual path at the level that resolves
       confirmed: true,
     },
   );
-  assert.equal(find('decide-workflow-gate').input.stepId, ids.gate);
   assert.equal(find('decide-review').input.version, 2);
   assert.equal(find('decide-session-plan').input.planId, ids.plan);
   assert.equal(find('decide-worker-plan').input.delegationId, ids.workerPlan);
@@ -45220,7 +45346,7 @@ test('D100 every wired category takes its manual path at the level that resolves
   );
   assert.equal(await resolve(), 0);
 
-  assert.equal(await resolve('full'), 11);
+  assert.equal(await resolve('full'), 10);
   assert.deepEqual(
     sent(),
     [
@@ -45232,7 +45358,6 @@ test('D100 every wired category takes its manual path at the level that resolves
       'decide-config-proposal',
       'decide-config-proposal',
       'decide-session-worktree-recipe',
-      'decide-workflow-gate',
       'gate-rules',
       'respond-approval',
     ].sort(),
@@ -45266,7 +45391,6 @@ test('D100 every wired category takes its manual path at the level that resolves
     ),
   );
   assert.equal(find('gate-rules').input.decision.proposalId, ids.mapping);
-  assert.equal(find('decide-workflow-gate').input.stepId, ids.escalatedGate);
 
   const history = () => autonomy.service.history({ limit: 200 });
   for (const [id, revision, category] of [
@@ -45309,7 +45433,7 @@ test('D100 every wired category takes its manual path at the level that resolves
       false,
       open,
     );
-  assert.equal(autonomy.service.state().waiting, 5);
+  assert.equal(autonomy.service.state().waiting, 4);
   await autonomy.execute(
     {
       action: 'set-override',
@@ -46082,7 +46206,7 @@ async function callRuntimeMcp(env, tool, input) {
 }
 
 test(
-  'work laptop policy applies the graph author mode to the isolated worktree and refuses Auto when configured',
+  'the graph author uses the isolated worktree and respects the Auto mode restriction',
   { timeout: 90_000 },
   async t => {
     const root = await realpath(
@@ -46091,11 +46215,9 @@ test(
     const directory = join(root, 'project');
     const data = join(root, 'data');
     const specPath = '.agents/tasks/write.md';
-    const open = deny =>
+    const open = () =>
       launch(data, join(root, 'pid.json'), {
         NESVO_TEST_MODE: '1',
-        NESVO_WORK_LAPTOP_MODE: '1',
-        NESVO_WORK_LAPTOP_DENY_AUTO: deny ? '1' : '0',
         NESVO_WORKFLOWS_HOME: join(root, 'global'),
       });
     let host;
@@ -46146,7 +46268,7 @@ test(
       gateProvider: 'Claude Code',
       gateModel: 'sonnet',
     };
-    host = open(false);
+    host = open();
     const reply = await host.request('start-workflow-task', input);
     assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
     const deadline = Date.now() + 30_000;
@@ -46167,10 +46289,17 @@ test(
       code: 'ENOENT',
     });
     await host.stop();
-    host = open(true);
+    await writeFile(
+      join(data, 'restrictions.lock.json'),
+      JSON.stringify({
+        'auto-mode-available': false,
+        'full-permission-mode-available': false,
+      }),
+    );
+    host = open();
     const status = (await host.request('claude-status')).status;
     assert.ok(status.modes.includes('auto'));
-    assert.match(status.modeRefusals.auto, /work laptop policy/);
+    assert.match(status.modeRefusals.auto, /Auto mode available setting/);
     const blocked = await host.request('start-workflow-task', input);
     assert.equal(blocked.type, 'error', JSON.stringify(blocked));
     assert.equal(blocked.message, status.modeRefusals.auto);
@@ -46221,7 +46350,7 @@ test(
     ).catch(error => error);
     assert.match(
       cli.stdout + cli.stderr,
-      /Auto is disabled by the work laptop policy/,
+      /Auto is disabled by the Auto mode available setting/,
     );
     const mcp = await callRuntimeMcp(env, 'runtime_workflow_start', {
       ...command,
@@ -46441,192 +46570,284 @@ test(
 );
 
 test(
-  'work automation queues every overlapping run in order with a visible position',
-  { timeout: 60_000 },
+  'independent restriction pins migrate legacy settings and survive restart',
+  { timeout: 40_000 },
   async t => {
-    const root = await realpath(
-      await mkdtemp(join(tmpdir(), 'nesvo-work-queue-')),
-    );
-    const directory = join(root, 'project');
-    await mkdir(directory);
-    const host = launch(join(root, 'data'), join(root, 'pid'), {
-      NESVO_WORK_LAPTOP_MODE: '1',
-      NESVO_TEST_MODE: '1',
-      NESVO_FIXTURE_RELEASE_DIR: root,
-    });
-    t.after(async () => {
-      await writeFile(join(root, 'queue-test'), '');
-      await host.stop();
-      await rm(root, { recursive: true, force: true, maxRetries: 5 });
-    });
-    const job = await host.request('save-scheduled-job', {
-      id: randomUUID(),
-      expectedRevision: null,
-      name: 'Queue fixture',
-      prompt: 'fixture:write-hold queue-test',
-      directory,
-      provider: 'claude',
-      model: 'sonnet',
-      mode: 'accept-edits',
-      effort: null,
-      workspace: 'repository',
-      concurrency: 'queue',
-      schedule: { kind: 'daily', time: '08:30' },
-      active: false,
-    });
-    assert.equal(job.type, 'scheduled-job', JSON.stringify(job));
-    const id = job.scheduledJob.id;
-    const run = async () => {
-      const reply = await host.request('run-scheduled-job-now', {
-        id,
-        requestId: randomUUID(),
+    for (const marker of ['file', 'environment'])
+      await t.test(marker, async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'nesvo-restrictions-'));
+        if (marker === 'file')
+          await writeFile(join(directory, 'work-laptop-policy'), '');
+        let host = launch(directory, join(directory, 'pid'), {
+          NESVO_WORK_LAPTOP_MODE: marker === 'environment' ? '1' : '0',
+          NESVO_WORK_LAPTOP_DENY_AUTO: '1',
+        });
+        const expected = {
+          'phone-access-allowed': false,
+          'remote-computers-allowed': false,
+          'notification-content': 'generic',
+          'auto-mode-available': false,
+          'full-permission-mode-available': false,
+          'verify-branch-leases': true,
+          'require-template-limits': true,
+        };
+        const target = { area: 'phone-access-allowed', key: 'value' };
+        try {
+          await host.request('health');
+          assert.deepEqual(
+            JSON.parse(
+              await readFile(join(directory, 'restrictions.lock.json'), 'utf8'),
+            ),
+            expected,
+          );
+          const read = (await host.request('read-config-target', target))
+            .result;
+          assert.deepEqual(read.target.value, {
+            kind: 'enabled',
+            value: false,
+          });
+          const mutation = {
+            actionId: randomUUID(),
+            target,
+            operation: 'update',
+            baseVersion: read.target.version,
+            draft: { kind: 'enabled', value: true },
+          };
+          const refused = (
+            await host.request('propose-config-change', mutation)
+          ).result;
+          assert.match(refused.message, /restrictions\.lock\.json/);
+          const { enrollment } = await host.request('enroll-config-device', {
+            name: 'Restriction fixture',
+            confirmed: true,
+            grants: [
+              {
+                area: target.area,
+                verbs: ['read', 'propose', 'apply'],
+                direct: true,
+                projects: [],
+                global: true,
+              },
+            ],
+          });
+          const device = (
+            await host.request('configuration', {
+              token: enrollment.token,
+              command: { operation: 'apply', mutation },
+            })
+          ).result;
+          assert.match(device.message, /restrictions\.lock\.json/);
+          await host.stop();
+          host = launch(directory, join(directory, 'pid'));
+          const reopened = (await host.request('read-config-target', target))
+            .result;
+          assert.deepEqual(reopened.target.value, read.target.value);
+        } finally {
+          await host.stop();
+          await rm(directory, { recursive: true, force: true, maxRetries: 5 });
+        }
       });
-      assert.equal(reply.type, 'scheduled-job-run', JSON.stringify(reply));
-      return reply.run.id;
-    };
-    const first = await run();
-    const second = await run();
-    const third = await run();
-    const until = async check => {
-      const deadline = Date.now() + 25_000;
-      let rows;
-      do {
-        rows = (
-          await host.request('list-scheduled-job-runs', { scheduledJobId: id })
-        ).page.runs;
-        if (check(rows)) return rows;
-        await delay(100);
-      } while (Date.now() < deadline);
-      assert.fail(JSON.stringify(rows));
-    };
-    await until(
-      rows =>
-        rows.find(r => r.id === first)?.status === 'running' &&
-        rows.find(r => r.id === second)?.detail?.includes('Queue position 1') &&
-        rows.find(r => r.id === third)?.detail?.includes('Queue position 2'),
-    );
-    await writeFile(join(root, 'queue-test'), '');
-    const rows = await until(
-      history =>
-        history.length === 3 && history.every(r => r.status === 'completed'),
-    );
-    const ordered = [...rows]
-      .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
-      .map(r => r.id);
-    assert.deepEqual(ordered, [first, second, third]);
-    assert.ok(rows.every(r => !r.detail?.includes('Queue position')));
   },
 );
 
 test(
-  'work automation denies protected arguments before provider approvals and records each refusal',
-  { timeout: 60000 },
+  'Full waits for the owner while the workflow session prepares human gates',
+  { timeout: 90_000 },
   async t => {
     const root = await realpath(
-      await mkdtemp(join(tmpdir(), 'nesvo-work-deny-')),
+      await mkdtemp(join(tmpdir(), 'nesvo-gate-preparation-')),
     );
-    const project = join(root, 'project');
-    await mkdir(project);
-    const host = launch(join(root, 'data'), join(root, 'pid'), {
-      NESVO_WORK_LAPTOP_MODE: '1',
-      NESVO_TEST_MODE: '1',
+    const workspace = join(root, 'project');
+    const data = join(root, 'data');
+    const write = async (path, text) => {
+      const file = join(workspace, path);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, text);
+    };
+    await write(
+      '.agents/tasks/review.md',
+      '---\nworkflow: review\ntitle: Gate preparation\n---\nInspect the workflow.\n',
+    );
+    await write(
+      '.agents/workflows/workflows/review.md',
+      '---\nname: review\nsteps: [first, second, third]\n---\n',
+    );
+    await write(
+      '.agents/workflows/steps/first.md',
+      '---\nname: first\ntype: human\nphase: pre-done\n---\nIs the result ready to proceed?\n',
+    );
+    await write(
+      '.agents/workflows/steps/second.md',
+      '---\nname: second\ntype: human\nphase: pre-done\n---\nfixture:preparation-fails\n',
+    );
+    await write(
+      '.agents/workflows/steps/third.md',
+      '---\nname: third\ntype: human\nphase: pre-done\nprepare: false\n---\nProceed without a preparation?\n',
+    );
+    const host = launch(data, join(root, 'pid'), {
+      NESVO_WORKFLOWS_HOME: join(root, 'global'),
     });
     t.after(async () => {
       await host.stop();
       await rm(root, { recursive: true, force: true, maxRetries: 5 });
     });
-    const denied = [
-      'git push --force-with-lease origin feature',
-      'git -c core.sshCommand=other push origin feature',
-      'git push origin :feature',
-      'gh pr merge 99',
-      'git status && gh api -X PATCH repos/org/repo',
-      'gh api -X DELETE repos/org/repo',
-      'eval opaque',
-      'git log -1',
-      'git status && git log -1',
-      'git status > .git/config',
-      'git push origin unknown',
-      'gh pr comment 99 --body hello',
-    ];
-    const calls = ['git status', ...denied].map(command => ({
-      tool: 'Bash',
-      input: { command },
-    }));
-    const saveRun = async (provider, model, mode, prompt) => {
-      const saved = await host.request('save-scheduled-job', {
-        id: randomUUID(),
-        expectedRevision: null,
-        name: 'Work ' + provider,
-        prompt,
-        directory: project,
-        provider,
-        model,
-        mode,
-        effort: null,
-        workspace: 'repository',
-        schedule: { kind: 'daily', time: '08:30' },
-        timeZone: 'UTC',
-        active: false,
-        permissions: { pushBranches: true },
-        rules: [
-          { tool: 'Bash', pattern: 'git *' },
-          { tool: 'Bash', pattern: 'gh *' },
-          { tool: 'Bash', pattern: 'git log *' },
-          { tool: 'Bash', pattern: 'git log *', deny: true },
-        ],
-      });
-      assert.equal(saved.type, 'scheduled-job', JSON.stringify(saved));
-      const id = saved.scheduledJob.id;
-      const started = await host.request('run-scheduled-job-now', {
-        id,
-        requestId: randomUUID(),
-      });
-      assert.equal(started.type, 'scheduled-job-run', JSON.stringify(started));
-      const deadline = Date.now() + 30000;
-      let current;
+    const autonomy = await host.request('computer-autonomy', {
+      action: 'set-level',
+      level: 'full',
+    });
+    assert.equal(autonomy.type, 'computer-autonomy', JSON.stringify(autonomy));
+    assert.equal(autonomy.result.autonomy.level, 'full');
+    const reply = await host.request('start-workflow-task', {
+      directory: workspace,
+      specPath: '.agents/tasks/review.md',
+      workflowName: 'review',
+      provider: 'Claude Code',
+      model: 'sonnet',
+      mode: 'read-only',
+      isolation: 'none',
+      gateProvider: 'Claude Code',
+      gateModel: 'sonnet',
+    });
+    assert.equal(reply.type, 'workflow-run', JSON.stringify(reply));
+    const runId = reply.run.id;
+    const detail = () =>
+      host
+        .request('get-workflow-run', { runId })
+        .then(response => response.detail);
+    const wait = async predicate => {
+      const deadline = Date.now() + 30_000;
       do {
-        const { page } = await host.request('list-scheduled-job-runs', {
-          scheduledJobId: id,
-        });
-        current = page.runs.find(r => r.id === started.run.id);
-        if (current?.finishedAt) return current;
-        await delay(80);
+        const current = await detail();
+        if (predicate(current)) return current;
+        if (current.run.finishedAt) assert.fail(JSON.stringify(current));
+        await delay(100);
       } while (Date.now() < deadline);
-      assert.fail(JSON.stringify(current));
+      assert.fail(JSON.stringify(await detail()));
     };
-    const claude = await saveRun(
-      'claude',
-      'sonnet',
-      'accept-edits',
-      'fixture:autonomy ' + JSON.stringify(calls),
-    );
-    assert.equal(claude.status, 'completed', JSON.stringify(claude));
-    assert.deepEqual(JSON.parse(claude.report), [
-      true,
-      ...denied.map(() => false),
-    ]);
-    assert.deepEqual(
-      claude.refusals.map(item => item.summary),
-      denied,
-    );
-    const codex = await saveRun(
-      'codex',
-      'fixture-codex',
-      'supervised',
-      'fixture:run git push --force-with-lease origin feature',
-    );
-    assert.equal(codex.refusals[0].outcome, 'refused', JSON.stringify(codex));
-    assert.match(codex.refusals[0].summary, /force-with-lease/);
-    const notices = (await host.request('list-inbox-items')).items.filter(
-      item => item.rule?.name === 'automation-command-refused',
-    );
-    assert.equal(notices.length, denied.length + 1, JSON.stringify(notices));
-    assert.ok(
-      notices.every(
-        item =>
-          item.route === 'inbox' && item.presentation.command && item.subject,
+    const first = await wait(({ steps }) =>
+      steps.some(
+        step => step.name === 'first' && step.state === 'awaiting-human',
       ),
     );
+    const gate = first.steps.find(step => step.name === 'first');
+    assert.equal(gate.recommendation.report.recommendation, 'approve');
+    assert.match(gate.recommendation.report.evidence, /check results/);
+    const { session } = await host.request('get-session', {
+      sessionId: first.run.sessionId,
+    });
+    assert.ok(
+      session.messages.some(
+        message =>
+          message.author === 'operator' &&
+          message.mode === 'read-only' &&
+          message.body.includes('Is the result ready to proceed?'),
+      ),
+    );
+    const { enrollment } = await host.request('enroll-config-device', {
+      name: 'Gate fixture',
+      confirmed: true,
+      grants: [
+        {
+          area: 'all',
+          verbs: ['read', 'propose', 'apply'],
+          global: true,
+          direct: true,
+          projects: [],
+        },
+        {
+          area: 'runtime',
+          verbs: ['read', 'apply'],
+          global: true,
+          projects: [],
+        },
+        {
+          area: 'decisions',
+          verbs: ['read', 'apply'],
+          global: true,
+          projects: [],
+        },
+      ],
+    });
+    const ownerDecision = step => ({
+      runId,
+      stepId: step.id,
+      reviewId: step.reviewId,
+      version: step.reviewVersion,
+      decisionId: randomUUID(),
+      decision: 'accept',
+    });
+    const env = {
+      ...process.env,
+      NESVO_DATA_DIR: data,
+      NESVO_CONFIG_TOKEN: enrollment.token,
+      NESVO_CONFIG_CONFIG: '',
+      NESVO_CONFIG_SSH: '',
+      NESVO_CONFIG_COMPUTER: '',
+    };
+    assert.match(
+      (
+        await callRuntimeMcp(env, 'runtime_workflow_gate', {
+          input: ownerDecision(gate),
+          actionId: randomUUID(),
+        })
+      ).message,
+      /human-only/,
+    );
+    assert.match(
+      (
+        await callRuntimeMcp(env, 'config_decide', {
+          answer: {
+            kind: 'workflow-gate',
+            runId,
+            stepId: gate.id,
+            decision: 'accept',
+            actionId: randomUUID(),
+          },
+        })
+      ).message,
+      /human-only/,
+    );
+    const after = await detail();
+    assert.equal(after.run.status, 'awaiting-human');
+    assert.deepEqual(
+      after.steps
+        .find(step => step.id === gate.id)
+        .decisionRefusals.map(item => item.reason),
+      ['human-only', 'human-only'],
+    );
+    const accepted = await host.request(
+      'decide-workflow-gate',
+      ownerDecision(gate),
+    );
+    assert.equal(accepted.type, 'workflow-run', JSON.stringify(accepted));
+    const second = await wait(({ steps }) =>
+      steps.some(
+        step => step.name === 'second' && step.state === 'awaiting-human',
+      ),
+    );
+    const failedPreparation = second.steps.find(step => step.name === 'second');
+    assert.equal(failedPreparation.recommendation.unavailable, true);
+    assert.equal(
+      (
+        await host.request(
+          'decide-workflow-gate',
+          ownerDecision(failedPreparation),
+        )
+      ).type,
+      'workflow-run',
+    );
+    const third = await wait(({ steps }) =>
+      steps.some(
+        step => step.name === 'third' && step.state === 'awaiting-human',
+      ),
+    );
+    const unprepared = third.steps.find(step => step.name === 'third');
+    assert.equal(unprepared.recommendation, undefined);
+    const approved = await host.request(
+      'decide-workflow-gate',
+      ownerDecision(unprepared),
+    );
+    assert.equal(approved.type, 'workflow-run', JSON.stringify(approved));
+    await wait(({ run }) => run.status === 'passed');
   },
 );

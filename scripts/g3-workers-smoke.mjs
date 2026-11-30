@@ -73,7 +73,6 @@ try {
     NESVO_MOBILE_PORT: '0',
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  delete env.NESVO_WORK_LAPTOP_MODE;
   application = await electron.launch({
     executablePath: requireDesktop('electron'),
     args: [resolve('apps/desktop')],

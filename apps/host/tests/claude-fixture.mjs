@@ -916,16 +916,13 @@ if (args.length === 1 && args[0] === '--version') {
     'Classify the proposed plan for this workflow.',
   );
   const workflowRecommendation = prompt.startsWith(
-    'Recommend a decision for this workflow gate.',
+    'Prepare this gate for the owner',
   );
   if (workflowRecommendation) {
     assert.equal(values.get('--permission-mode'), 'plan');
-    assert.equal(values.get('--no-session-persistence'), true);
     const output = JSON.parse(values.get('--json-schema'));
-    assert.deepEqual(
-      output.required.toSorted(),
-      Object.keys(output.properties).toSorted(),
-    );
+    assert.ok(output.properties.summary);
+    assert.ok(output.properties.evidence);
   } else if (workflowTriage) {
     assert.equal(values.get('--permission-mode'), 'plan');
     assert.equal(values.get('--no-session-persistence'), true);
@@ -1277,7 +1274,10 @@ if (args.length === 1 && args[0] === '--version') {
     process.exit(0);
   }
   if (workflowRecommendation) {
+    if (prompt.includes('fixture:preparation-fails')) process.exit(1);
     verdict('Recommend approval.', {
+      summary: 'Decide whether the workflow is ready to proceed.',
+      evidence: 'Reviewed the task context and available check results.',
       recommendation: 'approve',
       reason: 'The evidence supports this result.',
       references: [],
