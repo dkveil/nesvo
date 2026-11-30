@@ -10,6 +10,9 @@ import { InputsSection } from './inputs';
 import { NavigationSection } from './navigation';
 import { OverlaysSection } from './overlays';
 import { SurfacesSection } from './surfaces';
+import { TypographySection } from './typography';
+import { CompositesSection } from './composites';
+import { ValuesSection } from './values';
 
 type Scheme = 'dark' | 'light';
 
@@ -22,6 +25,9 @@ const SECTIONS = [
   ['feedback', 'Feedback'],
   ['surfaces', 'Surfaces'],
   ['domain', 'Domain'],
+  ['typography', 'Text'],
+  ['composites', 'Composites'],
+  ['values', 'Values'],
 ] as const;
 
 const SECTION_SCROLL_OFFSET_PX = 16;
@@ -115,6 +121,9 @@ export default function ComponentCatalog() {
       <FeedbackSection />
       <SurfacesSection />
       <DomainSection />
+      <TypographySection />
+      <CompositesSection />
+      <ValuesSection />
     </div>
   );
 }
