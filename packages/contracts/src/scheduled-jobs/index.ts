@@ -139,7 +139,7 @@ export const shellDenyWarning = (
   return (
     'A shell deny rule also refuses any command that could hide a matching call, such as variables in command position, eval, sh -c or xargs.' +
     (covered
-      ? ` "${scheduledJobPermissionLabels.forcePush}" is off and already refuses force pushes, so ${covered.pattern} may not be needed.`
+      ? ` "${scheduledJobPermissionLabels.forcePush}" is off and already refuses force pushes, so ${covered.pattern.length > 120 ? covered.pattern.slice(0, 119) + '…' : covered.pattern} may not be needed.`
       : '')
   );
 };

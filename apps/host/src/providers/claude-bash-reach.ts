@@ -558,7 +558,7 @@ function reaches(
           unverifiableGit(['git', ...args.map(shellWord)].join(' ')))
       )
         return true;
-      continue;
+      if (target.program !== null) continue;
     }
     if (
       interpreters.test(name) &&
@@ -673,7 +673,11 @@ export function routineBashCommand(
     const words = effectiveWords(entry);
     const prefix = entry.words.slice(0, entry.words.length - words.length);
     if (!words.length) {
-      if (!prefix.every(word => settable(word, environment))) return null;
+      if (
+        entry.redirects.length ||
+        !prefix.every(word => settable(word, environment))
+      )
+        return null;
       continue;
     }
     if (prefix.some(word => assignment.test(word.raw))) return null;
