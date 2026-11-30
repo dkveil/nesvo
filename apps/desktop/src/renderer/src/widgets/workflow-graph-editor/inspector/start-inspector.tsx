@@ -169,12 +169,10 @@ export function StartInspectorForm({
             ))}
           </ListGroup>
         ) : (
-          <p className="text-2xs text-muted-foreground">
-            No automation starts this workflow.
-          </p>
+          <p className="helper-text">No automation starts this workflow.</p>
         )}
         {!named && (
-          <p className="text-2xs text-muted-foreground">
+          <p className="helper-text">
             Save the workflow before you schedule it.
           </p>
         )}

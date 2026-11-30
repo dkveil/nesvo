@@ -517,7 +517,7 @@ export default function WorkspaceFiles({
             selectedPath={path}
           />
         )}
-        <p className="px-2 pt-3 pb-1 text-2xs leading-4 text-muted-foreground">
+        <p className="helper-text px-2 pt-3 pb-1">
           Generated and private entries are excluded. Symbolic links are not
           followed.
         </p>

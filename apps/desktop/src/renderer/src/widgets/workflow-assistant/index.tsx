@@ -393,19 +393,19 @@ export default function WorkflowAssistantDock({
               />
             )}
             {entry.status === 'unavailable' && (
-              <p className="text-xs text-muted-foreground">
+              <p className="helper-text">
                 This conversation is no longer available.
               </p>
             )}
             {entry.status === 'stopped' && (
               <>
-                <p className="text-xs text-muted-foreground">Stopped.</p>
+                <p className="helper-text">Stopped.</p>
                 <ShowReply reply={entry.reply} />
               </>
             )}
             {entry.status === 'failed' && (
               <>
-                <p className="text-xs text-muted-foreground">
+                <p className="helper-text">
                   The assistant stopped before answering.
                 </p>
                 <ShowReply reply={entry.reply} />
@@ -413,7 +413,7 @@ export default function WorkflowAssistantDock({
             )}
             {entry.status === 'invalid' && (
               <>
-                <p className="text-xs text-muted-foreground">
+                <p className="helper-text">
                   The assistant answered without a change it could apply.
                 </p>
                 <ShowReply reply={entry.reply} />

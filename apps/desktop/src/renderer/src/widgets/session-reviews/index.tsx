@@ -100,7 +100,7 @@ function ReviewVersion({
         <SectionLabel as="h3" emphasis>
           {review.title}
         </SectionLabel>
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="helper-text [overflow-wrap:anywhere]">
           {review.role === 'worker'
             ? 'Worker · '
             : review.dependencies.length > 0
@@ -120,7 +120,7 @@ function ReviewVersion({
           {review.task}
         </p>
         {review.scope && (
-          <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="helper-text leading-relaxed [overflow-wrap:anywhere]">
             Scope: {review.scope}
           </p>
         )}
@@ -140,25 +140,25 @@ function ReviewVersion({
           File changes
         </SectionLabel>
         {review.diff.status !== 'not-applicable' && (
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="helper-text leading-relaxed">
             Changes between the start and end of this turn. Concurrent edits
             outside the session may also appear.
           </p>
         )}
         {review.diff.status === 'not-applicable' ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="helper-text leading-relaxed">
             {review.diff.detail ??
               'This read-only result has no file changes. You can accept the summary.'}
           </p>
         ) : review.diff.status === 'unavailable' ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="helper-text leading-relaxed">
             {review.diff.detail ??
               'A complete diff is unavailable. Request changes before accepting this result.'}
           </p>
         ) : (
           <>
             {review.diff.detail && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="helper-text leading-relaxed">
                 {review.diff.detail}
               </p>
             )}
@@ -175,9 +175,7 @@ function ReviewVersion({
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                No file changes were recorded.
-              </p>
+              <p className="helper-text">No file changes were recorded.</p>
             )}
           </>
         )}
@@ -271,7 +269,7 @@ function ReviewVersion({
             <span className="font-medium">Version {review.version}</span>
             {statusBadge}
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="helper-text leading-relaxed [overflow-wrap:anywhere]">
             {reviewPreview(review)}
           </p>
           {decision}

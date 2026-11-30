@@ -83,7 +83,7 @@ export function ChildQueue({ items, hostId, onSession }: Props) {
                 row
               )}
               {note && (
-                <p className="line-clamp-3 px-2 pb-1 text-2xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">
+                <p className="helper-text line-clamp-3 px-2 pb-1 [overflow-wrap:anywhere]">
                   {note}
                 </p>
               )}

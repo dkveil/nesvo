@@ -123,7 +123,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
             ]}
           />
           {usage.unknown > 0 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="helper-text">
               {usage.unknown} {usage.unknown === 1 ? 'turn' : 'turns'} without
               reported cost
             </p>
@@ -133,7 +133,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
       {session.scope && (
         <section className="space-y-2">
           <h2 className="text-ui font-medium">Worker scope</h2>
-          <p className="text-xs leading-5 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="helper-text whitespace-pre-wrap [overflow-wrap:anywhere]">
             {session.scope}
           </p>
         </section>
@@ -142,14 +142,14 @@ export function SessionDetails({ session, children, permissions }: Props) {
         <h2 className="text-ui font-medium">
           {modeLabel(session.provider, session.mode)}
         </h2>
-        <p className="text-xs leading-5 text-muted-foreground">
+        <p className="helper-text">
           {modeDescription(session.provider, session.mode)}
         </p>
         {permissions}
       </section>
       <section className="space-y-2 border-t pt-5">
         <h2 className="text-ui font-medium">Workers</h2>
-        <p className="text-xs leading-5 text-muted-foreground">
+        <p className="helper-text">
           {session.parentId
             ? 'This worker returns its result to the parent session. Stop affects this worker only. Workers cannot delegate.'
             : session.delegationEnabled

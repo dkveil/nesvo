@@ -385,9 +385,9 @@ export function ProposalCard({
           )}
           {base.status === 'ready' && (
             <>
-              <p className="text-2xs text-muted-foreground">{label}</p>
+              <p className="helper-text">{label}</p>
               {unchanged ? (
-                <p className="text-2xs text-muted-foreground">
+                <p className="helper-text">
                   The proposed text matches the current file.
                 </p>
               ) : (
@@ -401,7 +401,7 @@ export function ProposalCard({
           )}
           {issues.length > 0 && <IssueList issues={issues} />}
           {errors.length > 0 && (
-            <p className="text-2xs text-muted-foreground">
+            <p className="helper-text">
               Errors block Apply. Ask the assistant to fix them.
             </p>
           )}

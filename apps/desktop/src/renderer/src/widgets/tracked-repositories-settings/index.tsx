@@ -58,7 +58,7 @@ export function TrackedRepositoriesSettings({
     repositories.length === 0;
   return (
     <div className="space-y-6">
-      <p className="text-xs leading-5 text-muted-foreground">
+      <p className="helper-text">
         Tracked repositories are stored by {computer?.name ?? 'this'} computer’s
         host and listed together on the Pull requests page. The host checks each
         one with its GitHub CLI login.

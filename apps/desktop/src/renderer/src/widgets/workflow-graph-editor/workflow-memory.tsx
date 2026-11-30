@@ -144,7 +144,7 @@ export function WorkflowMemory({
       <ListGroup>
         {entries.map(entry => (
           <li key={entry.key} className="space-y-1.5 py-2.5">
-            <p className="text-xs text-muted-foreground">
+            <p className="helper-text">
               {entry.label}
               {entry.provenance.step && ` · ${entry.provenance.step}`}
             </p>

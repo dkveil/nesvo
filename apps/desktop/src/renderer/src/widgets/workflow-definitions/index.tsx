@@ -166,7 +166,7 @@ function DefinitionStep({
             />
           )}
           {step.notes.map(note => (
-            <p key={note} className="text-2xs text-muted-foreground">
+            <p key={note} className="helper-text">
               {note}
             </p>
           ))}
@@ -194,21 +194,17 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
       <div className="space-y-0.5 px-3 py-3">
         <h3 className="text-ui font-semibold">{workflow.name}</h3>
         {workflow.description && (
-          <p className="text-xs leading-5 text-muted-foreground">
-            {workflow.description}
-          </p>
+          <p className="helper-text">{workflow.description}</p>
         )}
         <Disclosure
           mode="native"
           title={`${scopeLabels[workflow.source.scope]} definition`}
           triggerTone="muted"
         >
-          <p className="text-xs break-all text-muted-foreground">
-            {workflow.source.path}
-          </p>
+          <p className="helper-text break-all">{workflow.source.path}</p>
         </Disclosure>
         {workflow.notes.map(note => (
-          <p key={note} className="text-2xs text-muted-foreground">
+          <p key={note} className="helper-text">
             {note}
           </p>
         ))}
@@ -402,7 +398,7 @@ export default function WorkflowDefinitions({
           </Button>
         </form>
         {!connected && (
-          <p className="text-xs text-muted-foreground">
+          <p className="helper-text">
             {computer?.name ?? 'This computer'} is offline. Connect it to read
             its workflows.
           </p>

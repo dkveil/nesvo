@@ -55,9 +55,7 @@ export function StageRecord({ session, record, actions }: Props) {
           {record.round > 0 ? `Revised plan ${record.round + 1}` : 'Plan'}
         </SectionLabel>
         {answered ? (
-          <p className="text-xs text-muted-foreground">
-            The plan is the answer above.
-          </p>
+          <p className="helper-text">The plan is the answer above.</p>
         ) : (
           <MessageBody
             body={record.text || 'The session returned an empty plan.'}
@@ -104,7 +102,7 @@ export function StageRecord({ session, record, actions }: Props) {
     );
   if (record.kind === 'progress')
     return (
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <p className="helper-text [overflow-wrap:anywhere]">
         Progress · {record.text}
       </p>
     );
@@ -117,7 +115,7 @@ export function StageRecord({ session, record, actions }: Props) {
       aria-label="Question"
       className="space-y-3 border-t border-border pt-3"
     >
-      <p className="text-2xs text-muted-foreground">
+      <p className="helper-text">
         {question.kind === 'product'
           ? 'Product question'
           : 'Technical question'}
@@ -137,7 +135,7 @@ export function StageRecord({ session, record, actions }: Props) {
         ))}
       </ul>
       {question.recommendation && (
-        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        <p className="helper-text [overflow-wrap:anywhere]">
           Recommendation: {question.recommendation}
         </p>
       )}
@@ -145,7 +143,7 @@ export function StageRecord({ session, record, actions }: Props) {
         <QuestionAnswer session={session} record={record} actions={actions} />
       ) : (
         record.answer && (
-          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="helper-text [overflow-wrap:anywhere]">
             Answered by {actorText(record.answer.by)}
             {record.answer.option ? `: ${record.answer.option}` : ''}
             {record.answer.text ? ` · ${record.answer.text}` : ''}

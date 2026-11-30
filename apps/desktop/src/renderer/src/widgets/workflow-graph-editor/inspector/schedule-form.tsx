@@ -354,7 +354,7 @@ export function ScheduleForm({
           />
         </Field>
       </fieldset>
-      <p className="text-2xs leading-4 text-muted-foreground">
+      <p className="helper-text">
         Runs read-only from the task spec. Missed runs are skipped, never caught
         up.
       </p>

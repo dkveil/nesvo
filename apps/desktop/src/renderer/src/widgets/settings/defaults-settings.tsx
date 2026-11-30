@@ -239,7 +239,7 @@ export function DefaultsSettings({
           onChange={worktree => update({ worktree })}
         />
       </SettingsSection>
-      <p className="px-3 text-xs text-muted-foreground">
+      <p className="helper-text px-3">
         Defaults prefill new sessions unless a session group overrides them.
       </p>
     </div>

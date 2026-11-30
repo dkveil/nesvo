@@ -76,7 +76,7 @@ export function InspectorGateRules({
     >
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {!visible.length && (
-        <p className="text-xs text-muted-foreground">No gate rules assigned.</p>
+        <p className="helper-text">No gate rules assigned.</p>
       )}
       {visible.length > 0 && (
         <ListGroup className="border-b border-border">

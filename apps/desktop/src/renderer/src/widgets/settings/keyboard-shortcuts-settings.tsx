@@ -46,7 +46,7 @@ export function KeyboardShortcutsSettings() {
             ))}
         </SettingsSection>
       ))}
-      <p className="px-3 text-xs text-muted-foreground">
+      <p className="helper-text px-3">
         Use ⌘ on macOS. The interface size shortcuts also support + and − on the
         numeric keypad.
       </p>

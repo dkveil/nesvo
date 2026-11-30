@@ -114,9 +114,7 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
             </span>
           )}
         </div>
-        <p className="text-2xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">
-          {change.summary}
-        </p>
+        <p className="helper-text [overflow-wrap:anywhere]">{change.summary}</p>
         {note && <StatusMessage tone="error">{note}</StatusMessage>}
       </div>
       {!undone && (

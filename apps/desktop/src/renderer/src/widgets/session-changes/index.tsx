@@ -177,13 +177,13 @@ export default function SessionChangesPanel({
     const { patch, diff } = state;
     if (patch.status === 'binary')
       return (
-        <p className="px-4 py-3 text-xs text-muted-foreground">
+        <p className="helper-text px-4 py-3">
           {patch.detail ?? 'Binary file. No text diff to show.'}
         </p>
       );
     if (patch.status === 'unchanged' || !diff)
       return (
-        <p className="px-4 py-3 text-xs text-muted-foreground">
+        <p className="helper-text px-4 py-3">
           No text lines changed in this scope.
         </p>
       );

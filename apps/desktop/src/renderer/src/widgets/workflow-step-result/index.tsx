@@ -159,7 +159,7 @@ function EvidencePreview({ state }: { state: PreviewState }) {
     );
   if (evidence.status !== 'text' || evidence.text === null)
     return (
-      <p className="px-1 py-1 text-2xs text-muted-foreground">
+      <p className="helper-text px-1 py-1">
         {evidence.status === 'too-large'
           ? 'This file is too large to preview.'
           : evidence.status === 'binary'
@@ -320,7 +320,7 @@ export function StepResult({
             </span>
           )}
         </div>
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           {[
             stepTypeLabels[definition.type],
             phaseLabels[definition.phase],
@@ -391,10 +391,7 @@ export function StepResult({
         </p>
       )}
       {result?.notes?.map(note => (
-        <p
-          key={note}
-          className="text-2xs leading-4 text-muted-foreground [overflow-wrap:anywhere]"
-        >
+        <p key={note} className="helper-text [overflow-wrap:anywhere]">
           {note}
         </p>
       ))}
@@ -531,7 +528,7 @@ export function StepResult({
                     )}
                   </div>
                   {item.url && (
-                    <p className="flex items-center gap-1.5 pl-6 font-mono text-2xs text-muted-foreground select-text [overflow-wrap:anywhere]">
+                    <p className="helper-text flex items-center gap-1.5 pl-6 font-mono select-text [overflow-wrap:anywhere]">
                       <ExternalLink
                         className="size-3 shrink-0"
                         aria-hidden="true"
@@ -540,12 +537,12 @@ export function StepResult({
                     </p>
                   )}
                   {evidenceNote(item) && (
-                    <p className="pl-6 text-2xs leading-5 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="helper-text pl-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
                       {local(evidenceNote(item))}
                     </p>
                   )}
                   {item.path && !previewable && (
-                    <p className="pl-6 font-mono text-2xs text-muted-foreground [overflow-wrap:anywhere]">
+                    <p className="helper-text pl-6 font-mono [overflow-wrap:anywhere]">
                       {item.path}
                     </p>
                   )}
@@ -557,7 +554,7 @@ export function StepResult({
         </section>
       )}
       {result?.cost.usd != null && (
-        <p className="text-2xs text-muted-foreground">
+        <p className="helper-text">
           {[
             result.cost.provider,
             `$${result.cost.usd.toFixed(2)}`,

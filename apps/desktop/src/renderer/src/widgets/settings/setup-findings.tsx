@@ -374,10 +374,7 @@ export function SetupFindings({
               ))}
             {panel === 'diagnostics' && (
               <>
-                <p
-                  id={diagnosticTitle}
-                  className="text-xs text-muted-foreground"
-                >
+                <p id={diagnosticTitle} className="helper-text">
                   Review the installed programs and exact read-only version
                   commands.
                 </p>

@@ -94,10 +94,7 @@ function TreeNode({
         }
       />
       {wake && (
-        <p
-          className="pl-8 text-xs text-muted-foreground"
-          data-orchestration-wake=""
-        >
+        <p className="helper-text pl-8" data-orchestration-wake="">
           {wake}
         </p>
       )}

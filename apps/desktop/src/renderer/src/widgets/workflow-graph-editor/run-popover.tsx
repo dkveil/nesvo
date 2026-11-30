@@ -186,7 +186,7 @@ export function RunPopover({
       >
         <div className="space-y-1">
           <h3 className="text-ui font-semibold">Run {workflowName}</h3>
-          <p className="text-2xs leading-4 text-muted-foreground">
+          <p className="helper-text">
             Starts a task from a spec using a permission mode reported by the
             author provider. The workflow controls when checks run.
           </p>

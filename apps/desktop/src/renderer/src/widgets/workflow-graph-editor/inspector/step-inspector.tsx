@@ -511,7 +511,7 @@ export function StepInspectorForm({
           onChange={creating ? scope => update({ scope }) : undefined}
         />
         {shared && (
-          <p className="text-2xs leading-4 text-muted-foreground">
+          <p className="helper-text">
             {usageText(usedBy.length)}: {usedBy.join(', ')}.
           </p>
         )}
