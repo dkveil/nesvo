@@ -6791,6 +6791,11 @@ test(
       action: 'reject',
       actionIndex: 1,
       comment: 'Wait for verification.',
+      experimental: {
+        area: 'external-messages',
+        label: 'External messages, watchers and Inbox rules',
+        status: 'experimental',
+      },
     });
     assert.deepEqual((await cli(post)).result, waited.result);
     const conflict = await cli([
@@ -6893,6 +6898,7 @@ test(
         'autonomy_resolve_waiting',
         'autonomy_apply_to_sessions',
         'autonomy_categories',
+        'features_list',
         'session_send',
         'session_notify',
       ],
