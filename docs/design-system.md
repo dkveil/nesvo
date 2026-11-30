@@ -384,3 +384,11 @@ Use the shared components for these patterns.
 | `title=` on SegmentedControl icon or count segments                           | Option `tooltip`                                                   |
 | `StatusMessage tone="loading"` as the only content of a list that loads      | `<SkeletonList label="Loading …">`                                 |
 | Dashed `border-dashed` "add" buttons                                         | `<AddTile>`                                                        |
+
+## Design-system guard
+
+Run `bun run design-system:report` for the desktop renderer inventory, violations and variant budget. Reports go to `test-results/design-system.json` and `test-results/design-system.md`. Pass `--json <path>` or `--md <path>` to change the destinations. `bun run design-system:check` exits with status 1 when it finds violations. Use the report to track the cleanup before making the check a gate.
+
+Outside `shared/ui` and `entities`, compose library components with layout elements and SVG. The guard recognizes the conversation live region and attachment file chooser by file and markup. The layout class allowlist covers display, flex and grid, spacing, sizing, overflow and text wrapping or alignment, positioning and stacking, screen-reader visibility, pointer events, selection, aspect ratio and object fit. It permits breakpoint and named container-query prefixes. Visual styles, state prefixes, arbitrary values and important modifiers belong in the library. Keep class lists statically readable or forward the component's own `className` unchanged. Inline styles may set CSS custom properties, sizing, `gridTemplateColumns` and `transform`.
+
+Document exported library components under Components and render them in the catalog. Show each finite prop value as a literal specimen and each state in the catalog. The guard counts finite string and number prop unions and CVA variants, including values inherited from underlying prop types. Each value needs two production JSX occurrences. Explicit literals, finite checker types and omitted props with known defaults contribute to the count. Boolean states and the visual result of a specimen still need catalog review.
