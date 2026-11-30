@@ -131,9 +131,7 @@ export function FinishWorktreeDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Finish worktree</DialogTitle>
-          <DialogDescription className="break-all">
-            {worktree.branch}
-          </DialogDescription>
+          <DialogDescription>{worktree.branch}</DialogDescription>
         </DialogHeader>
         <SegmentedControl
           label="Finish action"

@@ -200,7 +200,7 @@ export function ResumeSessionsDialog({
   };
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="gap-4 sm:max-w-lg" data-resume-sessions="">
+      <DialogContent data-resume-sessions="">
         <DialogHeader>
           <DialogTitle>Resume sessions</DialogTitle>
           <DialogDescription>

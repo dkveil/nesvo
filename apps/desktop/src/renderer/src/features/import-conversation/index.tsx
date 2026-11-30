@@ -238,7 +238,9 @@ function ConversationPicker({
   return (
     <DialogContent
       showCloseButton={!pending}
-      className="flex h-[min(30rem,calc(100dvh-2rem))] flex-col overflow-y-auto sm:max-w-xl"
+      size="lg"
+      scroll
+      className="flex flex-col"
     >
       <DialogHeader>
         <DialogTitle>Import conversation</DialogTitle>

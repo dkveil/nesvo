@@ -232,9 +232,9 @@ export function CommandPalette({
           action?.();
         }}
         placement="top"
-        className="gap-0 overflow-hidden p-0 sm:max-w-xl"
+        size="lg"
       >
-        <DialogTitle className="sr-only">{label}</DialogTitle>
+        <DialogTitle visuallyHidden>{label}</DialogTitle>
         <SearchField
           ref={input}
           variant="palette"

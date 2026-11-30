@@ -471,7 +471,7 @@ export function ConfigurationDevicesSettings({
             if (!next && !working) close();
           }}
         >
-          <DialogContent className="sm:max-w-xl">
+          <DialogContent size="lg">
             <DialogHeader>
               <DialogTitle>
                 {token

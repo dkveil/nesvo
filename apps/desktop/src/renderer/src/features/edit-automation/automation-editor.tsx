@@ -151,11 +151,13 @@ export function AutomationEditor(props: AutomationEditorProps) {
         onOpenChange={open => !open && !editor.pending && editor.close()}
       >
         <DialogContent
-          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-3 sm:max-w-[44rem]"
+          size="xl"
+          scroll
+          className="flex flex-col gap-0 p-3"
           data-automation-editor=""
           showCloseButton={!editor.pending}
         >
-          <DialogHeader className="px-3 pt-1 pr-8">
+          <DialogHeader>
             <DialogTitle size="sm">New automation</DialogTitle>
             <DialogDescription>
               {automationEditorDescription(editor.values)}

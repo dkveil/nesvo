@@ -66,7 +66,7 @@ export function RepositoryReviewDialog({
         if (!pending) onOpenChange(open);
       }}
     >
-      <DialogContent className="sm:max-w-2xl" showCloseButton={!pending}>
+      <DialogContent size="xl" showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>Review repository</DialogTitle>
           <DialogDescription>

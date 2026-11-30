@@ -19,7 +19,7 @@ export function ConflictDialog({ conflict, onResolve }: Props) {
   const deleted = conflict?.response.currentHash === null;
   return (
     <Dialog open={!!conflict} onOpenChange={() => {}}>
-      <DialogContent showCloseButton={false} className="sm:max-w-xl">
+      <DialogContent showCloseButton={false} size="lg">
         <DialogHeader>
           <DialogTitle>
             {deleted ? 'File removed on disk' : 'File changed on disk'}

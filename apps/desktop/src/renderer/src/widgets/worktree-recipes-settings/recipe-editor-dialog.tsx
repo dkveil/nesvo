@@ -212,10 +212,7 @@ export function RecipeEditorDialog({
         if (!pending) onOpenChange(next);
       }}
     >
-      <DialogContent
-        showCloseButton={!pending}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl"
-      >
+      <DialogContent showCloseButton={!pending} size="lg" scroll>
         <form
           onSubmit={submit}
           className="grid min-w-0 grid-cols-1 gap-5"

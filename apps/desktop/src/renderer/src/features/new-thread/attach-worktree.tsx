@@ -50,7 +50,7 @@ export function AttachWorktreePicker({
           Attach existing worktree
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Attach existing worktree</DialogTitle>
           <DialogDescription>

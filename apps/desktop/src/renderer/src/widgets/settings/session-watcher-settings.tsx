@@ -440,7 +440,7 @@ export function SessionWatcherSettings({
           if (!busy) setOpen(next);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {review ? 'Approve watcher' : 'Add watcher'}

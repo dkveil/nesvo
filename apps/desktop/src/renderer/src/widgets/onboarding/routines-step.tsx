@@ -341,7 +341,7 @@ export function RoutinesStep({
             if (!open) setPrerequisite(null);
           }}
         >
-          <DialogContent className="max-h-[80dvh] overflow-y-auto">
+          <DialogContent scroll>
             <DialogHeader>
               <DialogTitle size="sm">
                 {prerequisite === 'reviewer'

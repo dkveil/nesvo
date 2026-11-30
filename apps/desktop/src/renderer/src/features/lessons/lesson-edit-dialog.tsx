@@ -119,7 +119,7 @@ export function LessonEditDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent showCloseButton={!pending} className="sm:max-w-xl">
+      <DialogContent showCloseButton={!pending} size="lg">
         <DialogHeader>
           <DialogTitle size="sm">
             {approve ? 'Approve lesson' : `Edit ${lesson.id ?? 'lesson'}`}

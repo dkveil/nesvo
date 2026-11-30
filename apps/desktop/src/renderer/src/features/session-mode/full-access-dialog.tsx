@@ -60,7 +60,7 @@ export function FullAccessDialog({
           <DialogTitle size="sm">
             Allow Full access in this session?
           </DialogTitle>
-          <DialogDescription className="text-ui leading-relaxed text-foreground">
+          <DialogDescription>
             From the next turn, {provider} can run commands and change files
             without approval, including outside this folder. It can use the
             network and access sensitive data available to your account.

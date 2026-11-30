@@ -82,7 +82,7 @@ function RenameForm({
 export function RenameSessionDialog({ session, onClose, onRename }: Props) {
   return (
     <Dialog open={!!session} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent size="sm">
         {session && (
           <RenameForm
             key={session.id}

@@ -85,7 +85,7 @@ export function SaveRuleDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent showCloseButton={!pending} className="sm:max-w-md">
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>Save as review rule</DialogTitle>
           <DialogDescription>

@@ -7,6 +7,15 @@ import type {
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogCancel,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { PathInput } from '@/shared/ui/path-input';
@@ -20,6 +29,7 @@ export function BranchLeaseSettings({
 }) {
   const [leases, setLeases] = useState<BranchLease[] | null>(null);
   const [editing, setEditing] = useState(false);
+  const [reserving, setReserving] = useState(false);
   const [directory, setDirectory] = useState('');
   const [branch, setBranch] = useState('');
   const [remote, setRemote] = useState('origin');
@@ -111,46 +121,91 @@ export function BranchLeaseSettings({
         </SettingsRow>
       ))}
       {leases && !leases.length && <SettingsRow title="No branches reserved" />}
-      <ConfirmDialog
+      <Dialog
         open={editing}
-        onOpenChange={setEditing}
-        title="Reserve a branch"
-        description="Reserve the destination branch on this computer for manual work."
-        confirmLabel="Reserve"
-        tone="default"
-        confirmDisabled={!directory.trim() || !branch.trim() || !remote.trim()}
-        onConfirm={() =>
-          apply({
-            action: 'acquire',
-            directory: directory.trim(),
-            branch: branch.trim(),
-            remote: remote.trim(),
-          })
-        }
+        onOpenChange={open => {
+          if (!reserving) setEditing(open);
+        }}
       >
-        <Field id="lease-directory" label="Repository folder">
-          <PathInput
-            id="lease-directory"
-            value={directory}
-            onChange={event => setDirectory(event.target.value)}
-          />
-        </Field>
-        <Field id="lease-remote" label="Remote">
-          <Input
-            id="lease-remote"
-            value={remote}
-            onChange={event => setRemote(event.target.value)}
-          />
-        </Field>
-        <Field id="lease-branch" label="Branch">
-          <Input
-            id="lease-branch"
-            value={branch}
-            onChange={event => setBranch(event.target.value)}
-          />
-        </Field>
-        {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      </ConfirmDialog>
+        <DialogContent showCloseButton={!reserving}>
+          <DialogHeader>
+            <DialogTitle>Reserve a branch</DialogTitle>
+            <DialogDescription>
+              Reserve the destination branch on this computer for manual work.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-3"
+            onSubmit={async event => {
+              event.preventDefault();
+              if (
+                reserving ||
+                !directory.trim() ||
+                !branch.trim() ||
+                !remote.trim()
+              )
+                return;
+              setReserving(true);
+              try {
+                if (
+                  await apply({
+                    action: 'acquire',
+                    directory: directory.trim(),
+                    branch: branch.trim(),
+                    remote: remote.trim(),
+                  })
+                )
+                  setEditing(false);
+              } finally {
+                setReserving(false);
+              }
+            }}
+          >
+            <fieldset className="space-y-3" disabled={reserving}>
+              <Field id="lease-directory" label="Repository folder">
+                <PathInput
+                  id="lease-directory"
+                  value={directory}
+                  onChange={event => setDirectory(event.target.value)}
+                />
+              </Field>
+              <Field id="lease-remote" label="Remote">
+                <Input
+                  id="lease-remote"
+                  value={remote}
+                  onChange={event => setRemote(event.target.value)}
+                />
+              </Field>
+              <Field id="lease-branch" label="Branch">
+                <Input
+                  id="lease-branch"
+                  value={branch}
+                  onChange={event => setBranch(event.target.value)}
+                />
+              </Field>
+            </fieldset>
+            {error && <StatusMessage tone="error">{error}</StatusMessage>}
+            <DialogFooter>
+              <DialogCancel
+                disabled={reserving}
+                onClick={() => setEditing(false)}
+              />
+              <Button
+                type="submit"
+                size="lg"
+                disabled={
+                  reserving ||
+                  !directory.trim() ||
+                  !branch.trim() ||
+                  !remote.trim()
+                }
+              >
+                {reserving ? 'Reserving…' : 'Reserve'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       {action && (
         <ConfirmDialog
           open

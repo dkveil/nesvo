@@ -188,7 +188,7 @@ export function GroupDefaultsDialog({
         if (!saving) onOpenChange(open);
       }}
     >
-      <DialogContent className="gap-4 sm:max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Settings for {group?.name}</DialogTitle>
           <DialogDescription>

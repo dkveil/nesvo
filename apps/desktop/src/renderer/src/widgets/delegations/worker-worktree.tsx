@@ -75,7 +75,7 @@ export function WorkerWorktree({ parent, worker, enabled }: Props) {
         Review branch
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-0 sm:max-w-4xl">
+        <DialogContent size="xl" scroll className="border-0">
           <DialogHeader>
             <DialogTitle>{worker.title}</DialogTitle>
             <DialogDescription>

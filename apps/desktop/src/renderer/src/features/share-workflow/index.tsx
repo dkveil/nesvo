@@ -228,7 +228,8 @@ export function ShareWorkflowDialog({ target, onOpenChange, api }: Props) {
       <DialogContent
         surface="panel"
         showCloseButton={state.status !== 'uploading'}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+        size="xl"
+        scroll
       >
         <DialogHeader>
           <DialogTitle>Share {target?.workflowName ?? 'workflow'}</DialogTitle>

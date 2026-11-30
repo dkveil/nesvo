@@ -256,9 +256,9 @@ export function HistorySearchDialog({
           if (returnFocus?.isConnected) returnFocus.focus();
         }}
         placement="top"
-        className="gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        size="xl"
       >
-        <DialogTitle className="sr-only">Search all history</DialogTitle>
+        <DialogTitle visuallyHidden>Search all history</DialogTitle>
         <SearchField
           variant="palette"
           role="combobox"

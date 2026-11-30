@@ -112,8 +112,8 @@ export function Settings({
         }}
         className="pointer-events-none! inset-0 flex-row border-0 bg-transparent shadow-none"
       >
-        <DialogTitle className="sr-only">Settings</DialogTitle>
-        <DialogDescription id="settings-description" className="sr-only">
+        <DialogTitle visuallyHidden>Settings</DialogTitle>
+        <DialogDescription id="settings-description" visuallyHidden>
           Nesvo settings for this desktop.
         </DialogDescription>
         <div className="flex min-w-0 flex-1 items-center justify-center p-4">

@@ -481,7 +481,7 @@ export function ManageComputers({
             }
           }}
         >
-          <DialogContent className="max-w-2xl">
+          <DialogContent size="xl">
             <DialogHeader>
               <DialogTitle>Add SSH computer</DialogTitle>
               <DialogDescription>

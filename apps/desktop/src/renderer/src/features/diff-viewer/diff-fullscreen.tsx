@@ -37,11 +37,9 @@ export function DiffFullscreen({
         }}
       >
         <header className="flex h-10 shrink-0 items-center gap-2 border-b pr-1.5 pl-4">
-          <DialogTitle className="min-w-0 truncate font-mono text-xs font-medium">
-            {path}
-          </DialogTitle>
+          <DialogTitle size="sm">{path}</DialogTitle>
           {meta}
-          <DialogDescription className="sr-only">
+          <DialogDescription visuallyHidden>
             Fullscreen diff. Press Escape to return.
           </DialogDescription>
           <span className="ml-auto flex shrink-0 items-center gap-0.5">

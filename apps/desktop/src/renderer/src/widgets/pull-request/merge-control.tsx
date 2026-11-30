@@ -139,7 +139,7 @@ export function MergeControl({
           if (!next && !locked) setPinned(null);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Merge #{pullRequest.number}?</DialogTitle>
             <DialogDescription>

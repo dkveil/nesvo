@@ -55,14 +55,6 @@ import {
   SidePanelFooter,
   SidePanelHeader,
 } from '@/shared/ui/side-panel';
-import {
-  Sheet,
-  LeftSheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/shared/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { CatalogSection, Specimen, StateCaption } from './specimen';
 
@@ -351,103 +343,71 @@ export function OverlaysSection() {
       <Specimen title="ConfirmDialog" source="shared/ui/confirm-dialog.tsx">
         <ConfirmSpecimens />
       </Specimen>
-      <Specimen title="Dialog and left sheet" source="dialog.tsx · sheet.tsx">
+      <Specimen title="Dialog" source="shared/ui/dialog.tsx">
         <div className="flex flex-wrap items-center gap-2">
+          {(['sm', 'md', 'lg', 'xl'] as const).map(size => (
+            <Dialog key={size}>
+              <DialogTrigger asChild>
+                <Button variant="outline">Open {size}</Button>
+              </DialogTrigger>
+              <DialogContent
+                size={size}
+                surface={size === 'xl' ? 'panel' : 'card'}
+              >
+                <DialogHeader>
+                  <DialogTitle>Sample editor</DialogTitle>
+                  <DialogDescription>
+                    Review your changes before saving.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <DialogCancel />
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button size="lg">Save</Button>
+                  </DialogClose>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          ))}
+          {(['top', 'fullscreen', 'left'] as const).map(placement => (
+            <Dialog key={placement}>
+              <DialogTrigger asChild>
+                <Button variant="outline">Open {placement}</Button>
+              </DialogTrigger>
+              <DialogContent placement={placement}>
+                <DialogTitle visuallyHidden>
+                  Sample {placement} dialog
+                </DialogTitle>
+                <DialogDescription visuallyHidden>
+                  Escape returns to the catalog.
+                </DialogDescription>
+                <p className="p-4 pr-12 text-ui">Sample {placement} dialog</p>
+              </DialogContent>
+            </Dialog>
+          ))}
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="outline">Open dialog</Button>
+              <Button variant="outline">Open scrolling dialog</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-sm">
+            <DialogContent scroll>
               <DialogHeader>
-                <DialogTitle>Delete sample group?</DialogTitle>
+                <DialogTitle>Sample activity</DialogTitle>
                 <DialogDescription>
-                  Sessions move to the parent group. Nothing is deleted.
+                  Review the recent activity.
                 </DialogDescription>
               </DialogHeader>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <DialogCancel />
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button variant="destructive" size="lg">
-                    Delete group
-                  </Button>
-                </DialogClose>
-              </DialogFooter>
+              <ol className="divide-y">
+                {Array.from({ length: 36 }, (_, index) => (
+                  <li key={index} className="py-2 text-ui">
+                    Completed step {index + 1}
+                  </li>
+                ))}
+              </ol>
+              <DialogFooter showCloseButton />
             </DialogContent>
           </Dialog>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Open panel dialog</Button>
-            </DialogTrigger>
-            <DialogContent surface="panel" className="gap-0 p-0 sm:max-w-2xl">
-              <DialogHeader className="border-b border-info-panel-divider px-6 py-4">
-                <DialogTitle>Sample editor</DialogTitle>
-                <DialogDescription>
-                  surface=&quot;panel&quot; uses the darker information panel
-                  surface for a large form such as the automation editor.
-                </DialogDescription>
-              </DialogHeader>
-              <p className="px-6 py-5 text-ui text-muted-foreground">
-                Two columns of fields sit here.
-              </p>
-              <DialogFooter className="border-t border-info-panel-divider px-6 py-4">
-                <DialogClose asChild>
-                  <DialogCancel />
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button size="lg">Save</Button>
-                </DialogClose>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Open top dialog</Button>
-            </DialogTrigger>
-            <DialogContent
-              placement="top"
-              showCloseButton={false}
-              className="gap-0 overflow-hidden p-0 sm:max-w-xl"
-            >
-              <DialogTitle className="sr-only">Sample palette</DialogTitle>
-              <DialogDescription className="px-4 py-3">
-                placement=&quot;top&quot; keeps a palette anchored while its
-                results change.
-              </DialogDescription>
-            </DialogContent>
-          </Dialog>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Open fullscreen dialog</Button>
-            </DialogTrigger>
-            <DialogContent placement="fullscreen">
-              <DialogTitle className="border-b px-4 py-3 text-ui">
-                Sample fullscreen view
-              </DialogTitle>
-              <DialogDescription className="px-4 py-3">
-                placement=&quot;fullscreen&quot; gives one file the whole
-                window. Escape returns to the panel.
-              </DialogDescription>
-            </DialogContent>
-          </Dialog>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline">Open left sheet</Button>
-            </SheetTrigger>
-            <LeftSheetContent className="sm:max-w-md">
-              <SheetHeader>
-                <SheetTitle>Sample sheet</SheetTitle>
-                <SheetDescription>
-                  The left navigation sheet uses a dialog overlay and a bordered
-                  header.
-                </SheetDescription>
-              </SheetHeader>
-              <div className="flex-1 px-5 py-4 text-xs text-muted-foreground">
-                Body content.
-              </div>
-            </LeftSheetContent>
-          </Sheet>
         </div>
       </Specimen>
       <Specimen title="SidePanel" source="shared/ui/side-panel.tsx">

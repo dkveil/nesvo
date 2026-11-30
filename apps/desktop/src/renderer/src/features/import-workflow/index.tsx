@@ -488,10 +488,7 @@ export function ImportWorkflowDialog({
         if (!open) close();
       }}
     >
-      <DialogContent
-        surface="panel"
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
-      >
+      <DialogContent surface="panel" size="xl" scroll>
         {offer?.status === 'refused' && (
           <RefusedLink message={offer.message} onClose={close} />
         )}

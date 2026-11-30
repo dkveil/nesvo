@@ -63,7 +63,7 @@ export function FinishAfterMergeDialog({ session, api, onClose }: Props) {
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent className="gap-4 sm:max-w-md" data-finish-after-merge="">
+      <DialogContent data-finish-after-merge="">
         <DialogHeader>
           <DialogTitle>Finish after merge</DialogTitle>
           <DialogDescription>

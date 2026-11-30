@@ -245,7 +245,7 @@ export function RepositoryDecision({
                 View raw definitions
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-3xl">
+            <DialogContent size="xl">
               <DialogHeader>
                 <DialogTitle>Raw repository definitions</DialogTitle>
                 <DialogDescription>

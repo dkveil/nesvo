@@ -183,7 +183,7 @@ export function WorktreeProviderSettings({
                     Add provider
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-xl">
+                <DialogContent size="lg">
                   <DialogHeader>
                     <DialogTitle>
                       {review

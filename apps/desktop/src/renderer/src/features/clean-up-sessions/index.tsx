@@ -207,7 +207,7 @@ export function SessionCleanup({
   return (
     <>
       <Dialog open={open} onOpenChange={close}>
-        <DialogContent className="gap-4 sm:max-w-md" data-session-cleanup="">
+        <DialogContent data-session-cleanup="">
           <DialogHeader>
             <DialogTitle>Clean up sessions</DialogTitle>
             <DialogDescription>

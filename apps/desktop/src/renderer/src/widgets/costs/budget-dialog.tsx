@@ -8,6 +8,7 @@ import {
   type SessionGroup,
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -139,7 +140,7 @@ export function BudgetDialog({
       limitUsd: Number(limit),
       ...(scope !== 'computer' ? { target } : {}),
     });
-    if (!removing && !parsed.success) {
+    if (!parsed.success) {
       setError(
         'Choose a budget target and enter a positive amount in US dollars.',
       );
@@ -148,14 +149,43 @@ export function BudgetDialog({
     setSaving(true);
     setError('');
     try {
-      if (removing) await onRemove();
-      else if (parsed.success) await onSave(parsed.data);
+      await onSave(parsed.data);
       onClose();
     } catch (cause) {
       setError(errorDetail(cause));
       setSaving(false);
     }
   };
+
+  if (removing && budget)
+    return (
+      <ConfirmDialog
+        open
+        onOpenChange={open => {
+          if (!open) onClose();
+        }}
+        title="Delete budget?"
+        description={`Remove the budget for ${budget.scope === 'computer' ? computerName : (targets.find(item => item.value === budget.target)?.label ?? 'the selected scope')} of ${formatSpend(budget.limitUsd)} per ${budget.period}.`}
+        confirmLabel="Delete budget"
+        pendingLabel="Deleting…"
+        onConfirm={async () => {
+          setError('');
+          try {
+            await onRemove();
+            return true;
+          } catch (cause) {
+            setError(errorDetail(cause));
+            return false;
+          }
+        }}
+      >
+        {error && (
+          <StatusMessage variant="notice" tone="error">
+            {error}
+          </StatusMessage>
+        )}
+      </ConfirmDialog>
+    );
 
   return (
     <Dialog
@@ -166,74 +196,64 @@ export function BudgetDialog({
     >
       <DialogContent showCloseButton={!saving}>
         <DialogHeader>
-          <DialogTitle>
-            {removing
-              ? 'Delete budget?'
-              : budget
-                ? 'Edit budget'
-                : 'New budget'}
-          </DialogTitle>
+          <DialogTitle>{budget ? 'Edit budget' : 'New budget'}</DialogTitle>
           <DialogDescription>
-            {removing && budget
-              ? `Remove the budget for ${budget.scope === 'computer' ? computerName : (targets.find(item => item.value === budget.target)?.label ?? 'the selected scope')} of ${formatSpend(budget.limitUsd)} per ${budget.period}.`
-              : `Periods follow ${timeZone}. The host checks known transcript costs before each new turn.`}
+            {`Periods follow ${timeZone}. The host checks known transcript costs before each new turn.`}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={event => void submit(event)}>
-          {!removing && (
-            <fieldset className="grid gap-3" disabled={saving}>
+          <fieldset className="grid gap-3" disabled={saving}>
+            <BudgetSelect
+              id="budget-scope"
+              label="Scope"
+              value={scope}
+              options={availableScopes}
+              onChange={value => {
+                setScope(value);
+                setTarget('');
+              }}
+            />
+            {scope !== 'computer' && (
               <BudgetSelect
-                id="budget-scope"
-                label="Scope"
-                value={scope}
-                options={availableScopes}
-                onChange={value => {
-                  setScope(value);
-                  setTarget('');
-                }}
+                id="budget-target"
+                label={scopeLabels[scope]}
+                value={target}
+                placeholder={`Choose a ${scope}`}
+                options={Object.fromEntries(
+                  targets.map(option => [option.value, option.label]),
+                )}
+                onChange={setTarget}
               />
-              {scope !== 'computer' && (
-                <BudgetSelect
-                  id="budget-target"
-                  label={scopeLabels[scope]}
-                  value={target}
-                  placeholder={`Choose a ${scope}`}
-                  options={Object.fromEntries(
-                    targets.map(option => [option.value, option.label]),
-                  )}
-                  onChange={setTarget}
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="budget-limit" label="Limit (USD)">
+                <Input
+                  size="md"
+                  id="budget-limit"
+                  type="number"
+                  step="any"
+                  min="0"
+                  required
+                  value={limit}
+                  onChange={event => setLimit(event.target.value)}
                 />
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <Field id="budget-limit" label="Limit (USD)">
-                  <Input
-                    size="md"
-                    id="budget-limit"
-                    type="number"
-                    step="any"
-                    min="0"
-                    required
-                    value={limit}
-                    onChange={event => setLimit(event.target.value)}
-                  />
-                </Field>
-                <BudgetSelect
-                  id="budget-period"
-                  label="Period"
-                  value={period}
-                  options={periodLabels}
-                  onChange={setPeriod}
-                />
-              </div>
+              </Field>
               <BudgetSelect
-                id="budget-action"
-                label="When the limit is reached"
-                value={action}
-                options={actionLabels}
-                onChange={setAction}
+                id="budget-period"
+                label="Period"
+                value={period}
+                options={periodLabels}
+                onChange={setPeriod}
               />
-            </fieldset>
-          )}
+            </div>
+            <BudgetSelect
+              id="budget-action"
+              label="When the limit is reached"
+              value={action}
+              options={actionLabels}
+              onChange={setAction}
+            />
+          </fieldset>
           {error && (
             <StatusMessage variant="notice" tone="error">
               {error}
@@ -241,19 +261,8 @@ export function BudgetDialog({
           )}
           <DialogFooter>
             <DialogCancel disabled={saving} onClick={onClose} />
-            <Button
-              type="submit"
-              size="lg"
-              variant={removing ? 'destructive' : 'default'}
-              disabled={saving}
-            >
-              {saving
-                ? removing
-                  ? 'Deleting…'
-                  : 'Saving…'
-                : removing
-                  ? 'Delete budget'
-                  : 'Save budget'}
+            <Button type="submit" size="lg" disabled={saving}>
+              {saving ? 'Saving…' : 'Save budget'}
             </Button>
           </DialogFooter>
         </form>

@@ -138,7 +138,7 @@ export function TrackRepositoryDialog({
         if (!pending) onOpenChange(next);
       }}
     >
-      <DialogContent showCloseButton={!pending} className="sm:max-w-lg">
+      <DialogContent showCloseButton={!pending}>
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Track a repository</DialogTitle>

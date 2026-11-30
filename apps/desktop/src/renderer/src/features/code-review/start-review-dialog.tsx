@@ -113,7 +113,7 @@ export function StartReviewDialog({
         if (!pending) onOpenChange(next);
       }}
     >
-      <DialogContent showCloseButton={!pending} className="sm:max-w-md">
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>
             {single

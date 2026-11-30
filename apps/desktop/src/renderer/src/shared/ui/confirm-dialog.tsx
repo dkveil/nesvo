@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
 import {
-  Dialog,
-  DialogCancel,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from './alert-dialog';
+import { DialogFooter, DialogHeader } from './dialog';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -39,6 +38,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [pending, setPending] = useState(false);
   const mounted = useRef(true);
+  const confirming = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -46,11 +46,14 @@ export function ConfirmDialog({
     };
   }, []);
   const confirm = async () => {
+    if (confirming.current) return;
+    confirming.current = true;
     setPending(true);
     let keepOpen = false;
     try {
       keepOpen = (await onConfirm()) === false;
     } finally {
+      confirming.current = false;
       if (mounted.current) {
         setPending(false);
         if (!keepOpen) onOpenChange(false);
@@ -58,27 +61,26 @@ export function ConfirmDialog({
     }
   };
   return (
-    <Dialog
+    <AlertDialog
       open={open}
       onOpenChange={next => {
-        if (!pending) onOpenChange(next);
+        if (!confirming.current) onOpenChange(next);
       }}
     >
-      <DialogContent
-        data-slot="confirm-dialog"
-        role="alertdialog"
-        className="sm:max-w-sm"
-        showCloseButton={!pending}
+      <AlertDialogContent
+        onEscapeKeyDown={event => {
+          if (confirming.current) event.preventDefault();
+        }}
       >
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </DialogHeader>
         {children}
         <DialogFooter>
-          <DialogCancel disabled={pending} onClick={() => onOpenChange(false)}>
+          <AlertDialogCancel disabled={pending}>
             {cancelLabel}
-          </DialogCancel>
+          </AlertDialogCancel>
           <Button
             size="lg"
             type="button"
@@ -90,7 +92,7 @@ export function ConfirmDialog({
             {pending ? (pendingLabel ?? confirmLabel) : confirmLabel}
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

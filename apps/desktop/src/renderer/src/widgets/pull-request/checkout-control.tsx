@@ -66,7 +66,7 @@ export function CheckoutControl({
           if (!locked) setConfirming(open);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Check out #{pullRequest.number}?</DialogTitle>
             <DialogDescription>

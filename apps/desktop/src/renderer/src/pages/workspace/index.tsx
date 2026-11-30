@@ -155,13 +155,12 @@ import { ProjectChip } from '@/shared/ui/project-chip';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Separator } from '@/shared/ui/separator';
 import {
-  Sheet,
-  LeftSheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/shared/ui/sheet';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '@/shared/ui/dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Conversation, type ModelSelection } from '@/widgets/conversation';
 import type { FileTarget } from '@/widgets/conversation/message-link-target';
@@ -4714,8 +4713,8 @@ ${text}`
               {...usageProps}
             />
           </div>
-          <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
-            <SheetTrigger asChild>
+          <Dialog open={navigationOpen} onOpenChange={setNavigationOpen}>
+            <DialogTrigger asChild>
               <IconButton
                 ref={navigationToggle}
                 size={32}
@@ -4724,18 +4723,18 @@ ${text}`
               >
                 <Menu />
               </IconButton>
-            </SheetTrigger>
-            <LeftSheetContent className="w-72">
-              <SheetHeader className="sr-only">
-                <SheetTitle>Navigation</SheetTitle>
-                <SheetDescription>Sessions and inbox.</SheetDescription>
-              </SheetHeader>
+            </DialogTrigger>
+            <DialogContent placement="left">
+              <DialogTitle visuallyHidden>Navigation</DialogTitle>
+              <DialogDescription visuallyHidden>
+                Sessions and inbox.
+              </DialogDescription>
               <SessionSidebar
                 {...sidebarProps}
                 footerStart={<UpdateRailItem />}
               />
-            </LeftSheetContent>
-          </Sheet>
+            </DialogContent>
+          </Dialog>
           {parentSession && !browsing && !creating && (
             <IconButton
               size={32}

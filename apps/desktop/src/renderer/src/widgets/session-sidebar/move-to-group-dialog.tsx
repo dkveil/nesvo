@@ -70,7 +70,7 @@ export function MoveToGroupDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="gap-3 sm:max-w-sm">
+      <DialogContent size="sm" className="gap-3">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>

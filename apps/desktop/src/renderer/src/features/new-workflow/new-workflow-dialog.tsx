@@ -121,10 +121,11 @@ export function NewWorkflowDialog({
   return (
     <Dialog open onOpenChange={open => !open && !pending && onClose()}>
       <DialogContent
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-3 p-4"
+        scroll
+        className="flex flex-col gap-3 p-4"
         showCloseButton={!pending}
       >
-        <DialogHeader className="pr-8">
+        <DialogHeader>
           <DialogTitle size="sm">New workflow</DialogTitle>
           <DialogDescription>
             Define what the workflow checks, then add steps in the graph editor.
