@@ -1502,6 +1502,55 @@ if (args.length === 1 && args[0] === '--version') {
         delegate(variant);
         if (variant === 'steering') void requestWorkerFeedback();
       } else if (
+        [
+          'fixture:sign-in',
+          'fixture:limit',
+          'fixture:rate-limit',
+          'fixture:fail',
+          'fixture:stream-disconnect',
+          'fixture:http-auth',
+        ].includes(command)
+      ) {
+        const codexErrorInfo = {
+          'fixture:sign-in': 'unauthorized',
+          'fixture:http-auth': {
+            httpConnectionFailed: { httpStatusCode: 401 },
+          },
+          'fixture:limit': 'usageLimitExceeded',
+          'fixture:rate-limit': 'rateLimitExceeded',
+          'fixture:fail': 'internalServerError',
+          'fixture:stream-disconnect': {
+            responseStreamDisconnected: { httpStatusCode: null },
+          },
+        }[command];
+        const error = {
+          codexErrorInfo,
+          message:
+            command === 'fixture:fail'
+              ? 'Not logged in. Usage limit reached.'
+              : 'Fixture provider failure.',
+          additionalDetails: null,
+        };
+        if (command === 'fixture:limit')
+          notify('account/rateLimits/updated', {
+            rateLimits: {
+              limitId: 'codex',
+              rateLimitReachedType: 'rate_limit_reached',
+              primary: {
+                usedPercent: 100,
+                windowDurationMins: 300,
+                resetsAt: Date.parse('2099-01-02T03:04:05.000Z') / 1000,
+              },
+              secondary: null,
+            },
+          });
+        if (command === 'fixture:rate-limit' || command === 'fixture:sign-in')
+          notify('error', scoped({ error, willRetry: false }));
+        notify('turn/completed', {
+          threadId: thread.id,
+          turn: { id: current.id, status: 'failed', items: [], error },
+        });
+      } else if (
         command === 'fixture:disconnect' ||
         command === 'fixture:writable-disconnect' ||
         (process.env.NESVO_FIXTURE_RECOVERY_DISCONNECT === '1' &&

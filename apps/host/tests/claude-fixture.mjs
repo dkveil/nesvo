@@ -1918,6 +1918,26 @@ if (args.length === 1 && args[0] === '--version') {
         );
       }
     }
+  } else if (
+    command === 'fixture:sign-in' ||
+    command === 'fixture:provider-error'
+  ) {
+    const error =
+      command === 'fixture:sign-in' ? 'authentication_failed' : 'server_error';
+    const text =
+      command === 'fixture:sign-in'
+        ? 'Fixture credentials expired.'
+        : 'Fixture service failure.';
+    emit({
+      type: 'assistant',
+      error,
+      message: { id: messageId, content: [{ type: 'text', text }] },
+    });
+    finish(text, true);
+  } else if (command === 'fixture:disconnect') {
+    start('Claude fixture disconnected.');
+    await new Promise(resolve => process.stdout.write('', resolve));
+    process.exit(73);
   } else if (command === 'fixture:fail') {
     emit({
       type: 'rate_limit_event',
