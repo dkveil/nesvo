@@ -174,7 +174,6 @@ const simpleVariable =
   /^"?\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})"?$/;
 const pathlessPrograms = new Set([
   'echo',
-  'printf',
   'test',
   '[',
   'true',
@@ -661,6 +660,8 @@ export function routineBashCommand(
     reaches(scan, { program: 'git', stems: ['push'] }, 0, false)
   )
     return null;
+  if (scan.commands.some(entry => ['(', ')', ';;'].includes(entry.separator)))
+    return null;
   const parts: string[] = [];
   const literals = new Map<string, string>();
   const poisoned = new Set<string>();
@@ -682,6 +683,7 @@ export function routineBashCommand(
         const literal = word.text.slice(word.text.indexOf('=') + 1);
         if (
           sequential &&
+          [';', '\n', ''].includes(entry.separator) &&
           !poisoned.has(variable) &&
           plainAssignment.test(word.raw) &&
           /^[A-Za-z0-9_./:,+@%-]*$/.test(literal)
