@@ -131,9 +131,7 @@ export function FoundationsSection() {
               <span className="w-20 shrink-0 font-mono text-2xs text-muted-foreground">
                 {name}
               </span>
-              <span className={cn('min-w-0 truncate', className)}>
-                Sample session title
-              </span>
+              <span className={cn('min-w-0 truncate', className)}>Title</span>
               <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
                 {metrics}
               </span>

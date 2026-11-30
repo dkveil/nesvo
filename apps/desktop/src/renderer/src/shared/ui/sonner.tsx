@@ -9,6 +9,7 @@ export function Toaster({ id }: { id?: string }) {
       gap={8}
       closeButton={false}
       visibleToasts={3}
+      style={{ fontFamily: 'inherit' }}
       toastOptions={{ unstyled: true }}
     />
   );
