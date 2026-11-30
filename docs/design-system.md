@@ -281,9 +281,9 @@ Use the shared components for these patterns.
 | File or image preview in a strip or a message                                   | `<Attachment layout="tile">` or `<Attachment layout="inline">`        |
 | Notice with an action                                                           | `<StatusMessage variant="notice" actions={button}>`                   |
 | Notice with repeated panel or grid spacing                                      | Choose a StatusMessage `layout`.                                     |
-| `widgets/workflow-graph-editor/inspector/fields.tsx` `Segmented`              | `<SegmentedControl fullWidth mode="single" | "toggle">`            |
+| `widgets/workflow-graph-editor/inspector/fields.tsx` `Segmented`              | `<SegmentedControl fullWidth>` with single or multiple selection            |
 | `PanelTabs` and other `role="tablist"` rows                                   | `<Tabs variant="underline">` + `<TabPanel>`                        |
-| Settings nav buttons, sidebar nav buttons                                     | `<NavList>` + `<NavItem tone="default" | "sidebar" | "flat">`               |
+| Settings nav buttons, sidebar nav buttons                                     | `<NavList>` with `<NavItem>` in the default, sidebar or flat tone               |
 | Hand-styled tree and session rows                                             | Choose the tree, compact or two-line density in ListRow.          |
 | `<p role="status" className="text-[11px] …">`                                 | `<StatusMessage>` or `<StatusMessage tone="loading">`                          |
 | `<p role="alert" className="text-destructive …">`                             | `<StatusMessage tone="error">`                                     |
