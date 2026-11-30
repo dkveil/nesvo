@@ -1676,12 +1676,10 @@ export function ReviewInbox({
           />
         </div>
         {notice}
-        {filter !== 'history' && (
-          <HiddenFeatureNotice
-            areas={rows.map(rowFeatureArea)}
-            className="mb-2"
-          />
-        )}
+        <HiddenFeatureNotice
+          areas={rows.map(rowFeatureArea)}
+          className="mb-2"
+        />
         {filter !== 'all' &&
           automatic?.(filter === 'history', () => setFilter('history'))}
         {filter !== 'history' && lessons}

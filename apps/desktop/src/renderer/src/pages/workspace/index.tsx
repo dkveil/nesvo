@@ -5217,6 +5217,7 @@ ${text}`
                     : !inbox && automationView
                       ? 'automations'
                       : undefined,
+            panel === 'pull-request' ? 'pull-requests' : undefined,
           ]}
         />
         <main className="relative flex min-h-0 min-w-0 flex-1">

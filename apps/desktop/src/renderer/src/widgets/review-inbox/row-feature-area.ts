@@ -13,4 +13,7 @@ const rowAreas: Partial<Record<ActionRow['type'], FeatureAreaId>> = {
   rule: 'external-messages',
 };
 
-export const rowFeatureArea = (row: ActionRow) => rowAreas[row.type];
+export const rowFeatureArea = (row: ActionRow) =>
+  row.type === 'rule' && row.item.binding === 'workflow-launch'
+    ? 'workflows'
+    : rowAreas[row.type];

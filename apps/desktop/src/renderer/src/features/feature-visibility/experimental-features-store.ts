@@ -6,6 +6,7 @@ import {
 
 const listeners = new Set<() => void>();
 let current: ExperimentalFeatures = defaultExperimentalFeatures;
+let confirmed: ExperimentalFeatures = defaultExperimentalFeatures;
 let stopEvents: (() => void) | null = null;
 
 function publish(next: ExperimentalFeatures | undefined) {
@@ -15,11 +16,18 @@ function publish(next: ExperimentalFeatures | undefined) {
   for (const listener of listeners) listener();
 }
 
-function refresh() {
-  void window.nesvo.configuration
+function confirmSetting(next: ExperimentalFeatures | undefined) {
+  confirmed = next ?? defaultExperimentalFeatures;
+  publish(confirmed);
+}
+
+const read = () =>
+  window.nesvo.configuration
     .profile({ action: 'read', values: {} })
-    .then(profile => publish(profile.experimentalFeatures))
-    .catch(() => undefined);
+    .then(profile => confirmSetting(profile.experimentalFeatures));
+
+function refresh() {
+  void read().catch(() => undefined);
 }
 
 function start() {
@@ -52,8 +60,12 @@ export function saveExperimentalFeatures(next: ExperimentalFeatures) {
   publish(next);
   return window.nesvo.configuration
     .profile({ action: 'save', values: { experimentalFeatures: next } })
-    .then(profile => publish(profile.experimentalFeatures))
-    .catch(() => refresh());
+    .then(profile => confirmSetting(profile.experimentalFeatures))
+    .catch(() =>
+      read().catch(() => {
+        if (current === next) publish(confirmed);
+      }),
+    );
 }
 
 export function useExperimentalFeatures() {

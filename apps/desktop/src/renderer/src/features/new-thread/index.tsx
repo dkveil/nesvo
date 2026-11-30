@@ -853,7 +853,7 @@ export function NewThread({
                               onFiles={addFiles}
                             />
                           )}
-                          {isVisible('workflows') && (
+                          {(isVisible('workflows') || !!workflow) && (
                             <WorkflowPicker
                               key={`${setup.hostId}:${setup.directory.trim()}`}
                               hostId={setup.hostId}
