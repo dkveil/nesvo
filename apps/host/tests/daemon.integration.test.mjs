@@ -191,6 +191,7 @@ test(
     const auxiliaryServers = [];
     const ownedPids = new Set();
     const env = {
+      NESVO_LOGIN_SHELL: 'off',
       NESVO_DATA_DIR: data,
       NESVO_RUNTIME_DIR: runtime,
       NESVO_CLAUDE_EXECUTABLE: claudeFixture,
