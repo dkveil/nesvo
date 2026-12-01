@@ -1,7 +1,9 @@
+import { Heading } from '@/shared/ui/heading';
 import { HelperText } from '@/shared/ui/helper-text';
+import { List, ListItem } from '@/shared/ui/list';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { Text } from '@/shared/ui/text';
 import { Hint } from '@/shared/ui/tooltip';
-import { formatRelativeTime } from '@/shared/lib/relative-time';
 import type { Provider } from '@/entities/session';
 import { Progress } from '@/shared/ui/progress';
 import {
@@ -47,7 +49,6 @@ export function UsageDetails({
   now: number;
 }) {
   const { data, loading, error } = state;
-  const checked = data ? formatRelativeTime(data.checkedAt, now) : '';
   const outdated = isStaleUsage(data, connected, now);
   const usable = !!data && data.status === 'ready' && !error;
   const status = !connected
@@ -74,17 +75,17 @@ export function UsageDetails({
       data-usage-status={error ? 'error' : (data?.status ?? 'unavailable')}
       data-usage-stale={outdated}
       data-usage-source={data?.source ?? undefined}
-      className="space-y-2 py-3 first:pt-0 last:pb-0"
+      className="space-y-2 py-3"
     >
       <header className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs font-semibold">
+        <Heading as="h3">
           {provider}
           {data?.account?.plan && (
             <Text tone="muted" weight="normal" className="ml-1.5">
               {formatPlan(data.account.plan)}
             </Text>
           )}
-        </h3>
+        </Heading>
         {status && (
           <Text size="2xs" tone="muted">
             {status}
@@ -97,10 +98,10 @@ export function UsageDetails({
         </HelperText>
       )}
       {usable && data.windows.length > 0 ? (
-        <ul className="space-y-1.5">
+        <List className="space-y-1.5">
           {data.windows.map(window => {
             return (
-              <li
+              <ListItem
                 key={window.id}
                 data-usage-window={window.id}
                 className="space-y-1"
@@ -142,10 +143,10 @@ export function UsageDetails({
                     'Reset time not reported'
                   )}
                 </Text>
-              </li>
+              </ListItem>
             );
           })}
-        </ul>
+        </List>
       ) : (
         <HelperText>
           {loading && !data
@@ -163,17 +164,7 @@ export function UsageDetails({
       {data && (
         <Text as="div" size="2xs" tone="muted" className="space-y-1">
           <p className="flex flex-wrap gap-x-1.5">
-            <Hint label={formatResetTime(data.checkedAt)}>
-              <time
-                tabIndex={0}
-                className="focus-ring rounded-control"
-                dateTime={data.checkedAt}
-              >
-                {checked === 'now'
-                  ? 'Checked just now'
-                  : 'Checked ' + checked + ' ago'}
-              </time>
-            </Hint>
+            <RelativeTime at={data.checkedAt} now={now} prefix="Checked" ago />
             {data.source && (
               <span className="whitespace-nowrap">
                 · {sourceLabels[data.source]}

@@ -1,5 +1,6 @@
 import type { Provider } from '@/entities/session';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
+import { Text } from '@/shared/ui/text';
 import {
   formatPercent,
   resetCountdown,
@@ -33,37 +34,39 @@ export function IndicatorTooltip({ provider, state, indicator, now }: Props) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="font-medium">{provider}</span>
-        <span className="text-muted-foreground">{stateLabels[indicator]}</span>
+        <Text weight="medium">{provider}</Text>
+        <Text tone="muted">{stateLabels[indicator]}</Text>
       </div>
       {windows.map(window => (
-        <div
+        <Text
           key={window.id}
-          className="flex items-baseline justify-between gap-4 tabular-nums"
+          as="div"
+          tabular
+          className="flex items-baseline justify-between gap-4"
         >
-          <span className="min-w-0 truncate text-muted-foreground">
+          <Text tone="muted" className="min-w-0 truncate">
             {usageWindowLabel(window.label)}
-          </span>
+          </Text>
           <span className="shrink-0">
             {formatPercent(remainingPercent(window))} left
             {window.resetsAt && (
-              <span className="text-muted-foreground">
+              <Text tone="muted">
                 {' · '}
                 {resetCountdown(window.resetsAt, now)}
-              </span>
+              </Text>
             )}
           </span>
-        </div>
+        </Text>
       ))}
       {!windows.length && (
-        <p className="text-muted-foreground">
+        <Text as="p" tone="muted">
           {state.data?.detail ?? 'No quota values are reported right now.'}
-        </p>
+        </Text>
       )}
       {checked && (
-        <p className="text-secondary-label">
+        <Text as="p" tone="subtle">
           {checked === 'now' ? 'Checked just now' : `Checked ${checked} ago`}
-        </p>
+        </Text>
       )}
     </div>
   );

@@ -1,10 +1,11 @@
 import { ListGroup } from '@/shared/ui/list-group';
 import type { ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { providers, type Provider } from '@/entities/session';
 import { IconButton } from '@/shared/ui/icon-button';
 import { SectionLabel } from '@/shared/ui/section-label';
+import { Spinner } from '@/shared/ui/spinner';
+import { Text } from '@/shared/ui/text';
 import { UsageDetails } from './usage-details';
 import { useUsageClock } from './use-usage-clock';
 import type { UsageState } from './usage-state';
@@ -44,18 +45,22 @@ export function ProviderAccounts({
             disabled={!connected || loading}
             onClick={onRefresh}
           >
-            <RefreshCw className={cn('size-3', loading && 'animate-spin')} />
+            {loading ? (
+              <Spinner className="size-3" />
+            ) : (
+              <RefreshCw className="size-3" />
+            )}
           </IconButton>
         }
       >
         Limits
-        <span className="truncate font-normal" title={computerName}>
+        <Text weight="normal" className="truncate" title={computerName}>
           {computerName}
           {connected ? '' : ' · Offline'}
-        </span>
+        </Text>
       </SectionLabel>
       {children}
-      <ListGroup as="div">
+      <ListGroup as="div" className="-my-3">
         {providers
           .filter(provider => shown === 'all' || shown === provider)
           .map(provider => (

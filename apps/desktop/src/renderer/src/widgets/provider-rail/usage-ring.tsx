@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib/cn';
 import { ProviderGlyph, type Provider } from '@/entities/session';
+import { Indicator } from '@/shared/ui/indicator';
 import { StatusDot } from '@/shared/ui/status-dot';
 import type { AllowanceLevel, IndicatorState } from './usage-state';
 
@@ -16,7 +17,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export function UsageRing({ provider, remaining, level, state }: Props) {
   const hasArc = remaining !== null;
   const offset = RING_CIRCUMFERENCE * (1 - (remaining ?? 0) / 100);
-  return (
+  const ring = (
     <span className="relative grid size-6 place-items-center">
       <svg
         aria-hidden="true"
@@ -66,13 +67,20 @@ export function UsageRing({ provider, remaining, level, state }: Props) {
           state === 'current' ? 'text-foreground' : 'text-muted-foreground',
         )}
       />
-      {(state === 'offline' || state === 'stale') && (
+    </span>
+  );
+  if (state !== 'offline' && state !== 'stale') return ring;
+  return (
+    <Indicator
+      bottom
+      indicator={
         <StatusDot
           tone={state === 'offline' ? 'neutral' : 'warning'}
           ringClassName="border-sidebar"
-          className="absolute -right-0.5 -bottom-0.5"
         />
-      )}
-    </span>
+      }
+    >
+      {ring}
+    </Indicator>
   );
 }
