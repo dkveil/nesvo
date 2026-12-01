@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { Field } from '@/shared/ui/field';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -138,13 +140,9 @@ export function MobileAccess({ api, review }: Props) {
       )}
       {!status ? (
         error ? (
-          <StatusMessage variant="notice">
-            Phone access is unavailable.
-          </StatusMessage>
+          <StatusMessage>Phone access is unavailable.</StatusMessage>
         ) : (
-          <StatusMessage variant="notice" tone="loading">
-            Loading devices…
-          </StatusMessage>
+          <StatusMessage tone="loading">Loading devices…</StatusMessage>
         )
       ) : (
         <>
@@ -192,9 +190,11 @@ export function MobileAccess({ api, review }: Props) {
               </Button>
             </SettingsRow>
             {status.enabled && (
-              <div className="space-y-3 px-3 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-ui font-medium">Pair a phone</p>
+              <div className="space-y-3 py-3">
+                <div className="flex items-center justify-between gap-6">
+                  <Text as="p" size="ui" weight="medium">
+                    Pair a phone
+                  </Text>
                   <Button
                     disabled={
                       !!pending ||
@@ -226,16 +226,17 @@ export function MobileAccess({ api, review }: Props) {
                 </div>
                 {validPairing ? (
                   <>
-                    <p className="helper-text">
+                    <HelperText>
                       Paste this single-use link into Nesvo on your phone. It
                       expires in two minutes.
-                    </p>
+                    </HelperText>
                     <Textarea
                       size="md"
                       aria-label="Pairing link"
                       value={validPairing.link}
                       readOnly
-                      className="min-h-24 font-mono text-xs break-all"
+                      mono
+                      className="min-h-24 break-all"
                       onFocus={event => event.currentTarget.select()}
                     />
                     <Button
@@ -254,17 +255,17 @@ export function MobileAccess({ api, review }: Props) {
                     </Button>
                   </>
                 ) : (
-                  <p className="helper-text">
+                  <HelperText>
                     {pairing
                       ? 'This pairing link expired. Create a new one.'
                       : 'Only pair devices you want to use for your sessions.'}
-                  </p>
+                  </HelperText>
                 )}
                 {status.url?.startsWith('http:') && (
-                  <p className="helper-text">
+                  <HelperText>
                     This connection is available locally. Remote phones need a
                     configured HTTPS address.
-                  </p>
+                  </HelperText>
                 )}
               </div>
             )}
@@ -272,17 +273,19 @@ export function MobileAccess({ api, review }: Props) {
           {(status.enabled || status.devices.length > 0) && (
             <SettingsSection title="Paired devices">
               {status.devices.length === 0 ? (
-                <SettingsRow
-                  title="No paired devices yet"
-                  description="Devices you pair appear here and can be revoked at any time."
-                />
+                <HelperText className="py-3">
+                  No paired devices yet. Devices you pair appear here and can be
+                  revoked at any time.
+                </HelperText>
               ) : (
                 status.devices.map(device => (
                   <SettingsRow
                     key={device.id}
                     title={
                       <span className="flex items-center gap-2">
-                        <Smartphone className="size-3.5 text-muted-foreground" />
+                        <Text tone="muted" className="flex shrink-0">
+                          <Smartphone className="size-3.5" />
+                        </Text>
                         <span className="truncate">{device.name}</span>
                       </span>
                     }

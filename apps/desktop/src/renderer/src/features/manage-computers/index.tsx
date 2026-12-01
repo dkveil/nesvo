@@ -281,14 +281,16 @@ export function ManageComputers({
             <section
               key={computer.id}
               aria-label={`Computer: ${computer.name}`}
-              className="space-y-2 px-3 py-3"
+              className="space-y-2 py-3"
             >
               <div className="flex min-h-7 items-center gap-2">
-                {computer.kind === 'local' ? (
-                  <Monitor className="size-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <Server className="size-4 shrink-0 text-muted-foreground" />
-                )}
+                <Text tone="muted" className="flex shrink-0">
+                  {computer.kind === 'local' ? (
+                    <Monitor className="size-4" />
+                  ) : (
+                    <Server className="size-4" />
+                  )}
+                </Text>
                 <div className="min-w-0 flex-1">
                   <Text as="p" size="ui" weight="medium" className="truncate">
                     {computer.name}
@@ -351,8 +353,7 @@ export function ManageComputers({
                   )}
                 </div>
               </div>
-              <div className="space-y-1 pl-6">
-                {' '}
+              <div className="space-y-1">
                 <ComputerStatus status={computer.status}>
                   {computer.kind === 'local' ? ' · This computer' : ''}
                 </ComputerStatus>
@@ -366,7 +367,6 @@ export function ManageComputers({
               {computer.status === 'connected' && (
                 <Disclosure
                   title="Default session folder"
-                  className="ml-5"
                   defaultOpen={onboarding}
                 >
                   <DefaultFolderField
@@ -392,7 +392,6 @@ export function ManageComputers({
                 computer.status === 'connected' && (
                   <WorktreeDefaultRow
                     id="onboarding-default-worktree"
-                    className="ml-6"
                     checked={worktree}
                     onChange={checked => {
                       saveNewSessionDefaults({
@@ -412,8 +411,7 @@ export function ManageComputers({
                       : 'Connection details'
                   }
                   triggerLabel={`${computer.error ? 'Connection diagnostics' : 'Connection details'} for ${computer.name}`}
-                  className="ml-5"
-                  contentClassName="space-y-2 pt-1 pb-0 leading-5"
+                  contentClassName="space-y-2 leading-5"
                 >
                   {computer.error && (
                     <StatusMessage tone="error">{computer.error}</StatusMessage>
@@ -436,7 +434,7 @@ export function ManageComputers({
           ))}
         </SettingsSection>
         {!adding && (
-          <HelperText className="px-3">
+          <HelperText>
             Sessions, files and provider accounts stay on their computer.
           </HelperText>
         )}
@@ -464,17 +462,14 @@ export function ManageComputers({
             }
           }}
         >
-          <DialogContent size="xl">
+          <DialogContent size="xl" scroll>
             <DialogHeader>
               <DialogTitle>Add SSH computer</DialogTitle>
               <DialogDescription>
                 Use an SSH identity and host key you already verified.
               </DialogDescription>
             </DialogHeader>
-            <form
-              className="max-h-[65vh] space-y-3 overflow-y-auto px-1 pb-1"
-              onSubmit={submit}
-            >
+            <form className="space-y-3" onSubmit={submit}>
               <div className="grid gap-3 sm:grid-cols-2">
                 {field('name', 'Computer name', 'My VPS', true)}
                 {field('hostname', 'SSH hostname', 'server.example.com', true)}
@@ -501,8 +496,7 @@ export function ManageComputers({
               <Disclosure
                 title="Advanced SSH options"
                 triggerTone={onboarding ? 'muted' : 'default'}
-                className="-mx-2"
-                contentClassName="grid gap-3 px-2 pt-2 text-foreground sm:grid-cols-3"
+                contentClassName="grid gap-3 pt-2 text-foreground sm:grid-cols-3"
               >
                 {field(
                   'nodePath',

@@ -61,7 +61,7 @@ export function DefaultFolderField({
       >
         <FolderPicker
           id={id}
-          className="w-[min(24rem,36vw)]"
+          className="max-w-sm"
           value={value}
           chooseDirectory={chooseDirectory}
           onChange={onSave}
