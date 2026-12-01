@@ -61,10 +61,13 @@ export function ModelChip({
 }
 
 export function ScheduleChip({ job }: { job: ScheduledJob }) {
+  const summary = scheduleSummary(job);
   return (
-    <Badge className="h-auto min-h-5 max-w-full [&>span]:whitespace-normal">
-      <CalendarClock aria-hidden="true" />
-      <span>{scheduleSummary(job)}</span>
-    </Badge>
+    <Hint label={summary}>
+      <Badge className="max-w-full">
+        <CalendarClock aria-hidden="true" />
+        <span>{summary}</span>
+      </Badge>
+    </Hint>
   );
 }

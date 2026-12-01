@@ -1,11 +1,11 @@
-import { toneText } from '@/entities/status/tone';
-import { cn } from '@/shared/lib/cn';
 import { StatusIcon, type StatusKind } from '@/entities/status';
+import type { Tone } from '@/entities/status/tone';
 import {
   runSummary,
   runTones,
   type ScheduledJobRun,
 } from '@/entities/scheduled-job';
+import { Text } from '@/shared/ui/text';
 
 const runStatusKinds: Record<ScheduledJobRun['status'], StatusKind> = {
   starting: 'running',
@@ -18,23 +18,24 @@ const runStatusKinds: Record<ScheduledJobRun['status'], StatusKind> = {
   unavailable: 'warning',
 };
 
-type Props = {
-  run: ScheduledJobRun;
-  className?: string;
+const textTones: Record<Tone, 'muted' | Exclude<Tone, 'neutral'>> = {
+  neutral: 'muted',
+  info: 'info',
+  success: 'success',
+  warning: 'warning',
+  error: 'error',
 };
 
-export function RunStatus({ run, className }: Props) {
-  const tone = runTones[run.status];
+export function RunStatus({ run }: { run: ScheduledJobRun }) {
   return (
-    <span
-      className={cn(
-        'inline-flex min-w-0 items-center gap-1.5 font-medium',
-        toneText[tone],
-        className,
-      )}
+    <Text
+      size="ui"
+      weight="medium"
+      tone={textTones[runTones[run.status]]}
+      className="inline-flex max-w-full min-w-0 items-center gap-1.5"
     >
       <StatusIcon status={runStatusKinds[run.status]} />
       <span className="truncate">{runSummary(run)}</span>
-    </span>
+    </Text>
   );
 }

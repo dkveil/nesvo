@@ -1,6 +1,9 @@
 import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
+import { ListItem } from '@/shared/ui/list';
+import { RelativeTime } from '@/shared/ui/relative-time';
+import { Separator } from '@/shared/ui/separator';
 import { useState } from 'react';
 import {
   ArrowLeft,
@@ -14,11 +17,9 @@ import {
   Zap,
 } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import {
   formatDuration,
   formatOccurrence,
-  formatRunTime,
   isActiveRun,
   previewSchedule,
   type ScheduledJob,
@@ -190,7 +191,7 @@ export function AutomationDetail({
           </IconButton>
         </SidePanelHeader>
         <PanelBody className="space-y-3 overscroll-contain p-3">
-          <RunStatus run={selectedRun} className="text-ui" />
+          <RunStatus run={selectedRun} />
           <KeyValueList
             entries={[
               {
@@ -204,7 +205,7 @@ export function AutomationDetail({
                     {
                       key: 'time',
                       label: 'Run time',
-                      value: <time dateTime={at}>{formatRunTime(at)}</time>,
+                      value: <RelativeTime at={at} ago />,
                     },
                   ]
                 : []),
@@ -230,11 +231,9 @@ export function AutomationDetail({
               {runProblem(selectedRun)}
             </StatusMessage>
           )}
+          {selectedRun.report && <Separator />}
           {selectedRun.report && (
-            <section
-              aria-label="Run report"
-              className="space-y-2 border-t pt-3"
-            >
+            <section aria-label="Run report" className="space-y-2">
               <SectionLabel>Report</SectionLabel>
               <Text
                 as="p"
@@ -352,12 +351,9 @@ export function AutomationDetail({
                             ? 'Failing checks found'
                             : 'No new failing heads'
                           : checkStatus.label}
-                        <time
-                          dateTime={check.at}
-                          className="text-muted-foreground"
-                        >
-                          {formatRunTime(check.at)}
-                        </time>
+                        <Text tone="muted">
+                          <RelativeTime at={check.at} ago />
+                        </Text>
                         {check.detail && (
                           <Text tone="muted">{check.detail}</Text>
                         )}
@@ -428,7 +424,7 @@ export function AutomationDetail({
                 const at = run.startedAt ?? run.scheduledFor ?? run.finishedAt;
                 const duration = formatDuration(run, now);
                 return (
-                  <li
+                  <ListItem
                     key={run.id}
                     data-run-id={run.id}
                     data-run-status={run.status}
@@ -440,17 +436,14 @@ export function AutomationDetail({
                           size="ui"
                           className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
                         >
-                          <RunStatus run={run} className="text-ui" />
+                          <RunStatus run={run} />
                           <Text tone="muted">
                             {run.trigger === 'manual' ? 'Run now' : 'Scheduled'}
                           </Text>
                           {at && (
-                            <time
-                              dateTime={at}
-                              className="text-muted-foreground tabular-nums"
-                            >
-                              {formatRunTime(at)}
-                            </time>
+                            <Text tone="muted">
+                              <RelativeTime at={at} ago />
+                            </Text>
                           )}
                           {duration && (
                             <Text tone="muted" tabular>
@@ -458,15 +451,17 @@ export function AutomationDetail({
                             </Text>
                           )}
                           {review && (
-                            <span
-                              className={cn(
-                                'text-xs font-medium text-muted-foreground',
-                                review.status === 'pending' &&
-                                  'text-warning-foreground',
-                              )}
+                            <Text
+                              size="xs"
+                              weight="medium"
+                              tone={
+                                review.status === 'pending'
+                                  ? 'warning'
+                                  : 'muted'
+                              }
                             >
                               {reviewStates[review.status]}
-                            </span>
+                            </Text>
                           )}
                           {run.sessionId && (
                             <Button
@@ -534,7 +529,7 @@ export function AutomationDetail({
                         {runAccessLine(run)}
                       </HelperText>
                     )}
-                  </li>
+                  </ListItem>
                 );
               })}
             </ListGroup>
@@ -566,11 +561,10 @@ export function AutomationDetail({
             disabled={pending || !connected}
             onCheckedChange={onSetActive}
           />
-          <Label
-            htmlFor="automation-active"
-            className="text-xs text-muted-foreground"
-          >
-            Active
+          <Label htmlFor="automation-active">
+            <Text size="xs" tone="muted">
+              Active
+            </Text>
           </Label>
         </div>
         <DisabledHint reason={runBlockedReason}>

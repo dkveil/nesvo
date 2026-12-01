@@ -1,6 +1,7 @@
 import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
+import { ListItem } from '@/shared/ui/list';
 import { CalendarClock, Pause, Play, Plus, Zap } from 'lucide-react';
 import type { Computer } from '@nesvo/contracts';
 import {
@@ -104,14 +105,13 @@ export function AutomationList({
               const added = highlighted.includes(job.id);
               const offline = computer?.status !== 'connected';
               return (
-                <li
+                <ListItem
                   key={key}
                   data-automation-id={job.id}
                   data-host-id={job.hostId}
                 >
                   <ListRow
                     density="two-line"
-                    className="[&>button>span:first-child]:h-7 [&>button>span:first-child]:self-start [&>button>span:last-child]:h-7 [&>button>span:last-child]:self-start [&>[data-slot=list-row-actions]]:mt-1 [&>[data-slot=list-row-actions]]:h-7 [&>[data-slot=list-row-actions]]:self-start"
                     leading={
                       <StatusDot tone={job.active ? 'success' : 'neutral'} />
                     }
@@ -148,9 +148,9 @@ export function AutomationList({
                       </Text>
                     }
                     trailing={
-                      <Text size="ui" className="flex items-center">
+                      <Text size="ui" className="flex max-w-56 items-center">
                         {run ? (
-                          <RunStatus run={run} className="max-w-56 text-ui" />
+                          <RunStatus run={run} />
                         ) : (
                           <span>No runs yet</span>
                         )}
@@ -203,7 +203,7 @@ export function AutomationList({
                       {errors[key]}
                     </StatusMessage>
                   )}
-                </li>
+                </ListItem>
               );
             })}
           </ListGroup>
