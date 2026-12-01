@@ -481,7 +481,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
             closeLabel="Close local approvals"
             onClose={() => setApprovalsOpen(false)}
           />
-          <PanelBody>
+          <PanelBody className="px-2">
             {approvals.map(change => (
               <ConfigurationChangeRow
                 key={change.id}
