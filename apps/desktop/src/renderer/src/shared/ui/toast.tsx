@@ -39,15 +39,20 @@ const iconTone: Record<NonNullable<ToastProps['tone']>, string> = {
 
 const TOAST_BOTTOM_OFFSET_PX = 16;
 const COMPOSER_GAP_PX = 8;
+const BOTTOM_COMPOSER_REACH_PX = 48;
 
 const clearComposer = () => {
   const tops = [
     ...document.querySelectorAll<HTMLElement>(
-      '[data-slot=composer][data-variant=default]',
+      '.glass-composer[data-variant=default]',
     ),
   ]
     .map(composer => composer.getBoundingClientRect())
-    .filter(rect => rect.height > 0)
+    .filter(
+      rect =>
+        rect.height > 0 &&
+        rect.bottom > window.innerHeight - BOTTOM_COMPOSER_REACH_PX,
+    )
     .map(rect => rect.top);
   const offset = tops.length
     ? Math.max(
