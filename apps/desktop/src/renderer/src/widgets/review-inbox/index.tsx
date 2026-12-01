@@ -24,7 +24,6 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { InboxAssistant } from './inbox-assistant';
 import {
   compactPreview,
-  reviewDate,
   reviewPreview,
   resultReason,
   reviewStatusLabels,
@@ -56,12 +55,18 @@ import {
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
-import { ScrollArea } from '@/shared/ui/scroll-area';
 import { PageColumn } from '@/shared/ui/page-column';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import type { WorkflowRun, WorkflowStepRecord } from '@/entities/workflow';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { HelperText } from '@/shared/ui/helper-text';
+import { PanelStrip } from '@/shared/ui/panel';
+import { RelativeTime } from '@/shared/ui/relative-time';
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
+import { DecisionActions } from '@/entities/review/decision-actions';
+import { useHasAttribute } from './use-has-attribute';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { undoGateRule } from '@/features/gate-rules/undo-gate-rule';
@@ -225,6 +230,12 @@ function assistantSubject(row: ActionRow): AssistantSelection | null {
   }
 }
 
+const SECONDARY_CONTENT_ATTRIBUTES = [
+  'data-autonomy-history',
+  'data-autonomy-undelivered',
+  'data-lesson-key',
+] as const;
+
 const firstLine = (text: string) =>
   compactPreview(text.trim().split('\n', 1)[0] ?? '', 200);
 
@@ -233,9 +244,15 @@ const plural = (count: number, noun: string) =>
 
 function DetailText({ children }: { children: ReactNode }) {
   return (
-    <p className="max-h-60 overflow-y-auto text-ui whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+    <Text
+      as="p"
+      size="ui"
+      tone="default"
+      breakAnywhere
+      className="max-h-60 overflow-y-auto whitespace-pre-wrap"
+    >
       {children}
-    </p>
+    </Text>
   );
 }
 
@@ -247,7 +264,7 @@ function DetailFacts({
   directory?: string;
 }) {
   return (
-    <p className="helper-text flex min-w-0 items-center gap-x-1.5">
+    <HelperText className="flex min-w-0 items-center gap-x-1.5">
       <span className="shrink-0">{facts.filter(Boolean).join(' · ')}</span>
       {directory && (
         <>
@@ -259,7 +276,7 @@ function DetailFacts({
           />
         </>
       )}
-    </p>
+    </HelperText>
   );
 }
 
@@ -267,15 +284,17 @@ function Decisions({
   accept,
   decline,
   enabled,
+  status,
   onDecide,
 }: {
   accept: string;
   decline: string;
   enabled: boolean;
+  status: ReactNode;
   onDecide: (decision: 'accept' | 'decline') => void;
 }) {
   return (
-    <div data-inbox-actions className="flex-wrap">
+    <DecisionActions inline status={status}>
       <Button
         type="button"
         variant="secondary"
@@ -292,7 +311,7 @@ function Decisions({
       >
         {decline}
       </Button>
-    </div>
+    </DecisionActions>
   );
 }
 
@@ -306,15 +325,9 @@ function OperationStatus({
   return (
     <>
       {deciding && (
-        <StatusMessage tone="loading" className="col-span-full">
-          Sending decision…
-        </StatusMessage>
+        <StatusMessage tone="loading">Sending decision…</StatusMessage>
       )}
-      {error && (
-        <StatusMessage tone="error" className="col-span-full">
-          {error}
-        </StatusMessage>
-      )}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </>
   );
 }
@@ -555,6 +568,11 @@ export function ReviewInbox({
     }
   };
   const [assistant, setAssistant] = useState<AssistantSelection | null>(null);
+  const column = useRef<HTMLDivElement>(null);
+  const secondaryContent = useHasAttribute(
+    column,
+    SECONDARY_CONTENT_ATTRIBUTES,
+  );
   const changes = useConfigurationChanges(computers);
   const shownChanges = changes.filter(change => {
     const needsReview =
@@ -578,7 +596,7 @@ export function ReviewInbox({
     return online ? name : `${name} · Offline snapshot`;
   };
   const time = (at: string) =>
-    filter === 'pending' ? null : <time dateTime={at}>{reviewDate(at)}</time>;
+    filter === 'pending' ? null : <RelativeTime at={at} ago />;
   const rowMenu = (row: ActionRow | null, items: ReactNode[] = []) => {
     const selection = row && assistantSubject(row);
     const assisted =
@@ -669,7 +687,7 @@ export function ReviewInbox({
               </StatusMessage>,
             ]}
           >
-            <div data-inbox-actions>
+            <DecisionActions inline>
               {gateFeedback.row.changeId && !gateFeedback.undone && (
                 <Button
                   variant="ghost"
@@ -682,7 +700,7 @@ export function ReviewInbox({
               <Button variant="ghost" onClick={() => setGateFeedback(null)}>
                 Close
               </Button>
-            </div>
+            </DecisionActions>
           </DecisionCard>,
           rowMenu(null),
         );
@@ -899,7 +917,6 @@ export function ReviewInbox({
               <Button
                 variant="quiet"
                 size="inline"
-                className="text-xs"
                 onClick={() => onDiff(review)}
               >
                 Open diff
@@ -911,16 +928,28 @@ export function ReviewInbox({
           ]}
         >
           {awaitingGate ? (
-            <StatusMessage className="col-span-full">
-              Decide the workflow step before reviewing this result.
-            </StatusMessage>
+            <DecisionActions
+              inline
+              status={
+                <StatusMessage>
+                  Decide the workflow step before reviewing this result.
+                </StatusMessage>
+              }
+            >
+              {null}
+            </DecisionActions>
           ) : review.status === 'pending' ? (
             <ReviewDecision compact review={review} {...decisionProps} />
           ) : (
             reviewError && (
-              <StatusMessage tone="error" className="col-span-full">
-                {reviewError}
-              </StatusMessage>
+              <DecisionActions
+                inline
+                status={
+                  <StatusMessage tone="error">{reviewError}</StatusMessage>
+                }
+              >
+                {null}
+              </DecisionActions>
             )
           )}
         </DecisionCard>,
@@ -1015,7 +1044,7 @@ export function ReviewInbox({
               <div className="space-y-1">
                 <DetailFacts facts={[launch.agent]} directory={launch.folder} />
                 {launch.prompt && <DetailText>{launch.prompt}</DetailText>}
-                <p className="helper-text">{item.rule?.description}</p>
+                <HelperText>{item.rule?.description}</HelperText>
               </div>
             ) : (
               <InboxRuleSummary
@@ -1092,7 +1121,15 @@ export function ReviewInbox({
           fullSummary={reason}
           meta={[time(at)]}
         >
-          <div data-inbox-actions="" className="flex items-center gap-2">
+          <DecisionActions
+            inline
+            status={
+              <OperationStatus
+                deciding={deciding}
+                error={automationErrors[key]}
+              />
+            }
+          >
             {approving ? (
               <>
                 <Button
@@ -1121,8 +1158,7 @@ export function ReviewInbox({
                 Dismiss
               </Button>
             )}
-          </div>
-          <OperationStatus deciding={deciding} error={automationErrors[key]} />
+          </DecisionActions>
         </DecisionCard>,
       );
     }
@@ -1146,6 +1182,12 @@ export function ReviewInbox({
             accept="Start"
             decline="Skip"
             enabled={isOperationEnabled(job) && !deciding}
+            status={
+              <OperationStatus
+                deciding={deciding}
+                error={automationErrors[key]}
+              />
+            }
             onDecide={decision =>
               onAutomationDecision(
                 job,
@@ -1153,7 +1195,6 @@ export function ReviewInbox({
               )
             }
           />
-          <OperationStatus deciding={deciding} error={automationErrors[key]} />
         </DecisionCard>,
       );
     }
@@ -1251,6 +1292,9 @@ export function ReviewInbox({
             enabled={
               operationEnabled && isOperationEnabled(session) && !deciding
             }
+            status={
+              <OperationStatus deciding={deciding} error={operationError} />
+            }
             onDecide={decision =>
               onParent(
                 {
@@ -1262,7 +1306,6 @@ export function ReviewInbox({
               )
             }
           />
-          <OperationStatus deciding={deciding} error={operationError} />
         </DecisionCard>,
       );
     }
@@ -1319,14 +1362,14 @@ export function ReviewInbox({
                 directory={directory}
               />
               {approval.automation ? (
-                <p data-automation-refusal="" className="helper-text">
+                <HelperText data-automation-refusal="">
                   {automationRefusal(approval.automation)}
-                </p>
+                </HelperText>
               ) : (
                 approval.allowRuleReason && (
-                  <p className="helper-text">
+                  <HelperText>
                     Always allow unavailable. {approval.allowRuleReason}
-                  </p>
+                  </HelperText>
                 )
               )}
             </div>
@@ -1345,7 +1388,9 @@ export function ReviewInbox({
             validateRule={validateApprovalRuleInHost}
             onDecide={decision => void respond(decision)}
           />
-          <OperationStatus deciding={deciding} error={operationError} />
+          <div className="col-span-full space-y-1">
+            <OperationStatus deciding={deciding} error={operationError} />
+          </div>
         </DecisionCard>,
         always
           ? [
@@ -1402,6 +1447,9 @@ export function ReviewInbox({
           accept="Approve worker"
           decline="Decline"
           enabled={enabled}
+          status={
+            <OperationStatus deciding={deciding} error={operationError} />
+          }
           onDecide={decision => {
             if (session.runId)
               onDelegation(
@@ -1415,7 +1463,6 @@ export function ReviewInbox({
               );
           }}
         />
-        <OperationStatus deciding={deciding} error={operationError} />
       </DecisionCard>,
     );
   };
@@ -1430,23 +1477,23 @@ export function ReviewInbox({
     const setOpen = (next: boolean) =>
       setOpenGroups(previous => ({ ...previous, [group.id]: next }));
     const members = (
-      <ListGroup
-        as="div"
-        data-inbox-group-members=""
-        className="mb-2 ml-2 border-l border-border/55 pl-1"
-      >
-        {group.rows.map(row => renderRow(row, true))}
-      </ListGroup>
+      <div className="relative mb-2 ml-2 pl-1">
+        <Separator
+          orientation="vertical"
+          className="absolute inset-y-0 left-0"
+        />
+        <ListGroup as="div" data-inbox-group-members="">
+          {group.rows.map(row => renderRow(row, true))}
+        </ListGroup>
+      </div>
     );
     const status = (
       <>
         {busy && (
-          <StatusMessage tone="loading" className="col-span-full">
-            Sending decisions…
-          </StatusMessage>
+          <StatusMessage tone="loading">Sending decisions…</StatusMessage>
         )}
         {!busy && failed > 0 && (
-          <StatusMessage tone="error" className="col-span-full">
+          <StatusMessage tone="error">
             {failed} of {count} could not be sent and still wait below.
           </StatusMessage>
         )}
@@ -1493,7 +1540,7 @@ export function ReviewInbox({
           detailsOpen={open}
           onDetailsOpenChange={setOpen}
         >
-          <div data-inbox-actions="" className="flex items-center gap-2">
+          <DecisionActions inline status={status}>
             <Button
               variant="secondary"
               disabled={!enabled}
@@ -1508,8 +1555,7 @@ export function ReviewInbox({
             >
               Deny all
             </Button>
-          </div>
-          {status}
+          </DecisionActions>
         </DecisionCard>,
         rowMenu(null),
         false,
@@ -1618,24 +1664,19 @@ export function ReviewInbox({
         detailsOpen={open}
         onDetailsOpenChange={setOpen}
       >
-        {offered.length > 0 && (
-          <div data-inbox-actions="" className="flex items-center gap-2">
-            {offered
-              .slice(0, VISIBLE_INBOX_RULE_ACTIONS)
-              .map((action, index) => (
-                <Button
-                  key={JSON.stringify(action.decision)}
-                  variant={index === 0 ? 'secondary' : 'ghost'}
-                  className="max-w-48"
-                  disabled={!enabled}
-                  onClick={() => decideAll(action)}
-                >
-                  <span className="truncate">{allLabel(action.label)}</span>
-                </Button>
-              ))}
-          </div>
-        )}
-        {status}
+        <DecisionActions inline status={status}>
+          {offered.slice(0, VISIBLE_INBOX_RULE_ACTIONS).map((action, index) => (
+            <Button
+              key={JSON.stringify(action.decision)}
+              variant={index === 0 ? 'secondary' : 'ghost'}
+              className="max-w-48"
+              disabled={!enabled}
+              onClick={() => decideAll(action)}
+            >
+              <span className="truncate">{allLabel(action.label)}</span>
+            </Button>
+          ))}
+        </DecisionActions>
       </DecisionCard>,
       rowMenu(
         null,
@@ -1654,17 +1695,16 @@ export function ReviewInbox({
     );
   };
   const inbox = (
-    <ScrollArea className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:h-full [&_[data-slot=scroll-area-viewport]]:scroll-pt-12">
-      <PageColumn
-        as="section"
-        aria-label="Inbox"
-        className="group/inbox flex min-h-full flex-col pb-6 [&_article]:scroll-mt-2"
-      >
-        <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-3 border-b bg-background px-2 py-2">
-          <span className="text-xs text-muted-foreground tabular-nums">
+    <section
+      aria-label="Inbox"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+      <PanelStrip className="px-0">
+        <PageColumn className="flex items-center justify-between gap-3">
+          <Text size="xs" tone="muted" tabular className="px-2">
             {decisionCount + shownChanges.length > 0 &&
               `${decisionCount + shownChanges.length} ${filter === 'history' ? 'past decisions' : filter === 'all' ? 'items' : 'pending'}`}
-          </span>
+          </Text>
           {defaultComputer && (
             <IconButton
               className="ml-auto"
@@ -1686,95 +1726,100 @@ export function ReviewInbox({
             ]}
             onChange={setFilter}
           />
-        </div>
-        {notice}
-        <HiddenFeatureNotice
-          areas={rows.map(rowFeatureArea)}
-          className="mb-2"
-        />
-        {filter !== 'all' &&
-          automatic?.(filter === 'history', () => setFilter('history'))}
-        {filter !== 'history' && lessons}
-        {filter !== 'history' &&
-          gateRules.errors.map(message => (
-            <StatusMessage key={message} className="mb-2 px-2" tone="error">
-              {message}
-            </StatusMessage>
-          ))}
-        {error && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 px-2">
-            <StatusMessage tone="error">{error}</StatusMessage>
-            <Button variant="ghost" onClick={onRefresh}>
-              Refresh results
-            </Button>
-          </div>
-        )}
-        {loading && (
-          <StatusMessage tone="loading" className="px-2 py-3">
-            Loading results…
-          </StatusMessage>
-        )}
-        {filter !== 'history' &&
-          decisionProps.blockedReason &&
-          reviews.some(review => review.status === 'pending') && (
-            <StatusMessage className="mb-3 px-2">
-              {decisionProps.blockedReason}
-            </StatusMessage>
-          )}
-        {filter !== 'history' &&
-          !operationEnabled &&
-          rows.some(
-            row =>
-              row.type === 'approval' ||
-              row.type === 'delegation' ||
-              row.type === 'parent' ||
-              row.type === 'plan' ||
-              row.type === 'question' ||
-              row.type === 'turn-question' ||
-              row.type === 'steering' ||
-              row.type === 'automation',
-          ) && (
-            <StatusMessage className="mb-3 px-2">
-              Reconnect to respond to pending requests.
-            </StatusMessage>
-          )}
-        {shownChanges.map(change => (
-          <ConfigurationChangeRow
-            key={`${change.hostId}/${change.id}`}
-            change={change}
-            computer={location(change.hostId) || 'Local'}
-            online={isOperationEnabled(change)}
-            onOpenSession={id => onSession(hostKey(id, change.hostId))}
+        </PageColumn>
+      </PanelStrip>
+      <div ref={column} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <PageColumn className="flex min-h-full flex-col pt-1 pb-6">
+          {notice}
+          <HiddenFeatureNotice
+            areas={rows.map(rowFeatureArea)}
+            className="mb-2"
           />
-        ))}
-        {rows.length > 0 ? (
-          <ListGroup as="div">
-            {entries.map(entry =>
-              entry.type === 'group' ? renderGroup(entry) : renderRow(entry),
+          {filter !== 'all' &&
+            automatic?.(filter === 'history', () => setFilter('history'))}
+          {filter !== 'history' && lessons}
+          {filter !== 'history' &&
+            gateRules.errors.map(message => (
+              <StatusMessage key={message} className="mb-2 px-2" tone="error">
+                {message}
+              </StatusMessage>
+            ))}
+          {error && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 px-2">
+              <StatusMessage tone="error">{error}</StatusMessage>
+              <Button variant="ghost" onClick={onRefresh}>
+                Refresh results
+              </Button>
+            </div>
+          )}
+          {loading && (
+            <StatusMessage tone="loading" className="px-2 py-3">
+              Loading results…
+            </StatusMessage>
+          )}
+          {filter !== 'history' &&
+            decisionProps.blockedReason &&
+            reviews.some(review => review.status === 'pending') && (
+              <StatusMessage className="mb-3 px-2">
+                {decisionProps.blockedReason}
+              </StatusMessage>
             )}
-          </ListGroup>
-        ) : (
-          !shownChanges.length &&
-          !loading &&
-          !error && (
-            <EmptyState
-              icon={Inbox}
-              className="flex-1 group-has-[[data-autonomy-history]]/inbox:hidden group-has-[[data-autonomy-undelivered]]/inbox:hidden group-has-[[data-lesson-key]]/inbox:hidden"
-              title={
-                filter === 'history'
-                  ? 'No past decisions'
-                  : 'You are all caught up'
-              }
-              description={
-                filter === 'history'
-                  ? 'Decisions and feedback will appear here.'
-                  : 'Requests and completed results will appear here.'
-              }
+          {filter !== 'history' &&
+            !operationEnabled &&
+            rows.some(
+              row =>
+                row.type === 'approval' ||
+                row.type === 'delegation' ||
+                row.type === 'parent' ||
+                row.type === 'plan' ||
+                row.type === 'question' ||
+                row.type === 'turn-question' ||
+                row.type === 'steering' ||
+                row.type === 'automation',
+            ) && (
+              <StatusMessage className="mb-3 px-2">
+                Reconnect to respond to pending requests.
+              </StatusMessage>
+            )}
+          {shownChanges.map(change => (
+            <ConfigurationChangeRow
+              key={`${change.hostId}/${change.id}`}
+              change={change}
+              computer={location(change.hostId) || 'Local'}
+              online={isOperationEnabled(change)}
+              onOpenSession={id => onSession(hostKey(id, change.hostId))}
             />
-          )
-        )}
-      </PageColumn>
-    </ScrollArea>
+          ))}
+          {rows.length > 0 ? (
+            <ListGroup as="div">
+              {entries.map(entry =>
+                entry.type === 'group' ? renderGroup(entry) : renderRow(entry),
+              )}
+            </ListGroup>
+          ) : (
+            !shownChanges.length &&
+            !loading &&
+            !error &&
+            !secondaryContent && (
+              <EmptyState
+                icon={Inbox}
+                className="flex-1"
+                title={
+                  filter === 'history'
+                    ? 'No past decisions'
+                    : 'You are all caught up'
+                }
+                description={
+                  filter === 'history'
+                    ? 'Decisions and feedback will appear here.'
+                    : 'Requests and completed results will appear here.'
+                }
+              />
+            )
+          )}
+        </PageColumn>
+      </div>
+    </section>
   );
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1">
