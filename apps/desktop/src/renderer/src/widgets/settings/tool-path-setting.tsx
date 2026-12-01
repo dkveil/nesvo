@@ -33,6 +33,7 @@ const loginShellLabels: Record<
   ToolPathDiagnostics['loginShell']['state'],
   string
 > = {
+  pending: 'Reading',
   resolved: 'Read',
   failed: 'Not read',
   'timed-out': 'Timed out',

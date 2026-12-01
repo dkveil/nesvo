@@ -46,6 +46,7 @@ export const toolPathDiagnosticsSchema = z.strictObject({
     .max(64),
   loginShell: z.strictObject({
     state: z.enum([
+      'pending',
       'resolved',
       'failed',
       'timed-out',

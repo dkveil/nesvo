@@ -573,7 +573,7 @@ export const serveHost = ({
       const defaultFolder = new DefaultSessionFolder(database);
       const diskSpace = new DiskSpaceSetting(database);
       const toolPath = new ToolPath(database);
-      yield* Effect.promise(() => toolPath.initialize());
+      toolPath.initialize();
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session =>
@@ -5749,13 +5749,14 @@ export const serveHost = ({
           continue;
         }
         if (request.method === 'read-tool-path') {
-          yield* Effect.tryPromise(() =>
-            send({
+          yield* Effect.tryPromise(async () => {
+            await toolPath.whenReady();
+            await send({
               type: 'tool-path',
               id: request.id,
               diagnostics: toolPath.refresh(),
-            }),
-          );
+            });
+          });
           continue;
         }
         if (

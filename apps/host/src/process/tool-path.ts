@@ -210,6 +210,7 @@ export class ToolPath {
   private readonly inherited: string;
   private login: LoginShell;
   private current: ToolPathDiagnostics | null = null;
+  private ready: Promise<void> = Promise.resolve();
 
   constructor(
     database: DatabaseSync,
@@ -231,9 +232,20 @@ export class ToolPath {
     this.profile = new SetupNativeBindings(database, 'tool-path');
   }
 
-  async initialize() {
-    this.login = await readLoginShellPath(this.environment, this.platform);
+  initialize() {
+    if (this.platform !== 'win32' && this.environment.NESVO_LOGIN_SHELL !== 'off')
+      this.login = { ...this.login, state: 'pending' };
     this.refresh();
+    this.ready = readLoginShellPath(this.environment, this.platform).then(
+      login => {
+        this.login = login;
+        this.refresh();
+      },
+    );
+  }
+
+  whenReady() {
+    return this.ready;
   }
 
   private delimiter() {
