@@ -54,7 +54,7 @@ function ToolPathDetails({
 }) {
   const { loginShell } = diagnostics;
   return (
-    <div className="space-y-2 px-3 pb-3">
+    <div className="space-y-2 pb-3">
       <KeyValueList
         entries={[
           {
@@ -238,7 +238,7 @@ export function ToolPathSetting({
       <Field
         id={fieldId}
         label={title}
-        className="px-3 py-2"
+        className="py-2"
         hint={
           !connected
             ? 'Connect to this computer to change the setting.'

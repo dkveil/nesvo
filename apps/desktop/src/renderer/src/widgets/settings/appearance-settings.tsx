@@ -66,7 +66,6 @@ function InterfaceSizeRow({ api }: Props) {
         aria-label="Interface size"
         size="md"
         align="end"
-        className="tabular-nums"
         fullWidth={false}
         options={interfaceZoomSteps.map(step => ({
           value: String(step),

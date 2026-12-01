@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { useEffect, useId, useState } from 'react';
 import {
   setupGroups,
@@ -220,12 +222,12 @@ export function SetupFindings({
                       >
                         {item.action === 'review' && canChoose ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground">
+                            <Text size="xs" tone="muted">
                               {choices.find(choice => choice.id === item.id)
                                 ?.choice === 'use'
                                 ? 'Use'
                                 : 'Skip'}
-                            </span>
+                            </Text>
                             <Switch
                               aria-label={`Use ${item.label}`}
                               checked={choices.some(
@@ -374,10 +376,10 @@ export function SetupFindings({
               ))}
             {panel === 'diagnostics' && (
               <>
-                <p id={diagnosticTitle} className="helper-text">
+                <HelperText id={diagnosticTitle}>
                   Review the installed programs and exact read-only version
                   commands.
-                </p>
+                </HelperText>
                 {detection.busy && !diagnostics && (
                   <StatusMessage tone="loading">
                     Checking installed tools…

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
@@ -103,7 +104,7 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
   return (
     <div className="space-y-8">
       <SettingsSection title="Version">
-        <div className="px-3 py-3">
+        <div className="py-3">
           {about ? (
             <KeyValueList
               aria-label="Version details"
@@ -180,11 +181,9 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
         <SettingsRow
           title="Data folder"
           description={
-            <MiddleTruncatedText
-              path
-              className="font-mono"
-              value={about?.dataDirectory ?? '…'}
-            />
+            <Text as="div" mono className="min-w-0">
+              <MiddleTruncatedText path value={about?.dataDirectory ?? '…'} />
+            </Text>
           }
         >
           <Button
@@ -200,11 +199,9 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
         <SettingsRow
           title="Logs"
           description={
-            <MiddleTruncatedText
-              path
-              className="font-mono"
-              value={about?.logsDirectory ?? '…'}
-            />
+            <Text as="div" mono className="min-w-0">
+              <MiddleTruncatedText path value={about?.logsDirectory ?? '…'} />
+            </Text>
           }
         >
           <Button

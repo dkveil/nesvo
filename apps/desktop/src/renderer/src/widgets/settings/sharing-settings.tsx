@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import type {
   SharedWorkflowLink,
@@ -106,10 +107,11 @@ export function SharingSettings({ api }: Props) {
             <Input
               aria-label="Share site address"
               size="md"
-              className="w-56 disabled:opacity-100"
+              className="w-56"
               value={origin}
               maxLength={2048}
-              disabled={!settings || settings.overriddenByEnvironment}
+              disabled={!settings}
+              readOnly={settings?.overriddenByEnvironment}
               onChange={event => setOrigin(event.target.value)}
             />
             <Button
@@ -152,9 +154,9 @@ export function SharingSettings({ api }: Props) {
                 title={link.name}
                 description={
                   <div className="space-y-0.5">
-                    <p className="font-mono text-2xs break-all text-foreground">
+                    <Text as="p" size="2xs" tone="default" mono breakAnywhere>
                       {link.url}
-                    </p>
+                    </Text>
                     <p>{formatExpiry(link.expiresAt, now)}</p>
                   </div>
                 }

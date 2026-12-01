@@ -218,7 +218,8 @@ export function WorktreeProviderSettings({
                       <Textarea
                         id="worktree-provider-definition"
                         rows={12}
-                        className="resize-none font-mono"
+                        resize="none"
+                        mono
                         value={source}
                         onChange={event => setSource(event.target.value)}
                       />

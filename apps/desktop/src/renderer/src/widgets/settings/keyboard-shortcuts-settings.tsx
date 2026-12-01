@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import {
   shortcutGroups,
   shortcuts,
@@ -46,10 +47,10 @@ export function KeyboardShortcutsSettings() {
             ))}
         </SettingsSection>
       ))}
-      <p className="helper-text px-3">
+      <HelperText>
         Use ⌘ on macOS. The interface size shortcuts also support + and − on the
         numeric keypad.
-      </p>
+      </HelperText>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { ProviderSelect } from '@/entities/session/provider-select';
 import { useEffect, useId, useState } from 'react';
 import { MessageSquareText, Square } from 'lucide-react';
@@ -174,7 +175,9 @@ export function SetupAssistant({
           const body =
             message.author === 'operator' ? message.body : reply(message.body);
           return body ? (
-            <MessageBody key={message.id} body={body} className="text-ui" />
+            <Text key={message.id} as="div" size="ui">
+              <MessageBody body={body} />
+            </Text>
           ) : null;
         })}
         {changes

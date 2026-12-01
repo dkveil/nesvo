@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useId, useState } from 'react';
 import type {
   Computer,
@@ -361,7 +362,7 @@ export function SetupProfileSettings({
                     </SettingsRow>
                   )}
                 {ready && review.revision && (
-                  <div className="flex flex-wrap gap-2 px-3 py-2">
+                  <div className="flex flex-wrap gap-2 py-2">
                     <Button
                       size="sm"
                       disabled={busy}
@@ -387,8 +388,8 @@ export function SetupProfileSettings({
             {!onboarding && (
               <Disclosure
                 title="Open another profile"
-                className="px-1 pt-2"
-                contentClassName="flex items-end gap-2 px-2"
+                className="pt-2"
+                contentClassName="flex items-end gap-2"
               >
                 <Field
                   id={id}
@@ -542,11 +543,9 @@ export function SetupProfileSettings({
                 }))}
               />
             </Field>
-            <MiddleTruncatedText
-              path
-              value={fragment.path}
-              className="text-xs text-muted-foreground"
-            />
+            <Text as="div" size="xs" tone="muted" className="min-w-0">
+              <MiddleTruncatedText path value={fragment.path} />
+            </Text>
             <Field id={id + '-fragment-text'} label="Profile YAML">
               <Textarea
                 id={id + '-fragment-text'}
@@ -554,7 +553,8 @@ export function SetupProfileSettings({
                 value={fragmentText}
                 onChange={event => setFragmentText(event.target.value)}
                 disabled={busy}
-                className="min-h-56 font-mono"
+                mono
+                className="min-h-56"
               />
             </Field>
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
@@ -629,11 +629,9 @@ export function SetupProfileSettings({
               </Field>
             )}
             {destination && (
-              <MiddleTruncatedText
-                path
-                value={destination}
-                className="text-xs text-muted-foreground"
-              />
+              <Text as="div" size="xs" tone="muted" className="min-w-0">
+                <MiddleTruncatedText path value={destination} />
+              </Text>
             )}
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
           </PanelBody>

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -191,8 +192,8 @@ export function Settings({
                   className="min-w-0 flex-1"
                 >
                   <BreadcrumbList>
-                    <BreadcrumbItem className="text-muted-foreground">
-                      Settings
+                    <BreadcrumbItem>
+                      <Text tone="muted">Settings</Text>
                     </BreadcrumbItem>
                     <BreadcrumbSeparator />
                     <BreadcrumbItem>

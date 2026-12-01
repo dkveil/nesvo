@@ -72,9 +72,7 @@ export function SettingsDrawer({
       className="pointer-events-auto"
     >
       <SidePanelHeader
-        title={
-          <span className="block leading-4 whitespace-normal">{title}</span>
-        }
+        title={<span className="block whitespace-normal">{title}</span>}
         closeLabel={closeLabel}
         icon={icon}
         meta={meta}

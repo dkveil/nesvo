@@ -67,7 +67,7 @@ export function PermissionSettings({
           />
         </SettingsRow>
         {failure && (
-          <div className="px-3 py-2">
+          <div className="py-2">
             <StatusMessage tone="error">{failure}</StatusMessage>
           </div>
         )}

@@ -157,7 +157,8 @@ export function ClaudePlanHookDialog({
               <Textarea
                 id="plan-hook-definition"
                 rows={9}
-                className="resize-none font-mono"
+                resize="none"
+                mono
                 value={source}
                 onChange={event => setSource(event.target.value)}
               />

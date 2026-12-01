@@ -543,7 +543,7 @@ export function SessionWatcherSettings({
                   id={field('argv')}
                   rows={2}
                   value={draft.argv}
-                  className="resize-none"
+                  resize="none"
                   onChange={event =>
                     setDraft({ ...draft, argv: event.target.value })
                   }

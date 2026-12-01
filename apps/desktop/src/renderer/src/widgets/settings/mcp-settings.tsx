@@ -1,3 +1,6 @@
+import { SkeletonList } from '@/shared/ui/skeleton';
+import { Spinner } from '@/shared/ui/spinner';
+import { Text } from '@/shared/ui/text';
 import { providerOptions } from '@/entities/session/provider-labels';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
@@ -106,7 +109,7 @@ export function McpSettings({
             }
             onClick={() => void connections.refresh()}
           >
-            <RefreshCw />
+            {connections.loading ? <Spinner /> : <RefreshCw />}
           </IconButton>
         }
       >
@@ -121,12 +124,12 @@ export function McpSettings({
         ) : (
           <>
             <McpConnectionFeedback
-              connections={connections}
+              connections={{ ...connections, loading: false }}
               hideNotice={statusUnavailable}
             />
             {statusUnavailable && (
-              <div className="flex min-w-0 items-center gap-2 px-2 py-1">
-                <StatusMessage className="text-xs">
+              <div className="flex min-w-0 items-center gap-2 py-1">
+                <StatusMessage>
                   {provider} couldn’t report MCP status.
                 </StatusMessage>
                 {computer?.id === 'local' ? (
@@ -140,16 +143,24 @@ export function McpSettings({
                     Open in terminal
                   </Button>
                 ) : (
-                  <span className="text-xs text-muted-foreground">
+                  <Text size="xs" tone="muted">
                     Open /mcp on {computer?.name}.
-                  </span>
+                  </Text>
                 )}
               </div>
             )}
             {terminalError && (
-              <StatusMessage tone="error" className="px-3 py-1">
+              <StatusMessage tone="error" className="py-1">
                 {terminalError}
               </StatusMessage>
+            )}
+            {!connections.list && connections.loading && (
+              <SkeletonList
+                label="Checking MCP connections"
+                density="two-line"
+                leading={false}
+                rows={2}
+              />
             )}
             {connections.list && (
               <McpConnectionRows

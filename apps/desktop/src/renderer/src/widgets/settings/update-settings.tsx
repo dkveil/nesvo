@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import type { DesktopUpdateStatus, DesktopUpdatesApi } from '@nesvo/contracts';
 import { useDesktopUpdates } from '@/features/desktop-updates/use-desktop-updates';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
@@ -30,12 +31,12 @@ function UpdateStatus({
         <>
           Up to date
           {age && (
-            <span className="font-normal text-muted-foreground">
+            <Text weight="normal" tone="muted">
               {' · '}
               {age === 'now'
                 ? 'Checked just now'
                 : `Checked ${age.replace(/m$/, ' min')} ago`}
-            </span>
+            </Text>
           )}
         </>
       );
@@ -50,22 +51,19 @@ function UpdateStatus({
       return (
         <>
           Ready to install
-          <span className="font-normal text-muted-foreground">
+          <Text weight="normal" tone="muted">
             {' · '}
             {status.availableVersion}
-          </span>
+          </Text>
         </>
       );
     case 'restarting':
       return 'Closing sessions for the update…';
     case 'error':
       return (
-        <StatusMessage
-          tone="error"
-          className="items-center text-ui font-normal"
-        >
+        <Text role="alert" tone="error" weight="normal">
           {status.detail}
-        </StatusMessage>
+        </Text>
       );
     default:
       return 'Loading update status…';
@@ -92,9 +90,9 @@ export function UpdateSettings({ api }: { api: DesktopUpdatesApi }) {
             <UpdateStatus status={status} now={now} />
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <StatusMessage icon={false} className="text-ui text-foreground">
+              <Text role="status">
                 <UpdateStatus status={status} now={now} />
-              </StatusMessage>
+              </Text>
               {phase === 'downloading' && (
                 <Progress
                   className="w-24"
@@ -147,7 +145,7 @@ export function UpdateSettings({ api }: { api: DesktopUpdatesApi }) {
         />
       </SettingsRow>
       {error && (
-        <div className="px-3 py-2">
+        <div className="py-2">
           <StatusMessage tone="error">{error}</StatusMessage>
         </div>
       )}

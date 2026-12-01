@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useState } from 'react';
 import type { Computer, DatabaseBackup, DesktopApi } from '@nesvo/contracts';
@@ -104,11 +105,9 @@ export function DataSettings({ api, computers }: Props) {
                       <StatusMessage tone="success">
                         Backup written · {formatBytes(state.backup.bytes)}
                       </StatusMessage>
-                      <MiddleTruncatedText
-                        path
-                        value={state.backup.path}
-                        className="font-mono"
-                      />
+                      <Text as="div" mono className="min-w-0">
+                        <MiddleTruncatedText path value={state.backup.path} />
+                      </Text>
                     </>
                   )}
                 </div>

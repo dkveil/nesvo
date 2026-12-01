@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import { CircleHelp, Lock } from 'lucide-react';
 import {
@@ -170,9 +171,13 @@ export function RestrictionsSettings({
                     }
                   >
                     {pinned ? (
-                      <Lock className="size-3.5 text-muted-foreground" />
+                      <Text tone="muted">
+                        <Lock className="size-3.5" />
+                      </Text>
                     ) : (
-                      <CircleHelp className="size-3.5 text-muted-foreground" />
+                      <Text tone="muted">
+                        <CircleHelp className="size-3.5" />
+                      </Text>
                     )}
                   </TooltipTrigger>
                   <TooltipContent panel>
@@ -210,7 +215,7 @@ export function RestrictionsSettings({
         );
       })}
       {error && (
-        <StatusMessage className="px-3 py-2" tone="error">
+        <StatusMessage className="py-2" tone="error">
           {error}
         </StatusMessage>
       )}
@@ -223,7 +228,7 @@ export function RestrictionsSettings({
         <Disclosure
           title="Restrictions"
           description={status ? restrictionsSummary(status) : undefined}
-          contentClassName="pl-0 text-ui text-foreground"
+          contentClassName="text-ui text-foreground"
         >
           <SettingsRows>{rows}</SettingsRows>
         </Disclosure>

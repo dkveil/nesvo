@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { InlineCode } from '@/shared/ui/inline-code';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useEffect, useState } from 'react';
@@ -151,7 +152,7 @@ export function DevicesSettings({ computer, api }: Props) {
     <>
       <SettingsSection title="External Inbox devices">
         <form
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
           onSubmit={event => {
             event.preventDefault();
             void enroll();
@@ -219,7 +220,7 @@ export function DevicesSettings({ computer, api }: Props) {
             </SettingsRow>
           ))}
         {!available && (
-          <div className="px-3 py-2">
+          <div className="py-2">
             <StatusMessage>
               Connect a computer that supports the external Inbox to manage its
               devices.
@@ -227,7 +228,7 @@ export function DevicesSettings({ computer, api }: Props) {
           </div>
         )}
         {error && (
-          <div className="px-3 py-2">
+          <div className="py-2">
             <StatusMessage tone="error">{error}</StatusMessage>
           </div>
         )}
@@ -243,11 +244,9 @@ export function DevicesSettings({ computer, api }: Props) {
                   meta="Add to PATH"
                   contentClassName="space-y-2"
                 >
-                  <MiddleTruncatedText
-                    path
-                    className="font-mono text-xs"
-                    value={cli.entryPath}
-                  />
+                  <Text as="div" size="xs" mono className="min-w-0">
+                    <MiddleTruncatedText path value={cli.entryPath} />
+                  </Text>
                   <CodeBlock
                     variant="flat"
                     maxHeightClassName={null}
@@ -311,7 +310,7 @@ export function DevicesSettings({ computer, api }: Props) {
             </SettingsRow>
           </>
         ) : (
-          <div className="px-3 py-2">
+          <div className="py-2">
             <StatusMessage tone={cli === null ? 'error' : 'loading'}>
               {cli === null
                 ? 'The bundled CLI is unavailable.'

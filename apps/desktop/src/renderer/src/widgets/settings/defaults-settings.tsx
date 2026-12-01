@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { providerOptions } from '@/entities/session/provider-labels';
 import { useState } from 'react';
 import {
@@ -247,9 +248,9 @@ export function DefaultsSettings({
           onChange={worktree => update({ worktree })}
         />
       </SettingsSection>
-      <p className="helper-text px-3">
+      <HelperText>
         Defaults prefill new sessions unless a session group overrides them.
-      </p>
+      </HelperText>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import {
@@ -511,9 +512,9 @@ export function ConfigurationDevicesSettings({
                     setConfirmed(false);
                   }}
                 />
-                <p className="text-ui text-muted-foreground">
+                <Text as="p" size="ui" tone="muted">
                   {grantStatement(grants)}
-                </p>
+                </Text>
                 {needsConfirmation && (
                   <Field
                     layout="switch"
