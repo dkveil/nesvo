@@ -1,3 +1,4 @@
+import { Fieldset } from '@/shared/ui/fieldset';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { useState } from 'react';
 import {
@@ -115,7 +116,7 @@ export function LessonEditDialog({
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent showCloseButton={!pending} size="lg">
+      <DialogContent showCloseButton={!pending} size="lg" scroll="body">
         <DialogHeader>
           <DialogTitle size="sm">
             {approve ? 'Approve lesson' : `Edit ${lesson.id ?? 'lesson'}`}
@@ -126,7 +127,7 @@ export function LessonEditDialog({
             workflow, step or path matches.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1">
+        <div className="grid min-h-0 gap-3 overflow-y-auto pr-1">
           <Field
             id="lesson-description"
             label="Description"
@@ -179,10 +180,7 @@ export function LessonEditDialog({
               onChange={event => setCheck(event.target.value)}
             />
           </Field>
-          <div className="grid gap-1.5">
-            <span className="text-2xs font-medium text-muted-foreground">
-              Providers
-            </span>
+          <Fieldset legend="Providers">
             <div className="flex flex-wrap gap-3">
               {ruleEntryProviderSchema.options.map(option => (
                 <Label key={option} className="flex items-center gap-2">
@@ -197,11 +195,8 @@ export function LessonEditDialog({
                 </Label>
               ))}
             </div>
-          </div>
-          <div className="grid gap-1.5">
-            <span className="text-2xs font-medium text-muted-foreground">
-              Roles
-            </span>
+          </Fieldset>
+          <Fieldset legend="Roles">
             <div className="flex flex-wrap gap-3">
               {ruleEntryRoleSchema.options.map(option => (
                 <Label key={option} className="flex items-center gap-2">
@@ -216,7 +211,7 @@ export function LessonEditDialog({
                 </Label>
               ))}
             </div>
-          </div>
+          </Fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field id="lesson-workflows" label="Workflows">
               <Input

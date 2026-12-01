@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { lessonIsDue, type Lesson } from '@nesvo/contracts';
 import { ArrowUpRight } from 'lucide-react';
@@ -16,7 +18,7 @@ import {
 
 function LessonTitle({ text }: { text: string }) {
   const id = useId();
-  const title = useRef<HTMLParagraphElement>(null);
+  const title = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
 
@@ -33,27 +35,23 @@ function LessonTitle({ text }: { text: string }) {
 
   return (
     <>
-      <p
-        id={id}
-        ref={title}
-        className={cn(
-          'font-normal [overflow-wrap:anywhere]',
-          !expanded && 'line-clamp-2',
-        )}
-      >
-        {text}
-      </p>
+      <div id={id} ref={title} className={cn(!expanded && 'line-clamp-2')}>
+        <Text weight="normal" breakAnywhere>
+          {text}
+        </Text>
+      </div>
       {(clipped || expanded) && (
-        <Button
-          size="inline"
-          variant="link"
-          className="text-xs"
-          aria-controls={id}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(value => !value)}
-        >
-          {expanded ? 'Less' : 'More'}
-        </Button>
+        <Text size="xs">
+          <Button
+            size="inline"
+            variant="link"
+            aria-controls={id}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {expanded ? 'Less' : 'More'}
+          </Button>
+        </Text>
       )}
     </>
   );
@@ -87,12 +85,15 @@ export function LessonRow({
   );
   const heading = (
     <div className="flex min-w-0 items-center gap-2">
-      <p
-        className="min-w-0 truncate text-ui font-medium"
+      <Text
+        as="p"
+        size="ui"
+        weight="medium"
+        className="min-w-0 truncate"
         title={lesson.description}
       >
         {lesson.description}
-      </p>
+      </Text>
       {checkBadge}
       {(due || lesson.state !== 'active') && (
         <Badge
@@ -107,12 +108,17 @@ export function LessonRow({
   const details = (
     <>
       {inboxContext !== undefined && (
-        <p className="helper-text">
+        <HelperText>
           {due ? 'Lesson due for review' : 'Proposes a lesson to keep'}
-        </p>
+        </HelperText>
       )}
-      <p className="helper-text [overflow-wrap:anywhere]">{lesson.body.rule}</p>
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+      <HelperText breakAnywhere>{lesson.body.rule}</HelperText>
+      <Text
+        as="div"
+        size="xs"
+        tone="muted"
+        className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
+      >
         {inboxContext !== undefined && checkBadge}
         <span title={lesson.project ?? undefined}>
           {lessonScopeText(lesson)}
@@ -149,16 +155,14 @@ export function LessonRow({
         {lesson.review && (
           <span>
             <span aria-hidden="true">·</span>{' '}
-            <time dateTime={lesson.review}>
-              Review by {lessonDate(lesson.review)}
-            </time>
+            <span>Review by {lessonDate(lesson.review)}</span>
           </span>
         )}
         {lesson.enforcedBy !== 'none' && (
           <span>· enforced by {lesson.enforcedBy}</span>
         )}
         {lesson.id && <span className="sr-only">{lesson.id}</span>}
-      </div>
+      </Text>
       {metrics}
     </>
   );

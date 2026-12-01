@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { RuleUsage } from '@/features/gate-rules/rule-usage';
 import { useState } from 'react';
@@ -114,9 +115,9 @@ export function LessonsSettings({
     norm ?? (settings.costNormUsd === null ? '' : String(settings.costNormUsd));
   return (
     <div className="space-y-6">
-      <p className="helper-text">
+      <HelperText>
         Approved lessons guide agents until their review date.
-      </p>
+      </HelperText>
       {lessons.error && (
         <StatusMessage tone="error">{lessons.error}</StatusMessage>
       )}
@@ -231,10 +232,10 @@ export function LessonsSettings({
         }
       >
         {visible.length === 0 && (
-          <SettingsRow
-            title="No lessons yet"
-            description="Proposed lessons appear in the Inbox. Approved ones are listed here."
-          />
+          <HelperText className="py-3">
+            No lessons yet. Proposed lessons appear in the Inbox. Approved ones
+            are listed here.
+          </HelperText>
         )}
         {visible.map(lesson => {
           return (
@@ -333,10 +334,10 @@ export function LessonsSettings({
       )}
       <SettingsSection title="Recent incidents">
         {overview.incidents.length === 0 && (
-          <SettingsRow
-            title="No incidents recorded"
-            description="Incidents appear when sessions or workflows run into problems."
-          />
+          <HelperText className="py-3">
+            No incidents recorded. Incidents appear when sessions or workflows
+            run into problems.
+          </HelperText>
         )}
         {overview.incidents.slice(0, 20).map(incident => (
           <SettingsRow
