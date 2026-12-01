@@ -198,6 +198,7 @@ export function AutomationRuleFields({ editor }: SectionProps) {
   return (
     <Disclosure
       title="Rules and Git"
+      triggerTone="muted"
       meta={
         rulesError
           ? 'Review rules'

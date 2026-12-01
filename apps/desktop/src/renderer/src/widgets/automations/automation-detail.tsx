@@ -392,7 +392,7 @@ export function AutomationDetail({
             size="ui"
             tone="default"
             breakAnywhere
-            className="line-clamp-3 px-2 whitespace-pre-wrap"
+            className="line-clamp-3 whitespace-pre-wrap"
           >
             {job.workflow
               ? `Workflow ${job.workflow.name} · ${job.workflow.specPath}`
