@@ -3,6 +3,7 @@ import { definitionsScenarios } from './definitions-scenarios';
 import { editorScenarios } from './editor-scenarios';
 import { flowsScenarios } from './flows-scenarios';
 import { inspectorScenarios } from './inspector-scenarios';
+import { runScenarios } from './run-scenarios';
 
 export const workflowsScenarioSet: ScenarioSet = {
   id: 'workflows',
@@ -14,7 +15,11 @@ export const workflowsScenarioSet: ScenarioSet = {
       scenarios: definitionsScenarios,
     },
     { id: 'flows', title: 'Flows', scenarios: flowsScenarios },
-    { id: 'editor', title: 'Graph editor', scenarios: editorScenarios },
+    {
+      id: 'editor',
+      title: 'Graph editor',
+      scenarios: [...editorScenarios, ...runScenarios],
+    },
     {
       id: 'inspector',
       title: 'Inspector panels',
