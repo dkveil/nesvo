@@ -8,6 +8,32 @@ type TopBarProps = ComponentProps<'div'> & {
   macInset?: boolean;
   controlsInset?: boolean;
   centered?: boolean;
+  besideSidebar?: boolean;
+};
+
+const startInset = ({
+  macInset,
+  besideSidebar,
+}: Pick<TopBarProps, 'macInset' | 'besideSidebar'>) => {
+  if (besideSidebar)
+    return [
+      'pl-[calc(0.5rem+var(--titlebar-inset-left))]',
+      macInset
+        ? 'md:pl-[max(var(--sidebar-inset),calc(var(--titlebar-inset-left)-var(--rail-width)-var(--sidebar-extent)))]'
+        : 'md:pl-[max(0.5rem,calc(var(--shell-brand-end)-var(--sidebar-extent)))]',
+    ];
+  return macInset
+    ? 'pl-(--mac-titlebar-padding)'
+    : 'pl-[calc(0.5rem+var(--titlebar-inset-left))]';
+};
+
+const endInset = ({
+  controlsInset,
+  besideSidebar,
+}: Pick<TopBarProps, 'controlsInset' | 'besideSidebar'>) => {
+  if (controlsInset)
+    return 'pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))]';
+  return besideSidebar ? 'pr-(--shell-gutter)' : 'pr-(--sidebar-inset)';
 };
 
 export function TopBar({
@@ -16,6 +42,7 @@ export function TopBar({
   macInset = false,
   controlsInset = false,
   centered = false,
+  besideSidebar = false,
   className,
   ...props
 }: TopBarProps) {
@@ -28,13 +55,10 @@ export function TopBar({
         drag && 'drag-region',
         centered
           ? 'w-full justify-center'
-          : macInset
-            ? 'pl-(--mac-titlebar-padding)'
-            : 'pl-[calc(0.5rem+var(--titlebar-inset-left))]',
-        !centered &&
-          (controlsInset
-            ? 'pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))]'
-            : 'pr-(--sidebar-inset)'),
+          : [
+              startInset({ macInset, besideSidebar }),
+              endInset({ controlsInset, besideSidebar }),
+            ],
         className,
       )}
       {...props}

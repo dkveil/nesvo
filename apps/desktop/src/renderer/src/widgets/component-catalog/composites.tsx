@@ -88,6 +88,11 @@ function ShellSpecimens() {
           <span className="text-ui">Title bar insets · controlsInset</span>
         </TopBar>
       </div>
+      <div className="overflow-hidden rounded-control border">
+        <TopBar drag={false} besideSidebar>
+          <span className="text-ui">Workspace header · besideSidebar</span>
+        </TopBar>
+      </div>
       <div className="flex w-12 overflow-hidden rounded-control border bg-sidebar">
         <TopBar drag={false} centered>
           <IconButton label="Toggle sidebar (rail)" tone="sidebar">

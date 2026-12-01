@@ -268,7 +268,7 @@ Hovering the dot or, after a short delay, the row, or focusing the row from the 
 
 **BrandWordmark / PageColumn / ScrollArea / ZoomControls** — `shared/ui`. BrandWordmark is the accessible Nesvo mark. PageColumn centres content with `as="div" | "section"` and `width="standard" | "wide"`. ScrollArea wraps Radix scrolling with an internal vertical scrollbar (`type="hover" | "scroll" | "auto" | "always"`). ZoomControls renders the zoom percentage, zoom-in, zoom-out and fit actions supplied by the caller.
 
-**TopBar** — `shared/ui/top-bar.tsx`. The 40 px window title row: a drag region (`drag={false}` opts out) with the title bar inset on the left. `macInset` uses the traffic-light padding, `controlsInset` reserves the Windows and Linux caption controls on the right, and `centered` centres a single control (the navigation rail). `asChild` keeps the caller's `header`. The sidebar header and the navigation rail use it.
+**TopBar** — `shared/ui/top-bar.tsx`. The 40 px window title row: a drag region (`drag={false}` opts out) with the title bar inset on the left. `macInset` uses the traffic-light padding, `controlsInset` reserves the Windows and Linux caption controls on the right, and `centered` centres a single control (the navigation rail). `besideSidebar` gives the workspace header its insets: on wide windows the start inset clears the brand wordmark (or, with `macInset`, the traffic lights) as the sidebar collapses, and without `controlsInset` the end inset is the shell gutter for a header beside a docked panel. `asChild` keeps the caller's `header`. The sidebar header, the navigation rail and the session header use it.
 
 **MeterRows / MeterRow** — `shared/ui/meter-row.tsx`. MeterRows is the three-column grid; each MeterRow shows an optional `icon`, the `label`, the `meter` (a Progress with `role="meter"`) and a tabular `value`. Give the row `tabIndex={0}` and an `aria-label` when it carries a tooltip. The session card's context and weekly usage rows use it.
 
@@ -448,7 +448,7 @@ Use the shared components for these patterns.
 | Raw `<pre>`/`<code>` blocks with a copy button                                | `<CodeBlock language="…" wrapToggle>`; inline `<InlineCode>`       |
 | Copy button with a local 1.5 s timer                                          | `<CopyButton text={…}>` or `useCopyFeedback`                        |
 | `animate-spin` on a lucide icon                                               | `<Spinner>` (size with `size-*`)                                    |
-| `drag-region h-(--shell-topbar-height) …` title rows                          | `<TopBar>` (`macInset`, `controlsInset`, `centered`)                |
+| `drag-region h-(--shell-topbar-height) …` title rows                          | `<TopBar>` (`macInset`, `controlsInset`, `centered`, `besideSidebar`) |
 | `col-span-3 grid-cols-subgrid` meter rows                                     | `<MeterRows>` with `<MeterRow meter={<Progress role="meter" …/>}>` |
 | `absolute -top-0.5 -right-0.5` corner dots and counts                         | `<Indicator indicator={…}>`                                         |
 | `rounded-composer bg-message-surface …` operator bubbles, clamped prompts     | `<MessageBubble>` (`queued`, `clamp`)                               |
