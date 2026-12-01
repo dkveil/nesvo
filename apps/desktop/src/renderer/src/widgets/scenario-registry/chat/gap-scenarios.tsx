@@ -30,6 +30,7 @@ import { messageScenarios } from './message-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { workerScenarios } from './worker-scenarios';
 import { workflowChipScenarios } from './workflow-chip-scenarios';
+import { gateInputScenario } from './gate-input-scenarios';
 import {
   attachExistingWorktree,
   repositoryRawDefinitions,
@@ -314,11 +315,7 @@ export const gapScenarios: Scenario[] = [
       </ScenarioPadding>
     ),
   },
-  blocked(
-    'GA-33',
-    'Typed gate input, policy override and gate autonomy',
-    'GateAutonomy and GateTrust read rules with window.nesvo.gateRules when they mount (features/workflow-gate-decision/gate-autonomy.tsx:42, gate-trust.tsx:58); typed inputs need a pinned human decision form fixture. The binary gate decision is shown in WF4.',
-  ),
+  gateInputScenario,
   alias('AU3', 'GA-34', 'Autonomy override dialog: new override'),
   attachExistingWorktree,
   {
