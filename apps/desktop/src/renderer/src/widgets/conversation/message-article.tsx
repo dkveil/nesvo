@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
+import { type MessageAttachment } from '@nesvo/contracts';
 import { statusLabels, type Provider, type Session } from '@/entities/session';
 import { Badge } from '@/shared/ui/badge';
 import { SkillChip } from '@/entities/skill/skill-chip';
@@ -172,9 +172,7 @@ export const MessageArticle = memo(function MessageArticle({
   const showState =
     message.author === 'agent' && message.state !== 'completed' && !activity;
   const stripAttachments = (message.attachments ?? []).filter(
-    attachment =>
-      attachmentKind(attachment.mediaType) === 'image' ||
-      !isShownInText(message.body, attachment),
+    attachment => !isShownInText(message.body, attachment),
   );
   return (
     <>
