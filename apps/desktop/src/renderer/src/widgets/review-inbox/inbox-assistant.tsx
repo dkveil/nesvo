@@ -30,6 +30,8 @@ import { ScrollArea } from '@/shared/ui/scroll-area';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { MessageBody } from '@/widgets/conversation/message-body';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 
 const pendingStatus = { status: null, loading: true, error: '' };
 const initial: ProviderStates = {
@@ -256,17 +258,15 @@ export function InboxAssistant({
           {row && context && (
             <section className="space-y-1">
               <Heading as="h3">Why this is here</Heading>
-              <p className="helper-text">{context.explanation}</p>
+              <HelperText>{context.explanation}</HelperText>
               {context.route && (
-                <p className="helper-text">
-                  Delivery · {routes[context.route]}
-                </p>
+                <HelperText>Delivery · {routes[context.route]}</HelperText>
               )}
               {context.rule && (
-                <p className="helper-text">
+                <HelperText>
                   {context.rule.name} · {context.rule.scope} rule · Current
                   match {context.rule.current}
-                </p>
+                </HelperText>
               )}
             </section>
           )}
@@ -277,7 +277,9 @@ export function InboxAssistant({
                   ? message.body
                   : reply(message.body);
               return body ? (
-                <MessageBody key={message.id} body={body} className="text-ui" />
+                <Text key={message.id} as="div" size="ui">
+                  <MessageBody body={body} />
+                </Text>
               ) : null;
             })}
           {ownChanges.map(change => (

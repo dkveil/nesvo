@@ -7,7 +7,6 @@ import type {
 import { gateRuleEditSchema } from '@nesvo/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { errorDetail } from '@/entities/session';
-import { formatDateTime } from '@/shared/lib/format-date';
 import { hostKey } from '@/shared/lib/host-key';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -16,6 +15,10 @@ import { Field } from '@/shared/ui/field';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import { Input } from '@/shared/ui/input';
 import { DecisionRow } from '@/entities/review/decision-row';
+import { DecisionActions } from '@/entities/review/decision-actions';
+import { HelperText } from '@/shared/ui/helper-text';
+import { RelativeTime } from '@/shared/ui/relative-time';
+import { Text } from '@/shared/ui/text';
 import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
@@ -95,24 +98,37 @@ export function GateRuleRow({
       <DecisionRow
         heading={
           <>
-            <p className="font-medium text-muted-foreground">{label}</p>
+            <Text as="p" weight="medium" tone="muted">
+              {label}
+            </Text>
             <Button
               variant="link"
               size="inline"
-              className="min-w-0 max-w-full text-ui"
+              className="max-w-full min-w-0"
               onClick={() =>
                 onSession(hostKey(row.taskSessionId ?? row.sessionId, hostId))
               }
             >
               <span className="truncate">{title}</span>
-              <ArrowUpRight className="size-3 text-muted-foreground" />
+              <Text tone="muted" className="flex">
+                <ArrowUpRight className="size-3" />
+              </Text>
             </Button>
-            {location && <p className="text-muted-foreground">{location}</p>}
+            {location && (
+              <Text as="p" tone="muted">
+                {location}
+              </Text>
+            )}
           </>
         }
         details={
           <>
-            <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+            <Text
+              as="div"
+              size="2xs"
+              tone="muted"
+              className="flex flex-wrap items-center gap-2"
+            >
               <span>
                 {precedent
                   ? 'Decision at'
@@ -129,26 +145,29 @@ export function GateRuleRow({
                     : 'Instruction'}
               </Badge>
               <span>{row.scope === 'project' ? 'Project' : 'Global'}</span>
-              <time dateTime={row.createdAt}>
-                {formatDateTime(row.createdAt)}
-              </time>
-            </div>
+              <RelativeTime at={row.createdAt} ago />
+            </Text>
             {row.current && (
-              <p className="helper-text line-through [overflow-wrap:anywhere]">
-                {row.current.rule}
-              </p>
+              <HelperText breakAnywhere>
+                Replaces: {row.current.rule}
+              </HelperText>
             )}
-            <p className="text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <Text
+              as="p"
+              size="ui"
+              breakAnywhere
+              className="whitespace-pre-wrap"
+            >
               {proposal.body.rule}
-            </p>
-            <p className="helper-text [overflow-wrap:anywhere]">
+            </Text>
+            <HelperText breakAnywhere>
               {sourceLabel}: “{proposal.quote}”
-            </p>
+            </HelperText>
             {proposal.kind === 'check' && (
-              <div className="space-y-1 text-xs text-muted-foreground">
-                <p className="font-mono [overflow-wrap:anywhere]">
+              <Text as="div" size="xs" tone="muted" className="space-y-1">
+                <Text as="p" mono breakAnywhere>
                   {proposal.body.check}
-                </p>
+                </Text>
                 {!learned && <p>Apply the check in your project when ready.</p>}
                 {/\b(?:curl|wget|gh\s+pr|git\s+push|rm\s+-rf)\b/i.test(
                   proposal.body.check,
@@ -165,12 +184,12 @@ export function GateRuleRow({
                 >
                   Copy suggestion
                 </Button>
-              </div>
+              </Text>
             )}
             <Disclosure mode="native" title="Proposal details">
-              <p className="mb-1 [overflow-wrap:anywhere]">
+              <Text as="p" breakAnywhere className="mb-1">
                 {proposal.justification}
-              </p>
+              </Text>
               <Button
                 variant="link"
                 size="inline"
@@ -182,7 +201,25 @@ export function GateRuleRow({
           </>
         }
       >
-        <div data-inbox-actions className="flex-wrap">
+        <DecisionActions
+          inline
+          form={
+            editing && (
+              <GateRuleEditor
+                key={row.revision}
+                row={row}
+                busy={busy}
+                onSave={edit => void decide({ action: 'edit', edit })}
+                onCancel={() => setEditing(false)}
+              />
+            )
+          }
+          status={
+            (error || row.error) && (
+              <StatusMessage tone="error">{error || row.error}</StatusMessage>
+            )
+          }
+        >
           {row.status === 'pending' && (
             <Button
               size="sm"
@@ -209,21 +246,7 @@ export function GateRuleRow({
           >
             Dismiss
           </Button>
-        </div>
-        {(error || row.error) && (
-          <StatusMessage className="col-span-full" tone="error">
-            {error || row.error}
-          </StatusMessage>
-        )}
-        {editing && (
-          <GateRuleEditor
-            key={row.revision}
-            row={row}
-            busy={busy}
-            onSave={edit => void decide({ action: 'edit', edit })}
-            onCancel={() => setEditing(false)}
-          />
-        )}
+        </DecisionActions>
       </DecisionRow>
     </article>
   );
@@ -258,7 +281,7 @@ function GateRuleEditor({
   });
   return (
     <form
-      className="col-span-full grid gap-x-4 gap-y-2 border-t py-2 sm:grid-cols-2"
+      className="grid gap-x-4 gap-y-2 sm:grid-cols-2"
       aria-label="Edit gate rule"
       onSubmit={event => {
         event.preventDefault();

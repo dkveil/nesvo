@@ -17,6 +17,7 @@ import type { Session } from '@/entities/session';
 import { LessonRow } from '@/features/lessons/lesson-row';
 import { Button } from '@/shared/ui/button';
 import { SectionLabel } from '@/shared/ui/section-label';
+import { Separator } from '@/shared/ui/separator';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type LessonInboxProps = {
@@ -71,77 +72,77 @@ function LessonGroup({
     if (done) setEditing(null);
   };
   return (
-    <section
-      aria-label={`Lessons on ${computer.name}`}
-      className="border-b border-border/55"
-    >
-      {rows.length > 0 && (
-        <SectionLabel inset as="h2" count={rows.length}>
-          Lessons
-        </SectionLabel>
-      )}
-      {lessons.error && (
-        <StatusMessage tone="error" layout="compact">
-          {lessons.error}
-        </StatusMessage>
-      )}
-      <ListGroup as="div">
-        {rows.map(lesson => {
-          const due = lessonIsDue(lesson, today);
-          const source = lesson.evidence.find(item => item.sessionId);
-          const session = sessions.find(
-            item =>
-              item.hostId === computer.id && item.id === source?.sessionId,
-          );
-          return (
-            <LessonRow
-              key={lesson.key}
-              lesson={lesson}
-              today={today}
-              hostId={computer.id}
-              computerName={showLocation ? computer.name : undefined}
-              inboxContext={session ?? null}
-              onSession={onSession}
-            >
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => decide(lesson, 'approve')}
+    <>
+      <section aria-label={`Lessons on ${computer.name}`}>
+        {rows.length > 0 && (
+          <SectionLabel inset as="h2" count={rows.length}>
+            Lessons
+          </SectionLabel>
+        )}
+        {lessons.error && (
+          <StatusMessage tone="error" layout="compact">
+            {lessons.error}
+          </StatusMessage>
+        )}
+        <ListGroup as="div">
+          {rows.map(lesson => {
+            const due = lessonIsDue(lesson, today);
+            const source = lesson.evidence.find(item => item.sessionId);
+            const session = sessions.find(
+              item =>
+                item.hostId === computer.id && item.id === source?.sessionId,
+            );
+            return (
+              <LessonRow
+                key={lesson.key}
+                lesson={lesson}
+                today={today}
+                hostId={computer.id}
+                computerName={showLocation ? computer.name : undefined}
+                inboxContext={session ?? null}
+                onSession={onSession}
               >
-                {due ? 'Keep' : 'Approve'}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => setEditing(lesson)}
-              >
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => decide(lesson, due ? 'retire' : 'reject')}
-              >
-                {due ? 'Retire' : 'Reject'}
-              </Button>
-            </LessonRow>
-          );
-        })}
-      </ListGroup>
-      {editing && (
-        <LessonEditDialog
-          lesson={editing}
-          approve={editing.state === 'proposed'}
-          pending={busy}
-          error={lessons.error}
-          onSubmit={changes => void submit(changes)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-    </section>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => decide(lesson, 'approve')}
+                >
+                  {due ? 'Keep' : 'Approve'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setEditing(lesson)}
+                >
+                  Edit
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => decide(lesson, due ? 'retire' : 'reject')}
+                >
+                  {due ? 'Retire' : 'Reject'}
+                </Button>
+              </LessonRow>
+            );
+          })}
+        </ListGroup>
+        {editing && (
+          <LessonEditDialog
+            lesson={editing}
+            approve={editing.state === 'proposed'}
+            pending={busy}
+            error={lessons.error}
+            onSubmit={changes => void submit(changes)}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </section>
+      <Separator />
+    </>
   );
 }
 
