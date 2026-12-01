@@ -42,3 +42,8 @@ export const stubScheduledJobsApi = (
   overrides: Partial<DesktopApi['scheduledJobs']> = {},
 ): DesktopApi['scheduledJobs'] =>
   stubObject<DesktopApi['scheduledJobs']>(overrides, 'pending');
+
+export const stubSection = <T extends object>(
+  overrides: Partial<T> = {},
+  behaviour: StubBehaviour = 'pending',
+): T => stubObject<T>(overrides, behaviour);
