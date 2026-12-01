@@ -18,15 +18,9 @@ type ScenarioBase = {
   play?: ScenarioPlay;
 };
 
-export type RenderedScenario = ScenarioBase & {
+export type Scenario = ScenarioBase & {
   render: (context: ScenarioContext) => ReactNode;
 };
-
-export type BlockedScenario = ScenarioBase & {
-  blocked: string;
-};
-
-export type Scenario = RenderedScenario | BlockedScenario;
 
 export type ScenarioArea = {
   id: string;
@@ -47,13 +41,3 @@ export type ScenarioEntry = Scenario & {
   area: string;
   areaTitle: string;
 };
-
-export const isBlockedScenario = (
-  scenario: Scenario,
-): scenario is BlockedScenario => 'blocked' in scenario;
-
-export const blocked = (
-  id: string,
-  name: string,
-  reason: string,
-): BlockedScenario => ({ id, name, blocked: reason });

@@ -18,7 +18,9 @@ import { ChildQueue } from '@/widgets/workflow-step-result/child-queue';
 import { CoordinatorWakeFooter } from '@/widgets/delegations/coordinator-wake';
 import { SubsessionBar } from '@/widgets/session-subsessions';
 import { WorkflowStatus } from '@/widgets/workflow-status';
-import { blocked, type Scenario } from '../scenario';
+import type { Scenario } from '../scenario';
+import { buildRecipeRun, recipeStep } from '../fixtures/worktree-recipe';
+import { WorktreeRecipeCard } from '@/features/worktree-recipe/worktree-recipe-card';
 import { workerDelegation, type Delegation } from '../fixtures/decisions';
 import { FIXTURE_COMMIT, fixtureId } from '../fixtures/fixture-id';
 import { PROJECT_DIRECTORY, type SessionFactory } from '../fixtures/sessions';
@@ -589,11 +591,49 @@ export const workerScenarios: Scenario[] = [
       );
     },
   },
-  blocked(
-    'WF7',
-    'Worktree recipe card: run states and output',
-    'Fixture pending, no host coupling: WorktreeRecipeCard (features/worktree-recipe/worktree-recipe-card.tsx:78) needs a SessionWorktreeRecipe and WorktreeRecipeRun fixture; the Workspace page builds both from useWorktreeRecipe.',
-  ),
+  {
+    id: 'WF7',
+    name: 'Worktree recipe card: run states and output',
+    width: 'chat',
+    height: 760,
+    render: ({ clock }) => (
+      <div className="flex flex-col gap-3 p-4">
+        {[
+          buildRecipeRun(clock, { status: 'needs-approval', steps: [] }),
+          buildRecipeRun(clock, {
+            status: 'running',
+            steps: [
+              recipeStep(clock, 'copy', 'completed'),
+              recipeStep(clock, 'setup', 'running', 'Resolving packages…'),
+            ],
+          }),
+          buildRecipeRun(clock),
+          buildRecipeRun(clock, {
+            status: 'failed',
+            error: 'Setup exited with code 1.',
+            steps: [
+              recipeStep(clock, 'copy', 'completed'),
+              recipeStep(
+                clock,
+                'setup',
+                'failed',
+                'error: lockfile had changes, but lockfile is frozen',
+              ),
+            ],
+          }),
+        ].map(run => (
+          <WorktreeRecipeCard
+            key={run.status}
+            run={run}
+            enabled
+            pending={false}
+            error=""
+            decide={noop}
+          />
+        ))}
+      </div>
+    ),
+  },
   {
     id: 'AU1',
     name: 'Autonomy indicator: Auto, Full and last known',

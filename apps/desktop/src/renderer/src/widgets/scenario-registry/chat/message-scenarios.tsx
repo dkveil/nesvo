@@ -1,5 +1,7 @@
 import { attachmentMediaTypes } from '@nesvo/contracts';
-import { blocked, type Scenario } from '../scenario';
+import type { Scenario } from '../scenario';
+import { primePullRequestDetails } from '@/entities/pull-request/use-pull-request-details';
+import { buildPullRequest } from '../fixtures/pull-requests';
 import { FIXTURE_HASH } from '../fixtures/fixture-id';
 import {
   byLabel,
@@ -589,9 +591,30 @@ export const messageScenarios: Scenario[] = [
     442,
     factory => ({ session: runningConversation(factory) }),
   ),
-  blocked(
+  conversationScenario(
     'GA-23b',
     'Pull request chip with live state and actions',
-    'GithubLink reads details through usePullRequestDetails with a module cache (entities/pull-request/use-pull-request-details.ts) and opens links through ExternalLinkContext (widgets/conversation/external-link-context.ts:7), which the gallery already provides. Add a PullRequestDetails fixture behind MessageLinkScope.pullRequests to show ready, merged and failing-check states.',
+    443,
+    (factory, { clock }) => {
+      const pullRequests = [
+        buildPullRequest(clock, 482),
+        buildPullRequest(clock, 483, { state: 'merged' }),
+        buildPullRequest(clock, 484, { checks: 'failing' }),
+        buildPullRequest(clock, 485, { isDraft: true, checks: 'pending' }),
+        buildPullRequest(clock, 486, { state: 'closed', checks: 'none' }),
+      ];
+      for (const pullRequest of pullRequests)
+        primePullRequestDetails('local', pullRequest);
+      const runId = factory.runId();
+      return {
+        session: completedConversation(factory, {}, [
+          factory.operator('Which pull requests are still open?', { runId }),
+          factory.agent(
+            pullRequests.map(pullRequest => `- ${pullRequest.url}`).join('\n'),
+            { runId },
+          ),
+        ]),
+      };
+    },
   ),
 ];

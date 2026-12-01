@@ -2,7 +2,7 @@ import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
 import { GateAutonomy } from '@/features/workflow-gate-decision/gate-autonomy';
 import { PolicyOverride } from '@/features/workflow-gate-decision/policy-override';
 import { WorkflowGateHostContext } from '@/features/workflow-gate-decision/workflow-gate-host';
-import type { RenderedScenario } from '../scenario';
+import type { Scenario } from '../scenario';
 import { fixtureId } from '../fixtures/fixture-id';
 import { scenarioGateHost } from '../fixtures/scenario-hosts';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
@@ -24,7 +24,7 @@ const gateHost = scenarioGateHost({
   }),
 });
 
-export const gateInputScenario: RenderedScenario = {
+export const gateInputScenario: Scenario = {
   id: 'GA-33',
   name: 'Typed gate input, policy override and gate autonomy',
   width: 'panel',

@@ -11,7 +11,6 @@ const requireDesktop = createRequire(
 const load = name => import(pathToFileURL(requireDesktop.resolve(name)).href);
 
 const FIXED_NOW = Date.parse('2026-11-30T15:00:00.000Z');
-const SOURCE_LOCATION = /\.tsx?:\d+/;
 const PAGE = '/scenario-registry-smoke.html';
 const ENTRY = 'virtual:scenario-registry-smoke';
 const RESOLVED_ENTRY = `\0${ENTRY}`;
@@ -46,10 +45,6 @@ const results = [];
 let current = null;
 addEventListener('error', event => current?.errors.push(String(event.message)));
 for (const entry of scenarioRegistry) {
-  if ('blocked' in entry) {
-    results.push({ id: entry.id, blocked: entry.blocked, errors: [] });
-    continue;
-  }
   recorder.take();
   current = { id: entry.id, errors: [], preload: [] };
   const container = document.createElement('div');
@@ -98,7 +93,7 @@ const smokePlugin = () => ({
   },
 });
 
-test('every scenario registry entry renders or names its blocking source', async t => {
+test('every scenario registry entry renders', async t => {
   const { createServer } = await load('vite');
   const react = (await load('@vitejs/plugin-react')).default;
   const server = await createServer({
@@ -123,12 +118,6 @@ test('every scenario registry entry renders or names its blocking source', async
     const ids = results.map(result => result.id);
     assert.ok(results.length > 0);
     assert.equal(new Set(ids).size, ids.length, 'scenario IDs are unique');
-    for (const result of results.filter(item => item.blocked))
-      assert.match(
-        result.blocked,
-        SOURCE_LOCATION,
-        `${result.id} names a file`,
-      );
     for (const result of results.filter(item => item.preload?.length))
       t.diagnostic(
         `${result.id} reads window.nesvo: ${result.preload.join(', ')}`,

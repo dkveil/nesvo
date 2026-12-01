@@ -1,6 +1,6 @@
 import { WorkflowGateHostContext } from '@/features/workflow-gate-decision/workflow-gate-host';
 import { StepResult } from '@/widgets/workflow-step-result';
-import type { RenderedScenario, ScenarioContext } from '../scenario';
+import type { Scenario, ScenarioContext } from '../scenario';
 import { fixtureId } from '../fixtures/fixture-id';
 import { scenarioGateHost } from '../fixtures/scenario-hosts';
 import { mappedCheckRecord, typecheckAttempts } from '../fixtures/step-results';
@@ -28,7 +28,7 @@ const undoConflict = scenarioGateHost({
   }),
 });
 
-export const stepResultScenario: RenderedScenario = {
+export const stepResultScenario: Scenario = {
   id: 'WF5',
   name: 'Step result: attempts, outputs, evidence and history',
   width: 'panel',
@@ -50,7 +50,7 @@ export const stepResultScenario: RenderedScenario = {
   },
 };
 
-export const checkObservationScenario: RenderedScenario = {
+export const checkObservationScenario: Scenario = {
   id: 'GA-30',
   name: 'Check observation: Undo project mapping',
   width: 'panel',

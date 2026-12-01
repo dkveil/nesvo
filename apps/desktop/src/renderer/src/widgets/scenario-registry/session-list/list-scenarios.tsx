@@ -1,6 +1,8 @@
 import { entityKey } from '@/shared/lib/host-key';
 import type { Session } from '@/entities/session';
 import { ProviderUsage } from '@/widgets/provider-rail';
+import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
+import { MobileNavigation } from '@/pages/workspace/shell/mobile-navigation';
 import type { Scenario, ScenarioContext } from '../scenario';
 import { localComputer, sshComputer } from '../fixtures/computers';
 import { manyGroups, manySessions } from '../fixtures/generators';
@@ -15,12 +17,25 @@ import {
   sessionWithStatus,
   sidebarFactory,
 } from './sidebar-sessions';
-import { focusVisible, query } from '../scenario-play';
+import { byLabel, focusVisible, openMenu, query } from '../scenario-play';
 import { RailHarness } from './rail-harness';
 import { ResizerHarness } from './resizer-harness';
 import { UsageGrid } from './usage-grid';
 
 const noop = () => undefined;
+
+const readyUpdate = (
+  <UpdateRailItem
+    status={{
+      phase: 'ready',
+      automaticDownload: true,
+      availableVersion: '0.0.2',
+    }}
+    error=""
+    onRestart={noop}
+    onOpenNotes={noop}
+  />
+);
 
 const LONG_TITLE =
   'Investigate why the login form keeps the stale validation message after the user corrects the email address on mobile Safari';
@@ -277,8 +292,37 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-41c',
     name: 'Update ready in the rail',
-    blocked:
-      'UpdateRailItem reads window.nesvo.updates directly (features/desktop-updates/update-rail-item.tsx:12, use-desktop-updates.ts:8). Split an UpdateRailItemView({ status, error, onRestart, onOpenNotes }) and pass it to NavigationRail as a slot.',
+    width: 'rail',
+    height: 640,
+    render: context => (
+      <RailHarness context={context} sidebarOpen={false} update={readyUpdate} />
+    ),
+    play: root => openMenu(byLabel(root, 'Update ready')),
+  },
+  {
+    id: 'SL-41d',
+    name: 'Update downloading in the rail',
+    width: 'rail',
+    height: 640,
+    render: context => (
+      <RailHarness
+        context={context}
+        sidebarOpen={false}
+        update={
+          <UpdateRailItem
+            status={{
+              phase: 'downloading',
+              automaticDownload: true,
+              availableVersion: '0.0.2',
+              downloadPercent: 42,
+            }}
+            error=""
+            onRestart={noop}
+            onOpenNotes={noop}
+          />
+        }
+      />
+    ),
   },
   {
     id: 'SL-42',
@@ -317,7 +361,18 @@ export const listScenarios: Scenario[] = [
   {
     id: 'SL-44',
     name: 'Narrow window navigation sheet',
-    blocked:
-      'MobileNavigation (pages/workspace/shell/mobile-navigation.tsx:29) always renders UpdateRailItem, which reads window.nesvo.updates (features/desktop-updates/update-rail-item.tsx:12). Pass the update item as a slot or split an UpdateRailItemView.',
+    overlay: true,
+    render: context => (
+      <MobileNavigation
+        navigationOpen
+        setNavigationOpen={noop}
+        navigationToggle={{ current: null }}
+      >
+        <SidebarHarness
+          sessions={groupedSidebar(context, 144).sessions}
+          footerStart={readyUpdate}
+        />
+      </MobileNavigation>
+    ),
   },
 ];

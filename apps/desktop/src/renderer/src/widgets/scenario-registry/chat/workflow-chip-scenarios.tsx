@@ -1,7 +1,7 @@
 import type { DefinitionCatalog } from '@nesvo/contracts';
 import { SessionWorkflowChip } from '@/features/session-workflow';
 import type { AssignedWorkflow } from '@/features/session-workflow/workflow-options';
-import type { RenderedScenario } from '../scenario';
+import type { Scenario } from '../scenario';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
 import { buildDefinitionCatalog } from '../fixtures/workflow-runs';
 import { press, query, waitFor } from '../scenario-play';
@@ -32,7 +32,7 @@ const chip = (
   </ScenarioPadding>
 );
 
-export const workflowChipScenarios: RenderedScenario[] = [
+export const workflowChipScenarios: Scenario[] = [
   {
     id: 'GA-17',
     name: 'Workflow chip popover: catalog with a missing assignment',
