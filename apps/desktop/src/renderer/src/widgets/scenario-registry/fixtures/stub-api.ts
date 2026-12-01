@@ -33,6 +33,11 @@ export const stubWorkflowsApi = (
 ): DesktopApi['workflows'] =>
   stubObject<DesktopApi['workflows']>(overrides, behaviour);
 
+export const stubConfigurationApi = (
+  overrides: Partial<DesktopApi['configuration']> = {},
+): DesktopApi['configuration'] =>
+  stubObject<DesktopApi['configuration']>(overrides, 'pending');
+
 export const stubScheduledJobsApi = (
   overrides: Partial<DesktopApi['scheduledJobs']> = {},
 ): DesktopApi['scheduledJobs'] =>

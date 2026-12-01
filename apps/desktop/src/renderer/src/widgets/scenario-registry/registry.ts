@@ -1,7 +1,8 @@
 import { automationsScenarioSet } from './automations';
-import { costsScenarioSet } from './costs';
 import { chatScenarioSet } from './chat';
+import { costsScenarioSet } from './costs';
 import { createFixtureClock } from './fixtures/fixture-clock';
+import { inboxScenarioSet } from './inbox';
 import { pullRequestScenarioSet } from './pull-requests';
 import type { ScenarioContext, ScenarioEntry, ScenarioSet } from './scenario';
 import { sessionListScenarioSet } from './session-list';
@@ -11,6 +12,7 @@ export const scenarioSets: ScenarioSet[] = [
   chatScenarioSet,
   pullRequestScenarioSet,
   automationsScenarioSet,
+  inboxScenarioSet,
   costsScenarioSet,
 ];
 
