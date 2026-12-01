@@ -85,12 +85,14 @@ type SidePanelProps = Omit<ComponentProps<typeof Panel>, 'ref' | 'surface'> & {
   kind: PanelKind;
   resizeLabel: string;
   focusOnOpen?: boolean;
+  docked?: boolean;
   onEscape?: () => void;
 };
 
 export function SidePanel({
   kind,
   resizeLabel,
+  docked: forceDocked = false,
   className,
   focusOnOpen = false,
   onEscape,
@@ -99,6 +101,7 @@ export function SidePanel({
   ...props
 }: SidePanelProps) {
   const docked =
+    forceDocked ||
     kind === 'pull-request' ||
     kind === 'pull-request-review' ||
     kind === 'inspector';
