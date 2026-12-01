@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useState } from 'react';
 import {
@@ -343,7 +344,7 @@ export function WorktreeProviderSettings({
                 </SettingsRow>
               ))
             ) : (
-              <SettingsRow title="No decisions yet" />
+              <HelperText className="py-3">No decisions yet.</HelperText>
             )}
           </PanelBody>
         </SettingsDrawer>

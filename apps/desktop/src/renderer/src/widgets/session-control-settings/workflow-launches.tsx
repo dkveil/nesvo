@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useState } from 'react';
@@ -223,10 +224,10 @@ export function WorkflowLaunchSettings({
           {error || 'Loading workflow launches…'}
         </StatusMessage>
       ) : entries.length === 0 ? (
-        <SettingsRow
-          title="No workflow launch rules"
-          description="Add a rule here or choose Always allow on a launch request in the Inbox."
-        />
+        <HelperText className="py-3">
+          No workflow launch rules. Add a rule here or choose Always allow on a
+          launch request in the Inbox.
+        </HelperText>
       ) : (
         entries.map((entry, index) => (
           <SettingsRow

@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import type {
@@ -141,10 +142,10 @@ export function SharingSettings({ api }: Props) {
       </SettingsSection>
       <SettingsSection title="Shared links">
         {links.length === 0 ? (
-          <SettingsRow
-            title="No shared links"
-            description="Share a workflow from the Workflows view or the graph editor. Its link appears here until you revoke or remove it."
-          />
+          <HelperText className="py-3">
+            No shared links. Share a workflow from the Workflows view or the
+            graph editor. Its link appears here until you revoke or remove it.
+          </HelperText>
         ) : (
           links.map(link => {
             const expired = Date.parse(link.expiresAt) <= now;

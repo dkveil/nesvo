@@ -70,19 +70,17 @@ export function TrackedRepositoriesSettings({
       <SettingsSection
         title="Tracked repositories"
         action={
-          repositories?.length ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={pending}
-              aria-haspopup="dialog"
-              onClick={() => setAdding(true)}
-            >
-              <Plus />
-              Add repository
-            </Button>
-          ) : undefined
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={pending}
+            aria-haspopup="dialog"
+            onClick={() => setAdding(true)}
+          >
+            <Plus />
+            Add repository
+          </Button>
         }
       >
         {loading ? (
@@ -92,28 +90,10 @@ export function TrackedRepositoriesSettings({
             rows={2}
           />
         ) : repositories.length === 0 ? (
-          <SettingsRow
-            title="No tracked repositories"
-            description={
-              <span className="block space-y-2">
-                <span className="block">
-                  Track a repository by owner/name or link to list its pull
-                  requests next to your session folders.
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={pending}
-                  aria-haspopup="dialog"
-                  onClick={() => setAdding(true)}
-                >
-                  <Plus />
-                  Add repository
-                </Button>
-              </span>
-            }
-          />
+          <HelperText className="py-3">
+            No tracked repositories. Track a repository by owner/name or link to
+            list its pull requests next to your session folders.
+          </HelperText>
         ) : (
           repositories.map((item, index) => (
             <SettingsRow
