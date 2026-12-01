@@ -1,5 +1,9 @@
+import { Text } from '@/shared/ui/text';
+import { ListGroup } from '@/shared/ui/list-group';
+import { ListItem } from '@/shared/ui/list';
+import { HelperText } from '@/shared/ui/helper-text';
 import { RelativeTime } from '@/shared/ui/relative-time';
-import { PanelStrip } from '@/shared/ui/panel';
+import { Toolbar } from '@/shared/ui/panel';
 import { InlineCode } from '@/shared/ui/inline-code';
 import type { Tone } from '@/entities/status/tone';
 import { useRef, useState } from 'react';
@@ -75,15 +79,12 @@ function TimelineEntry({
 }: TimelineEntryProps) {
   if (item.kind === 'commit')
     return (
-      <li>
+      <ListItem>
         <ListRow
           leading={<GitCommitHorizontal />}
           title={
             <>
-              <InlineCode className="text-muted-foreground">
-                {shortSha(item.oid)}
-              </InlineCode>{' '}
-              {item.headline}
+              <InlineCode>{shortSha(item.oid)}</InlineCode> {item.headline}
             </>
           }
           trailing={
@@ -93,41 +94,42 @@ function TimelineEntry({
             </>
           }
         />
-      </li>
+      </ListItem>
     );
   const author = item.author?.login ?? 'unknown';
   return (
-    <li className="border-b border-border">
-      <PanelStrip className="flex h-8 items-center gap-2 text-xs">
-        <MessageSquare
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-muted-foreground"
-        />
-        <span className="min-w-0 truncate font-medium">{author}</span>
-        {item.author?.isBot && (
-          <Badge size="xs" appearance="outline">
-            bot
-          </Badge>
-        )}
-        {item.kind === 'review' && (
-          <Badge size="xs" tone={REVIEW_STATE_TONES[item.state]}>
-            {REVIEW_STATE_LABELS[item.state]}
-          </Badge>
-        )}
-        <span className="flex-1" />
-        <RelativeTime
-          at={item.createdAt}
-          now={now}
-          className="shrink-0 text-2xs text-muted-foreground tabular-nums"
-        />
-      </PanelStrip>
+    <ListItem>
+      <ListRow
+        leading={<MessageSquare aria-hidden="true" />}
+        title={
+          <span className="flex min-w-0 items-center gap-2">
+            <Text weight="medium" className="min-w-0 truncate">
+              {author}
+            </Text>
+            {item.author?.isBot && (
+              <Badge size="xs" appearance="outline">
+                bot
+              </Badge>
+            )}
+            {item.kind === 'review' && (
+              <Badge size="xs" tone={REVIEW_STATE_TONES[item.state]}>
+                {REVIEW_STATE_LABELS[item.state]}
+              </Badge>
+            )}
+          </span>
+        }
+        trailing={<RelativeTime at={item.createdAt} now={now} />}
+      />
       {item.body.trim() ? (
         <>
-          <MessageBody
-            body={item.body}
-            className="px-3 pt-2 text-xs leading-5"
-          />
-          <div className="flex flex-wrap items-center gap-1 px-2 pb-1.5">
+          <Text as="div" size="xs" relaxed className="px-3 pt-2">
+            <MessageBody body={item.body} />
+          </Text>
+          <Toolbar
+            label="Discussion actions"
+            bordered={false}
+            className="flex-wrap"
+          >
             <DisabledHint
               reason={replyReason}
               hint="Quote this in a new comment"
@@ -158,12 +160,12 @@ function TimelineEntry({
                 Send to session
               </Button>
             </DisabledHint>
-          </div>
+          </Toolbar>
         </>
       ) : (
-        <p className="helper-text px-3 py-2">No comment.</p>
+        <HelperText className="px-3 py-2">No comment.</HelperText>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -215,7 +217,7 @@ ${quoted}`
   return (
     <div className="space-y-3 px-4 py-4">
       {items.length > 0 ? (
-        <ol aria-label="Timeline" className="space-y-2">
+        <ListGroup as="ol" aria-label="Timeline">
           {items.map(item => (
             <TimelineEntry
               key={itemKey(item)}
@@ -227,7 +229,7 @@ ${quoted}`
               onSend={onSend}
             />
           ))}
-        </ol>
+        </ListGroup>
       ) : (
         <EmptyState size="sm" icon={MessageSquare} title="No activity yet." />
       )}

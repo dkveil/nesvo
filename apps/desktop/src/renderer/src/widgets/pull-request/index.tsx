@@ -1,3 +1,6 @@
+import { Text } from '@/shared/ui/text';
+import { Heading } from '@/shared/ui/heading';
+import { HelperText } from '@/shared/ui/helper-text';
 import { RelativeTime } from '@/shared/ui/relative-time';
 import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -23,7 +26,6 @@ import {
 } from '@/entities/pull-request';
 import { DiffStat } from '@/entities/file-change';
 import { errorDetail, type Session } from '@/entities/session';
-import { toneText } from '@/entities/status';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import {
@@ -348,18 +350,18 @@ export default function PullRequestPanel({
           inSession ? (
             <>
               #{reference.number}{' '}
-              <span className="font-normal text-muted-foreground">
+              <Text weight="normal" tone="muted">
                 {reference.repository}
-              </span>
+              </Text>
               {state && (
                 <span className="sr-only">, {visualStateLabels[state]}</span>
               )}
             </>
           ) : (
             <>
-              <span className="font-normal text-muted-foreground">
+              <Text weight="normal" tone="muted">
                 {reference.repository}
-              </span>{' '}
+              </Text>{' '}
               #{reference.number}
               {state && (
                 <span className="sr-only">, {visualStateLabels[state]}</span>
@@ -372,16 +374,21 @@ export default function PullRequestPanel({
         label="Pull request actions"
         className="h-auto min-h-9 flex-wrap justify-end py-0.5"
       >
-        {inSession && files.data && (
-          <span
-            className="mr-1 text-2xs text-muted-foreground tabular-nums"
+        {(inSession || tab === 'code') && files.data && (
+          <Text
+            className="mr-1"
+            size="2xs"
+            tone="muted"
+            tabular
             aria-live="polite"
-            data-viewed-progress={`${viewedCount}/${changedPaths.length}`}
+            data-viewed-progress={
+              inSession ? `${viewedCount}/${changedPaths.length}` : undefined
+            }
           >
             {viewedCount} / {changedPaths.length} viewed
-          </span>
+          </Text>
         )}
-        {inSession && data?.state === 'open' && (
+        {data?.state === 'open' && (
           <ReviewControl
             events={allowedReviewEvents}
             draft={reviewDraft}
@@ -513,12 +520,9 @@ export default function PullRequestPanel({
         </DropdownMenu>
       </Toolbar>
       {notice && (
-        <StatusMessage
-          tone={notice.tone}
-          className="shrink-0 animate-in border-b px-3 py-1.5 duration-base ease-out fade-in-0"
-        >
-          {notice.text}
-        </StatusMessage>
+        <PanelStrip className="py-1.5">
+          <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>
+        </PanelStrip>
       )}
       {blockedReason ? (
         <StatusMessage variant="notice" className="m-3">
@@ -550,11 +554,11 @@ export default function PullRequestPanel({
               <Skeleton className="h-3 w-3/4" />
               <Skeleton className="w-1/2" />
             </PanelStrip>
-            <div className="flex h-9 items-center gap-4 border-b px-3">
+            <PanelStrip className="flex h-9 items-center gap-4">
               <Skeleton className="w-14" />
               <Skeleton className="w-14" />
               <Skeleton className="w-10" />
-            </div>
+            </PanelStrip>
             <div className="space-y-2.5 px-3 py-4">
               <Skeleton className="w-full" />
               <Skeleton className="w-11/12" />
@@ -566,29 +570,38 @@ export default function PullRequestPanel({
       ) : (
         <>
           <PanelStrip className="py-2.5">
-            <p className="line-clamp-2 text-ui font-medium">{data.title}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground">
+            <Heading level="page" className="line-clamp-2">
+              {data.title}
+            </Heading>
+            <Text
+              as="div"
+              size="2xs"
+              tone="muted"
+              className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+            >
               <span>{data.author?.login ?? 'unknown'}</span>
               <span aria-hidden="true">·</span>
               <RelativeTime at={data.updatedAt} now={now} prefix="updated" />
               <span aria-hidden="true">·</span>
-              <span className="min-w-0 truncate font-mono">
+              <Text className="min-w-0 truncate" mono>
                 {data.baseRefName} ← {data.headRefName}
-              </span>
+              </Text>
               {hint && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className={toneText[hint.tone]}>{hint.label}</span>
+                  <Text tone={hint.tone === 'neutral' ? 'muted' : hint.tone}>
+                    {hint.label}
+                  </Text>
                 </>
               )}
               <span aria-hidden="true">·</span>
-              <span className="flex items-center gap-1.5 tabular-nums">
+              <Text className="flex items-center gap-1.5" tabular>
                 {data.changedFiles} files
                 <DiffStat
                   additions={data.additions}
                   deletions={data.deletions}
                 />
-              </span>
+              </Text>
               {pullRequest.status === 'loading' && (
                 <StatusMessage tone="loading" className="ml-1">
                   Refreshing…
@@ -599,72 +612,47 @@ export default function PullRequestPanel({
                   Could not refresh: {pullRequest.error}
                 </StatusMessage>
               )}
-            </div>
+            </Text>
           </PanelStrip>
           <TabsRoot value={tab} onChange={changeTab}>
-            <div className="@container shrink-0 border-b">
-              <div className="flex flex-col @min-[28rem]:flex-row @min-[28rem]:items-center">
-                <Tabs
-                  label="Pull request sections"
-                  value={tab}
+            <Tabs
+              label="Pull request sections"
+              value={tab}
 
-                  keepLabelsVisible
-                  options={
-                    inSession
-                      ? [
-                          { value: 'summary', label: 'Summary' },
-                          {
-                            value: 'code',
-                            label: 'Code',
-                            count: data.changedFiles,
-                          },
-                          {
-                            value: 'threads',
-                            label: 'Threads',
-                            count: threads.data?.threads.filter(
-                              thread => !thread.isResolved,
-                            ).length,
-                          },
-                        ]
-                      : [
-                          { value: 'summary', label: 'Summary' },
-                          {
-                            value: 'timeline',
-                            label: 'Timeline',
-                            count: data.timeline.length,
-                          },
-                          {
-                            value: 'code',
-                            label: 'Code',
-                            count: data.changedFiles,
-                          },
-                          { value: 'agent-review', label: 'Agent review' },
-                        ]
-                  }
-                  className="min-w-0 border-b-0 @min-[28rem]:flex-1"
-                />
-                <div className="flex shrink-0 items-center justify-end gap-2 pr-2 not-empty:pb-1 @min-[28rem]:not-empty:pb-0">
-                  {!inSession && tab === 'code' && files.data && (
-                    <span
-                      className="text-2xs text-muted-foreground tabular-nums"
-                      aria-live="polite"
-                    >
-                      {viewedCount} / {changedPaths.length} viewed
-                    </span>
-                  )}
-                  {!inSession && data.state === 'open' && (
-                    <ReviewControl
-                      events={allowedReviewEvents}
-                      draft={reviewDraft}
-                      blockedReason={blockedReason}
-                      state={actions.states.review}
-                      onDraftChange={editReview}
-                      onSubmit={submitReview}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
+              keepLabelsVisible
+              options={
+                inSession
+                  ? [
+                      { value: 'summary', label: 'Summary' },
+                      {
+                        value: 'code',
+                        label: 'Code',
+                        count: data.changedFiles,
+                      },
+                      {
+                        value: 'threads',
+                        label: 'Threads',
+                        count: threads.data?.threads.filter(
+                          thread => !thread.isResolved,
+                        ).length,
+                      },
+                    ]
+                  : [
+                      { value: 'summary', label: 'Summary' },
+                      {
+                        value: 'timeline',
+                        label: 'Timeline',
+                        count: data.timeline.length,
+                      },
+                      {
+                        value: 'code',
+                        label: 'Code',
+                        count: data.changedFiles,
+                      },
+                      { value: 'agent-review', label: 'Agent review' },
+                    ]
+              }
+            />
             <TabPanel
               value={tab}
               className={cn(
@@ -771,10 +759,12 @@ export default function PullRequestPanel({
             </TabPanel>
           </TabsRoot>
           {sendTargetTitle && tab !== 'summary' && tab !== 'agent-review' && (
-            <PanelStrip edge="top" className="helper-text truncate py-1">
-              Comments go to the composer of{' '}
-              <span className="text-foreground">{sendTargetTitle}</span>.
-              Nothing is sent until you press Send.
+            <PanelStrip edge="top" className="py-1">
+              <HelperText className="truncate">
+                Comments go to the composer of{' '}
+                <Text tone="default">{sendTargetTitle}</Text>. Nothing is sent
+                until you press Send.
+              </HelperText>
             </PanelStrip>
           )}
         </>

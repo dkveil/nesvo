@@ -1,3 +1,4 @@
+import { IconButton } from '@/shared/ui/icon-button';
 import { InlineCode } from '@/shared/ui/inline-code';
 import { useState } from 'react';
 import type { PullRequest } from '@nesvo/contracts';
@@ -95,27 +96,24 @@ export function MergeControl({
   return (
     <>
       <DisabledHint reason={reason}>
-        <span className="inline-flex items-stretch">
+        <span className="inline-flex items-center gap-1">
           <Button
             type="button"
             disabled={disabled}
             variant={variant}
             onClick={open}
-            className="rounded-r-none"
           >
             {pending ? 'Merging…' : mergeMethodLabels[method ?? 'squash']}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
+              <IconButton
                 disabled={disabled || methods.length < 2}
-                variant={variant}
-                aria-label="Choose merge method"
-                className="rounded-l-none border-l border-border px-1.5"
+                label="Choose merge method"
+                tooltip={!reason}
               >
                 <ChevronDown />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
               <DropdownMenuRadioGroup
@@ -148,11 +146,11 @@ export function MergeControl({
               <InlineCode>
                 {shortSha(pinned?.sha ?? pullRequest.headSha)}
               </InlineCode>{' '}
-              of <span className="font-mono">{pullRequest.headRefName}</span>{' '}
-              into <span className="font-mono">{pullRequest.baseRefName}</span>{' '}
-              using {mergeMethodVerbs[pinned?.method ?? 'squash']}. If the
-              branch gains new commits first, the merge is refused. The head
-              branch is kept.
+              of <InlineCode>{pullRequest.headRefName}</InlineCode> into{' '}
+              <InlineCode>{pullRequest.baseRefName}</InlineCode> using{' '}
+              {mergeMethodVerbs[pinned?.method ?? 'squash']}. If the branch
+              gains new commits first, the merge is refused. The head branch is
+              kept.
             </DialogDescription>
           </DialogHeader>
           {(state?.status === 'error' || state?.status === 'unknown') && (

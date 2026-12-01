@@ -1,3 +1,6 @@
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { Toolbar } from '@/shared/ui/panel';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import type { PullRequestThread } from '@nesvo/contracts';
@@ -54,27 +57,26 @@ export function ThreadCard({
     <article
       aria-label={`Review thread on ${thread.path}${thread.line ? ` line ${thread.line}` : ''}`}
       data-thread-id={thread.id}
-      className="border-t border-border font-sans text-foreground"
     >
       <Disclosure
         open={open}
         onOpenChange={setOpen}
-        contentClassName="p-0 pl-7 text-foreground"
+        contentClassName="p-0 pl-7"
         title={
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-medium">
+            <Text className="shrink-0" weight="medium">
               {first?.author?.login ?? 'unknown'}
-            </span>
+            </Text>
             {showLocation && (
-              <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">
+              <Text className="min-w-0 truncate" size="2xs" tone="muted" mono>
                 {thread.path}
                 {thread.line ? `:${thread.line}` : ''}
-              </span>
+              </Text>
             )}
             {!open && first && (
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              <Text className="min-w-0 flex-1 truncate" tone="muted">
                 {first.body}
-              </span>
+              </Text>
             )}
           </span>
         }
@@ -97,15 +99,22 @@ export function ThreadCard({
       >
         <ListGroup as="ol">
           {thread.comments.map(comment => (
-            <li key={comment.id} className="py-2 pr-3">
-              <p className="helper-text mb-1 flex items-center gap-2">
-                <span className="font-medium text-foreground">
+            <ListItem key={comment.id} className="py-2 pr-3">
+              <Text
+                as="div"
+                size="xs"
+                tone="muted"
+                className="mb-1 flex items-center gap-2"
+              >
+                <Text weight="medium" tone="default">
                   {comment.author?.login ?? 'unknown'}
-                </span>
+                </Text>
                 <RelativeTime at={comment.createdAt} now={now} />
-              </p>
-              <MessageBody body={comment.body} className="text-xs leading-5" />
-            </li>
+              </Text>
+              <Text as="div" size="xs" relaxed>
+                <MessageBody body={comment.body} />
+              </Text>
+            </ListItem>
           ))}
         </ListGroup>
         {replying ? (
@@ -127,7 +136,11 @@ export function ThreadCard({
             className="my-2 mr-2"
           />
         ) : (
-          <div className="flex flex-wrap items-center gap-1 py-1.5">
+          <Toolbar
+            label="Thread actions"
+            bordered={false}
+            className="flex-wrap px-0"
+          >
             {thread.viewerCanReply && (
               <DisabledHint reason={blockedReason}>
                 <Button
@@ -179,7 +192,7 @@ export function ThreadCard({
             {replyState?.status === 'success' && (
               <ActionFeedback state={replyState} className="ml-1" />
             )}
-          </div>
+          </Toolbar>
         )}
       </Disclosure>
     </article>

@@ -1,3 +1,9 @@
+import { Text } from '@/shared/ui/text';
+import { Panel } from '@/shared/ui/panel';
+import { ListGroup } from '@/shared/ui/list-group';
+import { ListItem } from '@/shared/ui/list';
+import { Separator } from '@/shared/ui/separator';
+import { HelperText } from '@/shared/ui/helper-text';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   PullRequestFile,
@@ -6,7 +12,6 @@ import type {
   PullRequestThreads,
 } from '@nesvo/contracts';
 import { FileDiff, MessageSquareShare, PanelLeft } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { DiffStat, FileGlyph, StatusLetter } from '@/entities/file-change';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -299,7 +304,7 @@ export function CodeTab({
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Toolbar label="Changed files" className="text-2xs text-muted-foreground">
+      <Toolbar label="Changed files">
         <IconButton
           label={fileListOpen ? 'Hide changed files' : 'Show changed files'}
           pressed={fileListOpen}
@@ -309,10 +314,12 @@ export function CodeTab({
           <PanelLeft />
         </IconButton>
         {files.data.truncated && (
-          <span className="shrink-0 pl-1">Some files are not listed</span>
+          <Text size="2xs" tone="muted" className="shrink-0 pl-1">
+            Some files are not listed
+          </Text>
         )}
         {threads.status === 'error' && (
-          <StatusMessage tone="error" className="min-w-0 [&>span]:truncate">
+          <StatusMessage tone="error">
             Threads unavailable: {threads.error}
           </StatusMessage>
         )}
@@ -340,81 +347,85 @@ export function CodeTab({
         <WrapToggle />
       </Toolbar>
       {agentNotice && (
-        <StatusMessage
-          tone="success"
-          className="shrink-0 border-b py-1 pr-1.5 pl-3"
-        >
-          {agentNotice}
-        </StatusMessage>
+        <PanelStrip className="py-1">
+          <StatusMessage tone="success">{agentNotice}</StatusMessage>
+        </PanelStrip>
       )}
       {staleReason && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b py-1 pr-1.5 pl-3">
+        <PanelStrip className="flex flex-wrap items-center gap-2 py-1 pr-1.5">
           <StatusMessage tone="warning" className="flex-1">
             {staleReason}
           </StatusMessage>
           <Button type="button" size="xs" variant="ghost" onClick={onRefresh}>
             Refresh
           </Button>
-        </div>
+        </PanelStrip>
       )}
       <div className="flex min-h-0 flex-1">
         {fileListOpen && (
-          <nav
-            id={fileListId}
-            aria-label="Changed files"
-            className="w-1/4 max-w-56 min-w-32 shrink-0 animate-in overflow-y-auto border-r p-1 duration-base ease-out fade-in-0"
-          >
-            <ul className="space-y-px">
-              {list.map(file => {
-                const count = threadsByPath.get(file.path)?.length ?? 0;
-                const isViewed = viewed.has(file.path);
-                return (
-                  <li key={file.path} className="flex items-center gap-1">
-                    <Checkbox
-                      aria-label={`Mark ${file.path} as viewed`}
-                      checked={isViewed}
-                      onCheckedChange={() => toggleViewed(file.path)}
-                      className="ml-1"
-                    />
-                    <Hint
-                      label={
-                        file.previousPath
-                          ? `${file.previousPath} → ${file.path}`
-                          : file.path
-                      }
-                      side="right"
+          <>
+            <nav
+              id={fileListId}
+              aria-label="Changed files"
+              className="w-1/4 max-w-56 min-w-32 shrink-0 overflow-y-auto p-1"
+            >
+              <ListGroup>
+                {list.map(file => {
+                  const count = threadsByPath.get(file.path)?.length ?? 0;
+                  const isViewed = viewed.has(file.path);
+                  return (
+                    <ListItem
+                      key={file.path}
+                      className="flex items-center gap-1"
                     >
-                      <ListRow
-                        density="tree"
-                        selected={focused === file.path}
-                        onClick={() => reveal(file.path)}
-                        leading={
-                          <>
-                            <StatusLetter status={file.status} />
-                            <FileGlyph name={fileName(file.path)} />
-                          </>
-                        }
-                        title={fileName(file.path)}
-                        trailing={
-                          count > 0 && (
-                            <span aria-label={`${count} review threads`}>
-                              {count}
-                            </span>
-                          )
-                        }
-                        className={cn(
-                          'min-w-0 flex-1',
-                          isViewed && 'text-muted-foreground',
-                        )}
+                      <Checkbox
+                        aria-label={`Mark ${file.path} as viewed`}
+                        checked={isViewed}
+                        onCheckedChange={() => toggleViewed(file.path)}
+                        className="ml-1"
                       />
-                    </Hint>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+                      <Hint
+                        label={
+                          file.previousPath
+                            ? `${file.previousPath} → ${file.path}`
+                            : file.path
+                        }
+                        side="right"
+                      >
+                        <ListRow
+                          density="tree"
+                          selected={focused === file.path}
+                          onClick={() => reveal(file.path)}
+                          leading={
+                            <>
+                              <StatusLetter status={file.status} />
+                              <FileGlyph name={fileName(file.path)} />
+                            </>
+                          }
+                          title={
+                            <Text tone={isViewed ? 'muted' : undefined}>
+                              {fileName(file.path)}
+                            </Text>
+                          }
+                          trailing={
+                            count > 0 && (
+                              <span aria-label={`${count} review threads`}>
+                                {count}
+                              </span>
+                            )
+                          }
+                          className="min-w-0 flex-1"
+                        />
+                      </Hint>
+                    </ListItem>
+                  );
+                })}
+              </ListGroup>
+            </nav>
+            <Separator orientation="vertical" />
+          </>
         )}
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <ListGroup as="div" className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           {list.map((file, index) => {
             const open = isOpen(file, index);
             const diff = parsed.get(file.path) ?? null;
@@ -432,78 +443,72 @@ export function CodeTab({
                   else sections.current.delete(file.path);
                 }}
                 aria-label={`Changes in ${file.path}`}
-                className="scroll-mt-0 border-b"
               >
-                <PanelStrip
-                  as="header"
-                  className="sticky top-0 z-[1] flex h-9 items-center gap-2 bg-background py-0 pr-2 pl-1"
-                >
-                  <ListRow
-                    onClick={() =>
-                      setExpanded(previous => ({
-                        ...previous,
-                        [file.path]: !open,
-                      }))
-                    }
-                    disclosure={open ? 'open' : 'closed'}
-                    leading={
-                      <>
-                        <StatusLetter status={file.status} />
-                      </>
-                    }
-                    title={
-                      <>
-                        {folder && (
-                          <span className="text-muted-foreground">
-                            {folder}/
-                          </span>
-                        )}
-                        <span className="font-medium">
-                          {fileName(file.path)}
-                        </span>
-                        {file.previousPath && (
-                          <span className="text-2xs text-muted-foreground">
-                            {' '}
-                            from {file.previousPath}
-                          </span>
-                        )}
-                      </>
-                    }
-                    trailing={
-                      <>
-                        {fileThreads.length > 0 && (
-                          <span>{fileThreads.length} threads</span>
-                        )}
-                        <DiffStat
-                          additions={file.additions}
-                          deletions={file.deletions}
-                        />
-                      </>
-                    }
-                    className="min-w-0 flex-1"
-                  />
-                  {diff && file.patch && (
-                    <FullscreenButton
-                      path={file.path}
-                      onOpen={() => setFullscreen(file.path)}
+                <Panel className="sticky top-0 z-10">
+                  <PanelStrip
+                    as="header"
+                    className="flex h-9 items-center gap-2 py-0 pr-2 pl-1"
+                  >
+                    <ListRow
+                      onClick={() =>
+                        setExpanded(previous => ({
+                          ...previous,
+                          [file.path]: !open,
+                        }))
+                      }
+                      disclosure={open ? 'open' : 'closed'}
+                      leading={
+                        <>
+                          <StatusLetter status={file.status} />
+                        </>
+                      }
+                      title={
+                        <>
+                          {folder && <Text tone="muted">{folder}/</Text>}
+                          <Text weight="medium">{fileName(file.path)}</Text>
+                          {file.previousPath && (
+                            <Text size="2xs" tone="muted">
+                              {' '}
+                              from {file.previousPath}
+                            </Text>
+                          )}
+                        </>
+                      }
+                      trailing={
+                        <>
+                          {fileThreads.length > 0 && (
+                            <span>{fileThreads.length} threads</span>
+                          )}
+                          <DiffStat
+                            additions={file.additions}
+                            deletions={file.deletions}
+                          />
+                        </>
+                      }
+                      className="min-w-0 flex-1"
                     />
-                  )}
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <Checkbox
-                      id={viewedId}
-                      checked={viewed.has(file.path)}
-                      onCheckedChange={() => toggleViewed(file.path)}
-                    />
-                    <Label
-                      htmlFor={viewedId}
-                      className="cursor-pointer text-2xs font-normal text-muted-foreground"
-                    >
-                      Viewed
-                    </Label>
-                  </span>
-                </PanelStrip>
+                    {diff && file.patch && (
+                      <FullscreenButton
+                        path={file.path}
+                        onOpen={() => setFullscreen(file.path)}
+                      />
+                    )}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <Checkbox
+                        id={viewedId}
+                        checked={viewed.has(file.path)}
+                        onCheckedChange={() => toggleViewed(file.path)}
+                      />
+                      <Label htmlFor={viewedId}>
+                        <Text size="2xs" tone="muted" weight="normal">
+                          Viewed
+                        </Text>
+                      </Label>
+                    </span>
+                  </PanelStrip>
+                </Panel>
                 {open && (
-                  <div className="animate-in duration-base ease-out fade-in-0">
+                  <div>
                     {file.patchTruncated && (
                       <StatusMessage variant="notice" className="m-2">
                         This diff is too large to show in full. Open the pull
@@ -513,11 +518,11 @@ export function CodeTab({
                     {diff && file.patch ? (
                       renderFileDiff(file, false)
                     ) : (
-                      <p className="helper-text px-4 py-3">
+                      <HelperText className="px-4 py-3">
                         {file.patch
                           ? 'This change cannot be shown as numbered lines.'
                           : 'No text diff for this file. It may be binary, renamed without changes or too large.'}
-                      </p>
+                      </HelperText>
                     )}
                     {file.patch && !diff && (
                       <div className="px-2 pb-2">
@@ -529,11 +534,11 @@ export function CodeTab({
                       </div>
                     )}
                     {placement.detached.length > 0 && (
-                      <div className="px-2 pb-1">
+                      <ListGroup as="div" className="px-2 pb-1">
                         {placement.detached.map(thread =>
                           renderThread(thread, true),
                         )}
-                      </div>
+                      </ListGroup>
                     )}
                   </div>
                 )}
@@ -565,7 +570,7 @@ export function CodeTab({
               {orphaned.map(thread => renderThread(thread, true))}
             </section>
           )}
-        </div>
+        </ListGroup>
       </div>
     </div>
   );

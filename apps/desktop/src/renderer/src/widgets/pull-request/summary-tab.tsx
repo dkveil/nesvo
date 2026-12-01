@@ -1,8 +1,10 @@
+import { Text } from '@/shared/ui/text';
+import { List, ListItem } from '@/shared/ui/list';
+import { ListGroup } from '@/shared/ui/list-group';
 import { HelperText } from '@/shared/ui/helper-text';
 import type { ReactNode } from 'react';
 import type { PullRequest, PullRequestCheck } from '@nesvo/contracts';
 import { ExternalLink } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { StatusIcon, type StatusKind } from '@/entities/status';
 import { MessageBody } from '@/widgets/conversation/message-body';
 import { Badge } from '@/shared/ui/badge';
@@ -69,43 +71,45 @@ export function SummaryTab({
 }: SummaryTabProps) {
   const decision = REVIEW_DECISION_LABELS[pullRequest.reviewDecision];
   return (
-    <div className="@container space-y-5 px-4 py-4">
-      <div className="grid gap-4 @min-[24rem]:grid-cols-2">
+    <div className="space-y-5 p-4">
+      <div className="grid grid-cols-2 gap-4">
         <Section title="Reviewers">
           {decision && (
-            <span
-              className={cn(
-                'block text-xs',
-                pullRequest.reviewDecision === 'approved' &&
-                  'text-success-foreground',
-                pullRequest.reviewDecision === 'changes-requested' &&
-                  'text-error-foreground',
-              )}
-            >
-              {decision}
-            </span>
+            <div>
+              <Badge
+                tone={
+                  pullRequest.reviewDecision === 'approved'
+                    ? 'success'
+                    : pullRequest.reviewDecision === 'changes-requested'
+                      ? 'error'
+                      : 'neutral'
+                }
+              >
+                {decision}
+              </Badge>
+            </div>
           )}
           {pullRequest.reviewers.length > 0 ? (
-            <ul className="flex flex-wrap gap-1">
+            <List className="flex flex-wrap gap-1">
               {pullRequest.reviewers.map(reviewer => (
-                <li key={reviewer.login}>
+                <ListItem key={reviewer.login}>
                   <Badge>{reviewer.login}</Badge>
-                </li>
+                </ListItem>
               ))}
-            </ul>
+            </List>
           ) : (
             <HelperText>No reviewers</HelperText>
           )}
         </Section>
         <Section title="Labels">
           {pullRequest.labels.length > 0 ? (
-            <ul className="flex flex-wrap gap-1">
+            <List className="flex flex-wrap gap-1">
               {pullRequest.labels.map(label => (
-                <li key={label}>
+                <ListItem key={label}>
                   <Badge appearance="outline">{label}</Badge>
-                </li>
+                </ListItem>
               ))}
-            </ul>
+            </List>
           ) : (
             <HelperText>No labels</HelperText>
           )}
@@ -113,9 +117,9 @@ export function SummaryTab({
       </div>
       {pullRequest.checkRuns.length > 0 && (
         <Section title={`Checks · ${pullRequest.checkRuns.length}`}>
-          <ul className="-mx-2 space-y-px">
+          <ListGroup className="-mx-2">
             {pullRequest.checkRuns.map((check, index) => (
-              <li key={`${check.name}:${index}`}>
+              <ListItem key={`${check.name}:${index}`}>
                 <ListRow
                   leading={
                     <StatusIcon
@@ -124,34 +128,33 @@ export function SummaryTab({
                     />
                   }
                   title={check.name}
-                  trailing={
-                    <>
-                      {check.url && (
-                        <IconButton
-                          label={`Open check ${check.name}`}
-                          size={20}
-                          className="opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
-                          onClick={() => check.url && openExternal(check.url)}
-                        >
-                          <ExternalLink />
-                        </IconButton>
-                      )}
-                      <span className="capitalize">{checkLabel(check)}</span>
-                    </>
+                  trailing={checkLabel(check)}
+                  actions={
+                    (check.url && (
+                      <IconButton
+                        label={`Open check ${check.name}`}
+                        size={20}
+                        onClick={() => check.url && openExternal(check.url)}
+                      >
+                        <ExternalLink />
+                      </IconButton>
+                    )) ||
+                    undefined
                   }
                 />
-              </li>
+              </ListItem>
             ))}
-          </ul>
+          </ListGroup>
         </Section>
       )}
       <Section title="Description">
         {pullRequest.body.trim() ? (
-          <MessageBody
-            body={pullRequest.body}
-            githubPullRequestUrl={pullRequest.url}
-            className="text-ui leading-6 [&_details]:space-y-2 [&_summary]:cursor-pointer [&_summary]:font-medium"
-          />
+          <Text as="div" size="ui" relaxed>
+            <MessageBody
+              body={pullRequest.body}
+              githubPullRequestUrl={pullRequest.url}
+            />
+          </Text>
         ) : (
           <HelperText>No description.</HelperText>
         )}

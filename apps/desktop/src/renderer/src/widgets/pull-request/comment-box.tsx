@@ -1,6 +1,5 @@
 import type { FormEvent, ReactNode, Ref } from 'react';
 import { pullRequestLimits } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
   Composer,
@@ -8,6 +7,7 @@ import {
   ComposerSend,
   ComposerToolbar,
 } from '@/shared/ui/composer';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { ActionFeedback } from './action-feedback';
 import { isActionLocked, type ActionState } from './use-pull-request-actions';
 
@@ -51,13 +51,7 @@ export function CommentBox({
     if (!disabled) onSubmit();
   };
   return (
-    <form
-      onSubmit={submit}
-      className={cn(
-        'animate-in duration-base ease-out fade-in-0 slide-in-from-top-0.5',
-        className,
-      )}
-    >
+    <form onSubmit={submit} className={className}>
       <Composer variant="compact">
         <ComposerInput
           ref={textareaRef}
@@ -86,7 +80,7 @@ export function CommentBox({
             <>
               {controls}
               {blockedReason ? (
-                <span className="truncate">{blockedReason}</span>
+                <StatusMessage>{blockedReason}</StatusMessage>
               ) : (
                 <ActionFeedback state={state} />
               )}

@@ -1,3 +1,4 @@
+import { DecisionActions } from '@/entities/review/decision-actions';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { CommentBox } from './comment-box';
 import {
@@ -27,21 +28,8 @@ export const ReviewForm = ({
   onSubmit,
   onCancel,
   autoFocus = false,
-}: ReviewFormProps) => (
-  <div className="space-y-2">
-    {events.length > 1 && (
-      <SegmentedControl
-        label="Review decision"
-        value={draft.event}
-        options={events.map(value => ({
-          value,
-          label: reviewEventLabels[value],
-        }))}
-        onChange={event => onChange({ ...draft, event })}
-        disabled={isActionLocked(state)}
-        fullWidth
-      />
-    )}
+}: ReviewFormProps) => {
+  const comment = (
     <CommentBox
       label="Review comment"
       placeholder={
@@ -59,5 +47,22 @@ export const ReviewForm = ({
       onCancel={onCancel}
       autoFocus={autoFocus}
     />
-  </div>
-);
+  );
+  return events.length > 1 ? (
+    <DecisionActions form={comment}>
+      <SegmentedControl
+        label="Review decision"
+        value={draft.event}
+        options={events.map(value => ({
+          value,
+          label: reviewEventLabels[value],
+        }))}
+        onChange={event => onChange({ ...draft, event })}
+        disabled={isActionLocked(state)}
+        fullWidth
+      />
+    </DecisionActions>
+  ) : (
+    comment
+  );
+};

@@ -1,3 +1,5 @@
+import { Text } from '@/shared/ui/text';
+import { InlineCode } from '@/shared/ui/inline-code';
 import { useState } from 'react';
 import type { PullRequest } from '@nesvo/contracts';
 import { GitBranch } from 'lucide-react';
@@ -71,11 +73,10 @@ export function CheckoutControl({
             <DialogTitle>Check out #{pullRequest.number}?</DialogTitle>
             <DialogDescription>
               Switches the session folder{' '}
-              <span className="font-mono [overflow-wrap:anywhere]">
+              <Text mono breakAnywhere>
                 {session.directory}
-              </span>{' '}
-              to the branch{' '}
-              <span className="font-mono">{pullRequest.headRefName}</span>.
+              </Text>{' '}
+              to the branch <InlineCode>{pullRequest.headRefName}</InlineCode>.
               Uncommitted changes there can block the checkout. Session
               permissions stay the same.
             </DialogDescription>

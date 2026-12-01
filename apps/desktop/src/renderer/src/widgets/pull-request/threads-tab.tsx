@@ -1,3 +1,5 @@
+import { Text } from '@/shared/ui/text';
+import { ListGroup } from '@/shared/ui/list-group';
 import type { ReactNode } from 'react';
 import type { PullRequestThread, PullRequestThreads } from '@nesvo/contracts';
 import { MessageSquareShare, MessagesSquare } from 'lucide-react';
@@ -59,15 +61,14 @@ export function ThreadsTab({
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Toolbar
-        label="Review threads"
-        className="text-2xs text-muted-foreground"
-      >
-        <span className="pl-1 tabular-nums">
+      <Toolbar label="Review threads">
+        <Text className="pl-1" size="2xs" tone="muted" tabular>
           {open.length} open · {resolved.length} resolved
-        </span>
+        </Text>
         {threads.data.truncated && (
-          <span className="shrink-0">Some threads are not listed</span>
+          <Text className="shrink-0" size="2xs" tone="muted">
+            Some threads are not listed
+          </Text>
         )}
         <ToolbarSpacer />
         <DisabledHint
@@ -92,11 +93,15 @@ export function ThreadsTab({
         </DisabledHint>
       </Toolbar>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-        {open.map(thread => renderThread(thread, true))}
+        <ListGroup as="div">
+          {open.map(thread => renderThread(thread, true))}
+        </ListGroup>
         {resolved.length > 0 && (
           <>
             <SectionLabel className="px-1 pt-2">Resolved</SectionLabel>
-            {resolved.map(thread => renderThread(thread, true))}
+            <ListGroup as="div">
+              {resolved.map(thread => renderThread(thread, true))}
+            </ListGroup>
           </>
         )}
       </div>
