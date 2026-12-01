@@ -133,7 +133,12 @@ export const prepareShell = async (
   if (choice === 'powershell') {
     const { script, dispose } = await temporaryScript(
       'step.ps1',
-      '\uFEFF' + body.replace(/\r?\n/g, '\r\n') + '\r\n',
+      [
+        '\uFEFF' + body.replace(/\r?\n/g, '\r\n'),
+        'if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }',
+        'exit 0',
+        '',
+      ].join('\r\n'),
     );
     const system = terminalEnvironment.pick(['SystemRoot']).SystemRoot;
     return {

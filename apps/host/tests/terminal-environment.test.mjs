@@ -940,3 +940,44 @@ test('Git subprocesses keep the stored Windows spelling of Path and SystemRoot',
   assert.equal(environment.USERPROFILE, 'C:\\Users\\me');
   assert.equal(environment.GIT_TERMINAL_PROMPT, '0');
 });
+
+test(
+  'a PowerShell step reports the status of its last command',
+  {
+    timeout: 120_000,
+    skip: process.platform === 'win32' ? false : 'PowerShell steps run on Windows only.',
+  },
+  async t => {
+    const output = mkdtempSync(join(tmpdir(), 'nesvo-env-step-'));
+    t.after(() => rm(output, { recursive: true, force: true }));
+    execFileSync(
+      'bun.exe',
+      [
+        'build',
+        fileURLToPath(new URL('../src/workflows/steps/command.ts', import.meta.url)),
+        '--target=node',
+        '--outdir',
+        output,
+      ],
+      { stdio: ['ignore', 'ignore', 'inherit'], timeout: 120_000 },
+    );
+    const { prepareShell } = await import(
+      pathToFileURL(join(output, 'command.js')).href
+    );
+    const status = async body => {
+      const shell = await prepareShell(body, 'powershell');
+      try {
+        execFileSync(shell.command, shell.args, { stdio: 'ignore', timeout: 60_000 });
+        return 0;
+      } catch (error) {
+        return error.status;
+      } finally {
+        await shell.dispose();
+      }
+    };
+    assert.equal(await status('cmd.exe /c exit 7'), 7);
+    assert.equal(await status('Get-Item -LiteralPath C:/nesvo-missing-item'), 1);
+    assert.equal(await status('cmd.exe /c exit 7\nWrite-Output done'), 0);
+    assert.equal(await status('exit 4'), 4);
+  },
+);
