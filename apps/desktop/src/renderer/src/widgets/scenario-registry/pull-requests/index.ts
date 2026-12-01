@@ -1,4 +1,10 @@
 import type { ScenarioSet } from '../scenario';
+import { codeScenarios, composerScenarios } from './code-scenarios';
+import {
+  summaryScenarios,
+  threadScenarios,
+  timelineScenarios,
+} from './discussion-scenarios';
 import { listScenarios } from './list-scenarios';
 import { panelScenarios, workspaceSidePanelScenarios } from './panel-scenarios';
 
@@ -12,5 +18,18 @@ export const pullRequestScenarioSet: ScenarioSet = {
       scenarios: [...listScenarios, ...workspaceSidePanelScenarios],
     },
     { id: 'panel', title: 'Panel', scenarios: panelScenarios },
+    { id: 'summary', title: 'Summary', scenarios: summaryScenarios },
+    { id: 'timeline', title: 'Timeline', scenarios: timelineScenarios },
+    { id: 'threads', title: 'Threads', scenarios: threadScenarios },
+    {
+      id: 'code',
+      title: 'Code',
+      scenarios: codeScenarios,
+    },
+    {
+      id: 'composer',
+      title: 'Composer',
+      scenarios: composerScenarios,
+    },
   ],
 };
