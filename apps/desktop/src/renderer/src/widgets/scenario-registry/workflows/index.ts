@@ -1,5 +1,6 @@
 import type { ScenarioSet } from '../scenario';
 import { definitionsScenarios } from './definitions-scenarios';
+import { flowsScenarios } from './flows-scenarios';
 
 export const workflowsScenarioSet: ScenarioSet = {
   id: 'workflows',
@@ -10,5 +11,6 @@ export const workflowsScenarioSet: ScenarioSet = {
       title: 'Definitions list',
       scenarios: definitionsScenarios,
     },
+    { id: 'flows', title: 'Flows', scenarios: flowsScenarios },
   ],
 };
