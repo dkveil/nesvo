@@ -1,3 +1,4 @@
+import { SettingsRow, SettingsRows } from '@/shared/ui/settings-section';
 import { ManageComputers } from '@/features/manage-computers';
 import { MobileAccess } from '@/features/mobile-access';
 import { hostKey } from '@/shared/lib/host-key';
@@ -221,14 +222,21 @@ export function renderMcpPage({
       {settingsComputer?.capabilities.includes(
         'readonly-integration-grants',
       ) && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setSettingsPage('permissions')}
-        >
-          Read-only integrations
-        </Button>
+        <SettingsRows>
+          <SettingsRow
+            title="Read-only integrations"
+            description="Read-only MCP grants are managed in Permissions."
+          >
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Read-only integrations"
+              onClick={() => setSettingsPage('permissions')}
+            >
+              Open in Permissions
+            </Button>
+          </SettingsRow>
+        </SettingsRows>
       )}
     </div>
   );

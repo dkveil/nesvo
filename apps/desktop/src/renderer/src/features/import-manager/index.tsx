@@ -243,15 +243,16 @@ export function ManagerImportPicker({
             </Button>
           </form>
         ) : (
-          <Button
-            variant="link"
-            size="inline"
-            className="self-start"
-            disabled={busy}
-            onClick={() => setCustomRoot(true)}
-          >
-            <Folder /> Use a custom directory
-          </Button>
+          <Text size="ui">
+            <Button
+              variant="quiet"
+              size="inline"
+              disabled={busy}
+              onClick={() => setCustomRoot(true)}
+            >
+              <Folder /> Use a custom directory
+            </Button>
+          </Text>
         ))}
       <ImportRows
         key={JSON.stringify([computer.id, computer.instanceId, active, root])}
