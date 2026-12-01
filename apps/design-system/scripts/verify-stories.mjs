@@ -3,6 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
+const boundaryStory = 'session-list-dialogs-and-details--scenario-sl-52';
+const boundaryDiagnostic =
+  'Error: Scenario gallery: rendering failed on purpose.';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const server = await preview({
   configFile: false,
@@ -29,19 +33,22 @@ try {
   );
 
   const failures = [];
+  const expectedDiagnostics = new Set();
   const browser = await chromium.launch();
   try {
     const queue = stories.values();
     const workers = Array.from({ length: 3 }, async () => {
       const page = await browser.newPage();
       const errors = new Set();
+      const consoleErrors = new Set();
       page.on('pageerror', error => errors.add(error.message));
       page.on('console', message => {
-        if (message.type() === 'error') errors.add(message.text());
+        if (message.type() === 'error') consoleErrors.add(message.text());
       });
 
       for (const story of queue) {
         errors.clear();
+        consoleErrors.clear();
         try {
           const url = new URL('/iframe.html', origin);
           url.search = new URLSearchParams({ id: story.id, viewMode: 'story' });
@@ -75,9 +82,21 @@ try {
               .textContent();
             assert.match(notice, /^Blocked: .*\.tsx?:\d+/);
           }
+          if (story.id === boundaryStory) {
+            await page
+              .getByText('Something went wrong in this window', { exact: true })
+              .waitFor({ timeout: 5000 });
+            for (const message of consoleErrors) {
+              if (message.split('\n', 1)[0] === boundaryDiagnostic) {
+                expectedDiagnostics.add(`${story.id}: ${boundaryDiagnostic}`);
+                consoleErrors.delete(message);
+              }
+            }
+          }
         } catch (error) {
           errors.add(error.message);
         }
+        for (const error of consoleErrors) errors.add(error);
         if (errors.size) failures.push({ id: story.id, errors: [...errors] });
       }
 
@@ -92,8 +111,10 @@ try {
   }
 
   console.log(
-    `Rendered ${stories.length} stories (${registry} registry, including ${blocked.length} blocked, and ${catalog.length} catalog). Stories with errors: ${failures.length}.`,
+    `Rendered ${stories.length} stories (${registry} registry, including ${blocked.length} blocked, and ${catalog.length} catalog). Stories with unexpected errors: ${failures.length}.`,
   );
+  for (const diagnostic of expectedDiagnostics)
+    console.log(`Expected console error: ${diagnostic}`);
   for (const { id, errors } of failures.sort((a, b) =>
     a.id.localeCompare(b.id),
   )) {
