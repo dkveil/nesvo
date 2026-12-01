@@ -59,7 +59,7 @@ export function GateRuleSettings({
       </SettingsRow>
       {(!connected || error || failure) && (
         <StatusMessage
-          className="px-3 py-2"
+          className="py-2"
           tone={error || failure ? 'error' : 'info'}
         >
           {failure ||

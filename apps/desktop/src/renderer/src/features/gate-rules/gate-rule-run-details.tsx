@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import type { WorkflowRun } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
@@ -66,21 +67,23 @@ export function GateRuleRunDetails({ run, hostId, enabled, onSession }: Props) {
         </Button>
       )}
       {proposals.map(row => (
-        <div key={row.id} className="flex items-start gap-2 py-1 text-xs">
-          <p className="min-w-0 flex-1 break-words">
+        <div key={row.id} className="flex items-start gap-2 py-1">
+          <Text as="p" size="xs" className="min-w-0 flex-1 break-words">
             {row.ruleId && (
-              <span className="mr-1 font-mono text-muted-foreground">
+              <Text mono tone="muted" className="mr-1">
                 {row.ruleId}
-              </span>
+              </Text>
             )}
             {row.proposal.description}
-            <span className="block capitalize text-muted-foreground">
-              {row.status}
-            </span>
+            <Text tone="muted" className="block">
+              {row.status.charAt(0).toUpperCase() + row.status.slice(1)}
+            </Text>
             {row.error && (
-              <span className="block text-muted-foreground">{row.error}</span>
+              <Text tone="muted" className="block">
+                {row.error}
+              </Text>
             )}
-          </p>
+          </Text>
           {row.changeId && (
             <GateRuleUndo
               hostId={hostId}

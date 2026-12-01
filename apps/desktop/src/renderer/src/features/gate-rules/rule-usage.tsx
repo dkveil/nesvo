@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import type { RuleEntryMetrics } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
@@ -28,25 +29,22 @@ export function RuleUsage({
   const repeatedlyCited = kind === 'instruction' && (metrics?.cited ?? 0) >= 2;
   return (
     <div className="mt-2 space-y-1.5">
-      <div
+      <Text
+        as="div"
+        size="xs"
+        tone="muted"
+        tabular
         className={cn(
-          'flex flex-wrap items-center gap-y-1 text-xs text-muted-foreground tabular-nums',
+          'flex flex-wrap items-center gap-y-1',
           stacked ? 'gap-x-2' : 'gap-x-3',
         )}
       >
         <span>Delivered {metrics?.delivered ?? 0}</span>
         <span>Cited {metrics?.cited ?? 0}</span>
         <span className={stacked ? 'basis-full' : undefined}>
-          Last cited{' '}
-          {metrics?.lastCited ? (
-            <time dateTime={metrics.lastCited}>
-              {formatDate(metrics.lastCited)}
-            </time>
-          ) : (
-            '—'
-          )}
+          Last cited {metrics?.lastCited ? formatDate(metrics.lastCited) : '—'}
         </span>
-      </div>
+      </Text>
       {(repeatedlyCited || unused) && (
         <div className="flex flex-wrap gap-1.5">
           {repeatedlyCited && (
