@@ -143,8 +143,9 @@ export function SharingSettings({ api }: Props) {
       <SettingsSection title="Shared links">
         {links.length === 0 ? (
           <HelperText className="py-3">
-            No shared links. Share a workflow from the Workflows view or the
-            graph editor. Its link appears here until you revoke or remove it.
+            <span>No shared links</span>. Share a workflow from the Workflows
+            view or the graph editor. Its link appears here until you revoke or
+            remove it.
           </HelperText>
         ) : (
           links.map(link => {
