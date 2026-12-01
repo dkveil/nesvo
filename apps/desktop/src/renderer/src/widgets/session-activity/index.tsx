@@ -213,12 +213,13 @@ export function SessionActivity({
                   Activity · {summary}
                 </Text>
               )}
-              <span
-                className="activity-shimmer tabular-nums"
+              <Text
+                tabular
+                className="activity-shimmer"
                 data-animate={live && visible && !waiting}
               >
                 {label}
-              </span>
+              </Text>
               {completedTime && (
                 <Text size="2xs" tabular className="ml-2">
                   {completedTime}
