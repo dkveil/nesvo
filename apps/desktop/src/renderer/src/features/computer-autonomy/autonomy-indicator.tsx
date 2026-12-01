@@ -3,6 +3,7 @@ import { ShieldAlert, Zap } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
 import type { AutonomyView } from './use-computer-autonomy';
+import { Text } from '@/shared/ui/text';
 
 type AutonomyIndicatorProps = {
   view: AutonomyView | null;
@@ -26,13 +27,16 @@ export function AutonomyIndicator({
       tooltipSide="right"
       data-autonomy-level={autonomy.level}
       label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ', last known'} · ${resolved} resolved today`}
-      className={cn(
-        full && 'text-warning-foreground enabled:hover:text-warning-foreground',
-        !live && 'opacity-60',
-      )}
+      className={cn(!live && 'opacity-60')}
       onClick={onOpen}
     >
-      {full ? <ShieldAlert /> : <Zap />}
+      {full ? (
+        <Text tone="warning" className="flex">
+          <ShieldAlert />
+        </Text>
+      ) : (
+        <Zap />
+      )}
     </IconButton>
   );
 }

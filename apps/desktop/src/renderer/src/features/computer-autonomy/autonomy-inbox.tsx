@@ -9,6 +9,8 @@ import { Disclosure } from '@/shared/ui/disclosure';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { ComputerAutonomyController } from './use-computer-autonomy';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 type AutonomyInboxProps = {
   controller: ComputerAutonomyController;
@@ -19,7 +21,8 @@ type AutonomyInboxProps = {
   onSession: (hostId: string, sessionId: string) => void;
 };
 
-type Row = AutonomyResolution & { hostId: string };
+export type AutonomyInboxRow = AutonomyResolution & { hostId: string };
+type Row = AutonomyInboxRow;
 type Group = {
   key: string;
   hostId: string;
@@ -36,7 +39,6 @@ export function AutonomyInbox({
   onSession,
 }: AutonomyInboxProps) {
   const [rows, setRows] = useState<Row[]>([]);
-  const [opened, setOpened] = useState<string | null>(null);
   const { execute, supported, resolutions, view } = controller;
   const live = computers.filter(computer => supported(computer.id));
   const liveKey = live.map(computer => computer.id).join('|');
@@ -69,20 +71,46 @@ export function AutonomyInbox({
       (total, computer) => total + (view(computer.id)?.autonomy[key] ?? 0),
       0,
     );
-  const today = count('resolvedToday');
-  const undelivered = count('notDeliveredToday');
+  return (
+    <AutonomyInboxView
+      computers={computers}
+      sessions={sessions}
+      history={history}
+      today={count('resolvedToday')}
+      undelivered={count('notDeliveredToday')}
+      rows={rows}
+      onHistory={onHistory}
+      onSession={onSession}
+    />
+  );
+}
+
+type AutonomyInboxViewProps = Omit<AutonomyInboxProps, 'controller'> & {
+  today: number;
+  undelivered: number;
+  rows: Row[];
+};
+
+export function AutonomyInboxView({
+  computers,
+  sessions,
+  history,
+  today,
+  undelivered,
+  rows,
+  onHistory,
+  onSession,
+}: AutonomyInboxViewProps) {
+  const [opened, setOpened] = useState<string | null>(null);
   if (!history)
     return today || undelivered ? (
-      <div
+      <Text
+        as="div"
+        size="xs"
         className="px-2 pb-2"
         data-autonomy-undelivered={undelivered ? '' : undefined}
       >
-        <Button
-          variant="quiet"
-          size="inline"
-          className="text-xs"
-          onClick={onHistory}
-        >
+        <Button variant="quiet" size="inline" onClick={onHistory}>
           {[
             today &&
               `${today} ${today === 1 ? 'decision' : 'decisions'} resolved automatically today`,
@@ -91,7 +119,7 @@ export function AutonomyInbox({
             .filter(Boolean)
             .join(', ')}
         </Button>
-      </div>
+      </Text>
     ) : null;
   if (!rows.length) return null;
   const groups: Group[] = [];
@@ -148,7 +176,6 @@ export function AutonomyInbox({
               return (
                 <div key={row.id}>
                   <ListRow
-                    className="font-normal"
                     aria-expanded={more ? open : undefined}
                     onClick={
                       more ? () => setOpened(open ? null : row.id) : undefined
@@ -156,32 +183,35 @@ export function AutonomyInbox({
                     title={row.summary}
                     trailing={
                       <>
-                        <span
-                          className={
+                        <Text
+                          tone={
                             failed
-                              ? 'text-error-foreground'
+                              ? 'error'
                               : row.level === 'full'
-                                ? 'text-warning-foreground'
+                                ? 'warning'
                                 : undefined
                           }
                         >
                           {failed
                             ? 'Not delivered'
                             : computerAutonomyLevelLabels[row.level]}
-                        </span>
+                        </Text>
                         <span>{reviewDate(row.createdAt)}</span>
                       </>
                     }
                   />
                   {failed && row.detail && (
-                    <p className="helper-text px-2 pb-1 [overflow-wrap:anywhere]">
+                    <HelperText breakAnywhere className="px-2 pb-1">
                       {row.detail}
-                    </p>
+                    </HelperText>
                   )}
                   {open && (
-                    <p className="helper-text px-2 pb-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <HelperText
+                      breakAnywhere
+                      className="px-2 pb-1 whitespace-pre-wrap"
+                    >
                       {more}
-                    </p>
+                    </HelperText>
                   )}
                 </div>
               );

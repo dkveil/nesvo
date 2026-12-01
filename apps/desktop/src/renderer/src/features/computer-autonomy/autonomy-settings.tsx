@@ -30,6 +30,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { AutonomyOverrideDialog } from './autonomy-override-dialog';
 import type { AutonomyView } from './use-computer-autonomy';
+import { Text } from '@/shared/ui/text';
 
 type Target = { id: string; label: string };
 
@@ -232,7 +233,6 @@ export function AutonomySettings({
                 return (
                   <ListRow
                     key={item.id}
-                    className="font-normal"
                     actionsPlacement="visible"
                     title={
                       <Hint
@@ -243,10 +243,10 @@ export function AutonomySettings({
                         <span>
                           {autonomyScopeLabels[item.scope.kind]}
                           {name ? ` · ${name}` : ''}
-                          <span className="text-muted-foreground">
+                          <Text tone="muted">
                             {' · '}
                             {categoryLabel(item)}
-                          </span>
+                          </Text>
                         </span>
                       </Hint>
                     }
@@ -289,11 +289,9 @@ export function AutonomySettings({
                 );
               })
             ) : (
-              <p className="px-2">
-                Everything follows the level of this computer.
-              </p>
+              <p>Everything follows the level of this computer.</p>
             )}
-            <div className="px-2 pt-1">
+            <div className="pt-1">
               <Button
                 variant="secondary"
                 size="xs"
@@ -308,7 +306,6 @@ export function AutonomySettings({
             {connectedCategories.map(category => (
               <ListRow
                 key={category.id}
-                className="font-normal"
                 title={
                   <Hint label={category.description}>
                     <span>{category.label}</span>
