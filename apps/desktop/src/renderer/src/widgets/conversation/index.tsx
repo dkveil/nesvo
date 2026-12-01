@@ -496,9 +496,19 @@ export function Conversation({
   let recorded: Session['messages'][number] | undefined;
   let recordedMode: SessionMode | null = null;
   let recordedMcp: Session['messages'][number]['mcp'] = null;
+  let previousOperatorAt = '';
   for (const message of session.messages) {
     if (message.author !== 'operator') continue;
     const changes: string[] = [];
+    const since = previousOperatorAt;
+    previousOperatorAt = message.createdAt;
+    const modeRecorded = session.stageRecords.some(
+      record =>
+        record.kind === 'mode-change' &&
+        record.to === message.mode &&
+        record.at > since &&
+        record.at <= message.createdAt,
+    );
     if (message.model) {
       if (recorded?.model && recorded.model !== message.model)
         changes.push(
@@ -511,7 +521,7 @@ export function Conversation({
       recorded = message;
     }
     if (message.mode) {
-      if (recordedMode && recordedMode !== message.mode)
+      if (recordedMode && recordedMode !== message.mode && !modeRecorded)
         changes.push(
           `Mode changed to ${modeLabel(session.provider, message.mode)}`,
         );
