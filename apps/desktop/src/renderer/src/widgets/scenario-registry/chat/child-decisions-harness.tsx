@@ -39,6 +39,7 @@ export const ChildDecisionsHarness = ({
     onRuleDecision={noop}
     approvalPending={approvalPending}
     onApproval={noop}
+    onSteeringDecision={async () => undefined}
     onOpen={noop}
     onOpenChanges={noop}
     onOpenPullRequest={noop}

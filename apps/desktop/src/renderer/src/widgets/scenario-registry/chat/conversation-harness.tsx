@@ -34,6 +34,8 @@ type ConversationHarnessProps = Partial<
 };
 
 const noop = () => undefined;
+const pending = () => new Promise<never>(() => undefined);
+const validateNothing = async () => null;
 
 export const ConversationHarness = ({
   context,
@@ -51,6 +53,8 @@ export const ConversationHarness = ({
   selectedSkill: initialSkill = null,
   pendingSelection: initialSelection = null,
   pendingMode: initialMode = null,
+  validateApprovalRule = validateNothing,
+  computerName = 'Studio PC',
   ...props
 }: ConversationHarnessProps) => {
   const [draft, setDraft] = useState(initialDraft);
@@ -90,6 +94,7 @@ export const ConversationHarness = ({
             onDecision={noop}
             onPlanDecision={noop}
             onSelect={noop}
+            onWorkerWorktree={pending}
           />
         )
       }
@@ -104,6 +109,9 @@ export const ConversationHarness = ({
       otherRun={false}
       approvalsEnabled
       approvalPending={{}}
+      validateApprovalRule={validateApprovalRule}
+      computerName={computerName}
+      onOpenProviderSettings={noop}
       onApproval={noop}
       error=""
       onManageBudget={noop}

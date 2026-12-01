@@ -24,6 +24,7 @@ import {
 import { conversationScenario } from './conversation-scenario';
 
 const noop = () => undefined;
+const pendingCall = () => new Promise<never>(() => undefined);
 
 type WorkerSpec = {
   title: string;
@@ -416,6 +417,7 @@ export const workerScenarios: Scenario[] = [
               disabled={false}
               onAssign={noop}
               onOpenEditor={noop}
+              listDefinitions={pendingCall}
             />
             <SessionWorkflowChip
               hostId="local"
@@ -426,6 +428,7 @@ export const workerScenarios: Scenario[] = [
               unsupported
               onAssign={noop}
               onOpenEditor={noop}
+              listDefinitions={pendingCall}
             />
           </>
         ),
@@ -586,6 +589,7 @@ export const workerScenarios: Scenario[] = [
               if (!open) close();
             }}
             onSave={noop}
+            chooseDirectory={async () => null}
           />
         )}
       />

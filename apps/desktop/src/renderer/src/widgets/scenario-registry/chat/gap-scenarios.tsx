@@ -208,6 +208,7 @@ export const gapScenarios: Scenario[] = [
             app(5432, 'session-1', 'process'),
           ]}
           local
+          onOpen={noop}
           owner={sessionId =>
             sessionId === 'session-2' ? 'Refactor auth hooks' : ''
           }
@@ -215,6 +216,7 @@ export const gapScenarios: Scenario[] = [
         <RunningAppsSection
           apps={[app(8080, 'session-1', 'process')]}
           local={false}
+          onOpen={noop}
           owner={() => ''}
         />
       </ScenarioPadding>
