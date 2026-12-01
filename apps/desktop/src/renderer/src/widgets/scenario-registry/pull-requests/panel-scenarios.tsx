@@ -12,9 +12,9 @@ import {
   type PanelOptionsFactory,
 } from './panel-harness';
 import {
+  activate,
   chooseTab,
   click,
-  clickLabel,
   fail,
   findText,
   menu,
@@ -83,10 +83,13 @@ const refetch =
 const more: ScenarioPlay = root => menu(root, 'More pull request actions');
 const review: ScenarioPlay = root => click(root, 'Review');
 const approve = sequence(review, () =>
-  click(document, 'Approve', '[role="radio"]'),
+  click(document, 'Approve', '[aria-label="Submit a review"] [role="radio"]'),
 );
 const submitApproval = sequence(approve, () =>
-  clickLabel(document, 'Submit review: Approve'),
+  activate(
+    document,
+    '[aria-label="Submit a review"] button[aria-label="Submit review: Approve"]',
+  ),
 );
 
 const withAutonomyPrompt =
