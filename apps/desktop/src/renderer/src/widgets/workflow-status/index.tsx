@@ -1,6 +1,4 @@
-import { toneText } from '@/entities/status/tone';
 import { Workflow } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import {
   runStatusLabel,
   runStatusTones,
@@ -8,6 +6,7 @@ import {
 } from '@/entities/workflow';
 import { Chip } from '@/shared/ui/chip';
 import { Hint } from '@/shared/ui/tooltip';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   run: WorkflowRun;
@@ -17,6 +16,8 @@ type Props = {
 
 export function WorkflowStatus({ run, open, onToggle }: Props) {
   const label = runStatusLabel(run.status);
+  const tone = runStatusTones[run.status];
+  const statusTone = tone === 'neutral' ? 'muted' : tone;
   return (
     <Hint label={`Workflow ${run.workflow.name} · ${label}`}>
       <Chip
@@ -25,11 +26,16 @@ export function WorkflowStatus({ run, open, onToggle }: Props) {
         aria-label={`Workflow ${run.workflow.name}: ${label}`}
         pressed={open}
         aria-controls={open ? 'session-card' : undefined}
-        icon={<Workflow aria-hidden="true" />}
+        icon={
+          <Text tone={statusTone} className="flex">
+            <Workflow aria-hidden="true" />
+          </Text>
+        }
         onClick={event => onToggle(event.currentTarget)}
-        className={cn('font-medium', toneText[runStatusTones[run.status]])}
       >
-        <span className="hidden sm:inline">{label}</span>
+        <Text weight="medium" tone={statusTone} className="hidden sm:inline">
+          {label}
+        </Text>
       </Chip>
     </Hint>
   );

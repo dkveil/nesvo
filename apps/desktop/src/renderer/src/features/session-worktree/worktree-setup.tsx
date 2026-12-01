@@ -5,6 +5,9 @@ import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Separator } from '@/shared/ui/separator';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   api: Pick<DesktopApi, 'readSessionWorktreeSetup' | 'runSessionWorktreeSetup'>;
@@ -60,12 +63,13 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
   if (!setup?.script && !setup?.result && !error) return null;
   const result = setup?.result;
   return (
-    <div className="space-y-2 border-t pt-3">
+    <div className="space-y-2">
+      <Separator className="mb-3" />
       {setup?.script && (
         <>
-          <p className="helper-text break-all font-mono">
-            SHA-256 {setup.script.sha256}
-          </p>
+          <HelperText className="break-all">
+            <Text mono>SHA-256 {setup.script.sha256}</Text>
+          </HelperText>
           <Button
             variant="outline"
             disabled={disabled || pending}
@@ -90,9 +94,9 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
                 : `Setup failed${result.exitCode === null ? '' : ` with exit code ${result.exitCode}`}.`}
           </StatusMessage>
           {result.sha256 !== setup?.script?.sha256 && (
-            <p className="helper-text break-all font-mono">
-              Last run SHA-256 {result.sha256}
-            </p>
+            <HelperText className="break-all">
+              <Text mono>Last run SHA-256 {result.sha256}</Text>
+            </HelperText>
           )}
           <Button
             variant="ghost"
@@ -124,9 +128,9 @@ export function WorktreeSetup({ api, sessionId, disabled, onRun }: Props) {
         tone="default"
         onConfirm={() => void run(true)}
       >
-        <p className="helper-text break-all font-mono">
-          {setup?.script?.sha256}
-        </p>
+        <HelperText className="break-all">
+          <Text mono>{setup?.script?.sha256}</Text>
+        </HelperText>
       </ConfirmDialog>
     </div>
   );

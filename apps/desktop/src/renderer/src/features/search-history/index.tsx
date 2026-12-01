@@ -9,7 +9,6 @@ import type {
   DesktopApi,
 } from '@nesvo/contracts';
 import { directoryLabel, ProviderGlyph } from '@/entities/session';
-import { formatRelativeTime } from '@/shared/lib/relative-time';
 import { useNow } from '@/shared/lib/use-now';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
@@ -18,6 +17,9 @@ import { Listbox } from '@/shared/ui/listbox';
 import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { SearchField } from '@/shared/ui/search-field';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { PanelStrip } from '@/shared/ui/panel';
+import { Text } from '@/shared/ui/text';
+import { RelativeTime } from '@/shared/ui/relative-time';
 
 export type HistorySearchDialogProps = {
   api: Pick<DesktopApi, 'searchHistory' | 'searchTranscripts'>;
@@ -247,6 +249,11 @@ export function HistorySearchDialog({
     );
   const open = (key: string) => rows.find(item => item.key === key)?.open();
 
+  const footerShown =
+    (!rows.length && eligible.some(computer => hosts[computer.id]?.page)) ||
+    computers.some(computer =>
+      hostStatus(computer, hosts[computer.id], includeTranscripts),
+    );
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent
@@ -297,8 +304,8 @@ export function HistorySearchDialog({
             }
           }}
         />
-        <div className="flex items-center border-b px-3.5 py-2">
-          <Label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <PanelStrip className="flex items-center px-3.5">
+          <Label className="flex items-center gap-2">
             <Checkbox
               checked={includeTranscripts}
               onCheckedChange={value => {
@@ -308,9 +315,11 @@ export function HistorySearchDialog({
                 setActiveKey('');
               }}
             />
-            Include CLI transcripts not yet imported
+            <Text size="xs" tone="muted" weight="normal">
+              Include CLI transcripts not yet imported
+            </Text>
           </Label>
-        </div>
+        </PanelStrip>
         {rows.length > 0 && (
           <Listbox
             id={RESULTS_ID}
@@ -331,9 +340,7 @@ export function HistorySearchDialog({
               trailing: (
                 <>
                   {directoryLabel(row.directory)} ·{' '}
-                  <time dateTime={row.at}>
-                    {formatRelativeTime(row.at, now)}
-                  </time>
+                  <RelativeTime at={row.at} now={now} hint={false} />
                 </>
               ),
             }))}
@@ -342,11 +349,11 @@ export function HistorySearchDialog({
               if (next) setActiveKey(next);
             }}
             onSelect={open}
-            className="max-h-[min(55vh,28rem)]"
+            className="max-h-112"
           />
         )}
-        {term && (
-          <div className="space-y-1 px-3.5 py-2.5 empty:hidden">
+        {term && (footerShown || pending) && (
+          <div className="space-y-1 px-3.5 py-2.5">
             {pending && (
               <StatusMessage tone="loading">
                 {includeTranscripts

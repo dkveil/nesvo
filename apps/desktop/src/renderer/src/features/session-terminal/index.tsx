@@ -1,10 +1,11 @@
 import type { Provider } from '@nesvo/contracts';
-import { formatRelativeTime } from '@/shared/lib/relative-time';
 import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
+import { RelativeTime } from '@/shared/ui/relative-time';
 
 type NoticeProps = {
   provider: Provider;
@@ -14,6 +15,8 @@ type NoticeProps = {
   disabled: boolean;
   onReturn: () => void;
 };
+
+const composerColumn = { maxWidth: 'var(--composer-max-width)' };
 
 export function TerminalHandoffNotice({
   provider,
@@ -28,16 +31,15 @@ export function TerminalHandoffNotice({
     <StatusMessage
       data-slot="terminal-handoff"
       variant="notice"
-      className="mx-auto max-w-(--composer-max-width)"
+      className="mx-auto"
+      style={composerColumn}
       title={
         <>
           Open in {terminal ?? 'a terminal'}
-          <span className="font-normal text-muted-foreground">
+          <Text weight="normal" tone="muted">
             {' · '}
-            <time dateTime={attachedAt}>
-              {formatRelativeTime(attachedAt, now)}
-            </time>
-          </span>
+            <RelativeTime at={attachedAt} now={now} hint={false} />
+          </Text>
         </>
       }
       actions={

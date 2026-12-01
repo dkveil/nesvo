@@ -13,6 +13,8 @@ import {
 } from '@/shared/ui/dialog';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 
 export function FullAccessDialog({
   directory,
@@ -66,21 +68,23 @@ export function FullAccessDialog({
             network and access sensitive data available to your account.
           </DialogDescription>
         </DialogHeader>
-        <p className="helper-text flex min-w-0 items-center gap-1.5 rounded-control bg-code-background px-3 py-2">
+        <HelperText className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0">Session folder ·</span>
-          <MiddleTruncatedText path value={directory} className="font-mono" />
-        </p>
-        <Label className="flex items-center gap-2 text-ui">
+          <Text mono className="min-w-0">
+            <MiddleTruncatedText path value={directory} />
+          </Text>
+        </HelperText>
+        <Label className="flex items-center gap-2">
           <Checkbox
             checked={acknowledged}
             disabled={pending}
             onCheckedChange={value => setAcknowledged(value === true)}
           />
-          I understand
+          <Text size="ui">I understand</Text>
         </Label>
         {error && <StatusMessage tone="error">{error}</StatusMessage>}
         {reReview && (
-          <Label className="flex items-center gap-2 text-ui">
+          <Label className="flex items-center gap-2">
             <Checkbox
               checked={reviewedAgain}
               disabled={pending}
@@ -89,7 +93,7 @@ export function FullAccessDialog({
                 if (value === true) reReview.onConfirm();
               }}
             />
-            {reReview.description}
+            <Text size="ui">{reReview.description}</Text>
           </Label>
         )}
         <DialogFooter>

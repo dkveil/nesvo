@@ -9,6 +9,8 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
+import { List, ListItem } from '@/shared/ui/list';
 
 type SubsessionBarProps = {
   overview: SubsessionOverview<Session>;
@@ -36,9 +38,9 @@ export function SubsessionBar({
   const content = (
     <>
       <StatusDot tone="info" variant="spinner" />
-      <span className="truncate tabular-nums" aria-live="polite">
+      <Text tabular className="truncate" aria-live="polite">
         {label}
-      </span>
+      </Text>
     </>
   );
   return (
@@ -59,12 +61,10 @@ export function SubsessionBar({
               {content}
             </Button>
           ) : (
-            <StatusMessage
-              tone="loading"
-              layout="compact"
-              className="text-xs tabular-nums"
-            >
-              {label}
+            <StatusMessage tone="loading" layout="compact">
+              <Text size="xs" tabular>
+                {label}
+              </Text>
             </StatusMessage>
           )}
         </div>
@@ -81,9 +81,9 @@ export function SubsessionBar({
         <SectionLabel inset as="h2" count={entries.length}>
           Agents
         </SectionLabel>
-        <ul role="list" className="space-y-px">
+        <List className="space-y-px">
           {entries.map(entry => (
-            <li key={entityKey(entry.session)}>
+            <ListItem key={entityKey(entry.session)}>
               <SubsessionRow
                 entry={entry}
                 now={now}
@@ -95,9 +95,9 @@ export function SubsessionBar({
                 }}
                 onStop={() => onStopChild(entry.session)}
               />
-            </li>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       </PopoverContent>
     </Popover>
   );

@@ -6,6 +6,7 @@ import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PanelBody } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { CodeBlock } from '@/shared/ui/code-block';
 
 export function ClaudeTerminal({
   session,
@@ -46,68 +47,76 @@ export function ClaudeTerminal({
           follow.current =
             node.scrollHeight - node.scrollTop - node.clientHeight < 32;
         }}
-        className="space-y-3 px-3 py-4 font-mono text-xs"
+        className="px-3 py-4"
       >
-        {!items.length && (
-          <StatusMessage tone="info">
-            Tool calls and output appear here as Claude works.
-          </StatusMessage>
-        )}
-        {session.activityTruncatedRunIds.length > 0 && (
-          <StatusMessage tone="info">
-            Some activity was truncated.
-          </StatusMessage>
-        )}
-        {items.map(item => (
-          <div key={item.runId + '/' + item.id} className="space-y-1">
-            <Text
-              as="div"
-              tone="muted"
-              className="flex items-baseline justify-between gap-2"
-            >
-              <span>{item.title}</span>
-              <span>{item.status}</span>
-            </Text>
-            {item.detail && (
-              <Text as="div" breakAnywhere className="whitespace-pre-wrap">
-                {item.kind === 'command' ? '$ ' : ''}
-                {item.kind === 'command'
-                  ? item.detail
-                  : item.detail
-                      .split('\n')
-                      .map((line, index) =>
-                        item.paths.includes(line) ? (
-                          <MiddleTruncatedText key={index} value={line} />
-                        ) : (
-                          <div key={index}>{line}</div>
-                        ),
-                      )}
+        <Text as="div" mono size="xs" className="space-y-3">
+          {!items.length && (
+            <StatusMessage tone="info">
+              Tool calls and output appear here as Claude works.
+            </StatusMessage>
+          )}
+          {session.activityTruncatedRunIds.length > 0 && (
+            <StatusMessage tone="info">
+              Some activity was truncated.
+            </StatusMessage>
+          )}
+          {items.map(item => (
+            <div key={item.runId + '/' + item.id} className="space-y-1">
+              <Text
+                as="div"
+                tone="muted"
+                className="flex items-baseline justify-between gap-2"
+              >
+                <span>{item.title}</span>
+                <span>{item.status}</span>
               </Text>
-            )}
-            {item.output && (
-              <pre className="rounded-surface bg-code-background p-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {item.kind === 'file-change'
-                  ? item.output.split('\n').map((line, index) => (
-                      <Text
-                        key={index}
-                        tone={
-                          line.startsWith('+')
-                            ? 'success'
-                            : line.startsWith('-')
-                              ? 'error'
-                              : undefined
-                        }
-                      >
-                        {line}
-                        {'\n'}
-                      </Text>
-                    ))
-                  : item.output}
-              </pre>
-            )}
-            {item.truncated && <Text tone="muted">Output truncated</Text>}
-          </div>
-        ))}
+              {item.detail && (
+                <Text as="div" breakAnywhere className="whitespace-pre-wrap">
+                  {item.kind === 'command' ? '$ ' : ''}
+                  {item.kind === 'command'
+                    ? item.detail
+                    : item.detail
+                        .split('\n')
+                        .map((line, index) =>
+                          item.paths.includes(line) ? (
+                            <MiddleTruncatedText key={index} value={line} />
+                          ) : (
+                            <div key={index}>{line}</div>
+                          ),
+                        )}
+                </Text>
+              )}
+              {item.output && (
+                <CodeBlock
+                  code={item.output}
+                  variant="flat"
+                  wrap
+                  copyable={false}
+                  maxHeightClassName={null}
+                >
+                  {item.kind === 'file-change'
+                    ? item.output.split('\n').map((line, index) => (
+                        <Text
+                          key={index}
+                          tone={
+                            line.startsWith('+')
+                              ? 'success'
+                              : line.startsWith('-')
+                                ? 'error'
+                                : undefined
+                          }
+                        >
+                          {line}
+                          {'\n'}
+                        </Text>
+                      ))
+                    : item.output}
+                </CodeBlock>
+              )}
+              {item.truncated && <Text tone="muted">Output truncated</Text>}
+            </div>
+          ))}
+        </Text>
       </PanelBody>
     </SidePanel>
   );

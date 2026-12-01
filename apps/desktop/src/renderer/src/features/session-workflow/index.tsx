@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { ExternalLink, RefreshCw, Workflow } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import type { DefinitionCatalog, DesktopApi, Session } from '@nesvo/contracts';
 import { errorDetail, type Provider } from '@/entities/session';
 import { Chip } from '@/shared/ui/chip';
@@ -22,6 +21,10 @@ import {
   type AssignedWorkflow,
   type WorkflowRoot,
 } from './workflow-options';
+import { Text } from '@/shared/ui/text';
+import { SectionLabel } from '@/shared/ui/section-label';
+import { Spinner } from '@/shared/ui/spinner';
+import { Separator } from '@/shared/ui/separator';
 
 export type SessionWorkflowChipProps = {
   hostId: string;
@@ -57,9 +60,9 @@ const workflowOptions = (catalog: DefinitionCatalog) =>
           label: workflow.name,
           group: rootLabels[root],
           description: issues.length ? (
-            <span className="text-warning-foreground">
+            <Text tone="warning">
               {issues.map(issue => issue.message).join(' · ')}
-            </span>
+            </Text>
           ) : undefined,
         } satisfies ListboxOption<string>,
       };
@@ -147,19 +150,14 @@ export function SessionWorkflowChip({
         className="flex flex-col gap-2 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="helper-text font-medium">Workflow for the next run</p>
+          <SectionLabel>Workflow for the next run</SectionLabel>
           <IconButton
             label="Refresh"
             size={24}
             disabled={state.status === 'loading'}
             onClick={load}
           >
-            <RefreshCw
-              className={cn(
-                state.status === 'loading' &&
-                  'animate-spin motion-reduce:animate-none',
-              )}
-            />
+            {state.status === 'loading' ? <Spinner /> : <RefreshCw />}
           </IconButton>
         </div>
         {state.status === 'error' && (
@@ -194,8 +192,9 @@ export function SessionWorkflowChip({
             No project or global workflows yet.
           </StatusMessage>
         )}
+        {assigned && <Separator />}
         {assigned && (
-          <div className="border-t pt-2">
+          <div>
             <Button
               type="button"
               variant="ghost"

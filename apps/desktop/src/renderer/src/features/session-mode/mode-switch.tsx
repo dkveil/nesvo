@@ -70,7 +70,7 @@ export function ModeSwitch({
             className="min-w-0"
           >
             {chosen === 'full-access' ? (
-              <Badge size="sm" tone="warning" className="text-xs">
+              <Badge size="sm" tone="warning">
                 {label}
               </Badge>
             ) : (
@@ -118,7 +118,6 @@ export function ModeSwitch({
             label="Permission mode"
             size="md"
             fullWidth
-            className="[&_[role=radio]]:text-foreground [&_[role=radio][aria-checked=true]]:font-semibold"
             disabled={!!readOnlyReason}
             describedBy={descriptionId}
             value={chosen}

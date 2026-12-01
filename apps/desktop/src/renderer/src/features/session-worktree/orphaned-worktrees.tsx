@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   api: Pick<
@@ -113,7 +114,9 @@ function ComputerWorktrees({
             description={
               <div className="min-w-0 space-y-1">
                 {item.sessionTitle && <p>{item.branch}</p>}
-                <p className="break-all font-mono text-2xs">{item.directory}</p>
+                <Text as="p" mono size="2xs" className="break-all">
+                  {item.directory}
+                </Text>
               </div>
             }
           >

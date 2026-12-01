@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/button';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
 
 export function PermissionRules({
   rules,
@@ -36,10 +37,9 @@ export function PermissionRules({
           <SettingsRow
             key={rule.id}
             title={
-              <MiddleTruncatedText
-                value={rule.pattern}
-                className="font-mono text-xs"
-              />
+              <Text mono size="xs" className="min-w-0">
+                <MiddleTruncatedText value={rule.pattern} />
+              </Text>
             }
             description={
               <span className="flex min-w-0 items-center gap-1.5">

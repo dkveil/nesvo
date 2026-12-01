@@ -34,6 +34,8 @@ import {
   typedCommandOf,
   unavailableReason,
 } from './skill-command';
+import { PanelStrip } from '@/shared/ui/panel';
+import { Separator } from '@/shared/ui/separator';
 
 export type SelectedSkill = SkillReference & { description: string };
 
@@ -424,7 +426,8 @@ export function SelectSkill({
         surface="solid"
         size="trigger"
         padding="none"
-        className="flex max-h-[min(22rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"
+        scroll
+        className="flex flex-col overflow-hidden"
         onOpenAutoFocus={event => {
           event.preventDefault();
           if (manualOpen) filter.current?.focus();
@@ -440,7 +443,7 @@ export function SelectSkill({
         onKeyDown={onKeyDown}
       >
         {manualOpen && (
-          <div className="flex shrink-0 items-center border-b pr-1.5">
+          <PanelStrip className="flex items-center py-0 pr-1.5 pl-0">
             <SearchField
               ref={filter}
               variant="bar"
@@ -465,7 +468,7 @@ export function SelectSkill({
             >
               <RefreshCw />
             </IconButton>
-          </div>
+          </PanelStrip>
         )}
         {loading && (
           <StatusMessage tone="loading" className="px-3 py-2.5">
@@ -543,10 +546,11 @@ export function SelectSkill({
         )}
         {((commandsEnabled && commandIssue) ||
           (catalog && (catalog.truncated || catalog.issues.length > 0))) && (
-          <StatusMessage
-            tone="warning"
-            className="shrink-0 border-t px-3 py-1.5"
-          >
+          <Separator />
+        )}
+        {((commandsEnabled && commandIssue) ||
+          (catalog && (catalog.truncated || catalog.issues.length > 0))) && (
+          <StatusMessage tone="warning" className="shrink-0 px-3 py-1.5">
             Some skills or commands are unavailable. Open Skills for details.
           </StatusMessage>
         )}
