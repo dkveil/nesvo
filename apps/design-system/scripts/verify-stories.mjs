@@ -80,7 +80,7 @@ try {
             const notice = await page
               .locator('[data-slot="status-message"]')
               .textContent();
-            assert.match(notice, /^Blocked: .*\.tsx?:\d+/);
+            assert.match(notice, /^Blocked: [\w./-]+\.tsx?:\d+$/);
           }
           if (story.id === boundaryStory) {
             await page
