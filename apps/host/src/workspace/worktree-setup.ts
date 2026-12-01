@@ -106,8 +106,9 @@ export async function executeWorktreeSetup(
     writeFileSync(approval, '', { flag: 'wx', mode: 0o600 });
   }
 
+  await terminalEnvironment.prepareFolder(worktree);
   const env: NodeJS.ProcessEnv = {
-    ...terminalEnvironment.childEnvironment(),
+    ...terminalEnvironment.childEnvironment({ folder: worktree }),
     ELECTRON_RUN_AS_NODE: '1',
   };
   let result: SessionWorktreeSetupResult;
