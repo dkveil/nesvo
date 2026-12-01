@@ -804,12 +804,20 @@ test('an ssh-agent started by the profile during the read is stopped', posixOnly
   const agent = join(directory, 'ssh-agent');
   const { copyFile } = await import('node:fs/promises');
   const { spawn } = await import('node:child_process');
+  const start = async () => {
+    const child = spawn(agent, ['60'], { stdio: 'ignore' });
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    t.after(() => child.kill('SIGKILL'));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return { child, exited };
+  };
   await copyFile('/bin/sleep', agent);
   await chmod(agent, 0o755);
-  const child = spawn(agent, ['60'], { stdio: 'ignore' });
-  t.after(() => child.kill('SIGKILL'));
-  await new Promise(resolve => setTimeout(resolve, 200));
-  const exited = new Promise(resolve => child.once('exit', resolve));
+  let { child, exited } = await start();
+  if (child.exitCode !== null) {
+    await writeFile(agent, '#!/bin/sh\nwhile :; do sleep 1; done\n');
+    ({ child, exited } = await start());
+  }
   const variables = {
     SSH_AGENT_PID: String(child.pid),
     SSH_AUTH_SOCK: '/tmp/ssh-new/agent.1',

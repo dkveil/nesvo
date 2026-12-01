@@ -39,6 +39,13 @@ const viaCaller = {
     'Starts the host with the main process environment after it was hydrated from the source.',
 };
 
+const rawEnvironment = {
+  'apps/desktop/src/main/host-client.ts':
+    'Starts the host with the main process environment after it was hydrated from the source.',
+  'apps/host/src/providers/profiles.ts':
+    'Checks the owner of a provider profile folder with Windows PowerShell in the host process environment, a Nesvo check rather than a user program.',
+};
+
 const walk = directory =>
   readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
@@ -82,7 +89,7 @@ test('no process launch spreads the raw host environment', () => {
   ].filter(file => !file.replaceAll('\\', '/').includes('/environment/'));
   const offenders = files.flatMap(file => {
     const name = relative(root, file).replaceAll('\\', '/');
-    if (name === 'apps/desktop/src/main/host-client.ts') return [];
+    if (Object.hasOwn(rawEnvironment, name)) return [];
     return readFileSync(file, 'utf8')
       .split('\n')
       .flatMap((line, index) =>

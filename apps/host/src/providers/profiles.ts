@@ -37,7 +37,7 @@ async function ownedDirectory(path: string, signal: AbortSignal) {
         ],
         {
           env: {
-            ...terminalEnvironment.childEnvironment(),
+            ...process.env,
             NESVO_PROFILE_DIRECTORY: canonical,
           },
           signal,
