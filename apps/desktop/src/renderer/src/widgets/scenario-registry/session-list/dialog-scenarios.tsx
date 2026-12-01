@@ -21,6 +21,7 @@ import { press, typeInto, waitFor } from '../scenario-play';
 import { CardHarness } from './card-harness';
 import { DeletionHarness } from './deletion-harness';
 import { DialogHarness } from './dialog-harness';
+import { historySearchScenario } from './history-search-scenario';
 import { PaletteHarness } from './palette-harness';
 import { ResumeListHarness } from './resume-list-harness';
 import { SidebarHarness } from './sidebar-harness';
@@ -503,11 +504,7 @@ export const dialogScenarios: Scenario[] = [
       );
     },
   },
-  blocked(
-    'GA-13',
-    'History search results and transcript scope',
-    'HistorySearchDialog calls window.nesvo directly for each computer (features/search-history/index.tsx:181, :186). Inject a search(hostId, query) function to gallery results, empty and error states.',
-  ),
+  historySearchScenario,
   blocked(
     'GA-19',
     'Automation busy banner and assistant dock launcher',
