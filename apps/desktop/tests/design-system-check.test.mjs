@@ -4,15 +4,20 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { analyzeRenderer } from '../../../scripts/design-system-check.mjs';
 
-function analyze(files, documentation = '') {
+function analyze(files, documentation = '', stories = {}) {
   const rendererRoot = resolve('fixture-renderer');
-  const sources = new Map(
-    Object.entries({
+  const catalogRoot = resolve('fixture-design-system/src/catalog');
+  const sources = new Map([
+    ...Object.entries({
       'jsx.d.ts':
         'declare namespace JSX { interface Element { jsx: true } interface IntrinsicElements { [tag: string]: any } }',
       ...files,
     }).map(([file, source]) => [resolve(rendererRoot, file), source]),
-  );
+    ...Object.entries(stories).map(([file, source]) => [
+      resolve(catalogRoot, file),
+      source,
+    ]),
+  ]);
   const options = { strict: true, jsx: ts.JsxEmit.Preserve, types: [] };
   const host = ts.createCompilerHost(options);
   const originalRead = host.getSourceFile;
@@ -35,6 +40,7 @@ function analyze(files, documentation = '') {
     ts.createProgram([...sources.keys()], options, host),
     rendererRoot,
     documentation,
+    catalogRoot,
   );
 }
 
@@ -100,6 +106,28 @@ test('checks layout in JSX attributes and groups nested render helpers', () => {
   assert.equal(report.inventory.totals['no-component'], 1);
 });
 
+test('treats container queries as layout but keeps other arbitrary values out', () => {
+  const report = analyze({
+    'pages/workspace/header.tsx': [
+      'export const Header = () => <nav className="@container/crumbs @container flex">',
+      '  <span className="hidden @min-[10rem]/crumbs:flex @max-[2.5rem]:hidden @2xl:grid-cols-2" />',
+      '  <span className="@min-[10px]/crumbs:flex @min-[10rem]:bg-accent max-[1199px]:relative @container!" />',
+      '</nav>;',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    report.violations
+      .filter(item => item.rule === 'class-allowlist')
+      .map(item => item.token),
+    [
+      '@min-[10px]/crumbs:flex',
+      '@min-[10rem]:bg-accent',
+      'max-[1199px]:relative',
+      '@container!',
+    ],
+  );
+});
+
 test('allows only the two exact native exceptions', () => {
   const report = analyze({
     'widgets/conversation/index.tsx': [
@@ -125,7 +153,7 @@ test('allows only the two exact native exceptions', () => {
   );
 });
 
-test('counts variants by symbol and checks literal and default specimens in the catalog', () => {
+test('counts variants by symbol and checks literal and default specimens in catalog stories', () => {
   const report = analyze(
     {
       'shared/ui/control.tsx': [
@@ -147,14 +175,17 @@ test('counts variants by symbol and checks literal and default specimens in the 
         'const Control = () => <span />;',
         'export const View = () => <><Alias /><Ui.Control tone={tone} size={size} /><Alias tone="danger" size={2} /><Control /></>;',
       ].join('\n'),
-      'widgets/component-catalog/demo.tsx': [
-        'import { Control } from "../../shared/ui";',
-        'import { Badge } from "../../entities/demo/badge";',
-        'declare const tone: "danger";',
-        'export const Specimens = () => <><Control /><Control tone={tone} size={2} /><Control {...{tone, size: 2}} /><Badge /><button className={tone} style={{color: "red"}} /></>;',
-      ].join('\n'),
     },
     '## Components\n\n**Control** — a control.\n\n**Badge** — a badge.\n\nMissing is a word in prose.',
+    {
+      'demo.stories.tsx': [
+        'import { Control } from "../../../fixture-renderer/shared/ui";',
+        'import { Badge } from "../../../fixture-renderer/entities/demo/badge";',
+        'declare const tone: "danger";',
+        'const Specimens = () => <><Control /><Control tone={tone} size={2} /><Control {...{tone, size: 2}} /><Badge /><button className={tone} style={{color: "red"}} /></>;',
+        'export default { title: "Catalog/Demo", component: Specimens };',
+      ].join('\n'),
+    },
   );
   const control = report.variantBudget.components.find(
     component => component.name === 'Control',

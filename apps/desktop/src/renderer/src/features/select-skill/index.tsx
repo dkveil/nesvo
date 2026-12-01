@@ -423,7 +423,6 @@ export function SelectSkill({
         sideOffset={8}
         collisionPadding={{ top: 56, right: 12, bottom: 12, left: 12 }}
         aria-label="Skill menu"
-        surface="solid"
         size="trigger"
         padding="none"
         scroll

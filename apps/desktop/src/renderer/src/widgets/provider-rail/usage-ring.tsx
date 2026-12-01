@@ -1,7 +1,8 @@
-import { cn } from '@/shared/lib/cn';
 import { ProviderGlyph, type Provider } from '@/entities/session';
 import { Indicator } from '@/shared/ui/indicator';
+import { MeterRing } from '@/shared/ui/meter-ring';
 import { StatusDot } from '@/shared/ui/status-dot';
+import { Text } from '@/shared/ui/text';
 import type { AllowanceLevel, IndicatorState } from './usage-state';
 
 type Props = {
@@ -11,63 +12,28 @@ type Props = {
   state: IndicatorState;
 };
 
-const RING_RADIUS = 15;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const levelTones = {
+  high: 'success',
+  medium: 'warning',
+  low: 'error',
+} as const satisfies Record<AllowanceLevel, string>;
 
 export function UsageRing({ provider, remaining, level, state }: Props) {
-  const hasArc = remaining !== null;
-  const offset = RING_CIRCUMFERENCE * (1 - (remaining ?? 0) / 100);
   const ring = (
-    <span className="relative grid size-6 place-items-center">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 36 36"
-        className="pointer-events-none absolute inset-0 size-full -rotate-90"
+    <Text
+      tone={state === 'offline' || !level ? 'muted' : levelTones[level]}
+      className="flex"
+    >
+      <MeterRing
+        value={remaining}
+        stale={state === 'stale'}
+        pending={state === 'checking'}
       >
-        <circle
-          cx="18"
-          cy="18"
-          r={RING_RADIUS}
-          fill="none"
-          strokeWidth="2.5"
-          strokeDasharray={hasArc ? undefined : '2 3'}
-          className={cn(
-            'stroke-(--usage-ring-track)',
-            state === 'checking' && 'animate-pulse',
-          )}
-        />
-        {hasArc && (
-          <circle
-            cx="18"
-            cy="18"
-            r={RING_RADIUS}
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeDasharray={RING_CIRCUMFERENCE}
-            strokeDashoffset={offset}
-            className={cn(
-              'transition-[stroke-dashoffset] duration-slow ease-out',
-              state === 'offline'
-                ? 'stroke-muted-foreground/60'
-                : [
-                    level === 'high' && 'stroke-success-foreground',
-                    level === 'medium' && 'stroke-warning-foreground',
-                    level === 'low' && 'stroke-error-foreground',
-                  ],
-              state === 'stale' && 'opacity-45',
-            )}
-          />
-        )}
-      </svg>
-      <ProviderGlyph
-        provider={provider}
-        className={cn(
-          'size-3.5',
-          state === 'current' ? 'text-foreground' : 'text-muted-foreground',
-        )}
-      />
-    </span>
+        <Text tone={state === 'current' ? 'default' : 'muted'} className="flex">
+          <ProviderGlyph provider={provider} className="size-3.5" />
+        </Text>
+      </MeterRing>
+    </Text>
   );
   if (state !== 'offline' && state !== 'stale') return ring;
   return (

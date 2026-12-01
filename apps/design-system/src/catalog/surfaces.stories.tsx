@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { PageColumn } from '@/shared/ui/page-column';
 import { ScrollArea } from '@/shared/ui/scroll-area';
@@ -302,7 +303,7 @@ function LayoutSpecimens() {
   );
 }
 
-export function SurfacesSection() {
+function SurfacesSection() {
   return (
     <CatalogSection
       id="surfaces"
@@ -403,6 +404,9 @@ export function SurfacesSection() {
           <Panel surface="floating" className="p-2">
             <p className="helper-text">Sample overlay</p>
           </Panel>
+          <Panel surface="code" className="max-h-24 overflow-auto px-3 py-2">
+            <p className="helper-text">Sample diff surface</p>
+          </Panel>
           <Toolbar bordered={false} label="Borderless sample tools">
             <IconButton label="Refresh">
               <RefreshCw />
@@ -413,6 +417,9 @@ export function SurfacesSection() {
       <Specimen title="PanelStrip" source="shared/ui/panel.tsx">
         <PanelStrip as="div" edge="bottom" className="text-ui">
           Summary
+        </PanelStrip>
+        <PanelStrip as="header" sticky className="text-ui">
+          Sticky file header
         </PanelStrip>
         <PanelStrip
           as="header"
@@ -510,3 +517,12 @@ export function SurfacesSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Surfaces',
+  component: SurfacesSection,
+} satisfies Meta<typeof SurfacesSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

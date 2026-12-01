@@ -14,13 +14,11 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-type PopoverSurface = 'glass' | 'solid';
 type PopoverSize = 'md' | 'lg' | 'trigger';
 
 type PopoverContentProps = React.ComponentProps<
   typeof PopoverPrimitive.Content
 > & {
-  surface?: PopoverSurface;
   size?: PopoverSize;
   padding?: 'none' | 'sm' | 'md';
   scroll?: boolean;
@@ -31,7 +29,6 @@ function PopoverContent({
   align = 'center',
   sideOffset = 4,
   collisionPadding = 8,
-  surface = 'glass',
   size,
   padding = 'md',
   scroll = false,
@@ -41,15 +38,11 @@ function PopoverContent({
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
-        data-surface={surface}
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          'z-50 origin-(--radix-popover-content-transform-origin) rounded-surface border text-popover-foreground outline-hidden duration-base ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]',
-          surface === 'glass' && 'glass-popover',
-          surface === 'solid' &&
-            'border-(--popover-border) bg-popover shadow-(--popover-shadow)',
+          'z-50 origin-(--radix-popover-content-transform-origin) rounded-surface border border-(--popover-border) bg-popover text-popover-foreground shadow-(--popover-shadow) outline-hidden duration-base ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]',
           size === undefined && 'w-72',
           size === 'md' && 'w-[min(20rem,calc(100vw-1rem))]',
           size === 'lg' && 'w-[min(26rem,calc(100vw-1rem))]',

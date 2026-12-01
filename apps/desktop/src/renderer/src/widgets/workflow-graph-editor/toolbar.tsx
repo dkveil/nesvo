@@ -20,6 +20,7 @@ import { Button } from '@/shared/ui/button';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
+import { InlineInputFrame } from '@/shared/ui/inline-input-frame';
 import { Toolbar as ToolbarRow, ToolbarSeparator } from '@/shared/ui/panel';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Hint } from '@/shared/ui/tooltip';
@@ -88,18 +89,19 @@ export function EditorToolbar({
         <Text tone="muted" className="shrink-0">
           <Workflow className="size-4" aria-hidden="true" />
         </Text>
-        <Input
-          variant="ghost"
-          aria-label="Workflow name"
-          data-editor-name
-          value={state.document.name}
-          placeholder="Untitled workflow"
-          spellCheck={false}
-          onChange={event =>
-            state.setWorkflowFields({ name: event.target.value })
-          }
-          className="focus-ring w-56 min-w-0 rounded-control px-1.5"
-        />
+        <InlineInputFrame className="w-56">
+          <Input
+            variant="ghost"
+            aria-label="Workflow name"
+            data-editor-name
+            value={state.document.name}
+            placeholder="Untitled workflow"
+            spellCheck={false}
+            onChange={event =>
+              state.setWorkflowFields({ name: event.target.value })
+            }
+          />
+        </InlineInputFrame>
         <Badge appearance="outline" size="xs">
           {scopeLabels[state.document.scope]}
         </Badge>

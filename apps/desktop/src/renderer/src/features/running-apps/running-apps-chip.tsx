@@ -5,8 +5,7 @@ import { Chip } from '@/shared/ui/chip';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { Button } from '@/shared/ui/button';
 import { ListRow } from '@/shared/ui/list-row';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import { Hint } from '@/shared/ui/tooltip';
+import { ChipPicker } from '@/shared/ui/chip-picker';
 import { runningAppsSummary } from './running-apps-summary';
 import { List, ListItem } from '@/shared/ui/list';
 import { Text } from '@/shared/ui/text';
@@ -108,33 +107,27 @@ export function RunningAppsChip(props: RunningAppsProps) {
     ? 'Servers on ports ' + servers.map(app => app.port).join(', ')
     : 'Other ports';
   return (
-    <Popover>
-      <Hint label={label}>
-        <PopoverTrigger asChild>
-          <Chip
-            size="sm"
-            aria-label={label}
-            data-running-apps=""
-            icon={<RadioTower aria-hidden="true" />}
-          >
-            <Text mono tabular>
-              {servers.length
-                ? `Servers ${runningAppsSummary(servers)}`
-                : 'Other ports'}
-            </Text>
-          </Chip>
-        </PopoverTrigger>
-      </Hint>
-      <PopoverContent
-        align="start"
-        aria-label="Servers"
-        surface="solid"
-        size="md"
-        padding="sm"
-        scroll
-      >
-        <PortLists {...props} />
-      </PopoverContent>
-    </Popover>
+    <ChipPicker
+      label="Servers"
+      side="bottom"
+      hint={label}
+      trigger={
+        <Chip
+          size="sm"
+          aria-label={label}
+          data-running-apps=""
+          icon={<RadioTower aria-hidden="true" />}
+        >
+          <Text mono tabular>
+            {servers.length
+              ? `Servers ${runningAppsSummary(servers)}`
+              : 'Other ports'}
+          </Text>
+        </Chip>
+      }
+      className="p-1"
+    >
+      <PortLists {...props} />
+    </ChipPicker>
   );
 }

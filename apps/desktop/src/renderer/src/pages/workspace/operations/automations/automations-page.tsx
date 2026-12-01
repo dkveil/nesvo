@@ -5,7 +5,7 @@ import {
   type AutomationValues,
 } from '@/features/edit-automation';
 import { entityKey } from '@/shared/lib/host-key';
-import { Button } from '@/shared/ui/button';
+import { AutomationBusy } from '@/widgets/automations';
 import type { ScheduledJob, ScheduledJobRun } from '@/entities/scheduled-job';
 import { supportsScheduledJobs } from './use-scheduled-jobs';
 import type { Dispatch, SetStateAction, RefObject } from 'react';
@@ -97,20 +97,12 @@ export function createAutomationsPage({
     if (session) await stopAutomation(session);
   };
   const automationBusy = (session: Session, reportKey = '') => (
-    <>
-      {automationLabel(session)} is running ·{' '}
-      <Button
-        type="button"
-        variant="link"
-        size="inline"
-        disabled={
-          session.status !== 'running' || !store.hostReady(session.hostId)
-        }
-        onClick={() => void stopAutomation(session, reportKey)}
-      >
-        {session.status === 'stopping' ? 'Stopping…' : 'Stop'}
-      </Button>
-    </>
+    <AutomationBusy
+      label={automationLabel(session)}
+      stopping={session.status === 'stopping'}
+      canStop={session.status === 'running' && store.hostReady(session.hostId)}
+      onStop={() => void stopAutomation(session, reportKey)}
+    />
   );
   const automationComputers = store.computers.filter(supportsScheduledJobs);
   const automationJob =

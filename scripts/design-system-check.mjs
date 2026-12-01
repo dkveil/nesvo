@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import ts from 'typescript';
 
 const rendererPath = 'apps/desktop/src/renderer/src';
-const catalogPath = 'widgets/component-catalog/';
+const catalogPath = 'apps/design-system/src/catalog';
 const intrinsicTags = new Set(
   'div span p section form nav header footer main aside article fieldset template'.split(
     ' ',
@@ -58,7 +58,7 @@ const layoutClasses = [
   /^(?:aspect-(?:auto|square|video|\d+(?:\/[1-9]\d*)?)|object-(?:contain|cover|fill|none|scale-down|bottom|center|left(?:-bottom|-top)?|right(?:-bottom|-top)?|top))$/,
 ];
 const responsivePrefix =
-  /^(?:(?:sm|md|lg|xl|2xl)|@(?:(?:min|max)-)?(?:3xs|2xs|xs|sm|md|lg|xl|[2-7]xl)(?:\/[\w-]+)?)$/;
+  /^(?:(?:max-)?(?:sm|md|lg|xl|2xl|dock)|@(?:(?:min|max)-)?(?:3xs|2xs|xs|sm|md|lg|xl|[2-7]xl)(?:\/[\w-]+)?)$/;
 const allowedStyleKeys = new Set([
   'width',
   'height',
@@ -79,18 +79,28 @@ const hints = {
   'variant-underused':
     'Merge or remove values with fewer than two production uses.',
   'doc-missing': 'Add a component entry to docs/design-system.md.',
-  'catalog-missing': 'Render this component in the component catalog.',
+  'catalog-missing':
+    'Render this component in a catalog story in apps/design-system/src/catalog.',
   'catalog-variant-missing':
-    'Show this value in the catalog with a literal prop or omit the prop to show its default.',
+    'Show this value in a catalog story with a literal prop or omit the prop to show its default.',
 };
 
+const containerUtility = /^@container(?:\/[\w-]+)?$/;
+const containerSizePrefix =
+  /^@(?:min|max)-\[\d+(?:\.\d+)?rem\](?:\/[\w-]+)?$/;
+
 function isLayoutClass(token) {
-  if (/[\[\]()!]/.test(token)) return false;
   const parts = token.split(':');
   const utility = parts.pop();
+  if (/[\[\]()!]/.test(utility)) return false;
   return (
-    parts.every(prefix => responsivePrefix.test(prefix)) &&
-    layoutClasses.some(pattern => pattern.test(utility))
+    parts.every(
+      prefix =>
+        !/[()!]/.test(prefix) &&
+        (responsivePrefix.test(prefix) || containerSizePrefix.test(prefix)),
+    ) &&
+    (containerUtility.test(utility) ||
+      layoutClasses.some(pattern => pattern.test(utility)))
   );
 }
 
@@ -923,8 +933,33 @@ function areaOf(file) {
   return parts.length === 1 ? 'app shell' : parts.slice(0, 2).join('/');
 }
 
-export function analyzeRenderer(program, rendererRoot, documentation) {
+function catalogSourcesOf(program, catalogRoot) {
+  if (!catalogRoot) return [];
+  return program
+    .getSourceFiles()
+    .map(source => ({
+      source,
+      file: relative(catalogRoot, source.fileName).replaceAll('\\', '/'),
+    }))
+    .filter(
+      ({ source, file }) =>
+        !source.isDeclarationFile &&
+        !isAbsolute(file) &&
+        !file.startsWith('../') &&
+        /\.tsx?$/.test(file),
+    )
+    .map(({ source, file }) => ({ source, file: `catalog/${file}` }))
+    .sort((a, b) => a.file.localeCompare(b.file));
+}
+
+export function analyzeRenderer(
+  program,
+  rendererRoot,
+  documentation,
+  catalogRoot = null,
+) {
   const checker = program.getTypeChecker();
+  const catalogSources = catalogSourcesOf(program, catalogRoot);
   const sources = program
     .getSourceFiles()
     .map(source => ({
@@ -969,12 +1004,11 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
     const components = collectComponents(checker, source);
     const violatingPositions = [];
     const libraryFile = isLibrary(file);
-    const catalogFile = file.startsWith(catalogPath);
     if (libraryFile) {
       librarySources.add(source);
       for (const component of components)
         componentsByNode.set(component.node, { ...component, file });
-    } else if (!catalogFile) {
+    } else {
       walk(source, node => {
         if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node))
           return;
@@ -990,9 +1024,7 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
       const start = node.getStart();
       const category = libraryFile
         ? 'library'
-        : catalogFile
-          ? 'catalog'
-          : violatingPositions.some(
+        : violatingPositions.some(
                 position => position >= start && position < node.end,
               )
             ? 'violating'
@@ -1036,8 +1068,16 @@ export function analyzeRenderer(program, rendererRoot, documentation) {
       if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node))
         return;
       const component = componentAtTag(checker, library, node.tagName);
-      if (component)
-        countUsage(checker, component, node, file.startsWith(catalogPath));
+      if (component) countUsage(checker, component, node, false);
+    });
+  }
+  for (const { source } of catalogSources) {
+    inventory.totals.catalog += collectComponents(checker, source).length;
+    walk(source, node => {
+      if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node))
+        return;
+      const component = componentAtTag(checker, library, node.tagName);
+      if (component) countUsage(checker, component, node, true);
     });
   }
 
@@ -1235,7 +1275,7 @@ function markdownReport(report) {
   ].join('\n\n');
 }
 
-function loadRendererProgram(repoRoot, rendererRoot) {
+function loadRendererProgram(repoRoot, rendererRoot, catalogRoot) {
   const configPath = resolve(repoRoot, 'apps/desktop/tsconfig.json');
   const config = ts.getParsedCommandLineOfConfigFile(
     configPath,
@@ -1263,7 +1303,9 @@ function loadRendererProgram(repoRoot, rendererRoot) {
   );
   if (!files.some(file => file.endsWith('.tsx')))
     throw new Error('No renderer TSX files found.');
-  return ts.createProgram(files, config.options);
+  const stories = ts.sys.readDirectory(catalogRoot, ['.tsx']);
+  if (!stories.length) throw new Error('No catalog stories found.');
+  return ts.createProgram([...files, ...stories], config.options);
 }
 
 function writeReport(path, contents) {
@@ -1292,11 +1334,13 @@ function main() {
 
   const start = performance.now();
   const rendererRoot = resolve(repoRoot, rendererPath);
-  const program = loadRendererProgram(repoRoot, rendererRoot);
+  const catalogRoot = resolve(repoRoot, catalogPath);
+  const program = loadRendererProgram(repoRoot, rendererRoot, catalogRoot);
   const report = analyzeRenderer(
     program,
     rendererRoot,
     readFileSync(resolve(repoRoot, 'docs/design-system.md'), 'utf8'),
+    catalogRoot,
   );
   report.durationMs = Math.round(performance.now() - start);
   writeReport(values.json, JSON.stringify(report, null, 2) + '\n');

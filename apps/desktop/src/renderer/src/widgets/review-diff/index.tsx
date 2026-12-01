@@ -14,7 +14,7 @@ import { useDiffWrap } from '@/features/diff-viewer/use-diff-wrap';
 import { reviewStatusLabels, type Review } from '@/entities/review';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { Disclosure } from '@/shared/ui/disclosure';
-import { PanelAction } from '@/shared/ui/panel';
+import { Panel, PanelAction } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Text } from '@/shared/ui/text';
@@ -284,26 +284,30 @@ export default function ReviewDiff({
         </HelperText>
       )}
       {parsed.metadata.has(path) && <Separator />}
-      <div
+      <Panel
+        asChild
+        surface="code"
         data-testid="saved-diff-content"
         data-file-path={path}
-        className="min-h-0 min-w-0 flex-1 overflow-auto bg-code-background"
+        className="flex-1 overflow-auto"
       >
-        {selectedFile && selectedFile.unifiedLineCount > 0 ? (
-          !fullscreen && renderViewer(selectedFile)
-        ) : fileInfo && parsed.metadata.has(path) ? (
-          <HelperText className="p-4">
-            File metadata changed. No text lines changed. The raw patch
-            preserves the exact details.
-          </HelperText>
-        ) : fileInfo ? (
-          fallback
-        ) : (
-          <HelperText className="p-4">
-            No file changes were recorded.
-          </HelperText>
-        )}
-      </div>
+        <div>
+          {selectedFile && selectedFile.unifiedLineCount > 0 ? (
+            !fullscreen && renderViewer(selectedFile)
+          ) : fileInfo && parsed.metadata.has(path) ? (
+            <HelperText className="p-4">
+              File metadata changed. No text lines changed. The raw patch
+              preserves the exact details.
+            </HelperText>
+          ) : fileInfo ? (
+            fallback
+          ) : (
+            <HelperText className="p-4">
+              No file changes were recorded.
+            </HelperText>
+          )}
+        </div>
+      </Panel>
       <DiffFullscreen
         path={fullscreen && selectedFile ? path : null}
         onClose={() => setFullscreen(false)}

@@ -25,6 +25,7 @@ import {
   selectionSideOf,
   type DiffLineRange,
 } from './line-range';
+import { Panel } from '@/shared/ui/panel';
 
 export type DiffNote = {
   key: string;
@@ -232,12 +233,14 @@ export function DiffFileView({
         lineAnnotations={annotations}
         selectedLines={selectedLines}
         renderAnnotation={annotation => (
-          <div className="bg-code-background px-3 py-2 font-sans">
-            {annotation.metadata.notes.map(note => (
-              <div key={note.key}>{note.content}</div>
-            ))}
-            {annotation.metadata.draft && renderDraft()}
-          </div>
+          <Panel asChild surface="code" className="px-3 py-2">
+            <div>
+              {annotation.metadata.notes.map(note => (
+                <div key={note.key}>{note.content}</div>
+              ))}
+              {annotation.metadata.draft && renderDraft()}
+            </div>
+          </Panel>
         )}
         renderGutterUtility={
           commentable

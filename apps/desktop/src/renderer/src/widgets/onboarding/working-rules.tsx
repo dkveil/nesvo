@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/shared/ui/scroll-area';
 import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { Heading } from '@/shared/ui/heading';
@@ -109,25 +110,32 @@ export function WorkingRules({
       )}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {review && (
-        <div
+        <ScrollArea
           role="log"
           aria-label="Working rules summary"
-          tabIndex={0}
-          className="max-h-36 space-y-2 overflow-y-auto focus-ring"
+          focusable
+          className="max-h-36"
         >
-          <Separator />
-          <Text as="p" size="ui" breakAnywhere className="whitespace-pre-wrap">
-            {review.summary}
-          </Text>
-          {review.sources.length > 0 && (
-            <HelperText>{review.sources.join(' · ')}</HelperText>
-          )}
-          {review.limited && (
-            <HelperText>
-              The review covered a limited set of files or excerpts.
-            </HelperText>
-          )}
-        </div>
+          <div className="space-y-2">
+            <Separator />
+            <Text
+              as="p"
+              size="ui"
+              breakAnywhere
+              className="whitespace-pre-wrap"
+            >
+              {review.summary}
+            </Text>
+            {review.sources.length > 0 && (
+              <HelperText>{review.sources.join(' · ')}</HelperText>
+            )}
+            {review.limited && (
+              <HelperText>
+                The review covered a limited set of files or excerpts.
+              </HelperText>
+            )}
+          </div>
+        </ScrollArea>
       )}
       <HelperText>
         Nesvo proposes lessons from recorded incidents for review in the Inbox.

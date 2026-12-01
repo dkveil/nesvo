@@ -376,7 +376,6 @@ export function SessionReviews({
         side="bottom"
         align="end"
         size="lg"
-        surface="solid"
         scroll
         aria-label="Saved results"
         className="space-y-3"

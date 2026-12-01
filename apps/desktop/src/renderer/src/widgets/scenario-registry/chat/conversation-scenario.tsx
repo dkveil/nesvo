@@ -1,9 +1,5 @@
 import type { ComponentProps } from 'react';
-import type {
-  RenderedScenario,
-  ScenarioContext,
-  ScenarioPlay,
-} from '../scenario';
+import type { Scenario, ScenarioContext, ScenarioPlay } from '../scenario';
 import type { SessionFactory } from '../fixtures/sessions';
 import { ConversationHarness } from './conversation-harness';
 import { chatFactory } from './chat-sessions';
@@ -13,7 +9,7 @@ type HarnessProps = Omit<ComponentProps<typeof ConversationHarness>, 'context'>;
 type ConversationScenarioOptions = {
   height?: number;
   play?: ScenarioPlay;
-  width?: RenderedScenario['width'];
+  width?: Scenario['width'];
 };
 
 export const conversationScenario = (
@@ -22,7 +18,7 @@ export const conversationScenario = (
   namespace: number,
   build: (factory: SessionFactory, context: ScenarioContext) => HarnessProps,
   { height, play, width = 'chat' }: ConversationScenarioOptions = {},
-): RenderedScenario => ({
+): Scenario => ({
   id,
   name,
   width,

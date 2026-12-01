@@ -3,13 +3,10 @@ import { HelperText } from '@/shared/ui/helper-text';
 import { List, ListItem } from '@/shared/ui/list';
 import { RelativeTime } from '@/shared/ui/relative-time';
 import { Text } from '@/shared/ui/text';
-import { Hint } from '@/shared/ui/tooltip';
 import type { Provider } from '@/entities/session';
 import { Progress } from '@/shared/ui/progress';
 import {
   formatPercent,
-  formatResetTime,
-  resetCountdown,
   usageWindowLabel,
   isStaleUsage,
   type UsageState,
@@ -129,16 +126,16 @@ export function UsageDetails({
                   aria-valuetext={`${formatPercent(window.usedPercent)} used${outdated ? ', stale observation' : ''}`}
                 />
                 <Text as="p" size="xs" tone="muted" tabular>
-                  {window.resetsAt ? (
-                    <Hint label={formatResetTime(window.resetsAt)}>
-                      <time
-                        tabIndex={0}
-                        className="focus-ring rounded-control"
-                        dateTime={window.resetsAt}
-                      >
-                        {resetCountdown(window.resetsAt, now)}
-                      </time>
-                    </Hint>
+                  {window.resetsAt && Date.parse(window.resetsAt) > now ? (
+                    <RelativeTime
+                      at={window.resetsAt}
+                      now={now}
+                      countdown
+                      focusable
+                      prefix="Resets"
+                    />
+                  ) : window.resetsAt ? (
+                    'Reported reset passed'
                   ) : (
                     'Reset time not reported'
                   )}
@@ -171,7 +168,6 @@ export function UsageDetails({
               </span>
             )}
           </p>
-          {outdated && <p>Refresh to verify the current allowance.</p>}
         </Text>
       )}
     </section>

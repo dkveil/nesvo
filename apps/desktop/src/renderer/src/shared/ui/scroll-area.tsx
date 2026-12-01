@@ -7,8 +7,11 @@ import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui';
 function ScrollArea({
   className,
   children,
+  focusable = false,
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+}: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
+  focusable?: boolean;
+}) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -17,7 +20,8 @@ function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="focus-ring size-full rounded-[inherit] [&>div]:block!"
+        tabIndex={focusable ? 0 : undefined}
+        className="focus-ring size-full max-h-[inherit] rounded-[inherit] [&>div]:block!"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

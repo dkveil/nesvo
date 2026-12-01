@@ -29,6 +29,11 @@ export default tseslint.config(
   },
   ...tseslint.configs.recommended.map(config => ({ ...config, files: typed })),
   {
+    files: ['apps/design-system/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': hooks },
+    rules: hooks.configs.recommended.rules,
+  },
+  {
     files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': hooks, 'react-refresh': refresh },
     rules: {

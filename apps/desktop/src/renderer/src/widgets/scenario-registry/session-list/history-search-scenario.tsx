@@ -1,5 +1,5 @@
 import { HistorySearchDialog } from '@/features/search-history';
-import type { RenderedScenario, ScenarioContext } from '../scenario';
+import type { Scenario, ScenarioContext } from '../scenario';
 import { localComputer, sshComputer } from '../fixtures/computers';
 import { fixtureId } from '../fixtures/fixture-id';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
@@ -76,7 +76,7 @@ const historyApi = (context: ScenarioContext) =>
     }),
   });
 
-export const historySearchScenario: RenderedScenario = {
+export const historySearchScenario: Scenario = {
   id: 'GA-13',
   name: 'History search results and transcript scope',
   overlay: true,

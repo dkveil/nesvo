@@ -91,7 +91,6 @@ export function ProviderProfileSettings({
           status.refresh();
           void usage.refresh();
         }}
-        className="px-3"
       >
         {selected && (
           <HelperText>
@@ -121,7 +120,7 @@ export function ProviderProfileSettings({
         )}
         {editable && (
           <form
-            className="grid grid-cols-1 gap-3 p-3"
+            className="grid grid-cols-1 gap-3 py-3"
             onSubmit={async event => {
               event.preventDefault();
               if (busy || !label.trim() || (!selected && !directory.trim()))

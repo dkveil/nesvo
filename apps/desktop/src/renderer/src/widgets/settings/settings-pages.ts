@@ -54,8 +54,7 @@ export type SettingsPage =
   | 'data'
   | 'import'
   | 'about'
-  | 'features'
-  | 'components';
+  | 'features';
 
 type SettingsPageEntry = {
   id: SettingsPage;
@@ -288,19 +287,6 @@ export const settingsPages: SettingsPageEntry[] = [
     keywords:
       'version electron node chrome platform data folder logs licenses diagnostics',
   },
-  ...(import.meta.env.DEV
-    ? [
-        {
-          id: 'components' as const,
-          area: 'component-catalog' as const,
-          label: 'Components',
-          icon: Blocks,
-          group: 'Development',
-          keywords: 'design system catalog library ui primitives',
-          wide: true,
-        },
-      ]
-    : []),
 ];
 
 export const matchesSettingsPage = (entry: SettingsPageEntry, query: string) =>

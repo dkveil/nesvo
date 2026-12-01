@@ -2,7 +2,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type CSSProperties,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -18,7 +17,7 @@ type DataAttributes = {
   [key: `data-${string}`]: string | number | boolean | undefined;
 };
 
-type ListRowDensity = 'tree' | 'compact' | 'two-line' | 'block';
+type ListRowDensity = 'tree' | 'compact' | 'two-line';
 type ListRowSize = 'md' | 'sm';
 
 type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
@@ -42,7 +41,6 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
   selected?: boolean;
   disabled?: boolean;
   level?: number;
-  columns?: string;
   dropIndicator?: 'before' | 'after' | 'inside' | null;
   onClick?: ComponentProps<'button'>['onClick'];
   mainProps?: Omit<ComponentProps<'button'>, 'children' | 'onClick'> &
@@ -68,13 +66,11 @@ const densityClasses: Record<ListRowSize, Record<ListRowDensity, string>> = {
     tree: 'h-5.5 gap-1.5 text-ui',
     compact: 'h-7 gap-2 text-ui',
     'two-line': 'min-h-11 gap-2.5 py-1 text-ui',
-    block: 'grid items-start gap-x-5 gap-y-1 py-2.5 text-ui',
   },
   sm: {
     tree: 'h-5.5 gap-1.5 text-xs',
     compact: 'h-7 gap-1.5 text-xs',
     'two-line': 'min-h-10 items-start gap-1.5 py-1 text-ui',
-    block: 'grid items-start gap-x-5 gap-y-1 py-2.5 text-xs',
   },
 };
 
@@ -131,7 +127,6 @@ export function ListRow({
   selected = false,
   disabled = false,
   level = 0,
-  columns,
   dropIndicator = null,
   onClick,
   mainProps,
@@ -163,7 +158,6 @@ export function ListRow({
     'aria-controls': ariaControls,
   };
   const inset = BASE_INSET_PX + level * TREE_INDENT_PX;
-  const laidOut = density === 'block';
   const leadingSlot = leading && (
     <span
       className={cn(
@@ -181,9 +175,7 @@ export function ListRow({
       {leading}
     </span>
   );
-  const content = laidOut ? (
-    children
-  ) : (
+  const content = (
     <>
       {disclosure && (
         <DisclosureChevron
@@ -271,8 +263,6 @@ export function ListRow({
     'flex min-w-0 flex-1 items-center text-left',
     densityClasses[size][density],
   );
-  const gridStyle: CSSProperties | undefined =
-    laidOut && columns ? { gridTemplateColumns: columns } : undefined;
   return (
     <div
       data-slot="list-row"
@@ -332,7 +322,7 @@ export function ListRow({
             rowTooltip.blur();
           }}
           onClick={onClick}
-          style={{ paddingLeft: inset, ...gridStyle, ...mainProps?.style }}
+          style={{ paddingLeft: inset, ...mainProps?.style }}
           className={cn(
             layout,
             'focus-ring self-stretch rounded-control disabled:cursor-not-allowed',
@@ -350,7 +340,6 @@ export function ListRow({
             'pr-2',
             labelFor && (disabled ? 'cursor-not-allowed' : 'cursor-pointer'),
           )}
-          style={gridStyle}
         >
           {content}
         </Main>

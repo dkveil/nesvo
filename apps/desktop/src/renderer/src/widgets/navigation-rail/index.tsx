@@ -1,3 +1,4 @@
+import { Reveal } from '@/shared/ui/reveal';
 import type { ComponentProps, ReactNode } from 'react';
 import { SquarePen } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -95,24 +96,15 @@ export function NavigationRail({
         {sidebarToggle}
       </TopBar>
       <div className="flex flex-col items-center gap-1">
-        <div
-          inert={sidebarOpen}
-          aria-hidden={sidebarOpen}
-          className={cn(
-            'grid transition-[grid-template-rows,margin,opacity] duration-slow ease-out',
-            sidebarOpen ? '-mb-1 grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]',
-          )}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <RailButton
-              label="New session"
-              shortcut={shortcutKeys('newSession')}
-              onClick={onCreate}
-            >
-              <SquarePen />
-            </RailButton>
-          </div>
-        </div>
+        <Reveal open={!sidebarOpen} className={cn(sidebarOpen && '-mb-1')}>
+          <RailButton
+            label="New session"
+            shortcut={shortcutKeys('newSession')}
+            onClick={onCreate}
+          >
+            <SquarePen />
+          </RailButton>
+        </Reveal>
         {placed('primary')}
       </div>
       <div className="min-h-0 flex-1" />

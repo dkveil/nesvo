@@ -8,7 +8,6 @@ import { cn } from '@/shared/lib/cn';
 import { hostKey } from '@/shared/lib/host-key';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { ListRow } from '@/shared/ui/list-row';
 import {
   incidentKindLabels,
   lessonDate,
@@ -200,16 +199,13 @@ export function LessonRow({
     );
   }
   return (
-    <ListRow
-      density="block"
-      columns="minmax(0,1fr) auto"
+    <DecisionRow
+      centerActions
       data-lesson-key={lesson.key}
+      heading={heading}
+      details={details}
     >
-      <div className="min-w-0 space-y-1">
-        {heading}
-        {details}
-      </div>
-      <div className="flex items-center gap-1 self-center">{children}</div>
-    </ListRow>
+      <div data-inbox-actions>{children}</div>
+    </DecisionRow>
   );
 }

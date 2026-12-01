@@ -1,6 +1,7 @@
 import type { SessionContext } from '@nesvo/contracts';
 import type { Provider } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
+import { Chip } from '@/shared/ui/chip';
 import { Progress } from '@/shared/ui/progress';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import type { ConversationAction } from './conversation-actions';
@@ -30,19 +31,18 @@ export function ContextMeter({ context, provider, compact }: Props) {
     <div className="flex shrink-0 items-center gap-1" data-context-meter="">
       <Tooltip>
         <TooltipTrigger asChild>
-          <span
-            tabIndex={0}
-            className="focus-ring flex h-6 items-center gap-1.5 rounded-control px-1.5 text-2xs text-muted-foreground tabular-nums"
-          >
-            <Progress
-              role="meter"
-              value={percent}
-              label="Context window"
-              tone="warning"
-              className="w-10"
-            />
-            {percent}%
-          </span>
+          <Chip asChild size="sm">
+            <span tabIndex={0}>
+              <Progress
+                role="meter"
+                value={percent}
+                label="Context window"
+                tone="warning"
+                className="w-10"
+              />
+              <Text tabular>{percent}%</Text>
+            </span>
+          </Chip>
         </TooltipTrigger>
         <TooltipContent panel side="top">
           <Text weight="medium" tone="default" className="block">

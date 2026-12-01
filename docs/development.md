@@ -36,7 +36,16 @@ bun run package:dir
 On Linux without a display, use xvfb-run -a bun run smoke:desktop.
 The unpacked packages are written to `apps/desktop/release`.
 
-Run `bun run storybook` to browse the desktop scenario registry and component catalog in `apps/design-system`. The desktop must never import from this workspace. See the [design-system workspace](design-system.md#design-system-workspace) for build and verification commands.
+`bun run check` runs the type checks, lint, formatting, the strict design-system guard (`bun run design-system:check`) and the tests.
+
+The component catalog and the scenario galleries are Storybook stories in `apps/design-system`; the desktop app has no built-in catalog. Run `bun run storybook` and open `http://127.0.0.1:6106` to browse them, and choose dark or light from the toolbar. To check every story in a browser:
+
+```sh
+bun run storybook:build
+node apps/design-system/scripts/verify-stories.mjs
+```
+
+The verification needs Playwright Chromium (`bunx playwright install chromium`). The desktop must never import from `apps/design-system`. See the [design-system workspace](design-system.md#design-system-workspace) for how stories are organised.
 
 For a packaged Windows check in PowerShell:
 

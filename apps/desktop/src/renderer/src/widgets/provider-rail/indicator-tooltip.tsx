@@ -1,9 +1,9 @@
 import type { Provider } from '@/entities/session';
 import { formatRelativeTime } from '@/shared/lib/relative-time';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { Text } from '@/shared/ui/text';
 import {
   formatPercent,
-  resetCountdown,
   usageWindowLabel,
   remainingPercent,
   type IndicatorState,
@@ -52,7 +52,17 @@ export function IndicatorTooltip({ provider, state, indicator, now }: Props) {
             {window.resetsAt && (
               <Text tone="muted">
                 {' · '}
-                {resetCountdown(window.resetsAt, now)}
+                {Date.parse(window.resetsAt) > now ? (
+                  <RelativeTime
+                    at={window.resetsAt}
+                    now={now}
+                    countdown
+                    hint={false}
+                    prefix="Resets"
+                  />
+                ) : (
+                  'Reported reset passed'
+                )}
               </Text>
             )}
           </span>

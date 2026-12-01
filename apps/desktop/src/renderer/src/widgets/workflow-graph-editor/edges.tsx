@@ -9,6 +9,7 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import { Plus, Trash2 } from 'lucide-react';
+import { GraphInteractionRegion } from '@/shared/ui/graph';
 import { IconButton } from '@/shared/ui/icon-button';
 import {
   NODE_HEIGHT_PX,
@@ -86,38 +87,40 @@ export function ConditionEdgeView({
           onMouseLeave={() => data?.onHover?.(false)}
         >
           {active && data?.onInsert && (
-            <Toolbar
-              surface="floating"
-              label={`Connection ${id}`}
-              data-editor-edge-actions={id}
-              className="nodrag nopan pointer-events-auto min-h-0 p-0.5"
-            >
-              <IconButton
-                size={24}
-                shape="round"
-                data-edge-insert={id}
-                label={`Insert a step into ${id}`}
-                onClick={event => {
-                  event.stopPropagation();
-                  data.onInsert?.(event);
-                }}
+            <GraphInteractionRegion asChild>
+              <Toolbar
+                surface="floating"
+                label={`Connection ${id}`}
+                data-editor-edge-actions={id}
+                className="pointer-events-auto min-h-0 p-0.5"
               >
-                <Plus aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                size={24}
-                shape="round"
-                tone="danger"
-                data-edge-delete={id}
-                label={`Remove connection ${id}`}
-                onClick={event => {
-                  event.stopPropagation();
-                  data.onDelete?.();
-                }}
-              >
-                <Trash2 aria-hidden="true" />
-              </IconButton>
-            </Toolbar>
+                <IconButton
+                  size={24}
+                  shape="round"
+                  data-edge-insert={id}
+                  label={`Insert a step into ${id}`}
+                  onClick={event => {
+                    event.stopPropagation();
+                    data.onInsert?.(event);
+                  }}
+                >
+                  <Plus aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  size={24}
+                  shape="round"
+                  tone="danger"
+                  data-edge-delete={id}
+                  label={`Remove connection ${id}`}
+                  onClick={event => {
+                    event.stopPropagation();
+                    data.onDelete?.();
+                  }}
+                >
+                  <Trash2 aria-hidden="true" />
+                </IconButton>
+              </Toolbar>
+            </GraphInteractionRegion>
           )}
           {(when !== 'success' || data?.predicate) && (
             <Panel

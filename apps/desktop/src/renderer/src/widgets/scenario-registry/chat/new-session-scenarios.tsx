@@ -1,6 +1,6 @@
 import { AttachWorktreePicker } from '@/features/new-thread/attach-worktree';
 import { RepositoryReviewDialog } from '@/features/new-thread/repository-review-dialog';
-import type { RenderedScenario } from '../scenario';
+import type { Scenario } from '../scenario';
 import { buildProviderStates } from '../fixtures/provider-states';
 import {
   linkedCheckouts,
@@ -51,7 +51,7 @@ const repositoryDialog = (list: ReturnType<typeof repositoryNeedingTrust>) => (
   />
 );
 
-export const newSessionScreen: RenderedScenario = {
+export const newSessionScreen: Scenario = {
   id: 'S01',
   name: 'New session screen with pickers',
   width: 'chat',
@@ -59,7 +59,7 @@ export const newSessionScreen: RenderedScenario = {
   render: context => <NewThreadHarness context={context} />,
 };
 
-export const newSessionOptions: RenderedScenario = {
+export const newSessionOptions: Scenario = {
   id: 'S03',
   name: 'New session options: worktree, plan first, browser, task fields',
   width: 'chat',
@@ -73,7 +73,7 @@ export const newSessionOptions: RenderedScenario = {
   play: pressChips(['Worktree', 'Plan first', 'Browser']),
 };
 
-export const rememberedSetup: RenderedScenario = {
+export const rememberedSetup: Scenario = {
   id: 'S04',
   name: 'Remembered folder, provider and model',
   width: 'chat',
@@ -93,14 +93,14 @@ export const rememberedSetup: RenderedScenario = {
   ),
 };
 
-export const repositoryTrustBeforeStart: RenderedScenario = {
+export const repositoryTrustBeforeStart: Scenario = {
   id: 'S05',
   name: 'Repository trust and MCP review before start',
   overlay: true,
   render: () => repositoryDialog(repositoryNeedingTrust()),
 };
 
-export const providerNotReady: RenderedScenario = {
+export const providerNotReady: Scenario = {
   id: 'S06',
   name: 'Startup error when the provider is not ready',
   width: 'chat',
@@ -120,7 +120,7 @@ export const providerNotReady: RenderedScenario = {
   ),
 };
 
-export const repositoryRawDefinitions: RenderedScenario = {
+export const repositoryRawDefinitions: Scenario = {
   id: 'GA-15',
   name: 'Repository review: changed, new, raw definitions',
   overlay: true,
@@ -128,7 +128,7 @@ export const repositoryRawDefinitions: RenderedScenario = {
   play: async root => press(await buttonWithText(root, 'View raw definitions')),
 };
 
-export const attachExistingWorktree: RenderedScenario = {
+export const attachExistingWorktree: Scenario = {
   id: 'GA-35',
   name: 'Attach an existing worktree',
   overlay: true,

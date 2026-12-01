@@ -1,4 +1,6 @@
 import { Heading } from '@/shared/ui/heading';
+import { RelativeTime } from '@/shared/ui/relative-time';
+import { GraphInteractionRegion } from '@/shared/ui/graph';
 import { Text } from '@/shared/ui/text';
 import '@xyflow/react/dist/base.css';
 import { useCallback, useMemo, useState } from 'react';
@@ -109,8 +111,9 @@ function SessionRows({
 }: RowActions & { rows: FlowRow[] }) {
   const now = useNow(1000);
   return (
-    <div
-      className="nodrag nopan nowheel pointer-events-auto overflow-y-auto"
+    <GraphInteractionRegion
+      scroll
+      className="pointer-events-auto overflow-y-auto"
       style={{ maxHeight: ROW_HEIGHT * VISIBLE_ROWS }}
     >
       {rows.map(row => {
@@ -140,7 +143,9 @@ function SessionRows({
               title={session.title}
               trailing={
                 <Text size="ui" tabular>
-                  <time dateTime={row.startedAt}>{elapsed}</time>
+                  <RelativeTime at={row.startedAt} hint={false}>
+                    {elapsed}
+                  </RelativeTime>
                 </Text>
               }
               mainProps={{
@@ -179,7 +184,7 @@ function SessionRows({
           </Hint>
         );
       })}
-    </div>
+    </GraphInteractionRegion>
   );
 }
 

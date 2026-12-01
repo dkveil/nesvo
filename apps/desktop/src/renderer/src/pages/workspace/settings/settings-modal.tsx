@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   type Dispatch,
   type SetStateAction,
   type RefObject,
@@ -225,12 +223,6 @@ export function SettingsModal({
             renderMcpPage(pageInputs)
           ) : page === 'features' ? (
             <FeaturesSettings />
-          ) : page === 'components' ? (
-            ComponentCatalog && (
-              <Suspense fallback={null}>
-                <ComponentCatalog />
-              </Suspense>
-            )
           ) : (
             <div className="space-y-4">
               {settingsComputerSelect}
@@ -251,7 +243,3 @@ export function SettingsModal({
     )
   );
 }
-
-const ComponentCatalog = import.meta.env.DEV
-  ? lazy(() => import('@/widgets/component-catalog'))
-  : null;

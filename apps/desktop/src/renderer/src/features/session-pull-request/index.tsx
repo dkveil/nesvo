@@ -183,12 +183,7 @@ export function SessionPullRequest({
           <GitPullRequest />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent
-        surface="solid"
-        align="end"
-        size="md"
-        className="space-y-3"
-      >
+      <PopoverContent align="end" size="md" className="space-y-3">
         <div className="space-y-1.5">
           <Heading as="h3">Link a pull request</Heading>
           <div className="flex items-center gap-2">

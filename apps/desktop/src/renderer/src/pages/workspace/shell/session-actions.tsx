@@ -40,7 +40,7 @@ type CreateSessionActionsInput = {
   offersFinishAfterMerge: (session: Session) => boolean;
   setMergeTarget: Dispatch<SetStateAction<Session | null>>;
   terminalPending: string;
-  store: WorkspaceStore;
+  store: Pick<WorkspaceStore, 'computers' | 'hostReady' | 'merge'>;
   setErrors: Dispatch<SetStateAction<Record<string, string>>>;
   setTerminalCommandError: Dispatch<SetStateAction<string>>;
   setTerminalCommand: Dispatch<

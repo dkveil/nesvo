@@ -4,11 +4,13 @@ import { cn } from '@/shared/lib/cn';
 type ListProps = Omit<ComponentProps<'ul'>, 'ref'> & {
   ordered?: boolean;
   markers?: boolean;
+  start?: number;
 };
 
 export function List({
   ordered = false,
   markers = false,
+  start,
   className,
   ...props
 }: ListProps) {
@@ -16,6 +18,7 @@ export function List({
   return (
     <Element
       data-slot="list"
+      start={ordered ? start : undefined}
       className={cn(
         'min-w-0',
         markers

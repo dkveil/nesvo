@@ -112,7 +112,6 @@ export function WorkflowStepRow({
           align="start"
           sideOffset={12}
           collisionPadding={12}
-          surface="solid"
           size="md"
           padding="none"
           scroll

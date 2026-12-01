@@ -148,7 +148,6 @@ export function useFileMentionPicker({
         <PopoverContent
           side="top"
           align="start"
-          surface="solid"
           size="lg"
           padding="none"
           onOpenAutoFocus={event => event.preventDefault()}

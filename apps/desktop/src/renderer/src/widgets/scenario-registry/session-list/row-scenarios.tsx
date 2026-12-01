@@ -2,7 +2,9 @@ import { Trash2 } from 'lucide-react';
 import type { GitBranch, RunningApp } from '@nesvo/contracts';
 import { entityKey } from '@/shared/lib/host-key';
 import type { Session } from '@/entities/session';
+import { OverflowMenu } from '@/shared/ui/overflow-menu';
 import type { Scenario } from '../scenario';
+import { byLabel, openMenu } from '../scenario-play';
 import {
   localComputer,
   REMOTE_HOST_ID,
@@ -16,6 +18,7 @@ import {
 } from '../fixtures/sessions';
 import { groupedSidebar } from './grouped-sidebar';
 import { SidebarHarness } from './sidebar-harness';
+import { workspaceActions } from './workspace-actions';
 import {
   clickLabel,
   collapseGroup,
@@ -37,6 +40,13 @@ import {
   sidebarFactory,
   workflowSession,
 } from './sidebar-sessions';
+
+const worktreeOf = (branch: string) => ({
+  projectDirectory: PROJECT_DIRECTORY,
+  branch: `nesvo/${branch}`,
+  base: '3f9c2e1a7b4d5c6e8f9a0b1c2d3e4f5a6b7c8d9e',
+  state: 'active' as const,
+});
 
 const deleteAction = (session: Session) => ({
   label: 'Delete…',
@@ -521,8 +531,49 @@ export const rowScenarios: Scenario[] = [
   },
   {
     id: 'GA-20b',
-    name: 'Row actions from the workspace: fork, terminal, export, finish worktree',
-    blocked:
-      'threadActions, terminalAction and exportAction are closures inside createSessionActions over Workspace stores and host calls (pages/workspace/shell/session-actions.tsx:67, :118, :237, :256). Split a pure builder that takes the session, capabilities and callbacks.',
+    name: 'Row actions from the workspace: fork, compact, restart, finish after merge',
+    width: 'sidebar',
+    render: context => {
+      const factory = sidebarFactory(context, 142);
+      const computers = [localComputer()];
+      const sessions = [
+        finishedSession(factory, 'Draft release notes', {
+          worktree: worktreeOf('release-notes'),
+        }),
+        finishedSession(factory, 'Login form validation'),
+      ];
+      const actions = workspaceActions(computers, undefined);
+      return (
+        <SidebarHarness
+          computers={computers}
+          sessions={sessions}
+          threadActions={actions.threadActions}
+          deleteAction={actions.deleteAction}
+        />
+      );
+    },
+    play: openActions('Draft release notes'),
+  },
+  {
+    id: 'GA-20c',
+    name: 'Session header actions: terminal, export, finish worktree, delete',
+    width: 'panel',
+    height: 460,
+    render: context => {
+      const factory = sidebarFactory(context, 143);
+      const selected = finishedSession(factory, 'Draft release notes', {
+        worktree: worktreeOf('release-notes'),
+      });
+      const actions = workspaceActions([localComputer()], selected);
+      return (
+        <div className="flex justify-end p-4">
+          <OverflowMenu
+            label="Session actions"
+            actions={actions.headerActions}
+          />
+        </div>
+      );
+    },
+    play: root => openMenu(byLabel(root, 'Session actions')),
   },
 ];

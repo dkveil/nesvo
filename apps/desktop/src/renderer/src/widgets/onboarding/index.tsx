@@ -1,3 +1,7 @@
+import {
+  OnboardingColumn,
+  OnboardingFrame,
+} from '@/shared/ui/onboarding-frame';
 import { Separator } from '@/shared/ui/separator';
 import { TopBar } from '@/shared/ui/top-bar';
 import { Text } from '@/shared/ui/text';
@@ -236,13 +240,10 @@ export function Onboarding({ onStartSession, onClose }: Props) {
   };
 
   return (
-    <main
-      aria-label="Getting started"
-      className="relative flex h-dvh bg-background font-onboarding text-foreground"
-    >
+    <OnboardingFrame aria-label="Getting started">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar />
-        <div className="mx-auto my-auto flex max-h-[min(46rem,calc(100dvh-2.5rem))] min-h-0 w-full max-w-3xl flex-col">
+        <OnboardingColumn>
           <header className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-10 pt-2">
             <div className="flex items-center justify-between gap-4">
               <SectionLabel as="p">Getting started</SectionLabel>
@@ -458,7 +459,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
               )}
             </nav>
           </footer>
-        </div>
+        </OnboardingColumn>
       </div>
       {step.id === 'setup' && (
         <div
@@ -472,7 +473,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
           kind="details"
           aria-label="Local approvals"
           resizeLabel="Resize local approvals"
-          className="max-[1199px]:relative max-[1199px]:inset-auto max-[1199px]:w-(--panel-width) max-[1199px]:shrink-0"
+          docked
           focusOnOpen
           onEscape={() => setApprovalsOpen(false)}
         >
@@ -494,6 +495,6 @@ export function Onboarding({ onStartSession, onClose }: Props) {
           </PanelBody>
         </SidePanel>
       )}
-    </main>
+    </OnboardingFrame>
   );
 }

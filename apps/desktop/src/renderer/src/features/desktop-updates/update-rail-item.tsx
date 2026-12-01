@@ -78,7 +78,6 @@ function ReadyUpdate({
         side="right"
         align="end"
         sideOffset={10}
-        surface="solid"
         size="md"
         aria-labelledby={titleId}
         className="space-y-3"

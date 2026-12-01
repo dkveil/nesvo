@@ -5,17 +5,12 @@ import {
 } from '@/entities/computer/computer-status';
 import { computerStatusLabels } from '@/entities/computer/computer-options';
 import type { Computer } from '@nesvo/contracts';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/shared/ui/dropdown-menu';
+import { useState } from 'react';
+import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
+import { ChipPicker } from '@/shared/ui/chip-picker';
+import { Listbox } from '@/shared/ui/listbox';
+import { SectionLabel } from '@/shared/ui/section-label';
 import { Text } from '@/shared/ui/text';
 
 type Props = {
@@ -37,11 +32,19 @@ export function HostPicker({
   onManageComputers,
   onImportConversation,
 }: Props) {
+  const [open, setOpen] = useState(false);
   const computer = computers.find(item => item.id === hostId);
   const connected = computer?.status === 'connected';
+  const run = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
   return (
-    <DropdownMenu modal={!onImportConversation}>
-      <DropdownMenuTrigger asChild>
+    <ChipPicker
+      label="Run on"
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
         <Chip
           disabled={disabled}
           aria-label="Run on"
@@ -54,49 +57,55 @@ export function HostPicker({
             </span>
           )}
         </Chip>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        collisionPadding={12}
-        aria-label="Run on"
-        className="w-72"
-      >
-        <DropdownMenuLabel>Run on</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          aria-label="Computer"
-          value={hostId}
-          onValueChange={onChange}
-        >
-          {computers.map(item => (
-            <DropdownMenuRadioItem key={item.id} value={item.id}>
-              <ComputerGlyph remote={item.id !== 'local'} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{item.name}</span>
-                {defaultFolders[item.id] && (
-                  <Text mono size="2xs" tone="muted" className="block truncate">
-                    {defaultFolders[item.id]}
-                  </Text>
-                )}
-              </span>
-              <ComputerStatus status={item.status} hideConnected />
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        {onImportConversation && (
-          <DropdownMenuItem onSelect={onImportConversation}>
-            <Import />
-            Import conversation…
-          </DropdownMenuItem>
-        )}
-        {onManageComputers && (
-          <DropdownMenuItem onSelect={onManageComputers}>
-            <Plus />
-            Add to another machine
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+      header={<SectionLabel>Run on</SectionLabel>}
+      footer={
+        (onImportConversation || onManageComputers) && (
+          <span className="flex items-center gap-1">
+            {onImportConversation && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="xs"
+                onClick={run(onImportConversation)}
+              >
+                <Import aria-hidden="true" />
+                Import conversation…
+              </Button>
+            )}
+            {onManageComputers && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="xs"
+                onClick={run(onManageComputers)}
+              >
+                <Plus aria-hidden="true" />
+                Add to another machine
+              </Button>
+            )}
+          </span>
+        )
+      }
+      className="p-1 pt-0"
+    >
+      <Listbox
+        label="Computer"
+        options={computers.map(item => ({
+          value: item.id,
+          label: item.name,
+          icon: <ComputerGlyph remote={item.id !== 'local'} />,
+          description: defaultFolders[item.id] ? (
+            <Text mono>{defaultFolders[item.id]}</Text>
+          ) : undefined,
+          trailing: <ComputerStatus status={item.status} hideConnected />,
+        }))}
+        value={hostId}
+        onSelect={value => {
+          setOpen(false);
+          onChange(value);
+        }}
+      />
+    </ChipPicker>
   );
 }

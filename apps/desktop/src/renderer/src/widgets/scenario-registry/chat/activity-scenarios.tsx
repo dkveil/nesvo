@@ -1,4 +1,4 @@
-import { blocked, type Scenario } from '../scenario';
+import type { Scenario } from '../scenario';
 import { buildActivity, typicalActivities } from '../fixtures/activities';
 import { buildReview } from '../fixtures/reviews';
 import type { SessionFactory } from '../fixtures/sessions';
@@ -200,11 +200,6 @@ export const activityScenarios: Scenario[] = [
       },
     };
   }),
-  blocked(
-    'R11',
-    'Tool call visibility: Compact or All',
-    'Not implemented: no setting or prop switches the activity list between compact and full rows (widgets/session-activity/index.tsx:236 always groups rows). Listed so the gap stays visible.',
-  ),
   conversationScenario(
     'C01',
     'Command row with output',

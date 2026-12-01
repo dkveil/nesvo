@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
@@ -25,6 +26,9 @@ import {
 import type { PanelKind } from '@/shared/lib/use-panel-width';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
+import { ChipPicker } from '@/shared/ui/chip-picker';
+import { HelperText } from '@/shared/ui/helper-text';
+import { SectionLabel } from '@/shared/ui/section-label';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import {
@@ -244,6 +248,50 @@ function PickerSpecimens() {
           }
         />
       </StateCaption>
+      <StateCaption label="ChipPicker">
+        <ChipPicker
+          label="Sample workflow"
+          hint="Run this task through a workflow"
+          trigger={
+            <Chip icon={<Bot />}>
+              <span>{label}</span>
+            </Chip>
+          }
+          header={<SectionLabel>Workflow</SectionLabel>}
+          footer={<HelperText>Reads .agents/workflows</HelperText>}
+        >
+          <Listbox
+            label="Sample workflows"
+            options={MODEL_OPTIONS}
+            value={model}
+            onSelect={setModel}
+          />
+        </ChipPicker>
+      </StateCaption>
+      <StateCaption label="ChipPicker columns">
+        <ChipPicker
+          label="Sample model"
+          side="bottom"
+          align="end"
+          size="lg"
+          trigger={
+            <Chip size="sm" icon={<Bot />}>
+              <span>{label}</span>
+            </Chip>
+          }
+          start={<HelperText className="w-16 p-1">Provider</HelperText>}
+          end={<HelperText className="w-24 p-2">Reasoning</HelperText>}
+          className="p-0"
+        >
+          <Listbox
+            label="Sample models"
+            searchable
+            options={MODEL_OPTIONS}
+            value={model}
+            onSelect={setModel}
+          />
+        </ChipPicker>
+      </StateCaption>
     </div>
   );
 }
@@ -342,7 +390,7 @@ function PopoverSpecimens() {
         <PopoverTrigger asChild>
           <Button variant="outline">md</Button>
         </PopoverTrigger>
-        <PopoverContent surface="solid" size="md" padding="sm" align="start">
+        <PopoverContent size="md" padding="sm" align="start">
           <p className="p-1 text-ui">Sample md popover</p>
         </PopoverContent>
       </Popover>
@@ -350,13 +398,7 @@ function PopoverSpecimens() {
         <PopoverTrigger asChild>
           <Button variant="outline">lg · scroll</Button>
         </PopoverTrigger>
-        <PopoverContent
-          surface="solid"
-          size="lg"
-          padding="md"
-          scroll
-          align="start"
-        >
+        <PopoverContent size="lg" padding="md" scroll align="start">
           <ListGroup as="ol">
             {Array.from({ length: 30 }, (_, index) => (
               <li key={index} className="px-2 py-1 text-ui">
@@ -370,12 +412,7 @@ function PopoverSpecimens() {
         <PopoverTrigger asChild>
           <Button variant="outline">trigger</Button>
         </PopoverTrigger>
-        <PopoverContent
-          surface="glass"
-          size="trigger"
-          padding="none"
-          align="start"
-        >
+        <PopoverContent size="trigger" padding="none" align="start">
           <p className="p-2 text-ui">Trigger width</p>
         </PopoverContent>
       </Popover>
@@ -390,9 +427,7 @@ function PopoverSpecimens() {
             Anchored
           </Button>
         </PopoverAnchor>
-        <PopoverContent surface="solid">
-          Positioned at the anchor.
-        </PopoverContent>
+        <PopoverContent>Positioned at the anchor.</PopoverContent>
       </Popover>
     </div>
   );
@@ -433,7 +468,7 @@ function AlertDialogSpecimen() {
   );
 }
 
-export function OverlaysSection() {
+function OverlaysSection() {
   const [panelKind, setPanelKind] = useState<PanelKind | null>(null);
   const closeSidePanel = () => setPanelKind(null);
   return (
@@ -678,3 +713,12 @@ export function OverlaysSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Overlays',
+  component: OverlaysSection,
+} satisfies Meta<typeof OverlaysSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

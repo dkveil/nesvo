@@ -7,7 +7,7 @@ import type {
 } from '@nesvo/contracts';
 import { FileDiff, GitCompareArrows, RefreshCw, WrapText } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
+import { Panel, PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { SkeletonList } from '@/shared/ui/skeleton';
@@ -358,7 +358,8 @@ export default function SessionChangesPanel({
               >
                 <PanelStrip
                   as="header"
-                  className="sticky top-0 z-10 flex h-9 items-center gap-1 bg-background py-0 pr-1.5 pl-1"
+                  sticky
+                  className="flex h-9 items-center gap-1 py-0 pr-1.5 pl-1"
                 >
                   <Hint
                     label={
@@ -389,9 +390,9 @@ export default function SessionChangesPanel({
                   />
                 </PanelStrip>
                 {open && fullscreen !== file.path && (
-                  <div className="bg-code-background">
-                    {renderDiff(file, false)}
-                  </div>
+                  <Panel asChild surface="code">
+                    <div>{renderDiff(file, false)}</div>
+                  </Panel>
                 )}
                 <Separator />
               </section>

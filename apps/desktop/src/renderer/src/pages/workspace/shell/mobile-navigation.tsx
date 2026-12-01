@@ -1,5 +1,4 @@
 import { Menu } from 'lucide-react';
-import { ConnectedUpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { IconButton } from '@/shared/ui/icon-button';
 import {
   Dialog,
@@ -8,26 +7,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/shared/ui/dialog';
-import { SessionSidebar } from '@/widgets/session-sidebar';
-import type {
-  Dispatch,
-  SetStateAction,
-  RefObject,
-  ComponentProps,
-} from 'react';
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 
 type MobileNavigationProps = {
   navigationOpen: boolean;
   setNavigationOpen: Dispatch<SetStateAction<boolean>>;
   navigationToggle: RefObject<HTMLButtonElement | null>;
-  sidebarProps: ComponentProps<typeof SessionSidebar>;
+  children: ReactNode;
 };
 
 export function MobileNavigation({
   navigationOpen,
   setNavigationOpen,
   navigationToggle,
-  sidebarProps,
+  children,
 }: MobileNavigationProps) {
   return (
     <Dialog open={navigationOpen} onOpenChange={setNavigationOpen}>
@@ -46,10 +39,7 @@ export function MobileNavigation({
         <DialogDescription visuallyHidden>
           Sessions and inbox.
         </DialogDescription>
-        <SessionSidebar
-          {...sidebarProps}
-          footerStart={<ConnectedUpdateRailItem />}
-        />
+        {children}
       </DialogContent>
     </Dialog>
   );

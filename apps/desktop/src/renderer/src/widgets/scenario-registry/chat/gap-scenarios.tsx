@@ -14,7 +14,7 @@ import { ForkWorktreeDialog } from '@/features/session-worktree/fork-worktree';
 import { OrphanedWorktrees } from '@/features/session-worktree/orphaned-worktrees';
 import { WorktreeSetup } from '@/features/session-worktree/worktree-setup';
 import ReviewDiff from '@/widgets/review-diff';
-import { blocked, type Scenario, type ScenarioContext } from '../scenario';
+import type { Scenario, ScenarioContext } from '../scenario';
 import { localComputer, sshComputer } from '../fixtures/computers';
 import { FIXTURE_COMMIT } from '../fixtures/fixture-id';
 import { buildProviderStates } from '../fixtures/provider-states';
@@ -67,7 +67,7 @@ const alias = (
   play?: Scenario['play'],
 ): Scenario => {
   const source = all.find(scenario => scenario.id === sourceId);
-  if (!source) return blocked(id, name, `Missing source scenario ${sourceId}.`);
+  if (!source) throw new Error(`Missing source scenario ${sourceId}.`);
   return { ...source, id, name, ...(play ? { play } : {}) };
 };
 

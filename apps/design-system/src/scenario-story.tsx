@@ -1,5 +1,4 @@
 import type { StoryObj } from '@storybook/react-vite';
-import { StatusMessage } from '@/shared/ui/status-message';
 import {
   createScenarioContext,
   scenarioRegistry,
@@ -16,7 +15,6 @@ const scenarioWidths = {
 
 const scenarios = new Map(scenarioRegistry.map(entry => [entry.id, entry]));
 const now = Date.parse('2026-11-30T15:00:00.000Z');
-const sourceLocation = /[\w./-]+\.tsx?:\d+/;
 
 export const scenarioStory = (id: string): StoryObj => {
   const entry = scenarios.get(id);
@@ -33,13 +31,7 @@ export const scenarioStory = (id: string): StoryObj => {
           height: height ?? '100dvh',
         }}
       >
-        {'blocked' in entry ? (
-          <StatusMessage tone="warning" variant="notice" layout="padded">
-            Blocked: {entry.blocked.match(sourceLocation)?.[0] ?? entry.blocked}
-          </StatusMessage>
-        ) : (
-          entry.render(createScenarioContext(now))
-        )}
+        {entry.render(createScenarioContext(now))}
       </div>
     ),
     play: play && (({ canvasElement }) => play(canvasElement)),

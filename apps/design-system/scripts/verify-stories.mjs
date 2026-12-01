@@ -25,7 +25,6 @@ try {
     entry => entry.type === 'story',
   );
   const catalog = stories.filter(entry => entry.title.startsWith('Catalog/'));
-  const blocked = stories.filter(entry => entry.tags?.includes('blocked'));
   const registry = stories.length - catalog.length;
   assert.ok(
     registry > 0 && catalog.length > 0,
@@ -76,12 +75,6 @@ try {
             await page.locator('#storybook-root > *').count(),
             'Empty canvas',
           );
-          if (story.tags?.includes('blocked')) {
-            const notice = await page
-              .locator('[data-slot="status-message"]')
-              .textContent();
-            assert.match(notice, /^Blocked: [\w./-]+\.tsx?:\d+$/);
-          }
           if (story.id === boundaryStory) {
             await page
               .getByText('Something went wrong in this window', { exact: true })
@@ -111,7 +104,7 @@ try {
   }
 
   console.log(
-    `Rendered ${stories.length} stories (${registry} registry, including ${blocked.length} blocked, and ${catalog.length} catalog). Stories with unexpected errors: ${failures.length}.`,
+    `Rendered ${stories.length} stories (${registry} registry and ${catalog.length} catalog). Stories with unexpected errors: ${failures.length}.`,
   );
   for (const diagnostic of expectedDiagnostics)
     console.log(`Expected console error: ${diagnostic}`);

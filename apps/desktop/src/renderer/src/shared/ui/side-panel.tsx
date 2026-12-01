@@ -54,7 +54,7 @@ function PanelResizer({
       onStep={direction => onResize(width - direction.x * KEYBOARD_STEP_PX)}
       onKeyDown={onKeyDown}
       onDoubleClick={onReset}
-      className={cn('hidden min-[1200px]:block', className)}
+      className={cn('hidden dock:block', className)}
     />
   );
 }
@@ -85,12 +85,14 @@ type SidePanelProps = Omit<ComponentProps<typeof Panel>, 'ref' | 'surface'> & {
   kind: PanelKind;
   resizeLabel: string;
   focusOnOpen?: boolean;
+  docked?: boolean;
   onEscape?: () => void;
 };
 
 export function SidePanel({
   kind,
   resizeLabel,
+  docked: forceDocked = false,
   className,
   focusOnOpen = false,
   onEscape,
@@ -99,6 +101,7 @@ export function SidePanel({
   ...props
 }: SidePanelProps) {
   const docked =
+    forceDocked ||
     kind === 'pull-request' ||
     kind === 'pull-request-review' ||
     kind === 'inspector';
@@ -142,7 +145,7 @@ export function SidePanel({
         'z-10 flex min-h-0 min-w-0 flex-col border-l bg-background [--panel-edge-inset:var(--titlebar-inset-right)]',
         docked
           ? 'relative w-(--panel-width) shrink-0'
-          : 'absolute inset-0 duration-slow ease-out motion-safe:animate-in motion-safe:slide-in-from-right-full min-[1200px]:relative min-[1200px]:inset-auto min-[1200px]:w-(--panel-width) min-[1200px]:shrink-0',
+          : 'absolute inset-0 duration-slow ease-out motion-safe:animate-in motion-safe:slide-in-from-right-full dock:relative dock:inset-auto dock:w-(--panel-width) dock:shrink-0',
         !docked && !resizing && 'transition-[width]',
         focusOnOpen && 'outline-none',
         className,

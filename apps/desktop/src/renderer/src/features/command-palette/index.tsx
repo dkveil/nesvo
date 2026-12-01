@@ -333,7 +333,7 @@ export function CommandPalette({
                 ? 'No matching sessions'
                 : 'No matches'
           }
-          className="max-h-[min(55vh,26rem)]"
+          palette
         />
         {(currentSession || actionTarget) && (
           <PanelStrip

@@ -11,7 +11,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { menuItem, menuLabel } from '@/shared/ui/menu-styles';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { ChipPicker } from '@/shared/ui/chip-picker';
 import { SearchField } from '@/shared/ui/search-field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
@@ -45,6 +45,7 @@ type ListboxProps<T extends string> = {
   id?: string;
   active?: T | null;
   onActiveChange?: (value: T | null) => void;
+  palette?: boolean;
   className?: string;
 };
 
@@ -68,6 +69,7 @@ export function Listbox<T extends string>({
   id: listIdProp,
   active,
   onActiveChange,
+  palette = false,
   className,
 }: ListboxProps<T>) {
   const generatedId = useId();
@@ -138,7 +140,13 @@ export function Listbox<T extends string>({
   const groups = [...new Set(visible.map(option => option.group ?? ''))];
   const activeDescendant = current === null ? undefined : optionId(current);
   return (
-    <div className={cn('flex min-h-0 flex-col', className)}>
+    <div
+      className={cn(
+        'flex min-h-0 flex-col',
+        palette && 'max-h-[min(55vh,26rem)]',
+        className,
+      )}
+    >
       {searchable && (
         <SearchField
           variant="bar"
@@ -278,26 +286,24 @@ export function Combobox<T extends string>({
     onOpenChange?.(next);
   };
   return (
-    <Popover open={isOpen} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent
-        align="start"
-        size="md"
-        surface="solid"
-        padding="none"
-        className="flex max-h-[min(22rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"
-      >
-        <Listbox
-          {...listbox}
-          searchable={searchable}
-          autoFocus
-          onSelect={value => {
-            onSelect(value);
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <ChipPicker
+      label={listbox.label}
+      trigger={trigger}
+      open={isOpen}
+      onOpenChange={setOpen}
+      side="bottom"
+      className="p-0"
+    >
+      <Listbox
+        {...listbox}
+        searchable={searchable}
+        autoFocus
+        onSelect={value => {
+          onSelect(value);
+          setOpen(false);
+        }}
+      />
+    </ChipPicker>
   );
 }
 

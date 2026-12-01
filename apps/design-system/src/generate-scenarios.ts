@@ -24,11 +24,9 @@ for (const entry of scenarioRegistry) {
 export default { title: ${JSON.stringify(title)}, parameters: { layout: 'fullscreen' } };
 `;
   const name = JSON.stringify(`${entry.id} · ${entry.name}`);
-  const tags = 'blocked' in entry ? "tags: ['blocked']," : '';
   const story = `export const scenario_${key} = {
   ...scenarioStory(${JSON.stringify(entry.id)}),
   name: ${name},
-  ${tags}
 };
 `;
   files.set(file, (files.get(file) ?? meta) + story);

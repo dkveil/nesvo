@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Slot } from 'radix-ui';
 import { cn } from '@/shared/lib/cn';
 
 type ChipProps = ComponentProps<'button'> & {
@@ -6,6 +7,7 @@ type ChipProps = ComponentProps<'button'> & {
   icon?: ReactNode;
   selected?: boolean;
   pressed?: boolean;
+  asChild?: boolean;
 };
 
 const chipClasses = (size: ChipProps['size']) =>
@@ -20,14 +22,16 @@ export const Chip = ({
   icon,
   selected,
   pressed,
+  asChild = false,
   type = 'button',
   className,
   children,
   ...props
 }: ChipProps) => {
+  const Element = asChild ? Slot.Root : 'button';
   return (
-    <button
-      type={type}
+    <Element
+      type={asChild ? undefined : type}
       data-slot="chip"
       data-selected={(pressed ?? selected) ? '' : undefined}
       aria-pressed={pressed}
@@ -41,8 +45,8 @@ export const Chip = ({
       {...props}
     >
       {icon}
-      {children}
-    </button>
+      <Slot.Slottable>{children}</Slot.Slottable>
+    </Element>
   );
 };
 

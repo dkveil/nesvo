@@ -5,6 +5,7 @@
 @custom-variant hover (&:is(:hover, [data-preview-hover]));
 
 @theme inline {
+  --breakpoint-dock: 75rem;
   --font-onboarding: 'Geist Variable', 'Inter Variable', system-ui, sans-serif;
   --font-sans:
     'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
@@ -113,6 +114,7 @@
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px)
   );
   --composer-max-width: 38.25rem;
+  --conversation-max-width: var(--composer-max-width);
 
   --glass-opacity: 80%;
   color-scheme: light;
@@ -484,6 +486,12 @@
   }
   svg {
     stroke-width: 1.75;
+  }
+}
+
+@media (width >= 100rem) {
+  :root {
+    --conversation-max-width: 44rem;
   }
 }
 

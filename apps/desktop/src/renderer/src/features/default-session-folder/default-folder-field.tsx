@@ -98,7 +98,7 @@ export function DefaultFolderField({
           id={id}
           size="md"
           containerClassName="w-[min(24rem,30vw)]"
-          className="font-mono"
+          mono
           placeholder={`Absolute path on ${computerName}`}
           spellCheck={false}
           maxLength={4096}

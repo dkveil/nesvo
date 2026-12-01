@@ -1,13 +1,7 @@
 import { Panel, Toolbar } from '@/shared/ui/panel';
 import { Text } from '@/shared/ui/text';
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import {
-  useRef,
-  useState,
-  type CSSProperties,
-  type MouseEvent as ReactMouseEvent,
-} from 'react';
-import {
-  Handle,
   NodeToolbar,
   Position,
   type Node,
@@ -34,6 +28,7 @@ import {
 } from '@/entities/workflow-graph';
 import { StatusIcon } from '@/entities/status';
 import { AddTile } from '@/shared/ui/add-tile';
+import { GraphInteractionRegion, GraphPort } from '@/shared/ui/graph';
 import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -120,31 +115,33 @@ function AddButton({
   onClick: (event: ReactMouseEvent) => void;
 }) {
   return (
-    <IconButton
-      size={20}
-      shape="round"
-      hidden={hidden}
-      tone={when === 'failure' ? 'danger' : 'default'}
-      data-node-add={id}
-      data-node-add-when={when}
-      label={
-        when === 'failure'
-          ? `Add a step after ${id} fails`
-          : `Add a step after ${id}`
-      }
-      surface="floating"
-      className="nodrag nopan absolute top-0 right-0"
-      style={{
-        transform: 'translate(calc(100% + 12px), calc(' + top + 'px - 50%))',
-      }}
-      onPointerDown={event => event.stopPropagation()}
-      onClick={event => {
-        event.stopPropagation();
-        onClick(event);
-      }}
-    >
-      <Plus aria-hidden="true" />
-    </IconButton>
+    <GraphInteractionRegion asChild>
+      <IconButton
+        size={20}
+        shape="round"
+        hidden={hidden}
+        tone={when === 'failure' ? 'danger' : 'default'}
+        data-node-add={id}
+        data-node-add-when={when}
+        label={
+          when === 'failure'
+            ? `Add a step after ${id} fails`
+            : `Add a step after ${id}`
+        }
+        surface="floating"
+        className="absolute top-0 right-0"
+        style={{
+          transform: 'translate(calc(100% + 12px), calc(' + top + 'px - 50%))',
+        }}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={event => {
+          event.stopPropagation();
+          onClick(event);
+        }}
+      >
+        <Plus aria-hidden="true" />
+      </IconButton>
+    </GraphInteractionRegion>
   );
 }
 
@@ -180,47 +177,48 @@ export function StepNodeView({
   return (
     <>
       {editable && (
-        <NodeToolbar
-          isVisible={hovered || selected}
-          position={Position.Top}
-          offset={6}
-          align="end"
-          className="nodrag nopan"
-        >
-          <Toolbar
-            surface="floating"
-            label={`Actions for ${step.name}`}
-            onMouseEnter={enter}
-            onMouseLeave={leave}
-            className="min-h-0 gap-0.5 p-0.5"
+        <GraphInteractionRegion asChild>
+          <NodeToolbar
+            isVisible={hovered || selected}
+            position={Position.Top}
+            offset={6}
+            align="end"
           >
-            <IconButton
-              size={24}
-              data-node-duplicate={editor.id}
-              label={`Duplicate ${step.name}`}
-              shortcut="Ctrl D"
-              onClick={event => {
-                event.stopPropagation();
-                data.onDuplicate?.();
-              }}
+            <Toolbar
+              surface="floating"
+              label={`Actions for ${step.name}`}
+              onMouseEnter={enter}
+              onMouseLeave={leave}
+              className="min-h-0 gap-0.5 p-0.5"
             >
-              <Copy aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              size={24}
-              tone="danger"
-              data-node-delete={editor.id}
-              label={`Remove ${step.name} from the workflow`}
-              shortcut="Delete"
-              onClick={event => {
-                event.stopPropagation();
-                data.onDelete?.();
-              }}
-            >
-              <Trash2 aria-hidden="true" />
-            </IconButton>
-          </Toolbar>
-        </NodeToolbar>
+              <IconButton
+                size={24}
+                data-node-duplicate={editor.id}
+                label={`Duplicate ${step.name}`}
+                shortcut="Ctrl D"
+                onClick={event => {
+                  event.stopPropagation();
+                  data.onDuplicate?.();
+                }}
+              >
+                <Copy aria-hidden="true" />
+              </IconButton>
+              <IconButton
+                size={24}
+                tone="danger"
+                data-node-delete={editor.id}
+                label={`Remove ${step.name} from the workflow`}
+                shortcut="Delete"
+                onClick={event => {
+                  event.stopPropagation();
+                  data.onDelete?.();
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </IconButton>
+            </Toolbar>
+          </NodeToolbar>
+        </GraphInteractionRegion>
       )}
       <Panel
         surface="raised"
@@ -318,50 +316,30 @@ export function StepNodeView({
             {subtitle}
           </Text>
         </div>
-        <Handle
+        <GraphPort
           id="in"
           type="target"
           position={Position.Left}
           aria-label={`Connect into ${step.name}`}
-          className="flex size-2.5 items-center justify-center"
-          style={
-            { '--xy-handle-background-color': 'transparent' } as CSSProperties
-          }
-        >
-          <StatusDot size="md" className="pointer-events-none" />
-        </Handle>
-        <Handle
+        />
+        <GraphPort
           id="success"
           type="source"
           position={Position.Right}
           aria-label={`Connect from ${step.name}`}
-          className="flex size-2.5 items-center justify-center"
-          style={
-            {
-              top: routesFailure ? '40%' : undefined,
-              '--xy-handle-background-color': 'transparent',
-            } as CSSProperties
-          }
-        >
-          <StatusDot size="md" className="pointer-events-none" />
-        </Handle>
+          offset={routesFailure ? '40%' : undefined}
+        />
         {routesFailure && (
-          <Handle
+          <GraphPort
             id="failure"
             type="source"
             position={Position.Right}
             aria-label={`Connect from ${step.name} on failure`}
             title="On failure"
-            className="flex size-2.5 items-center justify-center"
-            style={
-              {
-                top: '76%',
-                '--xy-handle-background-color': 'transparent',
-              } as CSSProperties
-            }
+            offset="76%"
           >
             <StatusDot size="md" tone="error" className="pointer-events-none" />
-          </Handle>
+          </GraphPort>
         )}
         {editable && routesFailure && (
           <Text
@@ -436,19 +414,15 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
           {triggers}
         </Text>
       </div>
-      <Handle
+      <GraphPort
         id="success"
         type="source"
         position={Position.Right}
         isConnectable={false}
         aria-label="Workflow start"
-        className="flex size-2.5 items-center justify-center"
-        style={
-          { '--xy-handle-background-color': 'transparent' } as CSSProperties
-        }
       >
         <StatusDot size="md" tone="info" className="pointer-events-none" />
-      </Handle>
+      </GraphPort>
       <AddButton
         id="__start"
         when="success"
@@ -461,13 +435,14 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
 
 export function PlaceholderNodeView({ data }: NodeProps<PlaceholderNode>) {
   return (
-    <AddTile
-      data-add-first
-      onClick={data.onAdd}
-      style={stepNodeSize}
-      title="Add first step"
-      description="A check, an agent, an approval or an action"
-      className="nodrag nopan"
-    />
+    <GraphInteractionRegion asChild>
+      <AddTile
+        data-add-first
+        onClick={data.onAdd}
+        style={stepNodeSize}
+        title="Add first step"
+        description="A check, an agent, an approval or an action"
+      />
+    </GraphInteractionRegion>
   );
 }

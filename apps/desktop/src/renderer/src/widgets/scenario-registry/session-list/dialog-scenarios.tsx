@@ -8,7 +8,7 @@ import { ManageComputers } from '@/features/manage-computers';
 import { RenameSessionDialog } from '@/features/rename-session';
 import { ResumeSessionDialog } from '@/features/resume-session/resume-session-dialog';
 import { MoveToGroupDialog } from '@/widgets/session-sidebar/move-to-group-dialog';
-import { blocked, type Scenario, type ScenarioContext } from '../scenario';
+import type { Scenario, ScenarioContext } from '../scenario';
 import {
   localComputer,
   REMOTE_HOST_ID,
@@ -18,6 +18,7 @@ import { fixtureId } from '../fixtures/fixture-id';
 import { buildGroup } from '../fixtures/housekeeping';
 import { stubApi } from '../fixtures/stub-api';
 import { press, typeInto, waitFor } from '../scenario-play';
+import { AutomationBusyHarness } from './automation-busy-harness';
 import { CardHarness } from './card-harness';
 import { DeletionHarness } from './deletion-harness';
 import { DialogHarness } from './dialog-harness';
@@ -505,11 +506,13 @@ export const dialogScenarios: Scenario[] = [
     },
   },
   historySearchScenario,
-  blocked(
-    'GA-19',
-    'Automation busy banner and assistant dock launcher',
-    'automationBusy is a closure over Workspace state (pages/workspace/operations/automations/automations-page.tsx:99) and the assistant dock is built from host state (pages/workspace/workflows/workflow-assistant-dock.tsx:185). Extract an AutomationBusyNotice({ session, stopping, onStop }) to render it with fixtures.',
-  ),
+  {
+    id: 'GA-19',
+    name: 'Automation busy banner and assistant dock launcher',
+    width: 'panel',
+    height: 260,
+    render: context => <AutomationBusyHarness context={context} />,
+  },
   {
     id: 'SL-37b',
     name: 'All rows offline after the host stops',

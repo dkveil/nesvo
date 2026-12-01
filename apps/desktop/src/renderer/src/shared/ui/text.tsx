@@ -15,6 +15,7 @@ type TextProps = Omit<ComponentProps<'span'>, 'ref'> & {
   tabular?: boolean;
   relaxed?: boolean;
   breakAnywhere?: boolean;
+  shimmer?: boolean;
 };
 
 const sizes: Record<TextSize, string> = {
@@ -48,12 +49,14 @@ export function Text({
   tabular = false,
   relaxed = false,
   breakAnywhere = false,
+  shimmer = false,
   className,
   ...props
 }: TextProps) {
   return (
     <Element
       data-slot="text"
+      data-animate={shimmer ? 'true' : undefined}
       className={cn(
         size && sizes[size],
         tone && tones[tone],
@@ -63,6 +66,7 @@ export function Text({
         tabular && 'tabular-nums',
         relaxed && (size === 'xs' ? 'leading-5' : 'leading-relaxed'),
         breakAnywhere && '[overflow-wrap:anywhere]',
+        shimmer && 'activity-shimmer',
         className,
       )}
       {...props}
