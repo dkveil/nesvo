@@ -3,6 +3,7 @@ import { appearanceScenarios } from './appearance-scenarios';
 import { autonomyScenarios } from './autonomy-scenarios';
 import { dataScenarios } from './data-scenarios';
 import { generalScenarios } from './general-scenarios';
+import { sharingScenarios } from './sharing-scenarios';
 import { shellScenarios } from './shell-scenarios';
 import { systemScenarios } from './system-scenarios';
 
@@ -24,5 +25,10 @@ export const settingsScenarioSet: ScenarioSet = {
       scenarios: systemScenarios,
     },
     { id: 'data', title: 'Data and privacy', scenarios: dataScenarios },
+    {
+      id: 'sharing',
+      title: 'Sharing, features, MCP',
+      scenarios: sharingScenarios,
+    },
   ],
 };
