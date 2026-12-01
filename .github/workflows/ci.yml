@@ -33,5 +33,6 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - run: bun run check
       - run: bun run build
+      - run: bun run storybook:build
       - name: Build the website Worker
         run: bun run --cwd apps/web build:worker

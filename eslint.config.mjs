@@ -4,6 +4,7 @@ import refresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
 
 const typed = [
+  'apps/design-system/{.storybook,src}/**/*.{ts,tsx}',
   'apps/desktop/src/**/*.{ts,tsx}',
   'apps/host/src/**/*.ts',
   'apps/mobile-client/src/**/*.{ts,tsx}',
@@ -15,6 +16,8 @@ const typed = [
 export default tseslint.config(
   {
     ignores: [
+      'apps/design-system/generated/**',
+      'apps/design-system/storybook-static/**',
       '**/dist/**',
       '**/node_modules/**',
       '**/release/**',
