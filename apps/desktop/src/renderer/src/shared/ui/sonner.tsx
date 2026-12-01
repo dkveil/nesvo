@@ -5,7 +5,7 @@ export function Toaster({ id }: { id?: string }) {
     <Sonner
       id={id}
       position="bottom-center"
-      offset={16}
+      offset={{ bottom: 'var(--toast-bottom-offset, 16px)' }}
       gap={8}
       closeButton={false}
       visibleToasts={3}

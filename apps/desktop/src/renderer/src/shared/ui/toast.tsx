@@ -37,9 +37,34 @@ const iconTone: Record<NonNullable<ToastProps['tone']>, string> = {
   error: 'text-error-foreground',
 };
 
+const TOAST_BOTTOM_OFFSET_PX = 16;
+const COMPOSER_GAP_PX = 8;
+
+const clearComposer = () => {
+  const tops = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-slot=composer][data-variant=default]',
+    ),
+  ]
+    .map(composer => composer.getBoundingClientRect())
+    .filter(rect => rect.height > 0)
+    .map(rect => rect.top);
+  const offset = tops.length
+    ? Math.max(
+        TOAST_BOTTOM_OFFSET_PX,
+        window.innerHeight - Math.min(...tops) + COMPOSER_GAP_PX,
+      )
+    : TOAST_BOTTOM_OFFSET_PX;
+  document.documentElement.style.setProperty(
+    '--toast-bottom-offset',
+    `${offset}px`,
+  );
+};
+
 export function Toast({ toasterId, ...props }: ToastProps) {
   const id = useId();
   useEffect(() => {
+    clearComposer();
     toast.custom(() => <ToastContent {...props} />, {
       id,
       toasterId,

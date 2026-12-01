@@ -25,6 +25,7 @@ import {
   Settings2,
   Square,
   Workflow,
+  GitBranch,
 } from 'lucide-react';
 import { DiffStat, FileGlyph } from '@/entities/file-change';
 import { StatusIcon } from '@/entities/status';
@@ -34,8 +35,8 @@ import { Disclosure } from '@/shared/ui/disclosure';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { IconButton } from '@/shared/ui/icon-button';
-import { ListRow } from '@/shared/ui/list-row';
-import { NavItem, NavList } from '@/shared/ui/nav-list';
+import { ListRow, ListRowIcon, ListRowTitleInput } from '@/shared/ui/list-row';
+import { NavItem, NavList, NavRail } from '@/shared/ui/nav-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
@@ -162,6 +163,32 @@ function NavSpecimens() {
             Workflows
           </NavItem>
         </NavList>
+      </StateCaption>
+      <StateCaption label="rail">
+        <NavRail
+          label="Sample rail"
+          className="h-40 gap-1 rounded-control py-2"
+        >
+          <IconButton
+            size={32}
+            tone="sidebar"
+            tooltipSide="right"
+            current
+            marker
+            label="Inbox"
+          >
+            <Inbox />
+          </IconButton>
+          <IconButton
+            size={32}
+            tone="sidebar"
+            tooltipSide="right"
+            marker
+            label="Workflows"
+          >
+            <Workflow />
+          </IconButton>
+        </NavRail>
       </StateCaption>
     </div>
   );
@@ -376,6 +403,60 @@ function RowSpecimens() {
             leading={<ChevronRight />}
             title="Tree row in the sidebar"
             onClick={() => undefined}
+          />
+        </div>
+      </StateCaption>
+      <StateCaption label="sidebar · toggle · tooltip · unread · icons · rename">
+        <div className="w-full space-y-0.5 rounded-control bg-sidebar p-1">
+          <ListRow
+            tone="sidebar"
+            density="two-line"
+            size="sm"
+            unread
+            leading={<StatusDot size="md" tone="info" variant="spinner" />}
+            tooltip="Running · 2m"
+            title="Parent session with workers"
+            meta="2m"
+            description={
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="min-w-16 shrink truncate">sample-folder</span>
+                <ListRowIcon aria-hidden="true">·</ListRowIcon>
+                <ListRowIcon>
+                  <GitBranch aria-hidden="true" />
+                </ListRowIcon>
+                <span className="truncate">main</span>
+              </span>
+            }
+            toggle={
+              <IconButton
+                label="Hide 2 subsessions"
+                size={20}
+                tone="sidebar"
+                aria-expanded
+              >
+                <ChevronDown />
+              </IconButton>
+            }
+            actionsPlacement="overlay"
+            actions={
+              <IconButton label="Session actions" size={20} tone="sidebar">
+                <MoreHorizontal />
+              </IconButton>
+            }
+            onClick={() => undefined}
+          />
+          <ListRow
+            tone="sidebar"
+            density="two-line"
+            size="sm"
+            leading={<StatusDot size="md" tone="neutral" />}
+            title={
+              <ListRowTitleInput
+                aria-label="Session name"
+                defaultValue="Renaming a session"
+              />
+            }
+            description="sample-folder"
           />
         </div>
       </StateCaption>

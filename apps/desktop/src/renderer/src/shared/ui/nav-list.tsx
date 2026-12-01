@@ -14,6 +14,22 @@ export function NavList({ label, className, ...props }: NavListProps) {
   );
 }
 
+type NavRailProps = ComponentProps<'nav'> & { label: string };
+
+export function NavRail({ label, className, ...props }: NavRailProps) {
+  return (
+    <nav
+      aria-label={label}
+      data-slot="nav-rail"
+      className={cn(
+        'flex h-full w-(--rail-width) shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 type NavItemProps = ComponentProps<'button'> & {
   icon?: ReactNode;
   trailing?: ReactNode;

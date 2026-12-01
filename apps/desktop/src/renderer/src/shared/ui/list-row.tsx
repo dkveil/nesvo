@@ -1,8 +1,18 @@
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import {
   DisclosureChevron,
   type DisclosureState,
 } from '@/shared/ui/disclosure-chevron';
+import { Input } from '@/shared/ui/input';
+import { StatusDot } from '@/shared/ui/status-dot';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cn } from '@/shared/lib/cn';
 
 type DataAttributes = {
@@ -27,6 +37,9 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
   trailing?: ReactNode;
   actions?: ReactNode;
   actionsPlacement?: 'inline' | 'overlay' | 'visible';
+  toggle?: ReactNode;
+  tooltip?: ReactNode;
+  unread?: boolean;
   selected?: boolean;
   disabled?: boolean;
   level?: number;
@@ -39,6 +52,7 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
 
 const TREE_INDENT_PX = 12;
 const BASE_INSET_PX = 8;
+const ROW_TOOLTIP_DELAY_MS = 600;
 
 const densityClasses: Record<ListRowSize, Record<ListRowDensity, string>> = {
   md: {
@@ -58,6 +72,33 @@ const densityClasses: Record<ListRowSize, Record<ListRowDensity, string>> = {
 const hiddenWhileActionsShow =
   'group-hover/row:invisible group-focus-within/row:invisible group-has-[[data-slot=list-row-actions]_[aria-expanded=true]]/row:invisible';
 
+function useRowTooltip(enabled: boolean) {
+  const [leadingHovered, setLeadingHovered] = useState(false);
+  const [rowHovered, setRowHovered] = useState(false);
+  const [rowFocused, setRowFocused] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const leave = () => {
+    clearTimeout(timer.current);
+    setRowHovered(false);
+  };
+  return {
+    open: enabled && (leadingHovered || rowHovered || rowFocused),
+    setLeadingHovered,
+    enter: () => {
+      if (!enabled) return;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(
+        () => setRowHovered(true),
+        ROW_TOOLTIP_DELAY_MS,
+      );
+    },
+    leave,
+    focus: (target: Element) =>
+      setRowFocused(enabled && target.matches(':focus-visible')),
+    blur: () => setRowFocused(false),
+  };
+}
+
 export function ListRow({
   density = 'compact',
   size = 'md',
@@ -73,6 +114,9 @@ export function ListRow({
   trailing,
   actions,
   actionsPlacement = 'inline',
+  toggle,
+  tooltip,
+  unread = false,
   selected = false,
   disabled = false,
   level = 0,
@@ -83,6 +127,9 @@ export function ListRow({
   className,
   style,
   children,
+  onPointerEnter,
+  onPointerLeave,
+  onPointerDown,
   'aria-expanded': ariaExpanded = disclosure
     ? disclosure === 'open'
     : undefined,
@@ -90,6 +137,7 @@ export function ListRow({
   'aria-controls': ariaControls,
   ...props
 }: ListRowProps) {
+  const rowTooltip = useRowTooltip(!!tooltip && !!leading);
   const interactive = !!onClick;
   const Main = labelFor ? 'label' : 'div';
   const sidebar = tone === 'sidebar';
@@ -105,6 +153,23 @@ export function ListRow({
   };
   const inset = BASE_INSET_PX + level * TREE_INDENT_PX;
   const laidOut = density === 'block';
+  const leadingSlot = leading && (
+    <span
+      className={cn(
+        'relative flex shrink-0 items-center [&_svg:not([class*=size-])]:size-3.5',
+        sidebar ? 'text-sidebar-icon' : 'text-muted-foreground',
+        twoLine && size === 'sm' && 'h-5',
+      )}
+    >
+      {unread && (
+        <StatusDot
+          tone="neutral"
+          className="absolute top-1/2 -left-2 -translate-y-1/2"
+        />
+      )}
+      {leading}
+    </span>
+  );
   const content = laidOut ? (
     children
   ) : (
@@ -118,23 +183,30 @@ export function ListRow({
           )}
         />
       )}
-      {leading && (
-        <span
-          className={cn(
-            'flex shrink-0 items-center [&_svg:not([class*=size-])]:size-3.5',
-            sidebar ? 'text-sidebar-icon' : 'text-muted-foreground',
-            twoLine && size === 'sm' && 'h-5',
-          )}
+      {leadingSlot && tooltip ? (
+        <Tooltip
+          open={rowTooltip.open}
+          onOpenChange={rowTooltip.setLeadingHovered}
         >
-          {leading}
-        </span>
+          <TooltipTrigger asChild>{leadingSlot}</TooltipTrigger>
+          <TooltipContent
+            side="top"
+            align="start"
+            panel
+            className="pointer-events-none space-y-0.5 select-none"
+          >
+            {tooltip}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        leadingSlot
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <span
             className={cn(
               'min-w-0 flex-1 truncate',
-              twoLine && 'font-medium',
+              twoLine && (unread ? 'font-semibold' : 'font-medium'),
               sidebar && 'text-sidebar-foreground',
               heading && [
                 'font-medium',
@@ -188,11 +260,13 @@ export function ListRow({
     <div
       data-slot="list-row"
       data-density={density}
+      data-tone={tone}
       data-selected={selected ? '' : undefined}
       data-disabled={disabled ? '' : undefined}
       data-drop={dropIndicator ?? undefined}
       className={cn(
         'group/row relative flex min-w-0 items-center rounded-control transition-colors duration-fast',
+        'has-[[data-list-row-title-input]]:focus-ring-within',
         tone === 'default' && [
           'text-foreground',
           (interactive || labelFor) && 'not-data-disabled:hover:bg-accent',
@@ -212,6 +286,18 @@ export function ListRow({
       style={{ ...style, paddingLeft: interactive ? undefined : inset }}
       {...(interactive ? {} : disclosureProps)}
       {...props}
+      onPointerEnter={(event: PointerEvent<HTMLDivElement>) => {
+        onPointerEnter?.(event);
+        rowTooltip.enter();
+      }}
+      onPointerLeave={(event: PointerEvent<HTMLDivElement>) => {
+        onPointerLeave?.(event);
+        rowTooltip.leave();
+      }}
+      onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
+        onPointerDown?.(event);
+        rowTooltip.leave();
+      }}
     >
       {interactive ? (
         <button
@@ -220,11 +306,20 @@ export function ListRow({
           aria-current={selected ? 'true' : undefined}
           {...disclosureProps}
           {...mainProps}
+          onFocus={event => {
+            mainProps?.onFocus?.(event);
+            rowTooltip.focus(event.currentTarget);
+          }}
+          onBlur={event => {
+            mainProps?.onBlur?.(event);
+            rowTooltip.blur();
+          }}
           onClick={onClick}
           style={{ paddingLeft: inset, ...gridStyle, ...mainProps?.style }}
           className={cn(
             layout,
-            'focus-ring self-stretch rounded-control pr-2 disabled:cursor-not-allowed',
+            'focus-ring self-stretch rounded-control disabled:cursor-not-allowed',
+            toggle ? 'pr-1' : 'pr-2',
             mainProps?.className,
           )}
         >
@@ -250,7 +345,8 @@ export function ListRow({
             'flex shrink-0 items-center gap-0.5 pr-1',
             overlay
               ? [
-                  'invisible absolute right-1 rounded-sm pr-0 group-focus-within/row:visible group-hover/row:visible has-[[aria-expanded=true]]:visible',
+                  'invisible absolute rounded-sm pr-0 group-focus-within/row:visible group-hover/row:visible has-[[aria-expanded=true]]:visible',
+                  toggle ? 'right-6' : 'right-1',
                   !twoLine && 'top-1/2 -translate-y-1/2',
                   twoLine && 'top-1',
                   sidebar &&
@@ -263,6 +359,17 @@ export function ListRow({
           {actions}
         </span>
       )}
+      {toggle && (
+        <span
+          data-slot="list-row-toggle"
+          className={cn(
+            'flex shrink-0 items-center pr-1',
+            twoLine ? 'mt-1 h-5 self-start' : 'self-center',
+          )}
+        >
+          {toggle}
+        </span>
+      )}
       {(dropIndicator === 'before' || dropIndicator === 'after') && (
         <span
           aria-hidden="true"
@@ -273,5 +380,35 @@ export function ListRow({
         />
       )}
     </div>
+  );
+}
+
+export function ListRowIcon({ className, ...props }: ComponentProps<'span'>) {
+  return (
+    <span
+      data-slot="list-row-icon"
+      className={cn(
+        'flex shrink-0 items-center text-muted-foreground group-data-[tone=sidebar]/row:text-sidebar-icon [&>svg]:text-current [&>svg:not([class*=size-])]:size-2.5',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ListRowTitleInput({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Input>, 'variant' | 'size'>) {
+  return (
+    <Input
+      data-list-row-title-input=""
+      variant="ghost"
+      className={cn(
+        'h-auto text-xs font-medium group-data-[tone=sidebar]/row:text-sidebar-foreground',
+        className,
+      )}
+      {...props}
+    />
   );
 }
