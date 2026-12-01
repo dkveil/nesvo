@@ -53,6 +53,16 @@ type ListRowProps = Omit<ComponentProps<'div'>, 'title' | 'onClick'> & {
 const TREE_INDENT_PX = 12;
 const BASE_INSET_PX = 8;
 const ROW_TOOLTIP_DELAY_MS = 600;
+const KEYBOARD_NAVIGATION_KEYS = new Set([
+  'Tab',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'F6',
+]);
 
 const densityClasses: Record<ListRowSize, Record<ListRowDensity, string>> = {
   md: {
@@ -93,8 +103,10 @@ function useRowTooltip(enabled: boolean) {
       );
     },
     leave,
-    focus: (target: Element) =>
-      setRowFocused(enabled && target.matches(':focus-visible')),
+    keyUp: (key: string, target: Element) => {
+      if (KEYBOARD_NAVIGATION_KEYS.has(key))
+        setRowFocused(enabled && target.matches(':focus-visible'));
+    },
     blur: () => setRowFocused(false),
   };
 }
@@ -137,8 +149,8 @@ export function ListRow({
   'aria-controls': ariaControls,
   ...props
 }: ListRowProps) {
-  const rowTooltip = useRowTooltip(!!tooltip && !!leading);
   const interactive = !!onClick;
+  const rowTooltip = useRowTooltip(!!tooltip && !!leading && interactive);
   const Main = labelFor ? 'label' : 'div';
   const sidebar = tone === 'sidebar';
   const overlay = !!actions && actionsPlacement === 'overlay';
@@ -202,7 +214,12 @@ export function ListRow({
         leadingSlot
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span
+          className={cn(
+            'flex min-w-0 items-center gap-1.5',
+            toggle && twoLine && 'pr-5',
+          )}
+        >
           <span
             className={cn(
               'min-w-0 flex-1 truncate',
@@ -306,9 +323,9 @@ export function ListRow({
           aria-current={selected ? 'true' : undefined}
           {...disclosureProps}
           {...mainProps}
-          onFocus={event => {
-            mainProps?.onFocus?.(event);
-            rowTooltip.focus(event.currentTarget);
+          onKeyUp={event => {
+            mainProps?.onKeyUp?.(event);
+            rowTooltip.keyUp(event.key, event.currentTarget);
           }}
           onBlur={event => {
             mainProps?.onBlur?.(event);
@@ -319,7 +336,7 @@ export function ListRow({
           className={cn(
             layout,
             'focus-ring self-stretch rounded-control disabled:cursor-not-allowed',
-            toggle ? 'pr-1' : 'pr-2',
+            toggle && !twoLine ? 'pr-7' : 'pr-2',
             mainProps?.className,
           )}
         >
@@ -363,8 +380,8 @@ export function ListRow({
         <span
           data-slot="list-row-toggle"
           className={cn(
-            'flex shrink-0 items-center pr-1',
-            twoLine ? 'mt-1 h-5 self-start' : 'self-center',
+            'absolute right-1 flex items-center',
+            twoLine ? 'top-1 h-5' : 'top-1/2 -translate-y-1/2',
           )}
         >
           {toggle}

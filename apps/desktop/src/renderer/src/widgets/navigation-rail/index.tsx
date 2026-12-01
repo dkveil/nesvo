@@ -54,21 +54,22 @@ function RailDestination({
       active={selected}
       onClick={destination.onSelect}
     >
-      {count ? (
-        <Indicator indicator={<Badge count={count} aria-label={countLabel} />}>
-          {icon}
-        </Indicator>
-      ) : (
-        icon
-      )}
+      {icon}
     </RailButton>
+  );
+  const marked = count ? (
+    <Indicator indicator={<Badge count={count} aria-label={countLabel} />}>
+      {button}
+    </Indicator>
+  ) : (
+    button
   );
   return hint ? (
     <Hint label={hint} side="right">
-      {button}
+      {marked}
     </Hint>
   ) : (
-    button
+    marked
   );
 }
 
