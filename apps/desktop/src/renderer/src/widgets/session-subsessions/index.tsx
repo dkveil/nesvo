@@ -73,7 +73,6 @@ export function SubsessionBar({
         side="top"
         align="start"
         size="trigger"
-        surface="solid"
         padding="sm"
         scroll
         aria-label="Agents"

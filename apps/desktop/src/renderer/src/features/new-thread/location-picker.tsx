@@ -4,9 +4,8 @@ import { FolderOpen } from 'lucide-react';
 import { directoryLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import { Hint } from '@/shared/ui/tooltip';
 import { Chip } from '@/shared/ui/chip';
+import { ChipPicker } from '@/shared/ui/chip-picker';
 import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
 
@@ -121,34 +120,31 @@ export function LocationPicker({
 }: Props) {
   const project = directory.trim() ? directoryLabel(directory.trim()) : '';
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <Hint label={directory.trim() || 'Isolated folder on this computer'}>
-        <PopoverTrigger asChild>
-          <Chip
-            disabled={disabled}
-            aria-label="Location"
-            icon={<FolderOpen aria-hidden="true" />}
-          >
-            <span>{project || 'Isolated folder'}</span>
-          </Chip>
-        </PopoverTrigger>
-      </Hint>
-      <PopoverContent
-        side="bottom"
-        align="start"
-        collisionPadding={12}
-        aria-label="Location"
-        size="lg"
-        className="space-y-3 p-3"
-      >
-        <LocationForm
-          directory={directory}
-          defaultDirectory={defaultDirectory}
-          computerName={computerName}
-          onChange={onChange}
-          onDone={() => onOpenChange(false)}
-        />
-      </PopoverContent>
-    </Popover>
+    <ChipPicker
+      label="Location"
+      open={open}
+      onOpenChange={onOpenChange}
+      side="bottom"
+      size="lg"
+      hint={directory.trim() || 'Isolated folder on this computer'}
+      trigger={
+        <Chip
+          disabled={disabled}
+          aria-label="Location"
+          icon={<FolderOpen aria-hidden="true" />}
+        >
+          <span>{project || 'Isolated folder'}</span>
+        </Chip>
+      }
+      className="gap-3 p-3"
+    >
+      <LocationForm
+        directory={directory}
+        defaultDirectory={defaultDirectory}
+        computerName={computerName}
+        onChange={onChange}
+        onDone={() => onOpenChange(false)}
+      />
+    </ChipPicker>
   );
 }

@@ -210,7 +210,7 @@ export function MessageLink({
             <span>{label ?? 'Preview :' + target.port}</span>
           </Chip>
         </PopoverTrigger>
-        <PopoverContent surface="solid" size="md" className="space-y-2">
+        <PopoverContent size="md" className="space-y-2">
           <Text as="p" size="xs" weight="medium">
             {scope.hostName}
           </Text>

@@ -6,7 +6,7 @@ import {
   modeLabel,
   type Provider,
 } from '@/entities/session';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { ChipPicker } from '@/shared/ui/chip-picker';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Chip } from '@/shared/ui/chip';
 import { Text } from '@/shared/ui/text';
@@ -41,8 +41,12 @@ export function PermissionPicker({
   const planOnly =
     provider === 'Claude Code' && modes.every(option => option === 'read-only');
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <ChipPicker
+      label="Permissions"
+      open={open}
+      onOpenChange={setOpen}
+      align="end"
+      trigger={
         <Chip
           disabled={disabled}
           aria-label="Permissions"
@@ -50,47 +54,38 @@ export function PermissionPicker({
         >
           <span>{modeLabel(provider, mode)}</span>
         </Chip>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="end"
-        collisionPadding={12}
-        aria-label="Permissions"
+      }
+      header={<SectionLabel>Permissions</SectionLabel>}
+    >
+      <SegmentedControl
+        label="Permission mode"
         size="md"
-        padding="sm"
-        className="space-y-2 p-2.5"
+        fullWidth
+        describedBy={descriptionId}
+        value={mode}
+        onChange={onChange}
+        options={choices.map(option => ({
+          disabled: !modes.includes(option),
+          value: option,
+          label: modeLabel(provider, option),
+          icon: <ModeIcon mode={option} aria-hidden="true" />,
+        }))}
+      />
+      <Text
+        as="div"
+        id={descriptionId}
+        size="xs"
+        tone="muted"
+        className="space-y-1"
       >
-        <SectionLabel>Permissions</SectionLabel>
-        <SegmentedControl
-          label="Permission mode"
-          size="md"
-          fullWidth
-          describedBy={descriptionId}
-          value={mode}
-          onChange={onChange}
-          options={choices.map(option => ({
-            disabled: !modes.includes(option),
-            value: option,
-            label: modeLabel(provider, option),
-            icon: <ModeIcon mode={option} aria-hidden="true" />,
-          }))}
-        />
-        <Text
-          as="div"
-          id={descriptionId}
-          size="xs"
-          tone="muted"
-          className="space-y-1"
-        >
-          <p>{modeDescription(provider, mode)}</p>
-          {Object.values(modeRefusals ?? {}).map(reason => (
-            <p key={reason} role="note">
-              {reason}
-            </p>
-          ))}
-          {planOnly && <p role="note">{CLAUDE_READ_ONLY_REASON}.</p>}
-        </Text>
-      </PopoverContent>
-    </Popover>
+        <p>{modeDescription(provider, mode)}</p>
+        {Object.values(modeRefusals ?? {}).map(reason => (
+          <p key={reason} role="note">
+            {reason}
+          </p>
+        ))}
+        {planOnly && <p role="note">{CLAUDE_READ_ONLY_REASON}.</p>}
+      </Text>
+    </ChipPicker>
   );
 }

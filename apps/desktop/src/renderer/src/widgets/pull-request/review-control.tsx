@@ -44,7 +44,6 @@ export const ReviewControl = ({
       <PopoverContent
         align="end"
         size="lg"
-        surface="solid"
         padding="sm"
         aria-label="Submit a review"
       >

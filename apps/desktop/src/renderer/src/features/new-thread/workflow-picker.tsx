@@ -14,13 +14,12 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { Field } from '@/shared/ui/field';
 import { Label } from '@/shared/ui/label';
 import { Listbox } from '@/shared/ui/listbox';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
-import { Hint } from '@/shared/ui/tooltip';
 import { Chip } from '@/shared/ui/chip';
+import { ChipPicker } from '@/shared/ui/chip-picker';
 import { selectedOption } from './provider-options';
 import {
   workflowIssues,
@@ -142,46 +141,33 @@ export function WorkflowPicker({
   const models = gate.models;
   const selectedGateModel = selectedOption(models, gate.model);
   return (
-    <Popover
+    <ChipPicker
+      label="Workflow"
       open={open}
       onOpenChange={next => {
         setOpen(next);
         if (next) load();
       }}
-    >
-      <Hint
-        label={
-          value?.workflowName
-            ? `Workflow: ${value.workflowName}${value.specPath ? ` · ${specName(value.specPath)}` : ''}`
-            : 'Run this task through a workflow'
-        }
-      >
-        <PopoverTrigger asChild>
-          <Chip
-            disabled={disabled}
-            aria-label={
-              value?.workflowName
-                ? `Workflow: ${value.workflowName}`
-                : 'Workflow'
-            }
-            data-workflow={value?.workflowName || undefined}
-            icon={<Workflow aria-hidden="true" />}
-          >
-            <span>{value?.workflowName || 'Workflow'}</span>
-          </Chip>
-        </PopoverTrigger>
-      </Hint>
-      <PopoverContent
-        side="top"
-        align="start"
-        collisionPadding={12}
-        aria-label="Workflow"
-        size="lg"
-        padding="none"
-        scroll
-        className="flex flex-col gap-3 p-2.5"
-      >
-        <div className="flex items-center justify-between gap-2 px-1">
+      size="lg"
+      hint={
+        value?.workflowName
+          ? `Workflow: ${value.workflowName}${value.specPath ? ` · ${specName(value.specPath)}` : ''}`
+          : 'Run this task through a workflow'
+      }
+      trigger={
+        <Chip
+          disabled={disabled}
+          aria-label={
+            value?.workflowName ? `Workflow: ${value.workflowName}` : 'Workflow'
+          }
+          data-workflow={value?.workflowName || undefined}
+          icon={<Workflow aria-hidden="true" />}
+        >
+          <span>{value?.workflowName || 'Workflow'}</span>
+        </Chip>
+      }
+      header={
+        <>
           <SectionLabel>Workflow</SectionLabel>
           <IconButton
             label="Refresh workflows"
@@ -191,192 +177,194 @@ export function WorkflowPicker({
           >
             {state.status === 'loading' ? <Spinner /> : <RefreshCw />}
           </IconButton>
-        </div>
-        {!connected && (
-          <StatusMessage className="px-1">
-            Connect this computer to list its workflows.
-          </StatusMessage>
-        )}
-        {state.status === 'error' && (
-          <StatusMessage tone="error" className="px-1">
-            {state.message}
-          </StatusMessage>
-        )}
-        {state.status === 'loading' && !catalog && (
-          <StatusMessage tone="loading" className="px-1">
-            Reading workflows…
-          </StatusMessage>
-        )}
-        {catalog && (
-          <div className="space-y-1">
-            <Listbox
-              label="Workflows"
-              options={[
-                { value: NO_WORKFLOW, label: 'No workflow' },
-                ...catalog.workflows.map(workflow => {
-                  const issues = workflowIssues(catalog, workflow.name, '');
-                  return {
-                    value: workflow.name,
-                    label: workflow.name,
-                    description: workflow.description || undefined,
-                    trailing: (
-                      <>
-                        {workflow.steps.length} steps
-                        {issues.length > 0 && (
-                          <Text tone="warning">
-                            {' · '}
-                            {issueCount(issues.length)}
-                          </Text>
-                        )}
-                      </>
-                    ),
-                  };
-                }),
-              ]}
-              value={value?.workflowName || NO_WORKFLOW}
-              onSelect={chooseWorkflow}
-              className="-mx-1"
-            />
-            {catalog.workflows.length === 0 && (
-              <StatusMessage className="px-1">
-                No workflows in .agents/workflows for this folder.
-              </StatusMessage>
-            )}
-            {catalog.issues.length > 0 && (
-              <Disclosure
-                title={
-                  <Text tone="warning">
-                    {catalog.issues.length} definition{' '}
-                    {catalog.issues.length === 1 ? 'issue' : 'issues'}
-                  </Text>
-                }
-              >
-                <IssueList
-                  label="Definition issues"
-                  issues={catalog.issues.slice(0, 20).map(issue => ({
-                    ...issue,
-                    field: specName(issue.path),
-                  }))}
-                />
-              </Disclosure>
-            )}
-          </div>
-        )}
-        {value?.workflowName && (
-          <>
-            <Separator />
-            <div className="space-y-1">
-              <SectionLabel className="px-1">Task spec</SectionLabel>
-              {catalog && catalog.specs.length > 0 && (
-                <Listbox
-                  label="Task specs"
-                  options={catalog.specs.map(spec => ({
-                    value: spec.source.path,
-                    label: spec.title ?? specName(spec.source.path),
-                    description: `${specName(spec.source.path)}.md · ${spec.workflow}`,
-                  }))}
-                  value={value.specPath}
-                  onSelect={chooseSpec}
-                  className="-mx-1"
-                />
-              )}
-              <div className="space-y-1 px-1 pt-1">
-                <Label htmlFor="workflow-spec-path">Spec path</Label>
-                <PathInput
-                  id="workflow-spec-path"
-                  placeholder="Path to a Markdown spec in this project"
-                  value={value.specPath ?? ''}
-                  maxLength={4096}
-                  onChange={event =>
-                    choose({ specPath: event.target.value, specTitle: null })
-                  }
-                />
-              </div>
-            </div>
-            <Separator />
-            <Field
-              id="workflow-isolation"
-              label="Isolate in a worktree"
-              layout="switch"
-              hint={
-                isolationReason ||
-                'A new branch and worktree from the repository top folder. Nothing is pushed or merged.'
+        </>
+      }
+      className="gap-3"
+    >
+      {!connected && (
+        <StatusMessage className="px-1">
+          Connect this computer to list its workflows.
+        </StatusMessage>
+      )}
+      {state.status === 'error' && (
+        <StatusMessage tone="error" className="px-1">
+          {state.message}
+        </StatusMessage>
+      )}
+      {state.status === 'loading' && !catalog && (
+        <StatusMessage tone="loading" className="px-1">
+          Reading workflows…
+        </StatusMessage>
+      )}
+      {catalog && (
+        <div className="space-y-1">
+          <Listbox
+            label="Workflows"
+            options={[
+              { value: NO_WORKFLOW, label: 'No workflow' },
+              ...catalog.workflows.map(workflow => {
+                const issues = workflowIssues(catalog, workflow.name, '');
+                return {
+                  value: workflow.name,
+                  label: workflow.name,
+                  description: workflow.description || undefined,
+                  trailing: (
+                    <>
+                      {workflow.steps.length} steps
+                      {issues.length > 0 && (
+                        <Text tone="warning">
+                          {' · '}
+                          {issueCount(issues.length)}
+                        </Text>
+                      )}
+                    </>
+                  ),
+                };
+              }),
+            ]}
+            value={value?.workflowName || NO_WORKFLOW}
+            onSelect={chooseWorkflow}
+            className="-mx-1"
+          />
+          {catalog.workflows.length === 0 && (
+            <StatusMessage className="px-1">
+              No workflows in .agents/workflows for this folder.
+            </StatusMessage>
+          )}
+          {catalog.issues.length > 0 && (
+            <Disclosure
+              title={
+                <Text tone="warning">
+                  {catalog.issues.length} definition{' '}
+                  {catalog.issues.length === 1 ? 'issue' : 'issues'}
+                </Text>
               }
-              className="px-1"
             >
-              <Switch
-                id="workflow-isolation"
-                checked={value.isolation && !isolationReason}
-                disabled={!!isolationReason}
-                aria-describedby="workflow-isolation-hint"
-                onCheckedChange={checked => choose({ isolation: checked })}
+              <IssueList
+                label="Definition issues"
+                issues={catalog.issues.slice(0, 20).map(issue => ({
+                  ...issue,
+                  field: specName(issue.path),
+                }))}
               />
-            </Field>
-            <Separator />
-            <div className="space-y-1.5 px-1">
-              <SectionLabel>Gates</SectionLabel>
-              <div className="flex items-center gap-2">
-                <SegmentedControl
-                  label="Gate provider"
-                  value={gateProvider}
-                  onChange={provider =>
-                    choose({
-                      gateProvider: provider,
-                      gateModel: 'default',
-                      gateEdited: true,
-                    })
-                  }
-                  options={providers.map(provider => ({
-                    value: provider,
-                    label: provider,
-                    icon: <ProviderGlyph provider={provider} />,
-                  }))}
-                />
-                <SelectField
-                  value={
-                    selectedGateModel?.resolvedId
-                      ? gate.model
-                      : (selectedGateModel?.id ?? gate.model)
-                  }
-                  onValueChange={gateModel =>
-                    choose({
-                      gateProvider,
-                      gateModel,
-                      gateEdited: true,
-                    })
-                  }
-                  aria-label="Gate model"
-                  className="min-w-0 flex-1"
-                  valueLabel={
-                    selectedGateModel?.resolvedId &&
-                    selectedGateModel.id !== gate.model
-                      ? selectedGateModel.label
-                      : undefined
-                  }
-                  fullWidth={false}
-                  options={models.map(model => ({
-                    value: model.id,
-                    label: model.label,
-                    description: model.resolvedId ? 'Default' : undefined,
-                  }))}
-                />
-              </div>
-              <HelperText>
-                Agent gates run read-only in a fresh session
-                {gateProvider !== authorProvider
-                  ? ', on a different provider than the author.'
-                  : '.'}
-              </HelperText>
-            </div>
-            {selectedWorkflow && <Separator />}
-            {selectedWorkflow && (
-              <HelperText className="px-1">
-                {selectedWorkflow.steps.map(step => step.name).join(' → ')}
-              </HelperText>
+            </Disclosure>
+          )}
+        </div>
+      )}
+      {value?.workflowName && (
+        <>
+          <Separator />
+          <div className="space-y-1">
+            <SectionLabel className="px-1">Task spec</SectionLabel>
+            {catalog && catalog.specs.length > 0 && (
+              <Listbox
+                label="Task specs"
+                options={catalog.specs.map(spec => ({
+                  value: spec.source.path,
+                  label: spec.title ?? specName(spec.source.path),
+                  description: `${specName(spec.source.path)}.md · ${spec.workflow}`,
+                }))}
+                value={value.specPath}
+                onSelect={chooseSpec}
+                className="-mx-1"
+              />
             )}
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
+            <div className="space-y-1 px-1 pt-1">
+              <Label htmlFor="workflow-spec-path">Spec path</Label>
+              <PathInput
+                id="workflow-spec-path"
+                placeholder="Path to a Markdown spec in this project"
+                value={value.specPath ?? ''}
+                maxLength={4096}
+                onChange={event =>
+                  choose({ specPath: event.target.value, specTitle: null })
+                }
+              />
+            </div>
+          </div>
+          <Separator />
+          <Field
+            id="workflow-isolation"
+            label="Isolate in a worktree"
+            layout="switch"
+            hint={
+              isolationReason ||
+              'A new branch and worktree from the repository top folder. Nothing is pushed or merged.'
+            }
+            className="px-1"
+          >
+            <Switch
+              id="workflow-isolation"
+              checked={value.isolation && !isolationReason}
+              disabled={!!isolationReason}
+              aria-describedby="workflow-isolation-hint"
+              onCheckedChange={checked => choose({ isolation: checked })}
+            />
+          </Field>
+          <Separator />
+          <div className="space-y-1.5 px-1">
+            <SectionLabel>Gates</SectionLabel>
+            <div className="flex items-center gap-2">
+              <SegmentedControl
+                label="Gate provider"
+                value={gateProvider}
+                onChange={provider =>
+                  choose({
+                    gateProvider: provider,
+                    gateModel: 'default',
+                    gateEdited: true,
+                  })
+                }
+                options={providers.map(provider => ({
+                  value: provider,
+                  label: provider,
+                  icon: <ProviderGlyph provider={provider} />,
+                }))}
+              />
+              <SelectField
+                value={
+                  selectedGateModel?.resolvedId
+                    ? gate.model
+                    : (selectedGateModel?.id ?? gate.model)
+                }
+                onValueChange={gateModel =>
+                  choose({
+                    gateProvider,
+                    gateModel,
+                    gateEdited: true,
+                  })
+                }
+                aria-label="Gate model"
+                className="min-w-0 flex-1"
+                valueLabel={
+                  selectedGateModel?.resolvedId &&
+                  selectedGateModel.id !== gate.model
+                    ? selectedGateModel.label
+                    : undefined
+                }
+                fullWidth={false}
+                options={models.map(model => ({
+                  value: model.id,
+                  label: model.label,
+                  description: model.resolvedId ? 'Default' : undefined,
+                }))}
+              />
+            </div>
+            <HelperText>
+              Agent gates run read-only in a fresh session
+              {gateProvider !== authorProvider
+                ? ', on a different provider than the author.'
+                : '.'}
+            </HelperText>
+          </div>
+          {selectedWorkflow && <Separator />}
+          {selectedWorkflow && (
+            <HelperText className="px-1">
+              {selectedWorkflow.steps.map(step => step.name).join(' → ')}
+            </HelperText>
+          )}
+        </>
+      )}
+    </ChipPicker>
   );
 }

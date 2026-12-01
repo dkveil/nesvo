@@ -204,7 +204,6 @@ export function NodePicker({
         collisionPadding={12}
         aria-label="Add a step"
         data-node-picker
-        surface="solid"
         size="md"
         padding="none"
         scroll
