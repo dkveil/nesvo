@@ -34,6 +34,9 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-1.4.0-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+        if: runner.os == 'macOS' || github.event_name == 'workflow_dispatch'
+        shell: bash
       - run: bun run check
         if: runner.os == 'macOS' || github.event_name == 'workflow_dispatch'
         shell: bash
