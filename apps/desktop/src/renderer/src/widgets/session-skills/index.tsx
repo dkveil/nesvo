@@ -6,7 +6,6 @@ import type {
   SkillEntry,
 } from '@nesvo/contracts';
 import { BookOpen, RefreshCw } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { errorDetail } from '@/entities/session';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -19,6 +18,9 @@ import {
 } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SearchField } from '@/shared/ui/search-field';
+import { Text } from '@/shared/ui/text';
+import { List, ListItem } from '@/shared/ui/list';
+import { Spinner } from '@/shared/ui/spinner';
 
 type Props = {
   session: Session;
@@ -105,7 +107,11 @@ const skillDetails = (skill: SkillEntry): KeyValueEntry[] => [
         {
           key: 'path',
           label: 'Source file',
-          value: <span className="font-mono text-2xs">{skill.path}</span>,
+          value: (
+            <Text mono size="2xs">
+              {skill.path}
+            </Text>
+          ),
         },
       ]
     : []),
@@ -115,7 +121,9 @@ const skillDetails = (skill: SkillEntry): KeyValueEntry[] => [
           key: 'hash',
           label: 'Content SHA-256',
           value: (
-            <span className="font-mono text-2xs">{skill.contentHash}</span>
+            <Text mono size="2xs">
+              {skill.contentHash}
+            </Text>
           ),
         },
       ]
@@ -148,13 +156,21 @@ function SkillRow({ skill }: { skill: SkillEntry }) {
       contentClassName="space-y-3 pr-2 pb-3"
     >
       {skill.description && (
-        <p className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <Text
+          as="p"
+          size="xs"
+          relaxed
+          breakAnywhere
+          className="whitespace-pre-wrap"
+        >
           {skill.description}
-        </p>
+        </Text>
       )}
       <KeyValueList entries={skillDetails(skill)} />
       {skill.detail && (
-        <p className="leading-5 [overflow-wrap:anywhere]">{skill.detail}</p>
+        <Text as="p" size="xs" relaxed breakAnywhere>
+          {skill.detail}
+        </Text>
       )}
     </Disclosure>
   );
@@ -241,7 +257,7 @@ function Catalog({
           disabled={loading}
           onClick={onRefresh}
         >
-          <RefreshCw className={cn(loading && 'animate-spin')} />
+          {loading ? <Spinner /> : <RefreshCw />}
         </PanelAction>
       </SidePanelHeader>
       <SearchField
@@ -254,7 +270,12 @@ function Catalog({
         containerClassName="m-1.5"
       />
       {catalog && (
-        <div className="flex shrink-0 items-center justify-between gap-3 px-3 pt-1 pb-2 text-2xs text-muted-foreground">
+        <Text
+          as="div"
+          size="2xs"
+          tone="muted"
+          className="flex shrink-0 items-center justify-between gap-3 px-3 pt-1 pb-2"
+        >
           <span>
             {term
               ? `${skills.length} of ${catalog.skills.length}`
@@ -268,7 +289,7 @@ function Catalog({
                 ? 'Shared library'
                 : 'Local skill files'}
           </span>
-        </div>
+        </Text>
       )}
       <div className="min-h-0 flex-1 space-y-px overflow-y-auto px-1.5 pb-1.5">
         {loading && (
@@ -308,36 +329,47 @@ function Catalog({
                 ? 'Discovery details'
                 : 'Some sources could not be verified'
             }
-            className="mt-1.5 border-t pt-1.5"
+            className="mt-1.5"
           >
-            <ul className="space-y-3 pt-1 pb-2 text-2xs leading-5">
+            <List className="space-y-3 pt-1 pb-2">
               {catalog.issues.map((issue, index) => (
-                <li key={index} className="[overflow-wrap:anywhere]">
-                  <p>{issue.message}</p>
-                  {issue.path && <p className="mt-1 font-mono">{issue.path}</p>}
-                </li>
+                <ListItem key={index}>
+                  <Text as="p" size="2xs" breakAnywhere>
+                    {issue.message}
+                  </Text>
+                  {issue.path && (
+                    <Text as="p" size="2xs" mono breakAnywhere className="mt-1">
+                      {issue.path}
+                    </Text>
+                  )}
+                </ListItem>
               ))}
               {catalog.truncated && (
-                <li>
-                  The catalog is limited. Some entries or metadata were omitted.
-                </li>
+                <ListItem>
+                  <Text size="2xs">
+                    The catalog is limited. Some entries or metadata were
+                    omitted.
+                  </Text>
+                </ListItem>
               )}
-            </ul>
+            </List>
           </Disclosure>
         )}
       </div>
       <SidePanelFooter
         label="Skills information"
-        className="h-auto min-h-10 py-2 text-2xs text-muted-foreground"
+        className="h-auto min-h-10 py-2"
       >
-        {catalog?.method === 'filesystem'
-          ? 'File metadata only. Provider availability is not verified. '
-          : ''}
-        {catalog?.method === 'library'
-          ? 'Type / to choose a skill. Delivery and compatibility are shown per entry; permissions stay unchanged.'
-          : catalog?.invocationSupported
-            ? 'Type / in your message or choose Skills in the composer to select one skill.'
-            : 'Skill invocation is unavailable for this connection.'}
+        <Text size="2xs" tone="muted">
+          {catalog?.method === 'filesystem'
+            ? 'File metadata only. Provider availability is not verified. '
+            : ''}
+          {catalog?.method === 'library'
+            ? 'Type / to choose a skill. Delivery and compatibility are shown per entry; permissions stay unchanged.'
+            : catalog?.invocationSupported
+              ? 'Type / in your message or choose Skills in the composer to select one skill.'
+              : 'Skill invocation is unavailable for this connection.'}
+        </Text>
       </SidePanelFooter>
     </>
   );
