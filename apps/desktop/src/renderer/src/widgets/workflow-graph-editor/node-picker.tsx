@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import {
   Bot,
   CalendarClock,
@@ -150,11 +151,11 @@ export function NodePicker({
         description: `${phaseLabels[step.phase]}${detail ? ` · ${detail}` : ''}`,
         group: category.label,
         keywords: `${step.phase} ${step.skill ?? ''} ${category.label}`,
-        icon: <StepGlyph type={step.type} />,
+        icon: <StepGlyph type={step.type} className="size-4 shrink-0" />,
         trailing: used ? (
           'In workflow'
         ) : otherPhase ? (
-          <span className="text-warning-foreground">Other phase</span>
+          <Text tone="warning">Other phase</Text>
         ) : undefined,
         disabled: used,
         attributes: { 'data-picker-step': step.name },
@@ -190,8 +191,10 @@ export function NodePicker({
       <PopoverAnchor asChild>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute size-px"
-          style={{ left: request?.anchor.x ?? 0, top: request?.anchor.y ?? 0 }}
+          className="pointer-events-none absolute top-0 left-0 size-px"
+          style={{
+            transform: `translate(${request?.anchor.x ?? 0}px, ${request?.anchor.y ?? 0}px)`,
+          }}
         />
       </PopoverAnchor>
       <PopoverContent
@@ -204,7 +207,8 @@ export function NodePicker({
         surface="solid"
         size="md"
         padding="none"
-        className="flex max-h-[min(30rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"
+        scroll
+        className="flex flex-col"
       >
         <Listbox
           key={request ? `${request.anchor.x}:${request.anchor.y}` : 'closed'}

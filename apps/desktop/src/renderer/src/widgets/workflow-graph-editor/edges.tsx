@@ -1,4 +1,6 @@
-import type { MouseEvent as ReactMouseEvent } from 'react';
+import { Panel, Toolbar } from '@/shared/ui/panel';
+import { Text } from '@/shared/ui/text';
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -7,7 +9,6 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import { Plus, Trash2 } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
 import {
   NODE_HEIGHT_PX,
@@ -27,8 +28,6 @@ export type ConditionEdgeData = {
   onDelete?: () => void;
 };
 export type ConditionEdge = Edge<ConditionEdgeData, 'condition'>;
-
-const action = 'border bg-card shadow-xs';
 
 export function ConditionEdgeView({
   id,
@@ -68,32 +67,36 @@ export function ConditionEdgeView({
         path={path}
         markerEnd={markerEnd}
         interactionWidth={20}
-        style={{
-          stroke: color,
-          strokeWidth: active ? 2 : 1.5,
-          strokeDasharray: when === 'any' ? '6 4' : undefined,
-        }}
+        strokeDasharray={when === 'any' ? '6 4' : undefined}
+        style={
+          {
+            '--xy-edge-stroke': color,
+            '--xy-edge-stroke-selected': color,
+            '--xy-edge-stroke-width': active ? 2 : 1.5,
+          } as CSSProperties
+        }
       />
       <EdgeLabelRenderer>
         <div
-          className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
-          style={{ left: labelX, top: labelTop }}
+          className="absolute top-0 left-0 flex flex-col items-center gap-1"
+          style={{
+            transform: `translate(${labelX}px, ${labelTop}px) translate(-50%, -50%)`,
+          }}
           onMouseEnter={() => data?.onHover?.(true)}
           onMouseLeave={() => data?.onHover?.(false)}
         >
           {active && data?.onInsert && (
-            <div
-              role="toolbar"
-              aria-label={`Connection ${id}`}
+            <Toolbar
+              surface="floating"
+              label={`Connection ${id}`}
               data-editor-edge-actions={id}
-              className="nodrag nopan pointer-events-auto flex items-center gap-1"
+              className="nodrag nopan pointer-events-auto min-h-0 p-0.5"
             >
               <IconButton
                 size={24}
                 shape="round"
                 data-edge-insert={id}
                 label={`Insert a step into ${id}`}
-                className={cn(action, 'enabled:hover:border-foreground')}
                 onClick={event => {
                   event.stopPropagation();
                   data.onInsert?.(event);
@@ -107,7 +110,6 @@ export function ConditionEdgeView({
                 tone="danger"
                 data-edge-delete={id}
                 label={`Remove connection ${id}`}
-                className={cn(action, 'enabled:hover:border-error-foreground')}
                 onClick={event => {
                   event.stopPropagation();
                   data.onDelete?.();
@@ -115,18 +117,27 @@ export function ConditionEdgeView({
               >
                 <Trash2 aria-hidden="true" />
               </IconButton>
-            </div>
+            </Toolbar>
           )}
           {(when !== 'success' || data?.predicate) && (
-            <span
+            <Panel
+              surface="raised"
               data-editor-edge-label={id}
-              className="pointer-events-none w-max max-w-56 rounded-surface border bg-info-panel px-1.5 text-center text-2xs leading-4 font-medium [overflow-wrap:anywhere]"
-              style={{ color, borderColor: color }}
+              className="pointer-events-none w-max max-w-56 px-1.5 py-0 text-center"
             >
-              {data?.predicate
-                ? `When ${data.predicate}`
-                : edgeWhenLabels[when]}
-            </span>
+              <Text
+                size="2xs"
+                tone={
+                  selected ? 'default' : when === 'failure' ? 'error' : 'muted'
+                }
+                weight="medium"
+                breakAnywhere
+              >
+                {data?.predicate
+                  ? `When ${data.predicate}`
+                  : edgeWhenLabels[when]}
+              </Text>
+            </Panel>
           )}
         </div>
       </EdgeLabelRenderer>

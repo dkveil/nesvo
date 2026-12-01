@@ -83,7 +83,10 @@ export function PreferredCommands({
         {stacks.map((stack, index) => (
           <div
             key={stack}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5"
+            className="grid items-center gap-1.5"
+            style={{
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto',
+            }}
           >
             <StackPicker
               label={`Stack ${index + 1}`}

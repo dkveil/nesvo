@@ -24,7 +24,7 @@ import { SelectField } from '@/shared/ui/select-field';
 import { Textarea } from '@/shared/ui/textarea';
 import { ChildChoice } from './child-fields';
 import type { FieldNote } from './field-notes';
-import { InspectorGroup, inlineFieldClass } from './group';
+import { InspectorGroup } from './group';
 
 const modeLabels = {
   'read-only': 'Read-only',
@@ -214,7 +214,6 @@ export function AgentFields({
               id={fieldId('provider')}
               label="Provider"
               layout="inline"
-              className={inlineFieldClass}
               messages={notesOf('provider')}
             >
               <ProviderSelect
@@ -314,7 +313,6 @@ export function AgentFields({
               id={fieldId('directory')}
               label="Folder"
               layout="inline"
-              className={inlineFieldClass}
               messages={notesOf('directory')}
             >
               <PathInput
@@ -329,7 +327,6 @@ export function AgentFields({
               id={fieldId('repository')}
               label="Repository"
               layout="inline"
-              className={inlineFieldClass}
               tip="A repository tracked on this computer, as owner/name."
               messages={notesOf('repository')}
             >
@@ -345,7 +342,6 @@ export function AgentFields({
               id={fieldId('worktree')}
               label="Checkout"
               layout="inline"
-              className={inlineFieldClass}
               as="span"
             >
               <SegmentedControl
@@ -431,7 +427,6 @@ export function AgentFields({
             id={fieldId('skills')}
             label="Skills"
             layout="inline"
-            className={inlineFieldClass}
             tip="Empty offers every skill on this computer. Names separated by commas narrow the step; none turns them off."
             messages={notesOf('skills')}
           >
@@ -450,7 +445,6 @@ export function AgentFields({
             id={fieldId('mcp')}
             label="MCP servers"
             layout="inline"
-            className={inlineFieldClass}
             tip="Empty means every server on this computer. Names separated by commas narrow the step; none turns them off."
             messages={notesOf('mcp')}
           >
@@ -509,7 +503,6 @@ export function AgentFields({
                 id={fieldId('verifier')}
                 label="Verifier"
                 layout="inline"
-                className={inlineFieldClass}
                 messages={notesOf('verifier')}
               >
                 <SelectField
@@ -540,7 +533,6 @@ export function AgentFields({
                 id={fieldId('attempts')}
                 label="Attempts"
                 layout="inline"
-                className={inlineFieldClass}
                 messages={notesOf('attempts')}
               >
                 <Input

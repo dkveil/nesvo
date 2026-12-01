@@ -1,3 +1,5 @@
+import { Text } from '@/shared/ui/text';
+import { List, ListItem } from '@/shared/ui/list';
 import { PanelStrip } from '@/shared/ui/panel';
 import { StatusIcon } from '@/entities/status';
 import type { DocumentIssue } from '@/entities/workflow-graph';
@@ -12,44 +14,50 @@ export function IssuesStrip({ issues, banner, open }: Props) {
   const listed = open || !!banner;
   if (!listed || (!banner && issues.length === 0)) return null;
   return (
-    <PanelStrip
-      role={banner ? 'alert' : 'status'}
-      data-editor-issues
-      className="text-xs"
-    >
+    <PanelStrip role={banner ? 'alert' : 'status'} data-editor-issues>
       {banner && (
-        <p className="flex items-center gap-2 text-error-foreground [overflow-wrap:anywhere]">
+        <Text
+          size="xs"
+          tone="error"
+          breakAnywhere
+          as="p"
+          className="flex items-center gap-2"
+        >
           <StatusIcon status="error" className="size-3.5" />
           {banner}
-        </p>
+        </Text>
       )}
       {listed && (
-        <ul
+        <List
           aria-label="Validation issues"
           className="max-h-32 space-y-0.5 overflow-y-auto"
         >
           {issues.map((issue, index) => {
             const error = issue.severity === 'error';
             return (
-              <li
+              <ListItem
                 key={`${issue.message}-${index}`}
-                className="flex items-start gap-2 leading-5"
+                className="flex items-start gap-2"
               >
                 <StatusIcon
                   status={error ? 'error' : 'warning'}
                   label={error ? 'Error' : 'Warning'}
                   className="mt-1 size-3.5"
                 />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
+                <Text size="xs" relaxed breakAnywhere className="min-w-0">
                   {issue.message}
-                </span>
-              </li>
+                </Text>
+              </ListItem>
             );
           })}
           {issues.length === 0 && (
-            <li className="text-muted-foreground">No issues.</li>
+            <ListItem>
+              <Text size="xs" tone="muted">
+                No issues.
+              </Text>
+            </ListItem>
           )}
-        </ul>
+        </List>
       )}
     </PanelStrip>
   );

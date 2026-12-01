@@ -349,7 +349,6 @@ export function EditorCanvas({
       proOptions={{ hideAttribution: true }}
       nodeDragThreshold={2}
       style={canvasVariables}
-      className="bg-background text-foreground"
       aria-label="Workflow graph canvas"
     >
       <Background
@@ -360,21 +359,23 @@ export function EditorCanvas({
       />
       <PhaseFrames nodes={document.nodes} />
       {minimap && (
-        <Panel asChild surface="floating">
-          <MiniMap
-            pannable
-            zoomable
-            position="bottom-right"
-            className="m-3! mb-16!"
-            nodeColor={node =>
-              node.type === 'start'
-                ? 'var(--primary)'
-                : 'var(--muted-foreground)'
-            }
-            nodeBorderRadius={8}
-            aria-label="Minimap"
-          />
-        </Panel>
+        <div className="pointer-events-none absolute right-0 bottom-12 z-10">
+          <Panel asChild surface="floating">
+            <MiniMap
+              pannable
+              zoomable
+              position="bottom-right"
+              className="pointer-events-auto"
+              nodeColor={node =>
+                node.type === 'start'
+                  ? 'var(--primary)'
+                  : 'var(--muted-foreground)'
+              }
+              nodeBorderRadius={8}
+              aria-label="Minimap"
+            />
+          </Panel>
+        </div>
       )}
       <CanvasControls
         onFit={fitGraph}

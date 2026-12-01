@@ -1,3 +1,4 @@
+import { Link } from '@/shared/ui/link';
 import { GitPullRequest } from 'lucide-react';
 import type { DesktopSession } from '@nesvo/contracts';
 import { pullRequestUrl } from '@/entities/pull-request';
@@ -8,7 +9,7 @@ export function SessionPullRequest({ session }: { session: DesktopSession }) {
   if (!request) return null;
   return (
     <Button size="xs" variant="ghost" asChild>
-      <a
+      <Link
         href={pullRequestUrl(request)}
         aria-label={`Open PR #${request.number} for ${session.title}`}
         onClick={event => {
@@ -19,7 +20,7 @@ export function SessionPullRequest({ session }: { session: DesktopSession }) {
         }}
       >
         <GitPullRequest /> #{request.number}
-      </a>
+      </Link>
     </Button>
   );
 }

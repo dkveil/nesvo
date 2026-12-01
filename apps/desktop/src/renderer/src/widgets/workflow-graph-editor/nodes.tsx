@@ -1,5 +1,11 @@
+import { Panel, Toolbar } from '@/shared/ui/panel';
 import { Text } from '@/shared/ui/text';
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import {
   Handle,
   NodeToolbar,
@@ -9,7 +15,6 @@ import {
 } from '@xyflow/react';
 import { Copy, Plus, Trash2, Zap } from 'lucide-react';
 import type { StepType } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import {
   stepStateLabels,
   stepStateTones,
@@ -65,17 +70,9 @@ export type PlaceholderNode = Node<PlaceholderNodeData, 'placeholder'>;
 
 export type EditorCanvasNode = StepNode | StartNode | PlaceholderNode;
 
-const handleClass =
-  '!size-2.5 !rounded-full !border-2 !border-background !bg-muted-foreground transition-colors duration-fast ease-out';
-
-const nodeClass =
-  'group/node relative flex items-center rounded-overlay border border-transparent border-b-border bg-background px-3 text-left transition-[border-color,box-shadow] duration-fast ease-out';
-
 const stepNodeSize = { width: NODE_WIDTH_PX, height: NODE_HEIGHT_PX };
 
 const startNodeSize = { width: START_NODE_WIDTH_PX, height: NODE_HEIGHT_PX };
-
-const glyph = 'flex size-5 shrink-0 items-center justify-center';
 
 const stepDetail = (step: EditorNode['step']) => {
   if (step.type === 'human') return 'Waits for your decision';
@@ -112,18 +109,21 @@ const useLinger = () => {
 function AddButton({
   id,
   when,
-  className,
+  top,
+  hidden,
   onClick,
 }: {
   id: string;
   when: EdgeCondition;
-  className?: string;
+  top: number;
+  hidden?: boolean;
   onClick: (event: ReactMouseEvent) => void;
 }) {
   return (
     <IconButton
       size={20}
       shape="round"
+      hidden={hidden}
       tone={when === 'failure' ? 'danger' : 'default'}
       data-node-add={id}
       data-node-add-when={when}
@@ -132,10 +132,11 @@ function AddButton({
           ? `Add a step after ${id} fails`
           : `Add a step after ${id}`
       }
-      className={cn(
-        'nodrag nopan absolute border bg-card shadow-xs transition-[color,background-color,opacity,scale]',
-        className,
-      )}
+      surface="floating"
+      className="nodrag nopan absolute top-0 right-0"
+      style={{
+        transform: 'translate(calc(100% + 12px), calc(' + top + 'px - 50%))',
+      }}
       onPointerDown={event => event.stopPropagation()}
       onClick={event => {
         event.stopPropagation();
@@ -147,19 +148,20 @@ function AddButton({
   );
 }
 
-const typeTileTone: Record<StepType, string> = {
-  command: 'text-foreground',
-  agent: 'text-info-foreground',
-  human: 'text-warning-foreground',
-  action: 'text-error-foreground',
-  'external-task': 'text-info-foreground',
-  'wait-ci': 'text-info-foreground',
-  until: 'text-info-foreground',
-  probe: 'text-info-foreground',
-  check: 'text-info-foreground',
-  session: 'text-info-foreground',
-  'fan-out': 'text-info-foreground',
-};
+const typeTileTone: Record<StepType, 'default' | 'info' | 'warning' | 'error'> =
+  {
+    command: 'default',
+    agent: 'info',
+    human: 'warning',
+    action: 'error',
+    'external-task': 'info',
+    'wait-ci': 'info',
+    until: 'info',
+    probe: 'info',
+    check: 'info',
+    session: 'info',
+    'fan-out': 'info',
+  };
 
 export function StepNodeView({
   data,
@@ -185,12 +187,12 @@ export function StepNodeView({
           align="end"
           className="nodrag nopan"
         >
-          <div
-            role="toolbar"
-            aria-label={`Actions for ${step.name}`}
+          <Toolbar
+            surface="floating"
+            label={`Actions for ${step.name}`}
             onMouseEnter={enter}
             onMouseLeave={leave}
-            className="flex items-center gap-0.5 rounded-surface border bg-popover p-0.5 shadow-(--popover-shadow)"
+            className="min-h-0 gap-0.5 p-0.5"
           >
             <IconButton
               size={24}
@@ -217,10 +219,11 @@ export function StepNodeView({
             >
               <Trash2 aria-hidden="true" />
             </IconButton>
-          </div>
+          </Toolbar>
         </NodeToolbar>
       )}
-      <div
+      <Panel
+        surface={selected ? 'raised' : 'canvas'}
         data-editor-node={editor.id}
         data-run-state={run?.state ?? undefined}
         onMouseEnter={enter}
@@ -231,21 +234,17 @@ export function StepNodeView({
             : issues.map(issue => issue.message).join('\n') || undefined
         }
         style={{ ...stepNodeSize, width: data.width ?? stepNodeSize.width }}
-        className={cn(
-          nodeClass,
-          selected && 'border-ring shadow-[0_0_0_1px_var(--ring)]',
-          editable && !selected && hovered && 'border-foreground/25',
-          !selected && errors > 0 && 'border-error-foreground/60',
-        )}
+        className="relative block px-3 py-0 text-left"
       >
         <div className="min-w-0 flex-1 self-start pt-1.5">
           <div className="flex h-6 items-center gap-2">
-            <span
+            <Text
               data-node-glyph
-              className={cn(glyph, typeTileTone[step.type])}
+              tone={typeTileTone[step.type]}
+              className="flex size-5 shrink-0 items-center justify-center"
             >
-              <StepGlyph type={step.type} className="size-4.5 text-current" />
-            </span>
+              <StepGlyph type={step.type} className="size-4.5" />
+            </Text>
             <Text
               data-node-title
               size="ui"
@@ -308,30 +307,43 @@ export function StepNodeView({
               )}
             </div>
           </div>
-          <div
-            className={cn(
-              'line-clamp-2 pl-7 leading-4 text-muted-foreground [overflow-wrap:anywhere]',
-              editable ? 'text-2xs' : 'text-xs',
-            )}
+          <Text
+            as="div"
+            size={editable ? '2xs' : 'xs'}
+            tone="muted"
+            breakAnywhere
+            className="line-clamp-2 pl-7"
           >
             {subtitle}
-          </div>
+          </Text>
         </div>
         <Handle
           id="in"
           type="target"
           position={Position.Left}
           aria-label={`Connect into ${step.name}`}
-          className={handleClass}
-        />
+          className="flex size-2.5 items-center justify-center"
+          style={
+            { '--xy-handle-background-color': 'transparent' } as CSSProperties
+          }
+        >
+          <StatusDot size="md" className="pointer-events-none" />
+        </Handle>
         <Handle
           id="success"
           type="source"
           position={Position.Right}
           aria-label={`Connect from ${step.name}`}
-          className={handleClass}
-          style={routesFailure ? { top: '40%' } : undefined}
-        />
+          className="flex size-2.5 items-center justify-center"
+          style={
+            {
+              top: routesFailure ? '40%' : undefined,
+              '--xy-handle-background-color': 'transparent',
+            } as CSSProperties
+          }
+        >
+          <StatusDot size="md" className="pointer-events-none" />
+        </Handle>
         {routesFailure && (
           <Handle
             id="failure"
@@ -339,33 +351,39 @@ export function StepNodeView({
             position={Position.Right}
             aria-label={`Connect from ${step.name} on failure`}
             title="On failure"
-            className={cn(handleClass, '!bg-error-foreground')}
-            style={{ top: '76%' }}
-          />
+            className="flex size-2.5 items-center justify-center"
+            style={
+              {
+                top: '76%',
+                '--xy-handle-background-color': 'transparent',
+              } as CSSProperties
+            }
+          >
+            <StatusDot size="md" tone="error" className="pointer-events-none" />
+          </Handle>
         )}
         {editable && routesFailure && (
-          <span
+          <Text
             aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute left-[calc(100%+9px)] top-[76%] -translate-y-1/2 text-micro leading-none text-error-foreground transition-opacity duration-fast ease-out',
-              hovered || selected || !freeFailure ? 'opacity-100' : 'opacity-0',
-            )}
+            size="2xs"
+            tone="error"
+            className={
+              hovered || selected || !freeFailure
+                ? 'pointer-events-none absolute top-0 right-0'
+                : 'hidden'
+            }
             style={{
-              marginLeft: freeFailure && (hovered || selected) ? 28 : 0,
+              transform: `translate(calc(100% + ${freeFailure && (hovered || selected) ? 37 : 9}px), calc(${NODE_HEIGHT_PX * 0.76}px - 50%))`,
             }}
           >
             fail
-          </span>
+          </Text>
         )}
         {editable && freeSuccess && (
           <AddButton
             id={editor.id}
             when="success"
-            className={cn(
-              'left-[calc(100%+12px)] -translate-y-1/2',
-              routesFailure ? 'top-[40%]' : 'top-1/2',
-              hovered || selected ? 'opacity-100' : 'opacity-70',
-            )}
+            top={NODE_HEIGHT_PX * (routesFailure ? 0.4 : 0.5)}
             onClick={event => data.onAdd?.('success', event)}
           />
         )}
@@ -373,50 +391,44 @@ export function StepNodeView({
           <AddButton
             id={editor.id}
             when="failure"
-            className={cn(
-              'top-[76%] left-[calc(100%+12px)] -translate-y-1/2 enabled:hover:border-error-foreground',
-              hovered || selected
-                ? 'opacity-100'
-                : 'pointer-events-none opacity-0',
-            )}
+            hidden={!hovered && !selected}
+            top={NODE_HEIGHT_PX * 0.76}
             onClick={event => data.onAdd?.('failure', event)}
           />
         )}
-      </div>
+      </Panel>
     </>
   );
 }
 
 export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
-  const { hovered, enter, leave } = useLinger();
   const triggers =
     data.automations === 0
       ? 'Run manually'
       : `Manual run · ${data.automations} ${data.automations === 1 ? 'automation' : 'automations'}`;
   return (
-    <div
+    <Panel
+      surface={selected ? 'raised' : 'canvas'}
       data-editor-start
-      onMouseEnter={enter}
-      onMouseLeave={leave}
       style={startNodeSize}
-      className={cn(
-        nodeClass,
-        selected && 'border-ring shadow-[0_0_0_1px_var(--ring)]',
-        !selected && hovered && 'border-foreground/25',
-      )}
+      className="relative block px-3 py-0 text-left"
     >
       <div className="min-w-0 flex-1 self-start pt-1.5">
         <div className="flex h-6 items-center gap-2">
-          <span data-node-glyph className={cn(glyph, 'text-primary')}>
+          <Text
+            data-node-glyph
+            tone="info"
+            className="flex size-5 shrink-0 items-center justify-center"
+          >
             <Zap aria-hidden="true" className="size-4.5" />
-          </span>
+          </Text>
           <Text data-node-title size="ui" weight="medium">
             Start
           </Text>
         </div>
-        <div className="truncate pl-7 text-2xs leading-4 text-muted-foreground">
+        <Text size="2xs" tone="muted" as="div" className="truncate pl-7">
           {triggers}
-        </div>
+        </Text>
       </div>
       <Handle
         id="success"
@@ -424,15 +436,20 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
         position={Position.Right}
         isConnectable={false}
         aria-label="Workflow start"
-        className={cn(handleClass, '!bg-primary')}
-      />
+        className="flex size-2.5 items-center justify-center"
+        style={
+          { '--xy-handle-background-color': 'transparent' } as CSSProperties
+        }
+      >
+        <StatusDot size="md" tone="info" className="pointer-events-none" />
+      </Handle>
       <AddButton
         id="__start"
         when="success"
-        className="top-1/2 left-[calc(100%+12px)] -translate-y-1/2 opacity-80"
+        top={NODE_HEIGHT_PX / 2}
         onClick={data.onAdd}
       />
-    </div>
+    </Panel>
   );
 }
 

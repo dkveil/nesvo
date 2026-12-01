@@ -1,3 +1,6 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useState } from 'react';
 import type { ResolvedGateRule } from '@nesvo/contracts';
@@ -75,15 +78,18 @@ export function InspectorGateRules({
       summary={visible.length ? String(visible.length) : 'None'}
     >
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      {!visible.length && (
-        <p className="helper-text">No gate rules assigned.</p>
-      )}
+      {!visible.length && <HelperText>No gate rules assigned.</HelperText>}
       {visible.length > 0 && (
-        <ListGroup className="border-b border-border">
+        <ListGroup>
           {visible.map(rule => (
-            <li key={rule.id} className="space-y-1 py-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-                <span className="font-mono">{rule.id}</span>
+            <ListItem key={rule.id} className="space-y-1 py-2">
+              <Text
+                size="2xs"
+                tone="muted"
+                as="div"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <Text mono>{rule.id}</Text>
                 <span>
                   {rule.kind === 'check' ? 'Check suggestion' : 'Instruction'}
                 </span>
@@ -91,10 +97,10 @@ export function InspectorGateRules({
                   {rule.source.scope === 'project' ? 'Project' : 'Global'}
                 </span>
                 {rule.status === 'retired' && <Badge size="xs">Retired</Badge>}
-              </div>
-              <p className="text-xs leading-5 [overflow-wrap:anywhere]">
+              </Text>
+              <Text size="xs" relaxed breakAnywhere as="p">
                 {rule.body.rule}
-              </p>
+              </Text>
               <RuleUsage
                 stacked
                 metrics={rule.metrics}
@@ -102,26 +108,26 @@ export function InspectorGateRules({
                 since={rule.provenance.date}
               />
               <Disclosure mode="native" title="Source and check">
-                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                <Text breakAnywhere as="p" className="whitespace-pre-wrap">
                   {rule.body.why}
-                </p>
-                <p className="mt-1 [overflow-wrap:anywhere]">
+                </Text>
+                <Text breakAnywhere as="p" className="mt-1">
                   Check: {rule.body.check}
-                </p>
+                </Text>
                 {rule.provenance.quote && (
-                  <p className="mt-1 [overflow-wrap:anywhere]">
+                  <Text breakAnywhere as="p" className="mt-1">
                     “{rule.provenance.quote}”
-                  </p>
+                  </Text>
                 )}
-                <p className="mt-1 text-2xs">
+                <Text size="2xs" as="p" className="mt-1">
                   {rule.provenance.step ? `${rule.provenance.step} · ` : ''}
                   <time dateTime={rule.provenance.date}>
                     {formatDate(rule.provenance.date)}
                   </time>
-                </p>
+                </Text>
               </Disclosure>
               {rule.undo && <GateRuleUndo hostId={hostId} input={rule.undo} />}
-            </li>
+            </ListItem>
           ))}
         </ListGroup>
       )}

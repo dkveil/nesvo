@@ -1,3 +1,7 @@
+import { Separator } from '@/shared/ui/separator';
+import { ListItem, List } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 import { ListGroup } from '@/shared/ui/list-group';
 import type { Tone } from '@/entities/status/tone';
 import { Inbox } from 'lucide-react';
@@ -48,10 +52,9 @@ function TreeNode({
     node;
   const key = entityKey(session);
   return (
-    <li
+    <ListItem
       id={orchestrationAnchor(key)}
       tabIndex={children.length ? -1 : undefined}
-      className="scroll-m-4"
     >
       <ListRow
         data-orchestration-session={session.id}
@@ -59,7 +62,12 @@ function TreeNode({
         leading={<ProviderGlyph provider={session.provider} />}
         title={<span title={session.title}>{session.title}</span>}
         trailing={
-          <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
+          <Text
+            size="xs"
+            tone="muted"
+            tabular
+            className="flex shrink-0 items-center gap-2"
+          >
             <StatusDot
               tone={tones[status]}
               variant={status === 'Running' ? 'spinner' : 'solid'}
@@ -68,7 +76,7 @@ function TreeNode({
             <time dateTime={startedAt}>
               {elapsedLabel(startedAt, finishedAt, now)}
             </time>
-          </span>
+          </Text>
         }
         mainProps={{ 'aria-label': `Open ${session.title}, ${status}` }}
         onClick={() => actions.onSession(session)}
@@ -94,26 +102,32 @@ function TreeNode({
         }
       />
       {wake && (
-        <p className="helper-text pl-8" data-orchestration-wake="">
+        <HelperText className="pl-8" data-orchestration-wake="">
           {wake}
-        </p>
+        </HelperText>
       )}
       {children.length > 0 && (
-        <ul
-          aria-label={`Children of ${session.title}`}
-          className="ml-4 border-l border-info-panel-divider pl-2"
-        >
-          {children.map(child => (
-            <TreeNode
-              key={entityKey(child.session)}
-              node={child}
-              now={now}
-              actions={actions}
-            />
-          ))}
-        </ul>
+        <div className="relative">
+          <Separator
+            orientation="vertical"
+            className="absolute inset-y-0 left-4"
+          />
+          <List
+            aria-label={`Children of ${session.title}`}
+            className="ml-4 pl-2"
+          >
+            {children.map(child => (
+              <TreeNode
+                key={entityKey(child.session)}
+                node={child}
+                now={now}
+                actions={actions}
+              />
+            ))}
+          </List>
+        </div>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -145,12 +159,11 @@ export function OrchestrationTrees({
           <Panel
             key={hostId}
             aria-label={`${name} orchestration`}
-            className="overflow-hidden border-b"
+            className="overflow-hidden"
           >
             <PanelHeader
               title="Orchestration"
               meta={online ? name : `${name} · Offline`}
-              className="border-info-panel-divider"
             />
             <ListGroup className="px-2 py-1">
               {group.map(tree => (

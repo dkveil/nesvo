@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { Heading } from '@/shared/ui/heading';
 import { useId, useState } from 'react';
 import { Play } from 'lucide-react';
@@ -187,10 +188,10 @@ export function RunPopover({
       >
         <div className="space-y-1">
           <Heading as="h3">Run {workflowName}</Heading>
-          <p className="helper-text">
+          <HelperText>
             Starts a task from a spec using a permission mode reported by the
             author provider. The workflow controls when checks run.
-          </p>
+          </HelperText>
         </div>
         <Field id={`${id}-spec`} label="Task spec">
           <SelectField

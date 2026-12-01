@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import {
   FileText,
   GitBranch,
@@ -158,7 +159,6 @@ export function InspectorPanel({
     >
       <SidePanelHeader
         titleBar={false}
-        className="[&>span]:text-ui"
         icon={header.icon}
         title={header.title}
         meta={header.meta}
@@ -188,19 +188,19 @@ export function InspectorPanel({
             {gateTrust}
             <div className="space-y-3 p-3">
               {overlay.run.lane && (
-                <p className="text-ui text-muted-foreground">
+                <Text size="ui" tone="muted" as="p">
                   {overlay.run.lane.effective === 'light'
                     ? 'Light lane'
                     : 'Full lane'}
                   . {overlay.run.lane.rationale}
-                </p>
+                </Text>
               )}
-              <div className="flex items-center gap-2 text-ui">
+              <Text size="ui" as="div" className="flex items-center gap-2">
                 <StepStateIcon state={runStep.state} className="size-4" />
-                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                <Text weight="medium" breakAnywhere className="min-w-0">
                   {node.id}
-                </span>
-              </div>
+                </Text>
+              </Text>
               <StepResult
                 run={overlay.run}
                 steps={overlay.steps}

@@ -1,3 +1,6 @@
+import { Fieldset } from '@/shared/ui/fieldset';
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { Badge } from '@/shared/ui/badge';
 import { useState } from 'react';
 import { workflowDefinitionLimits, stepNeedSchema } from '@nesvo/contracts';
@@ -11,7 +14,7 @@ import { Field, FieldMessages } from '@/shared/ui/field';
 
 type Props = {
   id: string;
-  fieldClassName: string;
+
   needs: string[];
   notes: FieldNote[];
   onChange: (needs: string[]) => void;
@@ -43,7 +46,7 @@ const draftNotes = (need: string, needs: string[]): FieldNote[] => {
 
 export function NeedsField({
   id,
-  fieldClassName,
+
   needs,
   notes,
   onChange,
@@ -66,16 +69,8 @@ export function NeedsField({
     setTouched(false);
   };
   return (
-    <fieldset className="space-y-1.5" aria-describedby={describedBy(id, notes)}>
-      <legend className="text-2xs leading-none font-medium text-muted-foreground">
-        Needs
-      </legend>
-      <Field
-        id={`${id}-browser`}
-        label="Browser"
-        layout="inline"
-        className={fieldClassName}
-      >
+    <Fieldset legend="Needs" aria-describedby={describedBy(id, notes)}>
+      <Field id={`${id}-browser`} label="Browser" layout="inline">
         <div className="flex min-h-7 items-center">
           <Switch
             id={`${id}-browser`}
@@ -93,12 +88,7 @@ export function NeedsField({
           />
         </div>
       </Field>
-      <Field
-        id={id + '-signing'}
-        label="Git signing"
-        layout="inline"
-        className={fieldClassName}
-      >
+      <Field id={id + '-signing'} label="Git signing" layout="inline">
         <Switch
           id={id + '-signing'}
           checked={needs.includes('git-signing')}
@@ -116,11 +106,14 @@ export function NeedsField({
         />
       </Field>
       {variables.length > 0 && (
-        <ul aria-label="Environment variables" className="flex flex-wrap gap-1">
+        <List
+          aria-label="Environment variables"
+          className="flex flex-wrap gap-1"
+        >
           {variables.map(item => (
-            <li key={item} className="flex items-center gap-0.5">
-              <Badge appearance="outline" className="font-mono">
-                {item}
+            <ListItem key={item} className="flex items-center gap-0.5">
+              <Badge appearance="outline">
+                <Text mono>{item}</Text>
               </Badge>
               <IconButton
                 size={20}
@@ -131,27 +124,28 @@ export function NeedsField({
               >
                 <X />
               </IconButton>
-            </li>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       )}
       <Field
         id={inputId}
         label="Environment"
         layout="inline"
-        className={fieldClassName}
         messages={touched ? pending : []}
       >
         <div className="flex items-center gap-1.5">
-          <div className="focus-ring-within flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-control border border-input shadow-xs has-aria-invalid:border-error-foreground dark:bg-input/30">
-            <span
+          <div className="relative min-w-0 flex-1">
+            <Text
               aria-hidden="true"
-              className="pl-2 font-mono text-ui text-muted-foreground"
+              mono
+              size="xs"
+              tone="muted"
+              className="pointer-events-none absolute inset-y-0 left-2 flex items-center"
             >
               {ENV_PREFIX}
-            </span>
+            </Text>
             <Input
-              variant="ghost"
               id={inputId}
               aria-label="Environment variable"
               value={name}
@@ -173,7 +167,8 @@ export function NeedsField({
                 event.preventDefault();
                 add();
               }}
-              className="pr-2 font-mono"
+              mono
+              className="pl-10"
             />
           </div>
           <Button
@@ -187,6 +182,6 @@ export function NeedsField({
         </div>
       </Field>
       <FieldMessages id={notesId(id)} messages={notes} />
-    </fieldset>
+    </Fieldset>
   );
 }

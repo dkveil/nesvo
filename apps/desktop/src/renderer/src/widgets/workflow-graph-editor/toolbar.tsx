@@ -85,10 +85,9 @@ export function EditorToolbar({
       className="h-auto min-h-10 flex-wrap gap-1.5 py-1 pr-1.5 pl-3"
     >
       <div className="flex min-w-0 flex-1 basis-56 items-center gap-1.5">
-        <Workflow
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
+        <Text tone="muted" className="shrink-0">
+          <Workflow className="size-4" aria-hidden="true" />
+        </Text>
         <Input
           variant="ghost"
           aria-label="Workflow name"
@@ -99,7 +98,7 @@ export function EditorToolbar({
           onChange={event =>
             state.setWorkflowFields({ name: event.target.value })
           }
-          className="focus-ring w-56 min-w-0 rounded-control px-1.5 font-semibold placeholder:font-normal enabled:hover:bg-accent focus-visible:bg-accent"
+          className="focus-ring w-56 min-w-0 rounded-control px-1.5"
         />
         <Badge appearance="outline" size="xs">
           {scopeLabels[state.document.scope]}
@@ -109,18 +108,20 @@ export function EditorToolbar({
           data-editor-save-state={
             state.saving ? 'saving' : state.dirty ? 'unsaved' : 'saved'
           }
-          className="shrink-0 pl-1 [&>div]:flex [&>div]:items-center [&>div]:gap-1.5"
+          className="shrink-0 pl-1"
         >
-          <StatusDot
-            tone={
-              state.dirty
-                ? 'warning'
-                : state.document.hash
-                  ? 'success'
-                  : 'neutral'
-            }
-          />
-          {saveState}
+          <span className="flex items-center gap-1.5">
+            <StatusDot
+              tone={
+                state.dirty
+                  ? 'warning'
+                  : state.document.hash
+                    ? 'success'
+                    : 'neutral'
+              }
+            />
+            {saveState}
+          </span>
         </StatusMessage>
       </div>
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5">

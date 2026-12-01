@@ -1,3 +1,6 @@
+import { Text } from '@/shared/ui/text';
+import { ListItem } from '@/shared/ui/list';
+import { HelperText } from '@/shared/ui/helper-text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useId, useState } from 'react';
 import type {
@@ -137,23 +140,23 @@ export function WorkflowMemory({
         )}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
       {catalog && !entries.length && (
-        <p className="text-ui text-muted-foreground">
+        <Text size="ui" tone="muted" as="p">
           No entries apply to this workflow.
-        </p>
+        </Text>
       )}
       <ListGroup>
         {entries.map(entry => (
-          <li key={entry.key} className="space-y-1.5 py-2.5">
-            <p className="helper-text">
+          <ListItem key={entry.key} className="space-y-1.5 py-2.5">
+            <HelperText>
               {entry.label}
               {entry.provenance.step && ` · ${entry.provenance.step}`}
-            </p>
-            <p className="text-ui font-medium [overflow-wrap:anywhere]">
+            </HelperText>
+            <Text size="ui" weight="medium" breakAnywhere as="p">
               {entry.body.rule}
-            </p>
-            <p className="text-ui text-muted-foreground [overflow-wrap:anywhere]">
+            </Text>
+            <Text size="ui" tone="muted" breakAnywhere as="p">
               {entry.body.why}
-            </p>
+            </Text>
             <RuleUsage
               metrics={entry.metrics}
               kind={
@@ -177,7 +180,7 @@ export function WorkflowMemory({
                 <GateRuleUndo input={entry.undo} hostId={hostId} />
               )}
             </div>
-          </li>
+          </ListItem>
         ))}
       </ListGroup>
     </section>

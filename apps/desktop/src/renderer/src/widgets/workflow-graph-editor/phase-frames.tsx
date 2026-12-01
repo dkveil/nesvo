@@ -1,3 +1,5 @@
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
 import { ViewportPortal } from '@xyflow/react';
 import { phaseLabels } from '@/entities/workflow';
 import {
@@ -31,17 +33,23 @@ export function PhaseFrames({ nodes }: Props) {
           key={frame.phase}
           aria-hidden="true"
           data-phase-frame={frame.phase}
-          className="pointer-events-none absolute border-t border-border"
+          className="pointer-events-none absolute"
           style={{
             transform: `translate(${frame.x}px, ${frame.y}px)`,
             width: frame.width,
             height: frame.height,
           }}
         >
-          <span className="absolute top-2 left-3 flex items-center gap-1.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+          <Separator />
+          <Text
+            size="2xs"
+            weight="medium"
+            tone="muted"
+            className="absolute top-2 left-3 flex items-center gap-1.5"
+          >
             <StatusDot tone={phaseTones[frame.phase]} />
             {phaseLabels[frame.phase]}
-          </span>
+          </Text>
         </div>
       ))}
       {turn && (
@@ -53,10 +61,12 @@ export function PhaseFrames({ nodes }: Props) {
             height: turn.height,
           }}
         >
-          <span className="h-full w-px border-l border-dashed border-border" />
+          <Separator orientation="vertical" />
           <Badge
-            appearance="outline"
-            className="absolute top-1/2 -translate-y-1/2 border-border bg-background"
+            className="absolute top-0"
+            style={{
+              transform: `translateY(${turn.height / 2}px) translateY(-50%)`,
+            }}
           >
             Author turn
           </Badge>

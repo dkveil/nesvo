@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { PathInput } from '@/shared/ui/path-input';
 import { useState, type ReactNode } from 'react';
@@ -32,7 +33,7 @@ import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Textarea } from '@/shared/ui/textarea';
 import { Hint } from '@/shared/ui/tooltip';
 import type { FieldNote } from './field-notes';
-import { InspectorGroup, inlineFieldClass } from './group';
+import { InspectorGroup } from './group';
 import { readInlineItems } from './step-form';
 
 const modeLabels = {
@@ -211,7 +212,6 @@ export function ChildFields({
         id={fieldId('child-workflow')}
         label="Workflow"
         layout="inline"
-        className={inlineFieldClass}
         tip="The workflow the child session runs. Leave empty to run the prompt in a child session without a workflow."
         messages={notesOf('session')}
       >
@@ -229,7 +229,6 @@ export function ChildFields({
         id={fieldId('child-title')}
         label="Session title"
         layout="inline"
-        className={inlineFieldClass}
         tip="Accepts a template such as {{ item.id }}."
       >
         <Input
@@ -330,7 +329,6 @@ export function ChildFields({
             id={fieldId('child-directory')}
             label="Folder"
             layout="inline"
-            className={inlineFieldClass}
             tip="Defaults to the parent run folder. Accepts a template such as {{ item.repo }}."
           >
             <PathInput
@@ -347,7 +345,6 @@ export function ChildFields({
             id={fieldId('child-worktree')}
             label="Checkout"
             layout="inline"
-            className={inlineFieldClass}
             as="span"
           >
             <SegmentedControl
@@ -411,12 +408,7 @@ export function ChildFields({
             summary={itemsSummary(items)}
             invalid={notesOf('items').length > 0}
           >
-            <Field
-              id={fieldId('items-kind')}
-              label="From"
-              layout="inline"
-              className={inlineFieldClass}
-            >
+            <Field id={fieldId('items-kind')} label="From" layout="inline">
               <SelectField
                 value={items.kind}
                 onValueChange={value =>
@@ -443,7 +435,6 @@ export function ChildFields({
                     : 'Reference'
               }
               layout={items.kind === 'inline' ? 'stacked' : 'inline'}
-              className={items.kind === 'inline' ? undefined : inlineFieldClass}
               messages={notesOf('items')}
             >
               {items.kind === 'inline' ? (
@@ -508,7 +499,6 @@ export function ChildFields({
             id={fieldId('max_depth')}
             label="Nesting depth"
             layout="inline"
-            className={inlineFieldClass}
             tip="How many levels of child workflows may start below this step."
             messages={notesOf('max_depth')}
           >
@@ -537,7 +527,6 @@ export function ChildFields({
                   id={fieldId(key)}
                   label={label}
                   layout="inline"
-                  className={inlineFieldClass}
                   tip={tip}
                   messages={
                     key === 'max_parallel' ? notesOf('policy') : undefined
@@ -566,7 +555,6 @@ export function ChildFields({
                 id={fieldId('item-on-fail')}
                 label="On failure"
                 layout="inline"
-                className={inlineFieldClass}
               >
                 <SelectField
                   value={policy.on_fail}
@@ -638,14 +626,7 @@ export function ChildChoice({
       ]
     : messages;
   return (
-    <Field
-      id={id}
-      label={label}
-      layout="inline"
-      className={inlineFieldClass}
-      tip={tip}
-      messages={notes}
-    >
+    <Field id={id} label={label} layout="inline" tip={tip} messages={notes}>
       {template ? (
         <div className="flex min-w-0 items-center gap-1">
           <Input
@@ -697,10 +678,7 @@ export function ChildChoice({
                     label={
                       option.assumed ? (
                         <span>
-                          Default effort{' '}
-                          <span className="text-muted-foreground">
-                            (assumed)
-                          </span>
+                          Default effort <Text tone="muted">(assumed)</Text>
                         </span>
                       ) : undefined
                     }

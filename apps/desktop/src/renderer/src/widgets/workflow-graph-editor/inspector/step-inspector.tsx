@@ -12,7 +12,6 @@ import {
   stepReviewFlags,
   type StepPhase,
 } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { phaseLabels, phaseOrder } from '@/entities/workflow';
 import { stepDefinitionOf, type StepDraft } from '@/entities/workflow-graph';
 import { savedInLabels } from '@/shared/lib/saved-in';
@@ -40,7 +39,7 @@ import { pendingSkillQuery } from '@/features/select-skill/skill-command';
 import type { Provider } from '@/entities/session';
 import { AgentFields } from './agent-fields';
 import { ChildFields } from './child-fields';
-import { InspectorGroup, inlineFieldClass } from './group';
+import { InspectorGroup } from './group';
 import { PreferredCommands } from './preferred-commands';
 import {
   allowsRetries,
@@ -201,7 +200,6 @@ export function StepInspectorForm({
     <Field
       id={fieldId('skill-provider')}
       layout="inline"
-      className={inlineFieldClass}
       label="Skill provider"
       tip="The provider whose skills the slash picker in the instruction lists."
     >
@@ -224,15 +222,12 @@ export function StepInspectorForm({
     placeholder: bodyPlaceholders[step.type],
     'aria-invalid': hasError(bodyNotes) || undefined,
     'aria-describedby': describedBy(fieldId('body'), bodyNotes),
-    className: cn(
-      'font-mono text-xs leading-5',
-      agentBody
-        ? 'max-h-[28rem] min-h-52'
-        : prompts
-          ? 'max-h-[28rem] min-h-32'
-          : 'max-h-72 min-h-24',
-      step.type === 'check' && 'resize-none',
-    ),
+    mono: true,
+    className: agentBody
+      ? 'max-h-112 min-h-52'
+      : prompts
+        ? 'max-h-112 min-h-32'
+        : 'max-h-72 min-h-24',
   };
   const groups = (
     <>
@@ -254,7 +249,6 @@ export function StepInspectorForm({
           tip="Between 1 second and 4 hours."
           messages={notesOf('timeout')}
           layout="inline"
-          className={inlineFieldClass}
         >
           <div className="flex gap-1.5">
             <Input
@@ -275,7 +269,8 @@ export function StepInspectorForm({
                   timeout: joinDuration(event.target.value, duration.unit),
                 })
               }
-              className="w-16 flex-none tabular-nums"
+              numeric
+              className="w-16 flex-none"
             />
             <SelectField
               value={duration.unit}
@@ -300,7 +295,6 @@ export function StepInspectorForm({
             id={fieldId('prepare')}
             label="Prepare for review"
             layout="inline"
-            className={inlineFieldClass}
             tip="Ask the workflow session to prepare a read-only summary, evidence and a recommendation for the owner."
           >
             <Switch
@@ -316,7 +310,6 @@ export function StepInspectorForm({
           id={fieldId('retries')}
           label={isChildWorkflowStep(step.type) ? 'Failure retries' : 'Retries'}
           layout="inline"
-          className={inlineFieldClass}
           tip={
             human
               ? 'Human steps do not retry; the reviewer accepts, rejects or asks for a fix.'
@@ -335,7 +328,7 @@ export function StepInspectorForm({
               fieldId('retries'),
               notesOf('retries'),
             )}
-            className="tabular-nums"
+
             options={retryOptions.map(count => ({
               value: String(count),
               label: String(count),
@@ -346,13 +339,11 @@ export function StepInspectorForm({
           id={fieldId('on_fail')}
           label="On failure"
           layout="inline"
-          className={cn(inlineFieldClass, '[&>div:first-child>span]:text-ui')}
           as="span"
           messages={notesOf('on_fail')}
         >
           <SegmentedControl
             fullWidth
-            className="[&_[role=radio]]:text-ui [&_[role=radio]]:leading-5"
             label="On failure"
             value={step.on_fail}
             disabled={human}
@@ -431,7 +422,6 @@ export function StepInspectorForm({
               id={fieldId('retry_backoff')}
               label="Retry backoff"
               layout="inline"
-              className={inlineFieldClass}
               tip="Optional delay between attempts, such as 10s."
               messages={notesOf('retry_backoff')}
             >
@@ -467,7 +457,6 @@ export function StepInspectorForm({
           id={fieldId('join')}
           label="Join"
           layout="inline"
-          className={inlineFieldClass}
           as="span"
           tip="All inputs waits for every incoming connection. Reached inputs waits only for the ones the run took."
         >
@@ -486,7 +475,6 @@ export function StepInspectorForm({
         </Field>
         <NeedsField
           id={fieldId('needs')}
-          fieldClassName={inlineFieldClass}
           needs={step.needs}
           notes={notesOf('needs')}
           onChange={needs => update({ needs })}
@@ -507,7 +495,6 @@ export function StepInspectorForm({
           id={fieldId('scope')}
           scope={step.scope}
           layout="inline"
-          className={inlineFieldClass}
           size="sm"
           onChange={creating ? scope => update({ scope }) : undefined}
         />
@@ -567,7 +554,6 @@ export function StepInspectorForm({
             id={fieldId('name')}
             label="Name"
             layout="inline"
-            className={inlineFieldClass}
             messages={notesOf('name')}
             tip={
               mode === 'edit' && !renamable
@@ -587,16 +573,12 @@ export function StepInspectorForm({
               aria-invalid={hasError(notesOf('name')) || undefined}
               aria-describedby={describedBy(fieldId('name'), notesOf('name'))}
               onChange={event => update({ name: event.target.value })}
-              className={cn(
-                'font-mono',
-                mode === 'edit' && !renamable && 'text-muted-foreground',
-              )}
+              mono
             />
           </Field>
           <Field
             id={fieldId('type')}
             layout="inline"
-            className={inlineFieldClass}
             label="Type"
             messages={notesOf('type')}
           >
@@ -618,7 +600,6 @@ export function StepInspectorForm({
           <Field
             id={fieldId('phase')}
             layout="inline"
-            className={inlineFieldClass}
             label="Phase"
             messages={notesOf('phase')}
           >
@@ -650,13 +631,15 @@ export function StepInspectorForm({
               />
             )}
             {phaseMoved && !pendingPhase && (
-              <p
+              <Text
                 id={`${fieldId('phase')}-moved`}
-                className="text-2xs leading-4 text-warning-foreground"
+                size="2xs"
+                tone="warning"
+                as="p"
               >
                 Moved from {phaseLabels[origin.phase]}.{' '}
                 {usageText(usedBy.length)}.
-              </p>
+              </Text>
             )}
           </Field>
           {step.type === 'agent' && step.skill && (
@@ -664,7 +647,6 @@ export function StepInspectorForm({
               id={fieldId('skill')}
               label="Saved skill"
               layout="inline"
-              className={inlineFieldClass}
               messages={notesOf('skill')}
             >
               <Input

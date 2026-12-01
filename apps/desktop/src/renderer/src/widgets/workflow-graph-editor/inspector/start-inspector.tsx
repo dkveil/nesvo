@@ -1,3 +1,5 @@
+import { ListItem } from '@/shared/ui/list';
+import { HelperText } from '@/shared/ui/helper-text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
@@ -52,15 +54,12 @@ function AutomationRow({
     }
   };
   return (
-    <li data-automation={job.id}>
+    <ListItem data-automation={job.id}>
       <ListRow
         density="two-line"
         leading={<CalendarClock aria-hidden="true" />}
         title={
-          <Label
-            htmlFor={switchId}
-            className="block truncate text-ui leading-5"
-          >
+          <Label htmlFor={switchId} className="block truncate">
             {job.name}
           </Label>
         }
@@ -92,7 +91,7 @@ function AutomationRow({
           {failure}
         </StatusMessage>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -168,12 +167,10 @@ export function StartInspectorForm({
             ))}
           </ListGroup>
         ) : (
-          <p className="helper-text">No automation starts this workflow.</p>
+          <HelperText>No automation starts this workflow.</HelperText>
         )}
         {!named && (
-          <p className="helper-text">
-            Save the workflow before you schedule it.
-          </p>
+          <HelperText>Save the workflow before you schedule it.</HelperText>
         )}
         {adding && named ? (
           <ScheduleForm

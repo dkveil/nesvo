@@ -10,7 +10,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { StepType } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 
 const glyphs: Record<StepType, LucideIcon> = {
   command: Terminal,
@@ -26,14 +25,9 @@ const glyphs: Record<StepType, LucideIcon> = {
   'fan-out': GitFork,
 };
 
-type Props = { type: StepType; className?: string };
+type Props = { type: StepType; className: string };
 
 export function StepGlyph({ type, className }: Props) {
   const Icon = glyphs[type];
-  return (
-    <Icon
-      aria-hidden="true"
-      className={cn('size-4 shrink-0 text-muted-foreground', className)}
-    />
-  );
+  return <Icon aria-hidden="true" className={className} />;
 }

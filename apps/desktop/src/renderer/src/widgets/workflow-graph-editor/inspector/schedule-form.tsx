@@ -1,3 +1,5 @@
+import { Separator } from '@/shared/ui/separator';
+import { HelperText } from '@/shared/ui/helper-text';
 import { PathInput } from '@/shared/ui/path-input';
 import { useId, useState } from 'react';
 import {
@@ -123,12 +125,13 @@ export function ScheduleForm({
   return (
     <form
       aria-label="Add schedule"
-      className="space-y-3 border-t px-2.5 pt-3"
+      className="space-y-3 px-2.5"
       onSubmit={event => {
         event.preventDefault();
         void submit();
       }}
     >
+      <Separator />
       <fieldset disabled={locked} className="space-y-3">
         <Field id={fieldId('name')} label="Name" messages={notesOf('name')}>
           <Input
@@ -193,7 +196,7 @@ export function ScheduleForm({
                 notesOf('specPath'),
               )}
               onChange={event => change({ specPath: event.target.value })}
-              className="font-mono"
+              mono
             />
           )}
         </Field>
@@ -222,7 +225,8 @@ export function ScheduleForm({
                   notesOf('minutes'),
                 )}
                 onChange={event => change({ minutes: event.target.value })}
-                className="w-24 tabular-nums"
+                numeric
+                className="w-24"
               />
             </Field>
           ) : (
@@ -259,7 +263,8 @@ export function ScheduleForm({
                     notesOf('time'),
                   )}
                   onChange={event => change({ time: event.target.value })}
-                  className="w-28 tabular-nums"
+                  numeric
+                  className="w-28"
                 />
               </Field>
             </>
@@ -293,7 +298,7 @@ export function ScheduleForm({
             role="group"
             aria-labelledby={`${fieldId('model')}-label`}
             aria-describedby={describedBy(fieldId('model'), notesOf('model'))}
-            className="flex h-7 items-center rounded-control border border-input px-0.5 shadow-xs dark:bg-input/30"
+            className="flex h-7 items-center"
           >
             <ModelPicker
               provider={values.provider}
@@ -350,14 +355,15 @@ export function ScheduleForm({
               notesOf('timeoutMinutes'),
             )}
             onChange={event => change({ timeoutMinutes: event.target.value })}
-            className="w-24 tabular-nums"
+            numeric
+            className="w-24"
           />
         </Field>
       </fieldset>
-      <p className="helper-text">
+      <HelperText>
         Runs read-only from the task spec. Missed runs are skipped, never caught
         up.
-      </p>
+      </HelperText>
       {formNotes.length > 0 && (
         <StatusMessage announce="assertive" icon={false}>
           <FieldMessages id={fieldId('form-notes')} messages={formNotes} />

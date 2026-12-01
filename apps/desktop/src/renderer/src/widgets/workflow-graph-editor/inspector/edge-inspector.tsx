@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useId } from 'react';
 import { formatEdge, graphMessages } from '@nesvo/contracts';
 import { ArrowRight } from 'lucide-react';
@@ -68,15 +69,18 @@ export function EdgeInspectorForm({
       className="flex h-full min-h-0 flex-col"
     >
       <PanelBody className="space-y-3 p-3">
-        <p className="flex min-w-0 items-center gap-1.5 font-mono text-xs">
+        <Text
+          mono
+          size="xs"
+          as="p"
+          className="flex min-w-0 items-center gap-1.5"
+        >
           <span className="min-w-0 truncate">{edge.from}</span>
-          <ArrowRight
-            role="img"
-            aria-label="to"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
+          <Text tone="muted" className="shrink-0">
+            <ArrowRight role="img" aria-label="to" className="size-3.5" />
+          </Text>
           <span className="min-w-0 truncate">{edge.to}</span>
-        </p>
+        </Text>
         <Field
           id={fieldId}
           label="Outcome"

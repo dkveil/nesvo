@@ -334,7 +334,7 @@ export default function WorkflowGraphEditor({
               {state.notice && (
                 <Panel
                   surface="floating"
-                  className="pointer-events-none absolute top-3 left-1/2 z-10 max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2"
+                  className="pointer-events-none absolute inset-x-4 top-3 z-10 mx-auto w-fit max-w-lg"
                 >
                   <StatusMessage
                     variant="notice"
@@ -348,7 +348,7 @@ export default function WorkflowGraphEditor({
             </div>
             <div
               data-slot="editor-dock"
-              className="pointer-events-none absolute right-3 bottom-3 z-10 [&>*]:pointer-events-auto"
+              className="pointer-events-none absolute right-3 bottom-3 z-10"
             >
               {dock && (
                 <EditorDock

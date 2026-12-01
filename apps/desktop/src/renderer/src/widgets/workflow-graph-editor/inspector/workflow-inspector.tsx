@@ -1,9 +1,9 @@
+import { Text } from '@/shared/ui/text';
 import { useId } from 'react';
 import {
   workflowDefinitionLimits,
   workflowDefinitionSchema,
 } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { SavedInField } from '@/shared/ui/saved-in-field';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
@@ -27,14 +27,9 @@ const workflowFieldsSchema = workflowDefinitionSchema.pick({
 });
 
 const counter = (length: number, limit: number) => (
-  <span
-    className={cn(
-      'text-2xs tabular-nums',
-      length > limit ? 'text-error-foreground' : 'text-muted-foreground',
-    )}
-  >
+  <Text size="2xs" tabular tone={length > limit ? 'error' : 'muted'}>
     {length.toLocaleString()}/{limit.toLocaleString()}
-  </span>
+  </Text>
 );
 
 export function WorkflowInspectorForm({
@@ -81,10 +76,7 @@ export function WorkflowInspectorForm({
           aria-invalid={hasError(notesOf('name')) || undefined}
           aria-describedby={describedBy(fieldId('name'), notesOf('name'))}
           onChange={event => onChange({ ...fields, name: event.target.value })}
-          className={cn(
-            'font-mono',
-            mode === 'edit' && 'text-muted-foreground',
-          )}
+          mono
         />
       </Field>
       <Field
@@ -98,6 +90,7 @@ export function WorkflowInspectorForm({
       >
         <Textarea
           size="sm"
+          resize="none"
           id={fieldId('description')}
           value={description}
           rows={3}
@@ -123,6 +116,7 @@ export function WorkflowInspectorForm({
       >
         <Textarea
           size="sm"
+          resize="none"
           id={fieldId('body')}
           value={body}
           rows={6}
@@ -130,7 +124,8 @@ export function WorkflowInspectorForm({
           aria-invalid={hasError(notesOf('body')) || undefined}
           aria-describedby={describedBy(fieldId('body'), notesOf('body'))}
           onChange={event => onChange({ ...fields, body: event.target.value })}
-          className="max-h-72 min-h-24 font-mono text-xs leading-5"
+          mono
+          className="max-h-72 min-h-24"
         />
       </Field>
       {formNotes.length > 0 && (

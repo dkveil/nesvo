@@ -1,3 +1,5 @@
+import { Heading } from '@/shared/ui/heading';
+import { Text } from '@/shared/ui/text';
 import '@xyflow/react/dist/base.css';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -137,9 +139,9 @@ function SessionRows({
               }
               title={session.title}
               trailing={
-                <time dateTime={row.startedAt} className="text-ui">
-                  {elapsed}
-                </time>
+                <Text size="ui" tabular>
+                  <time dateTime={row.startedAt}>{elapsed}</time>
+                </Text>
               }
               mainProps={{
                 'aria-label': [
@@ -311,8 +313,13 @@ function FlowGraph({
   return (
     <div className="overflow-x-auto">
       {between && (
-        <div className="max-w-sm pb-1" style={{ marginLeft: left }}>
-          <p className="py-1 text-ui text-muted-foreground">Between steps</p>
+        <div
+          className="max-w-sm pb-1"
+          style={{ transform: `translateX(${left}px)` }}
+        >
+          <Text size="ui" tone="muted" as="p" className="py-1">
+            Between steps
+          </Text>
           <SessionRows
             rows={between}
             onSession={onSession}
@@ -348,7 +355,6 @@ function FlowGraph({
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
             proOptions={{ hideAttribution: true }}
-            className="bg-background text-foreground"
             aria-label={`${flow.run.workflow.name} flow graph`}
           />
         </div>
@@ -441,9 +447,11 @@ export default function WorkflowFlows({
                     key={project.id}
                     aria-label={directoryLabel(project.directory)}
                   >
-                    <h2
+                    <Heading
+                      as="h2"
+                      level="section"
                       title={project.directory}
-                      className="px-2 py-1 text-xs text-muted-foreground"
+                      className="px-2 py-1"
                     >
                       {[
                         directoryLabel(project.directory),
@@ -452,7 +460,7 @@ export default function WorkflowFlows({
                       ]
                         .filter(Boolean)
                         .join(' · ')}
-                    </h2>
+                    </Heading>
                     {[...project.workflows].map(([name, graphs]) => {
                       const rows = graphs.flatMap(flow =>
                         [...flow.rows.values()].flat(),
@@ -461,7 +469,7 @@ export default function WorkflowFlows({
                         <section
                           key={name}
                           aria-label={name}
-                          className="border-b border-info-panel-divider pt-1 pb-3"
+                          className="pt-1 pb-3"
                         >
                           <PanelHeader
                             title={name}
@@ -477,7 +485,7 @@ export default function WorkflowFlows({
                             ]
                               .filter(Boolean)
                               .join(' · ')}
-                            className="h-8 border-b-0 pl-2"
+                            className="pl-2"
                           />
                           {graphs.map(flow => (
                             <FlowGraph
