@@ -1,5 +1,6 @@
 import type { ScenarioSet } from '../scenario';
 import { agentReviewScenarios } from './agent-review-scenarios';
+import { cleanupScenarios } from './cleanup-scenarios';
 import { codeScenarios, composerScenarios } from './code-scenarios';
 import {
   summaryScenarios,
@@ -8,6 +9,7 @@ import {
 } from './discussion-scenarios';
 import { listScenarios } from './list-scenarios';
 import { panelScenarios, workspaceSidePanelScenarios } from './panel-scenarios';
+import { sessionScenarios } from './session-scenarios';
 
 export const pullRequestScenarioSet: ScenarioSet = {
   id: 'pull-requests',
@@ -37,5 +39,7 @@ export const pullRequestScenarioSet: ScenarioSet = {
       title: 'Composer',
       scenarios: composerScenarios,
     },
+    { id: 'in-session', title: 'In-session card', scenarios: sessionScenarios },
+    { id: 'cleanup', title: 'Cleanup', scenarios: cleanupScenarios },
   ],
 };
