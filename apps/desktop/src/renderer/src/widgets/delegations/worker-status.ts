@@ -62,9 +62,7 @@ export function inlineWorkerIds(session: Session, children: Session[]) {
   return new Set(
     waiting
       ? children
-          .filter(
-            child => child.parentRunId === session.runId && activeChild(child),
-          )
+          .filter(child => child.parentRunId === session.runId)
           .map(child => child.id)
       : [],
   );

@@ -72,7 +72,8 @@ export function Delegations({
   );
   const displayed = current.filter(
     delegation =>
-      delegation.status !== 'running' ||
+      delegation.status === 'pending' ||
+      delegation.status === 'plan-ready' ||
       !delegation.childSessionId ||
       !inlineIds.has(delegation.childSessionId),
   );
