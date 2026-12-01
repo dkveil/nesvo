@@ -186,7 +186,11 @@ export function GateRuleRow({
                 </Button>
               </Text>
             )}
-            <Disclosure mode="native" title="Proposal details">
+            <Disclosure
+              mode="native"
+              title="Proposal details"
+              triggerTone="muted"
+            >
               <Text as="p" breakAnywhere className="mb-1">
                 {proposal.justification}
               </Text>
