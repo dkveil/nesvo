@@ -1,3 +1,8 @@
+import { SkeletonList } from '@/shared/ui/skeleton';
+import { Spinner } from '@/shared/ui/spinner';
+import { Separator } from '@/shared/ui/separator';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { CheckRow } from '@/shared/ui/check-row';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -43,6 +48,28 @@ const available = (row: ManagerImportRow) =>
   row.kind === 'group' || row.disposition !== 'blocked';
 
 const fallbackNote = 'Worktree removed, resumes in the project folder.';
+
+const treeOf = (rows: ManagerImportRow[]) => {
+  const tree = new Map<string | null, ManagerImportRow[]>();
+  for (const row of rows) {
+    const siblings = tree.get(row.parent) ?? [];
+    siblings.push(row);
+    tree.set(row.parent, siblings);
+  }
+  return tree;
+};
+
+const subtreeOf = (
+  tree: Map<string | null, ManagerImportRow[]>,
+  row: ManagerImportRow,
+): ManagerImportRow[] =>
+  [
+    row,
+    ...(tree.get(row.key) ?? []).flatMap(item => subtreeOf(tree, item)),
+  ].filter(
+    item =>
+      available(item) && (item.kind === 'group' || !item.workspaceFallback),
+  );
 
 function Result({
   result,
@@ -217,8 +244,9 @@ export function ManagerImportPicker({
           </form>
         ) : (
           <Button
-            variant="ghost"
-            size="sm"
+            variant="link"
+            size="inline"
+            className="self-start"
             disabled={busy}
             onClick={() => setCustomRoot(true)}
           >
@@ -302,21 +330,15 @@ function ImportRows({
   }, [api, hostId, initial, root, source]);
 
   const rows = catalog?.rows ?? [];
-  const tree = new Map<string | null, ManagerImportRow[]>();
-  for (const row of rows) {
-    const siblings = tree.get(row.parent) ?? [];
-    siblings.push(row);
-    tree.set(row.parent, siblings);
-  }
+  const tree = treeOf(rows);
+  const subtree = (row: ManagerImportRow) => subtreeOf(tree, row);
 
-  const subtree = (row: ManagerImportRow): ManagerImportRow[] =>
-    [row, ...(tree.get(row.key) ?? []).flatMap(subtree)].filter(
-      item =>
-        available(item) && (item.kind === 'group' || !item.workspaceFallback),
-    );
-
-  const toggle = (items: ManagerImportRow[], checked: boolean) => {
-    const next = new Set(selected);
+  const toggle = (
+    items: ManagerImportRow[],
+    checked: boolean,
+    current = selected,
+  ) => {
+    const next = new Set(current);
     for (const item of items) {
       if (checked) next.add(item.key);
       else next.delete(item.key);
@@ -363,6 +385,41 @@ function ImportRows({
     } finally {
       pending.current = false;
       setLoading(false);
+      setAppending(false);
+    }
+  };
+
+  const selectGroup = async (key: string) => {
+    if (pending.current || !catalog) return;
+    pending.current = true;
+    setAppending(true);
+    setError('');
+    let loaded = rows;
+    let offset = catalog.nextOffset;
+    let latest = catalog;
+    try {
+      while (offset !== null) {
+        const value = await api.listManagerImport(
+          { source, root, offset, scanId: catalog.scanId ?? undefined },
+          hostId,
+        );
+        if (value.status === 'retry') {
+          setError(
+            value.message ?? 'Refresh the source before selecting a project.',
+          );
+          return;
+        }
+        loaded = [...loaded, ...value.rows];
+        latest = value;
+        offset = value.nextOffset;
+      }
+      setCatalog({ ...latest, rows: loaded });
+      const group = loaded.find(row => row.key === key);
+      if (group) toggle(subtreeOf(treeOf(loaded), group), true);
+    } catch (failure) {
+      setError(errorDetail(failure));
+    } finally {
+      pending.current = false;
       setAppending(false);
     }
   };
@@ -464,13 +521,12 @@ function ImportRows({
                   ? 'indeterminate'
                   : false
             }
-            disabled={
-              !available(row) ||
-              importing ||
-              appending ||
-              (isGroup && catalog?.nextOffset !== null)
+            disabled={!available(row) || loading || importing || appending}
+            onCheckedChange={value =>
+              isGroup && value === true && catalog?.nextOffset !== null
+                ? void selectGroup(row.key)
+                : toggle(items, value === true)
             }
-            onCheckedChange={value => toggle(items, value === true)}
             actions={
               isGroup && children?.length ? (
                 <IconButton
@@ -498,32 +554,36 @@ function ImportRows({
   const hasItems = !!catalog?.rows.length;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
-          {showSourceLabel && (
-            <SectionLabel as="h2">{managerLabels[source]}</SectionLabel>
-          )}
-          {hasItems && !onboarding && (
-            <p className="text-ui text-muted-foreground">
-              {managerImportSummary(source, catalog)}
-            </p>
-          )}
-        </div>
-        <IconButton
-          label="Refresh import sources"
-          disabled={loading || importing || appending}
-          onClick={() => void read()}
+      <div className="space-y-1">
+        <SectionLabel
+          as="h2"
+          action={
+            <IconButton
+              size={24}
+              label="Refresh import sources"
+              disabled={loading || importing || appending}
+              onClick={() => void read()}
+            >
+              {loading && catalog ? <Spinner /> : <RefreshCw />}
+            </IconButton>
+          }
         >
-          <RefreshCw />
-        </IconButton>
+          {showSourceLabel ? managerLabels[source] : 'Projects and sessions'}
+        </SectionLabel>
+        {hasItems && !onboarding && (
+          <HelperText>{managerImportSummary(source, catalog)}</HelperText>
+        )}
       </div>
-      {loading && (
-        <StatusMessage tone="loading">
-          Checking this computer for {managerLabels[source]} sessions…
-        </StatusMessage>
+      {loading && !catalog && (
+        <SkeletonList
+          label={`Checking this computer for ${managerLabels[source]} sessions`}
+          density="two-line"
+          leading={false}
+          rows={4}
+        />
       )}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-      {!loading && catalog?.message && (
+      {catalog?.message && (
         <StatusMessage
           tone={
             catalog.status === 'partial' || catalog.status === 'retry'
@@ -534,7 +594,7 @@ function ImportRows({
           {catalog.message}
         </StatusMessage>
       )}
-      {!loading && catalog?.roots.length ? (
+      {catalog?.roots.length ? (
         <div className="space-y-1">
           {catalog.roots.map(path => (
             <ListRow
@@ -547,26 +607,34 @@ function ImportRows({
           ))}
         </div>
       ) : null}
-      {!loading && catalog && !hasItems && catalog.status === 'ready' && (
+      {catalog && !hasItems && catalog.status === 'ready' && (
         <StatusMessage>
           No projects or sessions are available in this store.
         </StatusMessage>
       )}
       {result && <Result result={result} rows={rows} />}
-      {hasItems && !loading && (
+      {hasItems && (
         <>
-          <div className="border-y" aria-label="Import selection">
-            {renderRows(null)}
+          <div>
+            <Separator />
+            <div
+              className="-mx-2"
+              aria-label="Import selection"
+              aria-busy={loading || undefined}
+            >
+              {renderRows(null)}
+            </div>
+            <Separator />
           </div>
           {catalog.nextOffset !== null && (
-            <div className="space-y-2">
-              <StatusMessage>
-                Load all items to select an entire project or group.
-              </StatusMessage>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <HelperText>
+                Showing {rows.length} items. Selecting a project loads the rest.
+              </HelperText>
               <Button
-                variant="secondary"
+                variant="ghost"
                 size="sm"
-                disabled={appending || importing}
+                disabled={loading || appending || importing}
                 onClick={() => void read(catalog.nextOffset ?? 0)}
               >
                 {appending ? 'Loading more…' : 'Load more'}
@@ -578,10 +646,12 @@ function ImportRows({
             before resuming it here to avoid conflicting changes.
           </StatusMessage>
           <div className="flex items-center justify-between gap-2">
-            <StatusMessage icon={false}>{selected.size} selected</StatusMessage>
+            <Text size="xs" tone="muted" tabular role="status">
+              {selected.size} selected
+            </Text>
             <Button
               size="md"
-              disabled={importing || appending || !selected.size}
+              disabled={loading || importing || appending || !selected.size}
               onClick={() => void adopt()}
             >
               {importing ? 'Importing…' : 'Import selected'}
