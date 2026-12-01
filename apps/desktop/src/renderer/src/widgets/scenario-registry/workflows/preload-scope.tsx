@@ -16,15 +16,14 @@ const isNested = (value: unknown): value is Record<string, unknown> =>
 
 const layered = (
   overrides: Record<string, unknown>,
-  fallback: unknown,
+  fallback: () => unknown,
 ): unknown =>
   new Proxy(overrides, {
     get: (target, property) => {
       if (typeof property === 'symbol') return undefined;
-      const base = (fallback as Record<string, unknown> | undefined)?.[
-        property
-      ];
-      if (!(property in target)) return base;
+      const base = () =>
+        (fallback() as Record<string, unknown> | undefined)?.[property];
+      if (!(property in target)) return base();
       const value = target[property];
       return isNested(value) ? layered(value, base) : value;
     },
@@ -34,7 +33,7 @@ const install = (overrides: PreloadOverrides) => {
   const previous = Object.getOwnPropertyDescriptor(window, 'nesvo');
   Object.defineProperty(window, 'nesvo', {
     configurable: true,
-    value: layered(overrides as Record<string, unknown>, previous?.value),
+    value: layered(overrides as Record<string, unknown>, () => previous?.value),
   });
   return () => {
     if (previous) Object.defineProperty(window, 'nesvo', previous);

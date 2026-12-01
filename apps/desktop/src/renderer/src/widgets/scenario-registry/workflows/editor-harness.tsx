@@ -12,10 +12,9 @@ import type { ScenarioContext } from '../scenario';
 import { localComputer } from '../fixtures/computers';
 import { buildProviderStates } from '../fixtures/provider-states';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
-import { stubWorkflowsApi } from '../fixtures/stub-api';
+import { stubScheduledJobsApi, stubWorkflowsApi } from '../fixtures/stub-api';
 import { emptyLessons } from './memory-fixtures';
 import { PreloadScope, type PreloadOverrides } from './preload-scope';
-import { scheduledJobsStub } from './scheduled-jobs-stub';
 
 type EditorProps = ComponentProps<typeof WorkflowGraphEditor>;
 
@@ -63,7 +62,10 @@ export const EditorHarness = ({
       }),
     [catalog, workflows],
   );
-  const scheduledJobsApi = useMemo(() => scheduledJobsStub(jobs), [jobs]);
+  const scheduledJobsApi = useMemo(
+    () => stubScheduledJobsApi({ list: async () => jobs }),
+    [jobs],
+  );
   const overrides = useMemo<PreloadOverrides>(
     () => ({
       subscribe: unsubscribe,
