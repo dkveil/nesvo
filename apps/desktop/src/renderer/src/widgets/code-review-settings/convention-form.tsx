@@ -59,7 +59,7 @@ export function ConventionForm({
   return (
     <form
       aria-label={convention ? 'Edit convention' : 'New convention'}
-      className="grid gap-3 p-3"
+      className="grid gap-3 py-3"
       onSubmit={event => {
         event.preventDefault();
         setTouched(true);

@@ -1,3 +1,4 @@
+import { List, ListItem } from '@/shared/ui/list';
 import { PathInput } from '@/shared/ui/path-input';
 import { useState } from 'react';
 import type {
@@ -165,17 +166,17 @@ export function StartReviewDialog({
           </div>
         )}
         {failures.length > 0 && (
-          <ul className="space-y-1">
+          <List className="space-y-1">
             {failures.map(failure => (
-              <li
+              <ListItem
                 key={`${failure.reference.repository}#${failure.reference.number}`}
               >
                 <StatusMessage tone="error">
                   #{failure.reference.number}: {failure.message}
                 </StatusMessage>
-              </li>
+              </ListItem>
             ))}
-          </ul>
+          </List>
         )}
         <DialogFooter>
           <DialogCancel

@@ -1,3 +1,5 @@
+import { Fieldset } from '@/shared/ui/fieldset';
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import {
   REVIEW_SEVERITY_ORDER,
@@ -95,7 +97,7 @@ export function ProfileForm({
   return (
     <form
       aria-label={profile ? `Edit ${profile.name}` : 'New reviewer profile'}
-      className="grid gap-3 p-3"
+      className="grid gap-3 py-3"
       onSubmit={event => {
         event.preventDefault();
         if (!valid || pending) return;
@@ -165,29 +167,26 @@ export function ProfileForm({
           />
         </Field>
       </div>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-xs font-medium">Finding types</legend>
+      <Fieldset legend="Finding types">
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {reviewFindingTypeSchema.options.map(type => (
-            <Label
-              key={type}
-              htmlFor={`reviewer-profile-type-${type}`}
-              className="text-xs font-normal"
-            >
+            <Label key={type} htmlFor={`reviewer-profile-type-${type}`}>
               <Checkbox
                 id={`reviewer-profile-type-${type}`}
                 checked={types.includes(type)}
                 disabled={pending}
                 onCheckedChange={checked => toggleType(type, checked === true)}
               />
-              {findingTypeLabels[type]}
+              <Text size="xs" weight="normal">
+                {findingTypeLabels[type]}
+              </Text>
             </Label>
           ))}
         </div>
         {!types.length && (
           <StatusMessage tone="error">Choose at least one type.</StatusMessage>
         )}
-      </fieldset>
+      </Fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field id="reviewer-profile-severity" label="Minimum severity">
           <SelectField

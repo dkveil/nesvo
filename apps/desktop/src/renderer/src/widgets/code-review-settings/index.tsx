@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import type { Provider } from '@nesvo/contracts';
 import type { ProviderStates } from '@/entities/session';
 import { useState } from 'react';
@@ -108,27 +110,25 @@ export function CodeReviewSettings({
   const conventions = settings.settings?.conventions ?? [];
   return (
     <div className="space-y-6">
-      <p className="helper-text">
+      <HelperText>
         Profiles and conventions are stored on the selected computer.
-      </p>
+      </HelperText>
       {settings.status === 'error' && (
         <StatusMessage tone="error">{settings.error}</StatusMessage>
       )}
       <SettingsSection
         title="Reviewer profiles"
         action={
-          profiles?.length ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={pending || editing?.kind === 'profile'}
-              onClick={() => open({ kind: 'profile', profile: null })}
-            >
-              <Plus />
-              Add profile
-            </Button>
-          ) : undefined
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={pending || editing?.kind === 'profile'}
+            onClick={() => open({ kind: 'profile', profile: null })}
+          >
+            <Plus />
+            Add profile
+          </Button>
         }
       >
         {editing?.kind === 'profile' && !editing.profile && (
@@ -180,44 +180,25 @@ export function CodeReviewSettings({
           ),
         )}
         {!profiles.length && editing?.kind !== 'profile' && (
-          <SettingsRow
-            title="No reviewer profiles"
-            description={
-              <span className="block space-y-2">
-                <span className="block">
-                  Add a profile to choose the provider, model and rules for
-                  agent reviews.
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={pending}
-                  onClick={() => open({ kind: 'profile', profile: null })}
-                >
-                  <Plus />
-                  Add profile
-                </Button>
-              </span>
-            }
-          />
+          <HelperText className="py-3">
+            No reviewer profiles. Add a profile to choose the provider, model
+            and rules for agent reviews.
+          </HelperText>
         )}
       </SettingsSection>
       <SettingsSection
         title="Conventions"
         action={
-          conventions?.length ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={pending || editing?.kind === 'convention'}
-              onClick={() => open({ kind: 'convention', convention: null })}
-            >
-              <Plus />
-              Add convention
-            </Button>
-          ) : undefined
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={pending || editing?.kind === 'convention'}
+            onClick={() => open({ kind: 'convention', convention: null })}
+          >
+            <Plus />
+            Add convention
+          </Button>
         }
       >
         {editing?.kind === 'convention' && !editing.convention && (
@@ -254,9 +235,9 @@ export function CodeReviewSettings({
             <SettingsRow
               key={convention.id}
               title={
-                <span className="font-normal whitespace-pre-wrap">
+                <Text weight="normal" className="whitespace-pre-wrap">
                   {convention.text}
-                </span>
+                </Text>
               }
               description={
                 convention.layer === 'global'
@@ -283,28 +264,11 @@ export function CodeReviewSettings({
           ),
         )}
         {!conventions.length && editing?.kind !== 'convention' && (
-          <SettingsRow
-            title="No conventions"
-            description={
-              <span className="block space-y-2">
-                <span className="block">
-                  Global conventions apply to every review, language conventions
-                  to matching changed files and project conventions to one
-                  repository or folder.
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={pending}
-                  onClick={() => open({ kind: 'convention', convention: null })}
-                >
-                  <Plus />
-                  Add convention
-                </Button>
-              </span>
-            }
-          />
+          <HelperText className="py-3">
+            No conventions. Global conventions apply to every review, language
+            conventions to matching changed files and project conventions to one
+            repository or folder.
+          </HelperText>
         )}
       </SettingsSection>
       <ConfirmDialog

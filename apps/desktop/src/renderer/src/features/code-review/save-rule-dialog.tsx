@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import {
   REVIEW_LANGUAGE_SCOPE_PATTERN,
@@ -132,10 +134,13 @@ export function SaveRuleDialog({
             </Field>
           )}
           {layer === 'project' && (
-            <p className="helper-text">
+            <HelperText>
               Applies to reviews of{' '}
-              <span className="font-mono text-foreground">{repository}</span>.
-            </p>
+              <Text mono tone="default">
+                {repository}
+              </Text>
+              .
+            </HelperText>
           )}
           <Field id="save-rule-text" label="Convention">
             <Textarea
