@@ -93,6 +93,9 @@ import {
   defaultProfileKey,
   readNewSessionDefaults,
 } from './new-session-defaults';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { IssueList } from '@/shared/ui/issue-list';
 
 export type ThreadSetup = {
   hostId: string;
@@ -148,6 +151,8 @@ export type NewThreadProps = {
 };
 
 const MAX_MESSAGE_LENGTH = 32000;
+
+const composerColumn = { maxWidth: 'var(--composer-max-width)' };
 
 export function NewThread({
   setup,
@@ -637,7 +642,7 @@ export function NewThread({
           }}
         />
       )}
-      <div className="w-full max-w-(--composer-max-width) space-y-5">
+      <div className="w-full space-y-5" style={composerColumn}>
         {showSetup ? (
           <ProviderSetup
             statuses={statuses}
@@ -651,9 +656,9 @@ export function NewThread({
             <Heading level="page">What should we build?</Heading>
             {project && (
               <Hint label={setup.directory.trim()}>
-                <p data-thread-project className="helper-text truncate">
+                <HelperText data-thread-project className="truncate">
                   {project}
-                </p>
+                </HelperText>
               </Hint>
             )}
           </header>
@@ -1095,12 +1100,12 @@ export function NewThread({
                       {worktreePreview.reason}
                     </StatusMessage>
                   ) : (
-                    <p className="helper-text">
+                    <HelperText>
                       {worktreePreview?.provider?.name ?? 'Built-in Git'}
                       {worktreePreview?.branch
                         ? ` · ${worktreePreview.branch.replace(/00000000$/, '…')}`
                         : ''}
-                    </p>
+                    </HelperText>
                   )}
                 </div>
               )}
@@ -1108,9 +1113,9 @@ export function NewThread({
                 <div className="flex items-center gap-2 px-2">
                   {attached ? (
                     <>
-                      <span className="text-xs text-muted-foreground">
+                      <Text size="xs" tone="muted">
                         Adopt {attached.branch}
-                      </span>
+                      </Text>
                       <Button
                         type="button"
                         size="xs"
@@ -1170,28 +1175,7 @@ export function NewThread({
                   {startNotice}
                 </StatusMessage>
               )}
-              {issues.length > 0 && (
-                <ul
-                  aria-label="Workflow issues"
-                  className="space-y-1 px-1 text-xs leading-5 text-muted-foreground"
-                >
-                  {issues.map((issue, index) => (
-                    <li key={index} className="[overflow-wrap:anywhere]">
-                      <span
-                        className={
-                          issue.severity === 'error'
-                            ? 'text-error-foreground'
-                            : 'text-warning-foreground'
-                        }
-                      >
-                        {issue.severity === 'error' ? 'Error' : 'Warning'}
-                      </span>{' '}
-                      {issue.message}
-                      {issue.line ? ` (line ${issue.line})` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <IssueList label="Workflow issues" issues={issues} />
             </form>
           )}
         </SelectSkill>

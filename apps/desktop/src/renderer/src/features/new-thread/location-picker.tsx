@@ -7,6 +7,8 @@ import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
 import { Chip } from '@/shared/ui/chip';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 type Props = {
   directory: string;
@@ -41,9 +43,7 @@ function LocationForm({
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor="thread-directory" className="text-xs">
-          Working directory
-        </Label>
+        <Label htmlFor="thread-directory">Working directory</Label>
         <PathInput
           size="md"
           id="thread-directory"
@@ -60,20 +60,17 @@ function LocationForm({
             }
           }}
         />
-        <p className="helper-text">
+        <HelperText>
           Any folder on {computerName}. A Git repository is not required. Leave
           it blank to start in an isolated folder.
-        </p>
+        </HelperText>
         {defaultDirectory && (
-          <p
-            data-default-folder
-            className="helper-text [overflow-wrap:anywhere]"
-          >
+          <HelperText data-default-folder breakAnywhere>
             Default folder:{' '}
-            <span className="font-mono text-foreground">
+            <Text mono tone="default">
               {defaultDirectory}
-            </span>
-          </p>
+            </Text>
+          </HelperText>
         )}
       </div>
       <div className="flex items-center justify-between gap-2">

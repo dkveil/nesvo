@@ -1,7 +1,6 @@
 import { PathInput } from '@/shared/ui/path-input';
 import { useRef, useState } from 'react';
 import { RefreshCw, Workflow } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import type { DefinitionCatalog, WorkflowsApi } from '@nesvo/contracts';
 import {
   errorDetail,
@@ -28,6 +27,12 @@ import {
   resolveGate,
   type WorkflowChoice,
 } from './workflow-choice';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { SectionLabel } from '@/shared/ui/section-label';
+import { Separator } from '@/shared/ui/separator';
+import { IssueList } from '@/shared/ui/issue-list';
+import { Spinner } from '@/shared/ui/spinner';
 
 type Props = {
   hostId: string;
@@ -161,7 +166,6 @@ export function WorkflowPicker({
             }
             data-workflow={value?.workflowName || undefined}
             icon={<Workflow aria-hidden="true" />}
-            className={cn(value?.workflowName && 'text-foreground')}
           >
             <span>{value?.workflowName || 'Workflow'}</span>
           </Chip>
@@ -178,19 +182,14 @@ export function WorkflowPicker({
         className="flex flex-col gap-3 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="helper-text font-medium">Workflow</p>
+          <SectionLabel>Workflow</SectionLabel>
           <IconButton
             label="Refresh workflows"
             size={24}
             disabled={!connected || state.status === 'loading'}
             onClick={load}
           >
-            <RefreshCw
-              className={cn(
-                state.status === 'loading' &&
-                  'animate-spin motion-reduce:animate-none',
-              )}
-            />
+            {state.status === 'loading' ? <Spinner /> : <RefreshCw />}
           </IconButton>
         </div>
         {!connected && (
@@ -224,10 +223,10 @@ export function WorkflowPicker({
                       <>
                         {workflow.steps.length} steps
                         {issues.length > 0 && (
-                          <span className="text-warning-foreground">
+                          <Text tone="warning">
                             {' · '}
                             {issueCount(issues.length)}
-                          </span>
+                          </Text>
                         )}
                       </>
                     ),
@@ -246,40 +245,28 @@ export function WorkflowPicker({
             {catalog.issues.length > 0 && (
               <Disclosure
                 title={
-                  <span className="text-warning-foreground">
+                  <Text tone="warning">
                     {catalog.issues.length} definition{' '}
                     {catalog.issues.length === 1 ? 'issue' : 'issues'}
-                  </span>
+                  </Text>
                 }
               >
-                <ul className="space-y-1.5 text-2xs">
-                  {catalog.issues.slice(0, 20).map((issue, index) => (
-                    <li key={index} className="[overflow-wrap:anywhere]">
-                      <span
-                        className={
-                          issue.severity === 'error'
-                            ? 'text-error-foreground'
-                            : 'text-warning-foreground'
-                        }
-                      >
-                        {issue.severity === 'error' ? 'Error' : 'Warning'}
-                      </span>{' '}
-                      {issue.message}
-                      <span className="block font-mono">
-                        {specName(issue.path)}
-                        {issue.line ? `:${issue.line}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <IssueList
+                  label="Definition issues"
+                  issues={catalog.issues.slice(0, 20).map(issue => ({
+                    ...issue,
+                    field: specName(issue.path),
+                  }))}
+                />
               </Disclosure>
             )}
           </div>
         )}
         {value?.workflowName && (
           <>
-            <div className="space-y-1 border-t pt-2.5">
-              <p className="helper-text px-1 font-medium">Task spec</p>
+            <Separator />
+            <div className="space-y-1">
+              <SectionLabel className="px-1">Task spec</SectionLabel>
               {catalog && catalog.specs.length > 0 && (
                 <Listbox
                   label="Task specs"
@@ -294,9 +281,7 @@ export function WorkflowPicker({
                 />
               )}
               <div className="space-y-1 px-1 pt-1">
-                <Label htmlFor="workflow-spec-path" className="text-2xs">
-                  Spec path
-                </Label>
+                <Label htmlFor="workflow-spec-path">Spec path</Label>
                 <PathInput
                   id="workflow-spec-path"
                   placeholder="Path to a Markdown spec in this project"
@@ -308,6 +293,7 @@ export function WorkflowPicker({
                 />
               </div>
             </div>
+            <Separator />
             <Field
               id="workflow-isolation"
               label="Isolate in a worktree"
@@ -316,7 +302,7 @@ export function WorkflowPicker({
                 isolationReason ||
                 'A new branch and worktree from the repository top folder. Nothing is pushed or merged.'
               }
-              className="border-t px-1 pt-2.5"
+              className="px-1"
             >
               <Switch
                 id="workflow-isolation"
@@ -326,8 +312,9 @@ export function WorkflowPicker({
                 onCheckedChange={checked => choose({ isolation: checked })}
               />
             </Field>
-            <div className="space-y-1.5 border-t px-1 pt-2.5">
-              <p className="helper-text font-medium">Gates</p>
+            <Separator />
+            <div className="space-y-1.5 px-1">
+              <SectionLabel>Gates</SectionLabel>
               <div className="flex items-center gap-2">
                 <SegmentedControl
                   label="Gate provider"
@@ -374,17 +361,18 @@ export function WorkflowPicker({
                   }))}
                 />
               </div>
-              <p className="helper-text">
+              <HelperText>
                 Agent gates run read-only in a fresh session
                 {gateProvider !== authorProvider
                   ? ', on a different provider than the author.'
                   : '.'}
-              </p>
+              </HelperText>
             </div>
+            {selectedWorkflow && <Separator />}
             {selectedWorkflow && (
-              <p className="helper-text border-t px-1 pt-2.5">
+              <HelperText className="px-1">
                 {selectedWorkflow.steps.map(step => step.name).join(' → ')}
-              </p>
+              </HelperText>
             )}
           </>
         )}

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Chip } from '@/shared/ui/chip';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   computers: Computer[];
@@ -73,9 +74,9 @@ export function HostPicker({
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{item.name}</span>
                 {defaultFolders[item.id] && (
-                  <span className="block truncate font-mono text-2xs text-muted-foreground">
+                  <Text mono size="2xs" tone="muted" className="block truncate">
                     {defaultFolders[item.id]}
-                  </span>
+                  </Text>
                 )}
               </span>
               <ComputerStatus status={item.status} hideConnected />

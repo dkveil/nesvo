@@ -6,6 +6,8 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { claudeEfforts, modelEfforts } from './reasoning-effort';
 import { providerEffortOptions, selectedOption } from './provider-options';
+import { Text } from '@/shared/ui/text';
+import { PanelStrip } from '@/shared/ui/panel';
 
 type Props = {
   provider: Provider;
@@ -53,16 +55,21 @@ export function ReasoningColumn({
       data-effort-support={
         sessionOnly ? 'session-only' : (support?.status ?? 'unknown')
       }
-      className="flex w-40 shrink-0 flex-col border-l"
+      className="flex w-40 shrink-0 flex-col"
     >
-      <div className="flex h-9 shrink-0 items-center justify-between gap-1 border-b px-2">
-        <span className="text-xs font-medium text-muted-foreground">
+      <PanelStrip className="flex h-9 items-center justify-between gap-1 px-2 py-0">
+        <Text size="xs" weight="medium" tone="muted">
           Reasoning
-        </span>
-        <span className="min-w-0 truncate text-xs font-medium text-foreground">
+        </Text>
+        <Text
+          size="xs"
+          weight="medium"
+          tone="default"
+          className="min-w-0 truncate"
+        >
           {modelLabel}
-        </span>
-      </div>
+        </Text>
+      </PanelStrip>
       {efforts.length ? (
         <div
           role="group"
@@ -81,8 +88,7 @@ export function ReasoningColumn({
                 label={
                   option.assumed ? (
                     <span>
-                      {label}{' '}
-                      <span className="text-muted-foreground">(assumed)</span>
+                      {label} <Text tone="muted">(assumed)</Text>
                     </span>
                   ) : (
                     label
@@ -92,16 +98,14 @@ export function ReasoningColumn({
               >
                 <ListRow
                   selected={isSelected}
-                  className={isSelected ? 'font-medium' : undefined}
                   title={option.label}
                   trailing={
                     <>
                       {option.resolvedId && <Badge size="xs">Default</Badge>}
                       {isSelected && (
-                        <Check
-                          aria-hidden="true"
-                          className="size-3.5 text-foreground"
-                        />
+                        <Text tone="default" className="flex">
+                          <Check aria-hidden="true" className="size-3.5" />
+                        </Text>
                       )}
                     </>
                   }

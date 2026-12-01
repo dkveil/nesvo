@@ -71,7 +71,7 @@ export function AttachWorktreePicker({
             {error || 'Finding registered worktrees…'}
           </StatusMessage>
         ) : (
-          <SettingsRows className="max-h-[50vh] overflow-y-auto">
+          <SettingsRows className="max-h-96 overflow-y-auto">
             {data.externalReason && (
               <StatusMessage tone="warning">
                 {data.externalReason}

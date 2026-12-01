@@ -1,7 +1,6 @@
 import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import {
   effortLabel,
   modelLabel,
@@ -23,6 +22,9 @@ import { Chip } from '@/shared/ui/chip';
 import { ReasoningColumn } from './reasoning-column';
 import { providerModels, selectedOption } from './provider-options';
 import { resolveProviderEffort } from './reasoning-effort';
+import { Separator } from '@/shared/ui/separator';
+import { PanelStrip } from '@/shared/ui/panel';
+import { Spinner } from '@/shared/ui/spinner';
 
 type Props = {
   provider: Provider;
@@ -36,7 +38,7 @@ type Props = {
   triggerLabel?: string;
   pending?: boolean;
   compact?: boolean;
-  triggerClassName?: string;
+  className?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onChange: (provider: Provider, model: string, effort: string) => void;
@@ -55,7 +57,7 @@ export function ModelPicker({
   triggerLabel = 'Choose model',
   pending = false,
   compact = false,
-  triggerClassName,
+  className,
   open: controlledOpen,
   onOpenChange,
   onChange,
@@ -110,16 +112,19 @@ export function ModelPicker({
             icon={<ProviderGlyph provider={provider} />}
             size={compact ? 'sm' : 'md'}
             data-pending={pending || undefined}
-            className={cn(
-              !compact && 'text-ui text-foreground',
-              triggerClassName,
-            )}
+            className={className}
           >
-            <Text weight={compact ? undefined : 'semibold'}>{shownLabel}</Text>
+            <Text
+              size={compact ? undefined : 'ui'}
+              tone={compact ? undefined : 'default'}
+              weight={compact ? undefined : 'semibold'}
+            >
+              {shownLabel}
+            </Text>
             {effort && !compact && (
-              <span className="shrink-0 text-muted-foreground">
+              <Text tone="muted" className="shrink-0">
                 {effortLabel(effort)}
-              </span>
+              </Text>
             )}
             {pending && <StatusDot tone="info" label="Applies next turn" />}
           </Chip>
@@ -133,10 +138,11 @@ export function ModelPicker({
         surface="solid"
         size="lg"
         padding="none"
-        className="flex max-h-[min(22rem,var(--radix-popover-content-available-height))] overflow-hidden"
+        scroll
+        className="flex overflow-hidden"
       >
         {!lockedProvider && (
-          <div className="shrink-0 border-r p-1">
+          <div className="shrink-0 p-1">
             <SegmentedControl
               label="Provider"
               size="md"
@@ -150,7 +156,7 @@ export function ModelPicker({
                 title: providerStatusLabel(item, statuses[item]),
                 icon: (
                   <span className="relative flex">
-                    <ProviderGlyph provider={item} className="text-current" />
+                    <ProviderGlyph provider={item} />
                     <StatusDot
                       tone={
                         statuses[item].status?.status === 'ready'
@@ -165,6 +171,7 @@ export function ModelPicker({
             />
           </div>
         )}
+        {!lockedProvider && <Separator orientation="vertical" />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Listbox
             key={provider}
@@ -195,7 +202,10 @@ export function ModelPicker({
             onSelect={choose}
             className="min-h-0 flex-1"
           />
-          <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-t pr-1.5 pl-3">
+          <PanelStrip
+            edge="top"
+            className="flex h-9 items-center justify-between gap-2 py-0 pr-1.5 pl-3"
+          >
             <StatusMessage
               tone={state.error ? 'error' : 'info'}
               icon={false}
@@ -214,14 +224,11 @@ export function ModelPicker({
               disabled={state.loading}
               onClick={() => onRefreshProvider(provider)}
             >
-              <RefreshCw
-                className={cn(
-                  state.loading && 'animate-spin motion-reduce:animate-none',
-                )}
-              />
+              {state.loading ? <Spinner /> : <RefreshCw />}
             </IconButton>
-          </div>
+          </PanelStrip>
         </div>
+        {showEffort && <Separator orientation="vertical" />}
         {showEffort && (
           <ReasoningColumn
             provider={provider}

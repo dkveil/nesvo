@@ -9,6 +9,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Chip } from '@/shared/ui/chip';
+import { Text } from '@/shared/ui/text';
+import { SectionLabel } from '@/shared/ui/section-label';
 
 type Mode = CreateSessionInput['mode'];
 
@@ -58,7 +60,7 @@ export function PermissionPicker({
         padding="sm"
         className="space-y-2 p-2.5"
       >
-        <p className="helper-text font-medium">Permissions</p>
+        <SectionLabel>Permissions</SectionLabel>
         <SegmentedControl
           label="Permission mode"
           size="md"
@@ -73,9 +75,12 @@ export function PermissionPicker({
             icon: <ModeIcon mode={option} aria-hidden="true" />,
           }))}
         />
-        <div
+        <Text
+          as="div"
           id={descriptionId}
-          className="space-y-1 text-xs text-muted-foreground"
+          size="xs"
+          tone="muted"
+          className="space-y-1"
         >
           <p>{modeDescription(provider, mode)}</p>
           {Object.values(modeRefusals ?? {}).map(reason => (
@@ -84,7 +89,7 @@ export function PermissionPicker({
             </p>
           ))}
           {planOnly && <p role="note">{CLAUDE_READ_ONLY_REASON}.</p>}
-        </div>
+        </Text>
       </PopoverContent>
     </Popover>
   );

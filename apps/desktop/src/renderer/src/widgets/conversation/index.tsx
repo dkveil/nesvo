@@ -1073,7 +1073,7 @@ export function Conversation({
                     triggerLabel="Change model"
                     compact
                     pending={!!pendingSelection}
-                    triggerClassName="min-w-0 max-w-36 shrink px-1.5"
+                    className="min-w-0 max-w-36 shrink px-1.5"
                     onChange={(_provider, nextModel, nextEffort) =>
                       chooseModel(nextModel, nextEffort)
                     }
