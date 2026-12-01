@@ -475,7 +475,10 @@ export function Conversation({
   );
   const runWithoutMessages =
     running &&
-    !session.messages.some(message => message.runId === session.runId);
+    !session.messages.some(
+      message =>
+        message.runId === session.runId && message.author === 'agent',
+    );
   const empty =
     session.messageCount === 0 &&
     !session.pendingClaudeFork &&
