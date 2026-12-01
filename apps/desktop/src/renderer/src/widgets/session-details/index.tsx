@@ -18,6 +18,8 @@ import { useNow } from '@/shared/lib/use-now';
 import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
 import { KeyValueList } from '@/shared/ui/key-value-list';
+import { Separator } from '@/shared/ui/separator';
+import { Hint } from '@/shared/ui/tooltip';
 
 type Props = {
   session: Session;
@@ -60,13 +62,12 @@ export function SessionDetails({ session, children, permissions }: Props) {
       <section aria-label="Session details" className="space-y-4">
         <Heading>Session</Heading>
         {session.browser && (
-          <Badge
-            appearance="outline"
-            title="This session can open pages in the browser"
-          >
-            <Globe aria-hidden="true" />
-            <span>Browser</span>
-          </Badge>
+          <Hint label="This session can open pages in the browser">
+            <Badge appearance="outline">
+              <Globe aria-hidden="true" />
+              <span>Browser</span>
+            </Badge>
+          </Hint>
         )}
         <KeyValueList
           density="comfortable"
@@ -140,14 +141,16 @@ export function SessionDetails({ session, children, permissions }: Props) {
           </HelperText>
         </section>
       )}
-      <section className="space-y-2 border-t pt-5">
+      <Separator />
+      <section className="space-y-2">
         <Heading>{modeLabel(session.provider, session.mode)}</Heading>
         <HelperText>
           {modeDescription(session.provider, session.mode)}
         </HelperText>
         {permissions}
       </section>
-      <section className="space-y-2 border-t pt-5">
+      <Separator />
+      <section className="space-y-2">
         <Heading>Workers</Heading>
         <HelperText>
           {session.parentId
