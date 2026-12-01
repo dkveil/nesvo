@@ -1,5 +1,6 @@
 import { ProviderSelect } from '@/entities/session/provider-select';
 import { FolderPicker } from '@/shared/ui/folder-picker';
+import { HelperText } from '@/shared/ui/helper-text';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { PathInput } from '@/shared/ui/path-input';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ import { Input } from '@/shared/ui/input';
 import { SelectField } from '@/shared/ui/select-field';
 import { SettingsSection } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
 import { useProviderUsage } from '@/pages/workspace/model/use-provider-usage';
 import { ProviderAccounts } from './provider-accounts';
 
@@ -92,7 +94,7 @@ export function ProviderProfileSettings({
         className="px-3"
       >
         {selected && (
-          <p className="helper-text">
+          <HelperText>
             {selected.label} ·{' '}
             {connected
               ? status.state.loading
@@ -105,7 +107,7 @@ export function ProviderProfileSettings({
                       login?.detail ||
                       'Sign-in status unavailable'
               : 'Offline'}
-          </p>
+          </HelperText>
         )}
       </ProviderAccounts>
       <SettingsSection title="Provider accounts">
@@ -198,11 +200,9 @@ export function ProviderProfileSettings({
               as={selected ? 'span' : 'label'}
             >
               {selected ? (
-                <MiddleTruncatedText
-                  path
-                  value={selected.configDirectory}
-                  className="text-xs text-muted-foreground"
-                />
+                <Text as="div" size="xs" tone="muted" className="min-w-0">
+                  <MiddleTruncatedText path value={selected.configDirectory} />
+                </Text>
               ) : hostId === 'local' ? (
                 <FolderPicker
                   id="provider-account-directory"

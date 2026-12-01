@@ -5,6 +5,8 @@ import { providers, type Provider } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/shared/ui/popover';
+import { Text } from '@/shared/ui/text';
+import { Hint } from '@/shared/ui/tooltip';
 import { ProviderAccounts } from './provider-accounts';
 import { useUsageClock } from './use-usage-clock';
 import { UsageIndicator, type UsageLayout } from './usage-indicator';
@@ -84,16 +86,21 @@ export function ProviderUsage({
               />
             ))}
           {layout !== 'account' && disk && (
-            <span
-              className="inline-flex items-center gap-1 px-1 text-xs text-muted-foreground"
-              title={`${computerName} · Host data volume · ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}
+            <Hint
+              label={`${computerName} · Host data volume · ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}
             >
-              <HardDrive className="size-3" aria-hidden="true" />
-              <span className={layout === 'row' ? undefined : 'sr-only'}>
-                {connected && freeGiB !== null ? freeGiB + ' GiB' : '—'}
-              </span>
-              <span className="sr-only"> free on host data volume</span>
-            </span>
+              <Text
+                size="xs"
+                tone="muted"
+                className="inline-flex items-center gap-1 px-1"
+              >
+                <HardDrive className="size-3" aria-hidden="true" />
+                <span className={layout === 'row' ? undefined : 'sr-only'}>
+                  {connected && freeGiB !== null ? freeGiB + ' GiB' : '—'}
+                </span>
+                <span className="sr-only"> free on host data volume</span>
+              </Text>
+            </Hint>
           )}
           {layout !== 'row' && (
             <IconButton
