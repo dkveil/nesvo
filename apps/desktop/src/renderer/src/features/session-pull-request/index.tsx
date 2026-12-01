@@ -23,6 +23,9 @@ import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
 import { checksDotTones } from './checks-dot-tones';
+import { Text } from '@/shared/ui/text';
+import { Heading } from '@/shared/ui/heading';
+import { Separator } from '@/shared/ui/separator';
 
 const LINK_FIELD_ID = 'session-pull-request-link';
 
@@ -96,12 +99,9 @@ export function SessionPullRequest({
                 <GitPullRequest aria-hidden="true" className="size-3" />
               )
             }
-            className="tabular-nums"
           >
-            <span>#{linked.number}</span>
-            {state && (
-              <span className="text-2xs">{visualStateLabels[state]}</span>
-            )}
+            <Text tabular>#{linked.number}</Text>
+            {state && <Text size="2xs">{visualStateLabels[state]}</Text>}
             {data && data.checks !== 'none' && (
               <StatusDot tone={checksDotTones[data.checks]} />
             )}
@@ -190,7 +190,7 @@ export function SessionPullRequest({
         className="space-y-3"
       >
         <div className="space-y-1.5">
-          <p className="text-ui font-medium">Link a pull request</p>
+          <Heading as="h3">Link a pull request</Heading>
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -202,25 +202,25 @@ export function SessionPullRequest({
               <Search />
               {find.status === 'pending' ? 'Looking…' : 'Find pull request'}
             </Button>
-            <span className="min-w-0 text-2xs text-muted-foreground">
+            <Text size="2xs" tone="muted" className="min-w-0">
               {find.status === 'missing'
                 ? 'None found for this branch.'
                 : find.status === 'idle'
                   ? 'Uses the session branch.'
                   : ''}
-            </span>
+            </Text>
           </div>
           {find.status === 'error' && (
             <StatusMessage tone="error">{find.message}</StatusMessage>
           )}
           {find.status === 'found' && (
             <ListRow
-              className="animate-in bg-accent duration-base ease-out fade-in-0"
+              selected
               leading={<GitPullRequest />}
               title={
                 <>
                   {find.reference.repository}{' '}
-                  <span className="tabular-nums">#{find.reference.number}</span>
+                  <Text tabular>#{find.reference.number}</Text>
                 </>
               }
               trailing={
@@ -249,7 +249,8 @@ export function SessionPullRequest({
             />
           )}
         </div>
-        <form onSubmit={submit} className="space-y-1.5 border-t pt-3">
+        <Separator />
+        <form onSubmit={submit} className="space-y-1.5">
           <Field id={LINK_FIELD_ID} label="Link pull request…">
             <div className="flex items-center gap-1.5">
               <Input
