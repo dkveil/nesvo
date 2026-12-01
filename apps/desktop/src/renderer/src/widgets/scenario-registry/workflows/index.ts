@@ -1,4 +1,5 @@
 import type { ScenarioSet } from '../scenario';
+import { assistantScenarios } from './assistant-scenarios';
 import { definitionsScenarios } from './definitions-scenarios';
 import { editorScenarios } from './editor-scenarios';
 import { flowsScenarios } from './flows-scenarios';
@@ -25,6 +26,11 @@ export const workflowsScenarioSet: ScenarioSet = {
       id: 'inspector',
       title: 'Inspector panels',
       scenarios: inspectorScenarios,
+    },
+    {
+      id: 'dialogs',
+      title: 'Dialogs, assistant, import and share',
+      scenarios: assistantScenarios,
     },
     { id: 'gates', title: 'Gate and rule extras', scenarios: gateScenarios },
   ],
