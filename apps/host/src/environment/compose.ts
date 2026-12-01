@@ -121,7 +121,11 @@ export const mergePath = (
           });
         continue;
       }
-      const directory = pathModule(platform).normalize(expanded).replace(/(?<=.)[\\/]+$/, '');
+      const normalized = pathModule(platform).normalize(expanded);
+      const directory =
+        normalized === pathModule(platform).parse(normalized).root
+          ? normalized
+          : normalized.replace(/(?<=.)[\\/]+$/, '');
       const key = platform === 'win32' ? directory.toLowerCase() : directory;
       const existing = entries.get(key);
       if (existing) {

@@ -276,12 +276,23 @@ test('PATH merging keeps order, drops duplicates and relative entries', () => {
   assert.equal(ignored[0].directory, 'relative/bin');
   const windows = mergePath(
     [
-      { source: 'login-shell', directories: ['C:\\Tools', 'c:\\tools\\', '"C:\\Quoted Dir"'] },
+      {
+        source: 'login-shell',
+        directories: ['C:\\Tools', 'c:\\tools\\', '"C:\\Quoted Dir"', 'D:\\', 'D:'],
+      },
     ],
     'win32',
     'C:\\Users\\me',
   );
-  assert.equal(windows.entries.length, 2);
+  assert.deepEqual(
+    windows.entries.map(entry => entry.directory),
+    ['C:\\Tools', 'C:\\Quoted Dir', 'D:\\'],
+  );
+  assert.deepEqual(
+    mergePath([{ source: 'inherited', directories: ['/'] }], 'linux', '/home/me')
+      .entries.map(entry => entry.directory),
+    ['/'],
+  );
 });
 
 const compose = overrides =>
