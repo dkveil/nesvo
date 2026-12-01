@@ -1,7 +1,9 @@
 import type { ScenarioSet } from '../scenario';
 import { changeHistoryScenarios } from './change-history-scenarios';
 import { codeReviewScenarios } from './code-review-scenarios';
+import { computersScenarios } from './computers-scenarios';
 import { devicesScenarios } from './devices-scenarios';
+import { importGateScenarios } from './import-gate-scenarios';
 import { inboxRulesScenarios } from './inbox-rules-scenarios';
 import { lessonsScenarios } from './lessons-scenarios';
 import { sessionControlScenarios } from './session-control-scenarios';
@@ -47,6 +49,11 @@ export const settingsMoreScenarioSet: ScenarioSet = {
       id: 'recipes',
       title: 'Worktree recipes and branch leases',
       scenarios: worktreeRecipesScenarios,
+    },
+    {
+      id: 'computers',
+      title: 'Computers, import, gate rules',
+      scenarios: [...computersScenarios, ...importGateScenarios],
     },
   ],
 };
