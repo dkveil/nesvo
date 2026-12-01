@@ -138,6 +138,7 @@ import { createSidebarToggle } from './shell/sidebar-toggle';
 import { WorkspaceFrame } from './shell/workspace-frame';
 import { WorkspaceCommandPalette } from './shell/command-palette-dialog';
 import { SessionActionDialogs } from './shell/session-action-dialogs';
+import { Panel } from '@/shared/ui/panel';
 import { AppSidebar } from './shell/app-sidebar';
 import { SessionHeader } from './shell/session-header';
 import { ShellBanners } from './shell/shell-banners';
@@ -867,248 +868,250 @@ export function Workspace({
         usageProps={usageProps}
         readBranch={readBranch}
       />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-        <SessionHeader
-          isFeatureVisible={isFeatureVisible}
-          {...navigation}
-          {...panelState}
-          {...sessionPanelActions}
-          {...navigationActions}
-          {...headerSizing}
-          {...selection}
-          {...sessionPanelsView}
-          {...selectedResultReviews}
-          {...messageLinks}
-          {...headerMenu}
-          {...header}
-          macWindowed={macWindowed}
-          sidebarOpen={sidebarOpen}
-          sidebarToggleButton={sidebarToggleButton}
-          usageProps={usageProps}
-          navigationToggle={navigationToggle}
-          sidebarProps={sidebarProps}
-          parentSession={parentSession}
-          breadcrumbDirectory={breadcrumbDirectory}
-          selected={selected}
-          automationView={automationView}
-          creationGroupName={creationGroupName}
-          workflowsEditor={workflowsEditor}
-          automationJob={automationJob}
-          forkSource={forkSource}
-          pullRequestBlockedReason={pullRequestBlockedReason}
-          reviewingSessionPullRequest={reviewingSessionPullRequest}
-          reviewPullRequest={reviewPullRequest}
-          store={store}
-          offersFinishAfterMerge={offersFinishAfterMerge}
-          setMergeTarget={setMergeTarget}
-          selectedAccount={selectedAccount}
-          sessionAttention={sessionAttention}
-          selectedRun={selectedRun}
-          wakeControl={wakeControl}
-          workers={workers}
-          continueCoordinator={continueCoordinator}
-          finishingWorktree={finishingWorktree}
-          folderBusy={folderBusy}
-          sending={sending}
-          setFinishingWorktree={setFinishingWorktree}
-          headerActionsTrigger={headerActionsTrigger}
-          supportsSessionChanges={supportsSessionChanges}
-          reviewDecisionProps={reviewDecisionProps}
-        />
-        <ShellBanners
-          isFeatureVisible={isFeatureVisible}
-          {...setup}
-          store={store}
-          providerIssue={providerIssue}
-          selected={selected}
-          setSettingsPage={setSettingsPage}
-          setChangedSetupHosts={setChangedSetupHosts}
-          breadcrumbHostId={breadcrumbHostId}
-          setAccountSettingsHostId={setAccountSettingsHostId}
-        />
-        <HiddenFeatureNotice
-          className="mx-5 my-2 shrink-0"
-          areas={[
-            showingNewThread
-              ? undefined
-              : workflowsView
-                ? 'workflows'
-                : pullRequestsView
-                  ? 'pull-requests'
-                  : costsView
-                    ? 'costs'
-                    : !inbox && automationView
-                      ? 'automations'
-                      : undefined,
-            panel === 'pull-request' ? 'pull-requests' : undefined,
-          ]}
-        />
-        <main className="relative flex min-h-0 min-w-0 flex-1">
-          {showingNewThread ? (
-            <NewThreadPane
-              {...composer}
-              {...threadCreation}
-              {...threadStart}
-              drafts={drafts}
-              store={store}
-              defaultFolders={defaultFolders}
-              profilesFor={profilesFor}
-              setSettingsPage={setSettingsPage}
-              setAccountSettingsHostId={setAccountSettingsHostId}
-              setSetupReviewDirectory={setSetupReviewDirectory}
-              branch={branch}
-              select={select}
-            />
-          ) : workflowsView && workflowsEditor ? (
-            <WorkflowEditorPane
-              {...assistantActions}
-              {...workflowAutonomyState}
-              workflowsEditor={workflowsEditor}
-              store={store}
-              selected={selected}
-              setWorkflowsEditor={setWorkflowsEditor}
-              setEditorDirty={setEditorDirty}
-              setShareTarget={setShareTarget}
-              editorRunOverlay={editorRunOverlay}
-              openInbox={openInbox}
-              select={select}
-              editorAssistantAdded={editorAssistantAdded}
-              automations={automations}
-              openSession={openSession}
-            />
-          ) : workflowPage === 'flows' ? (
-            <WorkflowFlowsPane
-              {...inboxState}
-              store={store}
-              flowWake={flowWake}
-              routeOf={routeOf}
-              select={select}
-              openInboxNow={openInboxNow}
-            />
-          ) : workflowsView ? (
-            <WorkflowDefinitionsPane
-              {...navigation}
-              {...workflowAssistant}
-              store={store}
-              definitionsRefresh={definitionsRefresh}
-              setShareTarget={setShareTarget}
-              assistantDock={assistantDock}
-              refreshAfterAssistant={refreshAfterAssistant}
-            />
-          ) : pullRequestsView ? (
-            <PullRequestsPane
-              {...pullRequestState}
-              store={store}
-              selected={selected}
-              pullRequestApi={pullRequestApi}
-              panel={panel}
-              openPullRequest={openPullRequest}
-              setSettingsPage={setSettingsPage}
-            />
-          ) : costsView ? (
-            <CostsPane
-              store={store}
-              selectedHostId={selectedHostId}
-              showBudgets={showBudgets}
-              select={select}
-            />
-          ) : inbox ? (
-            <InboxPane
-              {...approvals}
-              {...automationState}
-              {...inboxActions}
-              {...inboxState}
-              reviewDecisionProps={reviewDecisionProps}
-              routeOf={routeOf}
-              computerAutonomy={computerAutonomy}
-              store={store}
-              select={select}
-              openAutomations={openAutomations}
-              decideAutomationStart={decideAutomationStart}
-              resolveAutomation={resolveAutomation}
-              errors={errors}
-              runningAutomations={runningAutomations}
-              automationBusy={automationBusy}
-              agentReviewSession={isAgentReviewSession}
-            />
-          ) : automationView ? (
-            <AutomationsPane
-              {...automationActions}
-              setAssistantDrawerHost={setAssistantDrawerHost}
-              automations={automations}
-              store={store}
-              automationPending={automationPending}
-              automationErrors={automationErrors}
-              openAutomations={openAutomations}
-              assistantAddedAutomations={assistantAddedAutomations}
-              workflowsSource={workflowsSource}
-              assistantDock={assistantDock}
-              refreshAfterAssistant={refreshAfterAssistant}
-            />
-          ) : selected ? (
-            <ConversationPane
-              {...conversation}
-              {...approvals}
-              {...messaging}
-              {...draftState}
-              {...selection}
-              {...composer}
-              {...inboxActions}
-              {...inboxState}
-              {...conversationAutonomy}
-              {...coordinator}
-              {...workflowActions}
-              {...messageLinks}
-              visiblePanel={visiblePanel}
-              selected={selected}
-              sessionTarget={sessionTarget}
-              messageTarget={messageTarget}
-              pullRequestApi={pullRequestApi}
-              reviewPullRequest={reviewPullRequest}
-              openFiles={openFiles}
-              setFileLink={setFileLink}
-              store={store}
-              select={select}
-              guardEditor={guardEditor}
-              openInboxNow={openInboxNow}
-              openDiff={openDiff}
-              feedbackNotice={feedbackNotice}
-              routeOf={routeOf}
-              reviewDecisionProps={reviewDecisionProps}
-              sending={sending}
-              finishedWorktree={finishedWorktree}
-              terminalNames={terminalNames}
-              terminalPending={terminalPending}
-              returnFromTerminal={returnFromTerminal}
-              connection={connection}
-              isAutomationSession={isAutomationSession}
-              automationBusy={automationBusy}
-              goToSession={goToSession}
-              errors={errors}
-              openCostsView={openCostsView}
-              runConversationCommand={runConversationCommand}
-              computerAutonomy={computerAutonomy}
-              supportsModes={supportsModes}
-              supportsSessionWorkflow={supportsSessionWorkflow}
-              sessionConversationActions={sessionConversationActions}
-              setRepositoryReviewKey={setRepositoryReviewKey}
-              supportsMcp={supportsMcp}
-              setAccountSettingsHostId={setAccountSettingsHostId}
-              setSettingsPage={setSettingsPage}
-            />
-          ) : (
-            <EmptyConversationPane store={store} />
-          )}
-          <ConversationDetails
-            {...conversation}
-            selectedKey={selectedKey}
-            repositoryReviewKey={repositoryReviewKey}
-            creating={creating}
-            setRepositoryReviewKey={setRepositoryReviewKey}
-            selectedHostId={selectedHostId}
+      <Panel asChild>
+        <div className="flex-1 overflow-hidden">
+          <SessionHeader
+            isFeatureVisible={isFeatureVisible}
+            {...navigation}
+            {...panelState}
+            {...sessionPanelActions}
+            {...navigationActions}
+            {...headerSizing}
+            {...selection}
+            {...sessionPanelsView}
+            {...selectedResultReviews}
+            {...messageLinks}
+            {...headerMenu}
+            {...header}
+            macWindowed={macWindowed}
+            sidebarOpen={sidebarOpen}
+            sidebarToggleButton={sidebarToggleButton}
+            usageProps={usageProps}
+            navigationToggle={navigationToggle}
+            sidebarProps={sidebarProps}
+            parentSession={parentSession}
+            breadcrumbDirectory={breadcrumbDirectory}
+            selected={selected}
+            automationView={automationView}
+            creationGroupName={creationGroupName}
+            workflowsEditor={workflowsEditor}
+            automationJob={automationJob}
+            forkSource={forkSource}
+            pullRequestBlockedReason={pullRequestBlockedReason}
+            reviewingSessionPullRequest={reviewingSessionPullRequest}
+            reviewPullRequest={reviewPullRequest}
+            store={store}
+            offersFinishAfterMerge={offersFinishAfterMerge}
+            setMergeTarget={setMergeTarget}
+            selectedAccount={selectedAccount}
+            sessionAttention={sessionAttention}
+            selectedRun={selectedRun}
+            wakeControl={wakeControl}
+            workers={workers}
+            continueCoordinator={continueCoordinator}
+            finishingWorktree={finishingWorktree}
+            folderBusy={folderBusy}
+            sending={sending}
+            setFinishingWorktree={setFinishingWorktree}
+            headerActionsTrigger={headerActionsTrigger}
+            supportsSessionChanges={supportsSessionChanges}
+            reviewDecisionProps={reviewDecisionProps}
           />
-        </main>
-      </div>
+          <ShellBanners
+            isFeatureVisible={isFeatureVisible}
+            {...setup}
+            store={store}
+            providerIssue={providerIssue}
+            selected={selected}
+            setSettingsPage={setSettingsPage}
+            setChangedSetupHosts={setChangedSetupHosts}
+            breadcrumbHostId={breadcrumbHostId}
+            setAccountSettingsHostId={setAccountSettingsHostId}
+          />
+          <HiddenFeatureNotice
+            className="mx-5 my-2 shrink-0"
+            areas={[
+              showingNewThread
+                ? undefined
+                : workflowsView
+                  ? 'workflows'
+                  : pullRequestsView
+                    ? 'pull-requests'
+                    : costsView
+                      ? 'costs'
+                      : !inbox && automationView
+                        ? 'automations'
+                        : undefined,
+              panel === 'pull-request' ? 'pull-requests' : undefined,
+            ]}
+          />
+          <main className="relative flex min-h-0 min-w-0 flex-1">
+            {showingNewThread ? (
+              <NewThreadPane
+                {...composer}
+                {...threadCreation}
+                {...threadStart}
+                drafts={drafts}
+                store={store}
+                defaultFolders={defaultFolders}
+                profilesFor={profilesFor}
+                setSettingsPage={setSettingsPage}
+                setAccountSettingsHostId={setAccountSettingsHostId}
+                setSetupReviewDirectory={setSetupReviewDirectory}
+                branch={branch}
+                select={select}
+              />
+            ) : workflowsView && workflowsEditor ? (
+              <WorkflowEditorPane
+                {...assistantActions}
+                {...workflowAutonomyState}
+                workflowsEditor={workflowsEditor}
+                store={store}
+                selected={selected}
+                setWorkflowsEditor={setWorkflowsEditor}
+                setEditorDirty={setEditorDirty}
+                setShareTarget={setShareTarget}
+                editorRunOverlay={editorRunOverlay}
+                openInbox={openInbox}
+                select={select}
+                editorAssistantAdded={editorAssistantAdded}
+                automations={automations}
+                openSession={openSession}
+              />
+            ) : workflowPage === 'flows' ? (
+              <WorkflowFlowsPane
+                {...inboxState}
+                store={store}
+                flowWake={flowWake}
+                routeOf={routeOf}
+                select={select}
+                openInboxNow={openInboxNow}
+              />
+            ) : workflowsView ? (
+              <WorkflowDefinitionsPane
+                {...navigation}
+                {...workflowAssistant}
+                store={store}
+                definitionsRefresh={definitionsRefresh}
+                setShareTarget={setShareTarget}
+                assistantDock={assistantDock}
+                refreshAfterAssistant={refreshAfterAssistant}
+              />
+            ) : pullRequestsView ? (
+              <PullRequestsPane
+                {...pullRequestState}
+                store={store}
+                selected={selected}
+                pullRequestApi={pullRequestApi}
+                panel={panel}
+                openPullRequest={openPullRequest}
+                setSettingsPage={setSettingsPage}
+              />
+            ) : costsView ? (
+              <CostsPane
+                store={store}
+                selectedHostId={selectedHostId}
+                showBudgets={showBudgets}
+                select={select}
+              />
+            ) : inbox ? (
+              <InboxPane
+                {...approvals}
+                {...automationState}
+                {...inboxActions}
+                {...inboxState}
+                reviewDecisionProps={reviewDecisionProps}
+                routeOf={routeOf}
+                computerAutonomy={computerAutonomy}
+                store={store}
+                select={select}
+                openAutomations={openAutomations}
+                decideAutomationStart={decideAutomationStart}
+                resolveAutomation={resolveAutomation}
+                errors={errors}
+                runningAutomations={runningAutomations}
+                automationBusy={automationBusy}
+                agentReviewSession={isAgentReviewSession}
+              />
+            ) : automationView ? (
+              <AutomationsPane
+                {...automationActions}
+                setAssistantDrawerHost={setAssistantDrawerHost}
+                automations={automations}
+                store={store}
+                automationPending={automationPending}
+                automationErrors={automationErrors}
+                openAutomations={openAutomations}
+                assistantAddedAutomations={assistantAddedAutomations}
+                workflowsSource={workflowsSource}
+                assistantDock={assistantDock}
+                refreshAfterAssistant={refreshAfterAssistant}
+              />
+            ) : selected ? (
+              <ConversationPane
+                {...conversation}
+                {...approvals}
+                {...messaging}
+                {...draftState}
+                {...selection}
+                {...composer}
+                {...inboxActions}
+                {...inboxState}
+                {...conversationAutonomy}
+                {...coordinator}
+                {...workflowActions}
+                {...messageLinks}
+                visiblePanel={visiblePanel}
+                selected={selected}
+                sessionTarget={sessionTarget}
+                messageTarget={messageTarget}
+                pullRequestApi={pullRequestApi}
+                reviewPullRequest={reviewPullRequest}
+                openFiles={openFiles}
+                setFileLink={setFileLink}
+                store={store}
+                select={select}
+                guardEditor={guardEditor}
+                openInboxNow={openInboxNow}
+                openDiff={openDiff}
+                feedbackNotice={feedbackNotice}
+                routeOf={routeOf}
+                reviewDecisionProps={reviewDecisionProps}
+                sending={sending}
+                finishedWorktree={finishedWorktree}
+                terminalNames={terminalNames}
+                terminalPending={terminalPending}
+                returnFromTerminal={returnFromTerminal}
+                connection={connection}
+                isAutomationSession={isAutomationSession}
+                automationBusy={automationBusy}
+                goToSession={goToSession}
+                errors={errors}
+                openCostsView={openCostsView}
+                runConversationCommand={runConversationCommand}
+                computerAutonomy={computerAutonomy}
+                supportsModes={supportsModes}
+                supportsSessionWorkflow={supportsSessionWorkflow}
+                sessionConversationActions={sessionConversationActions}
+                setRepositoryReviewKey={setRepositoryReviewKey}
+                supportsMcp={supportsMcp}
+                setAccountSettingsHostId={setAccountSettingsHostId}
+                setSettingsPage={setSettingsPage}
+              />
+            ) : (
+              <EmptyConversationPane store={store} />
+            )}
+            <ConversationDetails
+              {...conversation}
+              selectedKey={selectedKey}
+              repositoryReviewKey={repositoryReviewKey}
+              creating={creating}
+              setRepositoryReviewKey={setRepositoryReviewKey}
+              selectedHostId={selectedHostId}
+            />
+          </main>
+        </div>
+      </Panel>
       <AutomationDetailPane
         {...automationActions}
         editor={editor}

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
+import { Panel } from '@/shared/ui/panel';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type Props = { children: ReactNode };
@@ -70,41 +71,43 @@ export class AppErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     const { copy } = this.state;
     return (
-      <main className="flex h-screen flex-col items-center justify-center gap-2 bg-background text-foreground">
-        <StatusMessage
-          tone="error"
-          variant="notice"
-          className="w-full max-w-2xl"
-          title="Something went wrong in this window"
-          actions={
-            <>
-              <Button size="md" onClick={() => window.location.reload()}>
-                Reload window
-              </Button>
-              <Button size="md" variant="outline" onClick={this.copyDetails}>
-                Copy details
-              </Button>
-              {window.nesvo && (
-                <Button size="md" variant="ghost" onClick={this.openLogs}>
-                  Open logs
+      <Panel asChild>
+        <main className="h-screen items-center justify-center gap-2">
+          <StatusMessage
+            tone="error"
+            variant="notice"
+            className="w-full max-w-2xl"
+            title="Something went wrong in this window"
+            actions={
+              <>
+                <Button size="md" onClick={() => window.location.reload()}>
+                  Reload window
                 </Button>
-              )}
-            </>
-          }
-        >
-          Work on your computers keeps running. Reload the window to continue,
-          or copy the details to report the problem.
-        </StatusMessage>
-        {copy !== 'idle' && (
-          <StatusMessage tone={copy === 'copied' ? 'success' : 'error'}>
-            {copy === 'copied'
-              ? 'Details copied.'
-              : copy === 'logs-failed'
-                ? 'The logs folder could not be opened.'
-                : 'The details could not be copied.'}
+                <Button size="md" variant="outline" onClick={this.copyDetails}>
+                  Copy details
+                </Button>
+                {window.nesvo && (
+                  <Button size="md" variant="ghost" onClick={this.openLogs}>
+                    Open logs
+                  </Button>
+                )}
+              </>
+            }
+          >
+            Work on your computers keeps running. Reload the window to continue,
+            or copy the details to report the problem.
           </StatusMessage>
-        )}
-      </main>
+          {copy !== 'idle' && (
+            <StatusMessage tone={copy === 'copied' ? 'success' : 'error'}>
+              {copy === 'copied'
+                ? 'Details copied.'
+                : copy === 'logs-failed'
+                  ? 'The logs folder could not be opened.'
+                  : 'The details could not be copied.'}
+            </StatusMessage>
+          )}
+        </main>
+      </Panel>
     );
   }
 }
