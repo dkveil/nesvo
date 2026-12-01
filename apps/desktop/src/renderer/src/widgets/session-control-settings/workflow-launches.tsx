@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
@@ -171,10 +172,7 @@ export function WorkflowLaunchSettings({
                   className="grid grid-cols-2 gap-x-4 gap-y-1.5"
                 >
                   {MODES.map(({ mode, label }) => (
-                    <Label
-                      key={mode}
-                      className="flex items-center gap-2 text-ui font-normal"
-                    >
+                    <Label key={mode} className="flex items-center gap-2">
                       <Checkbox
                         checked={modes.includes(mode)}
                         onCheckedChange={checked =>
@@ -185,7 +183,9 @@ export function WorkflowLaunchSettings({
                           )
                         }
                       />
-                      {label}
+                      <Text size="ui" weight="normal">
+                        {label}
+                      </Text>
                     </Label>
                   ))}
                 </div>

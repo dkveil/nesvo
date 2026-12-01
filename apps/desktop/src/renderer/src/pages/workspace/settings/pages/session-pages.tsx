@@ -35,6 +35,7 @@ export function renderSessionControlPage({
       <SessionControlSettings
         key={`${settingsHostId}:${settingsComputer?.instanceId ?? ''}`}
         computer={settingsComputer}
+        statuses={store.providerStates(settingsHostId)}
         api={desktopApi(settingsHostId)}
       />
       <FeatureGate area="external-messages">

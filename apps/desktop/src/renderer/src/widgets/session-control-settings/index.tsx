@@ -1,5 +1,11 @@
 import { providerLabels } from '@/entities/session/provider-labels';
-import { providers } from '@/entities/session';
+import {
+  ProviderGlyph,
+  providers,
+  type ProviderStates,
+} from '@/entities/session';
+import type { Provider } from '@nesvo/contracts';
+import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { useEffect, useState } from 'react';
 import {
   sessionControlLimits,
@@ -16,7 +22,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
-import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { SkeletonList } from '@/shared/ui/skeleton';
@@ -28,6 +33,7 @@ import { WorkflowLaunchSettings } from './workflow-launches';
 
 type SessionControlSettingsProps = {
   computer: Computer | undefined;
+  statuses?: ProviderStates;
   api: Pick<
     DesktopApi,
     | 'readSessionControlPolicy'
@@ -59,14 +65,29 @@ const unavailableReason = (computer: Computer | undefined) => {
 const toggled = <T,>(values: T[], value: T, on: boolean) =>
   on ? [...new Set([...values, value])] : values.filter(item => item !== value);
 
-const parseModels = (text: string) =>
-  text
-    .split(',')
-    .map(model => model.trim())
-    .filter(Boolean);
+const modelChoices = (
+  statuses: ProviderStates | undefined,
+  allowed: Provider[],
+  saved: string[],
+) => {
+  const reported = allowed.flatMap(provider =>
+    (statuses?.[provider].status?.models ?? []).map(option => ({
+      id: option.id,
+      label: `${option.label} · ${providerLabels[provider]}`,
+    })),
+  );
+  const known = new Set(reported.map(option => option.id));
+  return [
+    ...reported,
+    ...saved
+      .filter(model => !known.has(model))
+      .map(model => ({ id: model, label: model })),
+  ];
+};
 
 export function SessionControlSettings({
   computer,
+  statuses,
   api,
 }: SessionControlSettingsProps) {
   const unavailable = unavailableReason(computer);
@@ -80,7 +101,6 @@ export function SessionControlSettings({
     null,
   );
   const [policy, setPolicy] = useState<CoordinatorPolicy | null>(null);
-  const [models, setModels] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -90,7 +110,6 @@ export function SessionControlSettings({
       loaded => {
         if (!current) return;
         setPolicy(loaded);
-        setModels(loaded.models.join(', '));
       },
       failure => {
         if (current) setError(errorDetail(failure));
@@ -116,7 +135,6 @@ export function SessionControlSettings({
     try {
       const saved = await api.saveSessionControlPolicy(next, hostId);
       setPolicy(saved);
-      setModels(saved.models.join(', '));
     } catch (failure) {
       setPolicy(previous);
       setError(errorDetail(failure));
@@ -125,6 +143,7 @@ export function SessionControlSettings({
     }
   };
   const locked = pending || !policy.enabled;
+  const choices = modelChoices(statuses, policy.providers, policy.models);
   const workersAvailable = computer?.capabilities.includes(
     'coordinator-workers',
   );
@@ -205,53 +224,60 @@ export function SessionControlSettings({
           title="Providers"
           description="Child sessions can use these providers."
         >
-          <div className="w-52">
-            {providers.map(provider => {
-              const id =
-                provider === 'Claude Code'
-                  ? 'coordinator-claude'
-                  : 'coordinator-codex';
-              return (
-                <Field
-                  key={provider}
-                  id={id}
-                  layout="switch"
-                  label={providerLabels[provider]}
-                >
-                  <Switch
-                    id={id}
-                    checked={policy.providers.includes(provider)}
-                    disabled={locked}
-                    onCheckedChange={on =>
-                      void save({
-                        ...policy,
-                        providers: toggled(policy.providers, provider, on),
-                      })
-                    }
-                  />
-                </Field>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            mode="multiple"
+            label="Child session providers"
+            value={policy.providers}
+            disabled={locked}
+            options={providers.map(provider => ({
+              value: provider,
+              label: providerLabels[provider],
+              icon: <ProviderGlyph provider={provider} />,
+            }))}
+            onChange={next =>
+              void save({
+                ...policy,
+                providers: providers.filter(provider =>
+                  next.includes(provider),
+                ),
+              })
+            }
+          />
         </SettingsRow>
         <SettingsRow
           title="Models"
           htmlFor="session-control-models"
-          description="Comma-separated model IDs. Leave empty to allow every model."
+          description="Choose the models child sessions may use. With none selected, every model is allowed."
         >
-          <Input
-            id="session-control-models"
-            className="w-52"
-            value={models}
-            disabled={locked}
-            placeholder="e.g. sonnet, gpt-5"
-            onChange={event => setModels(event.target.value)}
-            onBlur={() => {
-              const next = parseModels(models);
-              if (next.join(',') !== policy.models.join(','))
-                void save({ ...policy, models: next });
-            }}
-          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                id="session-control-models"
+                variant="outline"
+                disabled={locked || choices.length === 0}
+              >
+                {policy.models.length
+                  ? `${policy.models.length} selected`
+                  : 'Every model'}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {choices.map(choice => (
+                <DropdownMenuCheckboxItem
+                  key={choice.id}
+                  checked={policy.models.includes(choice.id)}
+                  onCheckedChange={on =>
+                    void save({
+                      ...policy,
+                      models: toggled(policy.models, choice.id, on),
+                    })
+                  }
+                >
+                  {choice.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </SettingsRow>
         <SettingsRow
           title="Child permission modes"
