@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { useEffect, useState } from 'react';
 import {
   externalSessionRuleInputSchema,
@@ -247,13 +248,13 @@ export function ExternalSessionSettings({
         ) : (
           <>
             {!devices.length && (
-              <SettingsRow
-                title="No paired devices"
-                description="Pair an Inbox device in Settings › Devices and grant it a message scope here."
-              />
+              <HelperText className="py-3">
+                No paired devices. Pair an Inbox device in Settings › Devices
+                and grant it a message scope here.
+              </HelperText>
             )}
             {devices.length > 0 && !data.routes.length && (
-              <SettingsRow title="No message sources" />
+              <HelperText className="py-3">No message sources.</HelperText>
             )}
             {data.routes.map(rule => (
               <SettingsRow
@@ -303,7 +304,9 @@ export function ExternalSessionSettings({
               />
             ))}
             {!data?.messages.length && !data?.rulesHistory.length && (
-              <SettingsRow title="No messages or decisions yet" />
+              <HelperText className="py-3">
+                No messages or decisions yet.
+              </HelperText>
             )}
           </PanelBody>
         </SettingsDrawer>

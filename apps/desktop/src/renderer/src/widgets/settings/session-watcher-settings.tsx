@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { autonomyAllows } from '@/features/computer-autonomy/autonomy-allows';
 import { useEffect, useId, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
@@ -374,7 +375,7 @@ export function SessionWatcherSettings({
             {error || 'Loading watchers…'}
           </StatusMessage>
         ) : !data.watchers.length ? (
-          <SettingsRow title="No watchers yet" />
+          <HelperText className="py-3">No watchers yet.</HelperText>
         ) : (
           data.watchers.map(watcher => (
             <SettingsRow

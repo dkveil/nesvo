@@ -274,8 +274,8 @@ export function MobileAccess({ api, review }: Props) {
             <SettingsSection title="Paired devices">
               {status.devices.length === 0 ? (
                 <HelperText className="py-3">
-                  No paired devices yet. Devices you pair appear here and can be
-                  revoked at any time.
+                  <span>No paired devices yet.</span> Devices you pair appear
+                  here and can be revoked at any time.
                 </HelperText>
               ) : (
                 status.devices.map(device => (

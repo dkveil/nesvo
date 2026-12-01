@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { ProviderSelect } from '@/entities/session/provider-select';
 import { useEffect, useState } from 'react';
 import {
@@ -258,7 +259,9 @@ export function ProviderUsageGateSettings({
         ) : (
           <>
             {!settings.policies.length && !settings.profilePolicies?.length && (
-              <SettingsRow title="No configured usage thresholds" />
+              <HelperText className="py-3">
+                No configured usage thresholds.
+              </HelperText>
             )}
             {settings.policies.map(rule => (
               <SettingsRow
@@ -402,7 +405,7 @@ export function ProviderUsageGateSettings({
                 />
               ))
             ) : (
-              <SettingsRow title="No decisions yet" />
+              <HelperText className="py-3">No decisions yet.</HelperText>
             )}
           </PanelBody>
         </SettingsDrawer>

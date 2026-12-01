@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { useEffect, useState } from 'react';
 import {
   repositoryPatternSchema,
@@ -157,10 +158,10 @@ export function RepositoryTrustSettings({
             {error || 'Loading repository trust…'}
           </StatusMessage>
         ) : rules.length === 0 ? (
-          <SettingsRow
-            title="No active rules"
-            description="Review a repository to approve its definitions."
-          />
+          <HelperText className="py-3">
+            <span>No active rules</span>. Review a repository to approve its
+            definitions.
+          </HelperText>
         ) : (
           rules.map(rule => (
             <SettingsRow
@@ -199,7 +200,7 @@ export function RepositoryTrustSettings({
                 />
               ))
             ) : (
-              <SettingsRow title="No decisions yet" />
+              <HelperText className="py-3">No decisions yet.</HelperText>
             )}
           </PanelBody>
         </SettingsDrawer>

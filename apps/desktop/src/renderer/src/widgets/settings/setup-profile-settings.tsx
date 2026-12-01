@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { useEffect, useId, useState } from 'react';
 import type {
@@ -451,7 +452,9 @@ export function SetupProfileSettings({
                 {(!review.routing.desired ||
                   review.routing.desired === review.routing.effective) &&
                   !settingChanges.length && (
-                    <SettingsRow title="No setting changes" />
+                    <HelperText className="py-3">
+                      No setting changes.
+                    </HelperText>
                   )}
               </SettingsRows>
             ) : (

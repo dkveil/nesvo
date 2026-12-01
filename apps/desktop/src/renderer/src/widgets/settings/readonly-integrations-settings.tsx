@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { useEffect, useState } from 'react';
 import type {
   ReadonlyIntegrationReply,
@@ -388,7 +389,7 @@ export function ReadonlyIntegrationsSettings({
                 />
               ))
             ) : (
-              <SettingsRow title="No decisions yet" />
+              <HelperText className="py-3">No decisions yet.</HelperText>
             )}
           </PanelBody>
         </SettingsDrawer>

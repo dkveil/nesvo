@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { HelperText } from '@/shared/ui/helper-text';
+import { useEffect, useState } from 'react';
 import type {
   BranchLease,
   BranchLeaseInput,
@@ -120,7 +121,9 @@ export function BranchLeaseSettings({
           </Button>
         </SettingsRow>
       ))}
-      {leases && !leases.length && <SettingsRow title="No branches reserved" />}
+      {leases && !leases.length && (
+        <HelperText className="py-3">No branches reserved.</HelperText>
+      )}
       <Dialog
         open={editing}
         onOpenChange={open => {

@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { BranchLeaseSettings } from './branch-leases';
 import { useEffect, useState } from 'react';
 import type { Computer, DesktopApi, WorktreeRecipe } from '@nesvo/contracts';
@@ -92,10 +93,10 @@ export function WorktreeRecipesSettings({
             rows={2}
           />
         ) : !recipes?.length ? (
-          <SettingsRow
-            title="No worktree recipes"
-            description="Add a recipe for a repository to prepare its new worktrees."
-          />
+          <HelperText className="py-3">
+            No worktree recipes. Add a recipe for a repository to prepare its
+            new worktrees.
+          </HelperText>
         ) : (
           recipes.map(recipe => (
             <SettingsRow
