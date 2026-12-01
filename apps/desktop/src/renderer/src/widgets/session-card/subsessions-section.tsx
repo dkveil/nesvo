@@ -5,7 +5,6 @@ import type { Session } from '@/entities/session';
 import { SubsessionRow } from '@/entities/session/subsession-row';
 import { entityKey } from '@/shared/lib/host-key';
 import { useNow } from '@/shared/lib/use-now';
-import { cardSection } from '@/shared/ui/card-row-styles';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -14,9 +13,12 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { IconButton } from '@/shared/ui/icon-button';
+import { List, ListItem } from '@/shared/ui/list';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
+import { Text } from '@/shared/ui/text';
 import { cardRowProps } from './card-row';
+import { CardSection } from './card-section';
 
 type SubsessionsSectionProps = {
   entries: SubsessionEntry<Session>[];
@@ -43,7 +45,7 @@ export function SubsessionsSection({
   const running = entries.filter(entry => entry.active);
   const previous = entries.filter(entry => !entry.active);
   const row = (entry: SubsessionEntry<Session>) => (
-    <li key={entityKey(entry.session)}>
+    <ListItem key={entityKey(entry.session)}>
       <SubsessionRow
         entry={entry}
         now={now}
@@ -52,10 +54,10 @@ export function SubsessionsSection({
         mainProps={cardRowProps}
         onOpen={() => onSession(entityKey(entry.session))}
       />
-    </li>
+    </ListItem>
   );
   return (
-    <section aria-labelledby="session-card-subsessions" className={cardSection}>
+    <CardSection as="section" aria-labelledby="session-card-subsessions">
       <SectionLabel
         inset
         as="h2"
@@ -89,13 +91,13 @@ export function SubsessionsSection({
           Subsessions{running.length > 0 ? ` · ${running.length} running` : ''}
         </span>
       </SectionLabel>
-      <ul role="list" className="space-y-px">
+      <List role="list" className="space-y-px">
         {running.map(row)}
         {previous.length > 0 && (
-          <li>
+          <ListItem>
             <ListRow
               leading={<History />}
-              title={<span className="text-muted-foreground">Previous</span>}
+              title={<Text tone="muted">Previous</Text>}
               count={previous.length}
               disclosure={showPrevious ? 'open' : 'closed'}
               aria-expanded={showPrevious}
@@ -106,19 +108,19 @@ export function SubsessionsSection({
               }}
               onClick={() => setShowPrevious(value => !value)}
             />
-          </li>
+          </ListItem>
         )}
-      </ul>
+      </List>
       {previous.length > 0 && (
-        <ul
+        <List
           id={PREVIOUS_LIST_ID}
           role="list"
           hidden={!showPrevious}
           className="space-y-px"
         >
           {previous.map(row)}
-        </ul>
+        </List>
       )}
-    </section>
+    </CardSection>
   );
 }

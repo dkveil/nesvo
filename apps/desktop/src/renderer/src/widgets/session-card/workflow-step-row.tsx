@@ -1,6 +1,5 @@
 import { PanelStrip } from '@/shared/ui/panel';
 import type { WorkflowsApi } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import {
   phaseLabels,
   stepDuration,
@@ -11,8 +10,11 @@ import {
 } from '@/entities/workflow';
 import { StepStateIcon } from '@/entities/workflow/step-state-icon';
 import { StepResult, type InboxTarget } from '@/widgets/workflow-step-result';
+import { Heading } from '@/shared/ui/heading';
+import { ListItem } from '@/shared/ui/list';
 import { ListRow } from '@/shared/ui/list-row';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { Text } from '@/shared/ui/text';
 import { cardRowProps } from './card-row';
 
 type Props = {
@@ -68,35 +70,35 @@ export function WorkflowStepRow({
     .filter(Boolean)
     .join(', ');
   return (
-    <li>
+    <ListItem>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
           <ListRow
             level={STEP_LEVEL}
             leading={<StepStateIcon state={step.state} />}
-            title={step.definition.name}
+            title={
+              step.state === 'pending' ? (
+                <Text tone="muted">{step.definition.name}</Text>
+              ) : (
+                step.definition.name
+              )
+            }
             trailing={
               <>
                 {signing ? (
-                  <span className="text-muted-foreground">Signing blocked</span>
+                  <span>Signing blocked</span>
                 ) : externalLabel ? (
-                  <span className="text-muted-foreground">{externalLabel}</span>
+                  <span>{externalLabel}</span>
                 ) : queued > 0 ? (
-                  <span className="text-muted-foreground">{queued} queued</span>
+                  <span>{queued} queued</span>
                 ) : iteration ? (
-                  <span className="text-muted-foreground">
-                    Iteration {iteration}
-                  </span>
+                  <span>Iteration {iteration}</span>
                 ) : attempt ? (
-                  <span className="text-muted-foreground">{attempt}</span>
+                  <span>{attempt}</span>
                 ) : null}
                 {duration}
               </>
             }
-            className={cn(
-              'data-[state=open]:bg-highlight',
-              step.state === 'pending' && 'text-muted-foreground',
-            )}
             mainProps={{
               ...cardRowProps,
               'data-step-row': '',
@@ -113,21 +115,22 @@ export function WorkflowStepRow({
           surface="solid"
           size="md"
           padding="none"
+          scroll
           aria-label={`${step.definition.name} result`}
           data-step-result={step.index}
-          className="flex max-h-[min(36rem,var(--radix-popover-content-available-height))] flex-col overflow-hidden"
+          className="flex flex-col overflow-hidden"
         >
           <PanelStrip
             as="header"
             className="flex h-9 items-center gap-2.5 py-0"
           >
             <StepStateIcon state={step.state} className="size-4" />
-            <h3 className="min-w-0 flex-1 truncate text-ui font-medium">
+            <Heading as="h3" className="min-w-0 flex-1 truncate">
               {step.definition.name}
-            </h3>
-            <span className="shrink-0 text-2xs text-muted-foreground">
+            </Heading>
+            <Text size="2xs" tone="muted" className="shrink-0">
               {phaseLabels[step.definition.phase]}
-            </span>
+            </Text>
           </PanelStrip>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             <StepResult
@@ -141,6 +144,6 @@ export function WorkflowStepRow({
           </div>
         </PopoverContent>
       </Popover>
-    </li>
+    </ListItem>
   );
 }

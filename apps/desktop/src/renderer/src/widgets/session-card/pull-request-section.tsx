@@ -9,10 +9,11 @@ import {
   type PullRequestApi,
 } from '@/entities/pull-request';
 import { checksDotTones } from '@/features/session-pull-request/checks-dot-tones';
-import { cardSection } from '@/shared/ui/card-row-styles';
 import { ListRow } from '@/shared/ui/list-row';
 import { StatusDot } from '@/shared/ui/status-dot';
+import { Text } from '@/shared/ui/text';
 import { cardRowProps } from './card-row';
+import { CardSection } from './card-section';
 
 type PullRequestSectionProps = {
   hostId: string;
@@ -38,16 +39,16 @@ export function PullRequestSection({
   const state = data ? visualState(data) : null;
   const checks = data && data.checks !== 'none' ? data.checks : null;
   return (
-    <div className={cardSection} data-session-card-pull-request="">
+    <CardSection data-session-card-pull-request="">
       <ListRow
         leading={
           state ? <PullRequestStateIcon state={state} /> : <GitPullRequest />
         }
         title={
           <>
-            <span className="text-muted-foreground tabular-nums">
+            <Text tone="muted" tabular>
               #{reference.number}
-            </span>{' '}
+            </Text>{' '}
             {data?.title ?? reference.repository}
           </>
         }
@@ -70,6 +71,6 @@ export function PullRequestSection({
         }}
         onClick={onReview}
       />
-    </div>
+    </CardSection>
   );
 }

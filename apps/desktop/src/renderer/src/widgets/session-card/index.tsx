@@ -16,16 +16,17 @@ import {
   Server,
   ShieldCheck,
 } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import type { WorkflowRun } from '@/entities/workflow';
 import type { Session } from '@/entities/session';
-import { cardSection } from '@/shared/ui/card-row-styles';
+import { ComputerStatus } from '@/entities/computer/computer-status';
+import { computerStatusLabels } from '@/entities/computer/computer-options';
 import { PanelBody } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { cardRowProps } from './card-row';
+import { CardSection } from './card-section';
 import { LifecycleSection } from './lifecycle-section';
 
 export { WorkflowSection } from './workflow-section';
@@ -56,10 +57,15 @@ type Props = {
   onClose: () => void;
 };
 
-const connectionLabels: Record<Props['connection'], string> = {
-  ready: 'Connected',
-  connecting: 'Connecting…',
-  unavailable: 'Offline',
+const connectionStatus = (
+  connection: Props['connection'],
+  computer: Computer | undefined,
+): Computer['status'] => {
+  if (connection === 'ready') return 'connected';
+  if (connection === 'connecting') return 'connecting';
+  return computer?.status === 'incompatible' || computer?.status === 'error'
+    ? computer.status
+    : 'disconnected';
 };
 
 const ROW_KEYS = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
@@ -153,6 +159,7 @@ export function SessionCard({
   const name = computer?.name ?? 'Local';
   const HostIcon = computer?.kind === 'ssh' ? Server : Monitor;
   const branch = branchOf(session, run, gitBranch);
+  const status = connectionStatus(connection, computer);
   return (
     <SidePanel
       kind="details"
@@ -163,7 +170,6 @@ export function SessionCard({
       role="complementary"
       aria-label="Session details"
       onKeyDown={moveBetweenRows}
-      className="outline-none"
     >
       <SidePanelHeader
         title="Session details"
@@ -172,42 +178,33 @@ export function SessionCard({
       />
       <PanelBody>
         <ListGroup as="div">
-          <div className={cn(cardSection, 'flex min-w-0 items-center gap-1')}>
-            <ListRow
-              className="flex-1"
-              leading={<HostIcon />}
-              title={<Text tone="muted">{name}</Text>}
-              trailing={
-                connection !== 'ready' && (
-                  <span
-                    className={cn(
-                      connection === 'unavailable' && 'text-warning-foreground',
-                    )}
-                  >
-                    {connectionLabels[connection]}
-                  </span>
-                )
-              }
-              mainProps={{
-                ...cardRowProps,
-                'aria-label': `Computer: ${name}, ${connectionLabels[connection]}`,
-              }}
-              onClick={onComputers}
-            />
-            {session && (
-              <IconButton
-                size={24}
-                label={`Browse files in ${session.directory}`}
-                className="mr-1"
-                onClick={onFiles}
-              >
-                <FolderOpen />
-              </IconButton>
-            )}
-          </div>
+          <CardSection>
+            <div className="flex min-w-0 items-center gap-1">
+              <ListRow
+                className="flex-1"
+                leading={<HostIcon />}
+                title={<Text tone="muted">{name}</Text>}
+                trailing={<ComputerStatus status={status} hideConnected />}
+                mainProps={{
+                  ...cardRowProps,
+                  'aria-label': `Computer: ${name}, ${computerStatusLabels[status]}`,
+                }}
+                onClick={onComputers}
+              />
+              {session && (
+                <IconButton
+                  size={24}
+                  label={`Browse files in ${session.directory}`}
+                  className="mr-1"
+                  onClick={onFiles}
+                >
+                  <FolderOpen />
+                </IconButton>
+              )}
+            </div>
+          </CardSection>
           {branch && (
-            <div
-              className={cardSection}
+            <CardSection
               aria-label={`${branch.note ? `${branch.note} branch` : 'Git branch'}: ${branch.name}`}
               role="group"
               data-session-branch={branch.name}
@@ -215,26 +212,20 @@ export function SessionCard({
               <ListRow
                 leading={branch.worktree ? <GitFork /> : <GitBranchIcon />}
                 title={
-                  <span
-                    className={cn(branch.note === 'Detached' && 'font-mono')}
-                  >
-                    {branch.name}
-                  </span>
+                  <Text mono={branch.note === 'Detached'}>{branch.name}</Text>
                 }
                 trailing={branch.note}
               />
-            </div>
+            </CardSection>
           )}
           {coordination}
           {session && <LifecycleSection session={session} />}
           {pullRequest}
           {changes && (
-            <div className={cardSection} data-session-changes-section>
-              {changes}
-            </div>
+            <CardSection data-session-changes-section>{changes}</CardSection>
           )}
           {session && (
-            <div className={cardSection} data-session-workflow-section>
+            <CardSection data-session-workflow-section>
               <SectionLabel
                 inset
                 as="h2"
@@ -264,24 +255,22 @@ export function SessionCard({
                 mainProps={cardRowProps}
                 onClick={onRunWorkflow}
               />
-            </div>
+            </CardSection>
           )}
           {workflow}
           {workers}
           {usage}
-          {servers && (
-            <div className={cn(cardSection, 'px-2 py-1')}>{servers}</div>
-          )}
+          {servers && <div className="px-2 py-1">{servers}</div>}
           {context}
           {onPermissions && (
-            <div className={cardSection}>
+            <CardSection>
               <ListRow
                 leading={<ShieldCheck />}
                 title="Allow rules"
                 mainProps={cardRowProps}
                 onClick={onPermissions}
               />
-            </div>
+            </CardSection>
           )}
         </ListGroup>
       </PanelBody>

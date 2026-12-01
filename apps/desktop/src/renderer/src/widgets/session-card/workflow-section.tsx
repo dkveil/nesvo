@@ -1,4 +1,3 @@
-import { toneText } from '@/entities/status/tone';
 import { useState } from 'react';
 import type { WorkflowsApi } from '@nesvo/contracts';
 import {
@@ -21,11 +20,13 @@ import { GateRuleRunDetails } from '@/features/gate-rules/gate-rule-run-details'
 import { StepStateIcon } from '@/entities/workflow/step-state-icon';
 import { useNow } from '@/shared/lib/use-now';
 import type { InboxTarget } from '@/widgets/workflow-step-result';
-import { cardSection } from '@/shared/ui/card-row-styles';
+import { List, ListItem } from '@/shared/ui/list';
 import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
 import { cardRowProps } from './card-row';
+import { CardSection } from './card-section';
 import { WorkflowMenu } from './workflow-menu';
 import { WorkflowStepRow } from './workflow-step-row';
 
@@ -46,6 +47,11 @@ type Props = {
 };
 
 const SECOND_MS = 1000;
+
+const runTextTone = (run: WorkflowRun) => {
+  const tone = runStatusTones[run.status];
+  return tone === 'neutral' ? 'muted' : tone;
+};
 
 const initialPhase = (run: WorkflowRun, phases: WorkflowPhaseView[]) =>
   (run.currentStepIndex === null
@@ -96,11 +102,11 @@ export function WorkflowSection({
     );
   };
   return (
-    <section
+    <CardSection
+      as="section"
       aria-labelledby="session-card-workflow"
       data-run-id={run.id}
       data-run-status={run.status}
-      className={cardSection}
     >
       <SectionLabel
         inset
@@ -117,8 +123,7 @@ export function WorkflowSection({
         }
       >
         <span id="session-card-workflow">
-          Workflow ·{' '}
-          <span className={toneText[runStatusTones[run.status]]}>{status}</span>
+          Workflow · <Text tone={runTextTone(run)}>{status}</Text>
         </span>
       </SectionLabel>
       {run.attention && (
@@ -148,14 +153,14 @@ export function WorkflowSection({
             onSession={onSession}
           />
         )}
-      <ul role="list" aria-label="Workflow phases" className="space-y-px">
+      <List role="list" aria-label="Workflow phases" className="space-y-px">
         {phases.map(group => {
           const open = expanded.includes(group.phase);
           const label = phaseLabels[group.phase];
           const state = phaseState(group.steps);
           const progress = phaseProgress(group.steps);
           return (
-            <li key={group.phase}>
+            <ListItem key={group.phase}>
               <ListRow
                 leading={<StepStateIcon state={state} />}
                 title={label}
@@ -174,7 +179,7 @@ export function WorkflowSection({
                 onClick={() => toggle(group.phase)}
               />
               {open && (
-                <ul
+                <List
                   id={`session-card-phase-${group.phase}`}
                   role="list"
                   aria-label={`${label} steps`}
@@ -196,12 +201,12 @@ export function WorkflowSection({
                       onSession={onSession}
                     />
                   ))}
-                </ul>
+                </List>
               )}
-            </li>
+            </ListItem>
           );
         })}
-      </ul>
-    </section>
+      </List>
+    </CardSection>
   );
 }
