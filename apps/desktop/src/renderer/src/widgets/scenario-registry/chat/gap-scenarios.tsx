@@ -29,6 +29,10 @@ import { failureScenarios } from './failure-scenarios';
 import { messageScenarios } from './message-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { workerScenarios } from './worker-scenarios';
+import {
+  attachExistingWorktree,
+  repositoryRawDefinitions,
+} from './new-session-scenarios';
 
 const noop = () => undefined;
 
@@ -227,11 +231,7 @@ export const gapScenarios: Scenario[] = [
     'MCP connection list with statuses and actions',
     'McpConnectionRows and McpConnectionFeedback take the return value of the useMcpConnections hook (features/session-mcp/use-mcp-connections.ts:101), which calls window.nesvo. Export a plain McpConnectionsView type so fixtures can describe connected, needs-login and failed servers.',
   ),
-  blocked(
-    'GA-15',
-    'Repository review: changed, new, raw definitions',
-    'RepositoryReviewDialog calls window.nesvo.trustRepositoryMcp and listMcpServers (features/new-thread/repository-review-dialog.tsx:42, :54, :87). Inject them as callbacks.',
-  ),
+  repositoryRawDefinitions,
   alias('RV6b', 'GA-16', 'Pull request card: loading and unavailable'),
   blocked(
     'GA-17',
@@ -326,11 +326,7 @@ export const gapScenarios: Scenario[] = [
     'GateAutonomy and GateTrust read rules with window.nesvo.gateRules when they mount (features/workflow-gate-decision/gate-autonomy.tsx:42, gate-trust.tsx:58); typed inputs need a pinned human decision form fixture. The binary gate decision is shown in WF4.',
   ),
   alias('AU3', 'GA-34', 'Autonomy override dialog: new override'),
-  blocked(
-    'GA-35',
-    'Attach an existing worktree',
-    'AttachWorktreePicker lists checkouts with window.nesvo when it mounts (features/new-thread/attach-worktree.tsx:37). Pass the list call as a prop.',
-  ),
+  attachExistingWorktree,
   {
     id: 'GA-36',
     name: 'Reasoning column: efforts, default badge, unsupported',

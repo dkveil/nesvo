@@ -9,15 +9,26 @@ const unimplemented = (behaviour: StubBehaviour) => () =>
     ? new Promise<never>(() => undefined)
     : Promise.reject(new Error(STUB_ERROR));
 
-export const stubApi = (
-  overrides: Partial<DesktopApi> = {},
-  behaviour: StubBehaviour = 'pending',
-): DesktopApi =>
+const stubObject = <T extends object>(
+  overrides: Partial<T>,
+  behaviour: StubBehaviour,
+): T =>
   new Proxy(overrides, {
     get: (target, property) =>
       property in target
-        ? target[property as keyof DesktopApi]
+        ? target[property as keyof T]
         : typeof property === 'symbol' || property === 'then'
           ? undefined
           : unimplemented(behaviour),
-  }) as DesktopApi;
+  }) as T;
+
+export const stubApi = (
+  overrides: Partial<DesktopApi> = {},
+  behaviour: StubBehaviour = 'pending',
+): DesktopApi => stubObject<DesktopApi>(overrides, behaviour);
+
+export const stubWorkflowsApi = (
+  overrides: Partial<DesktopApi['workflows']> = {},
+  behaviour: StubBehaviour = 'pending',
+): DesktopApi['workflows'] =>
+  stubObject<DesktopApi['workflows']>(overrides, behaviour);

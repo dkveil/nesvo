@@ -4,7 +4,7 @@ import { SessionPullRequest } from '@/features/session-pull-request';
 import ReviewDiff from '@/widgets/review-diff';
 import SessionChangesPanel from '@/widgets/session-changes';
 import WorkspaceFiles from '@/widgets/workspace-files';
-import { blocked, type Scenario, type ScenarioContext } from '../scenario';
+import type { Scenario, ScenarioContext } from '../scenario';
 import { buildReview } from '../fixtures/reviews';
 import { stubApi, type StubBehaviour } from '../fixtures/stub-api';
 import { waitFor, query } from '../scenario-play';
@@ -16,6 +16,13 @@ import {
 import { conversationScenario } from './conversation-scenario';
 import { CodeCommentHarness } from './code-comment-harness';
 import { ReviewsHarness } from './reviews-harness';
+import {
+  newSessionOptions,
+  newSessionScreen,
+  providerNotReady,
+  rememberedSetup,
+  repositoryTrustBeforeStart,
+} from './new-session-scenarios';
 
 const noop = () => undefined;
 
@@ -242,11 +249,7 @@ export const reviewScenarios: Scenario[] = [
 ];
 
 export const emptyScenarios: Scenario[] = [
-  blocked(
-    'S01',
-    'New session screen with pickers',
-    'NewThread calls window.nesvo while it renders: custom worktree providers (features/new-thread/index.tsx:586), MCP servers (:635), the workspace file search (:410) and repository trust (:289). Split a NewThreadForm that takes these as props.',
-  ),
+  newSessionScreen,
   conversationScenario(
     'S02',
     'Existing session with no messages',
@@ -263,26 +266,10 @@ export const emptyScenarios: Scenario[] = [
       }),
     }),
   ),
-  blocked(
-    'S03',
-    'New session options: worktree, plan first, browser, task fields',
-    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635).',
-  ),
-  blocked(
-    'S04',
-    'Remembered folder, provider and model',
-    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635); the remembered values come from localStorage in the Workspace page.',
-  ),
-  blocked(
-    'S05',
-    'Repository trust and MCP review before start',
-    'RepositoryReviewDialog calls window.nesvo.trustRepositoryMcp and listMcpServers (features/new-thread/repository-review-dialog.tsx:42, :54, :87). Inject them as callbacks.',
-  ),
-  blocked(
-    'S06',
-    'Startup error when the provider is not ready',
-    'Rendered by NewThread (features/new-thread/index.tsx:150), blocked by the same host calls as S01 (:289, :586, :635).',
-  ),
+  newSessionOptions,
+  rememberedSetup,
+  repositoryTrustBeforeStart,
+  providerNotReady,
   conversationScenario(
     'S07',
     'Claude Code will fork on the next message',
