@@ -54,7 +54,8 @@ import type { useCoordinatorWake } from '@/widgets/delegations/use-coordinator-w
 import { CoordinatorWait } from '@/widgets/delegations/coordinator-wait';
 import { WorkflowStatus } from '@/widgets/workflow-status';
 import { SessionReviews } from '@/widgets/session-reviews';
-import type { SessionSidebar } from '@/widgets/session-sidebar';
+import { SessionSidebar } from '@/widgets/session-sidebar';
+import { ConnectedUpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { OverflowMenu, type MenuAction } from '@/shared/ui/overflow-menu';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
@@ -325,8 +326,12 @@ export function SessionHeader({
           navigationOpen={navigationOpen}
           setNavigationOpen={setNavigationOpen}
           navigationToggle={navigationToggle}
-          sidebarProps={sidebarProps}
-        />
+        >
+          <SessionSidebar
+            {...sidebarProps}
+            footerStart={<ConnectedUpdateRailItem />}
+          />
+        </MobileNavigation>
         {parentSession && !browsing && !creating && (
           <IconButton
             size={32}
