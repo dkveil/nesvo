@@ -12,7 +12,6 @@ export function CodeCommentToken({ item }: { item: PendingCodeComment }) {
         label="Code comment"
         name={commentLocation(item.comment)}
         icon={<FileCode2 />}
-        className="font-mono"
       />
     </Hint>
   );

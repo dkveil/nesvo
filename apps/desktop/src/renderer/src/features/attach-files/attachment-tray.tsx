@@ -8,6 +8,7 @@ import {
   formatBytes,
   type ComposerAttachment,
 } from './use-composer-attachments';
+import { List, ListItem } from '@/shared/ui/list';
 
 type OpenImage = { name: string; src: string; detail: string };
 
@@ -35,7 +36,7 @@ function FileChip({
 }: Omit<PreviewChipProps, 'kind' | 'localUrl' | 'onOpen'>) {
   const actions = useAttachmentFileActions(onRemove ? null : attachment);
   return (
-    <li>
+    <ListItem>
       <Attachment
         layout="tile"
         name={name}
@@ -47,7 +48,7 @@ function FileChip({
         onRemove={onRemove}
       />
       {actions.dialog}
-    </li>
+    </ListItem>
   );
 }
 
@@ -77,7 +78,7 @@ function ImageChip({
       ? 'Preview unavailable on this computer'
       : formatBytes(size));
   return (
-    <li>
+    <ListItem>
       <Attachment
         layout="tile"
         name={name}
@@ -92,9 +93,11 @@ function ImageChip({
         }
         onRemove={onRemove}
       />
-    </li>
+    </ListItem>
   );
 }
+
+const messageWidth = { maxWidth: '85%' };
 
 type AttachmentTrayProps = {
   items: ComposerAttachment[];
@@ -106,9 +109,9 @@ export function AttachmentTray({ items, onRemove }: AttachmentTrayProps) {
   if (!items.length) return null;
   return (
     <>
-      <ul
+      <List
         aria-label="Attached files"
-        className="mb-2 flex min-w-0 flex-wrap gap-2 pt-1.5 pr-1.5"
+        className="mb-2 flex flex-wrap gap-2 pt-1.5 pr-1.5"
       >
         {items.map(item => (
           <PreviewChip
@@ -125,7 +128,7 @@ export function AttachmentTray({ items, onRemove }: AttachmentTrayProps) {
             onRemove={() => onRemove(item.localId)}
           />
         ))}
-      </ul>
+      </List>
       <ImageLightbox image={open} onClose={() => setOpen(null)} />
     </>
   );
@@ -139,9 +142,10 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
   const [open, setOpen] = useState<OpenImage | null>(null);
   return (
     <>
-      <ul
+      <List
         aria-label={`${attachments.length} attached ${attachments.length === 1 ? 'file' : 'files'}`}
-        className="flex max-w-[85%] flex-wrap justify-end gap-2"
+        className="flex flex-wrap justify-end gap-2"
+        style={messageWidth}
       >
         {attachments.map(attachment => (
           <PreviewChip
@@ -156,7 +160,7 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
             onOpen={setOpen}
           />
         ))}
-      </ul>
+      </List>
       <ImageLightbox image={open} onClose={() => setOpen(null)} />
     </>
   );

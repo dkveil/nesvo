@@ -16,6 +16,7 @@ import {
 } from '@/shared/ui/dialog';
 import { DropdownMenuItem, DropdownMenuLabel } from '@/shared/ui/dropdown-menu';
 import { PreviewContext } from './attachment-preview-source';
+import { Text } from '@/shared/ui/text';
 
 const LOCAL_HOST_ID = 'local';
 
@@ -50,14 +51,18 @@ export const useAttachmentFileActions = (
         Show in folder
       </DropdownMenuItem>
       {!opensInViewer(attachment.name) && (
-        <DropdownMenuLabel className="max-w-64 text-2xs font-normal text-muted-foreground">
-          Only documents, images and media open from Nesvo.
+        <DropdownMenuLabel className="max-w-64">
+          <Text size="2xs" weight="normal" tone="muted">
+            Only documents, images and media open from Nesvo.
+          </Text>
         </DropdownMenuLabel>
       )}
     </>
   ) : (
-    <DropdownMenuLabel className="max-w-64 text-2xs font-normal text-muted-foreground">
-      This file is stored on the computer that runs this session.
+    <DropdownMenuLabel className="max-w-64">
+      <Text size="2xs" weight="normal" tone="muted">
+        This file is stored on the computer that runs this session.
+      </Text>
     </DropdownMenuLabel>
   );
   const dialog = (
