@@ -29,7 +29,14 @@ export type ScenarioArea = {
 };
 
 export type ScenarioSetId =
-  'sessions' | 'chat' | 'pull-requests' | 'automations' | 'costs' | 'inbox';
+  | 'sessions'
+  | 'chat'
+  | 'pull-requests'
+  | 'automations'
+  | 'costs'
+  | 'inbox'
+  | 'onboarding'
+  | 'computers';
 
 export type ScenarioSet = {
   id: ScenarioSetId;
