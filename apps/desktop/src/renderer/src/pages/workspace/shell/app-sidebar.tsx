@@ -1,4 +1,4 @@
-import { Separator } from '@/shared/ui/separator';
+import { ShellBrand, ShellSidebar } from '@/shared/ui/app-shell';
 import { ConnectedUpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
@@ -7,7 +7,6 @@ import { SessionSidebar } from '@/widgets/session-sidebar';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { ProviderUsage } from '@/widgets/provider-rail';
 import type { SettingsPage } from '@/widgets/settings';
-import { cn } from '@/shared/lib/cn';
 import { SidebarResizer } from './sidebar-resizer';
 import { clampSidebarWidth } from './sidebar-width';
 import type {
@@ -92,13 +91,10 @@ export function AppSidebar({
           }
         />
       </div>
-      <aside
+      <ShellSidebar
         aria-label="Sidebar"
-        data-state={sidebarOpen ? 'expanded' : 'collapsed'}
-        className={cn(
-          'relative hidden w-(--sidebar-extent) shrink-0 bg-sidebar',
-          sidebarShown && 'md:block',
-        )}
+        expanded={sidebarOpen}
+        shown={sidebarShown}
       >
         {sidebarShown && (
           <>
@@ -123,10 +119,6 @@ export function AppSidebar({
                 />
               </div>
             </div>
-            <Separator
-              orientation="vertical"
-              className="absolute inset-y-0 right-0 bg-sidebar-border"
-            />
             {sidebarOpen && (
               <SidebarResizer
                 width={visibleSidebarWidth}
@@ -137,12 +129,8 @@ export function AppSidebar({
             )}
           </>
         )}
-      </aside>
-      {!macWindowed && (
-        <div className="pointer-events-none absolute top-0 left-(--rail-width) hidden h-(--shell-topbar-height) items-center pl-(--shell-brand-start) select-none md:flex">
-          <BrandWordmark />
-        </div>
-      )}
+      </ShellSidebar>
+      {!macWindowed && <ShellBrand />}
     </>
   );
 }

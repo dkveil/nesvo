@@ -1,3 +1,4 @@
+import { SidebarInset, SidebarPanel } from '@/shared/ui/app-shell';
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
   Archive,
@@ -395,7 +396,7 @@ export function SessionSidebar({
     ];
   };
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
+    <SidebarPanel>
       <TopBar macInset={!!header} className={cn(header && 'justify-between')}>
         {header}
         {inline && onCollapse && (
@@ -414,7 +415,7 @@ export function SessionSidebar({
           <BrandWordmark className={cn('select-none', !onCollapse && 'ml-1')} />
         )}
       </TopBar>
-      <div className="space-y-0.5 px-(--sidebar-inset) pb-2">
+      <SidebarInset className="space-y-0.5 pb-2">
         <div className="flex items-center gap-0.5">
           <SearchField
             sidebar
@@ -536,180 +537,188 @@ export function SessionSidebar({
           placed('primary').map(destination => (
             <DestinationItem key={destination.id} destination={destination} />
           ))}
-      </div>
+      </SidebarInset>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {housekeeping?.error && (
-          <div className="relative mx-(--sidebar-inset) mb-1">
-            <StatusMessage tone="error" variant="notice" className="pr-8">
-              {housekeeping.error}
-            </StatusMessage>
-            <IconButton
-              label="Dismiss"
-              size={20}
-              tone="sidebar"
-              className="absolute top-1.5 right-1.5"
-              onClick={housekeeping.clearError}
-            >
-              <X />
-            </IconButton>
-          </div>
-        )}
-        <nav
-          aria-label="Sessions"
-          className="space-y-1 px-(--sidebar-inset) pb-3"
-        >
-          {groups.map(({ computer, roots, automations: jobGroups }) => {
-            const closed = grouped && closedHosts.includes(computer.id);
-            return (
-              <section
-                key={computer.id}
-                aria-label={computer.name}
-                data-sidebar-section={grouped ? 'computer' : undefined}
+          <SidebarInset className="mb-1">
+            <div className="relative">
+              <StatusMessage tone="error" variant="notice" className="pr-8">
+                {housekeeping.error}
+              </StatusMessage>
+              <IconButton
+                label="Dismiss"
+                size={20}
+                tone="sidebar"
+                className="absolute top-1.5 right-1.5"
+                onClick={housekeeping.clearError}
               >
-                {grouped && (
-                  <ListRow
-                    tone="sidebar"
-                    size="sm"
-                    heading
-                    leading={<ComputerGlyph remote={computer.id !== 'local'} />}
-                    title={computer.name}
-                    trailing={
-                      <ComputerStatus status={computer.status} hideConnected />
-                    }
-                    disclosure={!closed ? 'open' : 'closed'}
-                    count={closed ? roots.length + jobGroups.length : undefined}
-                    onClick={() =>
-                      setClosedHosts(previous =>
-                        closed
-                          ? previous.filter(id => id !== computer.id)
-                          : [...previous, computer.id],
-                      )
-                    }
-                  />
-                )}
-                {!closed && (
-                  <List className="flex flex-col gap-0.5">
-                    {!organized(computer.id) &&
-                      roots.flatMap(root => rootWithChildren(root))}
-                    {(() => {
-                      const automationRows = jobGroups.map(group => {
-                        const expanded =
-                          jobToggles[group.key] ??
-                          (narrowed ||
-                            group.runs.some(
-                              session => selectedId === entityKey(session),
-                            ));
-                        const working = group.runs.some(
-                          session =>
-                            session.status === 'running' ||
-                            session.status === 'stopping',
-                        );
-                        return (
-                          <ListItem key={`automation/${group.key}`}>
-                            <ListRow
-                              tone="sidebar"
-                              size="sm"
-                              heading
-                              leading={<CalendarClock />}
-                              count={group.runs.length}
-                              disclosure={expanded ? 'open' : 'closed'}
-                              title={
-                                group.name
-                                  ? `Automation · ${group.name}`
-                                  : 'Automation'
-                              }
-                              trailing={
-                                <>
-                                  {working && (
-                                    <Text tone="info" weight="medium">
-                                      Working
-                                    </Text>
-                                  )}
-                                </>
-                              }
-                              mainProps={{
-                                ...{ 'data-automation-group': group.key },
-                                'aria-expanded': expanded,
-                              }}
-                              onClick={() =>
-                                setJobToggles(previous => ({
-                                  ...previous,
-                                  [group.key]: !expanded,
-                                }))
-                              }
-                            />
-                            {expanded && (
-                              <List className="flex flex-col gap-0.5">
-                                {group.runs.map(session =>
-                                  row(session, { child: true }),
-                                )}
-                              </List>
-                            )}
-                          </ListItem>
-                        );
-                      });
-                      return organized(computer.id) && housekeeping ? (
-                        <GroupedSessions
-                          hostId={computer.id}
-                          profiles={profilesFor?.(computer.id) ?? []}
-                          roots={roots}
-                          allRoots={allRoots.filter(
-                            root => root.hostId === computer.id,
-                          )}
-                          housekeeping={housekeeping}
-                          searching={narrowed}
-                          byTopic={filtering}
-                          renaming={renaming}
-                          onRenamingChange={setRenaming}
-                          archivedOpen={archivedHosts.includes(computer.id)}
-                          onArchivedOpenChange={open =>
-                            setArchivedHosts(previous =>
-                              open
-                                ? [...previous, computer.id]
-                                : previous.filter(id => id !== computer.id),
-                            )
-                          }
-                          isCollapsed={collapsed.isCollapsed}
-                          onToggleCollapsed={collapsed.toggle}
-                          renderRoot={rootWithChildren}
-                          automations={automationRows}
-                          threadActions={threadActions}
-                          deleteAction={deleteAction}
+                <X />
+              </IconButton>
+            </div>
+          </SidebarInset>
+        )}
+        <SidebarInset asChild className="space-y-1 pb-3">
+          <nav aria-label="Sessions">
+            {groups.map(({ computer, roots, automations: jobGroups }) => {
+              const closed = grouped && closedHosts.includes(computer.id);
+              return (
+                <section
+                  key={computer.id}
+                  aria-label={computer.name}
+                  data-sidebar-section={grouped ? 'computer' : undefined}
+                >
+                  {grouped && (
+                    <ListRow
+                      tone="sidebar"
+                      size="sm"
+                      heading
+                      leading={
+                        <ComputerGlyph remote={computer.id !== 'local'} />
+                      }
+                      title={computer.name}
+                      trailing={
+                        <ComputerStatus
+                          status={computer.status}
+                          hideConnected
                         />
-                      ) : (
-                        automationRows
-                      );
-                    })()}
-                  </List>
-                )}
-              </section>
-            );
-          })}
-          {groups.length === 0 && loading && (
-            <SkeletonList
-              label="Loading sessions"
-              density="two-line"
-              leading={false}
-              rows={6}
-              className="pt-2"
-            />
-          )}
-          {groups.length === 0 && !loading && (
-            <EmptyState
-              size="sm"
-              title={
-                narrowed
-                  ? filtering && !search.trim()
-                    ? `No sessions match ${sessionFilterLabels[filter]}.`
-                    : 'No matching sessions.'
-                  : 'No sessions yet.'
-              }
-            />
-          )}
-        </nav>
+                      }
+                      disclosure={!closed ? 'open' : 'closed'}
+                      count={
+                        closed ? roots.length + jobGroups.length : undefined
+                      }
+                      onClick={() =>
+                        setClosedHosts(previous =>
+                          closed
+                            ? previous.filter(id => id !== computer.id)
+                            : [...previous, computer.id],
+                        )
+                      }
+                    />
+                  )}
+                  {!closed && (
+                    <List className="flex flex-col gap-0.5">
+                      {!organized(computer.id) &&
+                        roots.flatMap(root => rootWithChildren(root))}
+                      {(() => {
+                        const automationRows = jobGroups.map(group => {
+                          const expanded =
+                            jobToggles[group.key] ??
+                            (narrowed ||
+                              group.runs.some(
+                                session => selectedId === entityKey(session),
+                              ));
+                          const working = group.runs.some(
+                            session =>
+                              session.status === 'running' ||
+                              session.status === 'stopping',
+                          );
+                          return (
+                            <ListItem key={`automation/${group.key}`}>
+                              <ListRow
+                                tone="sidebar"
+                                size="sm"
+                                heading
+                                leading={<CalendarClock />}
+                                count={group.runs.length}
+                                disclosure={expanded ? 'open' : 'closed'}
+                                title={
+                                  group.name
+                                    ? `Automation · ${group.name}`
+                                    : 'Automation'
+                                }
+                                trailing={
+                                  <>
+                                    {working && (
+                                      <Text tone="info" weight="medium">
+                                        Working
+                                      </Text>
+                                    )}
+                                  </>
+                                }
+                                mainProps={{
+                                  ...{ 'data-automation-group': group.key },
+                                  'aria-expanded': expanded,
+                                }}
+                                onClick={() =>
+                                  setJobToggles(previous => ({
+                                    ...previous,
+                                    [group.key]: !expanded,
+                                  }))
+                                }
+                              />
+                              {expanded && (
+                                <List className="flex flex-col gap-0.5">
+                                  {group.runs.map(session =>
+                                    row(session, { child: true }),
+                                  )}
+                                </List>
+                              )}
+                            </ListItem>
+                          );
+                        });
+                        return organized(computer.id) && housekeeping ? (
+                          <GroupedSessions
+                            hostId={computer.id}
+                            profiles={profilesFor?.(computer.id) ?? []}
+                            roots={roots}
+                            allRoots={allRoots.filter(
+                              root => root.hostId === computer.id,
+                            )}
+                            housekeeping={housekeeping}
+                            searching={narrowed}
+                            byTopic={filtering}
+                            renaming={renaming}
+                            onRenamingChange={setRenaming}
+                            archivedOpen={archivedHosts.includes(computer.id)}
+                            onArchivedOpenChange={open =>
+                              setArchivedHosts(previous =>
+                                open
+                                  ? [...previous, computer.id]
+                                  : previous.filter(id => id !== computer.id),
+                              )
+                            }
+                            isCollapsed={collapsed.isCollapsed}
+                            onToggleCollapsed={collapsed.toggle}
+                            renderRoot={rootWithChildren}
+                            automations={automationRows}
+                            threadActions={threadActions}
+                            deleteAction={deleteAction}
+                          />
+                        ) : (
+                          automationRows
+                        );
+                      })()}
+                    </List>
+                  )}
+                </section>
+              );
+            })}
+            {groups.length === 0 && loading && (
+              <SkeletonList
+                label="Loading sessions"
+                density="two-line"
+                leading={false}
+                rows={6}
+                className="pt-2"
+              />
+            )}
+            {groups.length === 0 && !loading && (
+              <EmptyState
+                size="sm"
+                title={
+                  narrowed
+                    ? filtering && !search.trim()
+                      ? `No sessions match ${sessionFilterLabels[filter]}.`
+                      : 'No matching sessions.'
+                    : 'No sessions yet.'
+                }
+              />
+            )}
+          </nav>
+        </SidebarInset>
       </div>
       {inline && (
-        <div className="flex h-10 shrink-0 items-center gap-0.5 px-(--sidebar-inset)">
+        <SidebarInset className="flex h-10 shrink-0 items-center gap-0.5">
           {placed('footer')
             .filter(destination => !destination.detail)
             .map(destination => (
@@ -728,8 +737,8 @@ export function SessionSidebar({
                 destination={destination}
               />
             ))}
-        </div>
+        </SidebarInset>
       )}
-    </div>
+    </SidebarPanel>
   );
 }
