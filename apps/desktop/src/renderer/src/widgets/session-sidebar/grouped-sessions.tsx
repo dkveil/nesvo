@@ -15,10 +15,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { SessionGroup } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import type { Session } from '@/entities/session';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
+import { List, ListItem } from '@/shared/ui/list';
 import { ListRow } from '@/shared/ui/list-row';
 import { toDropIndicator } from './drop-indicator';
 import type { ProviderProfile } from '@nesvo/contracts';
@@ -242,7 +242,6 @@ export function GroupedSessions({
     return {
       contextActions: actions,
       depth,
-      dimmed: !!session.archivedAt,
       title:
         renaming === key ? (
           <InlineNameInput
@@ -363,7 +362,7 @@ export function GroupedSessions({
     const editing = renaming === key;
     const actions = groupActions(node);
     return (
-      <li
+      <ListItem
         key={key}
         className="flex flex-col gap-0.5"
         data-sidebar-section={depth === 1 ? 'group' : undefined}
@@ -414,7 +413,6 @@ export function GroupedSessions({
               </>
             }
             dropIndicator={toDropIndicator(drag.indicator(zoneKey))}
-            className={cn(editing && 'focus-ring-within')}
             mainProps={{
               'aria-expanded': expanded,
               'aria-keyshortcuts': 'Shift+F10',
@@ -456,14 +454,14 @@ export function GroupedSessions({
           />
         </ActionContextMenu>
         {expanded && (
-          <ul aria-label={group.name} className="flex flex-col gap-0.5">
+          <List aria-label={group.name} className="flex flex-col gap-0.5">
             {node.children.map(groupRow)}
             {node.sessions.flatMap(session =>
               renderRoot(session, decorate(session, depth, true)),
             )}
-          </ul>
+          </List>
         )}
-      </li>
+      </ListItem>
     );
   };
   const ungroupedKey = 'zone:ungrouped';
@@ -477,7 +475,7 @@ export function GroupedSessions({
       )}
       {visibleGroups.map(groupRow)}
       {showUngroupedLabel && (
-        <li>
+        <ListItem>
           <ListRow
             tone="sidebar"
             size="sm"
@@ -503,14 +501,14 @@ export function GroupedSessions({
               },
             })}
           />
-        </li>
+        </ListItem>
       )}
       {shown.ungrouped.flatMap(session =>
         renderRoot(session, decorate(session, 0, true)),
       )}
       {automations}
       {full.archived.length > 0 && (
-        <li>
+        <ListItem>
           <ListRow
             tone="sidebar"
             size="sm"
@@ -523,7 +521,7 @@ export function GroupedSessions({
             onClick={() => onArchivedOpenChange(!archivedOpen)}
           />
           {archivedOpen && (
-            <ul
+            <List
               aria-label="Archived sessions"
               className="flex flex-col gap-0.5"
             >
@@ -531,7 +529,7 @@ export function GroupedSessions({
                 renderRoot(session, decorate(session, 0, false)),
               )}
               {shown.archived.length === 0 && (
-                <li>
+                <ListItem>
                   <ListRow
                     tone="sidebar"
                     size="sm"
@@ -539,11 +537,11 @@ export function GroupedSessions({
                     heading
                     title="No matching archived sessions."
                   />
-                </li>
+                </ListItem>
               )}
-            </ul>
+            </List>
           )}
-        </li>
+        </ListItem>
       )}
       <MoveToGroupDialog
         key={

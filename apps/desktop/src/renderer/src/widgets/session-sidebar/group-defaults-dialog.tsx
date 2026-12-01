@@ -293,17 +293,21 @@ export function GroupDefaultsDialog({
               ]}
             />
           </Field>
-          <div className="grid grid-cols-[1fr_auto] gap-3">
-            <Field id="group-default-workflow" label="Workflow">
-              <Input
-                size="lg"
-                id="group-default-workflow"
-                placeholder="No default"
-                value={draft.workflowName}
-                maxLength={200}
-                onChange={event => change({ workflowName: event.target.value })}
-              />
-            </Field>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <Field id="group-default-workflow" label="Workflow">
+                <Input
+                  size="lg"
+                  id="group-default-workflow"
+                  placeholder="No default"
+                  value={draft.workflowName}
+                  maxLength={200}
+                  onChange={event =>
+                    change({ workflowName: event.target.value })
+                  }
+                />
+              </Field>
+            </div>
             <Field id="group-default-workflow-root" label="Source">
               <SelectField
                 value={draft.workflowRoot}

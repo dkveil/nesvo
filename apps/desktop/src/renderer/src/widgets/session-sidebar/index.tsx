@@ -1,4 +1,3 @@
-import { Text } from '@/shared/ui/text';
 import { useState, type ReactNode, type RefObject } from 'react';
 import {
   Archive,
@@ -6,40 +5,25 @@ import {
   CircleAlert,
   Cloud,
   FolderPlus,
-  GitBranch,
-  GitPullRequest,
   Hand,
-  Inbox,
   LoaderCircle,
   Monitor,
   MoreHorizontal,
   PanelLeft,
-  Pin,
   Play,
-  RadioTower,
   Search,
-  Settings,
   SquarePen,
-  Workflow,
   X,
 } from 'lucide-react';
-import type { Computer } from '@nesvo/contracts';
-import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
+import type { Computer, ProviderProfile } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
 import { entityKey } from '@/shared/lib/host-key';
-import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
-import { runningAppsSummary } from '@/features/running-apps/running-apps-summary';
 import type { RunningAppsBySession } from '@/features/running-apps/use-running-apps';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
-import { formatRelativeTime } from '@/shared/lib/relative-time';
 import { useNow } from '@/shared/lib/use-now';
 import {
-  sessionLifecycle,
-  sessionLifecycleLines,
-  sessionProjectLabel,
-  ModeIcon,
-  ProviderGlyph,
   sessionFilterLabels,
+  sessionProjectLabel,
   sessionFilters,
   type Session,
   type SessionFilter,
@@ -58,26 +42,21 @@ import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { IconButton } from '@/shared/ui/icon-button';
-import { TopBar } from '@/shared/ui/top-bar';
+import { List, ListItem } from '@/shared/ui/list';
 import { ListRow } from '@/shared/ui/list-row';
 import { NavItem } from '@/shared/ui/nav-list';
 import { SearchField } from '@/shared/ui/search-field';
-import { SkeletonList } from '@/shared/ui/skeleton';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
-import { StatusDot } from '@/shared/ui/status-dot';
+import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
-import type { ProviderProfile } from '@nesvo/contracts';
+import { Text } from '@/shared/ui/text';
+import { TopBar } from '@/shared/ui/top-bar';
 import { Hint } from '@/shared/ui/tooltip';
-import { toDropIndicator } from './drop-indicator';
+import type { MenuAction } from '@/shared/ui/overflow-menu';
+import type { NavigationDestination } from '@/widgets/navigation-rail/navigation-destinations';
 import { GroupedSessions } from './grouped-sessions';
-import {
-  OverflowMenu,
-  ActionContextMenu,
-  type MenuAction,
-} from '@/shared/ui/overflow-menu';
-import { SessionIndicatorDot } from './session-indicator-dot';
-import { sessionIndicator, type SessionIndicator } from './session-indicator';
 import type { RowDecoration, SidebarHousekeeping } from './housekeeping';
+import { SessionRow, type SessionRowSubsessions } from './session-row';
 import { useCollapsedGroups } from './use-collapsed-groups';
 import { useSessionBranches, type ReadBranch } from './use-session-branches';
 
@@ -89,30 +68,19 @@ type Props = {
   accountLabel?: (session: Session) => string | undefined;
   workflowRuns: WorkflowRun[];
   computers: Computer[];
-  hostName: string;
-  onComputers: () => void;
-  onSettings: () => void;
-  pendingActions: number;
+  destinations: NavigationDestination[];
   selectedId: string;
   unreadKeys?: Set<string>;
   reviewKeys?: ReadonlySet<string>;
-  inbox: boolean;
-  workflows: boolean;
   onSelect: (id: string) => void;
   onSearchHistory: (query: string) => void;
   onInbox: () => void;
-  onWorkflows: () => void;
   onCreate: () => void;
   onCollapse?: () => void;
   collapseToggleRef?: RefObject<HTMLButtonElement | null>;
   header?: ReactNode;
   footerStart?: ReactNode;
   scheduledJobs?: ScheduledJob[];
-  automations?: boolean;
-  automationsAvailable?: boolean;
-  onAutomations?: () => void;
-  pullRequests?: boolean;
-  onPullRequests?: () => void;
   navigation?: 'inline' | 'rail';
   readBranch?: ReadBranch;
   runningApps?: RunningAppsBySession;
@@ -129,42 +97,67 @@ type Props = {
   onResumeSessions?: () => void;
 };
 
-const TREE_INDENT_PX = 12;
-
 const filterIcons: Record<Exclude<SessionFilter, 'all'>, ReactNode> = {
   'needs-me': <Hand aria-hidden="true" />,
   running: <LoaderCircle aria-hidden="true" />,
   failed: <CircleAlert aria-hidden="true" />,
 };
 
-function SessionMeta({
-  session,
-  indicator,
-  now,
+function DestinationItem({
+  destination,
 }: {
-  session: Session;
-  indicator: SessionIndicator;
-  now: number;
+  destination: NavigationDestination;
 }) {
-  if (indicator.needsYou)
-    return (
-      <Text tone="warning" weight="medium">
-        Needs you
-      </Text>
-    );
-  if (indicator.state === 'done') return <span>Done</span>;
   return (
-    <time dateTime={session.updatedAt}>
-      {formatRelativeTime(session.updatedAt, now)}
-    </time>
+    <NavItem
+      tone="sidebar"
+      icon={destination.icon}
+      selected={destination.selected}
+      onClick={destination.onSelect}
+      trailing={
+        !!destination.count && (
+          <Badge
+            count={destination.count}
+            emphasis="muted"
+            aria-label={destination.countLabel}
+          />
+        )
+      }
+    >
+      {destination.label}
+    </NavItem>
   );
 }
 
-function MetaSeparator() {
+function FooterDestination({
+  destination,
+}: {
+  destination: NavigationDestination;
+}) {
+  if (destination.detail)
+    return (
+      <Hint label={destination.hint ?? destination.label}>
+        <Button
+          variant="quiet"
+          size="sm"
+          className="max-w-28 min-w-0 shrink"
+          aria-label={destination.label}
+          onClick={destination.onSelect}
+        >
+          {destination.icon}
+          <span className="truncate">{destination.detail}</span>
+        </Button>
+      </Hint>
+    );
   return (
-    <span aria-hidden="true" className="shrink-0 text-sidebar-icon">
-      ·
-    </span>
+    <IconButton
+      label={destination.label}
+      shortcut={destination.shortcut}
+      tone="sidebar"
+      onClick={destination.onSelect}
+    >
+      {destination.icon}
+    </IconButton>
   );
 }
 
@@ -174,32 +167,20 @@ export function SessionSidebar({
   accountLabel,
   workflowRuns,
   computers,
-  hostName,
-  onComputers,
-  onSettings,
-  pendingActions,
+  destinations,
   selectedId,
   unreadKeys,
   reviewKeys,
-  inbox,
-  workflows,
   onSelect,
   threadActions,
   deleteAction,
   onSearchHistory,
-  onInbox,
-  onWorkflows,
   onCreate,
   onCollapse,
   collapseToggleRef,
   header,
   footerStart,
   scheduledJobs = [],
-  automations = false,
-  automationsAvailable = false,
-  onAutomations,
-  pullRequests = false,
-  onPullRequests,
   navigation = 'inline',
   readBranch,
   runningApps,
@@ -213,7 +194,6 @@ export function SessionSidebar({
   resumableCount = 0,
   onResumeSessions,
 }: Props) {
-  const isVisible = useFeatureVisibility();
   const [search, setSearch] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [archivedHosts, setArchivedHosts] = useState<string[]>([]);
@@ -327,252 +307,54 @@ export function SessionSidebar({
             ))),
     );
   const grouped = computers.length > 1;
-  const isSelected = (session: Session) =>
-    !inbox && !workflows && !pullRequests && selectedId === entityKey(session);
+  const isSelected = (session: Session) => selectedId === entityKey(session);
+  const placed = (placement: NavigationDestination['placement']) =>
+    destinations.filter(destination => destination.placement === placement);
   type RowOptions = {
     child?: boolean;
-    childCount?: number;
-    expanded?: boolean;
-    onToggle?: () => void;
+    subsessions?: SessionRowSubsessions;
     decoration?: RowDecoration;
   };
   const row = (
     session: Session,
-    {
-      child = false,
-      childCount = 0,
-      expanded = false,
-      onToggle,
-      decoration,
-    }: RowOptions = {},
+    { child = false, subsessions, decoration }: RowOptions = {},
   ) => {
-    const depth = decoration?.depth ?? 0;
+    const key = entityKey(session);
     const computer = computerOf(session);
     const selected = isSelected(session);
-    const offline = computer?.status !== 'connected';
-    const directory = sessionProjectLabel(session);
-    const remote = session.hostId !== 'local';
-    const unread = !selected && !!unreadKeys?.has(entityKey(session));
-    const branch = branchOf(session);
-    const branchLabel =
-      branch?.kind === 'branch'
-        ? branch.name
-        : branch?.kind === 'detached'
-          ? branch.sha
-          : null;
-    const machine = computer?.name ?? session.hostId;
-    const apps =
-      runningApps?.get(entityKey(session))?.filter(app => app.web === true) ??
-      [];
-    const renamingField = decoration?.title;
-    const indicator = sessionIndicator({
-      session,
-      run: runOf(session),
-      offline,
-      awaitsReview: !!reviewKeys?.has(entityKey(session)),
-      needsDecision: !!filterKeys?.['needs-me'].has(entityKey(session)),
-      now,
-    });
-    const lifecycle = sessionLifecycleLines(sessionLifecycle(session, now));
-    const lifecycleId = `session-lifecycle-${entityKey(session)}`;
-    const status = (
-      <SessionMeta session={session} indicator={indicator} now={now} />
-    );
-    const profile = accountLabel?.(session);
-    const title = renamingField ?? (
-      <Hint label={profile && `Account: ${profile}`}>
-        <span className="flex min-w-0 items-center gap-1.5">
-          {session.pinned && !child && organized(session.hostId) && (
-            <Pin
-              className="size-2.5 shrink-0 text-sidebar-icon"
-              aria-label="Pinned"
-            />
-          )}
-          <span
-            className={cn('min-w-0 truncate', unread && 'font-semibold')}
-            title={session.title}
-          >
-            {session.title}
-          </span>
-        </span>
-      </Hint>
-    );
-    const metadata = (
-      <span className="flex min-w-0 items-center gap-1">
-        <span
-          className={cn(
-            'min-w-0 shrink truncate',
-            session.mode === 'full-access' && 'min-w-[5ch]',
-          )}
-          title={directory}
-        >
-          {directory}
-        </span>
-        {branchLabel && (
-          <>
-            <MetaSeparator />
-            <GitBranch
-              className="size-2.5 shrink-0 text-sidebar-icon"
-              aria-hidden="true"
-            />
-            <span
-              className={cn(
-                'min-w-8 truncate',
-                branch?.kind === 'detached' && 'font-mono',
-              )}
-            >
-              {branchLabel}
-            </span>
-          </>
-        )}
-        {session.pullRequest && (
-          <Text tabular className="flex shrink-0 items-center gap-0.5">
-            <GitPullRequest
-              className="size-2.5 shrink-0 text-sidebar-icon"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Pull request</span>#
-            {session.pullRequest.number}
-          </Text>
-        )}
-        {!grouped && (
-          <>
-            <MetaSeparator />
-            {remote ? (
-              <Cloud
-                className="size-2.5 shrink-0 text-sidebar-icon"
-                aria-hidden="true"
-              />
-            ) : (
-              <Monitor
-                className="size-2.5 shrink-0 text-sidebar-icon"
-                aria-hidden="true"
-              />
-            )}
-            <span className="max-w-20 shrink-0 truncate">{machine}</span>
-          </>
-        )}
-        <span className="min-w-0 flex-1" />
-        {session.mode === 'full-access' && (
-          <Hint label="Full access">
-            <Text tone="warning" className="shrink-0">
-              <ModeIcon
-                mode="full-access"
-                className="size-3"
-                aria-hidden="true"
-              />
-            </Text>
-          </Hint>
-        )}
-        {indicator.needsYou && (
-          <span className="ml-auto shrink-0">{status}</span>
-        )}
-        <ProviderGlyph
-          provider={session.provider}
-          className="size-3 text-sidebar-icon"
-        />
-      </span>
-    );
     const removal = decoration?.menu ? null : (deleteAction?.(session) ?? null);
     const thread = decoration?.menu ? [] : (threadActions?.(session) ?? []);
-    const details = apps.length ? (
-      <span className="block space-y-0.5">
-        {metadata}
-        <Text
-          data-running-apps=""
-          tabular
-          className="flex min-w-0 items-center gap-1"
-          title={apps.map(app => String(app.port)).join(', ')}
-        >
-          <RadioTower
-            className="size-2.5 shrink-0 text-sidebar-icon"
-            aria-hidden="true"
-          />
-          <span className="sr-only">Running apps </span>
-          {runningAppsSummary(apps)}
-        </Text>
-      </span>
-    ) : (
-      metadata
-    );
-    const actions: MenuAction[] = removal
-      ? [...thread, ...(thread.length ? ['separator' as const] : []), removal]
-      : thread;
-    const leading = (
-      <span className="relative flex">
-        {unread && (
-          <StatusDot
-            tone="neutral"
-            className="absolute top-1/2 -left-2 -translate-y-1/2"
-          />
-        )}
-        <SessionIndicatorDot indicator={indicator} lifecycle={lifecycle} />
-      </span>
-    );
     return (
-      <li
-        key={entityKey(session)}
-        className={cn('relative', decoration?.dimmed && 'opacity-90')}
-      >
-        <ActionContextMenu actions={decoration?.contextActions}>
-          <ListRow
-            tone="sidebar"
-            size="sm"
-            density={child ? 'tree' : 'two-line'}
-            level={Math.min(child ? depth + 1 : depth, 2)}
-            leading={leading}
-            title={title}
-            meta={child || indicator.needsYou ? undefined : status}
-            trailing={child ? status : undefined}
-            description={child ? undefined : details}
-            selected={selected}
-            actions={
-              decoration?.menu ??
-              (actions.length > 0 && (
-                <OverflowMenu
-                  label={`Actions for ${session.title}`}
-                  actions={actions}
-                />
-              ))
-            }
-            actionsPlacement="overlay"
-            dropIndicator={toDropIndicator(decoration?.indicator)}
-            className={cn(renamingField && 'focus-ring-within')}
-            onClick={
-              renamingField ? undefined : () => onSelect(entityKey(session))
-            }
-            mainProps={{
-              ...{
-                'data-host-id': session.hostId,
-                'data-session-id': session.id,
-              },
-              'aria-current': selected ? 'page' : undefined,
-              'aria-keyshortcuts': decoration?.contextActions
-                ? 'Shift+F10'
-                : undefined,
-              'aria-describedby': lifecycleId,
-              'aria-label': `${session.title} · ${directory} · ${indicator.label}${indicator.needsYou ? ' · Needs you' : ''}${unread ? ' · Unread' : ''}${profile ? ` · Account: ${profile}` : ''}${session.mode === 'full-access' ? ' · Full access' : ''}`,
-            }}
-            {...decoration?.item}
-          />
-        </ActionContextMenu>
-        <span id={lifecycleId} className="sr-only">
-          {lifecycle.join('. ')}
-        </span>
-        {childCount > 0 && onToggle && (
-          <IconButton
-            label={`${expanded ? 'Hide' : 'Show'} ${childCount} subsessions of ${session.title}`}
-            size={20}
-            tone="sidebar"
-            aria-expanded={expanded}
-            className={cn('absolute', child ? 'top-0' : 'top-4.5')}
-            style={{ left: 2 + (depth + (child ? 1 : 0)) * TREE_INDENT_PX }}
-            onClick={onToggle}
-          >
-            <DisclosureChevron state={expanded ? 'open' : 'closed'} />
-          </IconButton>
-        )}
-      </li>
+      <SessionRow
+        key={key}
+        session={session}
+        now={now}
+        machineName={computer?.name ?? session.hostId}
+        offline={computer?.status !== 'connected'}
+        run={runOf(session)}
+        branch={branchOf(session)}
+        runningApps={runningApps?.get(key)}
+        accountLabel={accountLabel?.(session)}
+        child={child}
+        selected={selected}
+        unread={!selected && !!unreadKeys?.has(key)}
+        awaitsReview={!!reviewKeys?.has(key)}
+        needsDecision={!!filterKeys?.['needs-me'].has(key)}
+        showMachine={!grouped}
+        showPin={organized(session.hostId)}
+        actions={
+          removal
+            ? [
+                ...thread,
+                ...(thread.length ? ['separator' as const] : []),
+                removal,
+              ]
+            : thread
+        }
+        decoration={decoration}
+        subsessions={subsessions}
+        onSelect={onSelect}
+      />
     );
   };
   const rootWithChildren = (
@@ -595,10 +377,12 @@ export function SessionSidebar({
     return [
       row(root, {
         child,
-        childCount: children.length,
-        expanded,
-        onToggle: () =>
-          setChildToggles(previous => ({ ...previous, [key]: !expanded })),
+        subsessions: {
+          count: children.length,
+          expanded,
+          onToggle: () =>
+            setChildToggles(previous => ({ ...previous, [key]: !expanded })),
+        },
         decoration,
       }),
       ...(expanded
@@ -748,59 +532,10 @@ export function SessionSidebar({
             Search all history
           </NavItem>
         )}
-        {inline && (
-          <>
-            <NavItem
-              tone="sidebar"
-              icon={<Inbox />}
-              selected={inbox}
-              onClick={onInbox}
-              trailing={
-                pendingActions > 0 && (
-                  <Badge
-                    count={pendingActions}
-                    emphasis="muted"
-                    aria-label={`${pendingActions} pending items`}
-                  />
-                )
-              }
-            >
-              Inbox
-            </NavItem>
-            {automationsAvailable &&
-              onAutomations &&
-              isVisible('automations') && (
-                <NavItem
-                  tone="sidebar"
-                  icon={<CalendarClock />}
-                  selected={automations}
-                  onClick={onAutomations}
-                >
-                  Automations
-                </NavItem>
-              )}
-            {isVisible('workflows') && (
-              <NavItem
-                tone="sidebar"
-                icon={<Workflow />}
-                selected={workflows}
-                onClick={onWorkflows}
-              >
-                Workflows
-              </NavItem>
-            )}
-            {onPullRequests && isVisible('pull-requests') && (
-              <NavItem
-                tone="sidebar"
-                icon={<GitPullRequest />}
-                selected={pullRequests}
-                onClick={onPullRequests}
-              >
-                Pull requests
-              </NavItem>
-            )}
-          </>
-        )}
+        {inline &&
+          placed('primary').map(destination => (
+            <DestinationItem key={destination.id} destination={destination} />
+          ))}
       </div>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {housekeeping?.error && (
@@ -853,7 +588,7 @@ export function SessionSidebar({
                   />
                 )}
                 {!closed && (
-                  <ul className="flex flex-col gap-0.5">
+                  <List className="flex flex-col gap-0.5">
                     {!organized(computer.id) &&
                       roots.flatMap(root => rootWithChildren(root))}
                     {(() => {
@@ -862,8 +597,7 @@ export function SessionSidebar({
                           jobToggles[group.key] ??
                           (narrowed ||
                             group.runs.some(
-                              session =>
-                                !inbox && selectedId === entityKey(session),
+                              session => selectedId === entityKey(session),
                             ));
                         const working = group.runs.some(
                           session =>
@@ -871,7 +605,7 @@ export function SessionSidebar({
                             session.status === 'stopping',
                         );
                         return (
-                          <li key={`automation/${group.key}`}>
+                          <ListItem key={`automation/${group.key}`}>
                             <ListRow
                               tone="sidebar"
                               size="sm"
@@ -905,13 +639,13 @@ export function SessionSidebar({
                               }
                             />
                             {expanded && (
-                              <ul className="flex flex-col gap-0.5">
+                              <List className="flex flex-col gap-0.5">
                                 {group.runs.map(session =>
                                   row(session, { child: true }),
                                 )}
-                              </ul>
+                              </List>
                             )}
-                          </li>
+                          </ListItem>
                         );
                       });
                       return organized(computer.id) && housekeeping ? (
@@ -946,7 +680,7 @@ export function SessionSidebar({
                         automationRows
                       );
                     })()}
-                  </ul>
+                  </List>
                 )}
               </section>
             );
@@ -970,37 +704,30 @@ export function SessionSidebar({
                     : 'No matching sessions.'
                   : 'No sessions yet.'
               }
-              className="text-sidebar-muted-foreground"
             />
           )}
         </nav>
       </div>
       {inline && (
         <div className="flex h-10 shrink-0 items-center gap-0.5 px-(--sidebar-inset)">
-          <IconButton
-            label="Settings"
-            shortcut={shortcutKeys('settings')}
-            tone="sidebar"
-            onClick={onSettings}
-          >
-            <Settings />
-          </IconButton>
+          {placed('footer')
+            .filter(destination => !destination.detail)
+            .map(destination => (
+              <FooterDestination
+                key={destination.id}
+                destination={destination}
+              />
+            ))}
           {footerStart}
           <div className="min-w-0 flex-1" />
-          {(computers.length > 1 || isVisible('computers')) && (
-            <Hint label={`Computers · ${hostName}`}>
-              <Button
-                variant="quiet"
-                size="sm"
-                className="max-w-28 min-w-0 shrink"
-                aria-label="Computers"
-                onClick={onComputers}
-              >
-                <Monitor />
-                <span className="truncate">{hostName}</span>
-              </Button>
-            </Hint>
-          )}
+          {placed('footer')
+            .filter(destination => !!destination.detail)
+            .map(destination => (
+              <FooterDestination
+                key={destination.id}
+                destination={destination}
+              />
+            ))}
         </div>
       )}
     </div>

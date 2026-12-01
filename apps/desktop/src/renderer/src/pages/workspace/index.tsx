@@ -347,7 +347,6 @@ export function Workspace({
     openAutomations,
     openCreate,
     openCreateInGroup,
-    openCosts,
     openCostsView,
   } = navigationActions;
   useAttention(store.sessions, key => selectNow(key));
@@ -694,6 +693,7 @@ export function Workspace({
     hostSessions,
   });
   const { sidebarProps } = getSidebarProps({
+    isFeatureVisible,
     ...navigation,
     ...navigationActions,
     ...selection,
@@ -855,12 +855,10 @@ export function Workspace({
         select={select}
       />
       <AppSidebar
-        multipleComputers={store.computers.length > 1}
+        hostName={selectedComputer?.name ?? 'Local'}
         {...sidebarLayout}
         sidebarToggleButton={sidebarToggleButton}
         sidebarProps={sidebarProps}
-        costsView={costsView}
-        openCosts={openCosts}
         computerAutonomy={computerAutonomy}
         selectedHostId={selectedHostId}
         setAccountSettingsHostId={setAccountSettingsHostId}

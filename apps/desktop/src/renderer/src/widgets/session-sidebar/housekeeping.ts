@@ -55,7 +55,6 @@ export type RowDecoration = {
   menu?: ReactNode;
   contextActions?: MenuAction[];
   title?: ReactNode;
-  dimmed?: boolean;
   item?: HTMLAttributes<HTMLElement>;
   indicator?: DropPlacement | null;
 };

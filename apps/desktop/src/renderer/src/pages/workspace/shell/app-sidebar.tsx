@@ -1,4 +1,5 @@
 import { Separator } from '@/shared/ui/separator';
+import { ConnectedUpdateRailItem } from '@/features/desktop-updates/update-rail-item';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import type { useComputerAutonomy } from '@/features/computer-autonomy/use-computer-autonomy';
 import { NavigationRail } from '@/widgets/navigation-rail';
@@ -18,16 +19,11 @@ import type {
 import type { WorkspaceUsageProps } from '@/pages/workspace/model/types';
 
 type AppSidebarProps = {
-  multipleComputers: boolean;
+  hostName: string;
   sidebarOpen: boolean;
   macWindowed: boolean;
   sidebarToggleButton: ReactElement;
-  sidebarProps: ComponentProps<typeof SessionSidebar> & {
-    automations: boolean;
-    automationsAvailable: boolean;
-  };
-  costsView: boolean;
-  openCosts: () => void;
+  sidebarProps: ComponentProps<typeof SessionSidebar>;
   computerAutonomy: ReturnType<typeof useComputerAutonomy>;
   selectedHostId: string;
   setAccountSettingsHostId: Dispatch<SetStateAction<string | undefined>>;
@@ -50,13 +46,11 @@ type AppSidebarProps = {
 };
 
 export function AppSidebar({
-  multipleComputers,
+  hostName,
   sidebarOpen,
   macWindowed,
   sidebarToggleButton,
   sidebarProps,
-  costsView,
-  openCosts,
   computerAutonomy,
   selectedHostId,
   setAccountSettingsHostId,
@@ -70,33 +64,18 @@ export function AppSidebar({
 }: AppSidebarProps) {
   return (
     <>
-      {' '}
       <div className="hidden h-full shrink-0 md:flex">
         <NavigationRail
           sidebarOpen={sidebarOpen}
           sidebarToggle={macWindowed ? undefined : sidebarToggleButton}
           dragTopBar={!macWindowed || sidebarOpen}
-          pendingActions={sidebarProps.pendingActions}
-          inbox={sidebarProps.inbox}
-          workflows={sidebarProps.workflows}
-          automations={sidebarProps.automations}
-          automationsAvailable={sidebarProps.automationsAvailable}
-          hostName={sidebarProps.hostName}
-          multipleComputers={multipleComputers}
+          destinations={sidebarProps.destinations}
           onCreate={sidebarProps.onCreate}
-          onInbox={sidebarProps.onInbox}
-          onWorkflows={sidebarProps.onWorkflows}
-          onAutomations={sidebarProps.onAutomations}
-          pullRequests={sidebarProps.pullRequests}
-          onPullRequests={sidebarProps.onPullRequests}
-          costs={costsView}
-          onCosts={window.nesvo ? openCosts : undefined}
-          onSettings={sidebarProps.onSettings}
-          onComputers={sidebarProps.onComputers}
+          update={<ConnectedUpdateRailItem />}
           autonomy={
             <AutonomyIndicator
               view={computerAutonomy.view(selectedHostId)}
-              computerName={sidebarProps.hostName}
+              computerName={hostName}
               onOpen={() => {
                 setAccountSettingsHostId(selectedHostId);
                 setSettingsPage('autonomy');

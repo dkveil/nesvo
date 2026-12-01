@@ -1,44 +1,22 @@
 import type { ComponentProps, ReactNode } from 'react';
-import {
-  ChartNoAxesColumn,
-  CalendarClock,
-  GitPullRequest,
-  Inbox,
-  Monitor,
-  Settings,
-  SquarePen,
-  Workflow,
-} from 'lucide-react';
+import { SquarePen } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
-import { UpdateRailItem } from '@/features/desktop-updates/update-rail-item';
-import { useFeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { Badge } from '@/shared/ui/badge';
 import { IconButton } from '@/shared/ui/icon-button';
+import { Indicator } from '@/shared/ui/indicator';
+import { NavRail } from '@/shared/ui/nav-list';
 import { TopBar } from '@/shared/ui/top-bar';
 import { Hint } from '@/shared/ui/tooltip';
+import type { NavigationDestination } from './navigation-destinations';
 
 type Props = {
   sidebarOpen: boolean;
   sidebarToggle?: ReactNode;
   dragTopBar: boolean;
-  pendingActions: number;
-  inbox: boolean;
-  workflows: boolean;
-  automations: boolean;
-  automationsAvailable: boolean;
-  hostName: string;
-  multipleComputers?: boolean;
+  destinations: NavigationDestination[];
   onCreate: () => void;
-  onInbox: () => void;
-  onWorkflows: () => void;
-  onAutomations?: () => void;
-  pullRequests?: boolean;
-  onPullRequests?: () => void;
-  costs?: boolean;
-  onCosts?: () => void;
-  onSettings: () => void;
-  onComputers: () => void;
+  update?: ReactNode;
   usage?: ReactNode;
   autonomy?: ReactNode;
 };
@@ -61,36 +39,57 @@ function RailButton({ active = false, ...props }: RailButtonProps) {
   );
 }
 
+function RailDestination({
+  destination,
+}: {
+  destination: NavigationDestination;
+}) {
+  const { label, icon, selected, count, countLabel, shortcut, hint } =
+    destination;
+  const button = (
+    <RailButton
+      label={label}
+      shortcut={shortcut}
+      tooltip={!hint}
+      active={selected}
+      onClick={destination.onSelect}
+    >
+      {count ? (
+        <Indicator indicator={<Badge count={count} aria-label={countLabel} />}>
+          {icon}
+        </Indicator>
+      ) : (
+        icon
+      )}
+    </RailButton>
+  );
+  return hint ? (
+    <Hint label={hint} side="right">
+      {button}
+    </Hint>
+  ) : (
+    button
+  );
+}
+
 export function NavigationRail({
   sidebarOpen,
   sidebarToggle,
   dragTopBar,
-  pendingActions,
-  inbox,
-  workflows,
-  automations,
-  automationsAvailable,
-  hostName,
-  multipleComputers = false,
+  destinations,
   onCreate,
-  onInbox,
-  onWorkflows,
-  onAutomations,
-  pullRequests = false,
-  onPullRequests,
-  costs = false,
-  onCosts,
-  onSettings,
-  onComputers,
+  update,
   usage,
   autonomy,
 }: Props) {
-  const isVisible = useFeatureVisibility();
+  const placed = (placement: NavigationDestination['placement']) =>
+    destinations
+      .filter(destination => destination.placement === placement)
+      .map(destination => (
+        <RailDestination key={destination.id} destination={destination} />
+      ));
   return (
-    <nav
-      aria-label="Primary"
-      className="flex h-full w-(--rail-width) shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar pb-2"
-    >
+    <NavRail label="Primary" className="pb-2">
       <TopBar centered drag={dragTopBar}>
         {sidebarToggle}
       </TopBar>
@@ -113,69 +112,15 @@ export function NavigationRail({
             </RailButton>
           </div>
         </div>
-        <RailButton label="Inbox" active={inbox} onClick={onInbox}>
-          <Inbox />
-          {pendingActions > 0 && (
-            <Badge
-              count={pendingActions}
-              aria-label={`${pendingActions} pending items`}
-              className="absolute -top-0.5 -right-0.5"
-            />
-          )}
-        </RailButton>
-        {automationsAvailable && onAutomations && isVisible('automations') && (
-          <RailButton
-            label="Automations"
-            active={automations}
-            onClick={onAutomations}
-          >
-            <CalendarClock />
-          </RailButton>
-        )}
-        {isVisible('workflows') && (
-          <RailButton
-            label="Workflows"
-            active={workflows}
-            onClick={onWorkflows}
-          >
-            <Workflow />
-          </RailButton>
-        )}
-        {onPullRequests && isVisible('pull-requests') && (
-          <RailButton
-            label="Pull requests"
-            active={pullRequests}
-            onClick={onPullRequests}
-          >
-            <GitPullRequest />
-          </RailButton>
-        )}
-        {onCosts && isVisible('costs') && (
-          <RailButton label="Costs" active={costs} onClick={onCosts}>
-            <ChartNoAxesColumn />
-          </RailButton>
-        )}
+        {placed('primary')}
       </div>
       <div className="min-h-0 flex-1" />
       <div className="flex flex-col items-center gap-1">
-        <UpdateRailItem />
+        {update}
         {autonomy}
         {usage}
-        <RailButton
-          label="Settings"
-          shortcut={shortcutKeys('settings')}
-          onClick={onSettings}
-        >
-          <Settings />
-        </RailButton>
-        {(multipleComputers || isVisible('computers')) && (
-          <Hint label={`Computers · ${hostName}`} side="right">
-            <RailButton label="Computers" tooltip={false} onClick={onComputers}>
-              <Monitor />
-            </RailButton>
-          </Hint>
-        )}
+        {placed('footer')}
       </div>
-    </nav>
+    </NavRail>
   );
 }

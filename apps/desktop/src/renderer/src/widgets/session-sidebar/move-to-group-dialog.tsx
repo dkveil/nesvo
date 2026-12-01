@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { ListGroup } from '@/shared/ui/list-group';
 import { Listbox, type ListboxOption } from '@/shared/ui/listbox';
 import { groupPath, orderedGroups } from './session-tree';
 
@@ -79,19 +80,21 @@ export function MoveToGroupDialog({
               : 'Search for a group.'}
           </DialogDescription>
         </DialogHeader>
-        <Listbox
-          label="Groups"
-          searchable
-          searchPlaceholder="Search groups"
-          emptyText="No matching groups."
-          autoFocus
-          options={options}
-          value={currentId ?? ROOT_OPTION}
-          query={query}
-          onQueryChange={setQuery}
-          onSelect={choose}
-          className="max-h-80 rounded-surface border"
-        />
+        <ListGroup as="div" variant="bordered">
+          <Listbox
+            label="Groups"
+            searchable
+            searchPlaceholder="Search groups"
+            emptyText="No matching groups."
+            autoFocus
+            options={options}
+            value={currentId ?? ROOT_OPTION}
+            query={query}
+            onQueryChange={setQuery}
+            onSelect={choose}
+            className="max-h-80"
+          />
+        </ListGroup>
       </DialogContent>
     </Dialog>
   );

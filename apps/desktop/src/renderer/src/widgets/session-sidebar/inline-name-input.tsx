@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Input } from '@/shared/ui/input';
+import { ListRowTitleInput } from '@/shared/ui/list-row';
 
 type Props = {
   value: string;
@@ -31,13 +31,11 @@ export function InlineNameInput({
     else onCancel();
   };
   return (
-    <Input
+    <ListRowTitleInput
       ref={input}
-      variant="ghost"
       aria-label={label}
       value={draft}
       maxLength={maxLength}
-      className="h-auto text-xs font-medium text-sidebar-foreground"
       onChange={event => setDraft(event.target.value)}
       onKeyDown={event => {
         event.stopPropagation();

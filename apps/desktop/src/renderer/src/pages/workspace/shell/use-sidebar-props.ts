@@ -15,6 +15,8 @@ import type {
 import type { SessionFilterKeys, SessionFilter } from '@/entities/session';
 import type { ResumeCandidate } from '@/features/resume-session/resume-candidates';
 import { countPendingActions } from '../model/use-pending-actions';
+import type { FeatureVisibility } from '@/features/feature-visibility/use-feature-visibility';
+import { navigationDestinations } from '@/widgets/navigation-rail/navigation-destinations';
 
 type GetSidebarPropsInput = {
   runningApps: ReturnType<typeof useRunningApps>;
@@ -44,6 +46,8 @@ type GetSidebarPropsInput = {
   automations: WorkspaceAutomations;
   routeOf: (session: Session) => 'inbox' | 'parent' | 'both';
   costsView: boolean;
+  openCosts: () => void;
+  isFeatureVisible: FeatureVisibility;
   workflowsView: boolean;
   pullRequestsView: boolean;
   automation: string;
@@ -89,6 +93,8 @@ export function getSidebarProps({
   automations,
   routeOf,
   costsView,
+  openCosts,
+  isFeatureVisible,
   workflowsView,
   pullRequestsView,
   automation,
@@ -108,7 +114,51 @@ export function getSidebarProps({
   filterKeys,
   setSessionFilter,
 }: GetSidebarPropsInput) {
+  const hostName = selectedComputer?.name ?? 'Local';
+  const pendingActions = countPendingActions({
+    store,
+    inboxGateRules,
+    inboxRules,
+    automations,
+    routeOf,
+  });
+  const onComputers = () => {
+    setNavigationOpen(false);
+    setSettingsPage('computers');
+  };
+  const onSettings = () => {
+    setNavigationOpen(false);
+    setSettingsPage('general');
+  };
+  const onAutomations =
+    automationComputers.length > 0 ? () => openAutomations() : undefined;
+  const onPullRequests = pullRequestsAvailable ? openPullRequests : undefined;
+  const destinations = navigationDestinations({
+    isVisible: isFeatureVisible,
+    current: inbox
+      ? 'inbox'
+      : automation
+        ? 'automations'
+        : workflowsView
+          ? 'workflows'
+          : pullRequestsView
+            ? 'pull-requests'
+            : costsView
+              ? 'costs'
+              : null,
+    pendingActions,
+    hostName,
+    multipleComputers: store.computers.length > 1,
+    onInbox: openInbox,
+    onWorkflows: openWorkflows,
+    onSettings,
+    onComputers,
+    onAutomations,
+    onPullRequests,
+    onCosts: window.nesvo ? openCosts : undefined,
+  });
   const sidebarProps = {
+    destinations,
     runningApps,
     profilesFor,
     accountLabel,
@@ -128,24 +178,13 @@ export function getSidebarProps({
     sessions: store.sessions,
     workflowRuns: store.workflowRuns,
     computers: store.computers,
-    hostName: selectedComputer?.name ?? 'Local',
-    onComputers: () => {
-      setNavigationOpen(false);
-      setSettingsPage('computers');
-    },
-    onSettings: () => {
-      setNavigationOpen(false);
-      setSettingsPage('general');
-    },
-    pendingActions: countPendingActions({
-      store,
-      inboxGateRules,
-      inboxRules,
-      automations,
-      routeOf,
-    }),
     selectedId:
-      creating || costsView || workflowsView || pullRequestsView || automation
+      creating ||
+      inbox ||
+      costsView ||
+      workflowsView ||
+      pullRequestsView ||
+      automation
         ? ''
         : selectedKey,
     unreadKeys,
@@ -156,19 +195,11 @@ export function getSidebarProps({
           : [],
       ),
     ),
-    inbox,
-    workflows: workflowsView,
     onSelect: select,
     onSearchHistory: openHistorySearch,
     onInbox: openInbox,
-    onWorkflows: openWorkflows,
     onCreate: openCreate,
     scheduledJobs: automations.jobs,
-    automations: !!automation,
-    automationsAvailable: automationComputers.length > 0,
-    onAutomations: () => openAutomations(),
-    pullRequests: pullRequestsView,
-    onPullRequests: pullRequestsAvailable ? openPullRequests : undefined,
     filter: sessionFilter,
     filterKeys,
     onFilterChange: setSessionFilter,

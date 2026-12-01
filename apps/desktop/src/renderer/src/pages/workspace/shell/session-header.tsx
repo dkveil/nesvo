@@ -91,10 +91,7 @@ type SessionHeaderProps = {
   navigationOpen: boolean;
   setNavigationOpen: Dispatch<SetStateAction<boolean>>;
   navigationToggle: RefObject<HTMLButtonElement | null>;
-  sidebarProps: ComponentProps<typeof SessionSidebar> & {
-    automations: boolean;
-    automationsAvailable: boolean;
-  };
+  sidebarProps: ComponentProps<typeof SessionSidebar>;
   parentSession: Session | undefined;
   browsing: boolean;
   creating: boolean;
