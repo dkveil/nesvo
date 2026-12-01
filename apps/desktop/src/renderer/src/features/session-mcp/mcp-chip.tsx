@@ -22,6 +22,7 @@ import {
 } from './mcp-labels';
 import type { McpConnections } from './use-mcp-connections';
 import type { McpConfiguration } from './use-mcp-configuration';
+import { HelperText } from '@/shared/ui/helper-text';
 
 type Props = {
   configuration: McpConfiguration;
@@ -132,9 +133,9 @@ export function McpChip({
         className="flex flex-col gap-2 p-2.5"
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="helper-text">
+          <HelperText>
             Settings come from {provider} on this computer.
-          </p>
+          </HelperText>
           <IconButton
             label="Refresh MCP configuration"
             size={24}

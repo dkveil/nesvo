@@ -22,8 +22,10 @@ import {
 } from '@nesvo/contracts';
 import { useRef, useState } from 'react';
 import type { McpConfiguration } from './use-mcp-configuration';
+import { Separator } from '@/shared/ui/separator';
+import { KeyValueList } from '@/shared/ui/key-value-list';
 
-function ReviewField({
+function ReviewValue({
   label,
   value,
   full,
@@ -37,32 +39,26 @@ function ReviewField({
       ? characters.slice(0, limit).join('') + '…(+' + hidden + ' chars)'
       : value;
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] items-start gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0">
-        <code
-          className="whitespace-pre-wrap [overflow-wrap:anywhere]"
-          dir="ltr"
+    <>
+      <Text mono breakAnywhere className="whitespace-pre-wrap" dir="ltr">
+        {preview || '""'}
+      </Text>
+      {hidden > 0 && (
+        <Button
+          type="button"
+          size="inline"
+          variant="link"
+          className="ml-1"
+          aria-expanded={expanded}
+          aria-label={
+            (expanded ? 'Collapse ' : 'Expand ') + label.toLowerCase()
+          }
+          onClick={() => setExpanded(!expanded)}
         >
-          {preview || '""'}
-        </code>
-        {hidden > 0 && (
-          <Button
-            type="button"
-            size="inline"
-            variant="link"
-            className="ml-1"
-            aria-expanded={expanded}
-            aria-label={
-              (expanded ? 'Collapse ' : 'Expand ') + label.toLowerCase()
-            }
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? 'Collapse' : 'Expand'}
-          </Button>
-        )}
-      </dd>
-    </div>
+          {expanded ? 'Collapse' : 'Expand'}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -163,8 +159,10 @@ export function RepositoryDecision({
             ? 'Repository definitions changed and are paused until you trust them again.'
             : 'Repository definitions stay paused until you trust them.'}
       </StatusMessage>
-      <div
-        className="max-h-64 space-y-2 overflow-auto px-3 text-xs"
+      <Text
+        as="div"
+        size="xs"
+        className="max-h-64 space-y-2 overflow-auto px-3"
         aria-label="Repository integration details"
         role="region"
         tabIndex={0}
@@ -180,11 +178,9 @@ export function RepositoryDecision({
               {issue}
             </Text>
           ))}
-        {repository.definitions.map(definition => (
-          <div
-            key={definition.id}
-            className="border-b border-border pb-2 last:border-b-0"
-          >
+        {repository.definitions.map((definition, index) => (
+          <div key={definition.id} className="space-y-2">
+            {index > 0 && <Separator />}
             <Text as="div" tone="muted" breakAnywhere>
               <Text as="strong" tone="default" weight="medium">
                 {definition.name}
@@ -222,23 +218,26 @@ export function RepositoryDecision({
                     Review the raw definition
                   </Text>
                 )}
-                <dl>
-                  {launch.fields.map((field, fieldIndex) => (
-                    <ReviewField
-                      key={fieldIndex}
-                      full={
-                        launch.containsShellExpansion ||
-                        launch.requiresRawReview
-                      }
-                      {...field}
-                    />
-                  ))}
-                </dl>
+                <KeyValueList
+                  entries={launch.fields.map((field, fieldIndex) => ({
+                    key: String(fieldIndex),
+                    label: field.label,
+                    value: (
+                      <ReviewValue
+                        full={
+                          launch.containsShellExpansion ||
+                          launch.requiresRawReview
+                        }
+                        {...field}
+                      />
+                    ),
+                  }))}
+                />
               </div>
             ))}
           </div>
         ))}
-      </div>
+      </Text>
       <div className="flex justify-end gap-1">
         {!unavailable && (
           <Dialog onOpenChange={showRaw}>
@@ -261,7 +260,7 @@ export function RepositoryDecision({
                 </StatusMessage>
               ) : raw ? (
                 <div
-                  className="max-h-[60vh] min-w-0 space-y-4 overflow-auto"
+                  className="max-h-96 min-w-0 space-y-4 overflow-auto"
                   aria-label="Source files"
                   role="region"
                   tabIndex={0}
@@ -281,7 +280,6 @@ export function RepositoryDecision({
                       <CodeBlock
                         code={file.text}
                         dir="ltr"
-                        className="[overflow-wrap:anywhere]"
                         maxHeightClassName="max-h-none"
                         copyable={false}
                         wrap
