@@ -5,6 +5,7 @@ import PullRequestPanel from '@/widgets/pull-request';
 import { createSessionFactory, PROJECT_DIRECTORY } from '../fixtures/sessions';
 import { stubApi } from '../fixtures/stub-api';
 import type { ScenarioContext } from '../scenario';
+import { changedFiles } from './diff-fixtures';
 import { details, reference, reviewSettings } from './fixtures';
 import { nothing } from './play';
 
@@ -45,12 +46,8 @@ export const PanelHarness = ({
     stubApi({
       readPullRequest: async () =>
         details(clock, options.pullRequest, target.reference.number),
-      readPullRequestFiles: async () => ({
-        reference: target.reference,
-        headSha: details(clock).headSha,
-        files: [],
-        truncated: false,
-      }),
+      readPullRequestFiles: async () =>
+        changedFiles({ reference: target.reference }),
       readPullRequestThreads: async () => ({
         reference: target.reference,
         threads: [],
