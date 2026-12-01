@@ -4,6 +4,8 @@ import { ProviderGlyph, type Provider } from '@/entities/session';
 import { shortcutKeys } from '@/shared/lib/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { KeyCombo } from '@/shared/ui/kbd';
+import { PanelStrip } from '@/shared/ui/panel';
+import { Text } from '@/shared/ui/text';
 import { Listbox, type ListboxOption } from '@/shared/ui/listbox';
 import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { SearchField } from '@/shared/ui/search-field';
@@ -334,15 +336,16 @@ export function CommandPalette({
           className="max-h-[min(55vh,26rem)]"
         />
         {(currentSession || actionTarget) && (
-          <div
+          <PanelStrip
             data-palette-hint
-            className="flex items-center gap-1.5 border-t px-3 py-1.5 text-2xs text-muted-foreground"
+            edge="top"
+            className="flex items-center gap-1.5"
           >
             <KeyCombo keys={actionTarget ? 'Backspace' : 'Tab'} />
-            <span>
+            <Text size="2xs" tone="muted">
               {actionTarget ? 'Back to sessions' : 'Actions for this session'}
-            </span>
-          </div>
+            </Text>
+          </PanelStrip>
         )}
       </DialogContent>
     </Dialog>

@@ -1,5 +1,7 @@
 import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { useEffect, useRef, useState } from 'react';
 import type {
   Computer,
@@ -87,7 +89,7 @@ function CandidateRow({
     `Last activity ${formatAgo(lastActivityAt, now)}`,
   ].filter(Boolean);
   return (
-    <li>
+    <ListItem>
       <CheckRow
         data-cleanup-session={session.id}
         density="two-line"
@@ -96,7 +98,7 @@ function CandidateRow({
         onCheckedChange={value => onCheckedChange(value === true)}
         description={details.join(' · ')}
       />
-    </li>
+    </ListItem>
   );
 }
 
@@ -251,9 +253,9 @@ export function SessionCleanup({
                 })}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
+                  <Text size="xs" tone="muted">
                     Inactive for at least
-                  </span>
+                  </Text>
                   <SegmentedControl
                     label="Inactive for at least"
                     value={presetValue(days)}
@@ -312,11 +314,12 @@ export function SessionCleanup({
                     </ListGroup>
                   </div>
                 ) : (
-                  <EmptyState
-                    size="sm"
-                    title={`No sessions inactive for ${days} days or more.`}
-                    className="rounded-surface border"
-                  />
+                  <ListGroup as="div" variant="bordered">
+                    <EmptyState
+                      size="sm"
+                      title={`No sessions inactive for ${days} days or more.`}
+                    />
+                  </ListGroup>
                 )}
                 <DialogFooter>
                   <DialogCancel
