@@ -1,6 +1,15 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  statSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type {
   StepShell,
@@ -63,6 +72,13 @@ export const DIRECTORY_MARKERS = [
   '.mise.toml',
 ] as const;
 const MAX_FOLDER_ENVIRONMENTS = 64;
+const FAILED_REFRESH_RETRY_MS = 60_000;
+const MAX_HASHED_FILE_BYTES = 1024 * 1024;
+const CAPTURED_SOURCES = new Set<EnvironmentSource>([
+  'login-shell',
+  'registry',
+  'powershell-profile',
+]);
 const FOLDER_CHECK_MS = 60_000;
 const CREDENTIAL_CHECK_MS = 10_000;
 
@@ -89,6 +105,7 @@ export type Handover = {
   capturedAt: string;
   attempts: EnvironmentAttempt[];
   inheritedNames: string[];
+  inheritedValues?: Environment;
   inheritedPath: string;
   fallbackPath: string | null;
   launch: Launch;
@@ -133,16 +150,27 @@ const emptyConfiguration: EnvironmentConfiguration = {
   tools: () => [],
 };
 
+const regularFileHash = (path: string) => {
+  const descriptor = openSync(
+    path,
+    constants.O_RDONLY | (constants.O_NONBLOCK ?? 0),
+  );
+  try {
+    const stat = fstatSync(descriptor);
+    if (!stat.isFile()) return `not-a-file:${stat.mode}`;
+    const buffer = Buffer.alloc(Math.min(stat.size, MAX_HASHED_FILE_BYTES));
+    const length = readSync(descriptor, buffer, 0, buffer.length, 0);
+    return createHash('sha256').update(buffer.subarray(0, length)).digest('hex');
+  } finally {
+    closeSync(descriptor);
+  }
+};
+
 const stampOf = (path: string): FileStamp => {
   try {
     const stat = statSync(path);
     const stamp = `${stat.mtimeMs}:${stat.size}`;
-    return {
-      path,
-      exists: true,
-      stamp,
-      hash: createHash('sha256').update(readFileSync(path)).digest('hex'),
-    };
+    return { path, exists: true, stamp, hash: regularFileHash(path) };
   } catch {
     return { path, exists: false, stamp: 'missing', hash: 'missing' };
   }
@@ -182,6 +210,8 @@ export class TerminalEnvironment {
   private files: FileStamp[] = [];
   private checkedAt = 0;
   private inFlight: Promise<void> | null = null;
+  private followUp: Promise<void> | null = null;
+  private retryAfter = 0;
   private launch: Launch = { state: 'not-applicable', location: null };
   private refreshState: TerminalEnvironmentDiagnostics['refresh'] = {
     state: 'idle',
@@ -192,7 +222,10 @@ export class TerminalEnvironment {
   private previousMultishell: string | undefined;
   private captureOptions: CaptureOptions = {};
   private folders = new Map<string, FolderEnvironment>();
-  private folderLoads = new Map<string, Promise<void>>();
+  private folderLoads = new Map<
+    string,
+    { basis: string; stamps: string; load: Promise<void> }
+  >();
   private folderChecks = new Map<string, { at: number; state: 'readable' | 'denied' | 'missing' }>();
   private credentialState: TerminalEnvironmentDiagnostics['credentials'] = {
     gh: 'unknown',
@@ -219,17 +252,23 @@ export class TerminalEnvironment {
     this.files = [];
     this.checkedAt = 0;
     this.inFlight = null;
+    this.followUp = null;
+    this.retryAfter = 0;
     if (handover) {
+      const original = handover.inheritedValues ?? {};
       this.inherited = Object.fromEntries(
-        handover.inheritedNames.flatMap(name =>
-          values[name] === undefined ? [] : [[name, values[name]]],
-        ),
+        handover.inheritedNames.flatMap(name => {
+          const value = Object.hasOwn(original, name)
+            ? original[name]
+            : values[name];
+          return value === undefined ? [] : [[name, value]];
+        }),
       );
       this.inherited[pathKeyOf(this.inherited)] = handover.inheritedPath;
       this.launch = handover.launch;
       this.captured = {
         source: handover.source,
-        variables: handover.source === 'login-shell' ? values : null,
+        variables: CAPTURED_SOURCES.has(handover.source) ? values : null,
         fallbackPath: handover.fallbackPath,
         shell: handover.shell,
         shellKind: handover.shellKind,
@@ -293,7 +332,7 @@ export class TerminalEnvironment {
   }
 
   whenReady(): Promise<void> {
-    return this.inFlight ?? Promise.resolve();
+    return this.followUp ?? this.inFlight ?? Promise.resolve();
   }
 
   close() {
@@ -301,7 +340,15 @@ export class TerminalEnvironment {
   }
 
   refresh(trigger: EnvironmentRefreshTrigger): Promise<void> {
-    if (this.inFlight) return this.inFlight;
+    if (this.inFlight) {
+      if (trigger === 'start' || trigger === 'profile-change')
+        return this.inFlight;
+      this.followUp ??= this.inFlight.then(() => {
+        this.followUp = null;
+        return this.inFlight ?? this.refresh(trigger);
+      });
+      return this.followUp;
+    }
     this.refreshState = {
       state: 'refreshing',
       trigger,
@@ -310,11 +357,15 @@ export class TerminalEnvironment {
     };
     this.inFlight = this.capture(trigger === 'start')
       .then(next => {
+        const previous = this.captured?.source;
         const failed =
-          next.source !== 'login-shell' &&
-          this.captured?.source === 'login-shell' &&
-          trigger !== 'start';
+          trigger !== 'start' &&
+          ((previous === 'login-shell' && next.source !== 'login-shell') ||
+            (!!previous &&
+              CAPTURED_SOURCES.has(previous) &&
+              next.source === 'fallback'));
         if (failed) {
+          this.retryAfter = Date.now() + FAILED_REFRESH_RETRY_MS;
           this.refreshState = {
             state: 'failed',
             trigger,
@@ -329,6 +380,8 @@ export class TerminalEnvironment {
         this.previousMultishell = this.captured?.variables?.FNM_MULTISHELL_PATH;
         this.captured = next;
         this.composed = null;
+        this.retryAfter = 0;
+        this.stampFiles();
         this.refreshState = {
           state: 'idle',
           trigger,
@@ -337,7 +390,7 @@ export class TerminalEnvironment {
         };
       })
       .finally(() => {
-        this.stampFiles();
+        this.checkedAt = Date.now();
         this.inFlight = null;
         for (const listener of this.listeners) listener(trigger);
       });
@@ -539,6 +592,7 @@ export class TerminalEnvironment {
       }
     }
     if (
+      loadProfile &&
       !findExecutable('node', layered.Path ?? '', 'win32', layered.PATHEXT)
     ) {
       const powershell = commandlineProgram('powershell.exe', layered);
@@ -546,7 +600,7 @@ export class TerminalEnvironment {
         const captured = await captureWindowsShell(
           { shell: powershell, origin: 'registry' },
           layered,
-          true,
+          loadProfile,
           this.captureOptions.run,
         );
         attempts.push({
@@ -581,17 +635,20 @@ export class TerminalEnvironment {
   }
 
   private stampFiles() {
-    this.files = profileFilesFor(
-      this.captured?.shellKind ?? null,
-      this.home(),
-      this.inherited,
-    ).map(stampOf);
+    const kind = this.captured?.shellKind ?? null;
+    const zdotdir = this.captured?.variables?.ZDOTDIR;
+    const paths = new Set(profileFilesFor(kind, this.home(), this.inherited));
+    if (zdotdir && zdotdir !== this.inherited.ZDOTDIR)
+      for (const path of profileFilesFor(kind, this.home(), { ZDOTDIR: zdotdir }))
+        paths.add(path);
+    this.files = [...paths].map(stampOf);
     this.checkedAt = Date.now();
   }
 
   async ensureFresh() {
     if (this.inFlight) return this.inFlight;
     if (this.captureDisabled()) return;
+    if (Date.now() < this.retryAfter) return;
     if (Date.now() - this.checkedAt < FRESHNESS_CHECK_MS) return;
     this.checkedAt = Date.now();
     const changed = this.files.some(file => {
@@ -652,10 +709,7 @@ export class TerminalEnvironment {
           .map(marker => {
             const path = marker.slice(0, marker.indexOf(':', 2));
             try {
-              return (
-                marker +
-                createHash('sha256').update(readFileSync(path)).digest('hex')
-              );
+              return marker + regularFileHash(path);
             } catch {
               return marker;
             }
@@ -667,8 +721,9 @@ export class TerminalEnvironment {
     const cached = this.folders.get(folder);
     if (cached?.stamps === stamps && cached.basis === basis) return;
     const pending = this.folderLoads.get(folder);
-    if (pending) return pending;
-    const load = captureLoginShell({
+    if (pending?.basis === basis && pending.stamps === stamps)
+      return pending.load;
+    const load: Promise<void> = captureLoginShell({
       platform: this.platform,
       candidates: [
         {
@@ -694,9 +749,13 @@ export class TerminalEnvironment {
           composed: null,
         });
       })
-      .finally(() => this.folderLoads.delete(folder));
-    this.folderLoads.set(folder, load);
-    return load;
+      .finally(() => {
+        if (this.folderLoads.get(folder)?.load === load)
+          this.folderLoads.delete(folder);
+      });
+    this.folderLoads.set(folder, { basis, stamps, load });
+    await load;
+    if (this.captured?.capturedAt !== basis) await this.prepareFolder(folder);
   }
 
   private composeFolder(folder: string | undefined) {
@@ -845,6 +904,12 @@ export class TerminalEnvironment {
       capturedAt: captured?.capturedAt ?? new Date().toISOString(),
       attempts: captured?.attempts ?? [],
       inheritedNames: Object.keys(this.inherited),
+      inheritedValues: Object.fromEntries(
+        Object.entries(this.inherited).filter(
+          ([name, value]) =>
+            name !== pathKeyOf(this.inherited) && environment[name] !== value,
+        ),
+      ),
       inheritedPath: this.inherited[pathKeyOf(this.inherited)] ?? '',
       fallbackPath: captured?.fallbackPath ?? null,
       launch,
@@ -897,6 +962,12 @@ export class TerminalEnvironment {
     );
   }
 
+
+  private hasVariable(environment: Readonly<Environment>, name: string) {
+    if (this.platform !== 'win32') return Object.hasOwn(environment, name);
+    const wanted = name.toUpperCase();
+    return Object.keys(environment).some(key => key.toUpperCase() === wanted);
+  }
 
   resolve(name: string) {
     const environment = this.compose().environment;
@@ -1020,7 +1091,9 @@ export class TerminalEnvironment {
     const resolved = input.tool ? this.resolve(input.tool) : null;
     const current = {
       toolDirectory: resolved ? dirname(resolved) : null,
-      variablePresent: input.variable ? input.variable in environment : null,
+      variablePresent: input.variable
+        ? this.hasVariable(environment, input.variable)
+        : null,
     };
     const listed = listShellCandidates({
       platform: this.platform,
@@ -1080,7 +1153,7 @@ export class TerminalEnvironment {
                 toolDirectory: found ? dirname(found) : null,
                 variablePresent:
                   variables && input.variable
-                    ? input.variable in variables
+                    ? this.hasVariable(variables, input.variable)
                     : null,
               };
             }),

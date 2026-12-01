@@ -50,7 +50,7 @@ const {
 } = await load('capture');
 const { childEnvironment, composeEnvironment, mergePath } =
   await load('compose');
-const { TerminalEnvironment } = await load('source');
+const { encodeHandover, TerminalEnvironment } = await load('source');
 const { executableCandidates, windowsExtensions } = await load('executables');
 const {
   missingProgramHint,
@@ -1015,3 +1015,195 @@ test(
     assert.equal(captured.capture.parsed.variables.FIXTURE_ACCENTED, 'café ząb 日本');
   },
 );
+
+const fakeShell = async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'nesvo-env-source-')));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const shell = join(home, 'fake-zsh');
+  await writeFile(shell, '#!/bin/sh\n');
+  return { home, shell };
+};
+
+const shellRunner = variables => async (_command, args) => {
+  const local = captureMarkers(/__NESVO_ENV_([0-9a-f]+)_START__/.exec(args.at(-1))[1]);
+  const current = await variables();
+  return {
+    state: 'exited',
+    code: 0,
+    durationMs: 3,
+    stdout:
+      local.start +
+      Object.entries(current)
+        .map(([name, value]) => `${name}=${value}\0`)
+        .join('') +
+      local.end,
+  };
+};
+
+test('a setting change during a running read gets its own read', async t => {
+  const { home, shell } = await fakeShell(t);
+  let release;
+  let calls = 0;
+  let value = 'before';
+  const run = shellRunner(async () => {
+    calls += 1;
+    const seen = value;
+    if (calls === 1) await new Promise(resolve => (release = resolve));
+    return { PATH: '/usr/bin', CHOSEN: seen };
+  });
+  const source = new TerminalEnvironment().reset(
+    { HOME: home, PATH: '/usr/bin', SHELL: shell },
+    'linux',
+    { run, systemUptime: () => 86_400 },
+  );
+  const started = source.refresh('start');
+  while (!release) await new Promise(resolve => setTimeout(resolve, 5));
+  value = 'after';
+  const changed = source.refresh('setting');
+  release();
+  await started;
+  await changed;
+  assert.equal(calls, 2);
+  assert.equal(source.host().CHOSEN, 'after');
+  assert.equal(source.diagnostics().refresh.trigger, 'setting');
+});
+
+test('the host keeps the original inherited value and the captured values it was handed', async t => {
+  const { home, shell } = await fakeShell(t);
+  let exported = true;
+  const run = shellRunner(async () => ({
+    PATH: '/usr/bin',
+    ...(exported ? { EDITOR: 'nvim' } : {}),
+  }));
+  const desktop = new TerminalEnvironment().reset(
+    { HOME: home, PATH: '/usr/bin', SHELL: shell, EDITOR: 'vi' },
+    'linux',
+    { run, systemUptime: () => 86_400 },
+  );
+  await desktop.refresh('start');
+  const handed = desktop.handover({ state: 'not-applicable', location: null });
+  assert.equal(handed.EDITOR, 'nvim');
+  const host = new TerminalEnvironment().reset(handed, 'linux', {
+    run,
+    systemUptime: () => 86_400,
+  });
+  await host.initialize();
+  assert.equal(host.host().EDITOR, 'nvim');
+  exported = false;
+  await host.refresh('owner');
+  assert.equal(host.host().EDITOR, 'vi');
+
+  const registryHost = new TerminalEnvironment().reset(
+    {
+      Path: 'C:/Windows',
+      SystemRoot: 'C:/Windows',
+      FROM_REGISTRY: 'registry-value',
+      NESVO_ENVIRONMENT_HANDOVER: encodeHandover({
+        source: 'registry',
+        shell: null,
+        shellKind: null,
+        shellOrigin: 'registry',
+        loadProfile: true,
+        durationMs: 5,
+        capturedAt: new Date().toISOString(),
+        attempts: [],
+        inheritedNames: ['Path', 'SystemRoot'],
+        inheritedValues: {},
+        inheritedPath: 'C:/Windows',
+        fallbackPath: null,
+        launch: { state: 'not-applicable', location: null },
+        openFiles: null,
+        umask: null,
+      }),
+    },
+    'win32',
+  );
+  assert.equal(registryHost.host().FROM_REGISTRY, 'registry-value');
+});
+
+test('a failed registry read keeps the last registry environment and is retried later', async () => {
+  let fail = false;
+  const run = async (_command, args) => {
+    if (fail) return { state: 'failed', code: null, durationMs: 1, stdout: '' };
+    const nonce = /__NESVO_REG_([0-9a-f]+)_START__/.exec(args.at(-1))[1];
+    return {
+      state: 'exited',
+      code: 0,
+      durationMs: 1,
+      stdout: `__NESVO_REG_${nonce}_START__${JSON.stringify({
+        machine: [{ name: 'FROM_REGISTRY', value: 'kept', kind: 'String' }],
+        user: [],
+      })}__NESVO_REG_${nonce}_END__`,
+    };
+  };
+  const source = new TerminalEnvironment().reset(
+    { Path: '', SystemRoot: 'C:/Windows' },
+    'win32',
+    { run },
+  );
+  await source.refresh('start');
+  assert.equal(source.diagnostics().source, 'registry');
+  assert.equal(source.host().FROM_REGISTRY, 'kept');
+  fail = true;
+  await source.refresh('owner');
+  assert.equal(source.host().FROM_REGISTRY, 'kept');
+  assert.equal(source.diagnostics().refresh.state, 'failed');
+  assert.equal(source.diagnostics().source, 'registry');
+  const probe = await source.probe({ variable: 'path' });
+  assert.equal(probe.current.variablePresent, true);
+});
+
+test(
+  'Load shell profile off skips the PowerShell profile fallback',
+  {
+    skip:
+      process.platform === 'win32'
+        ? false
+        : 'Resolves Windows executables on the file system, which needs Windows paths.',
+  },
+  async t => {
+  const tools = await windowsTools(t);
+  const run = async (command, args) => {
+    const nonce = /__NESVO_REG_([0-9a-f]+)_START__/.exec(args.at(-1))?.[1];
+    if (!nonce) throw new Error(`unexpected start of ${command}`);
+    return {
+      state: 'exited',
+      code: 0,
+      durationMs: 1,
+      stdout: `__NESVO_REG_${nonce}_START__{"machine":[],"user":[]}__NESVO_REG_${nonce}_END__`,
+    };
+  };
+  const source = new TerminalEnvironment().reset(
+    { Path: tools, PATHEXT: '.EXE', SystemRoot: 'C:/Windows' },
+    'win32',
+    { run },
+  );
+  source.configure({ loadProfile: () => false });
+  await source.refresh('start');
+  assert.ok(
+    !source.diagnostics().attempts.some(attempt => attempt.step === 'powershell-profile'),
+  );
+  },
+);
+
+test('a project marker that is a named pipe does not block the host', posixOnly, async t => {
+  const { home, shell } = await fakeShell(t);
+  await chmod(shell, 0o755);
+  const project = join(home, 'project');
+  await mkdir(project);
+  execFileSync('mkfifo', [join(project, '.envrc')]);
+  let folderReads = 0;
+  const run = shellRunner(async () => {
+    folderReads += 1;
+    return { PATH: '/usr/bin', FROM: 'shell' };
+  });
+  const source = new TerminalEnvironment().reset(
+    { HOME: home, PATH: '/usr/bin', SHELL: shell },
+    'linux',
+    { run, systemUptime: () => 86_400 },
+  );
+  await source.initialize();
+  await source.prepareFolder(project);
+  assert.equal(folderReads, 2);
+  assert.equal(source.host(project).FROM, 'shell');
+});
