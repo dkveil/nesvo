@@ -1,4 +1,10 @@
+import { mcpConnectionListSchema, type McpServer } from '@nesvo/contracts';
 import { BranchChip } from '@/features/git-branch/branch-chip';
+import {
+  McpConnectionFeedback,
+  McpConnectionRows,
+} from '@/features/session-mcp/mcp-connection-rows';
+import type { McpConnections } from '@/features/session-mcp/use-mcp-connections';
 import { LocationPicker } from '@/features/new-thread/location-picker';
 import { ReasoningColumn } from '@/features/new-thread/reasoning-column';
 import { WorktreeDefaultRow } from '@/features/new-thread/worktree-default-row';
@@ -229,11 +235,68 @@ export const gapScenarios: Scenario[] = [
       </ScenarioPadding>
     ),
   },
-  blocked(
-    'GA-14',
-    'MCP connection list with statuses and actions',
-    'McpConnectionRows and McpConnectionFeedback take the return value of the useMcpConnections hook (features/session-mcp/use-mcp-connections.ts:101), which calls window.nesvo. Export a plain McpConnectionsView type so fixtures can describe connected, needs-login and failed servers.',
-  ),
+  {
+    id: 'GA-14',
+    name: 'MCP connection list with statuses and actions',
+    width: 'panel',
+    render: () => {
+      const servers = [
+        {
+          key: 'user:github',
+          name: 'github',
+          scope: 'user',
+          transport: 'http',
+          summary: 'https://api.githubcopilot.com/mcp',
+          fingerprint: null,
+          problem: null,
+        },
+        {
+          key: 'project:linear',
+          name: 'linear',
+          scope: 'project',
+          transport: 'sse',
+          summary: 'https://mcp.linear.app/sse',
+          fingerprint: null,
+          problem: null,
+        },
+        {
+          key: 'local:postgres',
+          name: 'postgres',
+          scope: 'local',
+          transport: 'stdio',
+          summary: 'npx @modelcontextprotocol/server-postgres',
+          fingerprint: null,
+          problem: null,
+        },
+      ] satisfies McpServer[];
+      const list = mcpConnectionListSchema.parse({
+        provider: 'Claude Code',
+        servers: [
+          { ...servers[0], status: 'connected', actions: ['logout'] },
+          {
+            ...servers[1],
+            status: 'needs-authorization',
+            actions: ['authorize'],
+          },
+          { ...servers[2], status: 'failed', actions: ['reconnect'] },
+        ],
+        notice: 'Connection states come from Claude Code on this computer.',
+      });
+      const connections: McpConnections = {
+        key: 'local:fixture',
+        list,
+        enabled: true,
+        refresh: async () => undefined,
+        act: async () => undefined,
+      };
+      return (
+        <ScenarioPadding>
+          <McpConnectionFeedback connections={connections} />
+          <McpConnectionRows servers={servers} connections={connections} />
+        </ScenarioPadding>
+      );
+    },
+  },
   repositoryRawDefinitions,
   alias('RV6b', 'GA-16', 'Pull request card: loading and unavailable'),
   ...workflowChipScenarios,

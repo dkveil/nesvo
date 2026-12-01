@@ -1,4 +1,9 @@
-import { defaultComputerAutonomy, subsessionOverview } from '@nesvo/contracts';
+import {
+  defaultComputerAutonomy,
+  subsessionOverview,
+  workflowChildQueueSchema,
+  type WorkflowChildReport,
+} from '@nesvo/contracts';
 import type { Session } from '@/entities/session';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
 import {
@@ -9,6 +14,7 @@ import { AutonomyOverrideDialog } from '@/features/computer-autonomy/autonomy-ov
 import { SessionWorkflowChip } from '@/features/session-workflow';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
 import { ChildWorkDrawer } from '@/widgets/delegations/child-work-drawer';
+import { ChildQueue } from '@/widgets/workflow-step-result/child-queue';
 import { CoordinatorWakeFooter } from '@/widgets/delegations/coordinator-wake';
 import { SubsessionBar } from '@/widgets/session-subsessions';
 import { WorkflowStatus } from '@/widgets/workflow-status';
@@ -524,11 +530,65 @@ export const workerScenarios: Scenario[] = [
     },
   },
   stepResultScenario,
-  blocked(
-    'WF6',
-    'Child queue rows for a workflow step',
-    'Fixture pending, no host coupling: ChildQueue (widgets/workflow-step-result/child-queue.tsx:34) needs WorkflowChildItem records (workflowChildQueueSchema) in a step result; StepResult itself renders in WF5.',
-  ),
+  {
+    id: 'WF6',
+    name: 'Child queue rows for a workflow step',
+    width: 'panel',
+    render: () => {
+      const report = (
+        status: WorkflowChildReport['status'],
+        summary: string,
+      ): WorkflowChildReport => ({
+        status,
+        summary,
+        links: [],
+        notes: [],
+        outputs: {},
+      });
+      const items = workflowChildQueueSchema.parse([
+        {
+          index: 0,
+          title: 'Update the README',
+          sessionId: fixtureId(7702, 1),
+          state: 'finished',
+          reason: null,
+          report: report('passed', 'Updated the setup section and links.'),
+        },
+        {
+          index: 1,
+          title: 'Fix the flaky login test',
+          sessionId: fixtureId(7702, 2),
+          state: 'finished',
+          reason: null,
+          report: report(
+            'needs-attention',
+            'The test passes locally but the CI cache still holds the old fixture.',
+          ),
+        },
+        {
+          index: 2,
+          title: 'Bump the API client',
+          sessionId: fixtureId(7702, 3),
+          state: 'running',
+          reason: null,
+          report: null,
+        },
+        {
+          index: 3,
+          title: 'Translate the onboarding copy',
+          sessionId: null,
+          state: 'waiting',
+          reason: 'Waiting for a free slot: 2 of 2 children are running.',
+          report: null,
+        },
+      ]);
+      return (
+        <div className="p-4">
+          <ChildQueue items={items} hostId="local" onSession={noop} />
+        </div>
+      );
+    },
+  },
   blocked(
     'WF7',
     'Worktree recipe card: run states and output',
