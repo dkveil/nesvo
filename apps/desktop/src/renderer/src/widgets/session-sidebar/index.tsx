@@ -3,11 +3,9 @@ import {
   Archive,
   CalendarClock,
   CircleAlert,
-  Cloud,
   FolderPlus,
   Hand,
   LoaderCircle,
-  Monitor,
   MoreHorizontal,
   PanelLeft,
   Play,
@@ -16,6 +14,10 @@ import {
   X,
 } from 'lucide-react';
 import type { Computer, ProviderProfile } from '@nesvo/contracts';
+import {
+  ComputerGlyph,
+  ComputerStatus,
+} from '@/entities/computer/computer-status';
 import { cn } from '@/shared/lib/cn';
 import { entityKey } from '@/shared/lib/host-key';
 import type { RunningAppsBySession } from '@/features/running-apps/use-running-apps';
@@ -392,8 +394,6 @@ export function SessionSidebar({
         : []),
     ];
   };
-  const hostIcon = (hostId: string) =>
-    hostId === 'local' ? <Monitor /> : <Cloud />;
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
       <TopBar macInset={!!header} className={cn(header && 'justify-between')}>
@@ -571,10 +571,10 @@ export function SessionSidebar({
                     tone="sidebar"
                     size="sm"
                     heading
-                    leading={hostIcon(computer.id)}
+                    leading={<ComputerGlyph remote={computer.id !== 'local'} />}
                     title={computer.name}
                     trailing={
-                      <>{computer.status !== 'connected' && 'Offline'}</>
+                      <ComputerStatus status={computer.status} hideConnected />
                     }
                     disclosure={!closed ? 'open' : 'closed'}
                     count={closed ? roots.length + jobGroups.length : undefined}
