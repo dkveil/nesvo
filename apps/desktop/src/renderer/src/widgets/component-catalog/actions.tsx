@@ -240,6 +240,11 @@ export function ActionsSection() {
               <Copy />
             </IconButton>
           </StateCaption>
+          <StateCaption label="stale">
+            <IconButton label="Last known state" stale>
+              <Copy />
+            </IconButton>
+          </StateCaption>
         </SpecimenRow>
         <SpecimenRow label="tones" className="gap-4">
           <StateCaption label="default">
@@ -333,6 +338,11 @@ export function ActionsSection() {
           </Chip>
           <Chip data-preview-active="">
             <span>Active</span>
+          </Chip>
+        </SpecimenRow>
+        <SpecimenRow label="asChild (static)" className="gap-1">
+          <Chip asChild size="sm">
+            <span tabIndex={0}>82%</span>
           </Chip>
         </SpecimenRow>
         <SpecimenRow label="sm (h-6)" className="gap-1">

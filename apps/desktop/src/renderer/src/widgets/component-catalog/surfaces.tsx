@@ -403,6 +403,9 @@ export function SurfacesSection() {
           <Panel surface="floating" className="p-2">
             <p className="helper-text">Sample overlay</p>
           </Panel>
+          <Panel surface="code" className="max-h-24 overflow-auto px-3 py-2">
+            <p className="helper-text">Sample diff surface</p>
+          </Panel>
           <Toolbar bordered={false} label="Borderless sample tools">
             <IconButton label="Refresh">
               <RefreshCw />
@@ -413,6 +416,9 @@ export function SurfacesSection() {
       <Specimen title="PanelStrip" source="shared/ui/panel.tsx">
         <PanelStrip as="div" edge="bottom" className="text-ui">
           Summary
+        </PanelStrip>
+        <PanelStrip as="header" sticky className="text-ui">
+          Sticky file header
         </PanelStrip>
         <PanelStrip
           as="header"

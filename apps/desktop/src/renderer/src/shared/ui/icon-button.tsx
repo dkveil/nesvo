@@ -14,6 +14,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label'> & {
   pressed?: boolean;
   current?: boolean;
   marker?: boolean;
+  stale?: boolean;
   shortcut?: string;
   tooltip?: boolean;
   tooltipSide?: 'right' | 'bottom';
@@ -36,6 +37,7 @@ export function IconButton({
   pressed,
   current = false,
   marker = false,
+  stale = false,
   shortcut,
   tooltip = true,
   tooltipSide,
@@ -55,6 +57,7 @@ export function IconButton({
         'focus-ring press inline-flex shrink-0 items-center justify-center transition-[color,background-color,scale] duration-fast ease-out disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
         sizeClasses[size],
         shape === 'round' && 'rounded-full',
+        stale && 'opacity-60',
         surface === 'floating' && 'glass-popover border border-border',
         marker &&
           'relative before:absolute before:top-1/2 before:-left-1.5 before:h-4 before:w-0.5 before:-translate-y-1/2 before:scale-y-0 before:rounded-full before:bg-foreground before:transition-transform before:duration-base before:ease-out data-selected:before:scale-y-100',

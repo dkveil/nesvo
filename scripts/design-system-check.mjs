@@ -58,7 +58,7 @@ const layoutClasses = [
   /^(?:aspect-(?:auto|square|video|\d+(?:\/[1-9]\d*)?)|object-(?:contain|cover|fill|none|scale-down|bottom|center|left(?:-bottom|-top)?|right(?:-bottom|-top)?|top))$/,
 ];
 const responsivePrefix =
-  /^(?:(?:sm|md|lg|xl|2xl)|@(?:(?:min|max)-)?(?:3xs|2xs|xs|sm|md|lg|xl|[2-7]xl)(?:\/[\w-]+)?)$/;
+  /^(?:(?:max-)?(?:sm|md|lg|xl|2xl|dock)|@(?:(?:min|max)-)?(?:3xs|2xs|xs|sm|md|lg|xl|[2-7]xl)(?:\/[\w-]+)?)$/;
 const allowedStyleKeys = new Set([
   'width',
   'height',

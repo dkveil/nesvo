@@ -69,8 +69,17 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
 
 type CellProps = { numeric?: boolean };
 
+const alignments = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+  justify: 'text-justify',
+  char: '',
+} as const;
+
 export function TableHead({
   numeric = false,
+  align,
   className,
   ...props
 }: ComponentProps<'th'> & CellProps) {
@@ -80,6 +89,7 @@ export function TableHead({
       className={cn(
         'h-8 px-2 align-middle text-2xs font-medium whitespace-nowrap text-muted-foreground',
         numeric && 'text-right',
+        align && alignments[align],
         className,
       )}
       {...props}
@@ -90,6 +100,7 @@ export function TableHead({
 export function TableCell({
   numeric = false,
   muted = false,
+  align,
   className,
   ...props
 }: ComponentProps<'td'> & CellProps & { muted?: boolean }) {
@@ -100,6 +111,7 @@ export function TableCell({
         'px-2 py-1.5 align-middle',
         numeric && 'text-right whitespace-nowrap tabular-nums',
         muted && 'text-muted-foreground',
+        align && alignments[align],
         className,
       )}
       {...props}
