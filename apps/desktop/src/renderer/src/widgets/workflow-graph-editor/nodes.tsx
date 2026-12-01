@@ -223,7 +223,7 @@ export function StepNodeView({
         </NodeToolbar>
       )}
       <Panel
-        surface={selected ? 'raised' : 'canvas'}
+        surface="raised"
         data-editor-node={editor.id}
         data-run-state={run?.state ?? undefined}
         onMouseEnter={enter}
@@ -249,6 +249,7 @@ export function StepNodeView({
               data-node-title
               size="ui"
               weight="medium"
+              tone={selected ? 'info' : undefined}
               className="min-w-0 truncate"
             >
               {step.name}
@@ -408,7 +409,7 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
       : `Manual run · ${data.automations} ${data.automations === 1 ? 'automation' : 'automations'}`;
   return (
     <Panel
-      surface={selected ? 'raised' : 'canvas'}
+      surface="raised"
       data-editor-start
       style={startNodeSize}
       className="relative block px-3 py-0 text-left"
@@ -422,7 +423,12 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
           >
             <Zap aria-hidden="true" className="size-4.5" />
           </Text>
-          <Text data-node-title size="ui" weight="medium">
+          <Text
+            data-node-title
+            size="ui"
+            weight="medium"
+            tone={selected ? 'info' : undefined}
+          >
             Start
           </Text>
         </div>
