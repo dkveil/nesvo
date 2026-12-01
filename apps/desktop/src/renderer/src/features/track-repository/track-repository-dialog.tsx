@@ -1,3 +1,5 @@
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -196,16 +198,23 @@ export function TrackRepositoryDialog({
                   Looking at session folders…
                 </StatusMessage>
               ) : (
-                <ul aria-label="Suggested repositories" className="space-y-px">
+                <List
+                  aria-label="Suggested repositories"
+                  className="space-y-px"
+                >
                   {shown.map(item => (
-                    <li key={item.repository}>
+                    <ListItem key={item.repository}>
                       <ListRow
                         density="two-line"
                         leading={
                           item.source === 'session-folder' ? (
-                            <FolderGit2 className="size-3.5 text-muted-foreground" />
+                            <Text tone="muted" className="flex">
+                              <FolderGit2 className="size-3.5" />
+                            </Text>
                           ) : (
-                            <GitPullRequest className="size-3.5 text-muted-foreground" />
+                            <Text tone="muted" className="flex">
+                              <GitPullRequest className="size-3.5" />
+                            </Text>
                           )
                         }
                         title={item.repository}
@@ -238,9 +247,9 @@ export function TrackRepositoryDialog({
                           </Button>
                         }
                       />
-                    </li>
+                    </ListItem>
                   ))}
-                </ul>
+                </List>
               )}
             </div>
           )}

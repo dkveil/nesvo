@@ -1,3 +1,6 @@
+import { ListItem } from '@/shared/ui/list';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw, TerminalSquare } from 'lucide-react';
@@ -55,29 +58,33 @@ export function ProviderSetup({
           const summary = providerSummary(provider, state);
           const steps = providerSteps(provider, state);
           return (
-            <li
+            <ListItem
               key={provider}
               aria-label={providerLabels[provider]}
               data-provider-setup-item={provider}
-              className="min-w-0 space-y-2.5 p-3"
+              className="space-y-2.5 py-3"
             >
               <div className="flex items-center gap-2">
-                <ProviderGlyph
-                  provider={provider}
-                  className="size-4 text-muted-foreground"
-                />
-                <p className="min-w-0 flex-1 truncate text-ui font-medium">
+                <Text tone="muted" className="flex shrink-0">
+                  <ProviderGlyph provider={provider} className="size-4" />
+                </Text>
+                <Text
+                  as="p"
+                  size="ui"
+                  weight="medium"
+                  className="min-w-0 flex-1 truncate"
+                >
                   {providerLabels[provider]}
-                </p>
+                </Text>
               </div>
               <StatusMessage tone={summary.tone}>{summary.label}</StatusMessage>
-              {state.error && <p className="helper-text">{state.error}</p>}
+              {state.error && <HelperText>{state.error}</HelperText>}
               {!state.error &&
                 state.status?.detail &&
                 state.status.status !== 'missing' && (
-                  <p className="helper-text line-clamp-3 whitespace-pre-wrap">
+                  <HelperText className="line-clamp-3 whitespace-pre-wrap">
                     {state.status.detail}
-                  </p>
+                  </HelperText>
                 )}
               {steps.length > 0 && (
                 <CodeBlock
@@ -89,7 +96,7 @@ export function ProviderSetup({
                   code={steps.map(step => step.code).join('\n')}
                 />
               )}
-            </li>
+            </ListItem>
           );
         })}
       </ListGroup>

@@ -1,3 +1,4 @@
+import { HelperText } from '@/shared/ui/helper-text';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { useState } from 'react';
 import type { Computer, TrackedRepository } from '@nesvo/contracts';
@@ -58,11 +59,11 @@ export function TrackedRepositoriesSettings({
     repositories.length === 0;
   return (
     <div className="space-y-6">
-      <p className="helper-text">
+      <HelperText>
         Tracked repositories are stored by {computer?.name ?? 'this'} computer’s
         host and listed together on the Pull requests page. The host checks each
         one with its GitHub CLI login.
-      </p>
+      </HelperText>
       {(tracked.status === 'error' || error) && (
         <StatusMessage tone="error">{error || tracked.error}</StatusMessage>
       )}
