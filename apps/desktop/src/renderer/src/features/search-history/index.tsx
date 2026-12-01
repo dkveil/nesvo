@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   Computer,
   HistorySearchPage,
@@ -17,6 +17,7 @@ import { Listbox } from '@/shared/ui/listbox';
 import { listboxOptionId } from '@/shared/ui/listbox-option-id';
 import { SearchField } from '@/shared/ui/search-field';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Highlight } from '@/shared/ui/highlight';
 import { PanelStrip } from '@/shared/ui/panel';
 import { Text } from '@/shared/ui/text';
 import { RelativeTime } from '@/shared/ui/relative-time';
@@ -107,22 +108,6 @@ function groupResults(results: HistorySearchResult[]) {
     groups.set(result.sessionId, group);
   }
   return Array.from(groups.values());
-}
-
-function HighlightedSnippet({ text, ranges }: HistorySearchResult['snippet']) {
-  return (
-    <>
-      {ranges.map(({ start, end }, index) => (
-        <Fragment key={start}>
-          {text.slice(ranges[index - 1]?.end ?? 0, start)}
-          <mark className="rounded-sm bg-accent text-warning-foreground">
-            {text.slice(start, end)}
-          </mark>
-        </Fragment>
-      ))}
-      {text.slice(ranges.at(-1)?.end ?? 0)}
-    </>
-  );
 }
 
 const RESULTS_ID = 'history-results';
@@ -335,7 +320,7 @@ export function HistorySearchDialog({
                   : row.title,
               group: row.group,
               icon: <ProviderGlyph provider={row.provider} />,
-              description: <HighlightedSnippet {...row.snippet} />,
+              description: <Highlight {...row.snippet} />,
               wrapDescription: true,
               trailing: (
                 <>

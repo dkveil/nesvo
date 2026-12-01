@@ -116,8 +116,10 @@ const NEAR_BOTTOM_PX = 96;
 const ANNOUNCED_REPLY_LENGTH = 280;
 const EAGER_TAIL_MESSAGES = 8;
 const noActivities: Session['activities'] = [];
-const composerColumn = { maxWidth: 'var(--composer-max-width)' };
-const feedColumn = { maxWidth: 'calc(var(--composer-max-width) + 2.5rem)' };
+const composerColumn = { maxWidth: 'var(--conversation-max-width)' };
+const feedColumn = {
+  maxWidth: 'calc(var(--conversation-max-width) + 2.5rem)',
+};
 
 type ConversationAttachments = ComposerAttachments & {
   support: AttachmentSupport;
@@ -1250,7 +1252,7 @@ export function Conversation({
       <section
         aria-label="Conversation"
         data-host-id={session.hostId}
-        className="flex min-h-0 min-w-0 flex-1 flex-col min-[1600px]:[--composer-max-width:44rem]"
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         <p key={session.id} role="status" className="sr-only">
           {announcement}

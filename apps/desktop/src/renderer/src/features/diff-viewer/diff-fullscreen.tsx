@@ -1,4 +1,4 @@
-import { PanelStrip } from '@/shared/ui/panel';
+import { Panel, PanelStrip } from '@/shared/ui/panel';
 import type { ReactNode } from 'react';
 import { Minimize2 } from 'lucide-react';
 import {
@@ -55,9 +55,9 @@ export function DiffFullscreen({
             </DialogClose>
           </span>
         </PanelStrip>
-        <div className="min-h-0 flex-1 overflow-auto bg-code-background">
-          {children}
-        </div>
+        <Panel asChild surface="code" className="flex-1 overflow-auto">
+          <div>{children}</div>
+        </Panel>
       </DialogContent>
     </Dialog>
   );

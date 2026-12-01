@@ -370,9 +370,7 @@ export function ConversationPane({
     <div
       className={cn(
         'flex min-h-0 min-w-0 flex-1',
-        visiblePanel &&
-          visiblePanel !== 'pull-request' &&
-          'max-[1200px]:hidden',
+        visiblePanel && visiblePanel !== 'pull-request' && 'max-dock:hidden',
       )}
     >
       <Conversation

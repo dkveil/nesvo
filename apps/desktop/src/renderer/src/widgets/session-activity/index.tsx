@@ -213,11 +213,7 @@ export function SessionActivity({
                   Activity · {summary}
                 </Text>
               )}
-              <Text
-                tabular
-                className="activity-shimmer"
-                data-animate={live && visible && !waiting}
-              >
+              <Text tabular shimmer={live && visible && !waiting}>
                 {label}
               </Text>
               {completedTime && (

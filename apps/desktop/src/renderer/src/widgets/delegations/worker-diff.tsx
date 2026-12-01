@@ -8,6 +8,7 @@ import { useDiffWrap } from '@/features/diff-viewer/use-diff-wrap';
 import { Separator } from '@/shared/ui/separator';
 import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
+import { Panel } from '@/shared/ui/panel';
 
 const patchFiles = (patch: string) => {
   try {
@@ -92,22 +93,26 @@ export function WorkerDiff({
         </ListGroup>
       )}
       {selected && selected.unifiedLineCount > 0 ? (
-        <div
+        <Panel
+          asChild
+          surface="code"
           data-worker-diff-lines
-          className="max-h-80 min-h-16 overflow-auto bg-code-background"
+          className="max-h-80 min-h-16 overflow-auto"
         >
-          <DiffFileView
-            key={selected.name}
-            diff={selected}
-            patch={patch}
-            wrap={wrap}
-            commentable={false}
-            selectable
-            draft={null}
-            onDraftRange={ignoreSelection}
-            renderDraft={ignoreSelection}
-          />
-        </div>
+          <div>
+            <DiffFileView
+              key={selected.name}
+              diff={selected}
+              patch={patch}
+              wrap={wrap}
+              commentable={false}
+              selectable
+              draft={null}
+              onDraftRange={ignoreSelection}
+              renderDraft={ignoreSelection}
+            />
+          </div>
+        </Panel>
       ) : (
         <HelperText className="px-2 py-4">
           {selected

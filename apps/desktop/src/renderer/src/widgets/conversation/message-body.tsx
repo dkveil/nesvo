@@ -8,6 +8,7 @@ import {
 } from '@/shared/ui/table';
 import { Text } from '@/shared/ui/text';
 import { InlineCode } from '@/shared/ui/inline-code';
+import { Blockquote } from '@/shared/ui/blockquote';
 import {
   createContext,
   isValidElement,
@@ -16,6 +17,7 @@ import {
   useDeferredValue,
   useMemo,
   type ComponentProps,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import Markdown, {
@@ -210,6 +212,11 @@ function MarkdownLink({ href, children }: ComponentProps<'a'> & ExtraProps) {
   return <MessageLink href={href}>{children}</MessageLink>;
 }
 
+const columnAlignments = ['left', 'center', 'right'] as const;
+
+const columnAlign = (style: CSSProperties | undefined) =>
+  columnAlignments.find(align => align === style?.textAlign);
+
 const components: Components = {
   h1: ({ children }) => (
     <Heading as="h1" level="page">
@@ -238,7 +245,7 @@ const components: Components = {
     </List>
   ),
   ol: ({ children, start }) => (
-    <List ordered markers {...{ start }} className="space-y-1">
+    <List ordered markers start={start} className="space-y-1">
       {children}
     </List>
   ),
@@ -252,11 +259,7 @@ const components: Components = {
         className="pointer-events-none mr-2 inline-grid"
       />
     ) : null,
-  blockquote: ({ children }) => (
-    <blockquote className="space-y-3 border-l-2 pl-3 text-muted-foreground">
-      {children}
-    </blockquote>
-  ),
+  blockquote: ({ children }) => <Blockquote>{children}</Blockquote>,
   hr: () => <Separator />,
   code: ({ children, className }) => (
     <InlineFileCode candidate={typeof children === 'string' ? children : ''}>
@@ -279,8 +282,12 @@ const components: Components = {
   thead: ({ children }) => <TableHeader>{children}</TableHeader>,
   tbody: ({ children }) => <TableBody>{children}</TableBody>,
   tr: ({ children }) => <TableRow>{children}</TableRow>,
-  th: ({ children, style }) => <TableHead style={style}>{children}</TableHead>,
-  td: ({ children, style }) => <TableCell style={style}>{children}</TableCell>,
+  th: ({ children, style }) => (
+    <TableHead align={columnAlign(style)}>{children}</TableHead>
+  ),
+  td: ({ children, style }) => (
+    <TableCell align={columnAlign(style)}>{children}</TableCell>
+  ),
 };
 
 export const MessageBody = memo(function MessageBody({

@@ -1,6 +1,5 @@
 import { computerAutonomyLevelLabels } from '@nesvo/contracts';
 import { ShieldAlert, Zap } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
 import type { AutonomyView } from './use-computer-autonomy';
 import { Text } from '@/shared/ui/text';
@@ -27,7 +26,7 @@ export function AutonomyIndicator({
       tooltipSide="right"
       data-autonomy-level={autonomy.level}
       label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ', last known'} · ${resolved} resolved today`}
-      className={cn(!live && 'opacity-60')}
+      stale={!live}
       onClick={onOpen}
     >
       {full ? (
