@@ -15,6 +15,7 @@ import {
 } from '@/shared/ui/dialog';
 import { WorkerDiff } from './worker-diff';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { HelperText } from '@/shared/ui/helper-text';
 
 export type WorkerWorktreeRequest = (
   input: WorkerWorktreeInput,
@@ -88,7 +89,7 @@ export function WorkerWorktree({
         Review branch
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="xl" scroll className="border-0">
+        <DialogContent size="xl" scroll>
           <DialogHeader>
             <DialogTitle>{worker.title}</DialogTitle>
             <DialogDescription>
@@ -104,9 +105,9 @@ export function WorkerWorktree({
           {result && (
             <>
               <WorkerDiff patch={result.diff} truncated={result.truncated} />
-              <p className="helper-text truncate" title={result.branch}>
+              <HelperText className="truncate" title={result.branch}>
                 Worker branch · {result.branch}
-              </p>
+              </HelperText>
               {result.truncated && (
                 <StatusMessage tone="info">
                   This diff is truncated.
@@ -121,7 +122,6 @@ export function WorkerWorktree({
                 <StatusMessage
                   tone={action === 'discard' ? 'warning' : 'info'}
                   variant="notice"
-                  className="text-ui"
                 >
                   {action === 'merge'
                     ? `Merge this result into ${result.targetBranch} and remove the worker worktree?`

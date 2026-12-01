@@ -3,6 +3,7 @@ import { errorDetail, type Session } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Hint } from '@/shared/ui/tooltip';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   session: Session;
@@ -70,8 +71,11 @@ export function CoordinatorWait({
     ? `${waitingLabel} · ${finished} finished while you were away`
     : waitingLabel;
   return (
-    <div
-      className="flex min-w-0 shrink-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground"
+    <Text
+      as="div"
+      size="xs"
+      tone="muted"
+      className="flex min-w-0 shrink-0 items-center gap-2 whitespace-nowrap"
       data-coordinator-wait
     >
       <Hint label={summary}>
@@ -89,6 +93,6 @@ export function CoordinatorWait({
         </Button>
       </Hint>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-    </div>
+    </Text>
   );
 }

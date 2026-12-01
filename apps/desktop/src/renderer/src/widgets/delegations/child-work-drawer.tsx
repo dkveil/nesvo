@@ -4,12 +4,14 @@ import type { ChildWorkPage, DesktopApi } from '@nesvo/contracts';
 import type { Review } from '@/entities/review';
 import { errorDetail, type Session } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { PanelAction } from '@/shared/ui/panel';
+import { PanelAction, PanelStrip } from '@/shared/ui/panel';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
+import { Separator } from '@/shared/ui/separator';
 
 export function ChildWorkDrawer({
   coordinator,
@@ -126,7 +128,7 @@ export function ChildWorkDrawer({
           <ArrowUpRight />
         </PanelAction>
       </SidePanelHeader>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+      <PanelStrip className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
           mode="single"
           label="Child work view"
@@ -148,7 +150,7 @@ export function ChildWorkDrawer({
             <GitCompareArrows /> Saved result v{review.version}
           </Button>
         )}
-      </div>
+      </PanelStrip>
       <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-3 p-3">
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
@@ -177,16 +179,12 @@ export function ChildWorkDrawer({
                 </StatusMessage>
               )}
               {page.items.map(item => (
-                <article
-                  key={item.runId + ':' + item.id}
-                  className="space-y-1 border-b border-border/60 pb-2"
-                >
+                <article key={item.runId + ':' + item.id} className="space-y-1">
                   {item.view === 'transcript' ? (
                     <>
                       <Button
                         size="inline"
                         variant="quiet"
-                        className="text-xs"
                         onClick={() => onOpen(item.id)}
                       >
                         {item.actor === 'nesvo'
@@ -198,22 +196,32 @@ export function ChildWorkDrawer({
                               : 'Operator'}
                       </Button>
                       {item.partial && (
-                        <span className="ml-2 text-2xs text-muted-foreground">
+                        <Text size="2xs" tone="muted" className="ml-2">
                           In progress
-                        </span>
+                        </Text>
                       )}
-                      <p className="whitespace-pre-wrap break-words text-ui">
+                      <Text
+                        as="p"
+                        size="ui"
+                        className="break-words whitespace-pre-wrap"
+                      >
                         {item.body}
-                      </p>
+                      </Text>
                     </>
                   ) : (
-                    <p className="flex justify-between gap-2 text-ui">
+                    <Text
+                      as="p"
+                      size="ui"
+                      className="flex justify-between gap-2"
+                    >
                       <span>{item.label}</span>
-                      <span className="text-xs capitalize text-muted-foreground">
-                        {item.status}
-                      </span>
-                    </p>
+                      <Text size="xs" tone="muted">
+                        {item.status.charAt(0).toUpperCase() +
+                          item.status.slice(1)}
+                      </Text>
+                    </Text>
                   )}
+                  <Separator className="mt-2" />
                 </article>
               ))}
               {(page.omitted || page.truncated) && (

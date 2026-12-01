@@ -1,4 +1,3 @@
-import { toneText } from '@/entities/status/tone';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import type {
@@ -6,7 +5,6 @@ import type {
   DecideWorkerPlanInput,
 } from '@nesvo/contracts';
 import { modelLabel, modeLabel, type Session } from '@/entities/session';
-import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { IconButton } from '@/shared/ui/icon-button';
 import { KeyValueList } from '@/shared/ui/key-value-list';
@@ -15,6 +13,9 @@ import { StatusDot } from '@/shared/ui/status-dot';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { WorkerPlan } from './worker-plan';
 import { workerStatus } from './worker-status';
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { DecisionActions } from '@/entities/review/decision-actions';
 
 type Delegation = Session['delegations'][number];
 
@@ -36,8 +37,6 @@ type WorkerItemProps = {
   worktreeAction?: ReactNode;
   restartAction?: ReactNode;
 };
-
-const detailsInset = 'pr-2 pb-2 pl-7';
 
 export function WorkerItem({
   title,
@@ -70,7 +69,7 @@ export function WorkerItem({
           ? 'Worktree removed'
           : status.state;
   return (
-    <li
+    <ListItem
       role="group"
       aria-label={title}
       data-worker-row=""
@@ -87,16 +86,22 @@ export function WorkerItem({
         trailing={
           <>
             {(status.attention || finished) && (
-              <span
-                className={cn(
-                  'text-ui leading-5',
-                  status.attention && toneText[status.tone],
-                )}
+              <Text
+                size="ui"
+                tone={
+                  status.attention && status.tone !== 'neutral'
+                    ? status.tone
+                    : undefined
+                }
               >
                 {resultLabel}
-              </span>
+              </Text>
             )}
-            {elapsed && <span className="text-ui leading-5">{elapsed}</span>}
+            {elapsed && (
+              <Text size="ui" tabular>
+                {elapsed}
+              </Text>
+            )}
           </>
         }
         aria-expanded={delegation ? expanded : undefined}
@@ -121,38 +126,40 @@ export function WorkerItem({
         }
       />
       {pending && (
-        <div className={cn(detailsInset, 'space-y-1.5')}>
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              size="xs"
-              variant="secondary"
-              disabled={!canDecide}
-              onClick={() => onDecision('accept')}
-            >
-              Approve worker
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={!canDecide}
-              onClick={() => onDecision('decline')}
-            >
-              Decline
-            </Button>
-          </div>
-          {(deciding || !canDecide) && (
-            <StatusMessage tone={deciding ? 'loading' : 'info'}>
-              {deciding
-                ? 'Sending decision…'
-                : 'This proposal is inactive. Check the connection and session status.'}
-            </StatusMessage>
-          )}
-        </div>
+        <DecisionActions
+          className="pr-2 pb-2 pl-7"
+          status={
+            (deciding || !canDecide) && (
+              <StatusMessage tone={deciding ? 'loading' : 'info'}>
+                {deciding
+                  ? 'Sending decision…'
+                  : 'This proposal is inactive. Check the connection and session status.'}
+              </StatusMessage>
+            )
+          }
+        >
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            disabled={!canDecide}
+            onClick={() => onDecision('accept')}
+          >
+            Approve worker
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={!canDecide}
+            onClick={() => onDecision('decline')}
+          >
+            Decline
+          </Button>
+        </DecisionActions>
       )}
       {current && delegation?.status === 'plan-ready' && (
-        <div className={detailsInset}>
+        <div className="pr-2 pb-2 pl-7">
           <WorkerPlan
             key={delegation.planRound}
             plan={delegation.plan ?? ''}
@@ -164,14 +171,23 @@ export function WorkerItem({
         </div>
       )}
       {delegation && (
-        <div
+        <Text
+          as="div"
+          size="xs"
           id={detailsId}
           hidden={!expanded}
-          className={cn(detailsInset, 'space-y-2 text-xs')}
+          className="space-y-2 pr-2 pb-2 pl-7"
         >
-          <p className="leading-relaxed whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+          <Text
+            as="p"
+            size="xs"
+            tone="muted"
+            relaxed
+            breakAnywhere
+            className="whitespace-pre-wrap"
+          >
             {delegation.task}
-          </p>
+          </Text>
           <KeyValueList
             entries={[
               {
@@ -208,8 +224,8 @@ export function WorkerItem({
                   : delegation.error}
               </StatusMessage>
             )}
-        </div>
+        </Text>
       )}
-    </li>
+    </ListItem>
   );
 }

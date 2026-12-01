@@ -5,6 +5,9 @@ import { ChangedFileRow, DiffStat } from '@/entities/file-change';
 import { DiffFileView } from '@/features/diff-viewer/diff-file-view';
 import { WrapToggle } from '@/features/diff-viewer/diff-view-toggles';
 import { useDiffWrap } from '@/features/diff-viewer/use-diff-wrap';
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 const patchFiles = (patch: string) => {
   try {
@@ -49,7 +52,13 @@ export function WorkerDiff({
   );
   return (
     <section aria-label="Worker diff" className="min-w-0">
-      <div className="flex items-center gap-2 border-y border-border/40 px-2 py-1 text-xs text-muted-foreground">
+      <Separator />
+      <Text
+        as="div"
+        size="xs"
+        tone="muted"
+        className="flex items-center gap-2 px-2 py-1"
+      >
         <span>
           {files.length} {files.length === 1 ? 'file' : 'files'}{' '}
           {truncated ? 'shown' : 'changed'}
@@ -58,7 +67,8 @@ export function WorkerDiff({
         <div className="ml-auto">
           <WrapToggle />
         </div>
-      </div>
+      </Text>
+      <Separator />
       {!!files.length && (
         <ListGroup
           as="nav"
@@ -84,7 +94,7 @@ export function WorkerDiff({
       {selected && selected.unifiedLineCount > 0 ? (
         <div
           data-worker-diff-lines
-          className="max-h-[40vh] min-h-16 overflow-auto bg-code-background"
+          className="max-h-80 min-h-16 overflow-auto bg-code-background"
         >
           <DiffFileView
             key={selected.name}
@@ -99,13 +109,13 @@ export function WorkerDiff({
           />
         </div>
       ) : (
-        <p className="helper-text px-2 py-4">
+        <HelperText className="px-2 py-4">
           {selected
             ? 'No text lines changed.'
             : patch
               ? 'The diff could not be displayed.'
               : 'No committed changes.'}
-        </p>
+        </HelperText>
       )}
     </section>
   );

@@ -7,6 +7,7 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { Switch } from '@/shared/ui/switch';
 
 import type { useCoordinatorWake } from './use-coordinator-wake';
+import { Text } from '@/shared/ui/text';
 
 export function CoordinatorWakeSetting({
   label,
@@ -104,8 +105,11 @@ export function CoordinatorWakeFooter({
     }
   };
   return (
-    <div
-      className="flex flex-wrap items-center gap-2 border-t px-2 py-1.5 text-xs text-muted-foreground"
+    <Text
+      as="div"
+      size="xs"
+      tone="muted"
+      className="flex flex-wrap items-center gap-2 px-2 py-1.5"
       data-coordinator-wake={state.reason ?? title}
     >
       <span>{title}</span>
@@ -122,6 +126,6 @@ export function CoordinatorWakeFooter({
         </Button>
       )}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
-    </div>
+    </Text>
   );
 }

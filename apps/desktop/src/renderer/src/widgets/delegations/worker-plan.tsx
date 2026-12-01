@@ -1,14 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { DecideWorkerPlanInput } from '@nesvo/contracts';
 import { Button } from '@/shared/ui/button';
-import {
-  Composer,
-  ComposerInput,
-  ComposerSend,
-  ComposerToolbar,
-} from '@/shared/ui/composer';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { MessageBody } from '@/widgets/conversation/message-body';
+import {
+  DecisionActions,
+  CorrectionForm,
+} from '@/entities/review/decision-actions';
+import { Separator } from '@/shared/ui/separator';
+import { SectionLabel } from '@/shared/ui/section-label';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   plan: string;
@@ -29,25 +30,39 @@ export function WorkerPlan({
   onDecision,
 }: Props) {
   const [correction, setCorrection] = useState('');
-  const trimmed = correction.trim();
-  const submitCorrection = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canDecide || !trimmed) return;
-    onDecision('correct', trimmed);
-  };
   return (
-    <section
-      aria-label="Worker plan"
-      className="space-y-2 border-t border-border py-2"
-    >
-      <h4 className="text-xs text-muted-foreground">
+    <section aria-label="Worker plan" className="space-y-2 py-2">
+      <Separator className="mb-2" />
+      <SectionLabel as="h3">
         {round > 1 ? `Revised plan ${round}` : 'Proposed plan'}
-      </h4>
-      <MessageBody
-        body={plan || 'The worker returned an empty plan.'}
-        className="text-ui"
-      />
-      <div className="flex flex-wrap gap-2">
+      </SectionLabel>
+      <Text as="div" size="ui">
+        <MessageBody body={plan || 'The worker returned an empty plan.'} />
+      </Text>
+      <DecisionActions
+        form={
+          <CorrectionForm
+            id={`worker-plan-${round}`}
+            label="Correction"
+            placeholder="Describe what the plan should change"
+            submitLabel="Send correction"
+            maxLength={4000}
+            value={correction}
+            disabled={!canDecide}
+            onChange={setCorrection}
+            onSubmit={text => onDecision('correct', text)}
+          />
+        }
+        status={
+          <StatusMessage tone={deciding ? 'loading' : 'info'}>
+            {deciding
+              ? 'Sending decision…'
+              : canDecide
+                ? 'Accepting lets the worker continue with the access shown above. A correction asks for a revised plan without changes. Declining ends the worker without changes.'
+                : 'This plan is inactive. Check the connection and session status.'}
+          </StatusMessage>
+        }
+      >
         <Button
           type="button"
           disabled={!canDecide}
@@ -63,34 +78,7 @@ export function WorkerPlan({
         >
           Decline worker
         </Button>
-      </div>
-      <form onSubmit={submitCorrection}>
-        <Composer variant="compact">
-          <ComposerInput
-            aria-label="Correction"
-            placeholder="Describe what the plan should change"
-            maxLength={4000}
-            value={correction}
-            disabled={!canDecide}
-            onChange={event => setCorrection(event.target.value)}
-          />
-          <ComposerToolbar
-            end={
-              <ComposerSend
-                label="Send correction"
-                disabled={!canDecide || !trimmed}
-              />
-            }
-          />
-        </Composer>
-      </form>
-      <StatusMessage tone={deciding ? 'loading' : 'info'}>
-        {deciding
-          ? 'Sending decision…'
-          : canDecide
-            ? 'Accepting lets the worker continue with the access shown above. A correction asks for a revised plan without changes. Declining ends the worker without changes.'
-            : 'This plan is inactive. Check the connection and session status.'}
-      </StatusMessage>
+      </DecisionActions>
     </section>
   );
 }
