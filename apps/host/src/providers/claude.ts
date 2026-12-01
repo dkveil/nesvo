@@ -505,6 +505,7 @@ function ownProcess(
   args: string[],
   cwd?: string,
   environment?: Readonly<Record<string, string>>,
+  folder = cwd,
 ): OwnedProcess {
   const launch = terminalEnvironment.launchWithLimits(executable.command, [
     ...executable.prefix,
@@ -513,7 +514,7 @@ function ownProcess(
   const child = spawn(launch.command, launch.args, {
     cwd,
     env: {
-      ...providerEnvironment(environment, cwd),
+      ...providerEnvironment(environment, folder),
       ...(executable.prefix.length > 0 ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
     },
     shell: false,
@@ -637,9 +638,10 @@ async function probe(
   args: string[],
   cancelled: () => boolean,
   environment?: Readonly<Record<string, string>>,
+  folder?: string,
 ) {
   if (cancelled()) throw new Error('Stopped.');
-  const owned = ownProcess(executable, args, undefined, environment);
+  const owned = ownProcess(executable, args, undefined, environment, folder);
   let stdout = '';
   let bytes = 0;
   let failure: string | null = null;
@@ -686,6 +688,7 @@ async function probe(
 async function inspect(
   cancelled: () => boolean,
   environment?: Readonly<Record<string, string>>,
+  folder?: string,
 ): Promise<{
   status: ClaudeStatus;
   executable: Executable | null;
@@ -780,9 +783,15 @@ async function inspect(
       };
     }
     const probes = await Promise.allSettled([
-      probe(executable, ['--version'], cancelled, environment),
-      probe(executable, ['--help'], cancelled, environment),
-      probe(executable, ['auth', 'status', '--json'], cancelled, environment),
+      probe(executable, ['--version'], cancelled, environment, folder),
+      probe(executable, ['--help'], cancelled, environment, folder),
+      probe(
+        executable,
+        ['auth', 'status', '--json'],
+        cancelled,
+        environment,
+        folder,
+      ),
     ]);
     const outputs = probes.map(result => {
       if (result.status === 'rejected') throw result.reason;
@@ -1724,7 +1733,11 @@ export function startClaude(options: {
           'Claude Code does not support this permission mode. Choose Plan, Accept edits or Auto.',
         );
       await terminalEnvironment.prepareFolder(options.directory);
-      const inspection = await inspect(() => stopped, options.environment);
+      const inspection = await inspect(
+        () => stopped,
+        options.environment,
+        options.directory,
+      );
       if (stopped) return { status: 'stopped', error: null };
       if (inspection.status.status === 'unauthenticated')
         return {
