@@ -3,6 +3,7 @@ import { appearanceScenarios } from './appearance-scenarios';
 import { autonomyScenarios } from './autonomy-scenarios';
 import { generalScenarios } from './general-scenarios';
 import { shellScenarios } from './shell-scenarios';
+import { systemScenarios } from './system-scenarios';
 
 export const settingsScenarioSet: ScenarioSet = {
   id: 'settings',
@@ -16,5 +17,10 @@ export const settingsScenarioSet: ScenarioSet = {
       scenarios: appearanceScenarios,
     },
     { id: 'autonomy', title: 'Autonomy', scenarios: autonomyScenarios },
+    {
+      id: 'permissions',
+      title: 'Permissions, notifications, updates, about',
+      scenarios: systemScenarios,
+    },
   ],
 };
