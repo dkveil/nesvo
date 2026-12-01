@@ -1,11 +1,9 @@
 import { PathInput } from '@/shared/ui/path-input';
 import { providerOptions } from '@/entities/session/provider-labels';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   providerSessionModes,
   sessionGroupDefaultsSchema,
-  type ClaudeStatus,
-  type CodexStatus,
   type ProviderProfile,
   type SessionGroup,
   type SessionGroupDefaults,
@@ -13,10 +11,6 @@ import {
 } from '@nesvo/contracts';
 import { modeLabel, type Provider } from '@/entities/session';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
-import {
-  defaultProfileKey,
-  readNewSessionDefaults,
-} from '@/features/new-thread/new-session-defaults';
 import {
   providerModels,
   selectedOption,
@@ -36,6 +30,7 @@ import { Textarea } from '@/shared/ui/textarea';
 import { Input } from '@/shared/ui/input';
 import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { useGroupModelCatalog } from './use-group-model-catalog';
 
 type Props = {
   group: SessionGroup | null;
@@ -112,45 +107,14 @@ export function GroupDefaultsDialog({
   );
   const [saving, setSaving] = useState(false);
   const { provider } = draft;
-  const profileId =
-    draft.profileId === undefined && provider !== ANY
-      ? readNewSessionDefaults().profileIds[defaultProfileKey(hostId, provider)]
-      : draft.profileId;
-  const groupId = group?.id;
-  const catalogKey = JSON.stringify([hostId, groupId, provider, profileId]);
-  const [catalog, setCatalog] = useState<{
-    key: string;
-    status: ClaudeStatus | CodexStatus | null;
-  }>();
+  const catalog = useGroupModelCatalog({
+    hostId,
+    groupId: group?.id,
+    provider: provider === ANY ? undefined : provider,
+    profileId: draft.profileId,
+  });
   const [modelReset, setModelReset] = useState(false);
-  useEffect(() => {
-    if (!groupId || provider === ANY) return;
-    let current = true;
-    const read =
-      provider === 'Codex'
-        ? window.nesvo.codexStatus
-        : window.nesvo.claudeStatus;
-    void read(hostId, profileId ? { profileId } : undefined).then(
-      status => {
-        if (current)
-          setCatalog({
-            key: catalogKey,
-            status:
-              status.status === 'ready' && status.modelsCheckedAt
-                ? status
-                : null,
-          });
-      },
-      () => {
-        if (current) setCatalog({ key: catalogKey, status: null });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [catalogKey, groupId, hostId, profileId, provider]);
-  const selectedCatalog = catalog?.key === catalogKey ? catalog : undefined;
-  const models = providerModels(selectedCatalog?.status);
+  const models = providerModels(catalog.status);
   const selected = selectedOption(models, draft.model);
   const selection = selected?.resolvedId
     ? draft.model
@@ -159,9 +123,9 @@ export function GroupDefaultsDialog({
   const catalogHint =
     provider === ANY
       ? undefined
-      : !selectedCatalog
+      : !catalog.checked
         ? 'Checking models on this computer…'
-        : !selectedCatalog.status
+        : !catalog.status
           ? 'Model catalog is unavailable on this computer.'
           : savedModel
             ? 'The saved model is unavailable for this provider account.'
