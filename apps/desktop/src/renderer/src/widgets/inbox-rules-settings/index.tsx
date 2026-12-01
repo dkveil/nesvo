@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { IssueList } from '@/shared/ui/issue-list';
 import { PathInput } from '@/shared/ui/path-input';
 import { FolderPicker } from '@/shared/ui/folder-picker';
@@ -253,9 +255,9 @@ export function InboxRulesSettings({
   const names = new Set(catalog?.rules.map(rule => rule.name) ?? []);
   return (
     <div className="space-y-6" data-settings="inbox-rules">
-      <p className="helper-text">
+      <HelperText>
         Inbox rules add review gates for this computer or a trusted project.
-      </p>
+      </HelperText>
       {error && (
         <StatusMessage variant="notice" tone="error">
           {error}
@@ -323,7 +325,7 @@ export function InboxRulesSettings({
             <FolderPicker
               id="inbox-rules-folder"
               value={folder || null}
-              className="w-[min(24rem,36vw)]"
+              className="max-w-sm"
               chooseDirectory={api.chooseDirectory}
               onChange={loadFolder}
               disabled={busy || !catalog}
@@ -348,7 +350,7 @@ export function InboxRulesSettings({
           </SettingsRow>
         )}
         {catalog?.projectTrust === 'untrusted' && (
-          <div className="px-3 py-2">
+          <div className="py-2">
             <StatusMessage variant="notice" tone="warning">
               This repository has project rules, but it is not trusted. Trust it
               from a session’s repository notice to apply them.
@@ -356,13 +358,11 @@ export function InboxRulesSettings({
           </div>
         )}
         {!catalog ? (
-          <div className="p-3">
-            <SkeletonList label="Loading Inbox rules" rows={2} />
-          </div>
+          <SkeletonList label="Loading Inbox rules" rows={2} />
         ) : catalog.rules.length === 0 ? (
-          <p className="helper-text px-3 py-3">
+          <HelperText className="py-3">
             No Inbox rules yet. Add a suggestion below or write one.
-          </p>
+          </HelperText>
         ) : (
           catalog.rules.map(entry => (
             <SettingsRow
@@ -387,12 +387,13 @@ export function InboxRulesSettings({
                     .map(item => (
                       <Tooltip key={item.provider + '-' + item.modes.join()}>
                         <TooltipTrigger asChild>
-                          <span
+                          <Text
                             tabIndex={0}
-                            className="inline-block max-w-full truncate text-muted-foreground"
+                            tone="muted"
+                            className="inline-block max-w-full truncate"
                           >
                             {item.provider} · limited enforcement
-                          </span>
+                          </Text>
                         </TooltipTrigger>
                         <TooltipContent panel>{item.detail}</TooltipContent>
                       </Tooltip>
@@ -466,7 +467,7 @@ export function InboxRulesSettings({
       </SettingsSection>
       {draft && (
         <SettingsSection title={draft.proposed ? 'Proposed rule' : 'Rule file'}>
-          <div className="space-y-2 p-3">
+          <div className="space-y-2 py-3">
             <SavedInField
               id="inbox-rule-scope"
               scope={draft.scope}
@@ -482,7 +483,8 @@ export function InboxRulesSettings({
               aria-label="Rule file"
               size="md"
               spellCheck={false}
-              className="field-sizing-content min-h-28 font-mono text-xs"
+              mono
+              className="min-h-28"
               aria-invalid={issues.some(issue => issue.severity === 'error')}
               aria-describedby={issues.length ? 'draft-rule-issues' : undefined}
               value={draft.text}
@@ -509,7 +511,7 @@ export function InboxRulesSettings({
         </SettingsSection>
       )}
       <SettingsSection title="Describe a rule">
-        <div className="space-y-2 p-3">
+        <div className="space-y-2 py-3">
           <Textarea
             resize="none"
             aria-label="Describe a rule"
@@ -538,9 +540,7 @@ export function InboxRulesSettings({
               {proposing ? 'Proposing…' : 'Propose a rule'}
             </Button>
           </div>
-          <p className="helper-text">
-            Review the proposed file before saving it.
-          </p>
+          <HelperText>Review the proposed file before saving it.</HelperText>
         </div>
       </SettingsSection>
       <SettingsSection title="Suggestions">

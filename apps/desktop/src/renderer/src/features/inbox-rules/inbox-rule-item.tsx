@@ -1,3 +1,7 @@
+import { DiffStat } from '@/entities/file-change/diff-stat';
+import { List, ListItem } from '@/shared/ui/list';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { useState } from 'react';
 import {
   ALLOW_WORKFLOW_LAUNCH_ALWAYS,
@@ -66,14 +70,14 @@ export function InboxRuleSummary({
             {presentation.text}
           </ReactMarkdown>
         </div>
-        {item.note && <p className="helper-text">{item.note}</p>}
+        {item.note && <HelperText>{item.note}</HelperText>}
       </div>
     );
   return (
     <div className="min-w-0 space-y-1.5">
-      <p className="text-ui [overflow-wrap:anywhere] whitespace-pre-wrap">
+      <Text as="p" size="ui" breakAnywhere className="whitespace-pre-wrap">
         {presentation.text || item.subject}
-      </p>
+      </Text>
       {presentation.command && (
         <CodeBlock
           code={presentation.command}
@@ -85,7 +89,12 @@ export function InboxRuleSummary({
         />
       )}
       {presentation.show.includes('diff') && (
-        <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+        <Text
+          as="div"
+          size="2xs"
+          tone="muted"
+          className="flex flex-wrap items-center gap-2"
+        >
           <span>
             {diff
               ? diff.error
@@ -98,32 +107,33 @@ export function InboxRuleSummary({
               Open changes
             </Button>
           )}
-        </div>
+        </Text>
       )}
       {diff && diff.files.length > 0 && (
         <Disclosure
           mode="native"
-          title={
-            <span className="text-2xs text-muted-foreground">
-              Changed files
-            </span>
-          }
+          title="Changed files"
+          triggerTone="muted"
           triggerLabel="Show the changed files"
-          className="-ml-2"
         >
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto text-2xs [overflow-wrap:anywhere]">
+          <List className="max-h-40 space-y-0.5 overflow-y-auto">
             {diff.files.map(file => (
-              <li key={file.path}>
-                {file.path}
+              <ListItem key={file.path}>
+                <Text size="2xs" breakAnywhere>
+                  {file.path}
+                </Text>
                 {file.additions !== null && (
-                  <span className="text-muted-foreground">
+                  <>
                     {' '}
-                    +{file.additions} −{file.deletions ?? 0}
-                  </span>
+                    <DiffStat
+                      additions={file.additions}
+                      deletions={file.deletions ?? 0}
+                    />
+                  </>
                 )}
-              </li>
+              </ListItem>
             ))}
-          </ul>
+          </List>
         </Disclosure>
       )}
       {presentation.pullRequest && onOpenPullRequest && (
@@ -138,23 +148,26 @@ export function InboxRuleSummary({
       {presentation.plan && (
         <Disclosure
           mode="native"
-          title={<span className="text-2xs text-muted-foreground">Plan</span>}
+          title="Plan"
+          triggerTone="muted"
           triggerLabel="Show the plan"
-          className="-ml-2"
         >
-          <p className="max-h-60 overflow-y-auto text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Text
+            as="p"
+            size="ui"
+            breakAnywhere
+            className="max-h-60 overflow-y-auto whitespace-pre-wrap"
+          >
             {presentation.plan}
-          </p>
+          </Text>
         </Disclosure>
       )}
       {presentation.report && (
-        <p className="helper-text [overflow-wrap:anywhere]">
+        <HelperText breakAnywhere>
           Report {presentation.report.status} · {presentation.report.summary}
-        </p>
+        </HelperText>
       )}
-      {item.outcome && (
-        <p className="helper-text [overflow-wrap:anywhere]">{item.outcome}</p>
-      )}
+      {item.outcome && <HelperText breakAnywhere>{item.outcome}</HelperText>}
     </div>
   );
 }
@@ -227,7 +240,7 @@ export function InboxRuleDecisions({
         compact
           ? 'contents'
           : 'flex min-w-0 flex-col items-end gap-1.5 justify-self-end self-center',
-        !compact && (external ? 'w-full max-w-[22rem]' : 'max-w-56'),
+        !compact && (external ? 'w-full max-w-88' : 'max-w-56'),
       )}
     >
       <div
@@ -255,7 +268,7 @@ export function InboxRuleDecisions({
             }
             className={
               item.action === 'ask' && !compact
-                ? 'h-auto min-h-7 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]'
+                ? 'h-auto min-h-7 max-w-full py-1 whitespace-normal break-words'
                 : compact
                   ? 'max-w-48'
                   : undefined
