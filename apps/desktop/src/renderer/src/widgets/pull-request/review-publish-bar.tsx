@@ -1,3 +1,7 @@
+import { Text } from '@/shared/ui/text';
+import { Panel, PanelStrip } from '@/shared/ui/panel';
+import { DecisionActions } from '@/entities/review/decision-actions';
+import { Composer, ComposerInput, ComposerToolbar } from '@/shared/ui/composer';
 import { useState } from 'react';
 import {
   codeReviewLimits,
@@ -13,7 +17,6 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Textarea } from '@/shared/ui/textarea';
 import { isOutcomeUnknown, OUTCOME_UNKNOWN_MESSAGE } from './outcome';
 
 const EVENTS: ReviewEvent[] = ['comment', 'request-changes', 'approve'];
@@ -95,82 +98,93 @@ export function ReviewPublishBar({
       allowMovedHead,
     });
   return (
-    <section
-      aria-label="Publish review"
-      className="shrink-0 space-y-2 border-t bg-background px-3 py-2.5"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          label="Review decision"
-          size="sm"
-          value={event}
-          options={EVENTS.map(value => ({ value, label: eventLabels[value] }))}
-          onChange={setEvent}
-          disabled={pending || unknown}
-        />
-        <span className="text-2xs text-muted-foreground tabular-nums">
-          {kept.length} kept
-          {undecided ? ` · ${undecided} not decided` : ''}
-        </span>
-      </div>
-      <Textarea
-        aria-label="Review comment"
-        size="sm"
-        rows={2}
-        value={body}
-        maxLength={codeReviewLimits.reviewBody}
-        placeholder="Optional overall comment"
-        disabled={pending || unknown}
-        onChange={event => setBody(event.target.value)}
-      />
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {error && (
-          <StatusMessage tone="error" className="mr-auto">
-            {error}
-          </StatusMessage>
-        )}
-        {unknown && submission && (
-          <StatusMessage tone="warning" className="mr-auto">
-            {OUTCOME_UNKNOWN_MESSAGE}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="ml-1"
-              onClick={() => void send(submission)}
-            >
-              Retry with the same request
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                setSubmission(null);
-                setUnknown(false);
-              }}
-            >
-              Discard
-            </Button>
-          </StatusMessage>
-        )}
-        <DisabledHint reason={reason}>
-          <Button
-            type="button"
+    <Panel aria-label="Publish review" className="shrink-0">
+      <PanelStrip edge="top">
+        <DecisionActions
+          form={
+            <Composer variant="compact">
+              <ComposerInput
+                aria-label="Review comment"
+                value={body}
+                maxLength={codeReviewLimits.reviewBody}
+                placeholder="Optional overall comment"
+                disabled={pending || unknown}
+                onChange={event => setBody(event.target.value)}
+              />
+              <ComposerToolbar
+                end={
+                  <DisabledHint reason={reason}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!!reason || pending || unknown}
+                      aria-busy={pending || undefined}
+                      onClick={() => void publish(false)}
+                    >
+                      <Send />
+                      {pending
+                        ? 'Publishing…'
+                        : kept.length
+                          ? `Publish ${kept.length} ${kept.length === 1 ? 'finding' : 'findings'}`
+                          : 'Publish review'}
+                    </Button>
+                  </DisabledHint>
+                }
+              />
+            </Composer>
+          }
+          status={
+            <>
+              {error && (
+                <StatusMessage tone="error" className="mr-auto">
+                  {error}
+                </StatusMessage>
+              )}
+              {unknown && submission && (
+                <StatusMessage tone="warning" className="mr-auto">
+                  {OUTCOME_UNKNOWN_MESSAGE}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="ml-1"
+                    onClick={() => void send(submission)}
+                  >
+                    Retry with the same request
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setSubmission(null);
+                      setUnknown(false);
+                    }}
+                  >
+                    Discard
+                  </Button>
+                </StatusMessage>
+              )}
+            </>
+          }
+        >
+          <SegmentedControl
+            label="Review decision"
             size="sm"
-            disabled={!!reason || pending || unknown}
-            aria-busy={pending || undefined}
-            onClick={() => void publish(false)}
-          >
-            <Send />
-            {pending
-              ? 'Publishing…'
-              : kept.length
-                ? `Publish ${kept.length} ${kept.length === 1 ? 'finding' : 'findings'}`
-                : 'Publish review'}
-          </Button>
-        </DisabledHint>
-      </div>
+            value={event}
+            options={EVENTS.map(value => ({
+              value,
+              label: eventLabels[value],
+            }))}
+            onChange={setEvent}
+            disabled={pending || unknown}
+          />
+          <Text size="2xs" tone="muted" tabular>
+            {kept.length} kept
+            {undecided ? ` · ${undecided} not decided` : ''}
+          </Text>
+        </DecisionActions>
+      </PanelStrip>
       <ConfirmDialog
         open={!!movedTo}
         onOpenChange={open => {
@@ -186,6 +200,6 @@ export function ReviewPublishBar({
           return true;
         }}
       />
-    </section>
+    </Panel>
   );
 }

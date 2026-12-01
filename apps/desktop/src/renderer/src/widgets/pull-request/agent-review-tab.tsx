@@ -1,3 +1,6 @@
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Toolbar } from '@/shared/ui/panel';
 import { ListGroup } from '@/shared/ui/list-group';
 import type { Tone } from '@/entities/status/tone';
 import { useState } from 'react';
@@ -195,7 +198,11 @@ export function AgentReviewTab({
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
+            <Toolbar
+              label="Agent review actions"
+              bordered={false}
+              className="flex-wrap gap-2 px-0"
+            >
               {visible.length > 1 ? (
                 <SelectField
                   value={draft.id}
@@ -211,21 +218,21 @@ export function AgentReviewTab({
                   }))}
                 />
               ) : (
-                <span className="text-xs font-medium">
+                <Text size="xs" weight="medium">
                   {draft.profile.name}
-                </span>
+                </Text>
               )}
               <Badge size="xs" tone={statusTones[draft.status]}>
                 {draftStatusLabels[draft.status]}
               </Badge>
-              <span className="text-2xs text-muted-foreground">
+              <Text size="2xs" tone="muted">
                 {draft.profile.provider}
                 {draft.profile.model === 'default'
                   ? ''
                   : ` · ${draft.profile.model}`}{' '}
-                · <span className="font-mono">{shortSha(draft.headSha)}</span> ·{' '}
+                · <Text mono>{shortSha(draft.headSha)}</Text> ·{' '}
                 <RelativeTime at={draft.createdAt} now={now} />
-              </span>
+              </Text>
               <span className="ml-auto flex items-center gap-1">
                 {draft.sessionId && (
                   <Button
@@ -255,7 +262,7 @@ export function AgentReviewTab({
                   )}
                 {startButton}
               </span>
-            </div>
+            </Toolbar>
             {(draft.status === 'queued' || draft.status === 'running') && (
               <StatusMessage tone="loading">
                 {draft.status === 'queued'
@@ -300,11 +307,18 @@ export function AgentReviewTab({
             )}
             {draft.summary && (
               <div className="px-3 py-2">
-                <p className="helper-text mb-1 font-medium">Summary</p>
-                <MessageBody
-                  body={draft.summary}
-                  className="text-xs leading-5"
-                />
+                <Text
+                  as="p"
+                  size="xs"
+                  tone="muted"
+                  weight="medium"
+                  className="mb-1"
+                >
+                  Summary
+                </Text>
+                <Text as="div" size="xs" relaxed>
+                  <MessageBody body={draft.summary} />
+                </Text>
               </div>
             )}
             {draft.status === 'ready' &&
@@ -315,11 +329,11 @@ export function AgentReviewTab({
                 </StatusMessage>
               )}
             {draft.filtered > 0 && (
-              <p className="helper-text">
+              <HelperText>
                 {draft.filtered} more{' '}
                 {draft.filtered === 1 ? 'finding was' : 'findings were'} left
                 out by the profile’s types, severity or limit.
-              </p>
+              </HelperText>
             )}
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
             <ListGroup as="div">
