@@ -261,13 +261,14 @@ export function ConfigurationHistorySettings({
         <StatusMessage>No changes in this view.</StatusMessage>
       )}
       {base?.records.map(change => (
-        <ConfigurationChangeRow
-          key={change.id}
-          change={change}
-          computer={computer?.name ?? ''}
-          online={!!online}
-          onOpenSession={openSession}
-        />
+        <div key={change.id} className="-mx-2">
+          <ConfigurationChangeRow
+            change={change}
+            computer={computer?.name ?? ''}
+            online={!!online}
+            onOpenSession={openSession}
+          />
+        </div>
       ))}
       {online && base?.next && (
         <Button variant="ghost" onClick={() => void more()}>

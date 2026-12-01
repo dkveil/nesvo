@@ -119,7 +119,7 @@ export function ProjectBrowserSetting({ computer }: Props) {
         />
       </SettingsRow>
       {(!connected || error) && (
-        <StatusMessage className="px-3 py-2" tone={error ? 'error' : 'info'}>
+        <StatusMessage className="py-2" tone={error ? 'error' : 'info'}>
           {error || 'Connect to this computer to change the setting.'}
         </StatusMessage>
       )}

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { useContext, useMemo, useState } from 'react';
 import { FilePenLine } from 'lucide-react';
 import { parsePatchFiles } from '@pierre/diffs';
@@ -352,7 +353,7 @@ export function ConfigurationChangeRow({
 
   return (
     <article
-      className="min-w-0 px-2 py-1.5"
+      className="min-w-0 py-1.5"
       aria-label={`Configuration change ${name}`}
     >
       <ListRow
@@ -364,15 +365,12 @@ export function ConfigurationChangeRow({
           compact ? (
             <>
               {origin} ·{' '}
-              <time
-                title={new Date(change.updatedAt).toLocaleString()}
-                dateTime={change.updatedAt}
-              >
+              <span title={new Date(change.updatedAt).toLocaleString()}>
                 {new Date(change.updatedAt).toLocaleTimeString('en', {
                   hour: 'numeric',
                   minute: '2-digit',
                 })}
-              </time>
+              </span>
             </>
           ) : (
             [
@@ -410,8 +408,12 @@ export function ConfigurationChangeRow({
           )
         }
       />
-      <Disclosure title="Review diff" triggerLabel={`Review diff for ${name}`}>
-        <div className="min-w-0 space-y-2 pb-2 pl-2">
+      <Disclosure
+        title="Review diff"
+        triggerLabel={`Review diff for ${name}`}
+        className="px-2"
+      >
+        <div className="min-w-0 space-y-2 pb-2">
           {diff ? (
             <DiffFileView
               diff={diff}
@@ -568,7 +570,9 @@ export function ConfigurationChangeRow({
                   {authoritySession.title}.
                 </DialogDescription>
               </DialogHeader>
-              <p className="text-ui">{pendingRule.title}</p>
+              <Text as="p" size="ui">
+                {pendingRule.title}
+              </Text>
               <ApprovalActions
                 approval={pendingRule}
                 hostId={change.hostId}
