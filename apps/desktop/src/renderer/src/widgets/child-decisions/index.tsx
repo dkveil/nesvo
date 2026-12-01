@@ -7,7 +7,7 @@ import {
   type PullRequestReference,
   type RespondApprovalInput,
 } from '@nesvo/contracts';
-import { ArrowUpRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { approvalKindLabels, type Session } from '@/entities/session';
 import {
   InboxRuleDecisions,
@@ -28,8 +28,6 @@ import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { SteeringDecisionActions } from '@/features/session-mode/steering-decision-actions';
 import type { DecideChildSteering } from '@/features/session-mode/session-mode-host';
-import { Disclosure } from '@/shared/ui/disclosure';
-import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import {
@@ -37,6 +35,10 @@ import {
   QuestionAnswer,
   type StageActions,
 } from '@/widgets/session-stages';
+import { DecisionCard } from '@/entities/review/decision-card';
+import { DecisionActions } from '@/entities/review/decision-actions';
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
 
 export type ChildDecisionsProps = {
   parent: Session;
@@ -68,33 +70,30 @@ export type ChildDecisionsProps = {
   ) => void;
 };
 
-const COLUMNS = 'var(--child-decision-columns)';
+const firstLine = (text: string) =>
+  text.split(String.fromCharCode(10))[0] ?? '';
 
-function CardHeader({
-  title,
-  what,
-  onOpen,
+function DetailText({
+  children,
+  scroll = false,
 }: {
-  title: string;
-  what: string;
-  onOpen: () => void;
+  children: ReactNode;
+  scroll?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-      <Button
-        variant="link"
-        size="inline"
-        className="min-w-0 max-w-full items-baseline justify-start text-left text-ui whitespace-normal"
-        aria-label={`Open session: ${title}`}
-        onClick={onOpen}
-      >
-        <span className="[overflow-wrap:anywhere]">{title}</span>
-        <ArrowUpRight className="size-3 self-start text-muted-foreground" />
-      </Button>
-      <span className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
-        {what}
-      </span>
-    </div>
+    <Text
+      as="p"
+      size="ui"
+      tone="default"
+      breakAnywhere
+      className={
+        scroll
+          ? 'max-h-64 overflow-y-auto whitespace-pre-wrap'
+          : 'whitespace-pre-wrap'
+      }
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -189,234 +188,189 @@ export function ChildDecisions({
     results.length;
   if (!count) return null;
   return (
-    <section
-      aria-label="Decisions from child sessions"
-      className="@container/child-decisions space-y-1.5 border-t pt-2"
-    >
+    <section aria-label="Decisions from child sessions" className="space-y-1.5">
+      <Separator className="mb-2" />
       <SectionLabel inset as="h2">
         {count === 1
           ? 'A child session waits for you'
           : `${count} child decisions wait for you`}
       </SectionLabel>
-      <ListGroup
-        as="div"
-        className="[--child-decision-columns:minmax(0,1fr)] @min-[40rem]/child-decisions:[--child-decision-columns:minmax(0,1fr)_auto]"
-      >
+      <ListGroup as="div">
         {steering.map(({ child, request }) => (
-          <article
+          <DecisionCard
             key={request.id}
             aria-label={`Approve feedback: ${child.title}`}
+            typeLabel="Approve feedback"
+            title={child.title}
+            onOpen={() => onOpen(entityKey(child))}
+            summary={firstLine(request.text)}
+            fullSummary={request.text}
+            details={<DetailText>{request.text}</DetailText>}
+            detailsLabel="Feedback text"
           >
-            <ListRow density="block" columns={COLUMNS}>
-              <div className="min-w-0 space-y-1">
-                <CardHeader
-                  title={child.title}
-                  what="Approve feedback"
-                  onOpen={() => onOpen(entityKey(child))}
-                />
-                <Disclosure mode="native" title="Feedback text">
-                  <p className="whitespace-pre-wrap break-words text-ui">
-                    {request.text}
-                  </p>
-                </Disclosure>
-              </div>
-              <SteeringDecisionActions
-                child={child}
-                request={request}
-                enabled={enabled}
-                onDecide={onSteeringDecision}
-              />
-            </ListRow>
-          </article>
+            <SteeringDecisionActions
+              child={child}
+              request={request}
+              enabled={enabled}
+              onDecide={onSteeringDecision}
+            />
+          </DecisionCard>
         ))}
         {turnQuestions.map(({ child, question }) => (
-          <article
+          <DecisionCard
             key={question.messageId}
             aria-label={`Question for you: ${child.title}`}
+            typeLabel="Question for you"
+            title={child.title}
+            onOpen={() => onOpen(entityKey(child))}
           >
-            <ListRow density="block" columns={COLUMNS}>
-              <CardHeader
-                title={child.title}
-                what="Question for you"
-                onOpen={() => onOpen(entityKey(child))}
-              />
-              <TurnQuestionReply
-                questions={question.questions}
-                enabled={enabled}
-                onReply={(text, id) => onReply(child, question.runId, text, id)}
-              />
-            </ListRow>
-          </article>
+            <TurnQuestionReply
+              questions={question.questions}
+              enabled={enabled}
+              onReply={(text, id) => onReply(child, question.runId, text, id)}
+            />
+          </DecisionCard>
         ))}
         {results.map(({ child, review }) => (
-          <article
+          <DecisionCard
             key={review.id}
             aria-label={`Result to review: ${child.title}`}
+            kind="result"
+            typeLabel={resultReason(review)}
+            title={child.title}
+            onOpen={() => onOpen(entityKey(child))}
+            summary={reviewPreview(review)}
+            meta={[
+              review.diff.files.length > 0 && (
+                <Button
+                  size="inline"
+                  variant="link"
+                  onClick={() => onOpenDiff(review)}
+                >
+                  Open diff
+                </Button>
+              ),
+            ]}
           >
-            <ListRow density="block" columns={COLUMNS}>
-              <div className="min-w-0 space-y-1">
-                <CardHeader
-                  title={child.title}
-                  what={resultReason(review)}
-                  onOpen={() => onOpen(entityKey(child))}
-                />
-                <p className="text-ui [overflow-wrap:anywhere]">
-                  {reviewPreview(review)}
-                </p>
-                {review.diff.files.length > 0 && (
-                  <Button
-                    size="inline"
-                    variant="link"
-                    onClick={() => onOpenDiff(review)}
-                  >
-                    Open diff
-                  </Button>
-                )}
-              </div>
-              <ReviewDecision compact review={review} {...reviewDecisions} />
-            </ListRow>
-          </article>
+            <ReviewDecision compact review={review} {...reviewDecisions} />
+          </DecisionCard>
         ))}
         {ruleItems.map(item => {
           const key = inboxItemKey(item);
           return (
-            <article
+            <DecisionCard
               key={key}
               aria-label={`Child decision: ${item.sessionTitle}`}
               data-inbox-rule={item.rule?.name}
-            >
-              <ListRow density="block" columns={COLUMNS}>
-                <div className="min-w-0 space-y-1">
-                  <CardHeader
-                    title={
-                      item.binding === 'external'
-                        ? item.subject
-                        : item.sessionTitle
-                    }
-                    what={
-                      item.binding === 'external'
-                        ? `${item.sessionTitle} · ${inboxRuleMeta(item)}`
-                        : inboxRuleMeta(item)
-                    }
-                    onOpen={() =>
-                      item.sessionId &&
-                      onOpen(
-                        entityKey({ id: item.sessionId, hostId: item.hostId }),
-                      )
-                    }
-                  />
-                  <InboxRuleSummary
-                    item={item}
-                    onOpenChanges={() => onOpenChanges(item)}
-                    onOpenPullRequest={reference =>
-                      onOpenPullRequest(item, reference)
-                    }
-                  />
-                </div>
-                <InboxRuleDecisions
+              typeLabel={
+                item.binding === 'external'
+                  ? `${item.sessionTitle} · ${inboxRuleMeta(item)}`
+                  : inboxRuleMeta(item)
+              }
+              title={
+                item.binding === 'external' ? item.subject : item.sessionTitle
+              }
+              onOpen={() =>
+                item.sessionId &&
+                onOpen(entityKey({ id: item.sessionId, hostId: item.hostId }))
+              }
+              details={
+                <InboxRuleSummary
                   item={item}
-                  via="parent"
-                  enabled={enabled}
-                  deciding={!!rulePending[key]}
-                  error={ruleErrors[key]}
-                  onDecide={decision => onRuleDecision(item, decision)}
+                  onOpenChanges={() => onOpenChanges(item)}
+                  onOpenPullRequest={reference =>
+                    onOpenPullRequest(item, reference)
+                  }
                 />
-              </ListRow>
-            </article>
+              }
+            >
+              <InboxRuleDecisions
+                item={item}
+                via="parent"
+                enabled={enabled}
+                deciding={!!rulePending[key]}
+                error={ruleErrors[key]}
+                onDecide={decision => onRuleDecision(item, decision)}
+              />
+            </DecisionCard>
           );
         })}
         {approvals.map(({ child, approval }) => {
           const key = `${entityKey(child)}/${child.runId}/${approval.id}`;
           return (
-            <article key={key} aria-label={`Child approval: ${child.title}`}>
-              <ListRow density="block" columns={COLUMNS}>
-                <div className="min-w-0 space-y-1">
-                  <CardHeader
-                    title={child.title}
-                    what={`${approvalKindLabels[approval.kind]} · ${approval.title}`}
-                    onOpen={() => onOpen(entityKey(child))}
-                  />
-                  <CodeBlock
-                    code={approval.detail.slice(0, 4000)}
-                    wrap
-                    maxHeightClassName="max-h-32"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 self-center">
-                  {(['accept', 'decline'] as const).map(decision => (
-                    <Button
-                      key={decision}
-                      variant={decision === 'accept' ? 'secondary' : 'ghost'}
-                      disabled={!enabled || !!approvalPending[key]}
-                      onClick={() =>
-                        onApproval(
-                          {
-                            sessionId: child.id,
-                            runId: child.runId!,
-                            requestId: approval.id,
-                            decision,
-                            ...(approval.fingerprint
-                              ? { fingerprint: approval.fingerprint }
-                              : {}),
-                          },
-                          child.hostId,
-                        )
-                      }
-                    >
-                      {decision === 'accept' ? 'Allow once' : 'Deny'}
-                    </Button>
-                  ))}
-                </div>
-              </ListRow>
-            </article>
+            <DecisionCard
+              key={key}
+              aria-label={`Child approval: ${child.title}`}
+              kind="operation"
+              typeLabel={approvalKindLabels[approval.kind]}
+              title={child.title}
+              onOpen={() => onOpen(entityKey(child))}
+              summary={approval.title}
+              details={
+                <CodeBlock
+                  code={approval.detail.slice(0, 4000)}
+                  wrap
+                  maxHeightClassName="max-h-32"
+                />
+              }
+            >
+              <DecisionActions inline>
+                {(['accept', 'decline'] as const).map(decision => (
+                  <Button
+                    key={decision}
+                    variant={decision === 'accept' ? 'secondary' : 'ghost'}
+                    disabled={!enabled || !!approvalPending[key]}
+                    onClick={() =>
+                      onApproval(
+                        {
+                          sessionId: child.id,
+                          runId: child.runId!,
+                          requestId: approval.id,
+                          decision,
+                          ...(approval.fingerprint
+                            ? { fingerprint: approval.fingerprint }
+                            : {}),
+                        },
+                        child.hostId,
+                      )
+                    }
+                  >
+                    {decision === 'accept' ? 'Allow once' : 'Deny'}
+                  </Button>
+                ))}
+              </DecisionActions>
+            </DecisionCard>
           );
         })}
         {plans.map(child => (
-          <article
+          <DecisionCard
             key={`${entityKey(child)}/plan`}
             aria-label={`Child plan: ${child.title}`}
+            typeLabel="Plan ready"
+            title={child.title}
+            onOpen={() => onOpen(entityKey(child))}
+            details={<DetailText scroll>{child.plan?.text}</DetailText>}
+            detailsLabel="Read plan"
           >
-            <ListRow density="block" columns={COLUMNS}>
-              <div className="min-w-0 space-y-1">
-                <CardHeader
-                  title={child.title}
-                  what="Plan ready"
-                  onOpen={() => onOpen(entityKey(child))}
-                />
-                <Disclosure mode="native" title="Read plan">
-                  <p className="max-h-64 overflow-y-auto text-ui whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {child.plan?.text}
-                  </p>
-                </Disclosure>
-              </div>
-              <PlanDecision session={child} actions={stages} compact />
-            </ListRow>
-          </article>
+            <PlanDecision session={child} actions={stages} compact />
+          </DecisionCard>
         ))}
         {questions.map(({ child, question }) => (
-          <article
+          <DecisionCard
             key={`${entityKey(child)}/${question.id}`}
             aria-label={`Child question: ${child.title}`}
+            typeLabel="Question"
+            title={child.title}
+            onOpen={() => onOpen(entityKey(child))}
+            summary={question.question.question}
           >
-            <ListRow density="block" columns={COLUMNS}>
-              <div className="min-w-0 space-y-1">
-                <CardHeader
-                  title={child.title}
-                  what="Question"
-                  onOpen={() => onOpen(entityKey(child))}
-                />
-                <p className="text-ui [overflow-wrap:anywhere]">
-                  {question.question.question}
-                </p>
-              </div>
-              <QuestionAnswer
-                session={child}
-                record={question}
-                actions={stages}
-                compact
-              />
-            </ListRow>
-          </article>
+            <QuestionAnswer
+              session={child}
+              record={question}
+              actions={stages}
+              compact
+            />
+          </DecisionCard>
         ))}
       </ListGroup>
       {!enabled && (

@@ -3,6 +3,7 @@ import { errorDetail, type Session } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { StatusMessage } from '@/shared/ui/status-message';
 import type { DecideChildSteering } from './session-mode-host';
+import { DecisionActions } from '@/entities/review/decision-actions';
 
 export type SteeringRequest = NonNullable<Session['steeringRequests']>[number];
 
@@ -45,7 +46,10 @@ export function SteeringDecisionActions({
     }
   };
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <DecisionActions
+      inline
+      status={error && <StatusMessage tone="error">{error}</StatusMessage>}
+    >
       <Button
         size="xs"
         disabled={!enabled || pending}
@@ -61,7 +65,6 @@ export function SteeringDecisionActions({
       >
         Decline
       </Button>
-      {error && <StatusMessage tone="error">{error}</StatusMessage>}
-    </div>
+    </DecisionActions>
   );
 }
