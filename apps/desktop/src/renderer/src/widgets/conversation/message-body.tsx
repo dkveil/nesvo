@@ -15,9 +15,6 @@ import {
   useContext,
   useDeferredValue,
   useMemo,
-  useEffect,
-  useRef,
-  useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
@@ -34,11 +31,13 @@ import remarkGfm from 'remark-gfm';
 import { InlineFileCode, MessageLink } from './message-links';
 import { MessageLinkContext } from './message-link-context';
 import { fileTarget } from './message-link-target';
-import { Check, Copy, WrapText } from 'lucide-react';
 import type { MessageAttachment } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { IconButton } from '@/shared/ui/icon-button';
+import { CodeBlock } from '@/shared/ui/code-block';
+import { Image } from '@/shared/ui/figure';
+import { Heading } from '@/shared/ui/heading';
+import { List, ListItem } from '@/shared/ui/list';
+import { Separator } from '@/shared/ui/separator';
 import {
   attachmentIndexOf,
   hasPlacedAttachments,
@@ -52,7 +51,6 @@ type InlineAttachmentRenderer = (index: number) => ReactNode;
 const InlineAttachmentContext = createContext<InlineAttachmentRenderer | null>(
   null,
 );
-const COPIED_FEEDBACK_MS = 1_500;
 
 type HastNode = {
   type: string;
@@ -189,67 +187,18 @@ const externalUrl = (href: string | undefined) => {
   }
 };
 
-function CodeBlock({ children, node }: ComponentProps<'pre'> & ExtraProps) {
-  const [wrap, setWrap] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+function MarkdownCode({ children, node }: ComponentProps<'pre'> & ExtraProps) {
   const code = isValidElement<ComponentProps<'code'>>(children)
     ? children.props
     : { className: undefined, children };
-  const language = languageOf(code.className);
-  const handleCopy = () => {
-    const text = node ? textOf(node).replace(/\n$/, '') : '';
-    void navigator.clipboard.writeText(text).then(
-      () => {
-        setCopied(true);
-        window.clearTimeout(copiedTimer.current);
-        copiedTimer.current = window.setTimeout(
-          () => setCopied(false),
-          COPIED_FEEDBACK_MS,
-        );
-      },
-      () => setCopied(false),
-    );
-  };
   return (
-    <figure
-      aria-label={language ? `Code: ${language}` : 'Code'}
-      className="overflow-hidden rounded-surface border bg-code-background"
+    <CodeBlock
+      code={node ? textOf(node).replace(/\n$/, '') : ''}
+      language={languageOf(code.className)}
+      wrapToggle
     >
-      <figcaption className="flex h-8 items-center justify-between gap-2 pr-1 pl-3 text-2xs text-muted-foreground">
-        <Text mono className="truncate">
-          {language || 'text'}
-        </Text>
-        <span className="flex items-center gap-0.5">
-          <IconButton
-            label={copied ? 'Copied' : 'Copy code'}
-            size={24}
-            onClick={handleCopy}
-          >
-            {copied ? <Check className="text-success-foreground" /> : <Copy />}
-          </IconButton>
-          <IconButton
-            label="Wrap code lines"
-            size={24}
-            pressed={wrap}
-            onClick={() => setWrap(value => !value)}
-          >
-            <WrapText />
-          </IconButton>
-        </span>
-      </figcaption>
-      <pre
-        className={cn(
-          'max-h-[28rem] overflow-auto px-3 pb-3 font-mono text-xs leading-5',
-          wrap
-            ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-            : 'whitespace-pre [overflow-wrap:normal]',
-        )}
-      >
-        <code className={code.className}>{code.children}</code>
-      </pre>
-    </figure>
+      {code.children}
+    </CodeBlock>
   );
 }
 
@@ -263,23 +212,17 @@ function MarkdownLink({ href, children }: ComponentProps<'a'> & ExtraProps) {
 
 const components: Components = {
   h1: ({ children }) => (
-    <h1 className="mt-5 text-lg leading-7 font-semibold first:mt-0">
+    <Heading as="h1" level="page">
       {children}
-    </h1>
+    </Heading>
   ),
   h2: ({ children }) => (
-    <h2 className="mt-5 text-base leading-6 font-semibold first:mt-0">
+    <Heading as="h2" level="page">
       {children}
-    </h2>
+    </Heading>
   ),
-  h3: ({ children }) => (
-    <h3 className="mt-6 mb-2 text-title font-semibold first:mt-0">
-      {children}
-    </h3>
-  ),
-  h4: ({ children }) => (
-    <h4 className="mt-4 leading-6 font-semibold first:mt-0">{children}</h4>
-  ),
+  h3: ({ children }) => <Heading as="h3">{children}</Heading>,
+  h4: ({ children }) => <Heading as="h3">{children}</Heading>,
   p: ({ children }) => <p className="whitespace-pre-wrap">{children}</p>,
   strong: ({ children }) => (
     <Text as="strong" weight="semibold">
@@ -287,39 +230,26 @@ const components: Components = {
     </Text>
   ),
   ul: ({ children, className }) => (
-    <ul
-      className={cn(
-        'space-y-1',
-        className?.includes('contains-task-list')
-          ? 'list-none [li_&]:ml-5'
-          : 'ml-5 list-disc',
-      )}
+    <List
+      markers={!className?.includes('contains-task-list')}
+      className="space-y-1"
     >
       {children}
-    </ul>
+    </List>
   ),
   ol: ({ children, start }) => (
-    <ol start={start} className="ml-5 list-decimal space-y-1">
+    <List ordered markers {...{ start }} className="space-y-1">
       {children}
-    </ol>
+    </List>
   ),
-  li: ({ children, className }) => (
-    <li
-      className={cn(
-        'pl-0.5 [&>ol]:mt-1 [&>p+p]:mt-2 [&>ul]:mt-1',
-        className?.includes('task-list-item') && 'list-none pl-0',
-      )}
-    >
-      {children}
-    </li>
-  ),
+  li: ({ children }) => <ListItem className="space-y-1">{children}</ListItem>,
   input: ({ type, checked }) =>
     type === 'checkbox' ? (
       <Checkbox
         checked={!!checked}
         aria-readonly
         tabIndex={-1}
-        className="pointer-events-none mr-2 inline-grid translate-y-0.5"
+        className="pointer-events-none mr-2 inline-grid"
       />
     ) : null,
   blockquote: ({ children }) => (
@@ -327,24 +257,18 @@ const components: Components = {
       {children}
     </blockquote>
   ),
-  hr: () => <hr className="border-border" />,
+  hr: () => <Separator />,
   code: ({ children, className }) => (
     <InlineFileCode candidate={typeof children === 'string' ? children : ''}>
       <InlineCode className={className}>{children}</InlineCode>
     </InlineFileCode>
   ),
-  pre: CodeBlock,
+  pre: MarkdownCode,
   a: MarkdownLink,
   img: ({ src, alt }) => {
     const source = typeof src === 'string' ? src : '';
     if (source.startsWith('data:image/'))
-      return (
-        <img
-          src={source}
-          alt={alt ?? ''}
-          className="max-w-full rounded-control"
-        />
-      );
+      return <Image src={source} alt={alt ?? ''} />;
     return (
       <MarkdownLink href={source}>
         {alt || externalUrl(source) || 'image'}
@@ -400,35 +324,36 @@ export const MessageBody = memo(function MessageBody({
     [inline, attachments, renderAttachment],
   );
   return (
-    <div
-      className={cn('min-w-0 space-y-3 [overflow-wrap:anywhere]', className)}
-    >
-      {streaming || !readyForMarkdown ? (
-        <p className="whitespace-pre-wrap">{body}</p>
-      ) : (
-        <InlineAttachmentContext.Provider value={renderIndex}>
-          <MessageLinkContext.Provider
-            value={githubPullRequestUrl ? null : linkContext}
-          >
-            <Markdown
-              remarkPlugins={remarkPlugins}
-              rehypePlugins={plugins}
-              components={components}
-              urlTransform={(url, key, node) => {
-                if (node.tagName !== 'a' || key !== 'href')
-                  return defaultUrlTransform(url);
-                if (!githubPullRequestUrl) return url;
-                if (!url || !URL.canParse(url, githubPullRequestUrl)) return '';
-                return (
-                  externalUrl(new URL(url, githubPullRequestUrl).href) ?? ''
-                );
-              }}
+    <Text as="div" breakAnywhere className={className}>
+      <div className="min-w-0 space-y-3">
+        {streaming || !readyForMarkdown ? (
+          <p className="whitespace-pre-wrap">{body}</p>
+        ) : (
+          <InlineAttachmentContext.Provider value={renderIndex}>
+            <MessageLinkContext.Provider
+              value={githubPullRequestUrl ? null : linkContext}
             >
-              {markdown}
-            </Markdown>
-          </MessageLinkContext.Provider>
-        </InlineAttachmentContext.Provider>
-      )}
-    </div>
+              <Markdown
+                remarkPlugins={remarkPlugins}
+                rehypePlugins={plugins}
+                components={components}
+                urlTransform={(url, key, node) => {
+                  if (node.tagName !== 'a' || key !== 'href')
+                    return defaultUrlTransform(url);
+                  if (!githubPullRequestUrl) return url;
+                  if (!url || !URL.canParse(url, githubPullRequestUrl))
+                    return '';
+                  return (
+                    externalUrl(new URL(url, githubPullRequestUrl).href) ?? ''
+                  );
+                }}
+              >
+                {markdown}
+              </Markdown>
+            </MessageLinkContext.Provider>
+          </InlineAttachmentContext.Provider>
+        )}
+      </div>
+    </Text>
   );
 });

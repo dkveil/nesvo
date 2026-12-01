@@ -14,6 +14,8 @@ import {
 } from '@/shared/ui/context-menu';
 import { Chip } from '@/shared/ui/chip';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
+import { Link } from '@/shared/ui/link';
+import { Text } from '@/shared/ui/text';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -208,12 +210,16 @@ export function MessageLink({
             <span>{label ?? 'Preview :' + target.port}</span>
           </Chip>
         </PopoverTrigger>
-        <PopoverContent surface="solid" size="md" className="space-y-2 text-xs">
-          <p className="font-medium">{scope.hostName}</p>
-          <p className="text-muted-foreground">
+        <PopoverContent surface="solid" size="md" className="space-y-2">
+          <Text as="p" size="xs" weight="medium">
+            {scope.hostName}
+          </Text>
+          <Text as="p" size="xs" tone="muted">
             This port is on {scope.hostName}. Open it from that computer.
-          </p>
-          <p className="select-all [overflow-wrap:anywhere]">{target.url}</p>
+          </Text>
+          <Text as="p" size="xs" breakAnywhere>
+            {target.url}
+          </Text>
         </PopoverContent>
       </Popover>
     );
@@ -249,15 +255,11 @@ function ExternalMessageLink({
 }) {
   const openExternal = useContext(ExternalLinkContext);
   return (
-    <a
+    <Link
       href={url}
       title={url}
-      rel="noreferrer"
-      className="underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground"
-      onClick={event => {
-        event.preventDefault();
-        openExternal(url);
-      }}
+      external
+      onOpen={openExternal}
       onAuxClick={event => {
         if (event.button === 1) {
           event.preventDefault();
@@ -265,11 +267,7 @@ function ExternalMessageLink({
         }
       }}
     >
-      {children}{' '}
-      <ExternalLink
-        aria-hidden="true"
-        className="inline size-3 align-text-bottom text-muted-foreground"
-      />
-    </a>
+      {children}
+    </Link>
   );
 }

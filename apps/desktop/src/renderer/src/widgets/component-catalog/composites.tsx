@@ -27,7 +27,12 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { Indicator } from '@/shared/ui/indicator';
 import { ListGroup } from '@/shared/ui/list-group';
 import { ListRow } from '@/shared/ui/list-row';
-import { MessageBubble } from '@/shared/ui/message-bubble';
+import { CopyButton } from '@/shared/ui/copy-button';
+import {
+  MessageActions,
+  MessageBubble,
+  MessageFrame,
+} from '@/shared/ui/message-bubble';
 import { MeterRow, MeterRows } from '@/shared/ui/meter-row';
 import {
   ActionContextMenu,
@@ -172,6 +177,17 @@ function MeterAndBubbleSpecimens() {
           <p className="whitespace-pre-line">{LONG_PROMPT}</p>
         </MessageBubble>
       </div>
+      <MessageFrame operator aria-label="You">
+        <MessageBubble>An operator message in its frame.</MessageBubble>
+      </MessageFrame>
+      <MessageFrame deferred aria-label="Agent">
+        <p className="text-ui">
+          An agent reply. Hover it to reveal its actions.
+        </p>
+        <MessageActions>
+          <CopyButton text="An agent reply." label="Copy message" />
+        </MessageActions>
+      </MessageFrame>
     </Specimen>
   );
 }

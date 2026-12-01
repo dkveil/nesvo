@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { attachmentKind, type MessageAttachment } from '@nesvo/contracts';
 import { statusLabels, type Provider, type Session } from '@/entities/session';
-import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { SkillChip } from '@/entities/skill/skill-chip';
 import { MessageAttachments } from '@/features/attach-files/attachment-tray';
@@ -10,8 +9,13 @@ import { CodeCommentCards } from '@/features/code-comments/code-comment-card';
 import { Separator } from '@/shared/ui/separator';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { isShownInText } from './attachment-markers';
-import { MessageBubble } from '@/shared/ui/message-bubble';
-import { CopyMessageButton } from './copy-message-button';
+import {
+  MessageActions,
+  MessageBubble,
+  MessageFrame,
+} from '@/shared/ui/message-bubble';
+import { CopyButton } from '@/shared/ui/copy-button';
+import { Text } from '@/shared/ui/text';
 import { interruptionLabels } from './interruption-labels';
 import { failureTitle } from './failure-notice-copy';
 import { isLongPrompt } from './long-prompt';
@@ -163,6 +167,10 @@ export const MessageArticle = memo(function MessageArticle({
     return () => observer.disconnect();
   }, [deferred, visited]);
   const visibleContent = !deferred || visited;
+  const showSkill =
+    message.author === 'operator' && !!(message.skill || message.skillId);
+  const showState =
+    message.author === 'agent' && message.state !== 'completed' && !activity;
   const stripAttachments = (message.attachments ?? []).filter(
     attachment =>
       attachmentKind(attachment.mediaType) === 'image' ||
@@ -172,53 +180,47 @@ export const MessageArticle = memo(function MessageArticle({
     <>
       {compacted && <Separator label="Conversation compacted" />}
       {threadStart && <Separator label="Session restarted" />}
-      {selectionChange && (
-        <Separator
-          label={selectionChange}
-          className="text-xs font-medium text-foreground"
-        />
-      )}
-      <article
+      {selectionChange && <Separator label={selectionChange} />}
+      <MessageFrame
         ref={article}
         id={`message-${message.id}`}
         data-message-id={message.id}
         aria-label={actor ?? (message.author === 'operator' ? 'You' : provider)}
         data-author={message.author}
         aria-busy={live || undefined}
-        className={cn(
-          'group space-y-2 rounded-control',
-          message.author === 'operator' && 'flex flex-col items-end',
-          deferred && 'content-visibility-auto',
-        )}
+        operator={message.author === 'operator'}
+        deferred={deferred}
       >
         {visibleContent ? (
           <>
-            <div className="flex max-w-full items-center gap-2 text-xs empty:hidden">
-              {actor && (
-                <span className="text-muted-foreground">
-                  {actor}
-                  {message.steering ? ' · Steered' : ''}
-                </span>
-              )}
-              {message.author === 'operator' &&
-                (message.skill || message.skillId) && (
+            {(actor || showSkill || showState) && (
+              <Text
+                as="div"
+                size="xs"
+                className="flex max-w-full items-center gap-2"
+              >
+                {actor && (
+                  <Text tone="muted">
+                    {actor}
+                    {message.steering ? ' · Steered' : ''}
+                  </Text>
+                )}
+                {showSkill && (
                   <SkillChip
                     skill={message.skill}
                     hash={message.skillHash}
                     sent
-                    className="max-w-[70%]"
                   />
                 )}
-              {message.author === 'agent' &&
-                message.state !== 'completed' &&
-                !activity && (
+                {showState && (
                   <Badge>
                     <span>{statusLabels[message.state]}</span>
                   </Badge>
                 )}
-            </div>
+              </Text>
+            )}
             {message.costWarning && (
-              <StatusMessage variant="notice" className="bg-accent">
+              <StatusMessage variant="notice">
                 {message.costWarning}
               </StatusMessage>
             )}
@@ -244,11 +246,12 @@ export const MessageArticle = memo(function MessageArticle({
                   />
                 </MessageBubble>
               ) : (
-                <MessageBody
-                  body={displayBody ?? message.body}
-                  streaming={live}
-                  className="w-full text-ui leading-relaxed"
-                />
+                <Text as="div" size="ui" relaxed className="w-full">
+                  <MessageBody
+                    body={displayBody ?? message.body}
+                    streaming={live}
+                  />
+                </Text>
               ))}
             {message.author === 'operator' &&
               !!message.codeComments?.length && (
@@ -258,9 +261,12 @@ export const MessageArticle = memo(function MessageArticle({
               message.author === 'agent' &&
               !live &&
               message.body && (
-                <div className="flex items-center opacity-0 transition-opacity duration-base ease-out group-hover:opacity-100 focus-within:opacity-100">
-                  <CopyMessageButton body={displayBody ?? message.body} />
-                </div>
+                <MessageActions>
+                  <CopyButton
+                    text={displayBody ?? message.body}
+                    label="Copy message"
+                  />
+                </MessageActions>
               )}
             {showInterruption &&
               message.failureCause &&
@@ -284,7 +290,7 @@ export const MessageArticle = memo(function MessageArticle({
         ) : (
           <div aria-hidden="true" className="h-32" />
         )}
-      </article>
+      </MessageFrame>
     </>
   );
 }, sameArticle);

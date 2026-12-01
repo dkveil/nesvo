@@ -94,7 +94,7 @@ export function CodeBlock({
         )}
         {...props}
       >
-        {children ?? <code>{code}</code>}
+        <code>{children ?? code}</code>
       </pre>
       {!heading && copyButton}
     </div>

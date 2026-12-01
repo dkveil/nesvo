@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { parsePatchFiles } from '@pierre/diffs';
 import { FileDiff, Folder } from 'lucide-react';
-import { DiffStat } from '@/entities/file-change';
+import { ChangedFileRow, DiffStat } from '@/entities/file-change';
 import type { Review } from '@/entities/review';
 import { Button } from '@/shared/ui/button';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { FileTypeIcon } from '@/shared/ui/file-type-icon';
-import { ListRow } from '@/shared/ui/list-row';
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
 
 type Counts = { additions: number; deletions: number };
 type Change = Counts & { path: string; name: string };
@@ -88,14 +89,12 @@ function TreeRows({
         </Disclosure>
       ))}
       {node.files.map(file => (
-        <ListRow
+        <ChangedFileRow
           key={file.path}
-          size="sm"
+          path={file.name}
           leading={<FileTypeIcon name={file.name} />}
-          title={file.name}
-          trailing={
-            <DiffStat additions={file.additions} deletions={file.deletions} />
-          }
+          additions={file.additions}
+          deletions={file.deletions}
           mainProps={{ title: file.path }}
           onClick={() => onOpen(file.path)}
         />
@@ -114,16 +113,22 @@ export function TurnChanges({
   const tree = useMemo(() => changesTree(review), [review]);
   const count = review.diff.files.length;
   return (
-    <section aria-label="Turn changes" className="border-t border-border pt-1">
+    <section aria-label="Turn changes" className="space-y-1">
+      <Separator />
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium">
+        <Text
+          as="div"
+          size="xs"
+          weight="medium"
+          className="flex items-center gap-2"
+        >
           <span>
             {count === 1 ? '1 changed file' : count + ' changed files'}
           </span>
           {tree && (
             <DiffStat additions={tree.additions} deletions={tree.deletions} />
           )}
-        </div>
+        </Text>
         <Button size="xs" variant="ghost" onClick={() => onOpen(review.id)}>
           <FileDiff />
           Open diff

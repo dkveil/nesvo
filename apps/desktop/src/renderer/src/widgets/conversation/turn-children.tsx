@@ -6,6 +6,7 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { elapsedLabel } from '@/entities/activity';
 import { ProviderGlyph, type Session } from '@/entities/session';
 import { ListRow } from '@/shared/ui/list-row';
+import { Text } from '@/shared/ui/text';
 
 import { activeChild } from '@/widgets/delegations/worker-status';
 
@@ -28,11 +29,7 @@ export function TurnChildren({
     return () => window.clearInterval(timer);
   }, [live]);
   return (
-    <ListGroup
-      as="section"
-      aria-label="Child sessions"
-      className="border-y border-border"
-    >
+    <ListGroup as="section" aria-label="Child sessions">
       {children.map(child => {
         const running = activeChild(child);
         const needsDecision =
@@ -85,11 +82,11 @@ export function TurnChildren({
             }
             trailing={
               <>
-                <span className="text-ui leading-5">{status}</span>
+                <Text size="ui">{status}</Text>
                 {start && (running || end) && (
-                  <span className="text-ui leading-5">
+                  <Text size="ui" tabular>
                     {elapsedLabel(start, running ? null : (end ?? null), now)}
-                  </span>
+                  </Text>
                 )}
                 <ChevronRight aria-hidden="true" className="size-3.5" />
               </>
