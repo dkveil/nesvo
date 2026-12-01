@@ -1,4 +1,5 @@
 import { HelperText } from '@/shared/ui/helper-text';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { ListItem } from '@/shared/ui/list';
 import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
@@ -121,9 +122,9 @@ export function InspectorGateRules({
                 )}
                 <Text size="2xs" as="p" className="mt-1">
                   {rule.provenance.step ? `${rule.provenance.step} · ` : ''}
-                  <time dateTime={rule.provenance.date}>
+                  <RelativeTime at={rule.provenance.date} hint={false}>
                     {formatDate(rule.provenance.date)}
-                  </time>
+                  </RelativeTime>
                 </Text>
               </Disclosure>
               {rule.undo && <GateRuleUndo hostId={hostId} input={rule.undo} />}

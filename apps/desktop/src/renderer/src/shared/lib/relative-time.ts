@@ -10,3 +10,15 @@ export function formatRelativeTime(isoDate: string, now: number) {
   if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)}h`;
   return `${Math.floor(elapsed / DAY_MS)}d`;
 }
+
+export function formatCountdown(isoDate: string, now: number) {
+  const minutes = Math.ceil((Date.parse(isoDate) - now) / MINUTE_MS);
+  if (!Number.isFinite(minutes) || minutes <= 0) return '';
+  if (minutes < 2) return 'in under a minute';
+  const days = Math.floor(minutes / (DAY_MS / MINUTE_MS));
+  const hours = Math.floor(minutes / (HOUR_MS / MINUTE_MS)) % 24;
+  const rest = minutes % 60;
+  if (days) return `in ${days}d${hours ? ` ${hours}h` : ''}`;
+  if (hours) return `in ${hours}h${rest ? ` ${rest}m` : ''}`;
+  return `in ${rest}m`;
+}

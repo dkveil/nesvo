@@ -1,4 +1,5 @@
 import { Separator } from '@/shared/ui/separator';
+import { RelativeTime } from '@/shared/ui/relative-time';
 import { ListItem, List } from '@/shared/ui/list';
 import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
@@ -73,9 +74,9 @@ function TreeNode({
               variant={status === 'Running' ? 'spinner' : 'solid'}
             />
             {status}
-            <time dateTime={startedAt}>
+            <RelativeTime at={startedAt} hint={false}>
               {elapsedLabel(startedAt, finishedAt, now)}
-            </time>
+            </RelativeTime>
           </Text>
         }
         mainProps={{ 'aria-label': `Open ${session.title}, ${status}` }}
