@@ -55,16 +55,30 @@ export function TabsRoot<T extends string>({
   );
 }
 
+const offsetWithin = (element: HTMLElement, container: HTMLElement) => {
+  let left = 0;
+  let node: Element | null = element;
+  while (node instanceof HTMLElement && node !== container) {
+    left += node.offsetLeft;
+    node = node.offsetParent;
+  }
+  return left;
+};
+
 function useIndicator(active: string, layoutKey: string) {
   const list = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<Indicator | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
-      const tab = list.current?.querySelector<HTMLElement>(
+      const container = list.current;
+      const tab = container?.querySelector<HTMLElement>(
         '[role="tab"][aria-selected="true"]',
       );
-      if (!tab) return;
-      const next = { left: tab.offsetLeft, width: tab.offsetWidth };
+      if (!container || !tab) return;
+      const next = {
+        left: offsetWithin(tab, container),
+        width: tab.offsetWidth,
+      };
       setIndicator(previous =>
         previous?.left === next.left && previous.width === next.width
           ? previous
