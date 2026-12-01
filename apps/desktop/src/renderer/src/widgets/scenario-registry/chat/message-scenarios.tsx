@@ -592,6 +592,6 @@ export const messageScenarios: Scenario[] = [
   blocked(
     'GA-23b',
     'Pull request chip with live state and actions',
-    'GithubLink reads details through usePullRequestDetails with a module cache (entities/pull-request/use-pull-request-details.ts) and opens links through window.nesvo.openExternal (widgets/conversation/message-links.tsx:29). Inject openExternal through MessageLinkScope and accept preloaded details to show ready, merged and failing-check states.',
+    'GithubLink reads details through usePullRequestDetails with a module cache (entities/pull-request/use-pull-request-details.ts) and opens links through ExternalLinkContext (widgets/conversation/external-link-context.ts:7), which the gallery already provides. Add a PullRequestDetails fixture behind MessageLinkScope.pullRequests to show ready, merged and failing-check states.',
   ),
 ];
