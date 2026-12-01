@@ -111,7 +111,7 @@ export function ThreadCard({
                 </Text>
                 <RelativeTime at={comment.createdAt} now={now} />
               </Text>
-              <Text as="div" size="xs" relaxed>
+              <Text as="div" size="xs" tone="default" relaxed>
                 <MessageBody body={comment.body} />
               </Text>
             </ListItem>

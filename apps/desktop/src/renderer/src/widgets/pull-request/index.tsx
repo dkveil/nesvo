@@ -388,16 +388,6 @@ export default function PullRequestPanel({
             {viewedCount} / {changedPaths.length} viewed
           </Text>
         )}
-        {data?.state === 'open' && (
-          <ReviewControl
-            events={allowedReviewEvents}
-            draft={reviewDraft}
-            blockedReason={blockedReason}
-            state={actions.states.review}
-            onDraftChange={editReview}
-            onSubmit={submitReview}
-          />
-        )}
         {inSession && onExpand && (
           <Hint label="Open in Pull requests" side="bottom">
             <PanelAction
@@ -472,6 +462,16 @@ export default function PullRequestPanel({
                   : undefined,
               })
             }
+          />
+        )}
+        {data?.state === 'open' && (
+          <ReviewControl
+            events={allowedReviewEvents}
+            draft={reviewDraft}
+            blockedReason={blockedReason}
+            state={actions.states.review}
+            onDraftChange={editReview}
+            onSubmit={submitReview}
           />
         )}
         <Hint label="Review with agent" side="bottom">
@@ -618,7 +618,6 @@ export default function PullRequestPanel({
             <Tabs
               label="Pull request sections"
               value={tab}
-
               keepLabelsVisible
               options={
                 inSession
@@ -760,7 +759,7 @@ export default function PullRequestPanel({
           </TabsRoot>
           {sendTargetTitle && tab !== 'summary' && tab !== 'agent-review' && (
             <PanelStrip edge="top" className="py-1">
-              <HelperText className="truncate">
+              <HelperText>
                 Comments go to the composer of{' '}
                 <Text tone="default">{sendTargetTitle}</Text>. Nothing is sent
                 until you press Send.

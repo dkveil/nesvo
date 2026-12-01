@@ -128,18 +128,19 @@ export function SummaryTab({
                     />
                   }
                   title={check.name}
-                  trailing={checkLabel(check)}
-                  actions={
-                    (check.url && (
-                      <IconButton
-                        label={`Open check ${check.name}`}
-                        size={20}
-                        onClick={() => check.url && openExternal(check.url)}
-                      >
-                        <ExternalLink />
-                      </IconButton>
-                    )) ||
-                    undefined
+                  trailing={
+                    <>
+                      {check.url && (
+                        <IconButton
+                          label={`Open check ${check.name}`}
+                          size={20}
+                          onClick={() => check.url && openExternal(check.url)}
+                        >
+                          <ExternalLink />
+                        </IconButton>
+                      )}
+                      <Text size="xs">{checkLabel(check)}</Text>
+                    </>
                   }
                 />
               </ListItem>
