@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ArrowDown, ChevronDown, ListEnd, Square } from 'lucide-react';
+import { ArrowDown, ListEnd, Square } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import {
   delegationActivityTitle,
@@ -38,7 +38,8 @@ import {
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
-import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
+import { ComposerSend, SessionComposer } from '@/shared/ui/composer';
+import { Text } from '@/shared/ui/text';
 import { IconButton } from '@/shared/ui/icon-button';
 import { ScrollArea } from '@/shared/ui/scroll-area';
 import { Separator } from '@/shared/ui/separator';
@@ -55,7 +56,9 @@ import {
   localCommandOf,
   type LocalCommand,
 } from '@/features/select-skill/local-commands';
-import { Popover, PopoverTrigger, PopoverContent } from '@/shared/ui/popover';
+import { DecisionCard } from '@/entities/review/decision-card';
+import { HelperText } from '@/shared/ui/helper-text';
+import { automationRefusal } from '@/features/session-mode/automation-refusal';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
 import type { ValidateApprovalRule } from '@/features/session-mode/session-mode-host';
 import { ModeSwitch } from '@/features/session-mode/mode-switch';
@@ -100,7 +103,10 @@ import {
 } from './message-link-context';
 import type { Review } from '@/entities/review';
 import { TurnChanges } from './turn-changes';
-import { activeChild } from '@/widgets/delegations/worker-status';
+import {
+  activeChild,
+  inlineWorkerIds,
+} from '@/widgets/delegations/worker-status';
 import { TurnChildren } from './turn-children';
 
 const MESSAGE_MAX_LENGTH = 32000;
@@ -110,6 +116,8 @@ const NEAR_BOTTOM_PX = 96;
 const ANNOUNCED_REPLY_LENGTH = 280;
 const EAGER_TAIL_MESSAGES = 8;
 const noActivities: Session['activities'] = [];
+const composerColumn = { maxWidth: 'var(--composer-max-width)' };
+const feedColumn = { maxWidth: 'calc(var(--composer-max-width) + 2.5rem)' };
 
 type ConversationAttachments = ComposerAttachments & {
   support: AttachmentSupport;
@@ -436,6 +444,7 @@ export function Conversation({
       left.createdAt.localeCompare(right.createdAt) ||
       left.id.localeCompare(right.id),
   );
+  const inlineWorkers = inlineWorkerIds(session, workers);
   const wait = session.coordinatorWait;
   const waitingChildren =
     running && wait?.runId === session.runId && !wait.away
@@ -742,7 +751,8 @@ export function Conversation({
         inputAria,
       }) => (
         <form
-          className="mx-auto w-full max-w-(--composer-max-width) space-y-2"
+          className="mx-auto w-full space-y-2"
+          style={composerColumn}
           onDragEnter={event => {
             if (event.dataTransfer.types.includes('Files')) setDragging(true);
           }}
@@ -795,16 +805,17 @@ export function Conversation({
         >
           {mcpNotice}
           {waitingLabel ? (
-            <div className="flex min-h-7 items-center justify-between gap-2 text-xs text-muted-foreground">
+            <Text
+              as="div"
+              size="xs"
+              tone="muted"
+              className="flex min-h-7 items-center justify-between gap-2"
+            >
               {activityBar ?? (
                 <Hint label={waitingLabel + ' · ' + waitingTitles}>
-                  <StatusMessage
-                    icon={false}
-                    className="text-xs [&>div]:truncate"
-                  >
-                    <span className="text-foreground">{waitingLabel}</span> ·{' '}
-                    {waitingTitles}
-                  </StatusMessage>
+                  <Text role="status" className="min-w-0 truncate">
+                    <Text tone="default">{waitingLabel}</Text> · {waitingTitles}
+                  </Text>
                 </Hint>
               )}
               <Button
@@ -815,36 +826,34 @@ export function Conversation({
                 onClick={onStop}
                 aria-label={stopLabel}
               >
-                <Square className="fill-current" />
+                <Square fill="currentColor" />
                 {stopText}
               </Button>
-            </div>
+            </Text>
           ) : (
             activityBar
           )}
           {coordinationFooter}
           {anchor(
-            <Composer
-              className={cn(
-                'z-10 px-2.5 pt-2 pb-1.5',
-                dragging &&
-                  attachments.support.enabled &&
-                  'border-input bg-accent/40',
-              )}
-            >
-              <AttachmentTray
-                items={attachments.items.filter(
-                  item => item.kind === 'image' || item.offset == null,
-                )}
-                onRemove={attachments.onRemove}
-              />
-              {selectedSkill && (
-                <SelectedSkillChip
-                  skill={selectedSkill}
-                  onRemove={() => onSkillChange(null)}
+            <SessionComposer
+              dragging={dragging && attachments.support.enabled}
+              tray={
+                <AttachmentTray
+                  items={attachments.items.filter(
+                    item => item.kind === 'image' || item.offset == null,
+                  )}
+                  onRemove={attachments.onRemove}
                 />
-              )}
-              {mentions.wrap(
+              }
+              skill={
+                selectedSkill && (
+                  <SelectedSkillChip
+                    skill={selectedSkill}
+                    onRemove={() => onSkillChange(null)}
+                  />
+                )
+              }
+              editor={mentions.wrap(
                 <div>
                   <ComposerEditor
                     ref={messageInput}
@@ -1000,124 +1009,117 @@ export function Conversation({
                   />
                 </div>,
               )}
-              <ComposerToolbar
-                className="flex-wrap"
-                containerClassName="py-0.5"
-                start={
-                  <>
-                    <AttachButton
-                      support={attachments.support}
-                      disabled={!connected}
-                      onFiles={addFiles}
+              start={
+                <>
+                  <AttachButton
+                    support={attachments.support}
+                    disabled={!connected}
+                    onFiles={addFiles}
+                  />
+                  <ModeSwitch
+                    modeRefusals={
+                      statuses[session.provider].status?.modeRefusals
+                    }
+                    provider={session.provider}
+                    modes={modes}
+                    mode={session.mode}
+                    pendingMode={pendingMode}
+                    disabled={!connected}
+                    readOnlyReason={modeLockedReason}
+                    onChange={chooseMode}
+                  />
+                  {workflowChip}
+                  {mcpChip}
+                  <Text role="status" className="min-w-0 truncate">
+                    {otherRun
+                      ? (otherRunLabel ?? 'Waiting for this folder')
+                      : uploading
+                        ? 'Attaching files…'
+                        : running && draft.trim()
+                          ? 'Will send when this turn ends'
+                          : sending
+                            ? 'Sending…'
+                            : session.delegations.some(
+                                  delegation =>
+                                    delegation.runId === session.runId &&
+                                    delegation.status === 'pending',
+                                )
+                              ? 'Worker approval needed'
+                              : session.pendingApprovals.length > 0
+                                ? 'Approval needed'
+                                : running && !groupRun && !draft.trim()
+                                  ? 'Response in progress'
+                                  : modeNotice}
+                  </Text>
+                </>
+              }
+              end={
+                <>
+                  {contextMeter}
+                  <ModelPicker
+                    open={connected && modelOpen}
+                    onOpenChange={setModelOpen}
+                    provider={session.provider}
+                    model={pendingSelection?.model ?? session.model}
+                    effort={
+                      (pendingSelection
+                        ? pendingSelection.effort
+                        : session.effort) ?? ''
+                    }
+                    statuses={statuses}
+                    disabled={!connected}
+                    lockedProvider
+                    claudeEffort
+                    triggerLabel="Change model"
+                    compact
+                    pending={!!pendingSelection}
+                    triggerClassName="min-w-0 max-w-36 shrink px-1.5"
+                    onChange={(_provider, nextModel, nextEffort) =>
+                      chooseModel(nextModel, nextEffort)
+                    }
+                    onRefreshProvider={onRefreshProvider}
+                  />
+                  {running && hasMessage && queueButton}
+                  {running && steerDraft && !!draft.trim() && (
+                    <ComposerSend
+                      label="Steer"
+                      disabled={!canSubmit}
+                      shortcut="Enter"
                     />
-                    <ModeSwitch
-                      modeRefusals={
-                        statuses[session.provider].status?.modeRefusals
-                      }
-                      provider={session.provider}
-                      modes={modes}
-                      mode={session.mode}
-                      pendingMode={pendingMode}
-                      disabled={!connected}
-                      readOnlyReason={modeLockedReason}
-                      onChange={chooseMode}
-                    />
-                    {workflowChip}
-                    {mcpChip}
-                    <StatusMessage icon={false} className="[&>div]:truncate">
-                      {otherRun
-                        ? (otherRunLabel ?? 'Waiting for this folder')
-                        : uploading
-                          ? 'Attaching files…'
-                          : running && draft.trim()
-                            ? 'Will send when this turn ends'
-                            : sending
-                              ? 'Sending…'
-                              : session.delegations.some(
-                                    delegation =>
-                                      delegation.runId === session.runId &&
-                                      delegation.status === 'pending',
-                                  )
-                                ? 'Worker approval needed'
-                                : session.pendingApprovals.length > 0
-                                  ? 'Approval needed'
-                                  : running && !groupRun && !draft.trim()
-                                    ? 'Response in progress'
-                                    : modeNotice}
-                    </StatusMessage>
-                  </>
-                }
-                end={
-                  <>
-                    {contextMeter}
-                    <ModelPicker
-                      open={connected && modelOpen}
-                      onOpenChange={setModelOpen}
-                      provider={session.provider}
-                      model={pendingSelection?.model ?? session.model}
-                      effort={
-                        (pendingSelection
-                          ? pendingSelection.effort
-                          : session.effort) ?? ''
-                      }
-                      statuses={statuses}
-                      disabled={!connected}
-                      lockedProvider
-                      claudeEffort
-                      triggerLabel="Change model"
-                      compact
-                      pending={!!pendingSelection}
-                      triggerClassName="min-w-0 max-w-36 shrink px-1.5"
-                      onChange={(_provider, nextModel, nextEffort) =>
-                        chooseModel(nextModel, nextEffort)
-                      }
-                      onRefreshProvider={onRefreshProvider}
-                    />
-                    {running && hasMessage && queueButton}
-                    {running && steerDraft && !!draft.trim() && (
-                      <ComposerSend
-                        label="Steer"
-                        disabled={!canSubmit}
-                        shortcut="Enter"
-                      />
-                    )}
-                    {running ? (
-                      !waitingLabel && (
-                        <Hint
-                          label={
-                            groupRun
-                              ? 'Stop this session and its workers'
-                              : 'Stop this session'
-                          }
+                  )}
+                  {running ? (
+                    !waitingLabel && (
+                      <Hint
+                        label={
+                          groupRun
+                            ? 'Stop this session and its workers'
+                            : 'Stop this session'
+                        }
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!connected || session.status === 'stopping'}
+                          onClick={onStop}
+                          aria-label={stopLabel}
                         >
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="rounded-full"
-                            disabled={
-                              !connected || session.status === 'stopping'
-                            }
-                            onClick={onStop}
-                            aria-label={stopLabel}
-                          >
-                            <Square className="fill-current" />
-                            {stopText}
-                          </Button>
-                        </Hint>
-                      )
-                    ) : otherRun ? (
-                      queueButton
-                    ) : (
-                      <ComposerSend
-                        disabled={!hasMessage || !canSubmit}
-                        shortcut="Enter"
-                      />
-                    )}
-                  </>
-                }
-              />
-            </Composer>,
+                          <Square fill="currentColor" />
+                          {stopText}
+                        </Button>
+                      </Hint>
+                    )
+                  ) : otherRun ? (
+                    queueButton
+                  ) : (
+                    <ComposerSend
+                      disabled={!hasMessage || !canSubmit}
+                      shortcut="Enter"
+                    />
+                  )}
+                </>
+              }
+            />,
           )}
           {notice}
           {steeringFeedback && (
@@ -1248,7 +1250,8 @@ export function Conversation({
         >
           <div
             ref={feed}
-            className="mx-auto w-full max-w-[calc(var(--composer-max-width)+2.5rem)] space-y-6 px-5 py-6"
+            className="mx-auto w-full space-y-6 px-5 py-6"
+            style={feedColumn}
           >
             {earlierAvailable && (
               <div
@@ -1287,10 +1290,7 @@ export function Conversation({
                 {stageItems(stagesBefore)}
                 {session.messages[0]?.origin === 'imported' &&
                   firstIndex === 0 && (
-                    <Separator
-                      label="Imported conversation · read-only at import"
-                      className="text-xs"
-                    />
+                    <Separator label="Imported conversation · read-only at import" />
                   )}
                 {session.messages.map((message, index) => {
                   const live =
@@ -1310,8 +1310,10 @@ export function Conversation({
                   const children = lastOfTurn
                     ? workersByAge.filter(
                         child =>
-                          child.parentRunId === message.runId ||
-                          sent.has(child.id),
+                          (child.parentRunId === message.runId ||
+                            sent.has(child.id)) &&
+                          (child.role !== 'worker' ||
+                            inlineWorkers.has(child.id)),
                       )
                     : [];
                   const wakeTitles =
@@ -1636,7 +1638,7 @@ export function Conversation({
                     )
                   : undefined;
               const label = target
-                ? `${approval.title} · ${directoryLabel(target)}`
+                ? `${approval.title} · ${/[*?]/.test(target) ? target : directoryLabel(target)}`
                 : (approval.label ??
                   (approval.kind === 'command'
                     ? approval.detail.split('\n')[0] || approval.title
@@ -1655,59 +1657,61 @@ export function Conversation({
                   key={`${session.runId}/${approval.id}`}
                   id={`approval-${approval.id}`}
                   aria-label="Operation approval"
-                  className="min-w-0 space-y-2 border-y py-2"
+                  className="min-w-0"
                 >
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        title={label}
-                        className="w-full justify-between border-0 px-0"
-                        size="sm"
-                        aria-label={`Review operation details: ${label}`}
-                      >
-                        <span className="min-w-0 truncate text-ui">
-                          {label}
-                        </span>
-                        <ChevronDown className="text-muted-foreground" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      size="lg"
-                      surface="solid"
-                      padding="sm"
-                      aria-label={approval.title}
-                    >
-                      <p className="helper-text px-2 py-1 [overflow-wrap:anywhere]">
-                        {approval.directory ?? session.directory}
-                      </p>
-                      <CodeBlock
-                        code={approval.detail}
-                        wrap
-                        maxHeightClassName="max-h-60"
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <ApprovalActions
-                    approval={approval}
-                    sessionId={session.id}
-                    runId={session.runId ?? ''}
-                    hostId={session.hostId}
-                    enabled={enabled}
-                    validateRule={validateApprovalRule}
-                    onDecide={decision =>
-                      onApproval({ requestId: approval.id, ...decision })
+                  <DecisionCard
+                    kind="operation"
+                    typeLabel="Operation approval"
+                    title={label}
+                    data-approval-id={approval.id}
+                    details={
+                      <div className="space-y-1.5">
+                        <HelperText breakAnywhere>
+                          {approval.directory ?? session.directory}
+                        </HelperText>
+                        <CodeBlock
+                          code={approval.detail}
+                          aria-label="Operation"
+                          wrap
+                          maxHeightClassName="max-h-60"
+                        />
+                        {approval.automation ? (
+                          <HelperText data-automation-refusal="">
+                            {automationRefusal(approval.automation)}
+                          </HelperText>
+                        ) : (
+                          approval.allowRuleReason && (
+                            <HelperText>
+                              Always allow unavailable.{' '}
+                              {approval.allowRuleReason}
+                            </HelperText>
+                          )
+                        )}
+                      </div>
                     }
-                  />
-                  {(pending || !enabled) && (
-                    <StatusMessage tone={pending ? 'loading' : 'info'}>
-                      {pending
-                        ? 'Sending decision…'
-                        : 'This request is inactive. Refresh the connection to check its status.'}
-                    </StatusMessage>
-                  )}
+                  >
+                    <ApprovalActions
+                      compact
+                      approval={approval}
+                      sessionId={session.id}
+                      runId={session.runId ?? ''}
+                      hostId={session.hostId}
+                      enabled={enabled}
+                      validateRule={validateApprovalRule}
+                      onDecide={decision =>
+                        onApproval({ requestId: approval.id, ...decision })
+                      }
+                      status={
+                        (pending || !enabled) && (
+                          <StatusMessage tone={pending ? 'loading' : 'info'}>
+                            {pending
+                              ? 'Sending decision…'
+                              : 'This request is inactive. Refresh the connection to check its status.'}
+                          </StatusMessage>
+                        )
+                      }
+                    />
+                  </DecisionCard>
                 </section>
               );
             })}
@@ -1736,7 +1740,10 @@ export function Conversation({
           </div>
         </ScrollArea>
         {empty && !finishedWorktree && (
-          <div className="mx-auto mt-auto w-full max-w-(--composer-max-width) px-5 pt-10 pb-5 text-center">
+          <div
+            className="mx-auto mt-auto w-full px-5 pt-10 pb-5 text-center"
+            style={composerColumn}
+          >
             <Heading level="page">What would you like to work on?</Heading>
           </div>
         )}
@@ -1751,7 +1758,7 @@ export function Conversation({
               label="Scroll to end"
               shape="round"
               surface="floating"
-              className="absolute -top-9 left-1/2 z-20 -translate-x-1/2"
+              className="absolute inset-x-0 -top-9 z-20 mx-auto"
               onMouseDown={event => event.preventDefault()}
               onClick={scrollToEnd}
             >
@@ -1761,7 +1768,8 @@ export function Conversation({
           {finishedWorktree ? (
             <StatusMessage
               variant="notice"
-              className="mx-auto max-w-(--composer-max-width)"
+              className="mx-auto"
+              style={composerColumn}
             >
               This worktree session is finished.
             </StatusMessage>

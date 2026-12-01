@@ -49,3 +49,23 @@ export function workerStatus(
 export function activeChild(child: Session) {
   return child.status === 'running' || child.status === 'stopping';
 }
+
+export function inlineWorkerIds(session: Session, children: Session[]) {
+  const agentTurnVisible = session.messages.some(
+    message => message.runId === session.runId && message.author === 'agent',
+  );
+  const waiting =
+    session.status === 'running' &&
+    session.coordinatorWait?.runId === session.runId &&
+    !session.coordinatorWait.away &&
+    agentTurnVisible;
+  return new Set(
+    waiting
+      ? children
+          .filter(
+            child => child.parentRunId === session.runId && activeChild(child),
+          )
+          .map(child => child.id)
+      : [],
+  );
+}

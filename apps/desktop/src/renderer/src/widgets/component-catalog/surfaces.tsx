@@ -27,6 +27,7 @@ import {
   ComposerInput,
   ComposerSend,
   ComposerToolbar,
+  SessionComposer,
 } from '@/shared/ui/composer';
 import { ComposerEditor } from '@/shared/ui/composer-editor';
 import { Attachment } from '@/shared/ui/attachment';
@@ -170,6 +171,30 @@ function Composers() {
             <ComposerToolbar end={<ComposerSend pending disabled />} />
           </Composer>
         </div>
+      </StateCaption>
+      <StateCaption label="SessionComposer · skill and files dragged over">
+        <form className="w-full" onSubmit={event => event.preventDefault()}>
+          <SessionComposer
+            dragging
+            skill={
+              <Chip size="sm" icon={<Bot />}>
+                <span>review-changes</span>
+              </Chip>
+            }
+            editor={
+              <ComposerInput
+                aria-label="Sample session message"
+                placeholder="Ask anything. / for commands"
+              />
+            }
+            start={
+              <Chip icon={<Folder />}>
+                <span>sample-project</span>
+              </Chip>
+            }
+            end={<ComposerSend disabled />}
+          />
+        </form>
       </StateCaption>
     </div>
   );

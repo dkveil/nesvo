@@ -126,3 +126,36 @@ export function ComposerSend({
     </IconButton>
   );
 }
+
+type SessionComposerProps = Omit<ComponentProps<'div'>, 'children'> & {
+  tray?: ReactNode;
+  skill?: ReactNode;
+  editor: ReactNode;
+  start?: ReactNode;
+  end?: ReactNode;
+  dragging?: boolean;
+};
+
+export function SessionComposer({
+  tray,
+  skill,
+  editor,
+  start,
+  end,
+  dragging = false,
+  className,
+  ...props
+}: SessionComposerProps) {
+  return (
+    <Composer
+      data-dragging={dragging ? '' : undefined}
+      className={cn('z-10', dragging && 'border-ring', className)}
+      {...props}
+    >
+      {tray}
+      {skill}
+      {editor}
+      <ComposerToolbar className="flex-wrap" start={start} end={end} />
+    </Composer>
+  );
+}

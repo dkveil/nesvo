@@ -63,7 +63,7 @@ import {
   type ReferenceDraft,
 } from '@/features/file-mentions/references';
 import { useFileMentionPicker } from '@/features/file-mentions/use-file-mention-picker';
-import { Composer, ComposerSend, ComposerToolbar } from '@/shared/ui/composer';
+import { ComposerSend, SessionComposer } from '@/shared/ui/composer';
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -709,28 +709,33 @@ export function NewThread({
               }}
               className="space-y-2"
             >
-              {anchor(
-                <Composer className="z-10">
-                  <AttachmentPreviewProvider
-                    hostId={setup.hostId}
-                    sessionId=""
-                    api={attachments.api}
-                  >
-                    {!piped && (
-                      <AttachmentTray
-                        items={attachments.items.filter(
-                          item => item.kind === 'image' || item.offset == null,
-                        )}
-                        onRemove={attachments.onRemove}
-                      />
-                    )}
-                    {skill && (
-                      <SelectedSkillChip
-                        skill={skill}
-                        onRemove={() => setSkill(null)}
-                      />
-                    )}
-                    {mentions.wrap(
+              <AttachmentPreviewProvider
+                hostId={setup.hostId}
+                sessionId=""
+                api={attachments.api}
+              >
+                {anchor(
+                  <SessionComposer
+                    tray={
+                      !piped && (
+                        <AttachmentTray
+                          items={attachments.items.filter(
+                            item =>
+                              item.kind === 'image' || item.offset == null,
+                          )}
+                          onRemove={attachments.onRemove}
+                        />
+                      )
+                    }
+                    skill={
+                      skill && (
+                        <SelectedSkillChip
+                          skill={skill}
+                          onRemove={() => setSkill(null)}
+                        />
+                      )
+                    }
+                    editor={mentions.wrap(
                       <div>
                         <ComposerEditor
                           ref={input}
@@ -806,80 +811,76 @@ export function NewThread({
                         />
                       </div>,
                     )}
-                    <ComposerToolbar
-                      start={
-                        <>
-                          {!piped && (
-                            <AttachButton
-                              support={support}
-                              disabled={!connected || pending}
-                              onFiles={addFiles}
-                            />
-                          )}
-                          {(isVisible('workflows') || !!workflow) && (
-                            <WorkflowPicker
-                              key={`${setup.hostId}:${setup.directory.trim()}`}
-                              hostId={setup.hostId}
-                              directory={setup.directory}
-                              connected={connected}
-                              authorProvider={setup.provider}
-                              statuses={statuses}
-                              api={hostApi.workflows}
-                              value={workflow}
-                              disabled={pending}
-                              onChange={changeWorkflow}
-                            />
-                          )}
-                          <span className="min-w-0 truncate">
-                            {pending ? 'Starting…' : blockedReason}
-                          </span>
-                        </>
-                      }
-                      end={
-                        <>
-                          <ModelPicker
-                            open={modelOpen}
-                            onOpenChange={setModelOpen}
-                            provider={setup.provider}
-                            model={model}
-                            effort={effort}
-                            claudeEffort
+                    start={
+                      <>
+                        {!piped && (
+                          <AttachButton
+                            support={support}
+                            disabled={!connected || pending}
+                            onFiles={addFiles}
+                          />
+                        )}
+                        {(isVisible('workflows') || !!workflow) && (
+                          <WorkflowPicker
+                            key={`${setup.hostId}:${setup.directory.trim()}`}
+                            hostId={setup.hostId}
+                            directory={setup.directory}
+                            connected={connected}
+                            authorProvider={setup.provider}
                             statuses={statuses}
+                            api={hostApi.workflows}
+                            value={workflow}
                             disabled={pending}
-                            onChange={(provider, nextModel, nextEffort) => {
-                              if (provider !== setup.provider) setSkill(null);
-                              onSetupChange({
-                                ...setup,
+                            onChange={changeWorkflow}
+                          />
+                        )}
+                        <span className="min-w-0 truncate">
+                          {pending ? 'Starting…' : blockedReason}
+                        </span>
+                      </>
+                    }
+                    end={
+                      <>
+                        <ModelPicker
+                          open={modelOpen}
+                          onOpenChange={setModelOpen}
+                          provider={setup.provider}
+                          model={model}
+                          effort={effort}
+                          claudeEffort
+                          statuses={statuses}
+                          disabled={pending}
+                          onChange={(provider, nextModel, nextEffort) => {
+                            if (provider !== setup.provider) setSkill(null);
+                            onSetupChange({
+                              ...setup,
+                              provider,
+                              profileId:
+                                provider === setup.provider
+                                  ? setup.profileId
+                                  : accountFor(setup.hostId, provider),
+                              model: nextModel,
+                              effort: nextEffort,
+                              mode: providerModes(
                                 provider,
-                                profileId:
-                                  provider === setup.provider
-                                    ? setup.profileId
-                                    : accountFor(setup.hostId, provider),
-                                model: nextModel,
-                                effort: nextEffort,
-                                mode: providerModes(
-                                  provider,
-                                  statuses[provider].status,
-                                ).includes(setup.mode)
-                                  ? setup.mode
-                                  : 'read-only',
-                              });
-                            }}
-                            onRefreshProvider={onRefreshProvider}
-                          />
-                          <ComposerSend
-                            disabled={!canSend || (!piped && !attachmentsReady)}
-                            label={
-                              piped ? 'Start workflow task' : 'Send message'
-                            }
-                            shortcut="Enter"
-                          />
-                        </>
-                      }
-                    />
-                  </AttachmentPreviewProvider>
-                </Composer>,
-              )}
+                                statuses[provider].status,
+                              ).includes(setup.mode)
+                                ? setup.mode
+                                : 'read-only',
+                            });
+                          }}
+                          onRefreshProvider={onRefreshProvider}
+                        />
+                        <ComposerSend
+                          disabled={!canSend || (!piped && !attachmentsReady)}
+                          label={piped ? 'Start workflow task' : 'Send message'}
+                          shortcut="Enter"
+                        />
+                      </>
+                    }
+                  />,
+                )}
+              </AttachmentPreviewProvider>
               {notice}
               {!piped &&
                 (attachments.notice ||

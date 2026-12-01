@@ -11,7 +11,7 @@ import { entityKey } from '@/shared/lib/host-key';
 import { useNow } from '@/shared/lib/use-now';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { WorkerItem } from './worker-item';
-import { activeChild } from './worker-status';
+import { inlineWorkerIds } from './worker-status';
 import { WorkerWorktree, type WorkerWorktreeRequest } from './worker-worktree';
 import { ContinueAllWorkers, WorkerContinue } from './worker-restart';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -57,23 +57,7 @@ export function Delegations({
   onSelect,
 }: DelegationsProps) {
   const now = useNow(ELAPSED_TICK_MS);
-  const agentTurnVisible = session.messages.some(
-    message => message.runId === session.runId && message.author === 'agent',
-  );
-  const waiting =
-    session.status === 'running' &&
-    session.coordinatorWait?.runId === session.runId &&
-    !session.coordinatorWait.away &&
-    agentTurnVisible;
-  const inlineIds = new Set(
-    waiting
-      ? children
-          .filter(
-            child => child.parentRunId === session.runId && activeChild(child),
-          )
-          .map(child => child.id)
-      : [],
-  );
+  const inlineIds = inlineWorkerIds(session, children);
   const current = session.delegations.filter(
     delegation => delegation.runId === session.runId,
   );
