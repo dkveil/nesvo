@@ -1,5 +1,5 @@
 import { conversationActions } from '@/features/conversation-context/conversation-actions';
-import { RowActionsMenu } from '@/widgets/session-sidebar/row-actions-menu';
+import { OverflowMenu } from '@/shared/ui/overflow-menu';
 import type { ScenarioContext } from '../scenario';
 import { ScenarioPadding } from '../scenario-padding';
 import { chatFactory, completedConversation } from './chat-sessions';
@@ -34,8 +34,7 @@ export const ConversationActionsMenu = ({
   });
   return (
     <ScenarioPadding>
-      <RowActionsMenu
-        headerSize={24}
+      <OverflowMenu
         label="Session actions"
         actions={actions.map(action => ({
           label: action.label,
