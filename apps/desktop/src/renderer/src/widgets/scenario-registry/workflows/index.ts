@@ -2,6 +2,7 @@ import type { ScenarioSet } from '../scenario';
 import { definitionsScenarios } from './definitions-scenarios';
 import { editorScenarios } from './editor-scenarios';
 import { flowsScenarios } from './flows-scenarios';
+import { gateScenarios } from './gate-scenarios';
 import { inspectorScenarios } from './inspector-scenarios';
 import { runScenarios } from './run-scenarios';
 
@@ -25,5 +26,6 @@ export const workflowsScenarioSet: ScenarioSet = {
       title: 'Inspector panels',
       scenarios: inspectorScenarios,
     },
+    { id: 'gates', title: 'Gate and rule extras', scenarios: gateScenarios },
   ],
 };
