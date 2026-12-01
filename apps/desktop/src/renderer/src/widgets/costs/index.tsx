@@ -1,3 +1,4 @@
+import { Stat } from '@/shared/ui/stat';
 import {
   Table,
   TableBody,
@@ -330,14 +331,10 @@ function ComputerCosts({
             Cost (USD) · {timeZone}
           </SectionLabel>
           {report && report.totals.turnCount > 0 && (
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <span className="text-display font-semibold tracking-tight">
-                <CostAmount cost={report.totals.costUsd} />
-              </span>
-              <Text size="xs" tone="muted">
-                {costCoverage(report.totals)}
-              </Text>
-            </div>
+            <Stat
+              value={<CostAmount cost={report.totals.costUsd} />}
+              detail={costCoverage(report.totals)}
+            />
           )}
         </div>
         {error ? (
