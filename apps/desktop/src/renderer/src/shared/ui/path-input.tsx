@@ -12,6 +12,7 @@ export function PathInput({
   className,
   containerClassName,
   size = 'sm',
+  mono = false,
   title,
   ...props
 }: Props) {
@@ -20,6 +21,7 @@ export function PathInput({
       <Input
         {...props}
         size={size}
+        mono={mono}
         value={value}
         title={title ?? (value || undefined)}
         className={cn(
@@ -36,7 +38,7 @@ export function PathInput({
             'pointer-events-none absolute inset-y-0 right-0 left-0 items-center text-ui text-foreground group-focus-within/path:invisible',
             size === 'sm' ? 'px-2' : size === 'md' ? 'px-2.5' : 'px-3 text-sm',
             props.disabled && 'opacity-50',
-            className?.includes('font-mono') && 'font-mono',
+            mono && 'font-mono text-xs',
           )}
         />
       )}

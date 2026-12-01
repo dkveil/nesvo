@@ -1,3 +1,4 @@
+import { Prose } from '@/shared/ui/prose';
 import { DiffStat } from '@/entities/file-change/diff-stat';
 import { List, ListItem } from '@/shared/ui/list';
 import { HelperText } from '@/shared/ui/helper-text';
@@ -50,7 +51,7 @@ export function InboxRuleSummary({
             <span className="truncate">{item.source}</span>
           </Badge>
         )}
-        <div className="max-h-48 space-y-1.5 overflow-y-auto text-ui [overflow-wrap:anywhere] [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_pre]:whitespace-pre-wrap">
+        <Prose className="max-h-48 overflow-y-auto">
           <ReactMarkdown
             skipHtml
             allowedElements={[
@@ -69,7 +70,7 @@ export function InboxRuleSummary({
           >
             {presentation.text}
           </ReactMarkdown>
-        </div>
+        </Prose>
         {item.note && <HelperText>{item.note}</HelperText>}
       </div>
     );

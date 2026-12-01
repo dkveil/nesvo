@@ -45,6 +45,7 @@ type ListboxProps<T extends string> = {
   id?: string;
   active?: T | null;
   onActiveChange?: (value: T | null) => void;
+  palette?: boolean;
   className?: string;
 };
 
@@ -68,6 +69,7 @@ export function Listbox<T extends string>({
   id: listIdProp,
   active,
   onActiveChange,
+  palette = false,
   className,
 }: ListboxProps<T>) {
   const generatedId = useId();
@@ -138,7 +140,13 @@ export function Listbox<T extends string>({
   const groups = [...new Set(visible.map(option => option.group ?? ''))];
   const activeDescendant = current === null ? undefined : optionId(current);
   return (
-    <div className={cn('flex min-h-0 flex-col', className)}>
+    <div
+      className={cn(
+        'flex min-h-0 flex-col',
+        palette && 'max-h-[min(55vh,26rem)]',
+        className,
+      )}
+    >
       {searchable && (
         <SearchField
           variant="bar"
