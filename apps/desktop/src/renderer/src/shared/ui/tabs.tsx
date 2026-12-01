@@ -155,7 +155,14 @@ export function Tabs<T extends string>({
               data-slot="tabs-trigger"
               data-tab={option.value}
               value={option.value}
+              onPointerDown={event => {
+                event.currentTarget.dataset.pointerFocus = '';
+              }}
+              onBlur={event => {
+                delete event.currentTarget.dataset.pointerFocus;
+              }}
               onKeyDown={event => {
+                delete event.currentTarget.dataset.pointerFocus;
                 if (event.key === 'Delete' && closable) {
                   event.preventDefault();
                   close(option.value);
@@ -168,7 +175,7 @@ export function Tabs<T extends string>({
                 }
               }}
               className={cn(
-                'focus-ring flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap transition-colors duration-fast ease-out [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
+                'focus-ring flex min-w-0 items-center data-pointer-focus:outline-none! gap-1.5 text-xs whitespace-nowrap transition-colors duration-fast ease-out [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-3.5',
                 variant === 'underline' &&
                   'rounded-sm px-2 text-muted-foreground hover:text-foreground aria-selected:text-foreground',
                 variant === 'underline' && keepLabelsVisible && 'px-1.5',
