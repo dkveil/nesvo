@@ -1,6 +1,10 @@
 import { defaultComputerAutonomy, subsessionOverview } from '@nesvo/contracts';
 import type { Session } from '@/entities/session';
 import { AutonomyIndicator } from '@/features/computer-autonomy/autonomy-indicator';
+import {
+  AutonomyInboxView,
+  type AutonomyInboxRow,
+} from '@/features/computer-autonomy/autonomy-inbox';
 import { AutonomyOverrideDialog } from '@/features/computer-autonomy/autonomy-override-dialog';
 import { SessionWorkflowChip } from '@/features/session-workflow';
 import { WorkflowGateDecision } from '@/features/workflow-gate-decision';
@@ -10,7 +14,7 @@ import { SubsessionBar } from '@/widgets/session-subsessions';
 import { WorkflowStatus } from '@/widgets/workflow-status';
 import { blocked, type Scenario } from '../scenario';
 import { workerDelegation, type Delegation } from '../fixtures/decisions';
-import { FIXTURE_COMMIT } from '../fixtures/fixture-id';
+import { FIXTURE_COMMIT, fixtureId } from '../fixtures/fixture-id';
 import { PROJECT_DIRECTORY, type SessionFactory } from '../fixtures/sessions';
 import { stubApi } from '../fixtures/stub-api';
 import { buildStepRecord, buildWorkflowRun } from '../fixtures/workflow-runs';
@@ -564,11 +568,78 @@ export const workerScenarios: Scenario[] = [
       </div>
     ),
   },
-  blocked(
-    'AU2',
-    'Automatic decisions in history and Inbox',
-    'AutonomyInbox takes the live ComputerAutonomyController from useComputerAutonomy (features/computer-autonomy/autonomy-inbox.tsx:30, use-computer-autonomy.ts). Split an AutonomyInboxView that takes decisions and history as data.',
-  ),
+  {
+    id: 'AU2',
+    name: 'Automatic decisions in history and Inbox',
+    width: 'chat',
+    render: context => {
+      const sessionId = fixtureId(7701, 1);
+      const resolution = (
+        index: number,
+        values: Partial<AutonomyInboxRow>,
+      ): AutonomyInboxRow => ({
+        id: fixtureId(7701, 10 + index),
+        key: `fixture-${index}`,
+        category: 'operation-approval',
+        level: 'auto',
+        scope: { kind: 'computer' },
+        answer: 'Allow once',
+        summary: 'Allowed bun run check in the project folder',
+        sessionId,
+        status: 'resolved',
+        detail: null,
+        more: null,
+        undo: null,
+        createdAt: context.clock.minutesAgo(5 + index * 7),
+        hostId: 'local',
+        ...values,
+      });
+      const props = {
+        computers: [{ id: 'local', name: 'Studio Mac' }],
+        sessions: [
+          { id: sessionId, hostId: 'local', title: 'Fix the login redirect' },
+        ],
+        onHistory: noop,
+        onSession: noop,
+      };
+      return (
+        <div className="space-y-6">
+          <AutonomyInboxView
+            {...props}
+            history={false}
+            today={3}
+            undelivered={1}
+            rows={[]}
+          />
+          <AutonomyInboxView
+            {...props}
+            history
+            today={3}
+            undelivered={1}
+            rows={[
+              resolution(0, {}),
+              resolution(1, {
+                level: 'full',
+                summary: 'Approved worker Review the API contract',
+                category: 'worker-proposal',
+                more: 'Worker scope: packages/contracts',
+                undo: '2 minutes',
+              }),
+              resolution(2, {
+                status: 'failed',
+                summary: 'Answered the build question',
+                detail: 'The session ended before the answer arrived.',
+              }),
+              resolution(3, {
+                sessionId: null,
+                summary: 'Allowed reading the shared skills folder',
+              }),
+            ]}
+          />
+        </div>
+      );
+    },
+  },
   {
     id: 'AU3',
     name: 'Autonomy override dialog',
