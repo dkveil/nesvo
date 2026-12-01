@@ -27,6 +27,8 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
 import { pendingSkillQuery } from '@/features/select-skill/skill-command';
 import type { ResumeCandidate } from './resume-candidates';
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   open: boolean;
@@ -77,7 +79,7 @@ function CandidateRow({
     restartOnly ? 'Needs Restart' : '',
   ].filter(Boolean);
   return (
-    <li>
+    <ListItem>
       <CheckRow
         data-resume-candidate={session.id}
         density="two-line"
@@ -99,7 +101,7 @@ function CandidateRow({
           <StatusMessage tone="error">{error}</StatusMessage>
         </div>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -232,23 +234,22 @@ export function ResumeSessionsDialog({
             }}
           />
         </Field>
-        <Label className="text-xs font-normal">
+        <Label>
           <Checkbox
             checked={includeDetail}
             disabled={pending}
             onCheckedChange={value => setIncludeDetail(value === true)}
           />
-          Add how each session stopped, including its error
+          <Text size="xs" weight="normal">
+            Add how each session stopped, including its error
+          </Text>
         </Label>
         {candidates.length > 0 ? (
           <div className="space-y-1">
             <div className="flex justify-end px-2.5">
-              <span
-                className="text-2xs text-muted-foreground tabular-nums"
-                data-resume-count=""
-              >
+              <Text size="2xs" tone="muted" tabular data-resume-count="">
                 {selected.length} of {sessionCount(candidates.length)} selected
-              </span>
+              </Text>
             </div>
             <ListGroup
               variant="bordered"
@@ -273,7 +274,6 @@ export function ResumeSessionsDialog({
           <EmptyState
             size="sm"
             title="No failed, interrupted or stopped sessions."
-            className="rounded-surface border"
           />
         )}
         <DialogFooter>

@@ -1,8 +1,8 @@
 import { GitBranch as GitBranchIcon, GitFork } from 'lucide-react';
 import type { GitBranch, SessionWorktree } from '@nesvo/contracts';
-import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { Hint } from '@/shared/ui/tooltip';
+import { Text } from '@/shared/ui/text';
 
 export function BranchChip({
   branch,
@@ -34,9 +34,7 @@ export function BranchChip({
         <span className="sr-only">
           {detached ? 'Detached HEAD at ' : 'Git branch '}
         </span>
-        <span className={cn(detached && 'font-mono')}>
-          {detached ? shown.sha : shown.name}
-        </span>
+        <Text mono={detached}>{detached ? shown.sha : shown.name}</Text>
       </Badge>
     </Hint>
   );

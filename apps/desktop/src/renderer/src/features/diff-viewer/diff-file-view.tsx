@@ -131,7 +131,7 @@ function GutterCommentButton({ onPress }: { onPress: () => void }) {
       onClick={event => {
         if (event.detail === 0) onPress();
       }}
-      className="relative z-10 my-0.5 mr-0.5 animate-in rounded-sm shadow-xs duration-base ease-out fade-in-0 zoom-in-90"
+      className="relative z-10 my-0.5 mr-0.5"
     >
       <Plus className="size-3" strokeWidth={2.5} />
     </IconButton>

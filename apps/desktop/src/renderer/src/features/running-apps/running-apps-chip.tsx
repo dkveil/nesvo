@@ -8,6 +8,8 @@ import { ListRow } from '@/shared/ui/list-row';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Hint } from '@/shared/ui/tooltip';
 import { runningAppsSummary } from './running-apps-summary';
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 
 export type RunningAppsProps = {
   apps: readonly RunningApp[];
@@ -20,7 +22,7 @@ function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
   if (!apps.length) return null;
   const showOwner = new Set(apps.map(app => app.sessionId)).size > 1;
   return (
-    <ul>
+    <List>
       {apps.map(app => {
         const host =
           app.address === '::' || app.address === '::1'
@@ -36,13 +38,13 @@ function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
           .filter(Boolean)
           .join(' · ');
         return (
-          <li key={app.pid + ':' + app.port}>
+          <ListItem key={app.pid + ':' + app.port}>
             <ListRow
               density={description ? 'two-line' : 'compact'}
               title={
-                <span data-server-address className="text-ui tabular-nums">
+                <Text data-server-address size="ui" tabular>
                   {label}:{app.port}
-                </span>
+                </Text>
               }
               description={description || undefined}
               actionsPlacement="visible"
@@ -53,7 +55,6 @@ function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
                     variant="ghost"
                     aria-label={'Open ' + label + ':' + app.port}
                     size="xs"
-                    className="text-ui"
                     onClick={() => onOpen('http://' + host + ':' + app.port)}
                   >
                     Open
@@ -62,10 +63,10 @@ function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
                 )
               }
             />
-          </li>
+          </ListItem>
         );
       })}
-    </ul>
+    </List>
   );
 }
 
@@ -115,13 +116,12 @@ export function RunningAppsChip(props: RunningAppsProps) {
             aria-label={label}
             data-running-apps=""
             icon={<RadioTower aria-hidden="true" />}
-            className="font-mono tabular-nums"
           >
-            <span>
+            <Text mono tabular>
               {servers.length
                 ? `Servers ${runningAppsSummary(servers)}`
                 : 'Other ports'}
-            </span>
+            </Text>
           </Chip>
         </PopoverTrigger>
       </Hint>

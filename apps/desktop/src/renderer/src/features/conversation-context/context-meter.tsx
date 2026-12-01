@@ -9,6 +9,7 @@ import {
   formatTokens,
   suggestsCompaction,
 } from './context-fill';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   context: SessionContext | null;
@@ -44,16 +45,16 @@ export function ContextMeter({ context, provider, compact }: Props) {
           </span>
         </TooltipTrigger>
         <TooltipContent panel side="top">
-          <span className="block font-medium text-foreground">
+          <Text weight="medium" tone="default" className="block">
             Context window
-          </span>
-          <span className="block tabular-nums">
+          </Text>
+          <Text tabular className="block">
             {formatTokens(context.usedTokens)} of{' '}
             {formatTokens(context.windowTokens)} tokens used ({percent}%)
-          </span>
-          <span className="block text-muted-foreground">
+          </Text>
+          <Text tone="muted" className="block">
             Reported by {provider} at {reportedTime(context.reportedAt)}
-          </span>
+          </Text>
         </TooltipContent>
       </Tooltip>
       {compact && !compact.disabled && (

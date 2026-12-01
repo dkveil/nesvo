@@ -10,7 +10,6 @@ import type {
   ProviderProfile,
 } from '@nesvo/contracts';
 import { errorDetail, ProviderGlyph } from '@/entities/session';
-import { formatRelativeTime } from '@/shared/lib/relative-time';
 import { useNow } from '@/shared/lib/use-now';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -32,6 +31,10 @@ import { SkeletonList } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SelectField } from '@/shared/ui/select-field';
 import { Hint } from '@/shared/ui/tooltip';
+import { RelativeTime } from '@/shared/ui/relative-time';
+import { Separator } from '@/shared/ui/separator';
+import { SectionLabel } from '@/shared/ui/section-label';
+import { HelperText } from '@/shared/ui/helper-text';
 
 type Props = {
   open: boolean;
@@ -369,9 +372,11 @@ function ConversationPicker({
                         </Hint>
                       }
                       meta={
-                        <time dateTime={conversation.lastActivityAt}>
-                          {formatRelativeTime(conversation.lastActivityAt, now)}
-                        </time>
+                        <RelativeTime
+                          at={conversation.lastActivityAt}
+                          now={now}
+                          hint={false}
+                        />
                       }
                       trailing={
                         <>
@@ -403,14 +408,15 @@ function ConversationPicker({
           {catalog && (catalog.truncated || !!catalog.skippedFiles) && (
             <StatusMessage>{catalogNotice(catalog)}</StatusMessage>
           )}
+          <Separator />
           <section
             aria-label="Preview"
-            className="h-20 shrink-0 space-y-1 overflow-auto border-t pt-2"
+            className="h-20 shrink-0 space-y-1 overflow-auto"
           >
-            <p className="text-xs font-medium">Preview</p>
-            <p className="helper-text whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <SectionLabel>Preview</SectionLabel>
+            <HelperText breakAnywhere className="whitespace-pre-wrap">
               {selected?.preview || 'Select a conversation to preview it.'}
-            </p>
+            </HelperText>
           </section>
           {adoptError && (
             <StatusMessage tone="error">{adoptError}</StatusMessage>

@@ -47,11 +47,7 @@ export function CodeCommentForm({
     if (!disabled) onSubmit();
   };
   return (
-    <form
-      data-diff-comment
-      onSubmit={submit}
-      className="my-1.5 animate-in duration-base ease-out fade-in-0 slide-in-from-top-0.5"
-    >
+    <form data-diff-comment onSubmit={submit} className="my-1.5">
       <Composer variant="compact">
         <ComposerInput
           aria-label={`Comment on ${location}`}
@@ -113,7 +109,7 @@ export function CodeCommentForm({
                 Cancel
               </Button>
               <Button type="submit" size="xs" disabled={disabled}>
-                {pending && <Spinner className="text-current" />}
+                {pending && <Spinner />}
                 {selected?.label ?? 'Comment'}
               </Button>
             </>
