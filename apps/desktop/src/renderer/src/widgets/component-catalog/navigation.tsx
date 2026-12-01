@@ -463,25 +463,6 @@ function RowSpecimens() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="block · multi-line with decisions">
-        <div className="w-full rounded-control border bg-card p-1">
-          <ListRow density="block" columns="minmax(0,1fr) auto">
-            <div className="min-w-0 space-y-1">
-              <Button variant="link" size="inline">
-                Sample session
-              </Button>
-              <p className="line-clamp-2 text-muted-foreground">
-                A wrapped summary of the request that needs a decision.
-              </p>
-              <p className="helper-text">Result · v2 · Pending</p>
-            </div>
-            <div className="flex items-center gap-1.5 self-center">
-              <Button variant="secondary">Accept</Button>
-              <Button variant="ghost">Decline</Button>
-            </div>
-          </ListRow>
-        </div>
-      </StateCaption>
     </div>
   );
 }
