@@ -363,6 +363,8 @@ export function TerminalEnvironmentSetting({
   const profileId = useId();
   const active = useRef(true);
   const decided = useRef('');
+  const saved = useRef({ shell: '', removals: '', tools: '' });
+  const diagnosticsRequest = useRef(0);
   const [confirm, setConfirm] = useState<{
     id: string;
     revision: number;
@@ -382,15 +384,30 @@ export function TerminalEnvironmentSetting({
         )
           return;
         const setting = result.target.value.value;
+        const previous = saved.current;
+        const next = {
+          shell: setting.shell,
+          removals: setting.removeVariables.join('\n'),
+          tools: setting.tools.join('\n'),
+        };
+        saved.current = next;
         setCurrent({ setting, version: result.target.version });
-        setShell(setting.shell);
-        setRemovals(setting.removeVariables.join('\n'));
-        setTools(setting.tools.join('\n'));
+        setShell(draft => (draft === previous.shell ? next.shell : draft));
+        setRemovals(draft =>
+          draft === previous.removals ? next.removals : draft,
+        );
+        setTools(draft => (draft === previous.tools ? next.tools : draft));
       })
       .catch(reason => active.current && setError(errorDetail(reason)));
+    const request = ++diagnosticsRequest.current;
     void window.nesvo.configuration
       .terminalEnvironmentDiagnostics({ refresh: false }, id)
-      .then(value => active.current && setDiagnostics(value))
+      .then(
+        value =>
+          active.current &&
+          request === diagnosticsRequest.current &&
+          setDiagnostics(value),
+      )
       .catch(reason => active.current && setError(errorDetail(reason)));
     return () => {
       active.current = false;
@@ -414,8 +431,10 @@ export function TerminalEnvironmentSetting({
         id,
       );
       if (!result.ok) setError(result.message);
+      return result.ok;
     } catch (reason) {
       setError(errorDetail(reason));
+      return false;
     } finally {
       setConfirm(null);
       setReload(value => value + 1);
@@ -423,7 +442,7 @@ export function TerminalEnvironmentSetting({
   };
 
   const apply = async (next: Setting) => {
-    if (!current) return;
+    if (!current) return false;
     setSaving(true);
     setError('');
     try {
@@ -442,17 +461,20 @@ export function TerminalEnvironmentSetting({
       if (!proposal.ok) {
         setError(proposal.message);
         setReload(value => value + 1);
-        return;
+        return false;
       }
-      if (proposal.kind !== 'submission') return;
+      if (proposal.kind !== 'submission') return false;
       const pending = {
         id: proposal.receipt.id,
         revision: proposal.receipt.revision,
       };
-      if (proposal.change?.classification === 'authority') setConfirm(pending);
-      else await decide(pending, 'accept');
+      if (proposal.change?.classification !== 'authority')
+        return await decide(pending, 'accept');
+      setConfirm(pending);
+      return true;
     } catch (reason) {
       setError(errorDetail(reason));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -461,17 +483,19 @@ export function TerminalEnvironmentSetting({
   const refresh = async () => {
     setRefreshing(true);
     setError('');
+    const request = ++diagnosticsRequest.current;
     try {
-      setDiagnostics(
+      const value =
         await window.nesvo.configuration.terminalEnvironmentDiagnostics(
           { refresh: true },
           id,
-        ),
-      );
+        );
+      if (request === diagnosticsRequest.current) setDiagnostics(value);
     } catch (reason) {
       setError(errorDetail(reason));
     } finally {
       setRefreshing(false);
+      if (!current) setReload(value => value + 1);
     }
   };
 
@@ -550,7 +574,7 @@ export function TerminalEnvironmentSetting({
       <SettingsRow
         title="Load shell profile"
         htmlFor={profileId}
-        description="Read the same startup files as a new terminal tab, such as .zshrc, .bashrc or your PowerShell profile."
+        description="Read the same startup files as a new terminal tab, such as .zshrc, .bashrc or your PowerShell profile. When off, macOS and Linux shells still read their login files, such as .zprofile or .bash_profile."
       >
         <Switch
           id={profileId}
@@ -593,7 +617,7 @@ export function TerminalEnvironmentSetting({
       )}
       <SettingsRow
         title="Additional variables"
-        description="Added to every session, step and automation on this computer. Values are stored only here and are never shown again."
+        description="Added to every session, step and automation on this computer. Workflow steps from a repository you have not trusted get secret-named variables only when the step lists them in needs. Values are stored only here and are never shown again."
       />
       <List aria-label="Additional variables" className="px-3">
         {setting?.variables.map(variable => (
@@ -664,9 +688,11 @@ export function TerminalEnvironmentSetting({
                   value: { kind: 'set', value: variableValue },
                 },
               ],
+            }).then(accepted => {
+              if (!accepted || !active.current) return;
+              setVariableName('');
+              setVariableValue('');
             });
-            setVariableName('');
-            setVariableValue('');
           }}
         >
           Add
@@ -740,7 +766,7 @@ export function TerminalEnvironmentSetting({
       </div>
       <SettingsRow
         title="Diagnostics"
-        description="Which shell was read, PATH, variable names, tools and the SSH agent. Values are never shown."
+        description="Which shell was read, variable names, tools and the SSH agent. Values are never shown. PATH is under Additional PATH directories."
       >
         <Button
           variant="ghost"
