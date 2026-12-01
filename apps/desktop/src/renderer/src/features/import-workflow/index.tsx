@@ -1,3 +1,6 @@
+import { Separator } from '@/shared/ui/separator';
+import { Text } from '@/shared/ui/text';
+import { ListItem, List } from '@/shared/ui/list';
 import { PanelBody } from '@/shared/ui/panel';
 import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
@@ -254,7 +257,9 @@ function ImportReview({
       </DialogHeader>
       <PanelBody className="space-y-4 overscroll-contain">
         {bundle.description && (
-          <p className="text-xs leading-5">{bundle.description}</p>
+          <Text size="xs" relaxed as="p">
+            {bundle.description}
+          </Text>
         )}
         <StatusMessage variant="notice" tone="warning">
           Commands and actions in this workflow run on your computer, with your
@@ -271,13 +276,15 @@ function ImportReview({
             </StatusMessage>
             <ListGroup variant="bordered" className="p-1">
               {result.findings.map((finding, index) => (
-                <li
+                <ListItem
                   key={`${finding.fileName}:${finding.line}:${index}`}
-                  className="px-2 py-1 font-mono text-2xs break-all text-muted-foreground"
+                  className="px-2 py-1"
                 >
-                  {finding.fileName}:{finding.line} · {finding.label} ·{' '}
-                  {finding.excerpt}
-                </li>
+                  <Text mono size="2xs" tone="muted" className="break-all">
+                    {finding.fileName}:{finding.line} · {finding.label} ·{' '}
+                    {finding.excerpt}
+                  </Text>
+                </ListItem>
               ))}
             </ListGroup>
           </section>
@@ -288,15 +295,15 @@ function ImportReview({
           </SectionLabel>
           {bundle.steps.map(step => (
             <div key={step.fileName} className="space-y-1">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-medium">
+              <Text size="xs" as="div" className="flex items-center gap-2">
+                <Text weight="medium">
                   {step.fileName.slice(0, -'.md'.length)}
-                </span>
-                <span className="text-2xs text-muted-foreground">
+                </Text>
+                <Text size="2xs" tone="muted">
                   {stepType(step.content)}
-                </span>
+                </Text>
                 {stateBadge(fileFor('step', step.fileName))}
-              </div>
+              </Text>
               <CodeBlock
                 label={`steps/${step.fileName}`}
                 code={step.content}
@@ -384,7 +391,9 @@ function ImportReview({
           </Field>
         </div>
         {result && (
-          <p className="helper-text font-mono break-all">{result.root}</p>
+          <Text size="xs" tone="muted" mono as="p" className="break-all">
+            {result.root}
+          </Text>
         )}
         {plan?.status === 'checking' && (
           <StatusMessage tone="loading">Checking the location…</StatusMessage>
@@ -399,9 +408,9 @@ function ImportReview({
             </StatusMessage>
             <ListGroup variant="bordered" className="p-1">
               {errors.map((issue, index) => (
-                <li key={index} className="px-2 py-1 text-xs">
-                  {issue.message}
-                </li>
+                <ListItem key={index} className="px-2 py-1">
+                  <Text size="xs">{issue.message}</Text>
+                </ListItem>
               ))}
             </ListGroup>
           </section>
@@ -442,7 +451,8 @@ function ImportReview({
         )}
       </PanelBody>
       {saveError && <StatusMessage tone="error">{saveError}</StatusMessage>}
-      <DialogFooter className="shrink-0 border-t pt-3">
+      <Separator />
+      <DialogFooter className="shrink-0">
         <DialogCancel disabled={saving} onClick={onClose} />
         <Button
           size="lg"
@@ -464,13 +474,15 @@ function ImportReview({
         pendingLabel="Saving…"
         onConfirm={save}
       >
-        <ul className="space-y-0.5 font-mono text-2xs text-muted-foreground">
+        <List className="space-y-0.5">
           {different?.map(file => (
-            <li key={file.path} className="break-all">
-              {file.path}
-            </li>
+            <ListItem key={file.path}>
+              <Text mono size="2xs" tone="muted" className="break-all">
+                {file.path}
+              </Text>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       </ConfirmDialog>
     </>
   );

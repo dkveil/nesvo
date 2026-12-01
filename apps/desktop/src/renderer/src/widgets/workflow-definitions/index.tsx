@@ -1,3 +1,7 @@
+import { Heading } from '@/shared/ui/heading';
+import { Spinner } from '@/shared/ui/spinner';
+import { Separator } from '@/shared/ui/separator';
+import { ListItem, List } from '@/shared/ui/list';
 import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
@@ -5,7 +9,6 @@ import { PathInput } from '@/shared/ui/path-input';
 import { useEffect, useRef, useState } from 'react';
 import type { Computer, DefinitionScope, WorkflowsApi } from '@nesvo/contracts';
 import { Plus, RefreshCw, Share2, SquarePen, Workflow } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { StatusIcon } from '@/entities/status';
 import {
   phaseLabels,
@@ -155,7 +158,7 @@ function DefinitionStep({
     </Text>
   );
   return (
-    <li data-definition-step={step.name}>
+    <ListItem data-definition-step={step.name}>
       {details ? (
         <ListRow
           leading={leading}
@@ -181,7 +184,7 @@ function DefinitionStep({
           ))}
         </div>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -198,10 +201,12 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
     <ListGroup
       as="section"
       aria-label={`${workflow.name} steps`}
-      className="min-w-0 border-b"
+      className="min-w-0"
     >
       <div className="space-y-0.5 px-3 py-3">
-        <h3 className="text-ui font-semibold">{workflow.name}</h3>
+        <Heading as="h3" level="section">
+          {workflow.name}
+        </Heading>
         {workflow.description && (
           <HelperText>{workflow.description}</HelperText>
         )}
@@ -221,11 +226,11 @@ function WorkflowDetail({ workflow }: { workflow: ResolvedWorkflow }) {
           <SectionLabel inset as="h4" count={group.steps.length}>
             {phaseLabels[group.phase]}
           </SectionLabel>
-          <ol className="space-y-px">
+          <List ordered className="space-y-px">
             {group.steps.map(({ step, index }) => (
               <DefinitionStep key={step.name} step={step} index={index} />
             ))}
-          </ol>
+          </List>
         </div>
       ))}
     </ListGroup>
@@ -396,12 +401,7 @@ export default function WorkflowDefinitions({
             size="md"
             disabled={!connected || state.status === 'loading'}
           >
-            <RefreshCw
-              className={cn(
-                state.status === 'loading' &&
-                  'animate-spin motion-reduce:animate-none',
-              )}
-            />
+            {state.status === 'loading' ? <Spinner /> : <RefreshCw />}
             Read
           </Button>
         </form>
@@ -436,16 +436,16 @@ export default function WorkflowDefinitions({
                 )}
               </Text>
             </Disclosure>
-            <div className="grid gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
+            <div className="flex flex-col gap-4 md:flex-row">
               <ListGroup
                 aria-label="Workflow definitions"
-                className="h-fit min-w-0"
+                className="h-fit min-w-0 shrink-0 md:w-72"
               >
                 {catalog.workflows.map(workflow => {
                   const count = workflowIssueCount(catalog, workflow);
                   const active = selected?.name === workflow.name;
                   return (
-                    <li key={workflow.name}>
+                    <ListItem key={workflow.name}>
                       <ListRow
                         data-definition={workflow.name}
                         selected={active}
@@ -526,17 +526,22 @@ export default function WorkflowDefinitions({
                               .join(' · ') || undefined,
                         }}
                       />
-                    </li>
+                    </ListItem>
                   );
                 })}
                 {catalog.workflows.length === 0 && (
-                  <li className="px-2 py-1.5 text-xs text-muted-foreground">
-                    No valid workflows in this folder or the global folder.
-                  </li>
+                  <ListItem className="px-2 py-1.5">
+                    <HelperText>
+                      No valid workflows in this folder or the global folder.
+                    </HelperText>
+                  </ListItem>
                 )}
               </ListGroup>
               {selected ? (
-                <WorkflowDetail workflow={selected} />
+                <div className="min-w-0 flex-1">
+                  <WorkflowDetail workflow={selected} />
+                  <Separator />
+                </div>
               ) : (
                 <EmptyState
                   icon={Workflow}
@@ -568,26 +573,37 @@ export default function WorkflowDefinitions({
                   {catalog.issues.map((issue, index) => {
                     const error = issue.severity === 'error';
                     return (
-                      <li
+                      <ListItem
                         key={index}
-                        className="flex min-h-7 min-w-0 items-start gap-2 px-2 py-1 text-xs"
+                        className="flex min-h-7 min-w-0 items-start gap-2 px-2 py-1"
                       >
                         <StatusIcon
                           status={error ? 'error' : 'warning'}
                           label={error ? 'Error' : 'Warning'}
                           className="mt-1"
                         />
-                        <span className="min-w-0 flex-1 leading-5 [overflow-wrap:anywhere]">
+                        <Text
+                          size="xs"
+                          relaxed
+                          breakAnywhere
+                          className="min-w-0 flex-1"
+                        >
                           {issue.message}
-                        </span>
+                        </Text>
                         <Hint label={issue.path}>
-                          <span className="max-w-48 shrink-0 truncate font-mono text-2xs leading-5 text-muted-foreground">
+                          <Text
+                            mono
+                            size="2xs"
+                            relaxed
+                            tone="muted"
+                            className="max-w-48 shrink-0 truncate"
+                          >
                             {issueScope(catalog, issue)} ·{' '}
                             {fileName(issue.path)}
                             {issue.line ? `:${issue.line}` : ''}
-                          </span>
+                          </Text>
                         </Hint>
-                      </li>
+                      </ListItem>
                     );
                   })}
                 </ListGroup>

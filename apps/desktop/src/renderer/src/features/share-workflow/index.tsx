@@ -1,3 +1,6 @@
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 import { InlineCode } from '@/shared/ui/inline-code';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useRef, useState } from 'react';
@@ -72,24 +75,26 @@ function Findings({ prepared }: { prepared: WorkflowSharePrepared }) {
       </StatusMessage>
       <ListGroup variant="bordered" className="p-1">
         {findings.map((finding, index) => (
-          <li
+          <ListItem
             key={`${finding.fileName}:${finding.line}:${index}`}
-            className="space-y-0.5 px-2 py-1.5 text-xs"
+            className="space-y-0.5 px-2 py-1.5"
           >
-            <p className="flex min-w-0 items-center gap-2">
-              <span className="font-medium">{finding.label}</span>
-              <span className="truncate font-mono text-2xs text-muted-foreground">
+            <Text as="p" size="xs" className="flex min-w-0 items-center gap-2">
+              <Text weight="medium">{finding.label}</Text>
+              <Text mono size="2xs" tone="muted" className="truncate">
                 {finding.fileName}:{finding.line}
-              </span>
-            </p>
-            <p className="helper-text font-mono break-all">{finding.excerpt}</p>
-          </li>
+              </Text>
+            </Text>
+            <Text size="xs" tone="muted" mono as="p" className="break-all">
+              {finding.excerpt}
+            </Text>
+          </ListItem>
         ))}
       </ListGroup>
       {findingCount > findings.length && (
-        <p className="helper-text">
+        <HelperText>
           {findingCount - findings.length} more not shown.
-        </p>
+        </HelperText>
       )}
     </section>
   );
@@ -149,7 +154,7 @@ function SharedLink({ link }: { link: SharedWorkflowLink }) {
             size="md"
             readOnly
             value={link.url}
-            className="font-mono"
+            mono
             onFocus={event => event.currentTarget.select()}
           />
           <Button variant="outline" size="md" onClick={copy}>

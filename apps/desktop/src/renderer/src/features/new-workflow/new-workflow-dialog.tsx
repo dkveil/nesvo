@@ -166,7 +166,7 @@ export function NewWorkflowDialog({
                 disabled={pending}
                 onChange={event => setName(event.target.value)}
                 onBlur={() => setTouched(true)}
-                className="font-mono placeholder:font-sans"
+                mono
               />
             </Field>
             <Field
