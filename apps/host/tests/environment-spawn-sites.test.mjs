@@ -29,6 +29,8 @@ const viaCaller = {
     'The source itself reads limits and checks credentials with the environment it composed.',
   'apps/host/src/environment/capture.ts':
     'Starts the source shell itself with the launch environment.',
+  'apps/host/src/workspace/git-branch.ts':
+    'Starts the Nesvo runtime to read .git files with a fixed environment and no PATH, so no user program runs.',
   'apps/host/src/process/test-command-audit.ts':
     'Records spawns in test mode and starts nothing.',
   'apps/host/src/providers/mcp-native.ts':

@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import type { GitBranch } from '@nesvo/contracts';
-import { terminalEnvironment } from '../environment/source';
 
 const BRANCH_READ_TIMEOUT_MS = 2000;
 const MAX_READER_OUTPUT_BYTES = 16 * 1024;
@@ -88,7 +87,7 @@ function readerArguments(directory: string): string[] {
 function readerEnvironment(): NodeJS.ProcessEnv {
   return {
     ELECTRON_RUN_AS_NODE: '1',
-    ...terminalEnvironment.pick(['SystemRoot']),
+    ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
   };
 }
 

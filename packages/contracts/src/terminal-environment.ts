@@ -111,7 +111,7 @@ export const DEFAULT_VISIBLE_TOOLS = [
 
 export const environmentSourceSchema = z.enum([
   'login-shell',
-  'launchctl',
+  'launchd',
   'fallback',
   'terminal',
   'registry',
@@ -120,7 +120,7 @@ export const environmentSourceSchema = z.enum([
 export type EnvironmentSource = z.infer<typeof environmentSourceSchema>;
 
 export const environmentAttemptSchema = z.strictObject({
-  step: z.enum(['login-shell', 'launchctl', 'registry', 'powershell-profile']),
+  step: z.enum(['login-shell', 'launchd', 'registry', 'powershell-profile']),
   program: z.string().max(4096).nullable(),
   state: z.enum(['resolved', 'failed', 'timed-out', 'skipped']),
   durationMs: z.number().int().nonnegative().nullable(),

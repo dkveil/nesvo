@@ -49,7 +49,7 @@ const summary = () => {
     shellOrigin: diagnostics.shellOrigin,
     loadShellProfile: diagnostics.loadShellProfile,
     fallback:
-      diagnostics.source === 'fallback' || diagnostics.source === 'launchctl',
+      diagnostics.source === 'fallback' || diagnostics.source === 'launchd',
     refresh: diagnostics.refresh,
     path: diagnostics.path,
     variableNames: diagnostics.variableNames,

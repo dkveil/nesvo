@@ -40,7 +40,7 @@ const originLabels: Record<ShellOrigin, string> = {
 
 const sourceLabels: Record<TerminalEnvironmentDiagnostics['source'], string> = {
   'login-shell': 'Shell',
-  launchctl: 'launchctl PATH and known folders',
+  launchd: 'launchd PATH and known folders',
   fallback: 'Known folders',
   terminal: 'App launch',
   registry: 'Registry',
@@ -110,7 +110,7 @@ function EnvironmentNotices({
         </StatusMessage>
       )}
       {(diagnostics.source === 'fallback' ||
-        diagnostics.source === 'launchctl') && (
+        diagnostics.source === 'launchd') && (
         <StatusMessage
           variant="notice"
           tone="warning"

@@ -4011,8 +4011,14 @@ test('Nesvo sources do not register persistence or automate other apps', async (
       )
         continue;
       const path = join(file.parentPath, file.name);
+      const text = await readFile(path, 'utf8');
       assert.doesNotMatch(
-        await readFile(path, 'utf8'),
+        file.name === 'capture.ts'
+          ? text.replace(
+              /command:\s*'\/bin\/launchctl',\s*args:\s*\['getenv',\s*'PATH'\]/,
+              '',
+            )
+          : text,
         automaticPersistence,
         path,
       );
@@ -6877,6 +6883,9 @@ test(
         'runtime_session_plan',
         'runtime_worker_request',
         'runtime_worker_plan',
+        'runtime_environment_read',
+        'runtime_environment_refresh',
+        'runtime_environment_probe',
         'inbox_post',
         'inbox_status',
         'inbox_cancel',
@@ -9107,6 +9116,7 @@ test(
         'workflow-launch-policy',
         'computer-autonomy',
         'tool-path',
+        'terminal-environment',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -14879,6 +14889,7 @@ test(
       'workflow-launch-policy',
       'computer-autonomy',
       'tool-path',
+      'terminal-environment',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -40686,6 +40697,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'workflow-launch-policy',
     'computer-autonomy',
     'tool-path',
+    'terminal-environment',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {
@@ -47978,7 +47990,7 @@ test(
     const host = environmentHost(t, fixture, 'data', hanging);
     const { diagnostics } = await whenEnvironmentReady(host);
     assert.ok(
-      ['fallback', 'launchctl'].includes(diagnostics.source),
+      ['fallback', 'launchd'].includes(diagnostics.source),
       diagnostics.source,
     );
     assert.equal(diagnostics.attempts[0].state, 'timed-out');

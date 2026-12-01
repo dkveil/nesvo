@@ -5,6 +5,29 @@ import { z } from 'zod';
 import { OwnedProcessError, runOwnedProcess } from './owned-process';
 import { terminalEnvironment } from '../environment/source';
 
+const forwarded = [
+  'HOME',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'XDG_CONFIG_HOME',
+  'GH_CONFIG_DIR',
+  'GH_HOST',
+  'PATH',
+  'SystemRoot',
+  'WINDIR',
+  'COMSPEC',
+  'PATHEXT',
+  'TEMP',
+  'TMP',
+  'TMPDIR',
+  'DBUS_SESSION_BUS_ADDRESS',
+  'XDG_RUNTIME_DIR',
+  'SSH_AUTH_SOCK',
+];
+
 const maxConcurrentProcesses = 6;
 const maxQueuedProcesses = 32;
 const installation =
@@ -62,7 +85,7 @@ function ghEnvironment(
   inferHost: boolean,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    ...terminalEnvironment.childEnvironment(),
+    ...terminalEnvironment.pick(forwarded),
     GH_PROMPT_DISABLED: '1',
     GH_NO_UPDATE_NOTIFIER: '1',
     GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',

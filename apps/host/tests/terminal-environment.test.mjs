@@ -250,7 +250,7 @@ test('a timeout during system start is retried once with the longer limit', asyn
   });
   assert.deepEqual(calls, [CAPTURE_TIMEOUT_MS]);
   assert.equal(darwin.launchctlPath, '/usr/bin:/bin:/opt/launchd/bin');
-  assert.equal(darwin.attempts.at(-1).step, 'launchctl');
+  assert.equal(darwin.attempts.at(-1).step, 'launchd');
 });
 
 test('PATH merging keeps order, drops duplicates and relative entries', () => {

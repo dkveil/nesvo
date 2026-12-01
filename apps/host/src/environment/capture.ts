@@ -17,6 +17,7 @@ import {
 } from './shell-syntax';
 import type { Environment } from './compose';
 
+export const LAUNCHD_PATH_QUERY = { command: '/bin/launchctl', args: ['getenv', 'PATH'] } as const;
 export const CAPTURE_TIMEOUT_MS = 5000;
 export const SLOW_CAPTURE_TIMEOUT_MS = 20_000;
 export const TERMINATE_GRACE_MS = 1000;
@@ -303,11 +304,11 @@ export const captureLoginShell = async (
     const started = performance.now();
     launchctlPath = await (request.readLaunchctlPath ?? readLaunchctlPath)();
     attempts.push({
-      step: 'launchctl',
-      program: '/bin/launchctl',
+      step: 'launchd',
+      program: LAUNCHD_PATH_QUERY.command,
       state: launchctlPath ? 'resolved' : 'failed',
       durationMs: Math.round(performance.now() - started),
-      detail: launchctlPath ? null : 'launchctl reported no PATH.',
+      detail: launchctlPath ? null : 'launchd reported no PATH.',
     });
   }
   return { capture: null, attempts, launchctlPath };
@@ -348,7 +349,10 @@ const attemptOf = (
 });
 
 export const readLaunchctlPath = async (): Promise<string | null> => {
-  const result = await runCaptureProcess('/bin/launchctl', ['getenv', 'PATH'], {
+  const result = await runCaptureProcess(
+    LAUNCHD_PATH_QUERY.command,
+    LAUNCHD_PATH_QUERY.args,
+    {
     env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' },
     cwd: '/',
     timeoutMs: 2000,

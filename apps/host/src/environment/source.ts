@@ -167,7 +167,15 @@ export type CaptureOptions = Pick<
 
 export class TerminalEnvironment {
   private platform: NodeJS.Platform = process.platform;
-  private inherited: Environment = definedEnvironment(process.env);
+  private launched: Environment | null = null;
+
+  private get inherited(): Environment {
+    return this.launched ?? definedEnvironment(process.env);
+  }
+
+  private set inherited(value: Environment) {
+    this.launched = value;
+  }
   private configuration = emptyConfiguration;
   private captured: Captured | null = null;
   private composed: ReturnType<typeof composeEnvironment> | null = null;
@@ -391,7 +399,7 @@ export class TerminalEnvironment {
       };
     return {
       ...base,
-      source: outcome.launchctlPath ? 'launchctl' : 'fallback',
+      source: outcome.launchctlPath ? 'launchd' : 'fallback',
       variables: null,
       fallbackPath: outcome.launchctlPath,
       shell: null,
@@ -776,15 +784,17 @@ export class TerminalEnvironment {
 
   private compose() {
     if (this.composed) return this.composed;
-    this.composed = this.composeWith(this.captured?.variables ?? null);
-    return this.composed;
+    const composed = this.composeWith(this.captured?.variables ?? null);
+    if (this.launched) this.composed = composed;
+    return composed;
   }
 
   private composeWith(variables: Environment | null) {
     const captured = this.captured;
     const { setting, profile } = this.configuration.pathDirectories();
     const fallbackPath = captured?.fallbackPath ?? '';
-    const useFallback = !captured || captured.source !== 'login-shell';
+    const useFallback =
+      captured?.source === 'fallback' || captured?.source === 'launchd';
     const composed = composeEnvironment({
       platform: this.platform,
       inherited: this.inherited,
