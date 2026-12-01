@@ -17,6 +17,8 @@ import {
 import { errorMessages, messagesId } from './field-messages';
 import { RepeatField } from './repeat-field';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Fieldset } from '@/shared/ui/fieldset';
+import { Text } from '@/shared/ui/text';
 
 type Props = {
   values: AutomationValues;
@@ -52,8 +54,12 @@ export function ScheduleFields({
     : [values.timeZone, ...timeZones];
   const preview = previewText(values);
   return (
-    <fieldset className="space-y-4" disabled={disabled}>
-      <legend className="sr-only">Schedule</legend>
+    <Fieldset
+      legend="Schedule"
+      legendHidden
+      className="space-y-4"
+      disabled={disabled}
+    >
       <RepeatField
         id="automation-repeat"
         value={values.scheduleKind}
@@ -124,8 +130,8 @@ export function ScheduleFields({
         hint={
           <>
             {preview && (
-              <StatusMessage icon={false} className="tabular-nums">
-                {preview}
+              <StatusMessage icon={false}>
+                <Text tabular>{preview}</Text>
               </StatusMessage>
             )}
             Missed runs are skipped, never caught up.
@@ -147,6 +153,6 @@ export function ScheduleFields({
           options={zones.map(zone => ({ value: zone, label: zone }))}
         />
       </Field>
-    </fieldset>
+    </Fieldset>
   );
 }

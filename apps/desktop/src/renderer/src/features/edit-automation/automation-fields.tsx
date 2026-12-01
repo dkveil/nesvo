@@ -7,6 +7,7 @@ import { Field } from '@/shared/ui/field';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
+import { Text } from '@/shared/ui/text';
 import { Switch } from '@/shared/ui/switch';
 import { PromptTextarea } from '@/features/select-skill/prompt-textarea';
 import { writableMode } from './automation-form';
@@ -79,12 +80,15 @@ export function AutomationTaskFields({ editor }: SectionProps) {
       )}
       {values.reviewMode ? null : values.workflow && !values.browser ? (
         <Field id="automation-workflow" label="Workflow" as="span">
-          <p
+          <Text
+            as="p"
+            size="ui"
+            tone="muted"
+            breakAnywhere
             data-field="workflow"
-            className="text-ui text-muted-foreground [overflow-wrap:anywhere]"
           >
             {values.workflow.name} · {values.workflow.specPath}
-          </p>
+          </Text>
         </Field>
       ) : (
         <Field
@@ -124,6 +128,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
       {!values.reviewMode && !values.workflow && !values.redCi && (
         <Disclosure
           title="Agent task settings"
+          triggerTone="muted"
           defaultOpen={!!values.agentTask}
         >
           <Field
@@ -416,7 +421,7 @@ export function AutomationTriggerFields({ editor }: SectionProps) {
             disabled={pending}
             onChange={event => change({ checkCommand: event.target.value })}
             onBlur={() => touch('checkCommand')}
-            className="font-mono"
+            mono
           />
         </Field>
       )}

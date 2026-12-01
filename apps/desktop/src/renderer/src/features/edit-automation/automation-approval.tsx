@@ -1,6 +1,7 @@
 import type { ScheduledJobApproval, SessionMode } from '@nesvo/contracts';
 import { formatDateTime } from '@/shared/lib/format-date';
 import { Button } from '@/shared/ui/button';
+import { HelperText } from '@/shared/ui/helper-text';
 import { StatusMessage } from '@/shared/ui/status-message';
 
 type AutomationApprovalProps = {
@@ -29,7 +30,7 @@ export function AutomationApproval({
 }: AutomationApprovalProps) {
   if (mode === 'read-only' && approval?.state !== 'withheld')
     return editing ? null : (
-      <p className="helper-text">Read-only automations need no approval.</p>
+      <HelperText>Read-only automations need no approval.</HelperText>
     );
   if (approval?.state === 'withheld')
     return (
@@ -59,15 +60,15 @@ export function AutomationApproval({
     );
   if (editing)
     return (
-      <p className="helper-text" data-automation-approval="on-save">
+      <HelperText data-automation-approval="on-save">
         Saving approves this exact definition.
-      </p>
+      </HelperText>
     );
   if (approval?.state !== 'approved' || !approval.approvedAt) return null;
   return (
-    <p className="helper-text" data-automation-approval="approved">
+    <HelperText data-automation-approval="approved">
       Approved by {approvers[approval.approvedBy ?? 'owner']} on{' '}
       {formatDateTime(approval.approvedAt)}
-    </p>
+    </HelperText>
   );
 }

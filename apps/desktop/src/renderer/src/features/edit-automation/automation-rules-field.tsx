@@ -6,6 +6,7 @@ import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
 import { RULE_TOOLS, newRule, type AutomationRule } from './automation-form';
 
 type AutomationRulesFieldProps = {
@@ -119,9 +120,13 @@ export function AutomationRulesField({
                   ]}
                 />
                 {mcp ? (
-                  <span className="w-28 shrink-0 truncate text-xs text-muted-foreground">
+                  <Text
+                    size="xs"
+                    tone="muted"
+                    className="w-28 shrink-0 truncate"
+                  >
                     MCP
-                  </span>
+                  </Text>
                 ) : (
                   <SelectField
                     value={rule.tool}
@@ -147,7 +152,8 @@ export function AutomationRulesField({
                   placeholder={placeholders[rule.tool] ?? ''}
                   aria-label={`Rule ${index + 1} pattern`}
                   aria-invalid={error ? true : undefined}
-                  className="min-w-0 flex-1 font-mono text-xs"
+                  mono
+                  className="min-w-0 flex-1"
                   onChange={event =>
                     update(rule.key, { pattern: event.target.value })
                   }
@@ -162,11 +168,7 @@ export function AutomationRulesField({
                   <X />
                 </IconButton>
               </div>
-              {error && (
-                <StatusMessage tone="error" className="text-xs">
-                  {error}
-                </StatusMessage>
-              )}
+              {error && <StatusMessage tone="error">{error}</StatusMessage>}
             </div>
           );
         })}

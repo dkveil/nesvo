@@ -42,7 +42,7 @@ export function ReviewTaskFields({
     );
   return (
     <>
-      <Field id="automation-task" label="Task" as="span">
+      <Field id="automation-task" label="Type" as="span">
         <SegmentedControl
           label="Automation task"
           value={values.reviewMode ? 'review' : 'prompt'}

@@ -14,6 +14,7 @@ import {
   SidePanelHeader,
   SidePanelFooter,
 } from '@/shared/ui/side-panel';
+import { HelperText } from '@/shared/ui/helper-text';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { RitualTemplates } from './ritual-templates';
 import {
@@ -54,7 +55,9 @@ function EditorGroup({
 }) {
   return (
     <section aria-label={title} className="space-y-1.5">
-      <SectionLabel as="h3">{title}</SectionLabel>
+      <SectionLabel as="h3" emphasis>
+        {title}
+      </SectionLabel>
       <div className="space-y-2.5">{children}</div>
     </section>
   );
@@ -76,9 +79,9 @@ export function AutomationEditor(props: AutomationEditorProps) {
     >
       <PanelBody className="@container overscroll-contain">
         {editor.editing && (
-          <p id={descriptionId} className="helper-text px-3 pt-3">
+          <HelperText id={descriptionId} className="px-3 pt-3">
             {automationEditorDescription(editor.values)}
-          </p>
+          </HelperText>
         )}
         <div className="px-3 pt-3">
           <RitualTemplates editor={editor} />
@@ -87,12 +90,12 @@ export function AutomationEditor(props: AutomationEditorProps) {
           <div className="min-w-0 space-y-3">
             <EditorGroup title="Task">
               <AutomationNameField editor={editor} />
+              <AutomationTaskFields editor={editor} />
             </EditorGroup>
             <EditorGroup title="Computer and model">
               <AutomationLocationField editor={editor} />
               <AutomationModelField editor={editor} />
             </EditorGroup>
-            <AutomationTaskFields editor={editor} />
             {editor.supportsRituals && !editor.values.reviewMode && (
               <EditorGroup title="Access">
                 <div className="grid grid-cols-2 items-start gap-2">
