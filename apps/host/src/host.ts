@@ -572,8 +572,14 @@ export const serveHost = ({
       const groupStore = new SessionGroupStore(database);
       const defaultFolder = new DefaultSessionFolder(database);
       const diskSpace = new DiskSpaceSetting(database);
-      const toolPath = new ToolPath(database);
-      toolPath.initialize();
+      const toolPath = yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const value = new ToolPath(database);
+          value.initialize();
+          return value;
+        }),
+        value => Effect.sync(() => value.close()),
+      );
       const claudeAutonomy = new ClaudeAutonomyStore(
         database,
         session =>

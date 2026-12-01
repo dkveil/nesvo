@@ -95,6 +95,7 @@ const userShell = () => {
 export async function readLoginShellPath(
   environment: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
+  signal?: AbortSignal,
 ): Promise<LoginShell> {
   const result = (
     state: LoginShell['state'],
@@ -127,6 +128,7 @@ export async function readLoginShellPath(
       env: { ...environment, TERM: 'dumb' },
       timeoutMs: LOGIN_SHELL_TIMEOUT_MS,
       maxOutputBytes: MAX_LOGIN_SHELL_OUTPUT_BYTES,
+      signal,
     });
     const duration = Math.round(output.durationMs);
     if (output.timedOut)
@@ -211,6 +213,8 @@ export class ToolPath {
   private login: LoginShell;
   private current: ToolPathDiagnostics | null = null;
   private ready: Promise<void> = Promise.resolve();
+  private closed = false;
+  private readonly stopping = new AbortController();
 
   constructor(
     database: DatabaseSync,
@@ -239,12 +243,17 @@ export class ToolPath {
     this.ready = readLoginShellPath(
       { ...this.environment, PATH: this.inherited },
       this.platform,
-    ).then(
-      login => {
-        this.login = login;
-        this.refresh();
-      },
-    );
+      this.stopping.signal,
+    ).then(login => {
+      if (this.closed) return;
+      this.login = login;
+      this.refresh();
+    });
+  }
+
+  close() {
+    this.closed = true;
+    this.stopping.abort();
   }
 
   whenReady() {
