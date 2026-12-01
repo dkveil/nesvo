@@ -17451,7 +17451,7 @@ test(
         assert.match(await evidenceText(run.id, greet), /^ok\n$/);
         const broken = stepNamed(current, 'broken');
         assert.equal(broken.result.status, 'fail');
-        assert.match(broken.result.summary, /^Exit code 3\./);
+        assert.match(broken.result.summary, /(?:^|\n)Exit code 3\./);
         assert.match(broken.result.summary, /boom/);
         const changes = host.workflowEvents.filter(
           event =>
@@ -17685,7 +17685,7 @@ test(
         assert.equal(current.run.status, 'failed');
         const slow = stepNamed(current, 'slow');
         assert.equal(slow.state, 'failed');
-        assert.match(slow.result.summary, /^Timed out after 2s/);
+        assert.match(slow.result.summary, /(?:^|\n)Timed out after 2s/);
         await gone(pid);
       },
     );
@@ -36673,7 +36673,7 @@ test('a Claude coordinator creates, steers and waits for child sessions through 
     const disabled = await host.request('send-message', {
       sessionId: coordinator.id,
       messageId: randomUUID(),
-      text: 'fixture:nesvo [{"tool":"session_children"}]',
+      text: 'fixture:nesvo [{"tool":"environment_read"}]',
     });
     const withoutTools = await host.event(
       item =>
@@ -36681,10 +36681,8 @@ test('a Claude coordinator creates, steers and waits for child sessions through 
         item.runId === disabled.session.runId &&
         item.status === 'completed',
     );
-    assert.equal(
-      agent(withoutTools).body,
-      'Nesvo tools are not available in this turn.',
-    );
+    assert.match(agent(withoutTools).body, /"source"/);
+    assert.doesNotMatch(agent(withoutTools).body, /session_children/);
     const saved = await host.request('save-session-control-policy', {
       ...initial.policy,
       enabled: true,
@@ -36748,14 +36746,30 @@ test('a Claude coordinator creates, steers and waits for child sessions through 
       .trim()
       .split('\n')
       .map(line => JSON.parse(line));
-    assert.equal(logged.length, 3);
-    assert.equal(logged[0].permissionMode, 'plan');
-    assert.ok(logged[0].tools.includes('events_wait'));
-    for (const child of logged.slice(1))
+    const environmentTools = [
+      'environment_change',
+      'environment_probe',
+      'environment_read',
+      'environment_refresh',
+    ];
+    assert.equal(logged.length, 4);
+    assert.deepEqual(
+      [...logged[0].tools].sort(),
+      environmentTools,
+      'Without session control a session has only the environment tools',
+    );
+    assert.equal(logged[1].permissionMode, 'plan');
+    assert.ok(logged[1].tools.includes('events_wait'));
+    for (const child of logged.slice(2))
       assert.deepEqual(
         [...child.tools].sort(),
-        ['stage_progress', 'stage_question', 'stage_report'],
-        'Children receive only the stage tools',
+        [
+          ...environmentTools,
+          'stage_progress',
+          'stage_question',
+          'stage_report',
+        ],
+        'Children receive only the environment and stage tools',
       );
 
     const decided = await controlTurn(host, coordinator.id, [
@@ -39233,6 +39247,10 @@ test('Codex children receive the stage tools at thread start and a plan-first Co
       .split('\n')
       .map(line => JSON.parse(line));
     assert.deepEqual([...logged.at(-1).tools].sort(), [
+      'environment_change',
+      'environment_probe',
+      'environment_read',
+      'environment_refresh',
       'stage_progress',
       'stage_question',
       'stage_report',
@@ -48169,13 +48187,16 @@ test(
     const project = join(fixture.repo, '.agents', 'workflows');
     await write(
       join(project, 'steps', 'secret-read.md'),
-      step('secret-read', 'echo "token:${FIXTURE_TOKEN:-missing}"; exit 3'),
+      step(
+        'secret-read',
+        'echo "state:${FIXTURE_TOKEN:+present}${FIXTURE_TOKEN:-missing}"; exit 3',
+      ),
     );
     await write(
       join(project, 'steps', 'secret-declared.md'),
       step(
         'secret-declared',
-        'echo "token:${FIXTURE_TOKEN:-missing}"',
+        'echo "state:${FIXTURE_TOKEN:+present}${FIXTURE_TOKEN:-missing}"',
         'needs: [env:FIXTURE_TOKEN]\n',
       ),
     );
@@ -48204,7 +48225,10 @@ Check.
     }
     await write(
       join(workflowsHome, 'steps', 'global-read.md'),
-      step('global-read', 'echo "token:${FIXTURE_TOKEN:-missing}"'),
+      step(
+        'global-read',
+        'echo "state:${FIXTURE_TOKEN:+present}${FIXTURE_TOKEN:-missing}"',
+      ),
     );
     await write(
       join(workflowsHome, 'workflows', 'global-trust.md'),
@@ -48253,14 +48277,14 @@ Check.
       read.summary.split('\n')[0],
       /^Nesvo removed FIXTURE_TOKEN because this workflow comes from a source that is not trusted\. Add needs: \[env:FIXTURE_TOKEN\]/,
     );
-    assert.match(read.summary, /token:missing/);
+    assert.match(read.summary, /state:missing/);
     const declared = named(
       await runSteps('secret-declared.md', 'secret-declared-flow'),
       'secret-declared',
     );
     assert.ok(declared);
     assert.ok(!declared.summary.includes('Nesvo removed'), declared.summary);
-    assert.ok(!declared.summary.includes('token:missing'), declared.summary);
+    assert.match(declared.summary, /state:present/);
     const missing = named(
       await runSteps('missing-tool.md', 'missing-tool-flow'),
       'missing-tool',
@@ -48274,10 +48298,7 @@ Check.
     const globalRead = named(global, 'global-read');
     assert.ok(globalRead);
     assert.ok(!globalRead.summary.includes('Nesvo removed'));
-    assert.ok(
-      !globalRead.summary.includes('token:missing'),
-      globalRead.summary,
-    );
+    assert.match(globalRead.summary, /state:present/);
   },
 );
 
@@ -48400,7 +48421,7 @@ test(
     );
 
     const history = (await host.request('list-config-changes', {})).result;
-    const entry = (history.changes ?? history.items ?? history.entries ?? [])
+    const entry = (history.page?.changes ?? [])
       .filter(
         change =>
           change.target?.key === 'tool-path' &&

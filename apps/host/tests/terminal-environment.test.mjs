@@ -609,7 +609,15 @@ const windowsTools = async t => {
   return root;
 };
 
-test('the Windows Terminal default profile names the source shell', async t => {
+test(
+  'the Windows Terminal default profile names the source shell',
+  {
+    skip:
+      process.platform === 'win32'
+        ? false
+        : 'Resolves Windows executables on the file system, which needs Windows paths.',
+  },
+  async t => {
   const tools = await windowsTools(t);
   const environment = { SystemRoot: 'C:\\Windows', PATH: tools, PATHEXT: '.EXE;.CMD' };
   const settings = `{
@@ -670,7 +678,8 @@ test('the Windows Terminal default profile names the source shell', async t => {
     { shell: 'D:\\Shells\\nu.exe', origin: 'setting' },
   );
   assert.equal(detectWindowsShell(null, detectionEnvironment, () => null), null);
-});
+  },
+);
 
 test('Git Bash paths are translated to Windows paths', () => {
   assert.equal(msysRoot('C:\\Program Files\\Git\\usr\\bin\\bash.exe'), 'C:\\Program Files\\Git');

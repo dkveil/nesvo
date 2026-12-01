@@ -5789,7 +5789,6 @@ export class SessionService {
       !!this.options.control?.available(session);
     const control =
       this.options.control &&
-      (coordinating || hasStageTools(session)) &&
       session.runId &&
       !readOnly &&
       !outputSchema &&
@@ -5825,7 +5824,9 @@ export class SessionService {
     const baseControlTools = !control
       ? undefined
       : !coordinating
-        ? stageToolDefinitions()
+        ? hasStageTools(session)
+          ? stageToolDefinitions()
+          : undefined
         : control.available(session)
           ? [
               ...sessionControlToolDefinitions().filter(
