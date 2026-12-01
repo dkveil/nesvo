@@ -100,6 +100,28 @@ test('checks layout in JSX attributes and groups nested render helpers', () => {
   assert.equal(report.inventory.totals['no-component'], 1);
 });
 
+test('treats container queries as layout but keeps other arbitrary values out', () => {
+  const report = analyze({
+    'pages/workspace/header.tsx': [
+      'export const Header = () => <nav className="@container/crumbs @container flex">',
+      '  <span className="hidden @min-[10rem]/crumbs:flex @max-[2.5rem]:hidden @2xl:grid-cols-2" />',
+      '  <span className="@min-[10px]/crumbs:flex @min-[10rem]:bg-accent max-[1199px]:relative @container!" />',
+      '</nav>;',
+    ].join('\n'),
+  });
+  assert.deepEqual(
+    report.violations
+      .filter(item => item.rule === 'class-allowlist')
+      .map(item => item.token),
+    [
+      '@min-[10px]/crumbs:flex',
+      '@min-[10rem]:bg-accent',
+      'max-[1199px]:relative',
+      '@container!',
+    ],
+  );
+});
+
 test('allows only the two exact native exceptions', () => {
   const report = analyze({
     'widgets/conversation/index.tsx': [

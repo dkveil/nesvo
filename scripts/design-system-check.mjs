@@ -84,13 +84,22 @@ const hints = {
     'Show this value in the catalog with a literal prop or omit the prop to show its default.',
 };
 
+const containerUtility = /^@container(?:\/[\w-]+)?$/;
+const containerSizePrefix =
+  /^@(?:min|max)-\[\d+(?:\.\d+)?rem\](?:\/[\w-]+)?$/;
+
 function isLayoutClass(token) {
-  if (/[\[\]()!]/.test(token)) return false;
   const parts = token.split(':');
   const utility = parts.pop();
+  if (/[\[\]()!]/.test(utility)) return false;
   return (
-    parts.every(prefix => responsivePrefix.test(prefix)) &&
-    layoutClasses.some(pattern => pattern.test(utility))
+    parts.every(
+      prefix =>
+        !/[()!]/.test(prefix) &&
+        (responsivePrefix.test(prefix) || containerSizePrefix.test(prefix)),
+    ) &&
+    (containerUtility.test(utility) ||
+      layoutClasses.some(pattern => pattern.test(utility)))
   );
 }
 
