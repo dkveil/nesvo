@@ -1,4 +1,5 @@
 import { ListGroup } from '@/shared/ui/list-group';
+import { HelperText } from '@/shared/ui/helper-text';
 import { Label } from './label';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -22,20 +23,18 @@ export function SettingsSection({
   className,
 }: SectionProps) {
   return (
-    <section aria-label={title} className="space-y-2">
+    <section aria-label={title} className="space-y-1">
       <SectionLabel
         as="h2"
-        emphasis
         action={action}
         className={cn(
-          'px-3',
           stackAction &&
             'h-auto flex-col items-start gap-1.5 [&>div]:max-w-full',
         )}
       >
         {title}
       </SectionLabel>
-      {description && <p className="helper-text px-3">{description}</p>}
+      {description && <HelperText>{description}</HelperText>}
       <SettingsRows className={className}>{children}</SettingsRows>
     </section>
   );
@@ -49,7 +48,14 @@ export function SettingsRows({
   className?: string;
 }) {
   return (
-    <ListGroup as="div" data-slot="settings-section-rows" className={className}>
+    <ListGroup
+      as="div"
+      data-slot="settings-section-rows"
+      className={cn(
+        '[&>[data-slot=list-row]]:-mx-2 [&>[data-slot=skeleton-list]]:-mx-2',
+        className,
+      )}
+    >
       {children}
     </ListGroup>
   );
@@ -74,13 +80,13 @@ export function SettingsRow({
     <div
       data-slot="settings-row"
       className={cn(
-        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-4 gap-y-1 px-3 py-2',
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-6 gap-y-0.5 py-2.5',
         className,
       )}
     >
       <div
         className={cn(
-          'col-start-1 row-start-1 min-w-0 text-ui font-medium [overflow-wrap:anywhere]',
+          'col-start-1 row-start-1 flex min-h-7 min-w-0 items-center text-ui font-medium [overflow-wrap:anywhere]',
           !children && 'col-span-2',
         )}
       >
@@ -93,12 +99,17 @@ export function SettingsRow({
         )}
       </div>
       {children && (
-        <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-1.5">
+        <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-1.5">
           {children}
         </div>
       )}
       {description && (
-        <div className="col-span-2 row-start-2 text-xs leading-4 text-subtle-foreground [overflow-wrap:anywhere]">
+        <div
+          className={cn(
+            'row-start-2 min-w-0 text-xs leading-4 text-subtle-foreground [overflow-wrap:anywhere]',
+            children ? 'col-start-1' : 'col-span-2',
+          )}
+        >
           {description}
         </div>
       )}

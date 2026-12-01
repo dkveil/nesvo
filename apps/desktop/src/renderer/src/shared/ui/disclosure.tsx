@@ -25,12 +25,12 @@ type DisclosureProps = Omit<HTMLAttributes<HTMLElement>, 'title' | 'onToggle'> &
   };
 
 const triggerClass =
-  'focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control px-2 text-left text-ui text-foreground transition-colors duration-fast hover:bg-accent';
+  'group/disclosure focus-ring flex min-h-7 w-full min-w-0 items-center gap-1.5 rounded-control text-left text-ui text-foreground transition-colors duration-fast';
 
-const mutedTriggerClass = 'text-xs leading-5 font-normal text-muted-foreground';
+const mutedTriggerClass =
+  'text-xs leading-5 font-normal text-muted-foreground hover:text-foreground';
 
-const contentClass =
-  'overflow-hidden pt-1 pb-1 pl-7 text-xs text-muted-foreground';
+const contentClass = 'overflow-hidden text-xs text-muted-foreground';
 
 function DisclosureRow({
   title,
@@ -44,7 +44,7 @@ function DisclosureRow({
       <DisclosureChevron
         state={expanded ? 'open' : 'closed'}
         className={cn(
-          'text-muted-foreground',
+          'text-muted-foreground transition-colors duration-fast group-hover/disclosure:text-foreground',
           description && 'mt-1.75 self-start',
         )}
       />
