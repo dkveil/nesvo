@@ -5802,6 +5802,8 @@ export class SessionService {
       !session.pendingClaudeFork
         ? this.options.control
         : undefined;
+    const sessionControl =
+      !!control && (coordinating || hasStageTools(session));
     const controlCaller = { sessionId: session.id, runId: session.runId ?? '' };
     const controlReplies: ControlReplies | undefined = control
       ? new Map()
@@ -6408,7 +6410,7 @@ export class SessionService {
             !attachments.length &&
             !skillId &&
             !commandRules &&
-            !(control && !session.parentId) &&
+            !(sessionControl && !session.parentId) &&
             !canDelegate &&
             !session.pendingClaudeFork &&
             !session.browser &&
