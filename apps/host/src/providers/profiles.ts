@@ -33,7 +33,7 @@ async function ownedDirectory(path: string, signal: AbortSignal) {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          "$ErrorActionPreference = 'Stop'; $acl = Get-Acl -LiteralPath $env:NESVO_PROFILE_DIRECTORY; $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+          "$ErrorActionPreference = 'Stop'; $acl = [System.IO.Directory]::GetAccessControl($env:NESVO_PROFILE_DIRECTORY); $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
         ],
         {
           env: {
