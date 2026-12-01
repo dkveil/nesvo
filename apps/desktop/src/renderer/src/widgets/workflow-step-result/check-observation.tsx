@@ -14,6 +14,8 @@ import { KeyValueList } from '@/shared/ui/key-value-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { useWorkflowGateHost } from '@/features/workflow-gate-decision/workflow-gate-host';
+import { Text } from '@/shared/ui/text';
+import { Separator } from '@/shared/ui/separator';
 
 const outcomes: Record<
   CheckEvidence['invocations'][number]['outcome'],
@@ -148,14 +150,12 @@ export function CheckObservation({
             : []),
         ];
         return (
-          <div
-            key={entry.candidate.id}
-            className="space-y-1.5 border-t border-border py-2"
-          >
-            <p className="font-medium">
+          <div key={entry.candidate.id} className="space-y-1.5 pb-2">
+            <Separator />
+            <Text as="p" weight="medium" className="pt-1">
               {entry.substitution ? 'Alternate' : 'Selected check'} ·{' '}
               {outcomes[entry.outcome]}
-            </p>
+            </Text>
             {entry.command && (
               <CodeBlock
                 code={entry.command}
@@ -165,28 +165,35 @@ export function CheckObservation({
             )}
             {facts.length > 0 && <KeyValueList entries={facts} />}
             {reason && (
-              <p className="leading-5 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+              <Text
+                as="p"
+                size="xs"
+                tone="muted"
+                relaxed
+                breakAnywhere
+                className="whitespace-pre-wrap"
+              >
                 {reason}
-              </p>
+              </Text>
             )}
           </div>
         );
       })}
-      <Disclosure title="Details" contentClassName="space-y-2 px-2">
+      <Disclosure title="Details" contentClassName="space-y-2">
         <KeyValueList
           entries={[
             {
               key: 'profile',
               label: 'Profile SHA-256',
-              value: <span className="font-mono">{check.profileHash}</span>,
+              value: <Text mono>{check.profileHash}</Text>,
             },
           ]}
         />
         {check.invocations.map(({ candidate, substitution }) => (
           <div key={candidate.id} className="space-y-1">
-            <p className="font-medium text-foreground">
+            <Text as="p" weight="medium" tone="default">
               {substitution ? 'Alternate' : 'Selected check'}
-            </p>
+            </Text>
             <KeyValueList
               entries={[
                 {
@@ -198,9 +205,7 @@ export function CheckObservation({
                 {
                   key: 'hash',
                   label: 'Source SHA-256',
-                  value: (
-                    <span className="font-mono">{candidate.source.hash}</span>
-                  ),
+                  value: <Text mono>{candidate.source.hash}</Text>,
                 },
                 { key: 'module', label: 'Module', value: candidate.directory },
               ]}

@@ -5,6 +5,9 @@ import { ListRow } from '@/shared/ui/list-row';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 const states = {
   waiting: 'Waiting',
@@ -34,8 +37,10 @@ type Props = {
 export function ChildQueue({ items, hostId, onSession }: Props) {
   return (
     <section aria-label="Child sessions" className="space-y-1">
-      <SectionLabel count={items.length}>Child sessions</SectionLabel>
-      <ul className="-mx-2">
+      <SectionLabel inset count={items.length}>
+        Child sessions
+      </SectionLabel>
+      <List>
         {items.map(({ index, title, sessionId, state, reason, report }) => {
           const status = report ? statuses[report.status] : null;
           const settled =
@@ -67,30 +72,33 @@ export function ChildQueue({ items, hostId, onSession }: Props) {
             />
           );
           return (
-            <li key={index}>
+            <ListItem key={index}>
               {detail ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div>{row}</div>
                   </TooltipTrigger>
                   <TooltipContent panel side="left" align="start">
-                    <span className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <Text
+                      breakAnywhere
+                      className="line-clamp-6 whitespace-pre-wrap"
+                    >
                       {detail}
-                    </span>
+                    </Text>
                   </TooltipContent>
                 </Tooltip>
               ) : (
                 row
               )}
               {note && (
-                <p className="helper-text line-clamp-3 px-2 pb-1 [overflow-wrap:anywhere]">
+                <HelperText breakAnywhere className="line-clamp-3 px-2 pb-1">
                   {note}
-                </p>
+                </HelperText>
               )}
-            </li>
+            </ListItem>
           );
         })}
-      </ul>
+      </List>
     </section>
   );
 }

@@ -1,4 +1,3 @@
-import { toneText } from '@/entities/status/tone';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkflowDecisionRefusal, WorkflowsApi } from '@nesvo/contracts';
 import {
@@ -32,7 +31,11 @@ import { useNow } from '@/shared/lib/use-now';
 import { Button } from '@/shared/ui/button';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { Disclosure } from '@/shared/ui/disclosure';
+import { Image } from '@/shared/ui/figure';
+import { HelperText } from '@/shared/ui/helper-text';
 import { KeyValueList } from '@/shared/ui/key-value-list';
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { SelectField } from '@/shared/ui/select-field';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -100,25 +103,22 @@ function DecisionHistory({
   return (
     <section className="space-y-1.5" aria-label="Decision history">
       <SectionLabel inset>Decision history</SectionLabel>
-      <ul className="space-y-1.5">
+      <List className="space-y-1.5">
         {history.map(entry => (
-          <li key={entry.id} className="leading-5">
-            <span className="capitalize">
-              {entry.actor.kind.replaceAll('-', ' ')}
-            </span>
-            {entry.actor.id && (
-              <span className="text-muted-foreground">
-                {' '}
-                · {entry.actor.id.slice(0, 8)}
-              </span>
-            )}
-            {' · Answer refused (human-only)'}
-            <div className="text-muted-foreground">
+          <ListItem key={entry.id}>
+            <Text size="xs" relaxed>
+              {titleCase(entry.actor.kind.replaceAll('-', ' '))}
+              {entry.actor.id && (
+                <Text tone="muted"> · {entry.actor.id.slice(0, 8)}</Text>
+              )}
+              {' · Answer refused (human-only)'}
+            </Text>
+            <Text as="div" size="xs" tone="muted" relaxed>
               {formatDateTime(entry.at)}
-            </div>
-          </li>
+            </Text>
+          </ListItem>
         ))}
-      </ul>
+      </List>
     </section>
   );
 }
@@ -153,26 +153,28 @@ function EvidencePreview({ state }: { state: PreviewState }) {
   const { evidence } = state;
   if (evidence.image)
     return (
-      <img
+      <Image
         alt="Browser screenshot"
         src={`data:${evidence.image.mime};base64,${evidence.image.data}`}
-        className="max-w-full object-contain"
       />
     );
   if (evidence.status !== 'text' || evidence.text === null)
     return (
-      <p className="helper-text px-1 py-1">
+      <HelperText className="px-1 py-1">
         {evidence.status === 'too-large'
           ? 'This file is too large to preview.'
           : evidence.status === 'binary'
             ? 'This file is not text.'
             : 'The file is no longer available.'}
-      </p>
+      </HelperText>
     );
   return <CodeBlock aria-label="Evidence preview" code={evidence.text} wrap />;
 }
 
 const LINE_BREAK = String.fromCharCode(10);
+
+const titleCase = (text: string) =>
+  text.replace(/(^|\s)\S/g, letter => letter.toUpperCase());
 
 const evidenceNote = (item: Evidence) => {
   const text = item.text ?? '';
@@ -191,14 +193,18 @@ function Summary({ text }: { text: string }) {
     text.split(LINE_BREAK).length > SUMMARY_PREVIEW_LINES;
   return (
     <div className="space-y-1">
-      <p
+      <Text
+        as="p"
+        size="xs"
+        relaxed
+        breakAnywhere
         className={cn(
-          'leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]',
+          'whitespace-pre-wrap',
           long && !expanded && 'line-clamp-6',
         )}
       >
         {text}
-      </p>
+      </Text>
       {long && (
         <Button
           type="button"
@@ -206,7 +212,6 @@ function Summary({ text }: { text: string }) {
           size="xs"
           aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}
-          className="-ml-2"
         >
           {expanded ? 'Show less' : 'Show more'}
         </Button>
@@ -294,35 +299,34 @@ export function StepResult({
   );
   const evidence = result?.evidence ?? [];
   return (
-    <div className="space-y-4 text-xs">
+    <Text as="div" size="xs" className="space-y-4">
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 font-medium',
-              toneText[stepStateTones[state]],
-            )}
+          <Text
+            weight="medium"
+            tone={
+              stepStateTones[state] === 'neutral'
+                ? 'muted'
+                : stepStateTones[state]
+            }
+            className="inline-flex items-center gap-1.5"
           >
             <StepStateIcon state={state} />
             {stepStateLabels[state]}
-          </span>
+          </Text>
           {duration && (
-            <span className="text-muted-foreground tabular-nums">
+            <Text tone="muted" tabular>
               {duration}
-            </span>
+            </Text>
           )}
           {record?.iteration && (
-            <span className="text-muted-foreground">
-              Iteration {record.iteration}
-            </span>
+            <Text tone="muted">Iteration {record.iteration}</Text>
           )}
           {record && attempts.length > 1 && (
-            <span className="text-muted-foreground">
-              Attempt {record.attempt}
-            </span>
+            <Text tone="muted">Attempt {record.attempt}</Text>
           )}
         </div>
-        <p className="helper-text">
+        <HelperText>
           {[
             stepTypeLabels[definition.type],
             phaseLabels[definition.phase],
@@ -335,7 +339,7 @@ export function StepResult({
           ]
             .filter(Boolean)
             .join(' · ')}
-        </p>
+        </HelperText>
       </div>
       {attempts.length > 1 && (
         <SelectField
@@ -361,16 +365,18 @@ export function StepResult({
           />
         )}
       {record?.skip ? (
-        <p className="leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+        <Text as="p" tone="muted" relaxed breakAnywhere>
           {record.state === 'unreached'
             ? record.skip.reason
             : `Skipped: ${record.skip.reason}`}
-        </p>
+        </Text>
       ) : result?.check ? (
         <>
           {(!result.check.invocations.length ||
             result.summary.startsWith('Timed out')) && (
-            <p className="leading-5">{result.summary}</p>
+            <Text as="p" size="xs" relaxed>
+              {result.summary}
+            </Text>
           )}
           <CheckObservation
             check={result.check}
@@ -384,18 +390,18 @@ export function StepResult({
           text={local(result.summary) || 'No summary was reported.'}
         />
       ) : (
-        <p className="leading-5 text-muted-foreground">
+        <Text as="p" size="xs" tone="muted" relaxed>
           {state === 'running'
             ? 'Running. The result appears here when the step finishes.'
             : record?.state === 'awaiting-human' && record.decisionForm
               ? null
               : (stateNotes[state] ?? 'No result was reported.')}
-        </p>
+        </Text>
       )}
       {result?.notes?.map(note => (
-        <p key={note} className="helper-text [overflow-wrap:anywhere]">
+        <HelperText key={note} breakAnywhere>
           {note}
-        </p>
+        </HelperText>
       ))}
       {!!result?.attempts?.length && (
         <section aria-label="Attempts" className="space-y-0.5">
@@ -404,8 +410,7 @@ export function StepResult({
             <Disclosure
               mode="native"
               key={item.attempt}
-              className="-mx-2"
-              contentClassName="space-y-1.5 pr-2"
+              contentClassName="space-y-1.5"
               icon={
                 <StepStateIcon
                   state={item.status === 'accepted' ? 'passed' : 'failed'}
@@ -413,17 +418,27 @@ export function StepResult({
               }
               title={`Attempt ${item.attempt} · ${item.status === 'accepted' ? 'passed' : 'failed'}`}
             >
-              <p className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <Text
+                as="p"
+                size="xs"
+                relaxed
+                breakAnywhere
+                className="whitespace-pre-wrap"
+              >
                 {item.summary || 'No findings were reported.'}
-              </p>
+              </Text>
               {item.findings.map((finding, position) => (
-                <p
+                <Text
+                  as="p"
                   key={position}
-                  className="leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  size="xs"
+                  relaxed
+                  breakAnywhere
+                  className="whitespace-pre-wrap"
                 >
-                  <span className="text-foreground">{finding.label}</span>
+                  <Text tone="default">{finding.label}</Text>
                   {finding.text ? ` — ${finding.text}` : ''}
-                </p>
+                </Text>
               ))}
             </Disclosure>
           ))}
@@ -481,11 +496,18 @@ export function StepResult({
         <section aria-label="Outputs" className="space-y-1">
           <SectionLabel>Outputs</SectionLabel>
           <KeyValueList
-            className="font-mono text-2xs"
             entries={outputs.map(([key, value]) => ({
               key,
-              label: key,
-              value: <span className="select-text">{local(value)}</span>,
+              label: (
+                <Text mono size="2xs">
+                  {key}
+                </Text>
+              ),
+              value: (
+                <Text mono size="2xs">
+                  {local(value)}
+                </Text>
+              ),
             }))}
           />
         </section>
@@ -493,19 +515,18 @@ export function StepResult({
       {evidence.length > 0 && (
         <section aria-label="Evidence" className="space-y-1">
           <SectionLabel>Evidence</SectionLabel>
-          <ul className="space-y-1">
+          <List className="space-y-1">
             {evidence.map((item, position) => {
               const Icon = evidenceIcons[item.kind];
               const key = `${record?.id}:${position}`;
               const previewable =
                 (item.kind === 'log' || item.kind === 'text') && !!item.path;
               return (
-                <li key={key} className="space-y-1">
+                <ListItem key={key} className="space-y-1">
                   <div className="flex h-7 min-w-0 items-center gap-2">
-                    <Icon
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
+                    <Text tone="muted" className="flex shrink-0">
+                      <Icon className="size-3.5" aria-hidden="true" />
+                    </Text>
                     <span
                       className="min-w-0 flex-1 truncate"
                       title={item.label}
@@ -513,9 +534,9 @@ export function StepResult({
                       {local(item.label)}
                     </span>
                     {item.rule && (
-                      <span className="font-mono text-2xs text-muted-foreground">
+                      <Text mono size="2xs" tone="muted">
                         {item.rule}
-                      </span>
+                      </Text>
                     )}
                     {previewable && (
                       <Button
@@ -530,33 +551,39 @@ export function StepResult({
                     )}
                   </div>
                   {item.url && (
-                    <p className="helper-text flex items-center gap-1.5 pl-6 font-mono select-text [overflow-wrap:anywhere]">
+                    <HelperText
+                      breakAnywhere
+                      className="flex items-center gap-1.5 pl-6"
+                    >
                       <ExternalLink
                         className="size-3 shrink-0"
                         aria-hidden="true"
                       />
-                      {item.url}
-                    </p>
+                      <Text mono>{item.url}</Text>
+                    </HelperText>
                   )}
                   {evidenceNote(item) && (
-                    <p className="helper-text pl-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <HelperText
+                      breakAnywhere
+                      className="pl-6 whitespace-pre-wrap"
+                    >
                       {local(evidenceNote(item))}
-                    </p>
+                    </HelperText>
                   )}
                   {item.path && !previewable && (
-                    <p className="helper-text pl-6 font-mono [overflow-wrap:anywhere]">
-                      {item.path}
-                    </p>
+                    <HelperText breakAnywhere className="pl-6">
+                      <Text mono>{item.path}</Text>
+                    </HelperText>
                   )}
                   {previews[key] && <EvidencePreview state={previews[key]} />}
-                </li>
+                </ListItem>
               );
             })}
-          </ul>
+          </List>
         </section>
       )}
       {result?.cost.usd != null && (
-        <p className="helper-text">
+        <HelperText>
           {[
             result.cost.provider,
             `$${result.cost.usd.toFixed(2)}`,
@@ -566,8 +593,8 @@ export function StepResult({
           ]
             .filter(Boolean)
             .join(' · ')}
-        </p>
+        </HelperText>
       )}
-    </div>
+    </Text>
   );
 }
