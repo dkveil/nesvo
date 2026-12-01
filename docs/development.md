@@ -36,6 +36,8 @@ bun run package:dir
 On Linux without a display, use xvfb-run -a bun run smoke:desktop.
 The unpacked packages are written to `apps/desktop/release`.
 
+Run `bun run storybook` to browse the desktop scenario registry and component catalog in `apps/design-system`. The desktop must never import from this workspace. See the [design-system workspace](design-system.md#design-system-workspace) for build and verification commands.
+
 For a packaged Windows check in PowerShell:
 
 ```powershell

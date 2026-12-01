@@ -6,7 +6,7 @@ The desktop renderer has one component library in `apps/desktop/src/renderer/src
 
 Open **Settings → Development → Components** in a development build. The catalog renders shared and entity components in dark and light, including interactive menus, dialogs and notifications. Packaged builds exclude it.
 
-**Scenario registry.** `widgets/scenario-registry/registry.ts` lists every situation of the session list and the chat as a typed entry: inventory ID (`SL-…`, chat IDs such as `U01` or `P12`, `GA-…`, with a lettered suffix for a variant), area, name, optional width and height hints, and a `render` function that returns the production components (SessionSidebar, Conversation, Delegations, ChildDecisions, StageRecord, SessionReviews and the dialogs around them) fed with typed fixtures from `widgets/scenario-registry/fixtures`. Fixtures are parsed with the shared contract schemas and share one clock from `createScenarioContext(now)`. An optional `play` step applies an interactive state (open menu, focus, drag, typed search) to the rendered root. An entry that cannot render yet carries `blocked` with the component file and line to split. The registry has no viewer of its own: Storybook will present it. A viewer wraps entries in `ScenarioProviders` and installs `installScenarioPreload` from `fixtures/preload-recorder.ts`, which answers direct `window.nesvo` calls with pending results and records them. `apps/desktop/tests/scenario-registry.test.mjs` renders every entry once in Chromium and lists the preload calls each entry makes.
+**Scenario registry.** `widgets/scenario-registry/registry.ts` lists every situation of the session list and the chat as a typed entry: inventory ID (`SL-…`, chat IDs such as `U01` or `P12`, `GA-…`, with a lettered suffix for a variant), area, name, optional width and height hints, and a `render` function that returns the production components (SessionSidebar, Conversation, Delegations, ChildDecisions, StageRecord, SessionReviews and the dialogs around them) fed with typed fixtures from `widgets/scenario-registry/fixtures`. Fixtures are parsed with the shared contract schemas and share one clock from `createScenarioContext(now)`. An optional `play` step applies an interactive state (open menu, focus, drag, typed search) to the rendered root. An entry that cannot render yet carries `blocked` with the component file and line to split. Storybook wraps entries in `ScenarioProviders` and installs `installScenarioPreload` from `fixtures/preload-recorder.ts`, which answers direct `window.nesvo` calls with pending results and records them. `apps/desktop/tests/scenario-registry.test.mjs` renders every entry once in Chromium and lists the preload calls each entry makes.
 
 ## Review before presenting UI
 
@@ -459,6 +459,16 @@ Use the shared components for these patterns.
 | `data-inbox-actions`, `col-span-full` decision rows and correction Composers  | `<DecisionActions inline form={<CorrectionForm …/>}>` inside `<DecisionCard kind="…">` |
 | ComputerSelect or ProviderSelect with `size`, `variant` or `align`            | `<SelectField options={computerOptions(…)}>` / `providerOptions()`  |
 | `border-t` / `border-b` on a section                                          | `<Separator />` between sections, PanelStrip `edge`, or ListGroup rows |
+
+## Design-system workspace
+
+Run `bun run storybook` from the repository root and open `http://127.0.0.1:6106`. The workspace at `apps/design-system` owns the stories and their preview helpers. Choose dark or light from the preview toolbar.
+
+The Session list, Chat and Additional galleries generate their stories from the desktop scenario registry at startup and build time. Restart the dev server after changing the registry's story list. Stories use the registry's fixtures, dimensions and optional interaction steps. Blocked scenarios name the production file and line in the canvas. Catalog stories render the existing desktop catalog sections.
+
+The workspace imports production components and tokens from the desktop renderer through `@/`. The desktop must never import from `apps/design-system`.
+
+Run `bun run storybook:build` to write the static site to `apps/design-system/storybook-static`. After installing Playwright Chromium, run `node apps/design-system/scripts/verify-stories.mjs` to check every built story in a browser.
 
 ## Design-system guard
 
