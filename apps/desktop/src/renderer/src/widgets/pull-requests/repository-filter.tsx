@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import type { TrackedPullRequestList } from '@nesvo/contracts';
 import { ChevronDown, ListFilter } from 'lucide-react';
 import { Chip } from '@/shared/ui/chip';
@@ -68,12 +69,10 @@ export function RepositoryFilter({
             }
           >
             <span className="min-w-0 flex-1 truncate">{list.repository}</span>
-            <DropdownMenuShortcut
-              className={
-                list.status === 'error' ? 'text-error-foreground' : undefined
-              }
-            >
-              {countLabel(list)}
+            <DropdownMenuShortcut>
+              <Text tone={list.status === 'error' ? 'error' : 'muted'}>
+                {countLabel(list)}
+              </Text>
             </DropdownMenuShortcut>
           </DropdownMenuCheckboxItem>
         ))}

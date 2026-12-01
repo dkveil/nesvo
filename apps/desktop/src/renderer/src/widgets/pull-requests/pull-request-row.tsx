@@ -1,3 +1,5 @@
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { RelativeTime } from '@/shared/ui/relative-time';
 import { CheckRow } from '@/shared/ui/check-row';
 import type { PullRequestSummary } from '@nesvo/contracts';
@@ -33,9 +35,9 @@ export function PullRequestRow({
     density: 'two-line' as const,
     title: (
       <>
-        <span className="font-normal text-muted-foreground tabular-nums">
+        <Text weight="normal" tone="muted" tabular>
           #{pullRequest.number}
-        </span>{' '}
+        </Text>{' '}
         {pullRequest.title}
       </>
     ),
@@ -43,9 +45,9 @@ export function PullRequestRow({
       <>
         {showRepository && `${pullRequest.repository} · `}
         {pullRequest.author?.login ?? 'unknown'} ·{' '}
-        <span className="font-mono">
+        <Text mono>
           {pullRequest.headRefName} → {pullRequest.baseRefName}
-        </span>
+        </Text>
       </>
     ),
     trailing: (
@@ -61,13 +63,13 @@ export function PullRequestRow({
         <RelativeTime
           at={pullRequest.updatedAt}
           now={now}
-          className="w-8 text-right tabular-nums"
+          className="w-8 text-right"
         />
       </span>
     ),
   };
   return (
-    <li>
+    <ListItem>
       {checked === undefined ? (
         <ListRow
           {...content}
@@ -85,6 +87,6 @@ export function PullRequestRow({
           checkboxProps={{ 'aria-label': label }}
         />
       )}
-    </li>
+    </ListItem>
   );
 }

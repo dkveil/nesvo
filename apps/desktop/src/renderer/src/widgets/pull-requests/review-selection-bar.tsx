@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { PanelStrip } from '@/shared/ui/panel';
 import { useState } from 'react';
 import {
@@ -38,15 +39,15 @@ export function ReviewSelectionBar({
       aria-label="Selected pull requests"
       className="flex min-h-9 flex-wrap items-center gap-2 py-1.5"
     >
-      <span className="text-xs tabular-nums">
+      <Text size="xs" tabular>
         {selected.length
           ? `${selected.length} selected`
           : 'Select pull requests to review'}
-      </span>
+      </Text>
       {full && (
-        <span className="text-2xs text-muted-foreground">
+        <Text size="2xs" tone="muted">
           Up to {codeReviewLimits.bulkReviews} at a time.
-        </span>
+        </Text>
       )}
       {started > 0 && (
         <StatusMessage tone="success">

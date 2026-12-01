@@ -1,3 +1,9 @@
+import { Spinner } from '@/shared/ui/spinner';
+import { List, ListItem } from '@/shared/ui/list';
+import { ListGroup } from '@/shared/ui/list-group';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Toolbar } from '@/shared/ui/panel';
 import { useState, type ClipboardEvent, type FormEvent } from 'react';
 import type {
   Computer,
@@ -13,7 +19,6 @@ import {
   RefreshCw,
   TriangleAlert,
 } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import {
   parseReferenceInput,
   pullRequestsUnavailableReason,
@@ -282,7 +287,11 @@ export function PullRequestsView({
         aria-label="Pull requests"
         className="space-y-2 py-5 lg:px-8"
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <Toolbar
+          label="Pull request filters"
+          bordered={false}
+          className="flex-wrap gap-2 px-0"
+        >
           {capable.length > 1 && (
             <SelectField
               aria-label="Computer"
@@ -346,11 +355,13 @@ export function PullRequestsView({
             disabled={!api || listLoading}
             onClick={retry}
           >
-            <RefreshCw
-              className={cn('size-3.5', listLoading && 'animate-spin')}
-            />
+            {listLoading ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <RefreshCw className="size-3.5" />
+            )}
           </IconButton>
-        </div>
+        </Toolbar>
         <form onSubmit={openReference}>
           <SearchField
             icon={<Link2 />}
@@ -388,16 +399,15 @@ export function PullRequestsView({
           </StatusMessage>
         )}
         {batch.failures.length > 0 && (
-          <ul aria-label="Pull requests that could not be opened">
+          <List aria-label="Pull requests that could not be opened">
             {batch.failures.map((failure, index) => (
-              <li key={`${index}:${failure.input}`}>
+              <ListItem key={`${index}:${failure.input}`}>
                 <StatusMessage tone="error" layout="compact">
-                  <span className="font-mono">{failure.input}</span>:{' '}
-                  {failure.reason}
+                  <Text mono>{failure.input}</Text>: {failure.reason}
                 </StatusMessage>
-              </li>
+              </ListItem>
             ))}
-          </ul>
+          </List>
         )}
         {batch.added.length > 0 && (
           <div>
@@ -416,7 +426,7 @@ export function PullRequestsView({
             >
               Added
             </SectionLabel>
-            <ul className="space-y-px">
+            <ListGroup>
               {batch.added.map(entry => (
                 <PullRequestRow
                   key={`${entry.hostId}/${entry.pullRequest.repository}#${entry.pullRequest.number}`}
@@ -438,7 +448,7 @@ export function PullRequestsView({
                   }
                 />
               ))}
-            </ul>
+            </ListGroup>
           </div>
         )}
         {selection.active && api && (
@@ -509,19 +519,18 @@ export function PullRequestsView({
           <>
             {failedLists.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <ul
+                <List
                   aria-label="Repositories that could not be loaded"
                   className="min-w-0 flex-1 space-y-0.5"
                 >
                   {failedLists.map(list => (
-                    <li key={list.trackedId}>
+                    <ListItem key={list.trackedId}>
                       <StatusMessage tone="error" layout="compact">
-                        <span className="font-mono">{list.repository}</span>:{' '}
-                        {list.message}
+                        <Text mono>{list.repository}</Text>: {list.message}
                       </StatusMessage>
-                    </li>
+                    </ListItem>
                   ))}
-                </ul>
+                </List>
                 <Button type="button" size="xs" variant="ghost" onClick={retry}>
                   Try again
                 </Button>
@@ -546,21 +555,15 @@ export function PullRequestsView({
                 <SectionLabel
                   inset
                   action={
-                    <span className="text-2xs text-muted-foreground tabular-nums">
+                    <Text size="2xs" tone="muted" tabular>
                       {items.length}
                       {truncated ? '+' : ''} pull requests
-                    </span>
+                    </Text>
                   }
                 >
                   {isAll ? 'All tracked' : result.list?.repository}
                 </SectionLabel>
-                <ul
-                  aria-busy={listLoading}
-                  className={cn(
-                    'space-y-px transition-opacity duration-base ease-out',
-                    listLoading && 'opacity-60',
-                  )}
-                >
+                <ListGroup aria-busy={listLoading}>
                   {items.map(item => (
                     <PullRequestRow
                       key={`${item.repository}#${item.number}`}
@@ -587,13 +590,13 @@ export function PullRequestsView({
                       }
                     />
                   ))}
-                </ul>
+                </ListGroup>
                 {truncated && (
-                  <p className="helper-text px-2 pt-2">
+                  <HelperText className="px-2 pt-2">
                     {isAll
                       ? 'Showing the most recent pull requests of each repository. Search to narrow the list.'
                       : 'Showing the most recent pull requests. Search to narrow the list.'}
-                  </p>
+                  </HelperText>
                 )}
               </div>
             )}
