@@ -1,4 +1,5 @@
 import { NavigationRail } from '@/widgets/navigation-rail';
+import { navigationDestinations } from '@/widgets/navigation-rail/navigation-destinations';
 import { ProviderUsage } from '@/widgets/provider-rail';
 import type { ScenarioContext } from '../scenario';
 import { usageStates } from '../fixtures/usage';
@@ -15,20 +16,21 @@ export const RailHarness = ({
   <NavigationRail
     sidebarOpen={sidebarOpen}
     dragTopBar={false}
-    pendingActions={3}
-    inbox={false}
-    workflows
-    automations={false}
-    automationsAvailable
-    hostName="Studio Mac"
+    destinations={navigationDestinations({
+      isVisible: () => true,
+      current: 'workflows',
+      pendingActions: 3,
+      hostName: 'Studio Mac',
+      multipleComputers: false,
+      onInbox: noop,
+      onWorkflows: noop,
+      onAutomations: noop,
+      onPullRequests: noop,
+      onCosts: noop,
+      onSettings: noop,
+      onComputers: noop,
+    })}
     onCreate={noop}
-    onInbox={noop}
-    onWorkflows={noop}
-    onAutomations={noop}
-    onPullRequests={noop}
-    onCosts={noop}
-    onSettings={noop}
-    onComputers={noop}
     usage={
       <ProviderUsage
         hostId="local"

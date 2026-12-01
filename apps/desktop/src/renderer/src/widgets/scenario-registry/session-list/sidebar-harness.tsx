@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import type { SessionFilter } from '@/entities/session';
 import { SessionSidebar } from '@/widgets/session-sidebar';
+import { navigationDestinations } from '@/widgets/navigation-rail/navigation-destinations';
 import { localComputer } from '../fixtures/computers';
 
 type SidebarHarnessProps = Partial<ComponentProps<typeof SessionSidebar>> &
@@ -20,15 +21,19 @@ export const SidebarHarness = ({
     <SessionSidebar
       workflowRuns={[]}
       computers={computers}
-      hostName={computers[0]?.name ?? 'Local'}
-      onComputers={noop}
-      onSettings={noop}
-      pendingActions={0}
-      inbox={false}
-      workflows={false}
+      destinations={navigationDestinations({
+        isVisible: () => true,
+        current: null,
+        pendingActions: 0,
+        hostName: computers[0]?.name ?? 'Local',
+        multipleComputers: computers.length > 1,
+        onInbox: noop,
+        onWorkflows: noop,
+        onSettings: noop,
+        onComputers: noop,
+      })}
       onSearchHistory={noop}
       onInbox={noop}
-      onWorkflows={noop}
       onCreate={noop}
       onCollapse={noop}
       onSelect={setSelectedId}
