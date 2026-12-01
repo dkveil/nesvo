@@ -152,7 +152,6 @@ export function RecipeEditorDialog({
       placeholder?: string;
       type?: 'number';
       mono?: boolean;
-      className?: string;
     } = {},
   ) => (
     <Field
@@ -160,7 +159,6 @@ export function RecipeEditorDialog({
       label={label}
       hint={options.hint}
       messages={messages(field)}
-      className={options.className}
     >
       <Input
         id={`recipe-${field}`}
@@ -173,7 +171,7 @@ export function RecipeEditorDialog({
         disabled={pending}
         aria-invalid={!!errors[field]}
         aria-describedby={described(field, !!options.hint)}
-        className={options.mono ? 'font-mono' : undefined}
+        mono={options.mono}
         onChange={event => change({ [field]: event.target.value })}
       />
     </Field>
@@ -200,7 +198,8 @@ export function RecipeEditorDialog({
         disabled={pending}
         aria-invalid={!!errors[field]}
         aria-describedby={described(field, true)}
-        className="max-h-48 font-mono"
+        mono
+        className="max-h-48"
         onChange={event => change({ [field]: event.target.value })}
       />
     </Field>

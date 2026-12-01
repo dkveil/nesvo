@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { RunningApp, WorktreeRecipeRun } from '@nesvo/contracts';
 import { ExternalLink } from 'lucide-react';
@@ -22,11 +23,11 @@ function PortValue({
 }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="font-mono tabular-nums">:{port}</span>
+      <Text mono tabular>
+        :{port}
+      </Text>
       {app && (
-        <span className="text-muted-foreground">
-          {app.name || `Process ${app.pid}`} listening
-        </span>
+        <Text tone="muted">{app.name || `Process ${app.pid}`} listening</Text>
       )}
       {app?.web && local && (
         <Button
@@ -88,7 +89,7 @@ export function WorktreeRecipeResources({
                 {
                   key: 'tag',
                   label: 'Resource tag',
-                  value: <span className="font-mono">{resources.tag}</span>,
+                  value: <Text mono>{resources.tag}</Text>,
                 },
               ]
             : []),

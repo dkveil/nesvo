@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { Panel } from '@/shared/ui/panel';
 import { SectionLabel } from '@/shared/ui/section-label';
 import type { Tone } from '@/entities/status/tone';
@@ -39,16 +41,16 @@ function ApprovalCard({
       aria-label="Worktree recipe approval"
       className="space-y-3 p-4"
     >
-      <p className="helper-text">Worktree recipe</p>
+      <HelperText>Worktree recipe</HelperText>
       <SectionLabel as="h2" emphasis>
         Prepare this worktree with {run.recipe.name}?
       </SectionLabel>
-      <p className="helper-text">
+      <HelperText>
         Commands run on this computer with the host account’s permissions.
         Approval covers this exact version for this repository checkout; any
         change asks again. Queued messages wait until the recipe finishes or you
         skip it.
-      </p>
+      </HelperText>
       <RecipeContents
         recipe={run.recipe}
         repositoryScript={run.repositoryScript}
@@ -135,14 +137,12 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
       >
         {recipeRunStatusLabels[run.status]} · {run.recipe.name}
         {ports.length > 0 && !run.released && (
-          <span className="font-mono text-muted-foreground">
+          <Text mono tone="muted">
             {' '}
             {ports.map(port => `:${port}`).join(' ')}
-          </span>
+          </Text>
         )}
-        {run.released && (
-          <span className="text-muted-foreground"> · resources released</span>
-        )}
+        {run.released && <Text tone="muted"> · resources released</Text>}
       </StatusMessage>
       {(showOutput || run.status === 'running') && (
         <RecipeSteps run={run} showOutput={showOutput} />

@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import {
   recipeCommandText,
   type WorktreeRecipeRun,
@@ -94,15 +95,10 @@ export function RecipeContents({
           maxHeightClassName="max-h-40"
         />
       )}
-      <p className="helper-text font-mono break-all">
-        Recipe SHA-256 {recipe.sha256}
-        {repositoryScript && (
-          <>
-            <br />
-            Script SHA-256 {repositoryScript.sha256}
-          </>
-        )}
-      </p>
+      <Text as="div" size="xs" tone="muted" mono className="break-all">
+        <p>Recipe SHA-256 {recipe.sha256}</p>
+        {repositoryScript && <p>Script SHA-256 {repositoryScript.sha256}</p>}
+      </Text>
     </div>
   );
 }
