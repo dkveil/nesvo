@@ -2,10 +2,13 @@ import type { ScenarioSet } from '../scenario';
 import { appearanceScenarios } from './appearance-scenarios';
 import { autonomyScenarios } from './autonomy-scenarios';
 import { dataScenarios } from './data-scenarios';
+import { gateScenarios } from './gate-scenarios';
 import { generalScenarios } from './general-scenarios';
+import { integrationScenarios } from './integration-scenarios';
 import { sharingScenarios } from './sharing-scenarios';
 import { shellScenarios } from './shell-scenarios';
 import { systemScenarios } from './system-scenarios';
+import { trustScenarios } from './trust-scenarios';
 
 export const settingsScenarioSet: ScenarioSet = {
   id: 'settings',
@@ -29,6 +32,11 @@ export const settingsScenarioSet: ScenarioSet = {
       id: 'sharing',
       title: 'Sharing, features, MCP',
       scenarios: sharingScenarios,
+    },
+    {
+      id: 'trust',
+      title: 'Trust and integration pages',
+      scenarios: [...trustScenarios, ...integrationScenarios, ...gateScenarios],
     },
   ],
 };
