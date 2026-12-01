@@ -1,3 +1,5 @@
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
 import {
   mergedCleanupBranchMessages,
@@ -71,12 +73,14 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
         <ListGroup
           variant="bordered"
           aria-label="Uncommitted files"
-          className="max-h-32 overflow-y-auto px-2.5 py-1.5 font-mono text-2xs leading-4 text-muted-foreground"
+          className="max-h-32 overflow-y-auto px-2.5 py-1.5"
         >
           {changes.map(path => (
-            <li key={path} className="truncate">
-              {path}
-            </li>
+            <ListItem key={path}>
+              <Text as="div" size="2xs" tone="muted" mono className="truncate">
+                {path}
+              </Text>
+            </ListItem>
           ))}
         </ListGroup>
       )}
@@ -84,13 +88,14 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
         <ListGroup
           variant="bordered"
           aria-label="Unpushed commits"
-          className="max-h-32 overflow-y-auto px-2.5 py-1.5 text-2xs leading-4 text-muted-foreground"
+          className="max-h-32 overflow-y-auto px-2.5 py-1.5"
         >
           {unpushed.map(commit => (
-            <li key={commit.sha} className="truncate">
-              <span className="font-mono">{commit.sha.slice(0, 7)}</span>{' '}
-              {commit.subject}
-            </li>
+            <ListItem key={commit.sha}>
+              <Text as="div" size="2xs" tone="muted" className="truncate">
+                <Text mono>{commit.sha.slice(0, 7)}</Text> {commit.subject}
+              </Text>
+            </ListItem>
           ))}
         </ListGroup>
       )}

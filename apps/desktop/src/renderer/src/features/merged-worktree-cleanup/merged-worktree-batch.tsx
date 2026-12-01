@@ -1,3 +1,5 @@
+import { ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
 import { CheckRow } from '@/shared/ui/check-row';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useEffect, useEffectEvent, useState } from 'react';
@@ -105,7 +107,7 @@ function MergedRow({
   ].filter(Boolean);
   const blocked = !!cleanup && cleanup.blockers.length > 0;
   return (
-    <li>
+    <ListItem>
       <CheckRow
         data-merged-candidate={session.id}
         density="two-line"
@@ -130,7 +132,7 @@ function MergedRow({
           {error && <StatusMessage tone="error">{error}</StatusMessage>}
         </div>
       )}
-    </li>
+    </ListItem>
   );
 }
 
@@ -182,14 +184,11 @@ export function MergedWorktreeBatch({
       {rows.length > 0 ? (
         <div className="space-y-1">
           <div className="flex justify-end px-2.5">
-            <span
-              className="text-2xs text-muted-foreground tabular-nums"
-              data-merged-count=""
-            >
+            <Text size="2xs" tone="muted" tabular data-merged-count="">
               {loading
                 ? `Checking ${rows.length} of ${sessionCount(candidates.length)}…`
                 : `${selected.length} of ${sessionCount(rows.length)} selected`}
-            </span>
+            </Text>
           </div>
           <ListGroup
             variant="bordered"
@@ -218,7 +217,6 @@ export function MergedWorktreeBatch({
               ? 'Checking linked pull requests…'
               : 'No worktree sessions with a merged pull request.'
           }
-          className="rounded-surface border"
         />
       )}
       <DialogFooter>
