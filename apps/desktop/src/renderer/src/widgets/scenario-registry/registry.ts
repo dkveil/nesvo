@@ -8,6 +8,7 @@ import { onboardingScenarioSet } from './onboarding';
 import { pullRequestScenarioSet } from './pull-requests';
 import type { ScenarioContext, ScenarioEntry, ScenarioSet } from './scenario';
 import { sessionListScenarioSet } from './session-list';
+import { settingsScenarioSet } from './settings';
 import { settingsMoreScenarioSet } from './settings-more';
 import { workflowsScenarioSet } from './workflows';
 
@@ -22,6 +23,7 @@ export const scenarioSets: ScenarioSet[] = [
   computersScenarioSet,
   settingsMoreScenarioSet,
   workflowsScenarioSet,
+  settingsScenarioSet,
 ];
 
 export const scenarioRegistry: ScenarioEntry[] = scenarioSets.flatMap(set =>

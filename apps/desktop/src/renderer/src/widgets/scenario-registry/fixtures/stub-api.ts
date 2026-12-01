@@ -9,7 +9,7 @@ const unimplemented = (behaviour: StubBehaviour) => () =>
     ? new Promise<never>(() => undefined)
     : Promise.reject(new Error(STUB_ERROR));
 
-const stubObject = <T extends object>(
+export const stubObject = <T extends object>(
   overrides: Partial<T>,
   behaviour: StubBehaviour,
 ): T =>

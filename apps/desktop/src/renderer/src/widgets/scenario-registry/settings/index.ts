@@ -1,0 +1,20 @@
+import type { ScenarioSet } from '../scenario';
+import { appearanceScenarios } from './appearance-scenarios';
+import { autonomyScenarios } from './autonomy-scenarios';
+import { generalScenarios } from './general-scenarios';
+import { shellScenarios } from './shell-scenarios';
+
+export const settingsScenarioSet: ScenarioSet = {
+  id: 'settings',
+  label: 'Settings',
+  areas: [
+    { id: 'shell', title: 'Shell', scenarios: shellScenarios },
+    { id: 'general', title: 'General', scenarios: generalScenarios },
+    {
+      id: 'appearance',
+      title: 'Appearance, shortcuts, defaults',
+      scenarios: appearanceScenarios,
+    },
+    { id: 'autonomy', title: 'Autonomy', scenarios: autonomyScenarios },
+  ],
+};

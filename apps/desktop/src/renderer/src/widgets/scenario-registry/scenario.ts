@@ -38,7 +38,8 @@ export type ScenarioSetId =
   | 'onboarding'
   | 'computers'
   | 'settings-more'
-  | 'workflows';
+  | 'workflows'
+  | 'settings';
 
 export type ScenarioSet = {
   id: ScenarioSetId;
