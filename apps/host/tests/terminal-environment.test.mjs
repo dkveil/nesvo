@@ -866,3 +866,42 @@ test('children start with the open file limit and umask of the shell', posixOnly
   assert.deepEqual(launch.args.slice(2), ['/usr/bin/env', 'true']);
   assert.equal(source.diagnostics().limits.umask, mask);
 });
+
+test('Git subprocesses keep the stored Windows spelling of Path and SystemRoot', async t => {
+  const output = mkdtempSync(join(tmpdir(), 'nesvo-env-git-'));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
+  execFileSync(
+    process.platform === 'win32' ? 'bun.exe' : 'bun',
+    [
+      'build',
+      join(sourceRoot, 'environment', 'source.ts'),
+      join(sourceRoot, 'workspace', 'isolation.ts'),
+      '--target=node',
+      '--splitting',
+      '--outdir',
+      output,
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'], timeout: 120_000 },
+  );
+  const { terminalEnvironment } = await import(
+    pathToFileURL(join(output, 'environment', 'source.js')).href
+  );
+  const { gitEnvironment } = await import(
+    pathToFileURL(join(output, 'workspace', 'isolation.js')).href
+  );
+  terminalEnvironment.reset(
+    {
+      Path: 'C:\\Program Files\\Git\\cmd;C:\\Windows',
+      SystemRoot: 'C:\\Windows',
+      USERPROFILE: 'C:\\Users\\me',
+      NESVO_LOGIN_SHELL: 'off',
+    },
+    'win32',
+  );
+  const environment = gitEnvironment();
+  assert.equal(environment.Path, 'C:\\Program Files\\Git\\cmd;C:\\Windows');
+  assert.equal(environment.SystemRoot, 'C:\\Windows');
+  assert.equal(environment.USERPROFILE, 'C:\\Users\\me');
+  assert.equal(environment.GIT_TERMINAL_PROMPT, '0');
+});

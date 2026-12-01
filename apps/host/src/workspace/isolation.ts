@@ -175,12 +175,12 @@ function pathExists(path: string): boolean {
   }
 }
 
-function gitEnvironment(): NodeJS.ProcessEnv {
+export function gitEnvironment(): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = { GIT_TERMINAL_PROMPT: '0' };
-  for (const name of FORWARDED_ENVIRONMENT) {
-    const value = terminalEnvironment.pick([name])[name];
+  for (const [name, value] of Object.entries(
+    terminalEnvironment.pick(FORWARDED_ENVIRONMENT),
+  ))
     if (value) environment[name] = value;
-  }
   return environment;
 }
 
