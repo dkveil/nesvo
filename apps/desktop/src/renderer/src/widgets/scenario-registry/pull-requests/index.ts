@@ -1,4 +1,5 @@
 import type { ScenarioSet } from '../scenario';
+import { agentReviewScenarios } from './agent-review-scenarios';
 import { codeScenarios, composerScenarios } from './code-scenarios';
 import {
   summaryScenarios,
@@ -25,6 +26,11 @@ export const pullRequestScenarioSet: ScenarioSet = {
       id: 'code',
       title: 'Code',
       scenarios: codeScenarios,
+    },
+    {
+      id: 'agent-review',
+      title: 'Agent review',
+      scenarios: agentReviewScenarios,
     },
     {
       id: 'composer',
