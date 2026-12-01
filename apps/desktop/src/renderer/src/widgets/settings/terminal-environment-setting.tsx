@@ -19,10 +19,13 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { KeyValueList } from '@/shared/ui/key-value-list';
+import { List, ListItem } from '@/shared/ui/list';
+import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow } from '@/shared/ui/settings-section';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { SelectField } from '@/shared/ui/select-field';
 import { Switch } from '@/shared/ui/switch';
+import { Text } from '@/shared/ui/text';
 import { Textarea } from '@/shared/ui/textarea';
 
 type Current = { setting: Setting; version: ConfigurationVersion };
@@ -294,11 +297,9 @@ function EnvironmentDetails({
         aria-label="Tool visibility"
         entries={diagnostics.tools.map(tool => ({
           key: tool.name,
-          label: <code className="font-mono">{tool.name}</code>,
+          label: <Text mono>{tool.name}</Text>,
           value: tool.path ? (
-            <span className="font-mono [overflow-wrap:anywhere]">
-              {tool.path}
-            </span>
+            <MiddleTruncatedText path value={tool.path} />
           ) : (
             <Badge size="xs" tone="warning">
               Not found
@@ -522,7 +523,8 @@ export function TerminalEnvironmentSetting({
         <Input
           id={shellId}
           size="sm"
-          className="w-56 font-mono"
+          mono
+          className="w-56"
           placeholder="Automatic"
           spellCheck={false}
           disabled={disabled}
@@ -593,16 +595,18 @@ export function TerminalEnvironmentSetting({
         title="Additional variables"
         description="Added to every session, step and automation on this computer. Values are stored only here and are never shown again."
       />
-      <ul aria-label="Additional variables" className="px-3">
+      <List aria-label="Additional variables" className="px-3">
         {setting?.variables.map(variable => (
-          <li
+          <ListItem
             key={variable.name}
-            className="flex min-h-7 items-center gap-3 text-xs"
+            className="flex min-h-7 items-center gap-3"
           >
-            <code className="min-w-0 flex-1 truncate font-mono text-foreground">
+            <Text mono size="xs" className="min-w-0 flex-1 truncate">
               {variable.name}
-            </code>
-            <span className="font-mono text-muted-foreground">••••••</span>
+            </Text>
+            <Text mono size="xs" tone="muted">
+              ••••••
+            </Text>
             <IconButton
               label={`Remove ${variable.name}`}
               size={24}
@@ -618,15 +622,16 @@ export function TerminalEnvironmentSetting({
             >
               <Trash2 />
             </IconButton>
-          </li>
+          </ListItem>
         ))}
-      </ul>
+      </List>
       <div className="flex items-center gap-2 px-3 pb-2">
         <Input
           size="sm"
           aria-label="Variable name"
           aria-invalid={(!!variableName && !nameValid) || undefined}
-          className="w-48 font-mono"
+          mono
+          className="w-48"
           placeholder="NAME"
           spellCheck={false}
           disabled={disabled}
@@ -637,7 +642,8 @@ export function TerminalEnvironmentSetting({
           size="sm"
           type="password"
           aria-label="Variable value"
-          className="min-w-0 flex-1 font-mono"
+          mono
+          className="min-w-0 flex-1"
           placeholder="Value"
           autoComplete="off"
           disabled={disabled}
@@ -693,7 +699,7 @@ export function TerminalEnvironmentSetting({
           rows={2}
           spellCheck={false}
           placeholder="AWS_*"
-          className="font-mono"
+          mono
           disabled={disabled}
           value={removals}
           onChange={event => setRemovals(event.target.value)}
@@ -726,7 +732,7 @@ export function TerminalEnvironmentSetting({
           rows={2}
           spellCheck={false}
           placeholder="jq"
-          className="font-mono"
+          mono
           disabled={disabled}
           value={tools}
           onChange={event => setTools(event.target.value)}
