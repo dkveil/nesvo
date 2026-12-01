@@ -9,6 +9,7 @@ import { sharingScenarios } from './sharing-scenarios';
 import { shellScenarios } from './shell-scenarios';
 import { systemScenarios } from './system-scenarios';
 import { trustScenarios } from './trust-scenarios';
+import { watcherScenarios } from './watcher-scenarios';
 
 export const settingsScenarioSet: ScenarioSet = {
   id: 'settings',
@@ -38,5 +39,6 @@ export const settingsScenarioSet: ScenarioSet = {
       title: 'Trust and integration pages',
       scenarios: [...trustScenarios, ...integrationScenarios, ...gateScenarios],
     },
+    { id: 'watchers', title: 'Watchers', scenarios: watcherScenarios },
   ],
 };
