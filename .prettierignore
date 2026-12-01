@@ -9,6 +9,8 @@
 !CONTRIBUTING.md
 !THIRD_PARTY_NOTICES.md
 !apps/
+!apps/design-system/
+!apps/design-system/**
 !apps/desktop/
 !apps/desktop/**
 !apps/mobile-client/
@@ -99,6 +101,8 @@
 **/release/
 bun.lock
 **/.expo/
+apps/design-system/generated/
+apps/design-system/storybook-static/
 apps/mobile-client/android/
 apps/mobile-client/ios/
 apps/mobile-client/expo-env.d.ts

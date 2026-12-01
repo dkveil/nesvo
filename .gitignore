@@ -18,6 +18,7 @@
 !/brand/
 !/apps/
 /apps/*
+!/apps/design-system/
 !/apps/desktop/
 !/apps/host/
 !/apps/mobile-client/
@@ -125,6 +126,8 @@
 **/*.sqlite*
 **/*.log
 **/.expo/
+/apps/design-system/generated/
+/apps/design-system/storybook-static/
 /apps/mobile-client/android/
 /apps/mobile-client/ios/
 /apps/web/.next/

@@ -9,6 +9,7 @@
     "node": ">=24.20.0 <25"
   },
   "workspaces": [
+    "apps/design-system",
     "apps/desktop",
     "apps/host",
     "apps/mobile-client",
