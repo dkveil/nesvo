@@ -29,6 +29,7 @@ import { failureScenarios } from './failure-scenarios';
 import { messageScenarios } from './message-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { workerScenarios } from './worker-scenarios';
+import { workflowChipScenarios } from './workflow-chip-scenarios';
 import {
   attachExistingWorktree,
   repositoryRawDefinitions,
@@ -233,11 +234,7 @@ export const gapScenarios: Scenario[] = [
   ),
   repositoryRawDefinitions,
   alias('RV6b', 'GA-16', 'Pull request card: loading and unavailable'),
-  blocked(
-    'GA-17',
-    'Workflow chip popover: loading, error, catalog, missing',
-    'SessionWorkflowChip loads definitions with window.nesvo.workflows.listDefinitions when it opens (features/session-workflow/index.tsx:84). Pass loadDefinitions as a prop.',
-  ),
+  ...workflowChipScenarios,
   {
     id: 'GA-18',
     name: 'Worktree cleanup per computer',

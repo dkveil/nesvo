@@ -1,13 +1,15 @@
 import {
+  definitionCatalogSchema,
   desktopScheduledJobSchema,
   desktopWorkflowRunSchema,
   desktopWorkflowStepRecordSchema,
+  type DefinitionCatalog,
   type DesktopScheduledJob,
   type DesktopWorkflowRun,
   type DesktopWorkflowStepRecord,
   type WorkflowRunStatus,
 } from '@nesvo/contracts';
-import { FIXTURE_HASH } from './fixture-id';
+import { FIXTURE_HASH, fixtureId } from './fixture-id';
 import type { FixtureClock } from './fixture-clock';
 import { PROJECT_DIRECTORY } from './sessions';
 
@@ -146,3 +148,42 @@ export const buildStepRecord = ({
     startedAt: clock.minutesAgo(4),
     hostId: run.hostId,
   });
+
+export const buildDefinitionCatalog = (
+  clock: FixtureClock,
+): DefinitionCatalog => {
+  const standard = buildWorkflowRun({
+    clock,
+    id: fixtureId(7401, 1),
+    sessionId: fixtureId(7401, 2),
+    status: 'checking',
+  }).workflow;
+  const globalSource = (name: string) => ({
+    scope: 'global' as const,
+    path: `C:/Users/dev/.nesvo/workflows/${name}.md`,
+    contentHash: FIXTURE_HASH,
+  });
+  return definitionCatalogSchema.parse({
+    roots: {
+      global: 'C:/Users/dev/.nesvo',
+      project: `${PROJECT_DIRECTORY}/.agents`,
+    },
+    steps: standard.steps,
+    workflows: [
+      standard,
+      {
+        ...standard,
+        name: 'quick-fix',
+        description: 'Typecheck only.',
+        source: workflowSource('workflows/quick-fix'),
+      },
+      {
+        ...standard,
+        name: 'release',
+        description: 'Checks, changelog and owner sign-off.',
+        source: globalSource('release'),
+      },
+    ],
+    issues: [],
+  });
+};
