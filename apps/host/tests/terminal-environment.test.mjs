@@ -43,6 +43,7 @@ const {
   captureLoginShell,
   CAPTURE_NEUTRALIZERS,
   stopProfileAgent,
+  runCaptureProcess,
   CAPTURE_TIMEOUT_MS,
   listShellCandidates,
   SLOW_CAPTURE_TIMEOUT_MS,
@@ -835,7 +836,7 @@ test('an ssh-agent started by the profile during the read is stopped', posixOnly
     OTHER: 'kept',
   };
   assert.equal(
-    await stopProfileAgent(variables, { SSH_AUTH_SOCK: '/private/launchd/Listeners' }),
+    await stopProfileAgent(variables, { SSH_AUTH_SOCK: '/private/launchd/Listeners' }, 5000),
     true,
   );
   await exited;
@@ -844,9 +845,32 @@ test('an ssh-agent started by the profile during the read is stopped', posixOnly
     OTHER: 'kept',
   });
   assert.equal(
-    await stopProfileAgent({ SSH_AGENT_PID: '42' }, { SSH_AGENT_PID: '42' }),
+    await stopProfileAgent({ SSH_AGENT_PID: '42' }, { SSH_AGENT_PID: '42' }, 5000),
     false,
   );
+  const existing = await start();
+  await new Promise(resolve => setTimeout(resolve, 2500));
+  const reconnected = {
+    SSH_AGENT_PID: String(existing.child.pid),
+    SSH_AUTH_SOCK: '/tmp/ssh-existing/agent.1',
+  };
+  assert.equal(await stopProfileAgent(reconnected, {}, 200), false);
+  assert.equal(existing.child.exitCode, null, 'an agent older than the read keeps running');
+  assert.deepEqual(reconnected, {
+    SSH_AGENT_PID: String(existing.child.pid),
+    SSH_AUTH_SOCK: '/tmp/ssh-existing/agent.1',
+  });
+});
+
+test('a shell that exited is read even while a background process holds its output', posixOnly, async () => {
+  const result = await runCaptureProcess(
+    '/bin/sh',
+    ['-c', "printf 'complete'; sleep 30 &"],
+    { env: { PATH: '/usr/bin:/bin' }, cwd: '/', timeoutMs: 5000 },
+  );
+  assert.equal(result.state, 'exited');
+  assert.equal(result.stdout, 'complete');
+  assert.ok(result.durationMs < 4000, `took ${result.durationMs} ms`);
 });
 
 test('children start with the open file limit and umask of the shell', posixOnly, async t => {

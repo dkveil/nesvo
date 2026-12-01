@@ -21,6 +21,7 @@ export const LAUNCHD_PATH_QUERY = { command: '/bin/launchctl', args: ['getenv', 
 export const CAPTURE_TIMEOUT_MS = 5000;
 export const SLOW_CAPTURE_TIMEOUT_MS = 20_000;
 export const TERMINATE_GRACE_MS = 1000;
+export const EXITED_OUTPUT_GRACE_MS = 250;
 export const SYSTEM_START_WINDOW_SECONDS = 600;
 const MAX_CAPTURE_BYTES = 4 * 1024 * 1024;
 
@@ -91,6 +92,7 @@ export const runCaptureProcess: ProcessRunner = (command, args, options) =>
       if (child.pid !== undefined) activeCaptures.delete(child.pid);
       clearTimeout(timer);
       clearTimeout(forceTimer);
+      clearTimeout(exitTimer);
       resolve({
         state,
         stdout: Buffer.concat(chunks).toString('utf8'),
@@ -99,6 +101,7 @@ export const runCaptureProcess: ProcessRunner = (command, args, options) =>
       });
     };
     let forceTimer: ReturnType<typeof setTimeout> | undefined;
+    let exitTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       killGroup(child.pid, 'SIGTERM');
@@ -114,6 +117,14 @@ export const runCaptureProcess: ProcessRunner = (command, args, options) =>
       bytes += chunk.length;
     });
     child.once('error', () => finish('failed', null));
+    child.once('exit', code => {
+      if (timedOut) return;
+      exitTimer = setTimeout(() => {
+        killGroup(child.pid, 'SIGKILL');
+        child.stdout?.destroy();
+        finish('exited', code);
+      }, EXITED_OUTPUT_GRACE_MS);
+    });
     child.once('close', code => {
       killGroup(child.pid, 'SIGKILL');
       finish(timedOut ? 'timed-out' : 'exited', code);
@@ -173,18 +184,37 @@ export type ShellCapture = {
   startedAgent?: boolean;
 };
 
-const processName = async (pid: number) => {
-  const result = await runCaptureProcess('/bin/ps', ['-p', String(pid), '-o', 'comm='], {
-    env: { PATH: '/usr/bin:/bin' },
-    cwd: '/',
-    timeoutMs: 2000,
-  });
-  return result.state === 'exited' ? result.stdout.trim() : '';
+const elapsedSeconds = (value: string) => {
+  const match = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(value.trim());
+  if (!match) return null;
+  const [, days, hours, minutes, seconds] = match;
+  return (
+    Number(days ?? 0) * 86_400 +
+    Number(hours ?? 0) * 3600 +
+    Number(minutes) * 60 +
+    Number(seconds)
+  );
+};
+
+const processInfo = async (pid: number) => {
+  const result = await runCaptureProcess(
+    '/bin/ps',
+    ['-p', String(pid), '-o', 'etime=', '-o', 'comm='],
+    { env: { PATH: '/usr/bin:/bin' }, cwd: '/', timeoutMs: 2000 },
+  );
+  const line = result.state === 'exited' ? result.stdout.trim() : '';
+  const separator = line.search(/\s/);
+  if (separator < 0) return null;
+  const age = elapsedSeconds(line.slice(0, separator));
+  return age === null
+    ? null
+    : { age, name: line.slice(separator).trim() };
 };
 
 export const stopProfileAgent = async (
   variables: Environment,
   start: Readonly<Environment>,
+  readMs: number,
 ) => {
   const pid = Number(variables.SSH_AGENT_PID);
   if (
@@ -194,12 +224,17 @@ export const stopProfileAgent = async (
     pid <= 1
   )
     return false;
-  if ((await processName(pid)).endsWith('ssh-agent'))
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      return false;
-    }
+  const info = await processInfo(pid);
+  const startedDuringRead =
+    !!info &&
+    info.name.endsWith('ssh-agent') &&
+    info.age <= Math.ceil(readMs / 1000);
+  if (!startedDuringRead) return false;
+  try {
+    process.kill(pid, 'SIGTERM');
+  } catch {
+    return false;
+  }
   delete variables.SSH_AGENT_PID;
   if (start.SSH_AUTH_SOCK) variables.SSH_AUTH_SOCK = start.SSH_AUTH_SOCK;
   else delete variables.SSH_AUTH_SOCK;
@@ -264,6 +299,7 @@ export const captureLoginShell = async (
       cwd: request.folder ?? (isDirectory(home) ? home : '/'),
       timeoutMs: CAPTURE_TIMEOUT_MS,
     };
+    const readStarted = performance.now();
     let result = await run(candidate.shell, args, options);
     if (
       result.state === 'timed-out' &&
@@ -282,7 +318,11 @@ export const captureLoginShell = async (
         ? parseCaptureOutput(kind, result.stdout, markers)
         : null;
     const startedAgent = parsed
-      ? await stopProfileAgent(parsed.variables, request.start)
+      ? await stopProfileAgent(
+          parsed.variables,
+          request.start,
+          performance.now() - readStarted,
+        )
       : false;
     attempts.push(attemptOf(candidate.shell, result, parsed));
     if (parsed && Object.keys(parsed.variables).length > 0)
