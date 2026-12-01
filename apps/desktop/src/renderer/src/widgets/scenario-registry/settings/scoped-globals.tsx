@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { pinnedDate } from './pinned-date';
 
 export type GlobalOverride = {
   target: object;
@@ -45,16 +46,20 @@ const writeStorage = (entries: StorageEntries): StorageEntries =>
 type ScopedGlobalsProps = {
   overrides?: GlobalOverride[];
   storage?: StorageEntries;
+  now?: number;
   children: ReactNode;
 };
 
 export const ScopedGlobals = ({
   overrides = [],
   storage = {},
+  now,
   children,
 }: ScopedGlobalsProps) => {
   const [scope] = useState(() => ({
-    installed: install(overrides),
+    installed: install(
+      now == null ? overrides : [...overrides, pinnedDate(now)],
+    ),
     stored: writeStorage(storage),
   }));
   useEffect(

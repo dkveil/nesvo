@@ -10,6 +10,7 @@ type SettingsFrameProps = {
   multipleComputers?: boolean;
   overrides?: GlobalOverride[];
   storage?: Record<string, string | null>;
+  now?: number;
   children: (
     api: DesktopApi,
     onBusyChange: (busy: boolean) => void,
@@ -28,6 +29,7 @@ export const SettingsFrame = ({
   multipleComputers = false,
   overrides = [],
   storage,
+  now,
   children,
 }: SettingsFrameProps) => {
   const [preload] = useState(() => api ?? settingsApi());
@@ -38,6 +40,7 @@ export const SettingsFrame = ({
         ...overrides,
       ]}
       storage={storage}
+      now={now}
     >
       <Suspense>
         <Settings

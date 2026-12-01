@@ -69,6 +69,7 @@ export const shellScenarios: Scenario[] = [
     render: context => (
       <SettingsFrame
         page="sharing"
+        now={context.clock.now}
         api={settingsApi({
           experimentalFeatures: { mode: 'selected', areas: [] },
           sharing: sharingApi(context),

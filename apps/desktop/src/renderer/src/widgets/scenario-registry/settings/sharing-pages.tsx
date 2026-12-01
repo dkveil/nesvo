@@ -17,6 +17,7 @@ type SharingPageProps = {
 export const SharingPage = ({ context, options }: SharingPageProps) => (
   <SettingsFrame
     page="sharing"
+    now={context.clock.now}
     api={settingsApi({ sharing: sharingApi(context, options) })}
   >
     {preload => <SharingSettings api={preload.sharing} />}

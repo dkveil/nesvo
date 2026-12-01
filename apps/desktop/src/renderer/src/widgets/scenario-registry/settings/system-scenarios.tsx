@@ -25,9 +25,6 @@ import {
 import { aboutInfo, claudePermissions, updateStatus } from './system-fixtures';
 import { AboutPage, NotificationsPage, PermissionPage } from './system-pages';
 
-const MINUTES_PER_YEAR = 365 * 24 * 60;
-const CLOCK_SKEW_YEARS = 30;
-
 const readThen =
   (
     context: ScenarioContext,
@@ -48,17 +45,25 @@ const failingProfile = (overrides: SettingsApiOverrides = {}) => ({
   },
 });
 
-const updatesPage = (status: DesktopApi['updates']['status']) => (
-  <SettingsFrame page="about" api={settingsApi({ updates: { status } })}>
+const updatesPage = (
+  context: ScenarioContext,
+  status: DesktopApi['updates']['status'],
+) => (
+  <SettingsFrame
+    page="about"
+    now={context.clock.now}
+    api={settingsApi({ updates: { status } })}
+  >
     {preload => <UpdateSettings api={preload.updates} />}
   </SettingsFrame>
 );
 
 const updateWith = (
+  context: ScenarioContext,
   overrides: Partial<DesktopUpdateStatus> & {
     phase: DesktopUpdateStatus['phase'];
   },
-) => updatesPage(resolved(updateStatus(overrides)));
+) => updatesPage(context, resolved(updateStatus(overrides)));
 
 const aboutActionError = (
   id: string,
@@ -76,7 +81,11 @@ const aboutActionError = (
   },
 });
 
-const section = (id: string, name: string, render: () => ReactNode) => ({
+const section = (
+  id: string,
+  name: string,
+  render: (context: ScenarioContext) => ReactNode,
+) => ({
   id,
   name,
   render,
@@ -200,53 +209,64 @@ export const systemScenarios: Scenario[] = [
     ),
     play: () => clickSelector('#settings-notifications'),
   },
-  section('ST-53', 'Updates unavailable in this run', () =>
-    updateWith({ phase: 'disabled' }),
+  section('ST-53', 'Updates unavailable in this run', context =>
+    updateWith(context, { phase: 'disabled' }),
   ),
-  section('ST-54', 'Updates idle', () => updateWith({ phase: 'idle' })),
-  section('ST-55', 'Updates checking', () => updateWith({ phase: 'checking' })),
+  section('ST-54', 'Updates idle', context =>
+    updateWith(context, { phase: 'idle' }),
+  ),
+  section('ST-55', 'Updates checking', context =>
+    updateWith(context, { phase: 'checking' }),
+  ),
   {
     id: 'ST-56',
     name: 'Updates current, checked just now',
     render: context =>
-      updateWith({
+      updateWith(context, {
         phase: 'current',
-        checkedAt: context.clock.minutesAhead(
-          CLOCK_SKEW_YEARS * MINUTES_PER_YEAR,
-        ),
+        checkedAt: context.clock.minutesAgo(0),
       }),
   },
   {
     id: 'ST-57',
     name: 'Updates current, checked some time ago',
     render: context =>
-      updateWith({ phase: 'current', checkedAt: context.clock.minutesAgo(12) }),
+      updateWith(context, {
+        phase: 'current',
+        checkedAt: context.clock.minutesAgo(12),
+      }),
   },
-  section('ST-58', 'Update available', () =>
-    updateWith({
+  section('ST-58', 'Update available', context =>
+    updateWith(context, {
       phase: 'available',
       availableVersion: '0.0.1-alpha.7',
       automaticDownload: false,
     }),
   ),
-  section('ST-59a', 'Update downloading with percent', () =>
-    updateWith({
+  section('ST-59a', 'Update downloading with percent', context =>
+    updateWith(context, {
       phase: 'downloading',
       availableVersion: '0.0.1-alpha.7',
       downloadPercent: 42,
     }),
   ),
-  section('ST-59b', 'Update downloading without percent', () =>
-    updateWith({ phase: 'downloading', availableVersion: '0.0.1-alpha.7' }),
+  section('ST-59b', 'Update downloading without percent', context =>
+    updateWith(context, {
+      phase: 'downloading',
+      availableVersion: '0.0.1-alpha.7',
+    }),
   ),
-  section('ST-60', 'Update ready, restart now', () =>
-    updateWith({ phase: 'ready', availableVersion: '0.0.1-alpha.7' }),
+  section('ST-60', 'Update ready, restart now', context =>
+    updateWith(context, { phase: 'ready', availableVersion: '0.0.1-alpha.7' }),
   ),
-  section('ST-61', 'Update restarting', () =>
-    updateWith({ phase: 'restarting', availableVersion: '0.0.1-alpha.7' }),
+  section('ST-61', 'Update restarting', context =>
+    updateWith(context, {
+      phase: 'restarting',
+      availableVersion: '0.0.1-alpha.7',
+    }),
   ),
-  section('ST-62', 'Update error with Retry', () =>
-    updateWith({
+  section('ST-62', 'Update error with Retry', context =>
+    updateWith(context, {
       phase: 'error',
       availableVersion: '0.0.1-alpha.7',
       retry: 'download',
@@ -254,12 +274,14 @@ export const systemScenarios: Scenario[] = [
         'The update signature could not be verified. Download manually from https://nesvo.dev/download.',
     }),
   ),
-  section('ST-63', 'Update status loading', () => updatesPage(pending)),
-  section('ST-64', 'Update error line under the row', () =>
-    updatesPage(rejected('The updater is not running.')),
+  section('ST-63', 'Update status loading', context =>
+    updatesPage(context, pending),
   ),
-  section('ST-65', 'Automatic download switch disabled', () =>
-    updateWith({ phase: 'disabled', automaticDownload: false }),
+  section('ST-64', 'Update error line under the row', context =>
+    updatesPage(context, rejected('The updater is not running.')),
+  ),
+  section('ST-65', 'Automatic download switch disabled', context =>
+    updateWith(context, { phase: 'disabled', automaticDownload: false }),
   ),
   section('ST-66', 'About, packaged build', () => <AboutPage />),
   section('ST-67', 'About, unpackaged build', () => (
