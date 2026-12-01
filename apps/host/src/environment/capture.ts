@@ -47,7 +47,12 @@ export type RawProcessResult = {
 export type ProcessRunner = (
   command: string,
   args: readonly string[],
-  options: { env: Environment; cwd: string; timeoutMs: number },
+  options: {
+    env: Environment;
+    cwd: string;
+    timeoutMs: number;
+    encoding?: BufferEncoding;
+  },
 ) => Promise<RawProcessResult>;
 
 const killGroup = (pid: number | undefined, signal: NodeJS.Signals) => {
@@ -95,7 +100,7 @@ export const runCaptureProcess: ProcessRunner = (command, args, options) =>
       clearTimeout(exitTimer);
       resolve({
         state,
-        stdout: Buffer.concat(chunks).toString('utf8'),
+        stdout: Buffer.concat(chunks).toString(options.encoding ?? 'utf8'),
         code,
         durationMs: Math.round(performance.now() - started),
       });

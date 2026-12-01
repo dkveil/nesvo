@@ -230,14 +230,21 @@ export const windowsTerminalShell = (
   environment: Readonly<Environment>,
 ) => {
   const settings = parseJsonc(settingsText) as {
-    defaultProfile?: string;
-    profiles?: { list?: Record<string, unknown>[] } | Record<string, unknown>[];
+    defaultProfile?: unknown;
+    profiles?: { list?: unknown } | unknown[];
   } | null;
-  if (!settings) return null;
-  const list = Array.isArray(settings.profiles)
+  if (!settings || typeof settings !== 'object') return null;
+  const listed = Array.isArray(settings.profiles)
     ? settings.profiles
-    : (settings.profiles?.list ?? []);
-  const wanted = settings.defaultProfile?.toLowerCase();
+    : settings.profiles && typeof settings.profiles === 'object'
+      ? settings.profiles.list
+      : null;
+  const list = (Array.isArray(listed) ? listed : []).filter(
+    (item): item is Record<string, unknown> =>
+      !!item && typeof item === 'object' && !Array.isArray(item),
+  );
+  if (typeof settings.defaultProfile !== 'string') return null;
+  const wanted = settings.defaultProfile.toLowerCase();
   const profile =
     list.find(item => String(item.guid ?? '').toLowerCase() === wanted) ??
     list.find(item => String(item.name ?? '').toLowerCase() === wanted);
@@ -431,13 +438,12 @@ export const captureWindowsShell = async (
   else if (kind === 'cmd') {
     args = ['/u', ...(loadProfile ? [] : ['/d']), '/c', `echo ${markers.start}&set&echo ${markers.end}`];
     decode = stdout => {
-      const text = stdout.includes('\0') ? Buffer.from(stdout, 'latin1').toString('utf16le') : stdout;
-      const from = text.indexOf(markers.start);
-      const to = text.lastIndexOf(markers.end);
+      const from = stdout.indexOf(markers.start);
+      const to = stdout.lastIndexOf(markers.end);
       if (from < 0 || to < from) return null;
       return {
         variables: parseEnvList(
-          text.slice(from + markers.start.length, to).replace(/\r/g, '').trim(),
+          stdout.slice(from + markers.start.length, to).replace(/\r/g, '').trim(),
         ),
         openFiles: null,
         umask: null,
@@ -450,8 +456,9 @@ export const captureWindowsShell = async (
     env,
     cwd,
     timeoutMs: WINDOWS_CAPTURE_TIMEOUT_MS,
+    ...(kind === 'cmd' ? { encoding: 'utf16le' as const } : {}),
   });
-  const parsed = result.state === 'exited' ? decode(kind === 'cmd' ? result.stdout : result.stdout) : null;
+  const parsed = result.state === 'exited' ? decode(result.stdout) : null;
   if (parsed && kind === 'git-bash') {
     const root = msysRoot(candidate.shell);
     const path = parsed.variables.PATH;

@@ -653,6 +653,19 @@ test(
     '{574e775e-4f2a-5b96-ac1e-a2962a402336}',
   );
   assert.equal(windowsTerminalShell(core, environment), join(tools, 'pwsh.exe'));
+  for (const malformed of [
+    '{"defaultProfile": "x", "profiles": {"list": {}}}',
+    '{"defaultProfile": 7, "profiles": {"list": [{"guid": "7"}]}}',
+    '{"defaultProfile": "x", "profiles": {"list": [null, 3, {"name": "x", "commandline": "cmd.exe"}]}}',
+  ])
+    assert.doesNotThrow(() => windowsTerminalShell(malformed, environment));
+  assert.equal(
+    windowsTerminalShell(
+      '{"defaultProfile": "x", "profiles": {"list": [null, {"name": "x", "commandline": "cmd.exe"}]}}',
+      environment,
+    ),
+    join(tools, 'cmd.exe'),
+  );
   assert.ok(stripJsonComments('{"a":"//kept"}').includes('//kept'));
   assert.equal(
     vscodeShell(
@@ -979,5 +992,26 @@ test(
     assert.equal(await status('Get-Item -LiteralPath C:/nesvo-missing-item'), 1);
     assert.equal(await status('cmd.exe /c exit 7\nWrite-Output done'), 0);
     assert.equal(await status('exit 4'), 4);
+  },
+);
+
+test(
+  'Command Prompt values keep characters outside ASCII',
+  {
+    timeout: 60_000,
+    skip: process.platform === 'win32' ? false : 'Starts the Windows Command Prompt.',
+  },
+  async () => {
+    const shell = join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'cmd.exe');
+    const captured = await captureWindowsShell(
+      { shell, origin: 'setting' },
+      {
+        SystemRoot: process.env.SystemRoot ?? 'C:/Windows',
+        FIXTURE_ACCENTED: 'café ząb 日本',
+      },
+      false,
+    );
+    assert.equal(captured.state, 'resolved', captured.detail ?? '');
+    assert.equal(captured.capture.parsed.variables.FIXTURE_ACCENTED, 'café ząb 日本');
   },
 );
