@@ -32,3 +32,8 @@ export const stubWorkflowsApi = (
   behaviour: StubBehaviour = 'pending',
 ): DesktopApi['workflows'] =>
   stubObject<DesktopApi['workflows']>(overrides, behaviour);
+
+export const stubScheduledJobsApi = (
+  overrides: Partial<DesktopApi['scheduledJobs']> = {},
+): DesktopApi['scheduledJobs'] =>
+  stubObject<DesktopApi['scheduledJobs']>(overrides, 'pending');
