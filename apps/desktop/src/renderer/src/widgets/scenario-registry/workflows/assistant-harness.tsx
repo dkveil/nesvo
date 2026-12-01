@@ -17,6 +17,7 @@ import {
   ProposalCard,
   type ProposalDecision,
 } from '@/widgets/workflow-assistant/proposal-card';
+import type { EditorDockContext } from '@/widgets/workflow-graph-editor';
 import { localComputer } from '../fixtures/computers';
 import { PROJECT_DIRECTORY } from '../fixtures/sessions';
 import { seedAssistant, type AssistantSeed } from './assistant-fixtures';
@@ -116,6 +117,53 @@ export const AssistantHarness = ({
         </div>
       </div>
     </PreloadScope>
+  );
+};
+
+export const EditorAssistantDock = ({
+  dock,
+  statuses,
+}: {
+  dock: EditorDockContext;
+  statuses: ProviderStates;
+}) => {
+  const context: AssistantContext = {
+    view: 'editor',
+    workflowName: dock.workflowName,
+    document: dock.document,
+    selection: dock.selection,
+    humanGate: dock.humanGate,
+  };
+  const [seeded] = useState(() => {
+    seedAssistant('local', PROJECT_DIRECTORY, context, { sessionId: null });
+    return true;
+  });
+  return (
+    seeded && (
+      <WorkflowAssistantDock
+        hostId="local"
+        directory={PROJECT_DIRECTORY}
+        drawerHost={dock.drawerHost}
+        open={dock.open}
+        onDrawerOpenChange={dock.onDrawerOpenChange}
+        context={context}
+        statuses={statuses}
+        computers={[localComputer()]}
+        sessions={[]}
+        proposals={{}}
+        changes={[]}
+        refusals={[]}
+        onRefreshProvider={noop}
+        onApplied={dock.onApplied}
+        onOpenSession={noop}
+        onLoadSession={noop}
+        onStop={resolved}
+        onUndo={undone}
+        onOpenChange={noop}
+        canOpenChange={() => true}
+        onLoadChanges={resolved}
+      />
+    )
   );
 };
 
