@@ -1,3 +1,6 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
+import { ListItem } from '@/shared/ui/list';
 import { Heading } from '@/shared/ui/heading';
 import { ListGroup } from '@/shared/ui/list-group';
 import { Inbox, SlidersHorizontal, Workflow } from 'lucide-react';
@@ -29,23 +32,30 @@ export function WelcomeStep() {
         <Heading as="h1" level="page" id="onboarding-title">
           vibe with full control
         </Heading>
-        <p className="mx-auto max-w-lg text-ui leading-relaxed text-muted-foreground">
+        <Text
+          as="p"
+          size="ui"
+          tone="muted"
+          relaxed
+          className="mx-auto max-w-lg"
+        >
           Work with Claude Code and Codex side by side in one app, on this
           computer and your own servers.
-        </p>
+        </Text>
       </header>
       <ListGroup className="mx-auto max-w-lg">
         {points.map(({ icon: Icon, title, detail }) => (
-          <li key={title} className="flex items-start gap-2 px-3 py-3">
-            <Icon
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            />
+          <ListItem key={title} className="flex items-start gap-2 py-3">
+            <Text tone="muted" className="mt-0.5 shrink-0">
+              <Icon aria-hidden="true" className="size-4" />
+            </Text>
             <div>
-              <p className="text-ui font-medium">{title}</p>
-              <p className="helper-text">{detail}</p>
+              <Text as="p" size="ui" weight="medium">
+                {title}
+              </Text>
+              <HelperText>{detail}</HelperText>
             </div>
-          </li>
+          </ListItem>
         ))}
       </ListGroup>
     </div>

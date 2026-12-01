@@ -144,7 +144,7 @@ export function InboxStep({ api, computer }: Props) {
           );
         })}
       </SettingsSection>
-      <Text as="p" size="2xs" tone="subtle" className="px-3">
+      <Text as="p" size="2xs" tone="subtle">
         Edit these rules any time in Settings › Inbox rules.
       </Text>
     </div>

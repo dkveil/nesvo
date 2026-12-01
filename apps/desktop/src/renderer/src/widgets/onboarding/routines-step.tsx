@@ -1,3 +1,5 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
 import { Badge } from '@/shared/ui/badge';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import {
@@ -81,10 +83,9 @@ function RoutineRow({
     <SettingsRow
       title={
         <span className="flex items-center gap-2">
-          <Icon
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
+          <Text tone="muted" className="flex shrink-0">
+            <Icon className="size-4" aria-hidden="true" />
+          </Text>
           {title}
           {added && (
             <Badge appearance="outline" tone="success">
@@ -330,10 +331,10 @@ export function RoutinesStep({
           action={workflowAction}
         />
       </SettingsRows>
-      <p className="helper-text">
+      <HelperText>
         Everything is optional and editable. Automations are added paused and
         workflows run only after you choose to use them.
-      </p>
+      </HelperText>
       {prerequisite && (
         <Dialog
           open
@@ -403,7 +404,9 @@ export function RoutinesStep({
         >
           <div className="flex items-center justify-between gap-2">
             {target && (
-              <MiddleTruncatedText path value={target} className="text-ui" />
+              <Text size="ui" className="min-w-0">
+                <MiddleTruncatedText path value={target} />
+              </Text>
             )}
             <Button
               variant="outline"

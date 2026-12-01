@@ -1,3 +1,4 @@
+import { Text } from '@/shared/ui/text';
 import { Heading } from '@/shared/ui/heading';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -26,9 +27,9 @@ export function OnboardingStepLayout({ step, heading, children }: Props) {
             <Heading as="h1" level="display" id="onboarding-title">
               {heading.title}
             </Heading>
-            <p className="text-ui text-muted-foreground">
+            <Text as="p" size="ui" tone="muted">
               {heading.description}
-            </p>
+            </Text>
           </header>
         )}
         {children}

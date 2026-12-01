@@ -1,3 +1,6 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
+import { ListItem } from '@/shared/ui/list';
 import { ListGroup } from '@/shared/ui/list-group';
 import { providerLabels } from '@/entities/session/provider-labels';
 import { RefreshCw } from 'lucide-react';
@@ -33,20 +36,24 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
           const summary = providerSummary(provider, state);
           const steps = providerSteps(provider, state);
           return (
-            <li
+            <ListItem
               key={provider}
               aria-label={providerLabels[provider]}
               data-onboarding-provider={provider}
-              className="space-y-2 px-3 py-2.5"
+              className="space-y-2 py-2.5"
             >
               <div className="flex items-center gap-2">
-                <ProviderGlyph
-                  provider={provider}
-                  className="size-4 text-muted-foreground"
-                />
-                <p className="min-w-0 flex-1 truncate text-ui font-medium">
+                <Text tone="muted" className="flex shrink-0">
+                  <ProviderGlyph provider={provider} className="size-4" />
+                </Text>
+                <Text
+                  as="p"
+                  size="ui"
+                  weight="medium"
+                  className="min-w-0 flex-1 truncate"
+                >
                   {providerLabels[provider]}
-                </p>
+                </Text>
                 <StatusMessage tone={summary.tone}>
                   {summary.label}
                 </StatusMessage>
@@ -61,18 +68,18 @@ export function ProvidersStep({ statuses, computerName, onCheckAgain }: Props) {
                   code={steps.map(step => step.code).join('\n')}
                 />
               )}
-            </li>
+            </ListItem>
           );
         })}
       </ListGroup>
       <div className="flex items-center justify-between gap-3">
-        <p id="onboarding-provider-check" className="helper-text">
+        <HelperText id="onboarding-provider-check">
           {checking
             ? 'Wait for the current check to finish.'
             : missing
               ? `Run the commands in a terminal on ${computerName}, then check again. One provider is enough to start.`
               : `Nesvo uses the providers installed on ${computerName} with their existing sign-in.`}
-        </p>
+        </HelperText>
         <Button
           variant="outline"
           size="sm"

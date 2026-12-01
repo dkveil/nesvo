@@ -1,3 +1,7 @@
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
+import { Heading } from '@/shared/ui/heading';
+import { Separator } from '@/shared/ui/separator';
 import { BookOpenCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { DesktopApi, WorkingRulesReview } from '@nesvo/contracts';
@@ -51,21 +55,18 @@ export function WorkingRules({
   };
 
   return (
-    <section
-      aria-label="Bring your working rules"
-      className="space-y-3 border-t px-3 pt-3"
-    >
+    <section aria-label="Bring your working rules" className="space-y-3">
+      <Separator />
       <div className="flex items-center gap-2">
-        <BookOpenCheck
-          aria-hidden="true"
-          className="size-4 text-muted-foreground"
-        />
-        <h2 className="text-ui font-medium">Bring your working rules</h2>
+        <Text tone="muted" className="flex">
+          <BookOpenCheck aria-hidden="true" className="size-4" />
+        </Text>
+        <Heading>Bring your working rules</Heading>
       </div>
-      <p className="helper-text">
+      <HelperText>
         Get a read-only summary of your user and project instruction files from
         an agent. The selected agent receives their text for the summary.
-      </p>
+      </HelperText>
       <div className="flex flex-wrap items-center gap-2">
         {provider && (
           <SelectField
@@ -112,25 +113,26 @@ export function WorkingRules({
           role="log"
           aria-label="Working rules summary"
           tabIndex={0}
-          className="max-h-36 space-y-2 overflow-y-auto border-t pt-3 focus-ring"
+          className="max-h-36 space-y-2 overflow-y-auto focus-ring"
         >
-          <p className="whitespace-pre-wrap text-ui [overflow-wrap:anywhere]">
+          <Separator />
+          <Text as="p" size="ui" breakAnywhere className="whitespace-pre-wrap">
             {review.summary}
-          </p>
+          </Text>
           {review.sources.length > 0 && (
-            <p className="helper-text">{review.sources.join(' · ')}</p>
+            <HelperText>{review.sources.join(' · ')}</HelperText>
           )}
           {review.limited && (
-            <p className="helper-text">
+            <HelperText>
               The review covered a limited set of files or excerpts.
-            </p>
+            </HelperText>
           )}
         </div>
       )}
-      <p className="helper-text">
+      <HelperText>
         Nesvo proposes lessons from recorded incidents for review in the Inbox.
         Approved lessons guide matching work.
-      </p>
+      </HelperText>
     </section>
   );
 }

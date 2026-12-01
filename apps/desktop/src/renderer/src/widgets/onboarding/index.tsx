@@ -1,3 +1,6 @@
+import { Separator } from '@/shared/ui/separator';
+import { TopBar } from '@/shared/ui/top-bar';
+import { Text } from '@/shared/ui/text';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, SquarePen } from 'lucide-react';
 import {
@@ -238,14 +241,14 @@ export function Onboarding({ onStartSession, onClose }: Props) {
       className="relative flex h-dvh bg-background font-onboarding text-foreground"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="drag-region h-10 shrink-0" />
+        <TopBar />
         <div className="mx-auto my-auto flex max-h-[min(46rem,calc(100dvh-2.5rem))] min-h-0 w-full max-w-3xl flex-col">
           <header className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-10 pt-2">
             <div className="flex items-center justify-between gap-4">
               <SectionLabel as="p">Getting started</SectionLabel>
-              <p className="helper-text tabular-nums">
+              <Text as="p" size="xs" tone="muted" tabular>
                 Step {index + 1} of {visibleSteps.length}
-              </p>
+              </Text>
             </div>
             <Progress
               label="Getting started progress"
@@ -357,9 +360,10 @@ export function Onboarding({ onStartSession, onClose }: Props) {
             hidden={step.id === 'computers' && editingComputer}
             className="mx-auto w-full max-w-3xl shrink-0 px-10 pb-6"
           >
+            <Separator />
             <nav
               aria-label="Guide navigation"
-              className="flex items-center justify-between gap-2 border-t pt-4"
+              className="flex items-center justify-between gap-2 pt-4"
             >
               <div className="flex gap-2">
                 {index > 0 && (
@@ -477,7 +481,7 @@ export function Onboarding({ onStartSession, onClose }: Props) {
             closeLabel="Close local approvals"
             onClose={() => setApprovalsOpen(false)}
           />
-          <PanelBody className="px-2">
+          <PanelBody>
             {approvals.map(change => (
               <ConfigurationChangeRow
                 key={change.id}
