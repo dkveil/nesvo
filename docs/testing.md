@@ -166,7 +166,7 @@ Owner lessons add one bundled-module case and one spawned-host case. The module 
 
 ## Terminal environment manual checks
 
-Automated tests start the host with fixture shells, a private registry key and a minimal `PATH`, and the packaged smoke starts the app with a launchd-like minimal environment. A real Finder or Start menu launch cannot be automated, so check it by hand on each release candidate.
+Automated tests start the host with fixture shells, a private registry key and a minimal `PATH`, and the packaged smoke starts the app with a launchd-like minimal environment. The scenarios that write the real user `PATH`, the Command Processor `AutoRun` value or the PowerShell profile run only in the Native desktop checks on a disposable GitHub Actions Windows runner, and only when that workflow is started by hand: Windows pushes package the app without `bun run check` to keep the runner budget, so start the workflow by hand before a release candidate. A real Finder or Start menu launch cannot be automated, so check it by hand on each release candidate.
 
 macOS, from the Finder:
 
