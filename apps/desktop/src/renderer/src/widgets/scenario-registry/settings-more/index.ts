@@ -2,10 +2,13 @@ import type { ScenarioSet } from '../scenario';
 import { changeHistoryScenarios } from './change-history-scenarios';
 import { codeReviewScenarios } from './code-review-scenarios';
 import { devicesScenarios } from './devices-scenarios';
+import { inboxRulesScenarios } from './inbox-rules-scenarios';
+import { lessonsScenarios } from './lessons-scenarios';
 import { sessionControlScenarios } from './session-control-scenarios';
 import { setupAssistantScenarios } from './setup-assistant-scenarios';
 import { setupFindingsScenarios } from './setup-findings-scenarios';
 import { setupProfileScenarios } from './setup-profile-scenarios';
+import { trackedRepositoriesScenarios } from './tracked-repositories-scenarios';
 
 export const settingsMoreScenarioSet: ScenarioSet = {
   id: 'settings-more',
@@ -29,6 +32,15 @@ export const settingsMoreScenarioSet: ScenarioSet = {
       id: 'review',
       title: 'Code review, session control',
       scenarios: [...codeReviewScenarios, ...sessionControlScenarios],
+    },
+    {
+      id: 'rules',
+      title: 'Inbox rules, lessons, tracked repositories',
+      scenarios: [
+        ...inboxRulesScenarios,
+        ...lessonsScenarios,
+        ...trackedRepositoriesScenarios,
+      ],
     },
   ],
 };
