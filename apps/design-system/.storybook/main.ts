@@ -8,7 +8,10 @@ const renderer = fileURLToPath(
 );
 
 export const framework = '@storybook/react-vite';
-export const stories = ['../generated/*.stories.ts', '../src/**/*.stories.ts'];
+export const stories = [
+  '../generated/*.stories.ts',
+  '../src/**/*.stories.@(ts|tsx)',
+];
 export const addons = ['@storybook/addon-a11y', '@storybook/addon-themes'];
 export const core = { disableTelemetry: true };
 

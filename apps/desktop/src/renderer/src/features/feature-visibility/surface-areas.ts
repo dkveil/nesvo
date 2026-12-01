@@ -5,7 +5,6 @@ export const widgetAreas = {
   'child-decisions': 'inbox-decisions',
   'claude-terminal': 'session-terminal',
   'code-review-settings': 'pull-requests',
-  'component-catalog': 'component-catalog',
   conversation: 'session-chat',
   costs: 'costs',
   delegations: 'subsessions',

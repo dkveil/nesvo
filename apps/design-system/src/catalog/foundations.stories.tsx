@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { cn } from '@/shared/lib/cn';
 import { CatalogSection, Specimen } from './specimen';
 
@@ -98,7 +99,7 @@ function Swatches({
   );
 }
 
-export function FoundationsSection() {
+function FoundationsSection() {
   return (
     <CatalogSection
       id="foundations"
@@ -195,3 +196,12 @@ export function FoundationsSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Foundations',
+  component: FoundationsSection,
+} satisfies Meta<typeof FoundationsSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

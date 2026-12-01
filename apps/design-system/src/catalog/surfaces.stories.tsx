@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BrandWordmark } from '@/shared/ui/brand-wordmark';
 import { PageColumn } from '@/shared/ui/page-column';
 import { ScrollArea } from '@/shared/ui/scroll-area';
@@ -302,7 +303,7 @@ function LayoutSpecimens() {
   );
 }
 
-export function SurfacesSection() {
+function SurfacesSection() {
   return (
     <CatalogSection
       id="surfaces"
@@ -516,3 +517,12 @@ export function SurfacesSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Surfaces',
+  component: SurfacesSection,
+} satisfies Meta<typeof SurfacesSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

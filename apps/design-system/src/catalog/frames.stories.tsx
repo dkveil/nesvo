@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import '@xyflow/react/dist/base.css';
 import { useState } from 'react';
 import {
@@ -410,7 +411,7 @@ function PaletteListSpecimen() {
   );
 }
 
-export function FramesSection() {
+function FramesSection() {
   return (
     <CatalogSection
       id="frames"
@@ -428,3 +429,12 @@ export function FramesSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Frames',
+  component: FramesSection,
+} satisfies Meta<typeof FramesSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

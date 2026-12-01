@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { RelativeTime } from '@/shared/ui/relative-time';
 import {
   desktopSessionSchema,
@@ -181,7 +182,7 @@ function SessionSpecimens() {
   );
 }
 
-export function DomainSection() {
+function DomainSection() {
   return (
     <CatalogSection
       id="domain"
@@ -305,3 +306,12 @@ export function DomainSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Domain',
+  component: DomainSection,
+} satisfies Meta<typeof DomainSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

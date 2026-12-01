@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ListGroup } from '@/shared/ui/list-group';
 import { useState } from 'react';
 import {
@@ -467,7 +468,7 @@ function AlertDialogSpecimen() {
   );
 }
 
-export function OverlaysSection() {
+function OverlaysSection() {
   const [panelKind, setPanelKind] = useState<PanelKind | null>(null);
   const closeSidePanel = () => setPanelKind(null);
   return (
@@ -712,3 +713,12 @@ export function OverlaysSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Overlays',
+  component: OverlaysSection,
+} satisfies Meta<typeof OverlaysSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

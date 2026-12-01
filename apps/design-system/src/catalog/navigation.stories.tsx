@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -547,7 +548,7 @@ function GroupSpecimens() {
   );
 }
 
-export function NavigationSection() {
+function NavigationSection() {
   return (
     <CatalogSection
       id="navigation"
@@ -756,3 +757,12 @@ export function NavigationSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Lists',
+  component: NavigationSection,
+} satisfies Meta<typeof NavigationSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

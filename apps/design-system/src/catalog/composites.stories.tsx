@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import {
   Archive,
@@ -323,7 +324,7 @@ function DomainCompositeSpecimens() {
   );
 }
 
-export function CompositesSection() {
+function CompositesSection() {
   return (
     <CatalogSection
       id="composites"
@@ -336,3 +337,12 @@ export function CompositesSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Composites',
+  component: CompositesSection,
+} satisfies Meta<typeof CompositesSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { Tone } from '@/entities/status/tone';
 import { CalendarClock, Plus } from 'lucide-react';
@@ -35,7 +36,7 @@ const layouts = [
   ['padded', 'Padded'],
 ] as const;
 
-export function FeedbackSection() {
+function FeedbackSection() {
   return (
     <CatalogSection
       id="feedback"
@@ -358,3 +359,12 @@ function ToastSpecimens() {
     </div>
   );
 }
+
+const meta = {
+  title: 'Catalog/Feedback',
+  component: FeedbackSection,
+} satisfies Meta<typeof FeedbackSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

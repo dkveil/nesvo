@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { RelatedFields, SelectSpecimens } from './input-examples';
 import type { Provider } from '@nesvo/contracts';
 import { ComputerSelect } from '@/entities/computer/computer-select';
@@ -281,7 +282,7 @@ function Selections() {
   );
 }
 
-export function InputsSection() {
+function InputsSection() {
   const [computer, setComputer] = useState('local');
   const [provider, setProvider] = useState<Provider>('Codex');
   return (
@@ -521,3 +522,12 @@ export function InputsSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Inputs',
+  component: InputsSection,
+} satisfies Meta<typeof InputsSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

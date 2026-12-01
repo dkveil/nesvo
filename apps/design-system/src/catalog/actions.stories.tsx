@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   ArrowUp,
   Bot,
@@ -60,7 +61,7 @@ const sampleFileMenu = (
   </>
 );
 
-export function ActionsSection() {
+function ActionsSection() {
   return (
     <CatalogSection
       id="actions"
@@ -543,3 +544,12 @@ export function ActionsSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Actions',
+  component: ActionsSection,
+} satisfies Meta<typeof ActionsSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

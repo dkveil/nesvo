@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ChecksIcon, PullRequestStateIcon } from '@/entities/pull-request';
 import { ModeIcon, ProviderGlyph } from '@/entities/session';
@@ -227,7 +228,7 @@ function SidePanelKinds() {
   );
 }
 
-export function ValuesSection() {
+function ValuesSection() {
   return (
     <CatalogSection
       id="values"
@@ -471,3 +472,12 @@ export function ValuesSection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Values',
+  component: ValuesSection,
+} satisfies Meta<typeof ValuesSection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};

@@ -1,3 +1,4 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { CopyButton } from '@/shared/ui/copy-button';
 import { Fieldset } from '@/shared/ui/fieldset';
@@ -269,7 +270,7 @@ function MediaSpecimens() {
   );
 }
 
-export function TypographySection() {
+function TypographySection() {
   return (
     <CatalogSection
       id="typography"
@@ -284,3 +285,12 @@ export function TypographySection() {
     </CatalogSection>
   );
 }
+
+const meta = {
+  title: 'Catalog/Text',
+  component: TypographySection,
+} satisfies Meta<typeof TypographySection>;
+
+export default meta;
+
+export const Specimens: StoryObj<typeof meta> = {};
