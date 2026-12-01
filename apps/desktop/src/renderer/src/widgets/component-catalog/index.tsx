@@ -12,6 +12,7 @@ import { OverlaysSection } from './overlays';
 import { SurfacesSection } from './surfaces';
 import { TypographySection } from './typography';
 import { CompositesSection } from './composites';
+import { FramesSection } from './frames';
 import { ValuesSection } from './values';
 
 type Scheme = 'dark' | 'light';
@@ -27,6 +28,7 @@ const SECTIONS = [
   ['domain', 'Domain'],
   ['typography', 'Text'],
   ['composites', 'Composites'],
+  ['frames', 'Frames'],
   ['values', 'Values'],
 ] as const;
 
@@ -123,6 +125,7 @@ export default function ComponentCatalog() {
       <DomainSection />
       <TypographySection />
       <CompositesSection />
+      <FramesSection />
       <ValuesSection />
     </div>
   );
