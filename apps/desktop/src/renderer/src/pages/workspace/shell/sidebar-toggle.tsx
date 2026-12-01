@@ -21,10 +21,7 @@ export function createSidebarToggle({
     <IconButton
       ref={sidebarToggle}
       size={macWindowed && sidebarOpen ? 28 : 32}
-      className={cn(
-        'no-drag-region',
-        macWindowed && !sidebarOpen && 'hidden md:inline-flex',
-      )}
+      className={cn(macWindowed && !sidebarOpen && 'hidden md:inline-flex')}
       label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
       shortcut={shortcutKeys('toggleSidebar')}
       aria-pressed={sidebarOpen}

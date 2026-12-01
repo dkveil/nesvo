@@ -43,10 +43,10 @@ export function useHeaderSizing({
 }: UseHeaderSizingInput) {
   const headerRef = useRef<HTMLElement>(null);
   const [narrowHeader, setNarrowHeader] = useState(false);
-  const panelBesideSession =
-    !!cardSession &&
+  const panelDocked =
     !!visiblePanel &&
     (visiblePanel === 'pull-request' || viewportWidth >= 1200);
+  const panelBesideSession = !!cardSession && panelDocked;
   const compactSessionHeader = panelBesideSession && narrowHeader;
   const headerIconSize: 24 | 32 = compactSessionHeader ? 24 : 32;
   useEffect(() => {
@@ -60,6 +60,7 @@ export function useHeaderSizing({
   }, []);
   return {
     headerRef,
+    panelDocked,
     panelBesideSession,
     compactSessionHeader,
     headerIconSize,

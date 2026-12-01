@@ -8,6 +8,11 @@ import {
   BreadcrumbSeparator,
 } from '@/shared/ui/breadcrumb';
 import { Badge } from '@/shared/ui/badge';
+import { Heading } from '@/shared/ui/heading';
+import { Link } from '@/shared/ui/link';
+import { Text } from '@/shared/ui/text';
+import { TopBar } from '@/shared/ui/top-bar';
+import { ComputerStatus } from '@/entities/computer/computer-status';
 import type {
   DecideReviewInput,
   DesktopReview as Review,
@@ -79,18 +84,7 @@ type SessionHeaderProps = {
   headerRef: RefObject<HTMLElement | null>;
   macWindowed: boolean;
   sidebarOpen: boolean;
-  visiblePanel:
-    | true
-    | 'context'
-    | 'files'
-    | 'diff'
-    | 'skills'
-    | 'changes'
-    | 'details'
-    | 'pull-request'
-    | 'terminal'
-    | 'child-work'
-    | null;
+  panelDocked: boolean;
   sidebarToggleButton: ReactElement;
   selectedHostId: string;
   usageProps: WorkspaceUsageProps;
@@ -197,12 +191,37 @@ type SessionHeaderProps = {
   rememberDiffTrigger: (trigger: HTMLElement | null) => void;
 };
 
+function HeaderComputerStatus({
+  ready,
+  computer,
+  remote,
+}: {
+  ready: boolean;
+  computer: Computer | undefined;
+  remote: boolean;
+}) {
+  const name = computer?.name ?? 'Remote';
+  if (ready)
+    return (
+      <Text size="2xs" tone="muted" className="max-w-32 truncate">
+        {name}
+      </Text>
+    );
+  const status =
+    !computer || computer.status === 'connected' ? 'syncing' : computer.status;
+  return (
+    <ComputerStatus status={status} className="max-w-40">
+      {remote ? ` · ${name}` : null}
+    </ComputerStatus>
+  );
+}
+
 export function SessionHeader({
   isFeatureVisible,
   headerRef,
   macWindowed,
   sidebarOpen,
-  visiblePanel,
+  panelDocked,
   sidebarToggleButton,
   selectedHostId,
   usageProps,
@@ -283,180 +302,170 @@ export function SessionHeader({
   rememberDiffTrigger,
 }: SessionHeaderProps) {
   return (
-    <header
-      ref={headerRef}
-      className={cn(
-        'drag-region flex h-(--shell-topbar-height) shrink-0 items-center gap-1.5 pr-[calc(var(--shell-gutter)+var(--titlebar-inset-right))] pl-[calc(0.5rem+var(--titlebar-inset-left))]',
-        macWindowed
-          ? sidebarOpen
-            ? 'md:pl-(--sidebar-inset)'
-            : 'md:pl-(--mac-titlebar-padding)'
-          : 'md:pl-[max(0.5rem,calc(var(--shell-brand-end)-var(--sidebar-extent)))]',
-        visiblePanel === 'pull-request'
-          ? 'gap-0.5 pr-(--shell-gutter)'
-          : visiblePanel &&
-              'min-[1200px]:gap-0.5 min-[1200px]:pr-(--shell-gutter)',
-      )}
+    <TopBar
+      asChild
+      besideSidebar
+      macInset={macWindowed}
+      controlsInset={!panelDocked}
+      className={cn(panelDocked && 'gap-0.5')}
     >
-      {macWindowed && !sidebarOpen && (
-        <>
-          {sidebarToggleButton}
-          <BrandWordmark className="mr-2 hidden select-none md:block" />
-        </>
-      )}
-      <div className="md:hidden">
-        <ProviderUsage
-          key={`${selectedHostId}/compact`}
-          layout="account"
-          popoverSide="bottom"
-          {...usageProps}
-        />
-      </div>
-      <MobileNavigation
-        navigationOpen={navigationOpen}
-        setNavigationOpen={setNavigationOpen}
-        navigationToggle={navigationToggle}
-        sidebarProps={sidebarProps}
-      />
-      {parentSession && !browsing && !creating && (
-        <IconButton
-          size={32}
-          label="Back to parent session"
-          onClick={() => select(entityKey(parentSession))}
-        >
-          <ArrowLeft />
-        </IconButton>
-      )}
-      <Breadcrumb
-        aria-label="Breadcrumb"
-        className={cn(
-          '@container/breadcrumb flex-1 px-1',
-          panelBesideSession ? 'min-w-48' : 'min-w-24',
+      <header ref={headerRef}>
+        {macWindowed && !sidebarOpen && (
+          <>
+            {sidebarToggleButton}
+            <BrandWordmark className="mr-2 hidden select-none md:block" />
+          </>
         )}
-      >
-        <BreadcrumbList>
-          {creating && branch && (
-            <BreadcrumbItem className="min-w-0 shrink-0">
-              <BranchChip branch={branch} worktree={headerWorktree} />
-            </BreadcrumbItem>
+        <div className="md:hidden">
+          <ProviderUsage
+            key={`${selectedHostId}/compact`}
+            layout="account"
+            popoverSide="bottom"
+            {...usageProps}
+          />
+        </div>
+        <MobileNavigation
+          navigationOpen={navigationOpen}
+          setNavigationOpen={setNavigationOpen}
+          navigationToggle={navigationToggle}
+          sidebarProps={sidebarProps}
+        />
+        {parentSession && !browsing && !creating && (
+          <IconButton
+            size={32}
+            label="Back to parent session"
+            onClick={() => select(entityKey(parentSession))}
+          >
+            <ArrowLeft />
+          </IconButton>
+        )}
+        <Breadcrumb
+          aria-label="Breadcrumb"
+          className={cn(
+            '@container/breadcrumb flex-1 px-1',
+            panelBesideSession ? 'min-w-48' : 'min-w-24',
           )}
-          {breadcrumbDirectory !== null && !creating && (
-            <>
-              <BreadcrumbItem
-                className={cn(
-                  'hidden min-w-0 max-w-[min(20rem,50%)] shrink-0 items-center gap-1.5 text-muted-foreground',
-                  panelBesideSession
-                    ? '@min-[28rem]/breadcrumb:flex'
-                    : '@min-[10rem]/breadcrumb:flex',
-                )}
-              >
-                {breadcrumbDirectory ? (
-                  <ProjectChip label={directoryLabel(breadcrumbDirectory)} />
-                ) : (
-                  <SquareDashed
-                    className="size-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="truncate">
-                  {breadcrumbDirectory
-                    ? directoryLabel(breadcrumbDirectory)
-                    : 'No project'}
-                </span>
+        >
+          <BreadcrumbList>
+            {creating && branch && (
+              <BreadcrumbItem className="min-w-0 shrink-0">
                 <BranchChip branch={branch} worktree={headerWorktree} />
-                {sessionPanels && selected && (
-                  <RunningAppsChip
-                    apps={selectedApps}
-                    onOpen={openRunningApp}
-                    owner={portOwner}
-                    local={selected.hostId === 'local'}
-                  />
-                )}
               </BreadcrumbItem>
-              <BreadcrumbSeparator
-                className={cn(
-                  'hidden',
-                  panelBesideSession
-                    ? '@min-[28rem]/breadcrumb:block'
-                    : '@min-[10rem]/breadcrumb:block',
-                )}
-              />
-            </>
-          )}
-          {automationView === 'detail' && (
-            <>
-              <BreadcrumbItem className="shrink-0">
-                <BreadcrumbLink asChild>
-                  <Button
-                    type="button"
-                    variant="quiet"
+            )}
+            {breadcrumbDirectory !== null && !creating && (
+              <>
+                <BreadcrumbItem
+                  className={cn(
+                    'hidden max-w-1/2 shrink-0',
+                    panelBesideSession
+                      ? '@md/breadcrumb:flex'
+                      : '@min-[10rem]/breadcrumb:flex',
+                  )}
+                >
+                  <span className="flex max-w-80 min-w-0 items-center gap-1.5">
+                    {breadcrumbDirectory ? (
+                      <ProjectChip
+                        label={directoryLabel(breadcrumbDirectory)}
+                      />
+                    ) : (
+                      <Text tone="muted" className="flex shrink-0">
+                        <SquareDashed className="size-3.5" aria-hidden="true" />
+                      </Text>
+                    )}
+                    <Text tone="muted" className="truncate">
+                      {breadcrumbDirectory
+                        ? directoryLabel(breadcrumbDirectory)
+                        : 'No project'}
+                    </Text>
+                    <BranchChip branch={branch} worktree={headerWorktree} />
+                    {sessionPanels && selected && (
+                      <RunningAppsChip
+                        apps={selectedApps}
+                        onOpen={openRunningApp}
+                        owner={portOwner}
+                        local={selected.hostId === 'local'}
+                      />
+                    )}
+                  </span>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator
+                  className={cn(
+                    'hidden',
+                    panelBesideSession
+                      ? '@md/breadcrumb:block'
+                      : '@min-[10rem]/breadcrumb:block',
+                  )}
+                />
+              </>
+            )}
+            {automationView === 'detail' && (
+              <>
+                <BreadcrumbItem className="shrink-0">
+                  <BreadcrumbLink asChild>
+                    <Button
+                      type="button"
+                      variant="quiet"
 
-                    onClick={() => openAutomations()}
-                  >
-                    Automations
-                  </Button>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-            </>
-          )}
-          {workflowPage === 'flows' && (
-            <>
-              <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <Button
-                    type="button"
-                    variant="quiet"
+                      onClick={() => openAutomations()}
+                    >
+                      Automations
+                    </Button>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </>
+            )}
+            {workflowPage === 'flows' && (
+              <>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Button
+                      type="button"
+                      variant="quiet"
 
-                    onClick={() => setWorkflowPage('workflows')}
-                  >
-                    Workflows
-                  </Button>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-            </>
-          )}
-          <BreadcrumbItem className="flex min-w-0 flex-1 items-center gap-3">
-            <BreadcrumbPage asChild>
-              <h1
-                title={!browsing && !creating ? selected?.title : undefined}
-                className={cn(
-                  'truncate text-ui font-semibold',
-                  panelBesideSession ? 'min-w-[min(10rem,100%)]' : 'min-w-12',
-                )}
-              >
-                {costsView
-                  ? 'Costs'
-                  : creating
-                    ? creationGroupName
-                      ? `New thread · ${creationGroupName}`
-                      : 'New thread'
-                    : workflowsView
-                      ? workflowsEditor
-                        ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
-                        : workflowPage === 'flows'
-                          ? 'Flows'
-                          : 'Workflows'
-                      : pullRequestsView
-                        ? 'Pull requests'
-                        : inbox
-                          ? 'Inbox'
-                          : automationView === 'detail'
-                            ? automationJob?.name
-                            : automationView === 'list'
-                              ? 'Automations'
-                              : (selected?.title ?? 'New thread')}
-              </h1>
-            </BreadcrumbPage>
-            {selected && forkSource && (
-              <Button
-                asChild
-                variant="quiet"
-                size="inline"
-                className="min-w-0 shrink text-2xs"
-              >
-                <a
+                      onClick={() => setWorkflowPage('workflows')}
+                    >
+                      Workflows
+                    </Button>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </>
+            )}
+            <BreadcrumbItem className="flex min-w-0 flex-1 items-center gap-3">
+              <BreadcrumbPage asChild>
+                <Heading
+                  as="h1"
+                  title={!browsing && !creating ? selected?.title : undefined}
+                  className={panelBesideSession ? 'min-w-40' : 'min-w-12'}
+                >
+                  {costsView
+                    ? 'Costs'
+                    : creating
+                      ? creationGroupName
+                        ? `New thread · ${creationGroupName}`
+                        : 'New thread'
+                      : workflowsView
+                        ? workflowsEditor
+                          ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
+                          : workflowPage === 'flows'
+                            ? 'Flows'
+                            : 'Workflows'
+                        : pullRequestsView
+                          ? 'Pull requests'
+                          : inbox
+                            ? 'Inbox'
+                            : automationView === 'detail'
+                              ? automationJob?.name
+                              : automationView === 'list'
+                                ? 'Automations'
+                                : (selected?.title ?? 'New thread')}
+                </Heading>
+              </BreadcrumbPage>
+              {selected && forkSource && (
+                <Link
+                  muted
+                  className="min-w-0"
                   href={
                     forkSource.messageId
                       ? `#message-${forkSource.messageId}`
@@ -469,249 +478,251 @@ export function SessionHeader({
                       setMessageTarget({ id: forkSource.messageId });
                   }}
                 >
-                  <span className="truncate">
+                  <Text size="2xs" className="truncate">
                     Forked from {forkSource.title}
-                  </span>
-                </a>
-              </Button>
-            )}
-            {!browsing &&
-              !creating &&
-              selected &&
-              sessionRoleLabel(selected) && (
-                <span className="hidden text-2xs text-muted-foreground @min-[14rem]/breadcrumb:inline">
-                  {sessionRoleLabel(selected)}
-                </span>
+                  </Text>
+                </Link>
               )}
-            {!browsing && !creating && selected && window.nesvo && (
-              <SessionPullRequest
-                key={selectedKey}
-                session={selected}
-                unavailableReason={pullRequestBlockedReason(selected.hostId)}
-                api={desktopApi(selected.hostId)}
-                reviewing={reviewingSessionPullRequest}
-                triggerSize={headerIconSize}
-                onOpen={reference =>
-                  reviewingSessionPullRequest
-                    ? closeDiff()
-                    : reviewPullRequest({
-                        hostId: selected.hostId,
-                        reference,
-                      })
-                }
-                onLinked={session => store.merge([session])}
-                onFinishAfterMerge={
-                  offersFinishAfterMerge(selected)
-                    ? () => setMergeTarget(selected)
-                    : undefined
-                }
-              />
-            )}
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      {!browsing && !creating && selectedAccount && (
-        <Hint label={`Account: ${selectedAccount}`}>
-          <Badge className={cn('max-w-28', panelBesideSession && 'shrink')}>
-            <span className="truncate">{selectedAccount}</span>
-          </Badge>
-        </Hint>
-      )}
-      {sessionPanels &&
-        (selectedHostId !== 'local' || !store.hostReady(selectedHostId)) && (
-          <span className="max-w-32 truncate text-2xs text-muted-foreground">
-            {selectedHostId !== 'local'
-              ? (selectedComputer?.name ?? 'Remote')
-              : ''}
-            {!store.hostReady(selectedHostId) ? ' · Offline' : ''}
-          </span>
+              {!browsing &&
+                !creating &&
+                selected &&
+                sessionRoleLabel(selected) && (
+                  <Text
+                    size="2xs"
+                    tone="muted"
+                    className="hidden @min-[14rem]/breadcrumb:inline"
+                  >
+                    {sessionRoleLabel(selected)}
+                  </Text>
+                )}
+              {!browsing && !creating && selected && window.nesvo && (
+                <SessionPullRequest
+                  key={selectedKey}
+                  session={selected}
+                  unavailableReason={pullRequestBlockedReason(selected.hostId)}
+                  api={desktopApi(selected.hostId)}
+                  reviewing={reviewingSessionPullRequest}
+                  triggerSize={headerIconSize}
+                  onOpen={reference =>
+                    reviewingSessionPullRequest
+                      ? closeDiff()
+                      : reviewPullRequest({
+                          hostId: selected.hostId,
+                          reference,
+                        })
+                  }
+                  onLinked={session => store.merge([session])}
+                  onFinishAfterMerge={
+                    offersFinishAfterMerge(selected)
+                      ? () => setMergeTarget(selected)
+                      : undefined
+                  }
+                />
+              )}
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        {!browsing && !creating && selectedAccount && (
+          <Hint label={`Account: ${selectedAccount}`}>
+            <Badge className={cn('max-w-28', panelBesideSession && 'shrink')}>
+              <span className="truncate">{selectedAccount}</span>
+            </Badge>
+          </Hint>
         )}
-      {!browsing &&
-        !creating &&
-        selected &&
-        (sessionAttention ||
-          (selected.status !== 'ready' &&
-            !showsRunStatus(selected, selectedRun))) && (
-          <span
-            className={cn(
-              'hidden shrink-0 text-2xs sm:inline',
-              sessionAttention
-                ? 'text-warning-foreground'
-                : 'text-muted-foreground',
-            )}
-          >
-            {sessionAttention || sessionStatusLabel(selected)}
-          </span>
-        )}
-      {!browsing &&
-        !creating &&
-        !wakeControl.state?.pending &&
-        selected?.coordinatorWait && (
-          <CoordinatorWait
+        {sessionPanels &&
+          (selectedHostId !== 'local' || !store.hostReady(selectedHostId)) && (
+            <HeaderComputerStatus
+              ready={store.hostReady(selectedHostId)}
+              computer={selectedComputer}
+              remote={selectedHostId !== 'local'}
+            />
+          )}
+        {!browsing &&
+          !creating &&
+          selected &&
+          (sessionAttention ||
+            (selected.status !== 'ready' &&
+              !showsRunStatus(selected, selectedRun))) && (
+            <Text
+              size="2xs"
+              tone={sessionAttention ? 'warning' : 'muted'}
+              className="hidden shrink-0 sm:inline"
+            >
+              {sessionAttention || sessionStatusLabel(selected)}
+            </Text>
+          )}
+        {!browsing &&
+          !creating &&
+          !wakeControl.state?.pending &&
+          selected?.coordinatorWait && (
+            <CoordinatorWait
+              key={selectedKey}
+              session={selected}
+              sessions={workers}
+              enabled={
+                store.hostReady(selectedHostId) &&
+                !!selectedComputer?.capabilities.includes('coordinator-workers')
+              }
+              onContinue={() => continueCoordinator(selected)}
+            />
+          )}
+        {finishingWorktree && headerWorktree && selected && window.nesvo && (
+          <FinishWorktreeDialog
             key={selectedKey}
-            session={selected}
-            sessions={workers}
-            enabled={
+            sessionId={selected.id}
+            worktree={headerWorktree}
+            setupAvailable={
               store.hostReady(selectedHostId) &&
-              !!selectedComputer?.capabilities.includes('coordinator-workers')
+              !!selectedComputer?.capabilities.includes(
+                'session-worktree-tools',
+              )
             }
-            onContinue={() => continueCoordinator(selected)}
+            api={desktopApi(selectedHostId)}
+            blockedReason={
+              !store.hostReady(selectedHostId)
+                ? 'Connect this computer to finish the worktree.'
+                : !selectedComputer?.capabilities.includes('session-worktrees')
+                  ? 'Update the host and reconnect to finish the worktree.'
+                  : folderBusy || sending
+                    ? 'Wait for active work in this folder to finish.'
+                    : ''
+            }
+            onFinished={(session, choice) => {
+              store.merge([session]);
+              if (choice === 'pull-request') openPullRequestsNow(session);
+            }}
+            onClose={() => setFinishingWorktree(false)}
           />
         )}
-      {finishingWorktree && headerWorktree && selected && window.nesvo && (
-        <FinishWorktreeDialog
-          key={selectedKey}
-          sessionId={selected.id}
-          worktree={headerWorktree}
-          setupAvailable={
-            store.hostReady(selectedHostId) &&
-            !!selectedComputer?.capabilities.includes('session-worktree-tools')
-          }
-          api={desktopApi(selectedHostId)}
-          blockedReason={
-            !store.hostReady(selectedHostId)
-              ? 'Connect this computer to finish the worktree.'
-              : !selectedComputer?.capabilities.includes('session-worktrees')
-                ? 'Update the host and reconnect to finish the worktree.'
-                : folderBusy || sending
-                  ? 'Wait for active work in this folder to finish.'
-                  : ''
-          }
-          onFinished={(session, choice) => {
-            store.merge([session]);
-            if (choice === 'pull-request') openPullRequestsNow(session);
-          }}
-          onClose={() => setFinishingWorktree(false)}
-        />
-      )}
-      <IconButton
-        size={32}
-        className="md:hidden"
-        label="New session"
-        shortcut={shortcutKeys('newSession')}
-        onClick={openCreate}
-      >
-        <Plus />
-      </IconButton>
-      {headerMenuActions.length > 0 && (
-        <OverflowMenu
-          label="Session actions"
-          actions={headerMenuActions}
-          trigger={
-            <IconButton
-              ref={headerActionsTrigger}
-              label="Session actions"
-              size={headerIconSize}
-              tooltipSide="bottom"
-            >
-              <MoreHorizontal />
-            </IconButton>
-          }
-        />
-      )}
-      {cardRun ? (
-        <WorkflowStatus run={cardRun} open={cardOpen} onToggle={toggleCard} />
-      ) : (
-        !compactSessionHeader && (
-          <IconButton
-            size={headerIconSize}
-            label="Session details"
-            pressed={cardOpen}
-            aria-controls={cardOpen ? 'session-card' : undefined}
-            data-session-card-trigger
-            onClick={event => toggleCard(event.currentTarget)}
-          >
-            <Gauge />
-          </IconButton>
-        )
-      )}
-      {sessionPanels && !compactSessionHeader && (
         <IconButton
-          size={headerIconSize}
-          label="Open skills"
-          pressed={panel === 'skills'}
-          data-skills-trigger
-          onClick={openSkills}
+          size={32}
+          className="md:hidden"
+          label="New session"
+          shortcut={shortcutKeys('newSession')}
+          onClick={openCreate}
         >
-          <BookOpen />
+          <Plus />
         </IconButton>
-      )}
-      {!browsing && !creating && selected && (
-        <IconButton
-          size={headerIconSize}
-          label="Open files"
-          shortcut={shortcutKeys('files')}
-          pressed={panel === 'files'}
-          onClick={openFiles}
-        >
-          <FolderOpen />
-        </IconButton>
-      )}
-      {!browsing &&
-        !creating &&
-        selected &&
-        !compactSessionHeader &&
-        supportsSessionChanges(selectedHostId) && (
-          <IconButton
-            size={headerIconSize}
-            label="Open changes"
-            pressed={panel === 'changes'}
-            onClick={openChanges}
-          >
-            <GitCompareArrows />
-          </IconButton>
-        )}
-      {sessionPanels &&
-        !compactSessionHeader &&
-        selected?.provider === 'Claude Code' &&
-        isFeatureVisible('session-terminal') && (
-          <IconButton
-            size={headerIconSize}
-            label="Open Claude terminal"
-            pressed={panel === 'terminal'}
-            onClick={event =>
-              toggleHeaderPanel('terminal', event.currentTarget)
+        {headerMenuActions.length > 0 && (
+          <OverflowMenu
+            label="Session actions"
+            actions={headerMenuActions}
+            trigger={
+              <IconButton
+                ref={headerActionsTrigger}
+                label="Session actions"
+                size={headerIconSize}
+                tooltipSide="bottom"
+              >
+                <MoreHorizontal />
+              </IconButton>
             }
+          />
+        )}
+        {cardRun ? (
+          <WorkflowStatus run={cardRun} open={cardOpen} onToggle={toggleCard} />
+        ) : (
+          !compactSessionHeader && (
+            <IconButton
+              size={headerIconSize}
+              label="Session details"
+              pressed={cardOpen}
+              aria-controls={cardOpen ? 'session-card' : undefined}
+              data-session-card-trigger
+              onClick={event => toggleCard(event.currentTarget)}
+            >
+              <Gauge />
+            </IconButton>
+          )
+        )}
+        {sessionPanels && !compactSessionHeader && (
+          <IconButton
+            size={headerIconSize}
+            label="Open skills"
+            pressed={panel === 'skills'}
+            data-skills-trigger
+            onClick={openSkills}
           >
-            <SquareTerminal />
+            <BookOpen />
           </IconButton>
         )}
-      {!browsing && !creating && selected && selectedReviews.length > 0 && (
-        <SessionReviews
-          key={selectedKey}
-          {...reviewDecisionProps}
-          open={resultsOpen}
-          onOpenChange={open => {
-            setResultsOpen(open);
-            if (!open && sessionTarget.startsWith('review-'))
-              setSessionTarget('');
-          }}
-          triggerRef={resultsTrigger}
-          triggerSize={headerIconSize}
-          reviews={selectedReviews}
-          allReviews={hostReviews}
-          focusedId={
-            sessionTarget.startsWith('review-') ? sessionTarget.slice(7) : ''
-          }
-          onSession={select}
-          onOpenDiff={(reviewId, path) => {
-            openDiff(reviewId, path);
-            rememberDiffTrigger(resultsTrigger.current);
-            setResultsOpen(false);
-          }}
-        />
-      )}
-      {sessionPanels && !compactSessionHeader && (
-        <IconButton
-          size={headerIconSize}
-          label="Open context"
-          ref={contextTrigger}
-          pressed={panel === 'context'}
-          onClick={event => toggleHeaderPanel('context', event.currentTarget)}
-        >
-          <PanelRight />
-        </IconButton>
-      )}
-    </header>
+        {!browsing && !creating && selected && (
+          <IconButton
+            size={headerIconSize}
+            label="Open files"
+            shortcut={shortcutKeys('files')}
+            pressed={panel === 'files'}
+            onClick={openFiles}
+          >
+            <FolderOpen />
+          </IconButton>
+        )}
+        {!browsing &&
+          !creating &&
+          selected &&
+          !compactSessionHeader &&
+          supportsSessionChanges(selectedHostId) && (
+            <IconButton
+              size={headerIconSize}
+              label="Open changes"
+              pressed={panel === 'changes'}
+              onClick={openChanges}
+            >
+              <GitCompareArrows />
+            </IconButton>
+          )}
+        {sessionPanels &&
+          !compactSessionHeader &&
+          selected?.provider === 'Claude Code' &&
+          isFeatureVisible('session-terminal') && (
+            <IconButton
+              size={headerIconSize}
+              label="Open Claude terminal"
+              pressed={panel === 'terminal'}
+              onClick={event =>
+                toggleHeaderPanel('terminal', event.currentTarget)
+              }
+            >
+              <SquareTerminal />
+            </IconButton>
+          )}
+        {!browsing && !creating && selected && selectedReviews.length > 0 && (
+          <SessionReviews
+            key={selectedKey}
+            {...reviewDecisionProps}
+            open={resultsOpen}
+            onOpenChange={open => {
+              setResultsOpen(open);
+              if (!open && sessionTarget.startsWith('review-'))
+                setSessionTarget('');
+            }}
+            triggerRef={resultsTrigger}
+            triggerSize={headerIconSize}
+            reviews={selectedReviews}
+            allReviews={hostReviews}
+            focusedId={
+              sessionTarget.startsWith('review-') ? sessionTarget.slice(7) : ''
+            }
+            onSession={select}
+            onOpenDiff={(reviewId, path) => {
+              openDiff(reviewId, path);
+              rememberDiffTrigger(resultsTrigger.current);
+              setResultsOpen(false);
+            }}
+          />
+        )}
+        {sessionPanels && !compactSessionHeader && (
+          <IconButton
+            size={headerIconSize}
+            label="Open context"
+            ref={contextTrigger}
+            pressed={panel === 'context'}
+            onClick={event => toggleHeaderPanel('context', event.currentTarget)}
+          >
+            <PanelRight />
+          </IconButton>
+        )}
+      </header>
+    </TopBar>
   );
 }
