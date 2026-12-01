@@ -5849,9 +5849,13 @@ export class SessionService {
                 tool => tool.name === 'session_delegate',
               )
             : undefined;
-    const controlTools = control
-      ? [...(baseControlTools ?? []), ...environmentToolDefinitions()]
-      : undefined;
+    const controlTools = !control
+      ? undefined
+      : baseControlTools
+        ? [...baseControlTools, ...environmentToolDefinitions()]
+        : session.provider === 'Codex'
+          ? undefined
+          : environmentToolDefinitions();
     const stageThread =
       session.provider === 'Codex' &&
       !canDelegate &&
