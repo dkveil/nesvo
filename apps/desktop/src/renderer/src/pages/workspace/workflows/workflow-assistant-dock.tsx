@@ -190,7 +190,7 @@ export function createWorkflowAssistantDock({
   ) => (
     <div
       data-slot="editor-dock"
-      className="pointer-events-none absolute right-3 bottom-3 z-10 [&>*]:pointer-events-auto"
+      className="pointer-events-none absolute right-3 bottom-3 z-10"
     >
       <Suspense fallback={null}>
         <WorkflowAssistantDock

@@ -1,3 +1,5 @@
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 import { IconTile } from '@/shared/ui/icon-tile';
 import { useState } from 'react';
 import type {
@@ -13,7 +15,6 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -85,36 +86,35 @@ export function ChangeCard({ change, onUndo, onOpen }: ChangeProps) {
     <div
       data-assistant-change={change.changeId}
       data-assistant-change-status={change.status}
-      className={cn(
-        'flex min-w-0 items-start gap-2.5 px-2.5 py-2',
-        undone && 'opacity-50',
-      )}
+      className="flex min-w-0 items-start gap-2.5 px-2.5 py-2"
     >
       <IconTile>
         <Icon className="size-3.5" aria-hidden="true" />
       </IconTile>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs">
-          <span className="shrink-0 text-muted-foreground">
+        <Text size="xs" as="div" className="flex min-w-0 items-center gap-1.5">
+          <Text tone="muted" className="shrink-0">
             {undone ? 'Undone' : opLabels[change.op]} {kindLabels[change.kind]}
-          </span>
+          </Text>
           {onOpen && !undone ? (
             <Button
               type="button"
               variant="link"
               size="xs"
-              className="min-w-0 px-0 font-mono"
+              className="min-w-0 px-0"
               onClick={() => onOpen(change)}
             >
-              <span className="truncate">{changeName(change)}</span>
+              <Text mono className="truncate">
+                {changeName(change)}
+              </Text>
             </Button>
           ) : (
-            <span className="min-w-0 truncate font-mono font-medium">
+            <Text mono weight="medium" className="min-w-0 truncate">
               {changeName(change)}
-            </span>
+            </Text>
           )}
-        </div>
-        <p className="helper-text [overflow-wrap:anywhere]">{change.summary}</p>
+        </Text>
+        <HelperText breakAnywhere>{change.summary}</HelperText>
         {note && <StatusMessage tone="error">{note}</StatusMessage>}
       </div>
       {!undone && (

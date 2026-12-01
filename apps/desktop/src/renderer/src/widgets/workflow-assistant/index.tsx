@@ -1,3 +1,8 @@
+import { MessageBubble } from '@/shared/ui/message-bubble';
+import { IconTile } from '@/shared/ui/icon-tile';
+import { ListItem, List } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 import { ListGroup } from '@/shared/ui/list-group';
 import { providerModelMatches, type PromptSkill } from '@nesvo/contracts';
 import { createPortal } from 'react-dom';
@@ -160,10 +165,9 @@ function ShowReply({ reply }: { reply: string }) {
         {open ? 'Hide reply' : 'Show reply'}
       </Button>
       {open && (
-        <MessageBody
-          body={reply}
-          className="max-h-60 overflow-auto text-xs leading-5"
-        />
+        <Text as="div" size="xs" relaxed className="max-h-60 overflow-auto">
+          <MessageBody body={reply} />
+        </Text>
       )}
     </div>
   );
@@ -349,32 +353,30 @@ export default function WorkflowAssistantDock({
     const proposal = entry.proposal?.proposal ?? null;
     const streaming = entry.status === 'working' && entry.reply.trim() !== '';
     return (
-      <li
+      <ListItem
         key={entry.messageId}
         data-assistant-turn={entry.messageId}
         data-assistant-status={entry.status}
         className="space-y-2.5"
       >
         <div className="flex justify-end">
-          <MessageBody
-            body={entry.text}
-            className="max-w-[85%] rounded-composer rounded-br-control bg-message-surface px-3 py-1.5 text-xs leading-5"
-          />
+          <MessageBubble>
+            <MessageBody body={entry.text} />
+          </MessageBubble>
         </div>
         <div className="flex gap-2.5">
-          <span
-            aria-hidden="true"
-            className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-muted-foreground"
-          >
+          <IconTile className="mt-0.5 size-5">
             <ProviderGlyph provider={pick.provider} className="size-3" />
-          </span>
+          </IconTile>
           <div className="min-w-0 flex-1 space-y-2">
             {entry.status === 'working' && !streaming && (
               <Working>Working…</Working>
             )}
             {streaming && (
               <>
-                <MessageBody body={entry.reply} className="text-xs leading-5" />
+                <Text as="div" size="xs" relaxed>
+                  <MessageBody body={entry.reply} />
+                </Text>
                 <Working>Still working…</Working>
               </>
             )}
@@ -388,42 +390,37 @@ export default function WorkflowAssistantDock({
               <ShowReply reply={entry.reply} />
             )}
             {entry.status === 'replied' && entry.refusals.length === 0 && (
-              <MessageBody
-                body={entry.reply || 'No response text.'}
-                className="text-xs leading-5"
-              />
+              <Text as="div" size="xs" relaxed>
+                <MessageBody body={entry.reply || 'No response text.'} />
+              </Text>
             )}
             {entry.status === 'unavailable' && (
-              <p className="helper-text">
-                This conversation is no longer available.
-              </p>
+              <HelperText>This conversation is no longer available.</HelperText>
             )}
             {entry.status === 'stopped' && (
               <>
-                <p className="helper-text">Stopped.</p>
+                <HelperText>Stopped.</HelperText>
                 <ShowReply reply={entry.reply} />
               </>
             )}
             {entry.status === 'failed' && (
               <>
-                <p className="helper-text">
-                  The assistant stopped before answering.
-                </p>
+                <HelperText>The assistant stopped before answering.</HelperText>
                 <ShowReply reply={entry.reply} />
               </>
             )}
             {entry.status === 'invalid' && (
               <>
-                <p className="helper-text">
+                <HelperText>
                   The assistant answered without a change it could apply.
-                </p>
+                </HelperText>
                 <ShowReply reply={entry.reply} />
               </>
             )}
             {entry.changes.length > 0 && (
               <ListGroup as="ol" aria-label="Changes made by the assistant">
                 {entry.changes.map(change => (
-                  <li key={change.changeId}>
+                  <ListItem key={change.changeId}>
                     <ChangeCard
                       change={change}
                       onUndo={onUndo}
@@ -435,7 +432,7 @@ export default function WorkflowAssistantDock({
                           : undefined
                       }
                     />
-                  </li>
+                  </ListItem>
                 ))}
               </ListGroup>
             )}
@@ -448,10 +445,9 @@ export default function WorkflowAssistantDock({
                   <ShowReply reply={proposal.message || entry.reply} />
                 ) : (
                   proposal.message && (
-                    <MessageBody
-                      body={proposal.message}
-                      className="text-xs leading-5"
-                    />
+                    <Text as="div" size="xs" relaxed>
+                      <MessageBody body={proposal.message} />
+                    </Text>
                   )
                 )}
                 {proposal.changes.map((change, index) => {
@@ -486,7 +482,7 @@ export default function WorkflowAssistantDock({
             )}
           </div>
         </div>
-      </li>
+      </ListItem>
     );
   };
   if (blocked || !drawerHost) return null;
@@ -504,7 +500,7 @@ export default function WorkflowAssistantDock({
         }
         onClick={() => toggle(false)}
         surface="floating"
-        className="relative text-foreground"
+        className="pointer-events-auto relative"
       >
         <Sparkles aria-hidden="true" />
         {assistant.running && (
@@ -519,7 +515,7 @@ export default function WorkflowAssistantDock({
           <Badge
             aria-hidden="true"
             count={unseen}
-            className="absolute -top-1 -right-1 bg-primary text-primary-foreground"
+            className="absolute -top-1 -right-1 "
           />
         )}
       </IconButton>
@@ -576,9 +572,13 @@ export default function WorkflowAssistantDock({
       {historyOpen ? (
         <PanelBody className="p-3 overscroll-contain">
           <SectionLabel inset>Conversations</SectionLabel>
-          <ol aria-label="Earlier conversations" className="space-y-px">
+          <List
+            aria-label="Earlier conversations"
+            ordered
+            className="space-y-px"
+          >
             {assistant.conversations.map(conversation => (
-              <li key={conversation.sessionId}>
+              <ListItem key={conversation.sessionId}>
                 <ListRow
                   selected={conversation.sessionId === assistant.sessionId}
                   leading={<MessageSquareText aria-hidden="true" />}
@@ -591,9 +591,9 @@ export default function WorkflowAssistantDock({
                   }}
                   data-assistant-conversation={conversation.sessionId}
                 />
-              </li>
+              </ListItem>
             ))}
-          </ol>
+          </List>
         </PanelBody>
       ) : (
         <PanelBody ref={list} className="overscroll-contain p-3">
@@ -626,12 +626,12 @@ export default function WorkflowAssistantDock({
                 description={assistantIntro(context)}
                 className="py-0"
               />
-              <ul
+              <List
                 aria-label="Suggested prompts"
                 className="flex w-full max-w-sm flex-col gap-1"
               >
                 {assistantSuggestions(context).map(suggestion => (
-                  <li key={suggestion}>
+                  <ListItem key={suggestion}>
                     <Button
                       type="button"
                       variant="outline"
@@ -644,25 +644,24 @@ export default function WorkflowAssistantDock({
                     >
                       <span className="truncate">{suggestion}</span>
                     </Button>
-                  </li>
+                  </ListItem>
                 ))}
-              </ul>
+              </List>
             </div>
           ) : (
-            <ol aria-label="Assistant messages" className="space-y-4">
+            <List aria-label="Assistant messages" ordered className="space-y-4">
               {assistant.entries.map(renderEntry)}
               {assistant.pending !== null && (
-                <li className="space-y-2" data-assistant-status="sending">
+                <ListItem className="space-y-2" data-assistant-status="sending">
                   <div className="flex justify-end">
-                    <MessageBody
-                      body={assistant.pending}
-                      className="max-w-[85%] rounded-composer rounded-br-control bg-message-surface px-3 py-1.5 text-xs leading-5 opacity-70"
-                    />
+                    <MessageBubble>
+                      <MessageBody body={assistant.pending} />
+                    </MessageBubble>
                   </div>
                   <Working>Sending…</Working>
-                </li>
+                </ListItem>
               )}
-            </ol>
+            </List>
           )}
         </PanelBody>
       )}
@@ -731,13 +730,15 @@ export default function WorkflowAssistantDock({
                     }}
                     onRefreshProvider={onRefreshProvider}
                   />
-                  <StatusMessage icon={false} className="[&>div]:truncate">
-                    {blockedReason ||
-                      (assistant.newConversation
-                        ? 'Starts a new conversation with this model.'
-                        : assistant.running
-                          ? 'Working…'
-                          : '')}
+                  <StatusMessage icon={false} className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {blockedReason ||
+                        (assistant.newConversation
+                          ? 'Starts a new conversation with this model.'
+                          : assistant.running
+                            ? 'Working…'
+                            : '')}
+                    </span>
                   </StatusMessage>
                 </>
               }
@@ -746,12 +747,11 @@ export default function WorkflowAssistantDock({
                   <Button
                     type="button"
                     variant="outline"
-                    className="rounded-full"
                     disabled={stopping || !connected}
                     aria-label="Stop the assistant"
                     onClick={() => void stop()}
                   >
-                    <Square className="fill-current" />
+                    <Square />
                     {stopping ? 'Stopping…' : 'Stop'}
                   </Button>
                 ) : (
