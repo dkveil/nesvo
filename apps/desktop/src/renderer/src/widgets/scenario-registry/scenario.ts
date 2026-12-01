@@ -28,7 +28,7 @@ export type ScenarioArea = {
   scenarios: Scenario[];
 };
 
-export type ScenarioSetId = 'sessions' | 'chat';
+export type ScenarioSetId = 'sessions' | 'chat' | 'pull-requests';
 
 export type ScenarioSet = {
   id: ScenarioSetId;
