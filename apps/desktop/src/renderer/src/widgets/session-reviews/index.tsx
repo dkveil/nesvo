@@ -22,6 +22,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { ListRow } from '@/shared/ui/list-row';
 import { entityKey, hostKey } from '@/shared/lib/host-key';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { List, ListItem } from '@/shared/ui/list';
+import { Separator } from '@/shared/ui/separator';
 
 type Props = ReviewDecisionProps & {
   open: boolean;
@@ -100,29 +104,32 @@ function ReviewVersion({
         <SectionLabel as="h3" emphasis>
           {review.title}
         </SectionLabel>
-        <p className="helper-text [overflow-wrap:anywhere]">
+        <HelperText breakAnywhere>
           {review.role === 'worker'
             ? 'Worker · '
             : review.dependencies.length > 0
               ? 'Orchestrator · '
               : ''}{' '}
           {review.provider} · {modelLabel(review.model)} ·{' '}
-          <time dateTime={review.createdAt}>
-            {reviewDate(review.createdAt)}
-          </time>
-        </p>
+          {reviewDate(review.createdAt)}
+        </HelperText>
       </header>
       <section className="space-y-2">
         <SectionLabel as="h4" emphasis>
           Task
         </SectionLabel>
-        <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <Text
+          as="p"
+          size="xs"
+          tone="default"
+          relaxed
+          breakAnywhere
+          className="whitespace-pre-wrap"
+        >
           {review.task}
-        </p>
+        </Text>
         {review.scope && (
-          <p className="helper-text leading-relaxed [overflow-wrap:anywhere]">
-            Scope: {review.scope}
-          </p>
+          <HelperText breakAnywhere>Scope: {review.scope}</HelperText>
         )}
       </section>
       {!isDelegationReply(review.summary) && (
@@ -130,9 +137,16 @@ function ReviewVersion({
           <SectionLabel as="h4" emphasis>
             Summary
           </SectionLabel>
-          <p className="text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          <Text
+            as="p"
+            size="xs"
+            tone="default"
+            relaxed
+            breakAnywhere
+            className="whitespace-pre-wrap"
+          >
             {review.summary || 'No summary.'}
-          </p>
+          </Text>
         </section>
       )}
       <section aria-label="File changes" className="space-y-2">
@@ -140,42 +154,40 @@ function ReviewVersion({
           File changes
         </SectionLabel>
         {review.diff.status !== 'not-applicable' && (
-          <p className="helper-text leading-relaxed">
+          <HelperText>
             Changes between the start and end of this turn. Concurrent edits
             outside the session may also appear.
-          </p>
+          </HelperText>
         )}
         {review.diff.status === 'not-applicable' ? (
-          <p className="helper-text leading-relaxed">
+          <HelperText>
             {review.diff.detail ??
               'This read-only result has no file changes. You can accept the summary.'}
-          </p>
+          </HelperText>
         ) : review.diff.status === 'unavailable' ? (
-          <p className="helper-text leading-relaxed">
+          <HelperText>
             {review.diff.detail ??
               'A complete diff is unavailable. Request changes before accepting this result.'}
-          </p>
+          </HelperText>
         ) : (
           <>
             {review.diff.detail && (
-              <p className="helper-text leading-relaxed">
-                {review.diff.detail}
-              </p>
+              <HelperText>{review.diff.detail}</HelperText>
             )}
             {review.diff.files.length > 0 ? (
-              <ul className="-mx-2 max-h-48 overflow-y-auto">
+              <List className="max-h-48 overflow-y-auto">
                 {review.diff.files.map(file => (
-                  <li key={file.path}>
+                  <ListItem key={file.path}>
                     <ListRow
                       title={file.path}
                       trailing={fileKindLabels[file.kind]}
                       onClick={() => onOpenDiff(review.id, file.path)}
                     />
-                  </li>
+                  </ListItem>
                 ))}
-              </ul>
+              </List>
             ) : (
-              <p className="helper-text">No file changes were recorded.</p>
+              <HelperText>No file changes were recorded.</HelperText>
             )}
           </>
         )}
@@ -228,30 +240,32 @@ function ReviewVersion({
         </section>
       )}
       {review.decision && (
-        <section
-          aria-label="Saved decision"
-          className="space-y-2 border-t pt-4"
-        >
+        <section aria-label="Saved decision" className="space-y-2">
+          <Separator className="mb-4" />
           <SectionLabel as="h4" emphasis>
             Your decision
           </SectionLabel>
-          <p className="text-sm">
+          <Text as="p" size="xs" tone="default">
             {review.decision.decision === 'accept'
               ? 'This version was accepted.'
               : review.decision.decision === 'reject'
                 ? 'This version was rejected.'
                 : 'Changes were requested for this version.'}
-          </p>
-          <time
-            className="text-xs text-muted-foreground"
-            dateTime={review.decision.at}
-          >
+          </Text>
+          <Text as="p" size="xs" tone="muted">
             {reviewDate(review.decision.at)}
-          </time>
+          </Text>
           {review.decision.feedback && (
-            <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+            <Text
+              as="p"
+              size="xs"
+              tone="default"
+              relaxed
+              breakAnywhere
+              className="whitespace-pre-wrap"
+            >
               {review.decision.feedback}
-            </p>
+            </Text>
           )}
         </section>
       )}
@@ -265,13 +279,13 @@ function ReviewVersion({
     >
       {latest && (
         <>
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-medium">Version {review.version}</span>
+          <div className="flex items-center justify-between gap-2">
+            <Text size="xs" weight="medium">
+              Version {review.version}
+            </Text>
             {statusBadge}
           </div>
-          <p className="helper-text leading-relaxed [overflow-wrap:anywhere]">
-            {reviewPreview(review)}
-          </p>
+          <HelperText breakAnywhere>{reviewPreview(review)}</HelperText>
           {decision}
         </>
       )}
@@ -284,8 +298,8 @@ function ReviewVersion({
         description={latest ? undefined : reviewPreview(review)}
         open={open}
         onOpenChange={setOpen}
-        className="border-b py-1 last:border-b-0"
-        contentClassName="space-y-3 px-2 pt-2 pb-3 text-foreground"
+        className="py-1"
+        contentClassName="space-y-3 pt-2 pb-3"
       >
         {details}
         {!latest && decision}
@@ -367,16 +381,12 @@ export function SessionReviews({
         aria-label="Saved results"
         className="space-y-3"
       >
-        <SectionLabel
-          as="h2"
-          emphasis
-          ref={title}
-          tabIndex={-1}
-          className="border-b pb-2 outline-none"
-        >
+        <SectionLabel as="h2" emphasis ref={title} tabIndex={-1}>
           Saved results
         </SectionLabel>
+        <Separator />
         {renderVersion(latest)}
+        {earlier.length > 0 && <Separator />}
         {earlier.length > 0 && (
           <Disclosure
             mode="native"
@@ -385,7 +395,6 @@ export function SessionReviews({
             title={earlierLabel}
             open={earlierOpen}
             onOpenChange={setEarlierOpen}
-            className="border-t pt-1"
             contentClassName="space-y-2 pt-1"
           >
             {earlier.map(renderVersion)}
