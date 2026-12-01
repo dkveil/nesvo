@@ -3,6 +3,7 @@ import type { CostPeriod, CostReport } from '@nesvo/contracts';
 import { cn } from '@/shared/lib/cn';
 import { formatCost } from '@/shared/lib/format-cost';
 import { Hint } from '@/shared/ui/tooltip';
+import { Figure } from '@/shared/ui/figure';
 import { formatSpend } from './format-spend';
 import { costCoverage } from './labels';
 
@@ -96,7 +97,12 @@ export function CostChart({
   const first = dayLabel.format(new Date(slots[0]!.date));
   const last = dayLabel.format(new Date(slots.at(-1)!.date));
   return (
-    <figure aria-label="Transcript cost by date" className="space-y-1.5">
+    <Figure
+      aria-label="Transcript cost by date"
+      caption={first === last ? first : `${first} to ${last}`}
+      captionHidden
+      className="gap-1.5"
+    >
       <Text
         aria-hidden="true"
         as="div"
@@ -106,15 +112,22 @@ export function CostChart({
       >
         <span>Daily cost</span>
       </Text>
-      <div className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2">
-        <div
+      <div
+        className="grid gap-x-3 gap-y-2"
+        style={{ gridTemplateColumns: 'max-content minmax(0, 1fr)' }}
+      >
+        <Text
           aria-hidden="true"
-          className="flex h-28 flex-col justify-between text-2xs text-muted-foreground tabular-nums"
+          as="div"
+          size="2xs"
+          tone="muted"
+          tabular
+          className="flex h-28 flex-col justify-between"
         >
           {axis.map(amount => (
             <span key={amount}>{formatSpend(amount)}</span>
           ))}
-        </div>
+        </Text>
         <div className="relative flex h-28 items-end gap-1 border-y">
           {max > 0 && (
             <div
@@ -146,21 +159,20 @@ export function CostChart({
         </div>
         <div aria-hidden="true" className="col-start-2 flex gap-1">
           {slots.map(({ date }, index) => (
-            <span
+            <Text
               key={date}
+              size="2xs"
+              tone="muted"
               className={cn(
-                'min-w-0 flex-1 overflow-visible text-2xs whitespace-nowrap text-muted-foreground',
+                'min-w-0 flex-1 overflow-visible whitespace-nowrap',
                 range === 'month' ? 'text-left' : 'text-center',
               )}
             >
               {axisLabel(range, new Date(date), index)}
-            </span>
+            </Text>
           ))}
         </div>
       </div>
-      <figcaption className="sr-only">
-        {first === last ? first : `${first} to ${last}`}
-      </figcaption>
-    </figure>
+    </Figure>
   );
 }

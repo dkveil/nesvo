@@ -9,6 +9,9 @@ import {
 import { HelperText } from '@/shared/ui/helper-text';
 import { Text } from '@/shared/ui/text';
 import { ListGroup } from '@/shared/ui/list-group';
+import { KeyValueList } from '@/shared/ui/key-value-list';
+import { ListItem } from '@/shared/ui/list';
+import { Separator } from '@/shared/ui/separator';
 import { Badge } from '@/shared/ui/badge';
 import { pathBasename } from '@/shared/lib/path-basename';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
@@ -328,10 +331,9 @@ function ComputerCosts({
           </SectionLabel>
           {report && report.totals.turnCount > 0 && (
             <div className="flex flex-wrap items-baseline gap-x-3">
-              <CostAmount
-                cost={report.totals.costUsd}
-                className="text-display font-semibold tracking-tight"
-              />
+              <span className="text-display font-semibold tracking-tight">
+                <CostAmount cost={report.totals.costUsd} />
+              </span>
               <Text size="xs" tone="muted">
                 {costCoverage(report.totals)}
               </Text>
@@ -346,42 +348,52 @@ function ComputerCosts({
           <>
             {report.totals.turnCount ? (
               <>
-                <dl className="grid grid-cols-2 gap-3 border-y py-3 sm:grid-cols-4">
-                  {[
-                    { label: 'Input tokens', count: report.totals.inputTokens },
+                <KeyValueList
+                  divided
+                  aria-label="Usage totals"
+                  entries={[
+                    ...[
+                      {
+                        key: 'input',
+                        label: 'Input tokens',
+                        count: report.totals.inputTokens,
+                      },
+                      {
+                        key: 'cached',
+                        label: 'Cached input',
+                        count: report.totals.cachedInputTokens,
+                      },
+                      {
+                        key: 'output',
+                        label: 'Output tokens',
+                        count: report.totals.outputTokens,
+                      },
+                    ].map(({ key, label, count }) => ({
+                      key,
+                      label,
+                      value: (
+                        <Text tabular>
+                          <TokenCount count={count} />
+                        </Text>
+                      ),
+                    })),
                     {
-                      label: 'Cached input',
-                      count: report.totals.cachedInputTokens,
+                      key: 'cache-savings',
+                      label: 'Cache savings',
+                      value: (
+                        <>
+                          <CostAmount cost={report.totals.cacheSavingsUsd} />
+                          {report.totals.partialCacheSavings &&
+                            report.totals.cacheSavingsUsd !== null && (
+                              <Text size="2xs" tone="muted" className="ml-1">
+                                partial
+                              </Text>
+                            )}
+                        </>
+                      ),
                     },
-                    {
-                      label: 'Output tokens',
-                      count: report.totals.outputTokens,
-                    },
-                  ].map(({ label, count }) => (
-                    <div key={label}>
-                      <dt className="text-2xs text-muted-foreground">
-                        {label}
-                      </dt>
-                      <dd className="text-ui font-medium tabular-nums">
-                        <TokenCount count={count} />
-                      </dd>
-                    </div>
-                  ))}
-                  <div>
-                    <dt className="text-2xs text-muted-foreground">
-                      Cache savings
-                    </dt>
-                    <dd className="text-ui font-medium">
-                      <CostAmount cost={report.totals.cacheSavingsUsd} />
-                      {report.totals.partialCacheSavings &&
-                        report.totals.cacheSavingsUsd !== null && (
-                          <Text size="2xs" tone="muted" className="ml-1">
-                            partial
-                          </Text>
-                        )}
-                    </dd>
-                  </div>
-                </dl>
+                  ]}
+                />
                 {range !== 'day' && (
                   <CostChart range={range} buckets={report.buckets} />
                 )}
@@ -443,12 +455,9 @@ function ComputerCosts({
           )}
         </section>
       )}
+      {budgets && <Separator />}
       {budgets && (
-        <section
-          ref={budgetSection}
-          aria-label="Budgets"
-          className="space-y-2 border-t pt-4"
-        >
+        <section ref={budgetSection} aria-label="Budgets" className="space-y-2">
           <SectionLabel
             as="h2"
 
@@ -496,7 +505,7 @@ function ComputerCosts({
                 const percent =
                   spend === null ? null : Math.min(100, (spend / limit) * 100);
                 return (
-                  <li key={budget.id} className="space-y-2 py-3">
+                  <ListItem key={budget.id} className="space-y-2 py-3">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -561,7 +570,7 @@ function ComputerCosts({
                     {costCoverage(totals) && (
                       <HelperText>{costCoverage(totals)}</HelperText>
                     )}
-                  </li>
+                  </ListItem>
                 );
               })}
             </ListGroup>
