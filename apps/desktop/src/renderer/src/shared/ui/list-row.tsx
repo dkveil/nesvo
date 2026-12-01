@@ -10,7 +10,6 @@ import {
   DisclosureChevron,
   type DisclosureState,
 } from '@/shared/ui/disclosure-chevron';
-import { Input } from '@/shared/ui/input';
 import { StatusDot } from '@/shared/ui/status-dot';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { cn } from '@/shared/lib/cn';
@@ -223,6 +222,7 @@ export function ListRow({
           <span
             className={cn(
               'min-w-0 flex-1 truncate',
+              '[&_[data-list-row-title-input]]:h-auto [&_[data-list-row-title-input]]:text-xs [&_[data-list-row-title-input]]:font-medium',
               twoLine && (unread ? 'font-semibold' : 'font-medium'),
               sidebar && 'text-sidebar-foreground',
               heading && [
@@ -406,23 +406,6 @@ export function ListRowIcon({ className, ...props }: ComponentProps<'span'>) {
       data-slot="list-row-icon"
       className={cn(
         'flex shrink-0 items-center text-muted-foreground group-data-[tone=sidebar]/row:text-sidebar-icon [&>svg]:text-current [&>svg:not([class*=size-])]:size-2.5',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export function ListRowTitleInput({
-  className,
-  ...props
-}: Omit<ComponentProps<typeof Input>, 'variant' | 'size'>) {
-  return (
-    <Input
-      data-list-row-title-input=""
-      variant="ghost"
-      className={cn(
-        'h-auto text-xs font-medium group-data-[tone=sidebar]/row:text-sidebar-foreground',
         className,
       )}
       {...props}

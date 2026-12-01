@@ -35,7 +35,8 @@ import { Disclosure } from '@/shared/ui/disclosure';
 import { MiddleTruncatedText } from '@/shared/ui/middle-truncated-text';
 import { SettingsRow, SettingsSection } from '@/shared/ui/settings-section';
 import { IconButton } from '@/shared/ui/icon-button';
-import { ListRow, ListRowIcon, ListRowTitleInput } from '@/shared/ui/list-row';
+import { Input } from '@/shared/ui/input';
+import { ListRow, ListRowIcon } from '@/shared/ui/list-row';
 import { NavItem, NavList, NavRail } from '@/shared/ui/nav-list';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusDot } from '@/shared/ui/status-dot';
@@ -451,7 +452,9 @@ function RowSpecimens() {
             size="sm"
             leading={<StatusDot size="md" tone="neutral" />}
             title={
-              <ListRowTitleInput
+              <Input
+                variant="ghost"
+                data-list-row-title-input=""
                 aria-label="Session name"
                 defaultValue="Renaming a session"
               />

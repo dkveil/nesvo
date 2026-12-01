@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ListRowTitleInput } from '@/shared/ui/list-row';
+import { Input } from '@/shared/ui/input';
 
 type Props = {
   value: string;
@@ -31,8 +31,10 @@ export function InlineNameInput({
     else onCancel();
   };
   return (
-    <ListRowTitleInput
+    <Input
       ref={input}
+      variant="ghost"
+      data-list-row-title-input=""
       aria-label={label}
       value={draft}
       maxLength={maxLength}
