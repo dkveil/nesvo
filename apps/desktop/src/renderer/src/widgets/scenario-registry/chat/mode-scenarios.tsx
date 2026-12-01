@@ -19,7 +19,7 @@ const openMode = async (root: HTMLElement) => {
 };
 
 const openModel = async (root: HTMLElement) => {
-  press(await waitFor(() => query(root, 'button[aria-label="Choose model"]')));
+  press(await waitFor(() => query(root, 'button[aria-label="Change model"]')));
 };
 
 const noop = () => undefined;
