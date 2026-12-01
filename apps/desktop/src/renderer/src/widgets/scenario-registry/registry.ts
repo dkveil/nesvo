@@ -1,4 +1,5 @@
 import { automationsScenarioSet } from './automations';
+import { costsScenarioSet } from './costs';
 import { chatScenarioSet } from './chat';
 import { createFixtureClock } from './fixtures/fixture-clock';
 import { pullRequestScenarioSet } from './pull-requests';
@@ -10,6 +11,7 @@ export const scenarioSets: ScenarioSet[] = [
   chatScenarioSet,
   pullRequestScenarioSet,
   automationsScenarioSet,
+  costsScenarioSet,
 ];
 
 export const scenarioRegistry: ScenarioEntry[] = scenarioSets.flatMap(set =>
