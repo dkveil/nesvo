@@ -8,6 +8,9 @@ import { PlanDecision } from './plan-decision';
 import { QuestionAnswer } from './question-answer';
 import { ReportCard } from './report-card';
 import { actorText, type StageActions } from './use-stage-decisions';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Text } from '@/shared/ui/text';
+import { List, ListItem } from '@/shared/ui/list';
 
 type Props = {
   session: Session;
@@ -49,18 +52,20 @@ export function StageRecord({ session, record, actions }: Props) {
       <section
         id={`plan-${record.planId}`}
         aria-label="Plan"
-        className="space-y-3 border-t border-border pt-3"
+        className="space-y-3"
       >
+        <Separator />
         <SectionLabel as="h2" emphasis>
           {record.round > 0 ? `Revised plan ${record.round + 1}` : 'Plan'}
         </SectionLabel>
         {answered ? (
-          <p className="helper-text">The plan is the answer above.</p>
+          <HelperText>The plan is the answer above.</HelperText>
         ) : (
-          <MessageBody
-            body={record.text || 'The session returned an empty plan.'}
-            className="text-ui"
-          />
+          <Text as="div" size="ui">
+            <MessageBody
+              body={record.text || 'The session returned an empty plan.'}
+            />
+          </Text>
         )}
         {current && <PlanDecision session={session} actions={actions} />}
       </section>
@@ -101,11 +106,7 @@ export function StageRecord({ session, record, actions }: Props) {
       </StatusMessage>
     );
   if (record.kind === 'progress')
-    return (
-      <p className="helper-text [overflow-wrap:anywhere]">
-        Progress · {record.text}
-      </p>
-    );
+    return <HelperText breakAnywhere>Progress · {record.text}</HelperText>;
   if (record.kind === 'decision')
     return <Separator label={decisionLabel(record)} />;
   const { question } = record;
@@ -113,41 +114,41 @@ export function StageRecord({ session, record, actions }: Props) {
     <section
       id={`question-${record.id}`}
       aria-label="Question"
-      className="space-y-3 border-t border-border pt-3"
+      className="space-y-3"
     >
-      <p className="helper-text">
+      <Separator />
+      <HelperText>
         {question.kind === 'product'
           ? 'Product question'
           : 'Technical question'}
-      </p>
+      </HelperText>
       <SectionLabel as="h2" emphasis className="whitespace-pre-wrap">
         {question.question}
       </SectionLabel>
-      <ul className="space-y-1.5 text-ui">
+      <List className="space-y-1.5">
         {question.options.map(option => (
-          <li key={option.label} className="[overflow-wrap:anywhere]">
-            <span className="font-medium">{option.label}</span>
-            <span className="text-muted-foreground">
-              {' '}
-              · {option.consequences}
-            </span>
-          </li>
+          <ListItem key={option.label}>
+            <Text size="ui" breakAnywhere>
+              <Text weight="medium">{option.label}</Text>
+              <Text tone="muted"> · {option.consequences}</Text>
+            </Text>
+          </ListItem>
         ))}
-      </ul>
+      </List>
       {question.recommendation && (
-        <p className="helper-text [overflow-wrap:anywhere]">
+        <HelperText breakAnywhere>
           Recommendation: {question.recommendation}
-        </p>
+        </HelperText>
       )}
       {record.status === 'pending' ? (
         <QuestionAnswer session={session} record={record} actions={actions} />
       ) : (
         record.answer && (
-          <p className="helper-text [overflow-wrap:anywhere]">
+          <HelperText breakAnywhere>
             Answered by {actorText(record.answer.by)}
             {record.answer.option ? `: ${record.answer.option}` : ''}
             {record.answer.text ? ` · ${record.answer.text}` : ''}
-          </p>
+          </HelperText>
         )
       )}
     </section>

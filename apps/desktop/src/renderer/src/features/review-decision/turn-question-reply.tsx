@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { TurnQuestion } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { CorrectionForm } from '@/entities/review/decision-actions';
+import { Text } from '@/shared/ui/text';
 
 export function TurnQuestionReply({
   questions,
@@ -36,16 +37,19 @@ export function TurnQuestionReply({
       setPending(false);
     }
   };
+  const formId = useId();
   return (
     <div className="col-span-full min-w-0 space-y-1.5">
       {questions.map((question, index) => (
         <div key={index} className="space-y-1">
-          <p
-            className="line-clamp-2 whitespace-pre-line break-words text-ui"
+          <Text
+            as="p"
+            size="ui"
+            className="line-clamp-2 break-words whitespace-pre-line"
             title={question.text}
           >
             {question.text}
-          </p>
+          </Text>
           {question.options.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {question.options.map(option => (
@@ -71,31 +75,19 @@ export function TurnQuestionReply({
           )}
         </div>
       ))}
-      <form
-        aria-label="Reply to question"
-        className="flex max-w-md items-center gap-1.5"
-        onSubmit={event => {
-          event.preventDefault();
-          void reply(answer.trim());
-        }}
-      >
-        <Input
-          aria-label="Reply"
+      <div className="max-w-2xl">
+        <CorrectionForm
+          id={formId}
+          label="Reply"
           placeholder="Write a reply"
-          value={answer}
+          submitLabel="Send reply"
           maxLength={32000}
+          value={answer}
           disabled={disabled}
-          onChange={event => setAnswer(event.target.value)}
+          onChange={setAnswer}
+          onSubmit={text => void reply(text)}
         />
-        <Button
-          type="submit"
-          variant="secondary"
-          size="sm"
-          disabled={disabled || !answer.trim()}
-        >
-          Send reply
-        </Button>
-      </form>
+      </div>
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </div>
   );

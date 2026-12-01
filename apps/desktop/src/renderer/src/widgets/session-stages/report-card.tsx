@@ -6,6 +6,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { ExternalLinkContext } from '@/widgets/conversation/external-link-context';
+import { Separator } from '@/shared/ui/separator';
+import { List, ListItem } from '@/shared/ui/list';
 
 export type ReportCardProps = {
   id?: string;
@@ -23,11 +25,8 @@ const noteSections = [
 export function ReportCard({ id, report, source }: ReportCardProps) {
   const openExternal = useContext(ExternalLinkContext);
   return (
-    <section
-      id={id}
-      aria-label="Report"
-      className="space-y-3 border-t border-border pt-3"
-    >
+    <section id={id} aria-label="Report" className="space-y-3">
+      <Separator />
       <div className="flex items-center gap-2">
         <SectionLabel as="h2" emphasis>
           Report
@@ -43,9 +42,9 @@ export function ReportCard({ id, report, source }: ReportCardProps) {
         {report.summary}
       </Text>
       {report.links.length > 0 && (
-        <ul aria-label="Links" className="space-y-1">
+        <List aria-label="Links" className="space-y-1">
           {report.links.map(link => (
-            <li key={link.url}>
+            <ListItem key={link.url}>
               <Button
                 type="button"
                 variant="link"
@@ -54,23 +53,25 @@ export function ReportCard({ id, report, source }: ReportCardProps) {
                 onClick={() => openExternal(link.url)}
               >
                 <span className="truncate">{link.title ?? link.url}</span>
-                <ArrowUpRight className="size-3 text-muted-foreground" />
+                <ArrowUpRight className="size-3" />
               </Button>
-            </li>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       )}
       {noteSections.map(([key, label]) =>
         report.notes[key].length ? (
           <div key={key} className="space-y-1">
-            <h3 className="text-2xs text-muted-foreground">{label}</h3>
-            <ul className="list-disc space-y-0.5 pl-5 text-ui">
+            <SectionLabel as="h3">{label}</SectionLabel>
+            <List markers className="space-y-0.5">
               {report.notes[key].map((note, index) => (
-                <li key={index} className="[overflow-wrap:anywhere]">
-                  {note}
-                </li>
+                <ListItem key={index}>
+                  <Text size="ui" breakAnywhere>
+                    {note}
+                  </Text>
+                </ListItem>
               ))}
-            </ul>
+            </List>
           </div>
         ) : null,
       )}
