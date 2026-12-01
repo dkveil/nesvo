@@ -1,6 +1,8 @@
 import type { ScenarioSet } from '../scenario';
 import { changeHistoryScenarios } from './change-history-scenarios';
+import { codeReviewScenarios } from './code-review-scenarios';
 import { devicesScenarios } from './devices-scenarios';
+import { sessionControlScenarios } from './session-control-scenarios';
 import { setupAssistantScenarios } from './setup-assistant-scenarios';
 import { setupFindingsScenarios } from './setup-findings-scenarios';
 import { setupProfileScenarios } from './setup-profile-scenarios';
@@ -22,6 +24,11 @@ export const settingsMoreScenarioSet: ScenarioSet = {
       id: 'history',
       title: 'Change history, devices, phone',
       scenarios: [...changeHistoryScenarios, ...devicesScenarios],
+    },
+    {
+      id: 'review',
+      title: 'Code review, session control',
+      scenarios: [...codeReviewScenarios, ...sessionControlScenarios],
     },
   ],
 };
