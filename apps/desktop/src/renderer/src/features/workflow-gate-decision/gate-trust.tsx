@@ -17,6 +17,10 @@ import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { Textarea } from '@/shared/ui/textarea';
 import { useWorkflowGateHost } from './workflow-gate-host';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { List, ListItem } from '@/shared/ui/list';
+import { Separator } from '@/shared/ui/separator';
 
 const list = (input: string) =>
   input
@@ -131,10 +135,7 @@ export function GateTrust({
       protectedPaths: list(paths),
     });
   return (
-    <section
-      className="space-y-2.5 border-b border-border pb-3"
-      aria-label="Gate trust"
-    >
+    <section className="space-y-2.5 pb-3" aria-label="Gate trust">
       <SectionLabel inset>Gate trust</SectionLabel>
       <Field id={id} label="Why is this gate human?">
         <Textarea
@@ -185,9 +186,9 @@ export function GateTrust({
         )}
       </div>
       {!view.memoryEnabled && (
-        <p className="helper-text">
+        <HelperText>
           Enable decision memory to collect cases for this gate.
-        </p>
+        </HelperText>
       )}
       {showCases &&
         [true, false].map(safe => (
@@ -202,61 +203,68 @@ export function GateTrust({
               {cases
                 .filter(item => item.safe === safe)
                 .map(item => (
-                  <li
-                    key={item.stepId}
-                    className="space-y-1 py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                  >
-                    <p className="font-medium text-foreground">
-                      {item.decision === 'accept'
-                        ? 'Approved'
-                        : item.decision === 'fix'
-                          ? 'Asked for fixes'
-                          : 'Rejected'}{' '}
-                      — {item.stage} — {item.lane ?? 'unassigned'} lane
-                    </p>
-                    <p>
-                      {item.files ?? 'Unknown'} files, {item.lines ?? 'unknown'}{' '}
-                      changed lines, {item.risk} risk
-                    </p>
-                    {item.paths.length > 0 && <p>{item.paths.join(', ')}</p>}
-                    <p>
-                      {item.checks.length
-                        ? `Passed ${item.checks.join(', ')}`
-                        : 'No passing checks recorded'}
-                    </p>
-                    {item.concerns.includes('diff') && (
-                      <p>A complete text diff was unavailable.</p>
-                    )}
-                    {item.concerns.includes('override') && (
-                      <p>The owner overrode a policy decision.</p>
-                    )}
-                    {onSession && item.sessionId && (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() =>
-                          onSession(hostKey(hostId, item.sessionId!))
-                        }
-                      >
-                        Open source run
-                      </Button>
-                    )}
-                  </li>
+                  <ListItem key={item.stepId} className="space-y-1 py-2">
+                    <Text
+                      as="div"
+                      size="xs"
+                      tone="muted"
+                      breakAnywhere
+                      className="space-y-1"
+                    >
+                      <Text as="p" weight="medium" tone="default">
+                        {item.decision === 'accept'
+                          ? 'Approved'
+                          : item.decision === 'fix'
+                            ? 'Asked for fixes'
+                            : 'Rejected'}{' '}
+                        — {item.stage} — {item.lane ?? 'unassigned'} lane
+                      </Text>
+                      <p>
+                        {item.files ?? 'Unknown'} files,{' '}
+                        {item.lines ?? 'unknown'} changed lines, {item.risk}{' '}
+                        risk
+                      </p>
+                      {item.paths.length > 0 && <p>{item.paths.join(', ')}</p>}
+                      <p>
+                        {item.checks.length
+                          ? `Passed ${item.checks.join(', ')}`
+                          : 'No passing checks recorded'}
+                      </p>
+                      {item.concerns.includes('diff') && (
+                        <p>A complete text diff was unavailable.</p>
+                      )}
+                      {item.concerns.includes('override') && (
+                        <p>The owner overrode a policy decision.</p>
+                      )}
+                      {onSession && item.sessionId && (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            onSession(hostKey(hostId, item.sessionId!))
+                          }
+                        >
+                          Open source run
+                        </Button>
+                      )}
+                    </Text>
+                  </ListItem>
                 ))}
             </ListGroup>
           </div>
         ))}
       {record.split && (
-        <div className="space-y-1.5 border-t border-border pt-2">
-          <p className="text-ui font-medium">
+        <div className="space-y-1.5">
+          <Separator className="mb-2" />
+          <Text as="p" size="ui" weight="medium">
             {view.current
               ? 'Accepted split'
               : 'Split needs review after a definition change'}
-          </p>
-          <p className="helper-text [overflow-wrap:anywhere]">
+          </Text>
+          <HelperText breakAnywhere>
             Trusted branch {conditionText(record.split.condition)} Other cases
             ask a person.
-          </p>
+          </HelperText>
           <Button
             size="xs"
             variant="ghost"
@@ -279,28 +287,33 @@ export function GateTrust({
         </Button>
       )}
       {asked && !proposal && record.dismissed && (
-        <p className="helper-text">
+        <HelperText>
           The dismissed suggestion will stay hidden until new decisions are
           recorded.
-        </p>
+        </HelperText>
       )}
       {proposal && (
-        <div className="space-y-2 border-t border-border pt-2">
+        <div className="space-y-2">
+          <Separator />
           <SectionLabel inset>Trust conditions</SectionLabel>
-          <ul className="space-y-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <List className="space-y-1">
             {proposal.findings.map(finding => (
-              <li key={finding}>{finding}</li>
+              <ListItem key={finding}>
+                <Text size="xs" tone="muted" breakAnywhere>
+                  {finding}
+                </Text>
+              </ListItem>
             ))}
-          </ul>
+          </List>
           {proposal.candidate && (
-            <p className="text-ui [overflow-wrap:anywhere]">
+            <Text as="p" size="ui" breakAnywhere>
               Trusted branch {conditionText(proposal.candidate)}
-            </p>
+            </Text>
           )}
-          <p className="helper-text" aria-live="polite">
+          <HelperText aria-live="polite">
             {proposal.trusted} past cases in the trusted branch,{' '}
             {proposal.human} in the human branch.
-          </p>
+          </HelperText>
           {draft && (
             <div className="space-y-2">
               <Field

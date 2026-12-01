@@ -11,6 +11,8 @@ import { Input } from '@/shared/ui/input';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { useWorkflowGateHost } from './workflow-gate-host';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 const levels: Record<AutonomyLevel, string> = {
   0: 'Always ask',
@@ -105,36 +107,31 @@ export function GateAutonomy({
     Number(windowDays) >= 1 &&
     Number(windowDays) <= 365;
   return (
-    <section
-      className="space-y-2.5 border-b border-border pb-3"
-      aria-label="Gate autonomy"
-    >
+    <section className="space-y-2.5 pb-3" aria-label="Gate autonomy">
       <SectionLabel inset>Gate autonomy</SectionLabel>
-      <p className="text-ui font-medium">
+      <Text as="p" size="ui" weight="medium">
         {gate} · Level {settings.level} · {levels[settings.level]}
-      </p>
-      <p className="helper-text">
+      </Text>
+      <HelperText>
         {observations
           ? `${Math.round((100 * agreements) / observations)}% agreement (${agreements} of ${observations})`
           : 'No compared decisions yet'}
         {' · '}
         {overrides} overrides
-      </p>
+      </HelperText>
       {requested && view.proposal !== null && (
-        <p className="text-ui">
+        <Text as="p" size="ui">
           Proposed level {view.proposal} · {levels[view.proposal]}
-        </p>
+        </Text>
       )}
       {requested && view.considerNarrowing && (
-        <p className="helper-text">
+        <HelperText>
           This gate reviews many files. Consider focusing on the paths the
           recommendation is uncertain about.
-        </p>
+        </HelperText>
       )}
       {settings.override && (
-        <p className="helper-text">
-          Last override · {settings.override.reason}
-        </p>
+        <HelperText>Last override · {settings.override.reason}</HelperText>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
         <Field id={`${id}-minimum`} label="Minimum agreements">

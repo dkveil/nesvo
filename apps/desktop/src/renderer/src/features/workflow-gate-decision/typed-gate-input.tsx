@@ -1,5 +1,4 @@
 import { ListGroup } from '@/shared/ui/list-group';
-import { Label } from '@/shared/ui/label';
 import { useId, useState } from 'react';
 import {
   validateHumanAnswer,
@@ -7,7 +6,7 @@ import {
   type HumanDecisionAnswer,
 } from '@nesvo/contracts';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
+import { CheckRow } from '@/shared/ui/check-row';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { SelectField } from '@/shared/ui/select-field';
@@ -98,26 +97,20 @@ export function TypedGateInput({
           {(narrowedPaths?.length && !allFiles
             ? narrowedPaths
             : decision.files
-          )?.map((path, index) => (
-            <Label
+          )?.map(path => (
+            <CheckRow
               key={path}
-              htmlFor={`${id}-file-${index}`}
-              className="min-w-0 py-1.5 text-ui leading-5 font-normal"
-            >
-              <Checkbox
-                id={`${id}-file-${index}`}
-                checked={paths.includes(path)}
-                disabled={!enabled}
-                onCheckedChange={checked =>
-                  setPaths(current =>
-                    checked
-                      ? [...current, path]
-                      : current.filter(item => item !== path),
-                  )
-                }
-              />
-              <span className="min-w-0 break-all">{path}</span>
-            </Label>
+              title={path}
+              disabled={!enabled}
+              checked={paths.includes(path)}
+              onCheckedChange={checked =>
+                setPaths(current =>
+                  checked
+                    ? [...current, path]
+                    : current.filter(item => item !== path),
+                )
+              }
+            />
           ))}
         </ListGroup>
       )}

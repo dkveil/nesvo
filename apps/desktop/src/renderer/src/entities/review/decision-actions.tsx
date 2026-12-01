@@ -54,6 +54,8 @@ type CorrectionFormProps = {
   submitLabel?: string;
   disabled?: boolean;
   maxLength?: number;
+  autoFocus?: boolean;
+  onCancel?: () => void;
 };
 
 export function CorrectionForm({
@@ -67,6 +69,8 @@ export function CorrectionForm({
   submitLabel = 'Send feedback',
   disabled = false,
   maxLength = 8000,
+  autoFocus = false,
+  onCancel,
 }: CorrectionFormProps) {
   const text = value.trim();
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -83,20 +87,33 @@ export function CorrectionForm({
           onChange={event => onChange(event.target.value)}
           maxLength={maxLength}
           required
+          autoFocus={autoFocus}
           placeholder={placeholder}
           aria-describedby={help ? `${id}-help` : undefined}
         />
         <ComposerToolbar
           start={help && <span id={`${id}-help`}>{help}</span>}
           end={
-            <Button
-              type="submit"
-              size="sm"
-              variant="secondary"
-              disabled={disabled || !text}
-            >
-              {submitLabel}
-            </Button>
+            <>
+              {onCancel && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={onCancel}
+                >
+                  Cancel
+                </Button>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={disabled || !text}
+              >
+                {submitLabel}
+              </Button>
+            </>
           }
         />
       </Composer>

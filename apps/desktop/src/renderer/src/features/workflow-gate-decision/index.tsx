@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
   decideWorkflowGateSchema,
   type HumanDecisionAnswer,
@@ -7,11 +7,15 @@ import { TypedGateInput } from './typed-gate-input';
 import { errorDetail } from '@/entities/session';
 import type { WorkflowRun, WorkflowStepRecord } from '@/entities/workflow';
 import { Button } from '@/shared/ui/button';
-import { Composer, ComposerInput, ComposerToolbar } from '@/shared/ui/composer';
 import { Input } from '@/shared/ui/input';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { useWorkflowGateHost } from './workflow-gate-host';
+import { Text } from '@/shared/ui/text';
+import {
+  DecisionActions,
+  CorrectionForm,
+} from '@/entities/review/decision-actions';
 
 type Decision = 'accept' | 'fix' | 'reject';
 
@@ -59,26 +63,83 @@ export function WorkflowGateDecision({
       setBusy(false);
     }
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (editing) void decide(editing);
+  const cancel = () => {
+    setEditing(null);
+    setComment('');
+    setError('');
   };
+  const options = (
+    <>
+      {typed && (
+        <TypedGateInput
+          decision={form}
+          narrowedPaths={step.recommendation?.narrowedPaths}
+          enabled={enabled && !busy}
+          onSubmit={answer => void decide('accept', answer)}
+        />
+      )}
+      {(form || run.workflow.decision_memory) && (
+        <Disclosure mode="native" title="Approval note">
+          <Input
+            size="sm"
+            aria-label="Approval note"
+            value={approvalNote}
+            maxLength={4000}
+            onChange={event => setApprovalNote(event.target.value)}
+            disabled={!enabled || busy}
+          />
+        </Disclosure>
+      )}
+    </>
+  );
   return (
     <>
       {showPreparation && step.recommendation && (
-        <p className="col-span-full text-ui text-muted-foreground">
-          <span className="font-medium text-foreground">
+        <Text as="p" size="ui" tone="muted" className="col-span-full">
+          <Text weight="medium" tone="default">
             {step.recommendation.outcome === 'would-approve'
               ? 'Would approve'
               : 'Needs approval'}
-          </span>{' '}
+          </Text>{' '}
           {step.recommendation.reason}
           {step.recommendation.precedents?.length
             ? ` · Prior decisions ${step.recommendation.precedents.join(', ')}`
             : ''}
-        </p>
+        </Text>
       )}
-      <div data-inbox-actions className="flex-wrap">
+      <DecisionActions
+        inline
+        form={
+          editing ? (
+            <CorrectionForm
+              id={`${step.id}-${editing}`}
+              autoFocus
+              label={editing === 'fix' ? 'Fix comment' : 'Reject comment'}
+              placeholder={
+                editing === 'fix'
+                  ? 'What should change?'
+                  : 'Why are you rejecting this step?'
+              }
+              submitLabel={editing === 'fix' ? 'Request fix' : 'Reject step'}
+              value={comment}
+              onChange={setComment}
+              onSubmit={() => void decide(editing)}
+              onCancel={cancel}
+              disabled={!enabled || busy}
+            />
+          ) : (
+            options
+          )
+        }
+        status={
+          (error || busy || !enabled) && (
+            <StatusMessage tone={error ? 'error' : busy ? 'loading' : 'info'}>
+              {error ||
+                (busy ? 'Saving decision…' : 'Reconnect to decide this step.')}
+            </StatusMessage>
+          )
+        }
+      >
         {!typed && (
           <Button
             variant="secondary"
@@ -104,81 +165,7 @@ export function WorkflowGateDecision({
         >
           Reject
         </Button>
-      </div>
-      {typed && !editing && (
-        <TypedGateInput
-          decision={form}
-          narrowedPaths={step.recommendation?.narrowedPaths}
-          enabled={enabled && !busy}
-          onSubmit={answer => void decide('accept', answer)}
-        />
-      )}
-      {!editing && (form || run.workflow.decision_memory) && (
-        <Disclosure
-          mode="native"
-          className="col-span-full"
-          title="Approval note"
-        >
-          <Input
-            size="sm"
-            aria-label="Approval note"
-            value={approvalNote}
-            maxLength={4000}
-            onChange={event => setApprovalNote(event.target.value)}
-            disabled={!enabled || busy}
-          />
-        </Disclosure>
-      )}
-      {editing && (
-        <form className="col-span-full max-w-2xl" onSubmit={submit}>
-          <Composer variant="compact">
-            <ComposerInput
-              autoFocus
-              aria-label={editing === 'fix' ? 'Fix comment' : 'Reject comment'}
-              placeholder={
-                editing === 'fix'
-                  ? 'What should change?'
-                  : 'Why are you rejecting this step?'
-              }
-              value={comment}
-              onChange={event => setComment(event.target.value)}
-            />
-            <ComposerToolbar
-              start={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setEditing(null);
-                    setComment('');
-                    setError('');
-                  }}
-                >
-                  Cancel
-                </Button>
-              }
-              end={
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  disabled={!enabled || busy || !comment.trim()}
-                >
-                  {editing === 'fix' ? 'Request fix' : 'Reject step'}
-                </Button>
-              }
-            />
-          </Composer>
-        </form>
-      )}
-      {(error || busy || !enabled) && (
-        <StatusMessage
-          className="col-span-full"
-          tone={error ? 'error' : busy ? 'loading' : 'info'}
-        >
-          {error ||
-            (busy ? 'Saving decision…' : 'Reconnect to decide this step.')}
-        </StatusMessage>
-      )}
+      </DecisionActions>
     </>
   );
 }
