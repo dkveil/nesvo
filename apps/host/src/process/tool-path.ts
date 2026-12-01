@@ -236,7 +236,10 @@ export class ToolPath {
     if (this.platform !== 'win32' && this.environment.NESVO_LOGIN_SHELL !== 'off')
       this.login = { ...this.login, state: 'pending' };
     this.refresh();
-    this.ready = readLoginShellPath(this.environment, this.platform).then(
+    this.ready = readLoginShellPath(
+      { ...this.environment, PATH: this.inherited },
+      this.platform,
+    ).then(
       login => {
         this.login = login;
         this.refresh();
