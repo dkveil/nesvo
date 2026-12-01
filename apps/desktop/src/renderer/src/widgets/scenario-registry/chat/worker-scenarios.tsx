@@ -22,6 +22,7 @@ import {
   runningConversation,
 } from './chat-sessions';
 import { conversationScenario } from './conversation-scenario';
+import { stepResultScenario } from './step-result-scenarios';
 
 const noop = () => undefined;
 const pendingCall = () => new Promise<never>(() => undefined);
@@ -518,15 +519,11 @@ export const workerScenarios: Scenario[] = [
       );
     },
   },
-  blocked(
-    'WF5',
-    'Step result: attempts, outputs, evidence and history',
-    'StepResult loads the run from window.nesvo.workflows.getRun when it mounts (widgets/workflow-step-result/index.tsx:83) and CheckObservation undoes through window.nesvo.workflows.assistantUndo (check-observation.tsx:49). Pass the run detail and an undo callback as props.',
-  ),
+  stepResultScenario,
   blocked(
     'WF6',
     'Child queue rows for a workflow step',
-    'Fixture pending, no host coupling: ChildQueue (widgets/workflow-step-result/child-queue.tsx:34) needs WorkflowChildItem records, which are only reachable through StepResult (blocked above).',
+    'Fixture pending, no host coupling: ChildQueue (widgets/workflow-step-result/child-queue.tsx:34) needs WorkflowChildItem records (workflowChildQueueSchema) in a step result; StepResult itself renders in WF5.',
   ),
   blocked(
     'WF7',

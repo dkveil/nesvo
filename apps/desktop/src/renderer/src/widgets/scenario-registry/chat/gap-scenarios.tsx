@@ -34,6 +34,7 @@ import {
   attachExistingWorktree,
   repositoryRawDefinitions,
 } from './new-session-scenarios';
+import { checkObservationScenario } from './step-result-scenarios';
 
 const noop = () => undefined;
 
@@ -287,11 +288,7 @@ export const gapScenarios: Scenario[] = [
   alias('RV4b', 'GA-26', 'Session changes panel: error'),
   alias('RV1', 'GA-27', 'Saved results popover: every decision state'),
   alias('MN4b', 'GA-29', 'Skills panel: error'),
-  blocked(
-    'GA-30',
-    'Check observation: Undo project mapping',
-    'CheckObservation is reached through StepResult, which loads the run with window.nesvo.workflows.getRun (widgets/workflow-step-result/index.tsx:83); Undo calls window.nesvo.workflows.assistantUndo (check-observation.tsx:49).',
-  ),
+  checkObservationScenario,
   alias('RV5b', 'GA-31', 'Workspace file preview: error'),
   {
     id: 'GA-32',
