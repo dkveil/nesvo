@@ -28,7 +28,7 @@ execFileSync(
     '--outdir',
     bundle,
   ],
-  { stdio: 'ignore' },
+  { stdio: ['ignore', 'ignore', 'inherit'], timeout: 120_000 },
 );
 const load = name => import(pathToFileURL(join(bundle, name + '.js')).href);
 const {
@@ -65,6 +65,7 @@ process.on('exit', () => {
 
 const markers = captureMarkers('0123456789abcdef');
 const posixOnly = {
+  timeout: 90_000,
   skip:
     process.platform === 'win32'
       ? 'Needs a POSIX shell and executable bit; Windows capture is covered by the registry tests.'
