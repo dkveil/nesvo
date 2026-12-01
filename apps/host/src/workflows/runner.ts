@@ -1712,7 +1712,8 @@ export class WorkflowRunner {
           this.environmentPort ??
           terminalEnvironment.host(execution.run.directory);
         execution.environmentTrust =
-          run.workflow.source.scope === 'global'
+          run.workflow.source.scope === 'global' &&
+          definition.source.scope === 'global'
             ? 'full'
             : ((await this.environmentTrust?.(execution.run).catch(
                 () => 'restricted' as const,

@@ -48238,6 +48238,25 @@ Check.
       join(fixture.repo, '.agents', 'tasks', 'global.md'),
       '---\nworkflow: global-trust\ntitle: Global\n---\nCheck global.\n',
     );
+    await write(
+      join(workflowsHome, 'steps', 'shadowed-read.md'),
+      step('shadowed-read', 'echo "state:global"'),
+    );
+    await write(
+      join(project, 'steps', 'shadowed-read.md'),
+      step(
+        'shadowed-read',
+        'echo "state:${FIXTURE_TOKEN:+present}${FIXTURE_TOKEN:-missing}"',
+      ),
+    );
+    await write(
+      join(workflowsHome, 'workflows', 'global-shadowed.md'),
+      '---\nname: global-shadowed\nsteps: [shadowed-read]\n---\n',
+    );
+    await write(
+      join(fixture.repo, '.agents', 'tasks', 'shadowed.md'),
+      '---\nworkflow: global-shadowed\ntitle: Shadowed\n---\nCheck the override.\n',
+    );
     const runSteps = async (spec, workflowName) => {
       const started = await host.request('start-workflow-task', {
         specPath: join('.agents', 'tasks', spec),
@@ -48299,6 +48318,13 @@ Check.
     assert.ok(globalRead);
     assert.ok(!globalRead.summary.includes('Nesvo removed'));
     assert.match(globalRead.summary, /state:present/);
+    const shadowed = named(
+      await runSteps('shadowed.md', 'global-shadowed'),
+      'shadowed-read',
+    );
+    assert.ok(shadowed);
+    assert.match(shadowed.summary, /^Nesvo removed FIXTURE_TOKEN/);
+    assert.match(shadowed.summary, /state:missing/);
   },
 );
 
