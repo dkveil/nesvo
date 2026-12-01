@@ -23,7 +23,6 @@ import type {
   WorkspaceSearch,
 } from '@nesvo/contracts';
 import {
-  ChevronRight,
   ChevronsDownUp,
   FileText,
   FolderOpen,
@@ -33,6 +32,13 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { errorDetail } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/shared/ui/breadcrumb';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ListRow } from '@/shared/ui/list-row';
@@ -42,6 +48,10 @@ import { StatusMessage } from '@/shared/ui/status-message';
 import { TabPanel, Tabs, TabsRoot } from '@/shared/ui/tabs';
 import { SearchField } from '@/shared/ui/search-field';
 import { FileGlyph } from './file-glyph';
+import { List, ListItem } from '@/shared/ui/list';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Separator } from '@/shared/ui/separator';
 
 type Props = {
   initialFile?: { path: string; line?: number };
@@ -62,14 +72,17 @@ type DirectoryState = {
 };
 
 const MAX_TREE_LEVEL = 12;
+const treeWidth = { width: '34%' };
 
 const fileName = (path: string) => path.split('/').at(-1) ?? path;
 
 function TreeNote({ children }: { children: ReactNode }) {
   return (
-    <li className="px-2 py-1 text-2xs leading-4 text-muted-foreground">
-      {children}
-    </li>
+    <ListItem className="px-2 py-1">
+      <Text size="2xs" tone="muted">
+        {children}
+      </Text>
+    </ListItem>
   );
 }
 
@@ -117,12 +130,12 @@ function Directory({
       </StatusMessage>
     );
   return (
-    <ul className="min-w-0">
+    <List>
       {state.data?.entries.map(entry => {
         const open = expanded.includes(entry.path);
         const isDirectory = entry.kind === 'directory';
         return (
-          <li key={entry.path}>
+          <ListItem key={entry.path}>
             <ListRow
               density="tree"
               level={Math.min(level, MAX_TREE_LEVEL)}
@@ -157,7 +170,7 @@ function Directory({
                 level={level + 1}
               />
             )}
-          </li>
+          </ListItem>
         );
       })}
       {state.data?.entries.length === 0 && <TreeNote>Empty folder</TreeNote>}
@@ -167,7 +180,7 @@ function Directory({
           {state.data.detail ? ` ${state.data.detail}` : ''}
         </TreeNote>
       )}
-    </ul>
+    </List>
   );
 }
 
@@ -218,9 +231,9 @@ function SearchResults({
       </StatusMessage>
     );
   return (
-    <ul aria-label="File search results" className="min-w-0">
+    <List aria-label="File search results">
       {state.data.matches.map((entry: WorkspaceEntry) => (
-        <li key={entry.path}>
+        <ListItem key={entry.path}>
           <ListRow
             density="two-line"
             selected={selectedPath === entry.path}
@@ -230,7 +243,7 @@ function SearchResults({
             mainProps={{ 'aria-label': `Open file ${entry.path}` }}
             onClick={() => onSelect(entry.path)}
           />
-        </li>
+        </ListItem>
       ))}
       {state.data.matches.length === 0 && (
         <TreeNote>
@@ -245,7 +258,7 @@ function SearchResults({
           {state.data.detail ? ` ${state.data.detail}` : ''}
         </TreeNote>
       )}
-    </ul>
+    </List>
   );
 }
 
@@ -379,7 +392,7 @@ function FilePreview({
     <section
       aria-label="File preview"
       data-file-path={path}
-      className="h-full min-h-0 min-w-0 animate-in overflow-hidden duration-base ease-out fade-in-0"
+      className="h-full min-h-0 min-w-0 overflow-hidden"
     >
       {state.error ? (
         <StatusMessage tone="error" className="p-4">
@@ -469,10 +482,9 @@ export default function WorkspaceFiles({
       aria-label="Workspace folders"
       className={cn(
         'flex min-h-0 flex-col',
-        editing
-          ? 'w-[34%] max-w-64 min-w-44 shrink-0 border-l'
-          : 'min-w-0 flex-1',
+        editing ? 'max-w-64 min-w-44 shrink-0' : 'min-w-0 flex-1',
       )}
+      style={editing ? treeWidth : undefined}
     >
       <Toolbar label="File tools" bordered={false}>
         <PanelAction
@@ -516,10 +528,10 @@ export default function WorkspaceFiles({
             selectedPath={path}
           />
         )}
-        <p className="helper-text px-2 pt-3 pb-1">
+        <HelperText className="px-2 pt-3 pb-1">
           Generated and private entries are excluded. Symbolic links are not
           followed.
-        </p>
+        </HelperText>
       </div>
     </nav>
   );
@@ -583,34 +595,36 @@ export default function WorkspaceFiles({
                 closable: true,
               }))}
             />
-            <PanelStrip
-              role="navigation"
-              aria-label="File path"
-              className="flex h-7 items-center gap-1.5 overflow-hidden py-0 text-2xs whitespace-nowrap text-muted-foreground"
-            >
-              <span>Current workspace</span>
-              <ChevronRight
-                className="size-3 shrink-0 opacity-60"
-                aria-hidden="true"
-              />
-              <span>{name}</span>
-              {segments.map((segment, index) => (
-                <Fragment key={`${index}:${segment}`}>
-                  <ChevronRight
-                    className="size-3 shrink-0 opacity-60"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={cn(
-                      'truncate',
-                      index === segments.length - 1 &&
-                        'font-medium text-foreground',
-                    )}
-                  >
-                    {segment}
-                  </span>
-                </Fragment>
-              ))}
+            <PanelStrip className="flex h-7 items-center overflow-hidden py-0">
+              <Breadcrumb aria-label="File path" className="min-w-0">
+                <BreadcrumbList className="whitespace-nowrap">
+                  <BreadcrumbItem>
+                    <Text size="xs" tone="muted">
+                      Current workspace
+                    </Text>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <Text size="xs" tone="muted">
+                      {name}
+                    </Text>
+                  </BreadcrumbItem>
+                  {segments.map((segment, index) => (
+                    <Fragment key={`${index}:${segment}`}>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem>
+                        {index === segments.length - 1 ? (
+                          <BreadcrumbPage>{segment}</BreadcrumbPage>
+                        ) : (
+                          <Text size="xs" tone="muted" className="truncate">
+                            {segment}
+                          </Text>
+                        )}
+                      </BreadcrumbItem>
+                    </Fragment>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
             </PanelStrip>
           </>
         )}
@@ -627,6 +641,7 @@ export default function WorkspaceFiles({
               />
             </TabPanel>
           )}
+          {editing && <Separator orientation="vertical" />}
           {tree}
         </div>
       </TabsRoot>
