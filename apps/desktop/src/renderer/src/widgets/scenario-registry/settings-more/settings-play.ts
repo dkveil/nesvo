@@ -76,3 +76,7 @@ export const configurationError = (
   message: string,
   code: ConfigurationErrorCode = 'unavailable',
 ) => ({ ok: false as const, code, message, issues: [] });
+
+export const revealText = async (text: string) => {
+  (await waitForText(text))?.scrollIntoView({ block: 'center' });
+};

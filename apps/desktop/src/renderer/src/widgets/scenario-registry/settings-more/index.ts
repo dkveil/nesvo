@@ -9,6 +9,7 @@ import { setupAssistantScenarios } from './setup-assistant-scenarios';
 import { setupFindingsScenarios } from './setup-findings-scenarios';
 import { setupProfileScenarios } from './setup-profile-scenarios';
 import { trackedRepositoriesScenarios } from './tracked-repositories-scenarios';
+import { worktreeRecipesScenarios } from './worktree-recipes-scenarios';
 
 export const settingsMoreScenarioSet: ScenarioSet = {
   id: 'settings-more',
@@ -41,6 +42,11 @@ export const settingsMoreScenarioSet: ScenarioSet = {
         ...lessonsScenarios,
         ...trackedRepositoriesScenarios,
       ],
+    },
+    {
+      id: 'recipes',
+      title: 'Worktree recipes and branch leases',
+      scenarios: worktreeRecipesScenarios,
     },
   ],
 };
