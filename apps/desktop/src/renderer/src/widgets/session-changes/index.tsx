@@ -6,7 +6,6 @@ import type {
   SessionChangedFile,
 } from '@nesvo/contracts';
 import { FileDiff, GitCompareArrows, RefreshCw, WrapText } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PanelStrip, PanelAction, Toolbar } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
@@ -33,6 +32,9 @@ import {
   useSessionChanges,
   type SessionChangesApi,
 } from '@/features/session-changes/use-session-changes';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Separator } from '@/shared/ui/separator';
+import { Spinner } from '@/shared/ui/spinner';
 
 type PatchState =
   | {
@@ -173,15 +175,15 @@ export default function SessionChangesPanel({
     const { patch, diff } = state;
     if (patch.status === 'binary')
       return (
-        <p className="helper-text px-4 py-3">
+        <HelperText className="px-4 py-3">
           {patch.detail ?? 'Binary file. No text diff to show.'}
-        </p>
+        </HelperText>
       );
     if (patch.status === 'unchanged' || !diff)
       return (
-        <p className="helper-text px-4 py-3">
+        <HelperText className="px-4 py-3">
           No text lines changed in this scope.
-        </p>
+        </HelperText>
       );
     const showDraft =
       comments.draft?.path === file.path &&
@@ -260,7 +262,7 @@ export default function SessionChangesPanel({
           disabled={loading}
           onClick={refresh}
         >
-          <RefreshCw className={cn(loading && 'animate-spin')} />
+          {loading ? <Spinner /> : <RefreshCw />}
         </PanelAction>
         <PanelAction
           label="Wrap diff lines"
@@ -303,20 +305,23 @@ export default function SessionChangesPanel({
         )}
       </Toolbar>
       {error && (
-        <StatusMessage tone="error" className="shrink-0 border-b px-3 py-1.5">
+        <StatusMessage tone="error" className="shrink-0 px-3 py-1.5">
           {error}
         </StatusMessage>
       )}
+      {error && <Separator />}
       {set?.truncated && (
-        <StatusMessage tone="warning" className="shrink-0 border-b px-3 py-1.5">
+        <StatusMessage tone="warning" className="shrink-0 px-3 py-1.5">
           Some changes are not listed.
         </StatusMessage>
       )}
+      {set?.truncated && <Separator />}
       {notice && (
-        <StatusMessage tone="success" className="shrink-0 border-b px-3 py-1.5">
+        <StatusMessage tone="success" className="shrink-0 px-3 py-1.5">
           {notice}
         </StatusMessage>
       )}
+      {notice && <Separator />}
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         {!changes ? (
           loading && (
@@ -350,11 +355,10 @@ export default function SessionChangesPanel({
               <section
                 key={`${scope}:${file.path}`}
                 aria-label={`Changes in ${file.path}`}
-                className="border-b"
               >
                 <PanelStrip
                   as="header"
-                  className="sticky top-0 z-[1] flex h-9 items-center gap-1 bg-background py-0 pr-1.5 pl-1"
+                  className="sticky top-0 z-10 flex h-9 items-center gap-1 bg-background py-0 pr-1.5 pl-1"
                 >
                   <Hint
                     label={
@@ -385,10 +389,11 @@ export default function SessionChangesPanel({
                   />
                 </PanelStrip>
                 {open && fullscreen !== file.path && (
-                  <div className="animate-in bg-code-background duration-base ease-out fade-in-0">
+                  <div className="bg-code-background">
                     {renderDiff(file, false)}
                   </div>
                 )}
+                <Separator />
               </section>
             );
           })

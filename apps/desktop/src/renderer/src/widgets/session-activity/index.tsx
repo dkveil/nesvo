@@ -21,6 +21,7 @@ import {
 } from '@/entities/activity';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { Disclosure } from '@/shared/ui/disclosure';
+import { List, ListItem } from '@/shared/ui/list';
 
 export type SessionActivityProps = {
   runId: string;
@@ -54,7 +55,15 @@ function ActivityItem({ item }: { item: Activity }) {
       data-activity-kind={item.kind}
       data-activity-status={item.status}
       triggerLabel={`Activity: ${item.title}`}
-      icon={<Icon className={failed ? 'text-error-foreground' : undefined} />}
+      icon={
+        failed ? (
+          <Text tone="error" className="flex">
+            <Icon />
+          </Text>
+        ) : (
+          <Icon />
+        )
+      }
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{item.title}</span>
@@ -74,26 +83,30 @@ function ActivityDetails({ item }: { item: Activity }) {
   return (
     <>
       {item.completedAt && (
-        <time dateTime={item.completedAt} className="text-2xs">
+        <Text as="p" size="2xs" tabular>
           {elapsedLabel(item.startedAt, item.completedAt, 0)}
-        </time>
+        </Text>
       )}
       {item.paths.length > 0 && (
-        <ul className="space-y-1">
+        <List className="space-y-1">
           {[...new Set(item.paths)].filter(Boolean).map(path => (
-            <li key={path} className="[overflow-wrap:anywhere]">
-              {path}
-            </li>
+            <ListItem key={path}>
+              <Text breakAnywhere>{path}</Text>
+            </ListItem>
           ))}
-        </ul>
+        </List>
       )}
       {item.detail && item.kind === 'thinking' && (
-        <p
+        <Text
+          as="p"
           aria-label="Thinking"
-          className="max-h-48 overflow-auto leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] italic"
+          size="xs"
+          relaxed
+          breakAnywhere
+          className="max-h-48 overflow-auto whitespace-pre-wrap"
         >
           {item.detail}
-        </p>
+        </Text>
       )}
       {item.detail &&
         item.kind !== 'thinking' &&
@@ -186,50 +199,48 @@ export function SessionActivity({
       ref={region}
       aria-label={`Activity for run ${runId}`}
       data-run-id={runId}
-      className="min-w-0 text-muted-foreground"
+      className="min-w-0"
     >
-      <Disclosure
-        mode="native"
-        lazyContent
-        triggerLabel="Toggle activity"
-        className="-mx-2"
-        title={
-          <span className={live ? 'text-foreground' : 'text-muted-foreground'}>
-            {summary && (
-              <Text tone="default" weight="medium" className="mr-2">
-                Activity · {summary}
-              </Text>
-            )}
-            <span
-              className="activity-shimmer tabular-nums"
-              data-animate={live && visible && !waiting}
-            >
-              {label}
-            </span>
-            {completedTime && (
-              <time
-                dateTime={completedAt ?? undefined}
-                className="ml-2 text-2xs tabular-nums"
+      <Text as="div" tone="muted">
+        <Disclosure
+          mode="native"
+          lazyContent
+          triggerLabel="Toggle activity"
+          title={
+            <Text tone={live ? 'default' : 'muted'}>
+              {summary && (
+                <Text tone="default" weight="medium" className="mr-2">
+                  Activity · {summary}
+                </Text>
+              )}
+              <span
+                className="activity-shimmer tabular-nums"
+                data-animate={live && visible && !waiting}
               >
-                {completedTime}
-              </time>
-            )}
-            {running && (
-              <Text size="xs" className="ml-2" data-activity-current>
-                · {running.title}
-              </Text>
-            )}
-            {failures > 0 && (
-              <Text size="2xs" tone="error" className="ml-2">
-                {failures} failed
-              </Text>
-            )}
-          </span>
-        }
-        contentClassName="max-h-80 space-y-px overflow-y-auto pt-1 pl-2"
-      >
-        <ActivityRows items={items} truncated={truncated} />
-      </Disclosure>
+                {label}
+              </span>
+              {completedTime && (
+                <Text size="2xs" tabular className="ml-2">
+                  {completedTime}
+                </Text>
+              )}
+              {running && (
+                <Text size="xs" className="ml-2" data-activity-current>
+                  · {running.title}
+                </Text>
+              )}
+              {failures > 0 && (
+                <Text size="2xs" tone="error" className="ml-2">
+                  {failures} failed
+                </Text>
+              )}
+            </Text>
+          }
+          contentClassName="max-h-80 space-y-px overflow-y-auto pt-1 pl-2"
+        >
+          <ActivityRows items={items} truncated={truncated} />
+        </Disclosure>
+      </Text>
     </section>
   );
 }

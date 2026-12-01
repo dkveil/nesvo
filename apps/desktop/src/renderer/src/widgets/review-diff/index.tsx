@@ -11,18 +11,16 @@ import {
   useCommentDraft,
 } from '@/features/diff-viewer/use-comment-draft';
 import { useDiffWrap } from '@/features/diff-viewer/use-diff-wrap';
-import {
-  fileKindLabels,
-  reviewStatusLabels,
-  type Review,
-} from '@/entities/review';
-import { DiffStat } from '@/entities/file-change';
+import { reviewStatusLabels, type Review } from '@/entities/review';
 import { CodeBlock } from '@/shared/ui/code-block';
 import { Disclosure } from '@/shared/ui/disclosure';
-import { ListRow } from '@/shared/ui/list-row';
 import { PanelAction } from '@/shared/ui/panel';
 import { SidePanel, SidePanelHeader } from '@/shared/ui/side-panel';
 import { StatusMessage } from '@/shared/ui/status-message';
+import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
+import { Separator } from '@/shared/ui/separator';
+import { ChangedFileRow } from '@/entities/file-change/changed-file-row';
 
 type Props = {
   review: Review;
@@ -32,6 +30,9 @@ type Props = {
   onFiles: () => void;
   agentComments: AgentCommentTarget;
 };
+
+const rawPatchHeight = { maxHeight: '45%' };
+const fileListHeight = { maxHeight: '25%' };
 
 function parseReview(review: Review) {
   try {
@@ -78,18 +79,22 @@ function PatchSource({
   expanded?: boolean;
 }) {
   return (
-    <Disclosure
-      title="Raw patch"
-      defaultOpen={expanded}
-      className="max-h-[45%] shrink-0 overflow-y-auto border-t p-1.5"
-      contentClassName="pt-1.5 pr-0.5 pb-0.5 pl-0.5"
-    >
-      <CodeBlock
-        aria-label="Saved patch"
-        code={patch}
-        maxHeightClassName="max-h-none"
-      />
-    </Disclosure>
+    <>
+      <Separator />
+      <Disclosure
+        title="Raw patch"
+        defaultOpen={expanded}
+        className="shrink-0 overflow-y-auto p-1.5"
+        style={rawPatchHeight}
+        contentClassName="pt-1.5"
+      >
+        <CodeBlock
+          aria-label="Saved patch"
+          code={patch}
+          maxHeightClassName="max-h-none"
+        />
+      </Disclosure>
+    </>
   );
 }
 
@@ -180,10 +185,10 @@ export default function ReviewDiff({
     />
   );
   const fallback = (
-    <p className="helper-text p-4 leading-6">
+    <HelperText className="p-4">
       This change cannot be displayed as numbered lines. Open the raw patch to
       inspect the saved content.
-    </p>
+    </HelperText>
   );
   return (
     <SidePanel
@@ -220,12 +225,15 @@ export default function ReviewDiff({
           <Maximize2 />
         </PanelAction>
       </SidePanelHeader>
-      <div className="shrink-0 border-b px-3 py-2.5">
-        <p className="truncate text-ui font-medium">{review.title}</p>
-        <p className="helper-text mt-1">
+      <div className="shrink-0 px-3 py-2.5">
+        <Text as="p" size="ui" weight="medium" className="truncate">
+          {review.title}
+        </Text>
+        <HelperText className="mt-1">
           Saved changes · Start → end of this turn
-        </p>
+        </HelperText>
       </div>
+      <Separator />
       {review.diff.status !== 'complete' && (
         <StatusMessage variant="notice" tone="warning" className="m-1.5">
           {review.diff.detail ??
@@ -240,23 +248,19 @@ export default function ReviewDiff({
       )}
       <nav
         aria-label="Changed files"
-        className="max-h-[25%] shrink-0 space-y-px overflow-auto border-b p-1.5"
+        className="shrink-0 space-y-px overflow-auto p-1.5"
+        style={fileListHeight}
       >
         {review.diff.files.map(file => {
           const stat = counts(parsed.files.get(file.path));
           const selected = path === file.path;
           return (
-            <ListRow
+            <ChangedFileRow
               key={file.path}
-              title={file.path}
+              path={file.path}
               selected={selected}
-              trailing={
-                stat && (stat.added > 0 || stat.removed > 0) ? (
-                  <DiffStat additions={stat.added} deletions={stat.removed} />
-                ) : (
-                  fileKindLabels[file.kind]
-                )
-              }
+              additions={stat?.added ?? null}
+              deletions={stat?.removed ?? null}
               mainProps={{
                 'aria-label': `View changes in ${file.path}`,
                 'aria-pressed': selected,
@@ -267,19 +271,19 @@ export default function ReviewDiff({
           );
         })}
       </nav>
+      <Separator />
       {notice && (
-        <StatusMessage tone="success" className="shrink-0 border-b px-3 py-1">
+        <StatusMessage tone="success" className="shrink-0 px-3 py-1">
           {notice}
         </StatusMessage>
       )}
+      {notice && <Separator />}
       {parsed.metadata.has(path) && (
-        <p
-          className="helper-text shrink-0 border-b px-4 py-2"
-          aria-label="File metadata"
-        >
+        <HelperText className="shrink-0 px-4 py-2" aria-label="File metadata">
           {parsed.metadata.get(path)}
-        </p>
+        </HelperText>
       )}
+      {parsed.metadata.has(path) && <Separator />}
       <div
         data-testid="saved-diff-content"
         data-file-path={path}
@@ -288,14 +292,16 @@ export default function ReviewDiff({
         {selectedFile && selectedFile.unifiedLineCount > 0 ? (
           !fullscreen && renderViewer(selectedFile)
         ) : fileInfo && parsed.metadata.has(path) ? (
-          <p className="helper-text p-4 leading-6">
+          <HelperText className="p-4">
             File metadata changed. No text lines changed. The raw patch
             preserves the exact details.
-          </p>
+          </HelperText>
         ) : fileInfo ? (
           fallback
         ) : (
-          <p className="helper-text p-4">No file changes were recorded.</p>
+          <HelperText className="p-4">
+            No file changes were recorded.
+          </HelperText>
         )}
       </div>
       <DiffFullscreen
