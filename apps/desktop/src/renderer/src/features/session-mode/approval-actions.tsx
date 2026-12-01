@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
   scheduledJobPermissionLabels,
@@ -9,7 +9,9 @@ import {
 import { approvalOffersAlways } from './approval-offers-always';
 import { automationRefusal } from './automation-refusal';
 import type { ValidateApprovalRule } from './session-mode-host';
+import { DecisionActions } from '@/entities/review/decision-actions';
 import { Button } from '@/shared/ui/button';
+import { HelperText } from '@/shared/ui/helper-text';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { StatusMessage } from '@/shared/ui/status-message';
@@ -49,6 +51,7 @@ export type ApprovalActionsProps = {
   onCancel?: () => void;
   onDecide: (decision: Decision) => void;
   validateRule: ValidateApprovalRule;
+  status?: ReactNode;
 };
 
 export function ApprovalActions({
@@ -64,6 +67,7 @@ export function ApprovalActions({
   onCancel,
   onDecide,
   validateRule,
+  status,
 }: ApprovalActionsProps) {
   const fieldId = useId();
   const [ownEditor, setOwnEditor] = useState<AllowScope | 'deny' | null>(
@@ -137,203 +141,201 @@ export function ApprovalActions({
     validateRule,
   ]);
 
-  return (
-    <div className={compact ? 'contents' : 'min-w-0 space-y-1.5'}>
-      {!editor && (
-        <div
-          data-inbox-actions={compact ? '' : undefined}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <Button
-            type="button"
-            variant={compact ? 'secondary' : 'default'}
-            disabled={!enabled}
-            onClick={() => onDecide({ decision: 'accept' })}
-          >
-            Allow once
-          </Button>
-          {automation && fingerprint
-            ? (automation.rule || automation.settings.length > 0) && (
+  const buttons = !editor && (
+    <>
+      <Button
+        type="button"
+        variant={compact ? 'secondary' : 'default'}
+        disabled={!enabled}
+        onClick={() => onDecide({ decision: 'accept' })}
+      >
+        Allow once
+      </Button>
+      {automation && fingerprint
+        ? (automation.rule || automation.settings.length > 0) && (
+            <Button
+              type="button"
+              variant={alwaysVariant}
+              disabled={!enabled}
+              onClick={() =>
+                automation.rule
+                  ? setEditor('automation')
+                  : onDecide({
+                      decision: 'accept',
+                      allowScope: 'automation',
+                    })
+              }
+            >
+              {automation.rule ? 'Always allow…' : 'Always allow'}
+            </Button>
+          )
+        : approval.allowPattern &&
+          fingerprint && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant={alwaysVariant}
                   disabled={!enabled}
-                  onClick={() =>
-                    automation.rule
-                      ? setEditor('automation')
-                      : onDecide({
-                          decision: 'accept',
-                          allowScope: 'automation',
-                        })
-                  }
                 >
-                  {automation.rule ? 'Always allow…' : 'Always allow'}
+                  Always allow…
+                  <ChevronDown />
                 </Button>
-              )
-            : approval.allowPattern &&
-              fingerprint && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant={alwaysVariant}
-                      disabled={!enabled}
-                    >
-                      Always allow…
-                      <ChevronDown />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={() => setEditor('session')}>
-                      Save a rule for this session
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setEditor('project')}>
-                      Save a rule for this project
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-          {!denyInMenu && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!enabled}
-              aria-expanded={fingerprint ? editor === 'deny' : undefined}
-              onClick={() =>
-                fingerprint
-                  ? setEditor(editor === 'deny' ? null : 'deny')
-                  : onDecide({ decision: 'decline' })
-              }
-            >
-              Deny
-            </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={() => setEditor('session')}>
+                  Save a rule for this session
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setEditor('project')}>
+                  Save a rule for this project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-        </div>
-      )}
-      {automation
-        ? !compact && (
-            <p data-automation-refusal="" className="helper-text">
-              {automationRefusal(automation)}
-            </p>
-          )
-        : !compact &&
-          approval.allowRuleReason && (
-            <p className="helper-text">
-              Always allow unavailable. {approval.allowRuleReason}
-            </p>
-          )}
-      {scope && (
-        <form
-          className={
-            compact ? 'col-span-full max-w-2xl space-y-1.5' : 'space-y-1.5'
+      {!denyInMenu && (
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={!enabled}
+          aria-expanded={fingerprint ? editor === 'deny' : undefined}
+          onClick={() =>
+            fingerprint
+              ? setEditor(editor === 'deny' ? null : 'deny')
+              : onDecide({ decision: 'decline' })
           }
-          onSubmit={event => {
-            event.preventDefault();
-            if (enabled && validation?.error === null)
-              onDecide({
-                decision: 'accept',
-                allowScope: scope,
-                allowPattern: pattern,
-              });
-          }}
         >
-          <Label htmlFor={fieldId} className="text-xs font-medium">
-            {scope === 'automation'
-              ? 'Automation rule'
-              : scope === 'session'
-                ? 'Session pattern'
-                : 'Project pattern'}
-          </Label>
-          <Input
-            id={fieldId}
-            value={pattern}
-            maxLength={4200}
-            spellCheck={false}
-            className="font-mono text-xs"
-            disabled={!enabled}
-            aria-invalid={validation?.error ? true : undefined}
-            aria-describedby={fieldId + '-validation'}
-            onChange={event => {
-              setChecked(undefined);
-              setPattern(event.target.value);
-            }}
-          />
-          <StatusMessage
-            id={fieldId + '-validation'}
-            tone={validation?.error ? 'error' : 'info'}
-            className="text-xs"
-          >
-            {validation?.error ??
-              (validation
-                ? scope === 'automation' && settings
-                  ? `Matches this operation. Also turns on ${settings}.`
-                  : 'Matches this operation.'
-                : pattern.trim()
-                  ? 'Checking pattern…'
-                  : 'Enter a pattern.')}
-          </StatusMessage>
-          <div className="flex items-center gap-1.5">
-            <Button
-              size="sm"
-              type="submit"
-              disabled={!enabled || validation?.error !== null}
-            >
-              Save rule and allow
-            </Button>
-            <Button
-              size="sm"
-              type="button"
-              variant="ghost"
-              onClick={onCancel ?? (() => setEditor(null))}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
+          Deny
+        </Button>
       )}
-      {editor === 'deny' && (
-        <form
-          className={
-            compact ? 'col-span-full max-w-2xl space-y-2' : 'space-y-2'
-          }
-          onSubmit={event => {
-            event.preventDefault();
-            if (enabled)
-              onDecide({
-                decision: 'decline',
-                message: message.trim() || undefined,
-              });
-          }}
+    </>
+  );
+  const refusal = compact ? null : automation ? (
+    <HelperText data-automation-refusal="">
+      {automationRefusal(automation)}
+    </HelperText>
+  ) : (
+    approval.allowRuleReason && (
+      <HelperText>
+        Always allow unavailable. {approval.allowRuleReason}
+      </HelperText>
+    )
+  );
+  const ruleForm = scope && (
+    <form
+      className="space-y-1.5"
+      onSubmit={event => {
+        event.preventDefault();
+        if (enabled && validation?.error === null)
+          onDecide({
+            decision: 'accept',
+            allowScope: scope,
+            allowPattern: pattern,
+          });
+      }}
+    >
+      <Label htmlFor={fieldId}>
+        {scope === 'automation'
+          ? 'Automation rule'
+          : scope === 'session'
+            ? 'Session pattern'
+            : 'Project pattern'}
+      </Label>
+      <Input
+        id={fieldId}
+        value={pattern}
+        maxLength={4200}
+        spellCheck={false}
+        mono
+        disabled={!enabled}
+        aria-invalid={validation?.error ? true : undefined}
+        aria-describedby={fieldId + '-validation'}
+        onChange={event => {
+          setChecked(undefined);
+          setPattern(event.target.value);
+        }}
+      />
+      <StatusMessage
+        id={fieldId + '-validation'}
+        tone={validation?.error ? 'error' : 'info'}
+      >
+        {validation?.error ??
+          (validation
+            ? scope === 'automation' && settings
+              ? `Matches this operation. Also turns on ${settings}.`
+              : 'Matches this operation.'
+            : pattern.trim()
+              ? 'Checking pattern…'
+              : 'Enter a pattern.')}
+      </StatusMessage>
+      <div className="flex items-center gap-1.5">
+        <Button
+          size="sm"
+          type="submit"
+          disabled={!enabled || validation?.error !== null}
         >
-          <Input
-            aria-label="Message with the denial"
-            placeholder="Message for Claude (optional)"
-            maxLength={2000}
-            disabled={!enabled}
-            value={message}
-            className="w-full"
-            onChange={event => setMessage(event.target.value)}
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              disabled={!enabled}
-            >
-              Confirm denial
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setEditor(null)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
+          Save rule and allow
+        </Button>
+        <Button
+          size="sm"
+          type="button"
+          variant="ghost"
+          onClick={onCancel ?? (() => setEditor(null))}
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+  const denyForm = editor === 'deny' && (
+    <form
+      className="space-y-2"
+      onSubmit={event => {
+        event.preventDefault();
+        if (enabled)
+          onDecide({
+            decision: 'decline',
+            message: message.trim() || undefined,
+          });
+      }}
+    >
+      <Input
+        aria-label="Message with the denial"
+        placeholder="Message for Claude (optional)"
+        maxLength={2000}
+        disabled={!enabled}
+        value={message}
+        className="w-full"
+        onChange={event => setMessage(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-1.5">
+        <Button type="submit" size="sm" variant="outline" disabled={!enabled}>
+          Confirm denial
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => setEditor(null)}
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+  return (
+    <DecisionActions
+      inline={compact}
+      form={ruleForm || denyForm || undefined}
+      status={
+        refusal || status ? (
+          <>
+            {refusal}
+            {status}
+          </>
+        ) : undefined
+      }
+    >
+      {buttons}
+    </DecisionActions>
   );
 }

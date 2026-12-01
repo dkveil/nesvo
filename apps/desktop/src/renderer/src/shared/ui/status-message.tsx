@@ -43,6 +43,7 @@ export const StatusMessage = ({
   const Icon = tone === 'loading' ? null : icons[tone];
   const textColor = toneText[tone === 'loading' ? 'neutral' : tone];
   const notice = variant === 'notice';
+  const stacked = !!(title && actions);
   return (
     <div
       data-slot="status-message"
@@ -50,7 +51,7 @@ export const StatusMessage = ({
       role={tone === 'error' || announce === 'assertive' ? 'alert' : 'status'}
       className={cn(
         'flex min-w-0 items-start gap-1.5 [overflow-wrap:anywhere]',
-        actions && 'flex-wrap',
+        actions && !stacked && 'flex-wrap',
         notice
           ? [
               'gap-2 rounded-control px-3 py-2 text-xs leading-5 text-muted-foreground',
@@ -78,11 +79,21 @@ export const StatusMessage = ({
           )}
         />
       )}
-      <div className={cn('min-w-0', actions ? 'grow basis-48' : 'flex-1')}>
+      <div
+        className={cn(
+          'min-w-0',
+          actions && !stacked ? 'grow basis-48' : 'flex-1',
+        )}
+      >
         {title && <div className="font-medium text-foreground">{title}</div>}
         {children}
+        {stacked && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+            {actions}
+          </div>
+        )}
       </div>
-      {actions && (
+      {actions && !stacked && (
         <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 self-center">
           {actions}
         </div>

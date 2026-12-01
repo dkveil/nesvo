@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button';
 import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { InlineCode } from '@/shared/ui/inline-code';
+import { List, ListItem } from '@/shared/ui/list';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { disconnectDetails, failureTitle } from './failure-notice-copy';
 import {
@@ -40,19 +41,14 @@ function ProviderText({ text }: { text: string }) {
 function DetailsList({ lines }: { lines: string[] }) {
   if (!lines.length) return null;
   return (
-    <Disclosure
-      title="Details"
-      triggerTone="muted"
-      className="-ml-2"
-      contentClassName="pl-2"
-    >
-      <ul className="space-y-0.5">
+    <Disclosure title="Details" triggerTone="muted">
+      <List className="space-y-0.5">
         {lines.map(line => (
-          <li key={line} className="whitespace-pre-wrap">
+          <ListItem key={line} className="whitespace-pre-wrap">
             {line}
-          </li>
+          </ListItem>
         ))}
-      </ul>
+      </List>
     </Disclosure>
   );
 }
