@@ -5,6 +5,7 @@ import { messageScenarios } from './message-scenarios';
 import { modeScenarios } from './mode-scenarios';
 import { composerScenarios } from './composer-scenarios';
 import { failureScenarios } from './failure-scenarios';
+import { failureCauseScenarios } from './failure-cause-scenarios';
 import { workerScenarios } from './worker-scenarios';
 import { emptyScenarios, reviewScenarios } from './review-scenarios';
 import { gapScenarios } from './gap-scenarios';
@@ -35,6 +36,11 @@ export const chatScenarioSet: ScenarioSet = {
       id: 'failures',
       title: 'Failures, recovery and limits',
       scenarios: failureScenarios,
+    },
+    {
+      id: 'failure-causes',
+      title: 'Run failure causes',
+      scenarios: failureCauseScenarios,
     },
     {
       id: 'workers',
