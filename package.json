@@ -46,6 +46,9 @@
     "mobile:typecheck": "bun run --cwd apps/mobile-client typecheck",
     "web": "bun run --cwd apps/web dev"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
+  },
   "trustedDependencies": [
     "electron",
     "esbuild"
