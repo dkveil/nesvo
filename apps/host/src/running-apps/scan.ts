@@ -16,6 +16,7 @@ import {
   selectListenerAncestry,
   WINDOWS_PROCESS_SNAPSHOT,
 } from './windows-processes';
+import { terminalEnvironment } from '../environment/source';
 
 export type { ListeningSocket } from './listeners';
 
@@ -64,7 +65,7 @@ const forwardedVariables = [
 function scanEnvironment(): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = { LC_ALL: 'C', LANG: 'C' };
   for (const name of forwardedVariables)
-    if (process.env[name]) environment[name] = process.env[name];
+    Object.assign(environment, terminalEnvironment.pick([name]));
   return environment;
 }
 

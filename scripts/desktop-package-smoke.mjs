@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, realpath, rm } from 'node:fs/promises';
+import {
+  chmod,
+  mkdtemp,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,8 +23,26 @@ const executable = resolve(process.env.NESVO_PACKAGED_EXECUTABLE);
 const directory = await realpath(
   await mkdtemp(join(tmpdir(), 'nesvo-package-')),
 );
+const posix = process.platform !== 'win32';
+const fixtureTools = join(directory, 'shell-tools');
+const fixtureShell = join(directory, 'fixture-shell');
+const launchEnvironment = posix
+  ? {
+      HOME: process.env.HOME,
+      USER: process.env.USER,
+      LOGNAME: process.env.LOGNAME,
+      PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+      SHELL: fixtureShell,
+      TMPDIR: process.env.TMPDIR,
+      ...Object.fromEntries(
+        ['DISPLAY', 'XAUTHORITY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR']
+          .filter(name => process.env[name])
+          .map(name => [name, process.env[name]]),
+      ),
+    }
+  : process.env;
 const env = {
-  ...process.env,
+  ...launchEnvironment,
   NESVO_DATA_DIR: directory,
   NESVO_TEST_MODE: '1',
   NESVO_TEST_COMMAND_LOG: join(directory, 'commands.jsonl'),
@@ -38,6 +64,19 @@ let stderr = '';
 try {
   await mkdir(env.CLAUDE_CONFIG_DIR);
   await mkdir(env.CODEX_HOME);
+  if (posix) {
+    await mkdir(fixtureTools);
+    await writeFile(
+      join(fixtureTools, 'nesvo-package-tool'),
+      '#!/bin/sh\necho package tool\n',
+    );
+    await chmod(join(fixtureTools, 'nesvo-package-tool'), 0o755);
+    await writeFile(
+      fixtureShell,
+      `#!/bin/sh\nPATH='${fixtureTools}:/usr/bin:/bin'\nPACKAGE_FIXTURE=1\nexport PATH PACKAGE_FIXTURE\nexec /bin/sh -c "$4"\n`,
+    );
+    await chmod(fixtureShell, 0o755);
+  }
   const node = spawnSync(executable, ['-p', 'process.versions.electron'], {
     env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
     encoding: 'utf8',
@@ -112,6 +151,31 @@ try {
     undefined,
     { timeout: Math.max(1, readyBy - Date.now()) },
   );
+  const environment = await page.evaluate(() =>
+    window.nesvo.configuration.terminalEnvironmentDiagnostics(
+      { refresh: false },
+      'local',
+    ),
+  );
+  if (posix) {
+    assert.equal(
+      environment.source,
+      'login-shell',
+      JSON.stringify(environment.attempts),
+    );
+    assert.equal(environment.shell, fixtureShell);
+    assert.ok(environment.variableNames.includes('PACKAGE_FIXTURE'));
+    assert.ok(
+      environment.pathEntries.some(entry => entry.directory === fixtureTools),
+      JSON.stringify(environment.pathEntries),
+    );
+  } else
+    assert.ok(
+      ['registry', 'login-shell', 'powershell-profile'].includes(
+        environment.source,
+      ),
+      environment.source,
+    );
   const health = await page.evaluate(() => window.nesvo.health());
   assert.equal(health.status, 'ready');
   assert.equal(health.protocolVersion, 1);
@@ -128,7 +192,9 @@ try {
   ]);
   assert.equal(code, 0, 'The packaged app did not exit cleanly.');
   await checkCommandAudit(env.NESVO_TEST_COMMAND_LOG);
-  console.log(`Packaged Nesvo started and stopped on ${process.platform}.`);
+  console.log(
+    `Packaged Nesvo started and stopped on ${process.platform}; terminal environment from ${environment.source}.`,
+  );
 } catch (error) {
   if (stderr) console.error(stderr.trim());
   const log = await readFile(join(directory, 'logs', 'main.log'), 'utf8').catch(

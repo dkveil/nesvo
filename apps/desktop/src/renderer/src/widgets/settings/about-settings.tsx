@@ -16,6 +16,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { StatusMessage } from '@/shared/ui/status-message';
 import { UpdateSettings } from './update-settings';
 import { DiskSpaceSetting } from './disk-space-setting';
+import { TerminalEnvironmentSetting } from './terminal-environment-setting';
 import { ToolPathSetting } from './tool-path-setting';
 
 type Props = {
@@ -161,13 +162,18 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
           </SettingsRow>
         </SettingsSection>
       )}
-      <SettingsSection title="Command line tools">
+      <SettingsSection title="Terminal environment">
         {computers.map(computer => (
-          <ToolPathSetting
-            key={computer.id}
-            computer={computer}
-            showComputer={computers.length > 1}
-          />
+          <div key={computer.id}>
+            <TerminalEnvironmentSetting
+              computer={computer}
+              showComputer={computers.length > 1}
+            />
+            <ToolPathSetting
+              computer={computer}
+              showComputer={computers.length > 1}
+            />
+          </div>
         ))}
       </SettingsSection>
       <SettingsSection title="Files">

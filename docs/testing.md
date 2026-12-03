@@ -164,6 +164,27 @@ Session resume adds one spawned-host case with the Claude fixture: two sessions 
 
 Owner lessons add one bundled-module case and one spawned-host case. The module case builds the database, incident, proposal, selection and entry-file modules with the contracts and checks that each incident source produces one fingerprinted, linked incident (an inactivity stop and a costly turn, a declined plan with its owner quote, a third correction, stage report remarks with a masked token and no assumption notes, a worker plan correction, a step failing after its last retry, and a probe with a secret and an email signal but no file names), that recording is idempotent and bounded at 500 rows, and that SQLite holds no lesson table. Proposal parsing rejects prose and drops entries without the trigger, with only unknown incidents, with a version number, with a duplicate rule or an oversized body. The shared format round-trips through the serializer and parser, rejects a mismatched ID, a gate-rule ID in the lessons folder, an unknown `enforcedBy` and a body without Why, and reads only valid files per folder. Selection keeps 20 index lines with the most recently cited first, loads bodies only for matching paths and at most six, and leaves out enforced, retired, due, other-provider and other-role entries. The spawned-host case declines a plan in one of two projects with the Claude fixture, proposes lessons, approves the proposal into `lesson-0001.md` in that project with host-assembled provenance, finds the description in the next prompt in that project but not in the other one or in the stored conversation, ignores a planted lesson file in the other project and lists it as needing attention, counts the delivery, retires the lesson (no block), undoes the retirement byte for byte, treats a past review date as due and not injected, and keeps it again with a new review date.
 
+## Terminal environment manual checks
+
+Automated tests start the host with fixture shells, a private registry key and a minimal `PATH`, and the packaged smoke starts the app with a launchd-like minimal environment. The scenarios that write the real user `PATH`, the Command Processor `AutoRun` value or the PowerShell profile run only in the Native desktop checks on a disposable GitHub Actions Windows runner, and only when that workflow is started by hand: Windows pushes package the app without `bun run check` to keep the runner budget, so start the workflow by hand before a release candidate. A real Finder or Start menu launch cannot be automated, so check it by hand on each release candidate.
+
+macOS, from the Finder:
+
+1. Quit Nesvo. Move it to `/Applications` and open it from the Finder, not from a terminal.
+2. In a new tab of your terminal run `env | cut -d= -f1 | sort`, `type stefan`, `gh auth status`, `node -v`, and `git push` over SSH to a test branch of a test repository.
+3. In a new Claude session in Nesvo ask for the same commands. Expected: the same variable names apart from the terminal variables (`TERM_PROGRAM`, `TERM_SESSION_ID`, `ITERM_*`, `SHLVL`, `_`, `PWD`, `OLDPWD`), the same answers from `type stefan`, `gh auth status` and `node -v`, and a successful push.
+4. Run the `/daily-dependabot` automation by hand. Expected: `gh pr list`, `git` and `stefan` run without `command not found`.
+5. Add `export MANUAL_CHECK=1` to `~/.zshrc`. Without restarting Nesvo, start a new session and run `printenv MANUAL_CHECK`. Expected: `1`. Remove the line afterwards.
+6. Settings › About › Terminal environment shows the shell, "from your account" or "from SHELL", the read time and no warnings. Open Nesvo once from the disk image to see the disk image warning.
+
+Windows, from the Start menu:
+
+1. Open Nesvo from the Start menu.
+2. Install a tool while Nesvo runs, for example `winget install GitHub.cli` or `scoop install gh`.
+3. Start a new Claude session and run `gh --version`, `node -v` and `git push` over SSH through your SSH agent on the OpenSSH named pipe. Expected: all succeed without signing out or restarting Nesvo.
+4. Run the same commands in an automation.
+5. Settings › About › Terminal environment shows the Windows Terminal or VS Code shell it detected, Git Bash, and an SSH agent on the named pipe.
+
 ## Before reporting completion
 
 D57 extends the same host cases and desktop scenario. Provider fixtures emit actual tool start/output/end frames; checks cover persisted timestamps, Stop/restart, late updates, bounded retention and run-specific omission markers. The desktop scenario checks visible activity IDs and statuses, unchanged terminal duration after reload, exact saved review IDs/versions, selected files, numbered additions/deletions, raw patch preservation, older v1 versus corrected v2, compact overflow and Escape/focus return. Real Codex evidence separately exercises file reads and edits through the built Electron app, followed by reload and result acceptance. The diff package's notices are included in native distributions. No additional test suite was introduced.

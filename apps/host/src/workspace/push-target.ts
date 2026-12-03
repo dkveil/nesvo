@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import type { GitPush } from '../providers/claude-bash-rule';
+import { terminalEnvironment } from '../environment/source';
 
 export const gitRead = (directory: string, args: string[]): string | null => {
   const result = spawnSync('git', args, {
@@ -7,7 +8,11 @@ export const gitRead = (directory: string, args: string[]): string | null => {
     encoding: 'utf8',
     timeout: 5_000,
     windowsHide: true,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' },
+    env: {
+      ...terminalEnvironment.childEnvironment(),
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_OPTIONAL_LOCKS: '0',
+    },
   });
   return result.status === 0 ? result.stdout.trim() : null;
 };

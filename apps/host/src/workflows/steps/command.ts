@@ -8,9 +8,15 @@ import {
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { StepShell as StepShellChoice } from '@nesvo/contracts';
+import { terminalEnvironment } from '../../environment/source';
 import { filterResultText } from '../evidence';
 import type { StepExecution, StepExecutor, StepOutcome } from '../runner';
 import { NO_OUTPUTS, parseStepOutputs } from './outputs';
+import {
+  missingProgramHint,
+  withheldNotice,
+} from '../../environment/references';
 import {
   OwnedProcessError,
   TailBuffer,
@@ -18,7 +24,8 @@ import {
   type OwnedProcessResult,
 } from './process';
 
-export const SECRET_VARIABLE = /(^|_)(KEY|TOKEN|SECRET|PASSWORD)$/i;
+export { SECRET_NAME as SECRET_VARIABLE } from '../../environment/compose';
+import { SECRET_NAME as SECRET_VARIABLE } from '../../environment/compose';
 export const STEP_OUTPUT_BYTES = workflowLimits.evidenceBytesPerStep;
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000;
@@ -29,6 +36,7 @@ export type ShellRun = {
   failure: string | null;
   log: string;
   secrets: string[];
+  withheld: string[];
   evidence: Evidence[];
   finishedAt: string;
 };
@@ -39,6 +47,7 @@ const envName = (value: string) =>
 export function stepEnvironment(execution: StepExecution): {
   env: NodeJS.ProcessEnv;
   secrets: string[];
+  withheld: string[];
 } {
   const inherited = execution.environment;
   const allowed = new Set(
@@ -46,15 +55,20 @@ export function stepEnvironment(execution: StepExecution): {
       .filter(need => need.startsWith('env:'))
       .map(need => need.slice('env:'.length)),
   );
+  const restricted = execution.environmentTrust === 'restricted';
   const env: NodeJS.ProcessEnv = {};
   const secrets: string[] = [];
+  const withheld: string[] = [];
   for (const [name, value] of Object.entries(inherited)) {
     if (value == null) continue;
     const listed = allowed.has(name);
     if (!listed && name.startsWith('NESVO_')) continue;
     if (SECRET_VARIABLE.test(name)) {
-      if (!listed) continue;
-      secrets.push(value);
+      if (restricted && !listed) {
+        withheld.push(name);
+        continue;
+      }
+      if (value) secrets.push(value);
     }
     env[name] = value;
   }
@@ -78,6 +92,7 @@ export function stepEnvironment(execution: StepExecution): {
       GIT_TERMINAL_PROMPT: '0',
     },
     secrets,
+    withheld: withheld.sort(),
   };
 }
 
@@ -91,7 +106,23 @@ export type StepShell = {
 const windowsScript = (body: string) =>
   ['@echo off', 'chcp 65001 >nul', ...body.split(/\r?\n/), ''].join('\r\n');
 
-export const prepareShell = async (body: string): Promise<StepShell> => {
+const temporaryScript = async (name: string, content: string) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nesvo-step-'));
+  const dispose = () => rm(directory, { recursive: true, force: true });
+  const script = join(directory, name);
+  try {
+    await writeFile(script, content, { mode: 0o600 });
+  } catch (error) {
+    await dispose().catch(() => undefined);
+    throw error;
+  }
+  return { script, dispose };
+};
+
+export const prepareShell = async (
+  body: string,
+  choice: StepShellChoice = terminalEnvironment.stepShell(),
+): Promise<StepShell> => {
   if (process.platform !== 'win32')
     return {
       command: '/bin/sh',
@@ -99,15 +130,56 @@ export const prepareShell = async (body: string): Promise<StepShell> => {
       windowsVerbatimArguments: false,
       dispose: () => Promise.resolve(),
     };
-  const directory = await mkdtemp(join(tmpdir(), 'nesvo-step-'));
-  const dispose = () => rm(directory, { recursive: true, force: true });
-  const script = join(directory, 'step.cmd');
-  try {
-    await writeFile(script, windowsScript(body), { mode: 0o600 });
-  } catch (error) {
-    await dispose().catch(() => undefined);
-    throw error;
+  if (choice === 'powershell') {
+    const { script, dispose } = await temporaryScript(
+      'step.ps1',
+      [
+        '\uFEFF' + body.replace(/\r?\n/g, '\r\n'),
+        'if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }',
+        'exit 0',
+        '',
+      ].join('\r\n'),
+    );
+    const system = terminalEnvironment.pick(['SystemRoot']).SystemRoot;
+    return {
+      command: join(
+        system ?? 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe',
+      ),
+      args: [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        script,
+      ],
+      windowsVerbatimArguments: false,
+      dispose,
+    };
   }
+  if (choice === 'git-bash') {
+    const bash = terminalEnvironment.gitBashPath();
+    if (!bash)
+      throw new Error(
+        'The step shell is Git Bash, but Git Bash was not found on this computer. Install Git for Windows or choose another step shell in Settings.',
+      );
+    const { script, dispose } = await temporaryScript('step.sh', body + '\n');
+    return {
+      command: bash,
+      args: ['--noprofile', '--norc', script.replaceAll('\\', '/')],
+      windowsVerbatimArguments: false,
+      dispose,
+    };
+  }
+  const { script, dispose } = await temporaryScript(
+    'step.cmd',
+    windowsScript(body),
+  );
   return {
     command: process.env.ComSpec ?? 'cmd.exe',
     args: ['/d', '/s', '/c', `""${script}""`],
@@ -129,7 +201,7 @@ export async function runShellStep(
   execution: StepExecution,
   invocation?: LocalInvocation,
 ): Promise<ShellRun | null> {
-  const { env, secrets } = stepEnvironment(execution);
+  const { env, secrets, withheld } = stepEnvironment(execution);
   const combined = new TailBuffer(STEP_OUTPUT_BYTES);
   let result: OwnedProcessResult | null = null;
   let failure: string | null = null;
@@ -137,7 +209,10 @@ export async function runShellStep(
   let shell: StepShell | null = null;
   try {
     if (invocation?.batch)
-      shell = await prepareShell(['"' + invocation.executable + '"', ...invocation.args].join(' '));
+      shell = await prepareShell(
+        ['"' + invocation.executable + '"', ...invocation.args].join(' '),
+        'cmd',
+      );
     else if (!invocation) shell = await prepareShell(execution.definition.body);
     if (invocation) env.NESVO_SESSION_MODE = invocation.mode;
     result = await runOwnedProcess({
@@ -178,6 +253,7 @@ export async function runShellStep(
     failure: failure ? filterResultText(failure, secrets) : null,
     log,
     secrets,
+    withheld,
     evidence: [{ kind: 'log', label: 'Output', path: file, text: null, url: null }],
     finishedAt: execution.now().toISOString(),
   };
@@ -196,7 +272,15 @@ export function outcomeSummary(
         ? `Exit code ${run.process.code}.`
         : `Ended by signal ${run.process?.signal ?? 'unknown'}.`;
   const tail = run.log.trimEnd().slice(-SUMMARY_TAIL_CHARS).trim();
-  const summary = [head, ...extra, ...(tail ? [`Last output:\n${tail}`] : [])].join(
+  const withheld = withheldNotice(run.withheld);
+  const missing = missingProgramHint(run.process?.code ?? null, run.log);
+  const summary = [
+    ...(withheld ? [withheld] : []),
+    head,
+    ...(missing ? [missing] : []),
+    ...extra,
+    ...(tail ? [`Last output:\n${tail}`] : []),
+  ].join(
     '\n\n',
   );
   return summary.length > stepResultLimits.summary

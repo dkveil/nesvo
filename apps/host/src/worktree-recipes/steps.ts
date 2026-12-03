@@ -15,6 +15,7 @@ import {
 } from '../workflows/steps/process';
 import { runGit } from '../workspace/isolation';
 import { copyWorktreeIncludes } from '../workspace/worktree-files';
+import { terminalEnvironment } from '../environment/source';
 
 const LIST_TIMEOUT_MS = 30_000;
 const LIST_OUTPUT_BYTES = 1024 * 1024;
@@ -85,16 +86,8 @@ export const copyRecipeFiles = async (
 export const commandEnvironment = (
   extra: Readonly<Record<string, string>>,
 ): NodeJS.ProcessEnv => {
-  const env: NodeJS.ProcessEnv = {};
-  for (const [name, value] of Object.entries(process.env)) {
-    if (
-      value == null ||
-      name.toUpperCase().startsWith('NESVO_') ||
-      name === 'ELECTRON_RUN_AS_NODE'
-    )
-      continue;
-    env[name] = value;
-  }
+  const env = terminalEnvironment.childEnvironment();
+  delete env.ELECTRON_RUN_AS_NODE;
   return { ...env, GIT_TERMINAL_PROMPT: '0', ...extra };
 };
 
@@ -126,7 +119,7 @@ export const runRecipeCommand = async ({
   };
   let shell: StepShell | null = null;
   try {
-    shell = await prepareShell(command);
+    shell = await prepareShell(command, 'cmd');
     const result = await runOwnedProcess({
       command: shell.command,
       args: shell.args,

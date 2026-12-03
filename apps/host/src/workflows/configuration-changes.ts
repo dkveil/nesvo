@@ -51,6 +51,7 @@ export type ConfigurationSlot<Effect> = {
   ) => Promise<void>;
   write: (intent: ConfigurationIntent, authorize: () => void) => Effect;
   settle?: (intent: ConfigurationIntent) => void;
+  sanitize?: (mutation: ConfigurationMutation) => ConfigurationMutation;
   undoRefusal?: string;
 };
 
@@ -529,9 +530,10 @@ export class ConfigurationChanges {
             ? (writer.allocate?.(request.target) ?? request.target)
             : request.target;
         const authorize = () => principal.authorize(mode, target);
-        const mutation = { ...request, target };
+        const requested = { ...request, target };
         const prepare = (slot: ConfigurationSlot<unknown>) => {
           const before = slot.read();
+          const mutation = slot.sanitize?.(requested) ?? requested;
           const { after, classification } = this.prepare(
             slot,
             mutation,
@@ -689,11 +691,12 @@ export class ConfigurationChanges {
         const writer = this.writer(record.change.target);
         const revise = (slot: ConfigurationSlot<unknown>) => {
           const before = slot.read();
-          const mutation = readMutation({
+          const edited = readMutation({
             ...record.mutation,
             baseVersion: before.version,
             draft: input.draft ?? null,
           });
+          const mutation = slot.sanitize?.(edited) ?? edited;
           const { after, classification } = this.prepare(
             slot,
             mutation,

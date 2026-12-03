@@ -82,6 +82,12 @@ const runtimeDescriptions: Record<
   'worker-request': 'Accept or decline an exact worker request.',
   'worker-plan':
     'Accept, correct or decline a worker plan at the observed plan round.',
+  'environment-read':
+    'Read how sessions on this computer get their terminal environment: source shell and where it was detected, PATH, variable names without values, tool visibility and fallback state.',
+  'environment-refresh':
+    'Read the source shell again so new sessions, steps and automations get the current environment. Running processes keep theirs.',
+  'environment-probe':
+    'Check whether a tool or a variable name is available in the shells detected on this computer. Returns directories and yes or no answers, never values.',
 };
 const runtimeTools = new Map(
   Object.entries(runtimeOperationSchemas).map(([operation, input]) => {

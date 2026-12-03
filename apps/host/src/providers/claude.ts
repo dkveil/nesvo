@@ -99,6 +99,7 @@ import { PLAN_RECEIVED_MESSAGE } from '../sessions/stages';
 
 import { providerQuestion } from './turn-question';
 import type { TurnQuestion } from '@nesvo/contracts';
+import { terminalEnvironment } from '../environment/source';
 
 export type ClaudeEvent =
   | { type: 'question'; questions: TurnQuestion }
@@ -504,11 +505,16 @@ function ownProcess(
   args: string[],
   cwd?: string,
   environment?: Readonly<Record<string, string>>,
+  folder = cwd,
 ): OwnedProcess {
-  const child = spawn(executable.command, [...executable.prefix, ...args], {
+  const launch = terminalEnvironment.launchWithLimits(executable.command, [
+    ...executable.prefix,
+    ...args,
+  ]);
+  const child = spawn(launch.command, launch.args, {
     cwd,
     env: {
-      ...providerEnvironment(environment),
+      ...providerEnvironment(environment, folder),
       ...(executable.prefix.length > 0 ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
     },
     shell: false,
@@ -581,6 +587,7 @@ function ownProcess(
 }
 
 async function executablePath(): Promise<Executable | null> {
+  await terminalEnvironment.ensureFresh();
   const override = process.env.NESVO_CLAUDE_EXECUTABLE;
   if (override && !isAbsolute(override)) {
     throw new Error(
@@ -591,7 +598,8 @@ async function executablePath(): Promise<Executable | null> {
   const candidates = override
     ? [override]
     : [
-        ...(process.env.PATH ?? '')
+        ...terminalEnvironment
+          .path()
           .split(delimiter)
           .flatMap(directory =>
             directory
@@ -630,9 +638,10 @@ async function probe(
   args: string[],
   cancelled: () => boolean,
   environment?: Readonly<Record<string, string>>,
+  folder?: string,
 ) {
   if (cancelled()) throw new Error('Stopped.');
-  const owned = ownProcess(executable, args, undefined, environment);
+  const owned = ownProcess(executable, args, undefined, environment, folder);
   let stdout = '';
   let bytes = 0;
   let failure: string | null = null;
@@ -679,6 +688,7 @@ async function probe(
 async function inspect(
   cancelled: () => boolean,
   environment?: Readonly<Record<string, string>>,
+  folder?: string,
 ): Promise<{
   status: ClaudeStatus;
   executable: Executable | null;
@@ -773,9 +783,15 @@ async function inspect(
       };
     }
     const probes = await Promise.allSettled([
-      probe(executable, ['--version'], cancelled, environment),
-      probe(executable, ['--help'], cancelled, environment),
-      probe(executable, ['auth', 'status', '--json'], cancelled, environment),
+      probe(executable, ['--version'], cancelled, environment, folder),
+      probe(executable, ['--help'], cancelled, environment, folder),
+      probe(
+        executable,
+        ['auth', 'status', '--json'],
+        cancelled,
+        environment,
+        folder,
+      ),
     ]);
     const outputs = probes.map(result => {
       if (result.status === 'rejected') throw result.reason;
@@ -1716,7 +1732,12 @@ export function startClaude(options: {
         throw new Error(
           'Claude Code does not support this permission mode. Choose Plan, Accept edits or Auto.',
         );
-      const inspection = await inspect(() => stopped, options.environment);
+      await terminalEnvironment.prepareFolder(options.directory);
+      const inspection = await inspect(
+        () => stopped,
+        options.environment,
+        options.directory,
+      );
       if (stopped) return { status: 'stopped', error: null };
       if (inspection.status.status === 'unauthenticated')
         return {
@@ -1730,6 +1751,15 @@ export function startClaude(options: {
         throw new Error(
           inspection.status.detail ?? 'Claude Code is unavailable.',
         );
+      if (
+        inspection.executable.prefix.length === 0 &&
+        terminalEnvironment.gitBashMissing()
+      )
+        return {
+          status: 'failed',
+          error:
+            'Claude Code on Windows needs Git Bash. Install Git for Windows, or add CLAUDE_CODE_GIT_BASH_PATH in Settings › About › Terminal environment, then refresh the environment.',
+        };
       if (!inspection.status.modes.includes(options.mode))
         return {
           status: 'failed',

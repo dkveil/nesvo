@@ -60,6 +60,8 @@ import {
   projectBrowserSettingInputSchema,
   diskSpaceSettingInputSchema,
   toolPathSettingInputSchema,
+  terminalEnvironmentDiagnosticsInputSchema,
+  terminalEnvironmentInputSchema,
   configurationInboxLookupSchema,
   configurationInboxSendSchema,
   configurationProfileInputSchema,
@@ -260,6 +262,10 @@ import {
   type InterfaceZoom,
   type WorkspaceEvent,
 } from '@nesvo/contracts';
+import {
+  hookEnvironmentBroadcast,
+  hydrateTerminalEnvironment,
+} from './terminal-environment';
 
 const WINDOWS_APP_ID = 'app.nesvo.desktop';
 const appName = app.isPackaged ? app.getName() : 'Nesvo';
@@ -444,6 +450,7 @@ void app.whenReady().then(async () => {
     });
   }
   log.info(`Nesvo ${app.getVersion()} started.`);
+  await hydrateTerminalEnvironment();
   const appearance = readAppearance(app.getPath('userData'));
   nativeTheme.themeSource = appearance.colorScheme;
   let interfaceZoom = appearance.interfaceZoom;
@@ -567,6 +574,18 @@ void app.whenReady().then(async () => {
             : []),
         ],
       },
+    });
+    hookEnvironmentBroadcast(next, () => {
+      void (async () => {
+        await hydrateTerminalEnvironment();
+        await computers
+          .execute(
+            'refresh-terminal-environment',
+            { trigger: 'system-broadcast' },
+            'local',
+          )
+          .catch(() => undefined);
+      })();
     });
     if (process.platform === 'win32' && app.isPackaged) {
       next.setAppDetails({
@@ -1691,6 +1710,46 @@ void app.whenReady().then(async () => {
     authorize(event);
     return computers.execute('read-tool-path', undefined, route(hostId));
   });
+  handle(
+    'nesvo:terminal-environment',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      const setting = terminalEnvironmentInputSchema.parse(input);
+      const target = { area: 'settings', key: 'terminal-environment' } as const;
+      return setting.action === 'read'
+        ? computers.execute('read-config-target', target, route(hostId))
+        : computers.execute(
+            'propose-config-change',
+            {
+              target,
+              actionId: setting.actionId,
+              operation: 'update',
+              baseVersion: setting.baseVersion,
+              draft: { kind: 'terminal-environment', value: setting.setting },
+            },
+            route(hostId),
+          );
+    },
+  );
+  handle(
+    'nesvo:terminal-environment-diagnostics',
+    (event, input: unknown, hostId: unknown) => {
+      authorize(event);
+      const { refresh } =
+        terminalEnvironmentDiagnosticsInputSchema.parse(input);
+      return refresh
+        ? computers.execute(
+            'refresh-terminal-environment',
+            { trigger: 'owner' },
+            route(hostId),
+          )
+        : computers.execute(
+            'read-terminal-environment',
+            undefined,
+            route(hostId),
+          );
+    },
+  );
   handle('nesvo:list-config-devices', (event, hostId: unknown) => {
     authorize(event);
     return computers.execute('list-config-devices', undefined, route(hostId));

@@ -38,6 +38,7 @@ function launch(directory, pidFile, environment) {
   const child = spawn(process.execPath, [hostPath], {
     env: {
       ...process.env,
+      NESVO_LOGIN_SHELL: 'off',
       NESVO_DATA_DIR: directory,
       NESVO_CLAUDE_EXECUTABLE: claudeFixture,
       NESVO_FIXTURE_PID_FILE: pidFile,

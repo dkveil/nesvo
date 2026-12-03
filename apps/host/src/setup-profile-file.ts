@@ -7,6 +7,7 @@ import {
   type SetupProfileDocument,
   type SetupProfileReview,
   type SetupProfileRecipe,
+  type SetupProfileEnvironment,
 } from '@nesvo/contracts';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -252,6 +253,7 @@ export type LoadedSetupProfile = {
   routeWritePath: string;
   sessionControl?: SetupProfileDocument['sessionControl'];
   toolPath?: { source: string; directories: string[] };
+  environment?: { source: string; value: SetupProfileEnvironment };
   autonomy?: { source: string; value: SetupProfileAutonomy };
   autonomyNotes?: { source: string; message: string }[];
   warnings?: NonNullable<SetupProfileReview['warnings']>;
@@ -452,6 +454,7 @@ function mergeProfile(
   let routeSource: string | null = null;
   let sessionControl: SetupProfileDocument['sessionControl'];
   let toolPath: LoadedSetupProfile['toolPath'];
+  let environment: LoadedSetupProfile['environment'];
   let autonomy: LoadedSetupProfile['autonomy'];
   const autonomyNotes: NonNullable<LoadedSetupProfile['autonomyNotes']> = [];
   const inboxRules = new Map<string, SetupInboxRule>();
@@ -521,6 +524,29 @@ function mergeProfile(
             0,
             300,
           ) || undefined,
+      });
+    }
+    if (value.environment) {
+      environment = { source: layer.path, value: value.environment };
+      overrides.set('environment', {
+        key: 'environment',
+        label: 'Terminal environment',
+        field: 'environment',
+        source: layer.path,
+        revision: sha(JSON.stringify(value.environment)),
+        state: 'pending',
+        preview:
+          configurationText(
+            [
+              value.environment.shell,
+              ...Object.keys(value.environment.variables ?? {}),
+              ...(value.environment.removeVariables ?? []).map(
+                name => '-' + name,
+              ),
+            ]
+              .filter(Boolean)
+              .join(', '),
+          ).slice(0, 300) || undefined,
       });
     }
     if (value.sessionControl)
@@ -665,6 +691,7 @@ function mergeProfile(
   const desired: SetupProfileDocument = setupProfileDocumentSchema.parse({
     ...settings,
     toolPath: toolPath ? { directories: toolPath.directories } : undefined,
+    environment: environment?.value,
     worktrees: collection('worktrees'),
     recipes: collection('recipes'),
     repositoryTrust: collection('repositoryTrust'),
@@ -679,6 +706,7 @@ function mergeProfile(
     declarations: [...overrides.values()],
     sessionControl,
     toolPath,
+    environment,
     autonomy,
     autonomyNotes,
     warnings: warnings.slice(0, 20),

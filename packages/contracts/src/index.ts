@@ -210,6 +210,13 @@ import {
   type ToolPathDiagnostics,
 } from './tool-path';
 import {
+  terminalEnvironmentDiagnosticsSchema,
+  terminalEnvironmentInputSchema,
+  terminalEnvironmentProbeInputSchema,
+  terminalEnvironmentProbeSchema,
+  type TerminalEnvironmentDiagnostics,
+} from './terminal-environment';
+import {
   getSessionSchema,
   readSessionMessagesSchema,
   sessionMessagePageSchema,
@@ -739,6 +746,7 @@ export * from './appearance';
 export * from './attention';
 export * from './diagnostics';
 export * from './tool-path';
+export * from './terminal-environment';
 export * from './desktop-updates';
 export * from './workflows';
 export * from './runtime-control';
@@ -1182,6 +1190,22 @@ export const hostRequestSchema = z.discriminatedUnion('method', [
   z.strictObject({
     id: z.uuid(),
     method: z.literal('read-tool-path'),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('read-terminal-environment'),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('refresh-terminal-environment'),
+    input: z.strictObject({
+      trigger: z.enum(['owner', 'system-broadcast']),
+    }),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    method: z.literal('probe-terminal-environment'),
+    input: terminalEnvironmentProbeInputSchema,
   }),
   z.strictObject({
     id: z.uuid(),
@@ -2142,6 +2166,16 @@ export const hostResponseSchema = z.discriminatedUnion('type', [
     diagnostics: toolPathDiagnosticsSchema,
   }),
   z.strictObject({
+    type: z.literal('terminal-environment'),
+    id: z.uuid(),
+    diagnostics: terminalEnvironmentDiagnosticsSchema,
+  }),
+  z.strictObject({
+    type: z.literal('terminal-environment-probe'),
+    id: z.uuid(),
+    probe: terminalEnvironmentProbeSchema,
+  }),
+  z.strictObject({
     type: z.literal('database-backup'),
     id: z.uuid(),
     backup: databaseBackupSchema,
@@ -2632,6 +2666,14 @@ export type DesktopApi = {
       hostId: HostId,
     ) => Promise<ConfigurationResult>;
     toolPathDiagnostics: (hostId: HostId) => Promise<ToolPathDiagnostics>;
+    terminalEnvironment: (
+      input: z.input<typeof terminalEnvironmentInputSchema>,
+      hostId: HostId,
+    ) => Promise<ConfigurationResult>;
+    terminalEnvironmentDiagnostics: (
+      input: { refresh: boolean },
+      hostId: HostId,
+    ) => Promise<TerminalEnvironmentDiagnostics>;
     profile: (
       input: z.input<typeof configurationProfileInputSchema>,
     ) => Promise<ConfigurationProfile>;

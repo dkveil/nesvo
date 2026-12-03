@@ -69,6 +69,7 @@ import type {
 
 import { providerQuestion } from './turn-question';
 import type { TurnQuestion } from '@nesvo/contracts';
+import { terminalEnvironment } from '../environment/source';
 
 export type CodexEvent =
   | { type: 'question'; questions: TurnQuestion }
@@ -175,10 +176,14 @@ function ownProcess(
   cwd?: string,
   environment?: Readonly<Record<string, string>>,
 ): OwnedProcess {
-  const child = spawn(executable.command, [...executable.prefix, ...args], {
+  const launch = terminalEnvironment.launchWithLimits(executable.command, [
+    ...executable.prefix,
+    ...args,
+  ]);
+  const child = spawn(launch.command, launch.args, {
     cwd,
     env: {
-      ...providerEnvironment(environment),
+      ...providerEnvironment(environment, cwd),
       ...(executable.prefix.length > 0 ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
     },
     shell: false,
@@ -256,6 +261,7 @@ function ownProcess(
 }
 
 async function executablePath(): Promise<Executable | null> {
+  await terminalEnvironment.ensureFresh();
   const override = process.env.NESVO_CODEX_EXECUTABLE;
   if (override && !isAbsolute(override))
     throw new Error(
@@ -280,7 +286,8 @@ async function executablePath(): Promise<Executable | null> {
   const candidates = override
     ? [override]
     : [
-        ...(process.env.PATH ?? '')
+        ...terminalEnvironment
+          .path()
           .split(delimiter)
           .filter(Boolean)
           .map(directory => join(directory.replace(/^"|"$/g, ''), name)),
@@ -2613,6 +2620,7 @@ export function startCodex(options: CodexRunOptions): {
         (!options.sessionId || options.sessionId.length > 200)
       )
         throw new Error('A valid Codex provider thread ID is required.');
+      await terminalEnvironment.prepareFolder(options.directory);
       const executable = await executablePath();
       if (stopped) return { status: 'stopped', error: null };
       if (!executable)

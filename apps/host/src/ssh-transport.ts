@@ -4,6 +4,7 @@ import {
   sshComputerInputSchema,
   type SshComputerInput,
 } from '@nesvo/contracts';
+import { terminalEnvironment } from './environment/source';
 
 function shellArgument(value: string) {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -16,7 +17,7 @@ function configurationArgument(value: string) {
 export function spawnSshBridge(
   input: SshComputerInput,
   expectedInstanceId?: string,
-  env = process.env,
+  env: NodeJS.ProcessEnv = terminalEnvironment.childEnvironment(),
 ): ChildProcessWithoutNullStreams {
   const target = sshComputerInputSchema.parse(input);
   const handshake = hostConnectSchema.parse({

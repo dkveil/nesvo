@@ -328,6 +328,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to choose its autonomy level.',
   'tool-path':
     'Update this computer’s Nesvo host and reconnect to manage the PATH its sessions receive.',
+  'terminal-environment':
+    'Update this computer’s Nesvo host and reconnect to manage the terminal environment its sessions receive.',
   'coordinator-workers':
     'Update the Nesvo host on this computer and reconnect to manage coordinator workers.',
   'worker-restart':
@@ -469,6 +471,12 @@ function requiredCapability(
   if (method === 'claude-autonomy') return 'claude-autonomy';
   if (method === 'computer-autonomy') return 'computer-autonomy';
   if (method === 'read-tool-path') return 'tool-path';
+  if (
+    method === 'read-terminal-environment' ||
+    method === 'refresh-terminal-environment' ||
+    method === 'probe-terminal-environment'
+  )
+    return 'terminal-environment';
   if (method === 'repository-trust-settings') return 'repository-trust-rules';
   if (method === 'custom-worktree-providers')
     return 'custom-worktree-providers';
@@ -1548,6 +1556,9 @@ export class ComputerManager {
       'claude-autonomy': 'claude-autonomy',
       'computer-autonomy': 'computer-autonomy',
       'read-tool-path': 'tool-path',
+      'read-terminal-environment': 'terminal-environment',
+      'refresh-terminal-environment': 'terminal-environment',
+      'probe-terminal-environment': 'terminal-environment-probe',
       'repository-trust-settings': 'repository-trust-settings',
       'custom-worktree-providers': 'custom-worktree-providers',
       'provider-usage-gates': 'provider-usage-gates',
@@ -1675,7 +1686,10 @@ export class ComputerManager {
       case 'computer-autonomy':
         return response.result;
       case 'tool-path':
+      case 'terminal-environment':
         return response.diagnostics;
+      case 'terminal-environment-probe':
+        return response.probe;
       case 'repository-trust-settings':
       case 'external-session-messages':
         return response.settings;

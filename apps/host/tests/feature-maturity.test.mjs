@@ -31,7 +31,12 @@ function bounded(promise, description, timeout = 15_000) {
 
 function launch(directory) {
   const child = spawn(process.execPath, [hostPath], {
-    env: { ...process.env, NESVO_DATA_DIR: directory, NESVO_TEST_MODE: '1' },
+    env: {
+      ...process.env,
+      NESVO_LOGIN_SHELL: 'off',
+      NESVO_DATA_DIR: directory,
+      NESVO_TEST_MODE: '1',
+    },
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });

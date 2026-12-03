@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/host.ts",
     "./mobile": "./src/mobile/gateway.ts",
-    "./ssh-transport": "./src/ssh-transport.ts"
+    "./ssh-transport": "./src/ssh-transport.ts",
+    "./terminal-environment": "./src/environment/desktop.ts"
   },
   "bin": {
     "nesvo": "./dist/cli.js"

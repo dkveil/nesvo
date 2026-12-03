@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { migrateRestrictions } from '../../../host/src/restrictions-migration';
+import { terminalEnvironment } from '@nesvo/host/terminal-environment';
 
 const windowsJoin =
   /^[ \t]*(?:AzureAdJoined|DomainJoined)[ \t]*:[ \t]*YES[ \t]*\r?$/im;
@@ -37,7 +38,10 @@ function detectManagedDevice(): Promise<boolean> {
         timeout: 3000,
         maxBuffer: 128 * 1024,
         windowsHide: true,
-        env: { ...process.env, LC_ALL: 'C' },
+        env: {
+          ...terminalEnvironment.pick(['PATH', 'SystemRoot', 'HOME']),
+          LC_ALL: 'C',
+        },
       },
       (error, stdout) => resolve(!error && isManagedDevice(platform, stdout)),
     );

@@ -44,6 +44,7 @@ import {
 import { filterResultText, type EvidenceStore } from './evidence';
 import { emptyProjectProfile, projectChecks } from './project-checks';
 import type { WorkflowRunStore } from './store';
+import { terminalEnvironment } from '../environment/source';
 
 export const NO_AUTHOR_ATTENTION = 'No author session on this host';
 export const EXECUTOR_UNAVAILABLE = 'Executor not available';
@@ -103,6 +104,7 @@ export type StepExecution = {
   signal: AbortSignal;
   evidence: StepEvidence;
   environment: NodeJS.ProcessEnv;
+  environmentTrust?: 'full' | 'restricted';
   now: () => Date;
   link: (sessionId: string) => void;
   saveDeliveredRules?: (
@@ -196,6 +198,7 @@ export type RunnerPorts = {
   stopChildren?: (runId: string) => void;
   createManualSession?: (run: WorkflowRun) => string;
   environment?: NodeJS.ProcessEnv;
+  environmentTrust?: (run: WorkflowRun) => Promise<'full' | 'restricted'>;
   browserSteps?: boolean;
   projectBrowser?: () => boolean;
   ruleMetrics?: {
@@ -857,7 +860,14 @@ export class WorkflowRunner {
   private readonly triaging = new Map<string, AbortController>();
   private readonly stopChildren: RunnerPorts['stopChildren'];
   private readonly createManualSession: RunnerPorts['createManualSession'];
-  private readonly environment: NodeJS.ProcessEnv;
+  private readonly environmentPort: NodeJS.ProcessEnv | undefined;
+  private readonly environmentTrust:
+    | ((run: WorkflowRun) => Promise<'full' | 'restricted'>)
+    | undefined;
+
+  private get environment(): NodeJS.ProcessEnv {
+    return this.environmentPort ?? terminalEnvironment.host();
+  }
   private readonly browserSteps: boolean;
   private readonly projectBrowser: () => boolean;
   private readonly ruleMetrics: RunnerPorts['ruleMetrics'];
@@ -883,7 +893,8 @@ export class WorkflowRunner {
     this.review = ports.review;
     this.stopChildren = ports.stopChildren;
     this.createManualSession = ports.createManualSession;
-    this.environment = ports.environment ?? process.env;
+    this.environmentPort = ports.environment;
+    this.environmentTrust = ports.environmentTrust;
     this.browserSteps = ports.browserSteps === true;
     this.projectBrowser = ports.projectBrowser ?? (() => false);
     this.ruleMetrics = ports.ruleMetrics;
@@ -1691,7 +1702,24 @@ export class WorkflowRunner {
         ? untilExecutor
         : (this.executors[definition.type] ?? unavailableExecutor);
     const done = Promise.resolve()
-      .then(() => executor(execution))
+      .then(() =>
+        this.environmentPort
+          ? undefined
+          : terminalEnvironment.prepareFolder(execution.run.directory),
+      )
+      .then(async () => {
+        execution.environment =
+          this.environmentPort ??
+          terminalEnvironment.host(execution.run.directory);
+        execution.environmentTrust =
+          run.workflow.source.scope === 'global' &&
+          definition.source.scope === 'global'
+            ? 'full'
+            : ((await this.environmentTrust?.(execution.run).catch(
+                () => 'restricted' as const,
+              )) ?? 'full');
+        return executor(execution);
+      })
       .catch((): StepOutcome => ({
         kind: 'result',
         result: this.verdict(

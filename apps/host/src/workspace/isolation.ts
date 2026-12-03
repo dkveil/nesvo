@@ -30,6 +30,7 @@ import {
   readGitPointer,
   readWorktreeFile,
 } from './worktree-files';
+import { terminalEnvironment } from '../environment/source';
 
 const GIT_QUERY_TIMEOUT_MS = 10_000;
 const GIT_CHANGE_TIMEOUT_MS = 60_000;
@@ -174,12 +175,12 @@ function pathExists(path: string): boolean {
   }
 }
 
-function gitEnvironment(): NodeJS.ProcessEnv {
+export function gitEnvironment(): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = { GIT_TERMINAL_PROMPT: '0' };
-  for (const name of FORWARDED_ENVIRONMENT) {
-    const value = process.env[name];
+  for (const [name, value] of Object.entries(
+    terminalEnvironment.pick(FORWARDED_ENVIRONMENT),
+  ))
     if (value) environment[name] = value;
-  }
   return environment;
 }
 
@@ -193,7 +194,7 @@ function gitExecutable(): { command: string; prefix: string[] } {
       : { command: override, prefix: [] };
   }
   const name = process.platform === 'win32' ? 'git.exe' : 'git';
-  for (const directory of (process.env.PATH ?? '').split(delimiter)) {
+  for (const directory of terminalEnvironment.path().split(delimiter)) {
     const entry = directory.replace(/^"|"$/g, '');
     if (!entry || !isAbsolute(entry)) continue;
     const candidate = join(entry, name);

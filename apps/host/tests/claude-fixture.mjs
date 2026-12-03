@@ -184,6 +184,16 @@ const readUserContent = content => {
   return prompt;
 };
 const runEnvironment = () => ({
+  ...(process.env.NESVO_FIXTURE_REPORT_ENV
+    ? {
+        reported: Object.fromEntries(
+          process.env.NESVO_FIXTURE_REPORT_ENV.split(',').map(name => [
+            name,
+            process.env[name] ?? null,
+          ]),
+        ),
+      }
+    : {}),
   NESVO_RUN_ID: process.env.NESVO_RUN_ID ?? null,
   NESVO_PROJECT_ROOT: process.env.NESVO_PROJECT_ROOT ?? null,
   ...Object.fromEntries(

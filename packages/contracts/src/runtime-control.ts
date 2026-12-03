@@ -19,6 +19,7 @@ import {
   listManagerImportSchema,
 } from './manager-import';
 import { setupProfileInputSchema } from './setup-profile';
+import { terminalEnvironmentProbeInputSchema } from './terminal-environment';
 
 const actionId = z.uuid();
 const revision = z.number().int().positive();
@@ -110,6 +111,16 @@ export const runtimeOperationSchemas = {
       expectedPlanRound: z.number().int().nonnegative(),
     }),
   }),
+  'environment-read': operation('environment-read', {
+    input: z.strictObject({}),
+  }),
+  'environment-refresh': operation('environment-refresh', {
+    actionId,
+    input: z.strictObject({}),
+  }),
+  'environment-probe': operation('environment-probe', {
+    input: terminalEnvironmentProbeInputSchema,
+  }),
 };
 
 export const runtimeCommandSchema = z.discriminatedUnion('kind', [
@@ -132,6 +143,9 @@ export const runtimeCommandSchema = z.discriminatedUnion('kind', [
   runtimeOperationSchemas['session-plan'],
   runtimeOperationSchemas['worker-request'],
   runtimeOperationSchemas['worker-plan'],
+  runtimeOperationSchemas['environment-read'],
+  runtimeOperationSchemas['environment-refresh'],
+  runtimeOperationSchemas['environment-probe'],
 ]);
 
 export type RuntimeCommand = z.infer<typeof runtimeCommandSchema>;

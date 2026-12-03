@@ -15,6 +15,7 @@ import {
 } from '@nesvo/contracts';
 import { runOwnedProcess } from '../process/owned-process';
 import { readWorktreeFile } from './worktree-files';
+import { terminalEnvironment } from '../environment/source';
 
 const outputLimit = 16 * 1024;
 const sha256 = (value: Buffer | string) =>
@@ -105,19 +106,11 @@ export async function executeWorktreeSetup(
     writeFileSync(approval, '', { flag: 'wx', mode: 0o600 });
   }
 
-  const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: '1' };
-  for (const name of [
-    'PATH',
-    'HOME',
-    'USERPROFILE',
-    'SystemRoot',
-    'TEMP',
-    'TMP',
-    'TMPDIR',
-    'LANG',
-  ]) {
-    if (process.env[name]) env[name] = process.env[name];
-  }
+  await terminalEnvironment.prepareFolder(worktree);
+  const env: NodeJS.ProcessEnv = {
+    ...terminalEnvironment.childEnvironment({ folder: worktree }),
+    ELECTRON_RUN_AS_NODE: '1',
+  };
   let result: SessionWorktreeSetupResult;
   try {
     const processResult = await runOwnedProcess({

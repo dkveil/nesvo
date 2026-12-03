@@ -5,6 +5,7 @@ import {
   recordDescendants,
   signalRecorded,
 } from '../providers/process-tree';
+import { terminalEnvironment } from '../environment/source';
 
 export const cleanupTimeoutMs = 4_000;
 export const terminateGraceMs = 300;
@@ -18,7 +19,12 @@ function taskkill(pid: number): Promise<void> {
     const killer = spawn(
       join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'),
       ['/PID', String(pid), '/T', '/F'],
-      { shell: false, windowsHide: true, stdio: 'ignore' },
+      {
+        shell: false,
+        windowsHide: true,
+        stdio: 'ignore',
+        env: terminalEnvironment.pick(['SystemRoot', 'windir', 'TEMP', 'TMP']),
+      },
     );
     const timer = setTimeout(() => {
       killer.kill();

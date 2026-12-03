@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import type { Provider, TerminalResume } from '@nesvo/contracts';
+import { terminalEnvironment } from '@nesvo/host/terminal-environment';
 
 type TerminalCommand = Omit<TerminalResume, 'provider'>;
 
@@ -74,7 +75,7 @@ const LINUX_TERMINALS: {
 
 export const locateExecutable: Locate = name => {
   const folders = [
-    ...(process.env.PATH ?? '').split(delimiter),
+    ...terminalEnvironment.path().split(delimiter),
     ...(process.platform === 'win32' && process.env.LOCALAPPDATA
       ? [join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps')]
       : []),
@@ -166,7 +167,12 @@ export const launchTerminal = async (
   await new Promise<void>((resolve, reject) => {
     const child = spawn(plan.command, args, {
       cwd: plan.cwd,
-      env: environment ? { ...process.env, ...environment } : undefined,
+      env: {
+        ...terminalEnvironment.childEnvironment({
+          keepNesvo: ['NESVO_DATA_DIR'],
+        }),
+        ...environment,
+      },
       detached: true,
       stdio: 'ignore',
       windowsHide: false,

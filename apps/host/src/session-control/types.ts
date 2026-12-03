@@ -1,4 +1,5 @@
 import type {
+  environmentToolDefinitions,
   Session,
   SessionControlRefusalCode,
   SessionStageRecord,
@@ -42,7 +43,8 @@ export type SessionControlHandler = (
 
 export type SessionControlToolDefinition =
   | ReturnType<typeof sessionControlToolDefinitions>[number]
-  | ReturnType<typeof stageToolDefinitions>[number];
+  | ReturnType<typeof stageToolDefinitions>[number]
+  | ReturnType<typeof environmentToolDefinitions>[number];
 
 export type SessionControlTurn = {
   tools: SessionControlToolDefinition[];

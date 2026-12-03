@@ -1,3 +1,4 @@
+import { restrictedReferences } from '../environment/references';
 import {
   AGENT_TASK_FIELDS,
   checkGraphList,
@@ -1062,8 +1063,34 @@ async function readRoot(
   };
 }
 
+function environmentWarnings(
+  steps: Map<string, ResolvedStep>,
+): DefinitionIssue[] {
+  return [...steps.values()].flatMap(step => {
+    if (
+      step.source.scope === 'global' ||
+      (step.type !== 'command' && step.type !== 'action' && step.type !== 'check')
+    )
+      return [];
+    const needs = step.needs
+      .filter(need => need.startsWith('env:'))
+      .map(need => need.slice('env:'.length));
+    const names = restrictedReferences(step.body, needs);
+    return names.length === 0
+      ? []
+      : [
+          issue(
+            step.source.path,
+            `Step "${step.name}" reads ${names.join(', ')}. While the repository is not trusted, Nesvo runs it without secret-named variables; add needs: [${names.map(name => 'env:' + name).join(', ')}] or trust the repository`,
+            null,
+            'warning',
+          ),
+        ];
+  });
+}
+
 function stepWarnings(steps: Map<string, ResolvedStep>): DefinitionIssue[] {
-  return [...steps.values()]
+  return [...environmentWarnings(steps), ...[...steps.values()]
     .filter(
       step =>
         step.on_fail === 'fix' &&
@@ -1079,7 +1106,7 @@ function stepWarnings(steps: Map<string, ResolvedStep>): DefinitionIssue[] {
         null,
         'warning',
       ),
-    );
+    )];
 }
 
 export async function findProjectRoot(

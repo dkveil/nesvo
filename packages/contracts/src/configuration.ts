@@ -23,6 +23,7 @@ import { moveSessionGroupSchema, sessionGroupSchema } from './session-groups';
 import { allowScopeSchema } from './claude-autonomy';
 import { setupProfileRecipeSchema } from './setup-profile';
 import { toolPathDirectoriesSchema } from './tool-path';
+import { terminalEnvironmentSettingSchema } from './terminal-environment';
 import { coordinatorPolicySchema } from './session-control';
 import { workflowLaunchPolicySchema } from './workflow-launch-policy';
 import { sessionMessageWatcherDefinitionSchema } from './session-message-watchers';
@@ -159,6 +160,7 @@ export const configurationTargetSchema = z.discriminatedUnion('area', [
       'workflow-project-browser',
       'minimum-free-space',
       'tool-path',
+      'terminal-environment',
       'notifications',
       'keep-running',
       'automatic-updates',
@@ -259,6 +261,10 @@ export const configurationValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('tool-path'),
     value: toolPathDirectoriesSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('terminal-environment'),
+    value: terminalEnvironmentSettingSchema,
   }),
   z.strictObject({ kind: z.literal('authority'), value: authorityValue }),
   z.strictObject({
@@ -413,7 +419,8 @@ export const configurationMutationSchema = z
                       ? target.key
                       : target.area === 'defaults' ||
                           target.key === 'minimum-free-space' ||
-                          target.key === 'tool-path'
+                          target.key === 'tool-path' ||
+                          target.key === 'terminal-environment'
                         ? target.key
                         : target.key === 'inbox-routing'
                           ? 'route'

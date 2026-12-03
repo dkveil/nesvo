@@ -91,6 +91,7 @@ import {
   sessionControlTools,
   sessionPlanLimits,
   stageToolDefinitions,
+  environmentToolDefinitions,
   claudeCommandRefusal,
   typedClaudeCommand,
   restrictionDefinitions,
@@ -5791,7 +5792,6 @@ export class SessionService {
       !!this.options.control?.available(session);
     const control =
       this.options.control &&
-      (coordinating || hasStageTools(session)) &&
       session.runId &&
       !readOnly &&
       !outputSchema &&
@@ -5805,6 +5805,8 @@ export class SessionService {
       !session.pendingClaudeFork
         ? this.options.control
         : undefined;
+    const sessionControl =
+      !!control && (coordinating || hasStageTools(session));
     const controlCaller = { sessionId: session.id, runId: session.runId ?? '' };
     const controlReplies: ControlReplies | undefined = control
       ? new Map()
@@ -5824,10 +5826,12 @@ export class SessionService {
       control?.available(session)
     )
       session.orchestrationTools = true;
-    const controlTools = !control
+    const baseControlTools = !control
       ? undefined
       : !coordinating
-        ? stageToolDefinitions()
+        ? hasStageTools(session)
+          ? stageToolDefinitions()
+          : undefined
         : control.available(session)
           ? [
               ...sessionControlToolDefinitions().filter(
@@ -5850,6 +5854,13 @@ export class SessionService {
                 tool => tool.name === 'session_delegate',
               )
             : undefined;
+    const controlTools = !control
+      ? undefined
+      : baseControlTools
+        ? [...baseControlTools, ...environmentToolDefinitions()]
+        : session.provider === 'Codex'
+          ? undefined
+          : environmentToolDefinitions();
     const stageThread =
       session.provider === 'Codex' &&
       !canDelegate &&
@@ -6402,7 +6413,7 @@ export class SessionService {
             !attachments.length &&
             !skillId &&
             !commandRules &&
-            !(control && !session.parentId) &&
+            !(sessionControl && !session.parentId) &&
             !canDelegate &&
             !session.pendingClaudeFork &&
             !session.browser &&
