@@ -631,8 +631,8 @@ if (args.length === 1 && args[0] === '--version') {
                   },
                   secondary: null,
                 },
-                codex_other: {
-                  limitId: 'codex_other',
+                'codex:other': {
+                  limitId: 'codex:other',
                   limitName: 'Other model',
                   primary: {
                     usedPercent: 100,
