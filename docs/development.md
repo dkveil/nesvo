@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-Use Node.js 24.20.0 and Bun 1.4.0. Dependencies and lockfile are committed.
+Use Node.js 24.22.3 and Bun 1.4.0. Dependencies and lockfile are committed.
 TypeScript 6.0.3 is pinned to the supported range of the selected ESLint integration.
 Run commands from the repository root. Bun manages the workspace and scripts; Electron runs the packaged desktop and host.
 

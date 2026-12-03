@@ -6,7 +6,7 @@
   "license": "MIT",
   "packageManager": "bun@1.4.0",
   "engines": {
-    "node": ">=24.20.0 <25"
+    "node": ">=24.22.3 <25"
   },
   "workspaces": [
     "apps/design-system",
