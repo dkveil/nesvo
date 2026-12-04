@@ -27,7 +27,6 @@ import type {
 } from '@nesvo/contracts';
 import {
   effortLabel,
-  modeLabel,
   modelLabel,
   directoryLabel,
   statusLabels,
@@ -65,6 +64,7 @@ import { ModeSwitch } from '@/features/session-mode/mode-switch';
 import { isModeCycleShortcut } from '@/features/session-mode/cycle-mode';
 import {
   cycleModeChoice,
+  offeredChoices,
   type ModeChoice,
 } from '@/features/session-mode/mode-choices';
 import { choiceLabel } from '@/features/session-mode/mode-choice-labels';
@@ -199,9 +199,10 @@ export type ConversationProps = {
   pendingSelection: ModelSelection | null;
   onSelectModel: (selection: ModelSelection | null) => void;
   modes: SessionMode[];
-  pendingMode: SessionMode | null;
-  onSelectMode: (mode: SessionMode | null) => void;
+  pendingMode: ModeChoice | null;
+  onSelectMode: (mode: ModeChoice | null) => void;
   canChangeMode: boolean;
+  canPlan?: boolean;
   workflowChip?: ReactNode;
   mcpChip?: ReactNode;
   mcpNotice?: ReactNode;
@@ -271,6 +272,7 @@ export function Conversation({
   pendingMode,
   onSelectMode,
   canChangeMode,
+  canPlan = false,
   workflowChip,
   mcpChip,
   mcpNotice,
@@ -500,7 +502,13 @@ export function Conversation({
     )?.label ?? modelLabel(id);
   const selectionChanges = new Map<string, string>();
   let recorded: Session['messages'][number] | undefined;
-  let recordedMode: SessionMode | null = null;
+  const planRuns = new Set(
+    session.stageRecords.flatMap(record =>
+      record.kind === 'plan' ? [record.runId] : [],
+    ),
+  );
+  if (session.plan?.runId) planRuns.add(session.plan.runId);
+  let recordedMode: ModeChoice | null = null;
   let recordedMcp: Session['messages'][number]['mcp'] = null;
   let previousOperatorAt = '';
   for (const message of session.messages) {
@@ -527,11 +535,14 @@ export function Conversation({
       recorded = message;
     }
     if (message.mode) {
-      if (recordedMode && recordedMode !== message.mode && !modeRecorded)
+      const messageMode: ModeChoice = planRuns.has(message.runId)
+        ? 'plan'
+        : message.mode;
+      if (recordedMode && recordedMode !== messageMode && !modeRecorded)
         changes.push(
-          `Mode changed to ${modeLabel(session.provider, message.mode)}`,
+          `Mode changed to ${choiceLabel(session.provider, messageMode)}`,
         );
-      recordedMode = message.mode;
+      recordedMode = messageMode;
     }
     if (message.mcp) {
       const change = recordedMcp && mcpChangeLabel(recordedMcp, message.mcp);
@@ -555,22 +566,22 @@ export function Conversation({
             ? 'The plan decision sets the mode'
             : '';
   const currentMode: ModeChoice = planStage ? 'plan' : session.mode;
+  const offeredModes = offeredChoices(modes, canPlan);
   const modeRefusals: Partial<Record<ModeChoice, string>> = {
     ...statuses[session.provider].status?.modeRefusals,
-    ...(planStage ? {} : { plan: 'Plan applies when a new session starts.' }),
+    ...(canPlan || planStage
+      ? {}
+      : { plan: 'Update the host on this computer to plan here.' }),
   };
-  const chooseMode = (next: ModeChoice | null) => {
-    if (next === 'plan') return;
+  const chooseMode = (next: ModeChoice | null) =>
     onSelectMode(next === session.mode && next !== 'full-access' ? null : next);
-  };
   const nextCycleMode = cycleModeChoice(
     session.provider,
-    modes,
+    offeredModes,
     pendingMode ?? session.mode,
   );
   const cycleSessionMode = () => {
     const next = nextCycleMode;
-    if (next === 'plan') return;
     chooseMode(next);
     setModeNotice(
       `Mode: ${choiceLabel(session.provider, next)}${next === session.mode ? '' : ' from the next turn'}`,
@@ -1049,7 +1060,7 @@ export function Conversation({
                   <ModeSwitch
                     modeRefusals={modeRefusals}
                     provider={session.provider}
-                    offered={modes}
+                    offered={offeredModes}
                     mode={currentMode}
                     pendingMode={pendingMode}
                     disabled={!connected}

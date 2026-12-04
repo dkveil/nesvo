@@ -6,13 +6,13 @@ import {
   type DesktopSession as Session,
   type PullRequestReference,
   type RespondApprovalInput,
-  type SessionMode,
   providerModelMatches,
   routesToParent,
   type Computer,
   type RunningApp,
   type SubsessionOverview,
 } from '@nesvo/contracts';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import { History } from 'lucide-react';
 import {
   directoryLabel,
@@ -230,13 +230,10 @@ type ConversationPaneProps = {
     SetStateAction<Record<string, ModelSelection | null>>
   >;
   autonomy: ReturnType<typeof useClaudeAutonomy>;
-  pendingModeOf: (
-    target: Session,
-  ) =>
-    'read-only' | 'supervised' | 'accept-edits' | 'auto' | 'full-access' | null;
+  pendingModeOf: (target: Session) => ModeChoice | null;
   computerAutonomy: ReturnType<typeof useComputerAutonomy>;
   setModeSelections: Dispatch<
-    SetStateAction<Record<string, SessionMode | null>>
+    SetStateAction<Record<string, ModeChoice | null>>
   >;
   setFullAccessTarget: Dispatch<SetStateAction<Session | null>>;
   supportsModes: (hostId: string) => boolean;
@@ -753,6 +750,9 @@ export function ConversationPane({
             }));
         }}
         canChangeMode={supportsModes(selectedHostId)}
+        canPlan={
+          !!selectedComputer?.capabilities.includes('session-plan-turns')
+        }
         attachments={{
           ...attachmentDraft(selectedKey, selectedHostId),
           support: attachmentSupport({
@@ -821,9 +821,9 @@ export function ConversationPane({
             configuration={mcpConfiguration}
             connections={mcpConnections}
             provider={selected.provider}
-            readOnly={
-              (pendingModeOf(selected) ?? selected.mode) === 'read-only'
-            }
+            readOnly={['read-only', 'plan'].includes(
+              pendingModeOf(selected) ?? selected.mode,
+            )}
             isolated={isolatedMcp}
             disabled={connection !== 'ready'}
             unsupported={!supportsMcp(selectedHostId)}

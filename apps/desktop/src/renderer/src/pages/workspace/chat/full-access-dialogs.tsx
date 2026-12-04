@@ -1,8 +1,5 @@
-import type {
-  DesktopSession as Session,
-  SessionMode,
-  WorkflowRun,
-} from '@nesvo/contracts';
+import type { DesktopSession as Session, WorkflowRun } from '@nesvo/contracts';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import type { Provider } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
 import { FullAccessDialog } from '@/features/session-mode/full-access-dialog';
@@ -27,7 +24,7 @@ type FullAccessDialogsProps = {
   fullAccessTarget: Session | null;
   setFullAccessTarget: Dispatch<SetStateAction<Session | null>>;
   setModeSelections: Dispatch<
-    SetStateAction<Record<string, SessionMode | null>>
+    SetStateAction<Record<string, ModeChoice | null>>
   >;
   rememberWorkflowConfirmation: (runId: string) => void;
 };

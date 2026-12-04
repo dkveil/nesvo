@@ -5,7 +5,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { SessionMode } from '@nesvo/contracts';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import type { ThreadSetup } from '@/features/new-thread';
 import type { SelectedSkill } from '@/features/select-skill';
 import type { ModelSelection } from '@/widgets/conversation';
@@ -34,9 +34,9 @@ export function useDraftState() {
       sent && previous[key] === sent ? { ...previous, [key]: null } : previous,
     );
   const [modeSelections, setModeSelections] = useState<
-    Record<string, SessionMode | null>
+    Record<string, ModeChoice | null>
   >({});
-  const clearModeSelection = (key: string, sent: SessionMode | null) =>
+  const clearModeSelection = (key: string, sent: ModeChoice | null) =>
     setModeSelections(previous =>
       sent && previous[key] === sent ? { ...previous, [key]: null } : previous,
     );

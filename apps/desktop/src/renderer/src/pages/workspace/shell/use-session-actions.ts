@@ -4,12 +4,12 @@ import type {
   SessionGroup,
   DesktopSession as Session,
   ForkSessionInput,
-  SessionMode,
   PromptSkill,
 } from '@nesvo/contracts';
 import { errorDetail, type SessionFilterKeys } from '@/entities/session';
 import { entityKey } from '@/shared/lib/host-key';
 import type { ModelSelection } from '@/widgets/conversation';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import { useHousekeeping } from './use-housekeeping';
 import { desktopApi } from '../model/use-sessions';
 import { resumeCandidates } from '@/features/resume-session/resume-candidates';
@@ -105,7 +105,7 @@ type UseHousekeepingActionsInput = {
   setForkTarget: Dispatch<SetStateAction<Session | null>>;
   setRestartError: Dispatch<SetStateAction<string>>;
   setModeSelections: Dispatch<
-    SetStateAction<Record<string, SessionMode | null>>
+    SetStateAction<Record<string, ModeChoice | null>>
   >;
   setModelSelections: Dispatch<
     SetStateAction<Record<string, ModelSelection | null>>

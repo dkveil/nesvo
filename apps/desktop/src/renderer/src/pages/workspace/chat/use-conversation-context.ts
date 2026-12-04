@@ -1,7 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import {
   type DesktopSession as Session,
-  type SessionMode,
   listSubsessions,
   subsessionOverview,
   type Computer,
@@ -33,7 +33,7 @@ type UseConversationAutonomyInput = {
   supportsAutonomy: (hostId: string) => boolean;
   computerAutonomy: ReturnType<typeof useComputerAutonomy>;
   supportsModes: (hostId: string) => boolean;
-  modeSelections: Record<string, SessionMode | null>;
+  modeSelections: Record<string, ModeChoice | null>;
 };
 
 export function useConversationAutonomy({

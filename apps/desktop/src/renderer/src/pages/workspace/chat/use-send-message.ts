@@ -1,4 +1,5 @@
 import { isCostBudgetRefusal } from '@/shared/lib/cost-budget-refusal';
+import type { ModeChoice } from '@/features/session-mode/mode-choices';
 import {
   useRef,
   useState,
@@ -10,7 +11,6 @@ import type {
   DesktopSession as Session,
   CodeComment,
   MessageAttachment,
-  SessionMode,
   Computer,
 } from '@nesvo/contracts';
 import { errorDetail, type ProviderState } from '@/entities/session';
@@ -50,7 +50,7 @@ export function useSendState() {
         skillId?: string;
         skillHash?: string;
         selection: ModelSelection | null;
-        mode: SessionMode | null;
+        mode: ModeChoice | null;
         attachmentIds: string;
         messageId: string;
       }
@@ -77,7 +77,7 @@ type UseSendMessageInput = {
         skillId?: string;
         skillHash?: string;
         selection: ModelSelection | null;
-        mode: SessionMode | null;
+        mode: ModeChoice | null;
         attachmentIds: string;
         messageId: string;
       }
@@ -98,10 +98,7 @@ type UseSendMessageInput = {
   selected: Session | undefined;
   orchestration: boolean;
   selectedComputer: Computer | undefined;
-  pendingModeOf: (
-    target: Session,
-  ) =>
-    'read-only' | 'supervised' | 'accept-edits' | 'auto' | 'full-access' | null;
+  pendingModeOf: (target: Session) => ModeChoice | null;
   modelSelections: Record<string, ModelSelection | null>;
   selectedKey: string;
   selectedSkills: Record<string, SelectedSkill | null>;
@@ -114,7 +111,7 @@ type UseSendMessageInput = {
   draftVersions: RefObject<Record<string, number>>;
   setDrafts: Dispatch<SetStateAction<Record<string, string>>>;
   clearModelSelection: (key: string, sent: ModelSelection | null) => void;
-  clearModeSelection: (key: string, sent: SessionMode | null) => void;
+  clearModeSelection: (key: string, sent: ModeChoice | null) => void;
   setSelectedSkills: Dispatch<
     SetStateAction<Record<string, SelectedSkill | null>>
   >;
@@ -123,7 +120,7 @@ type UseSendMessageInput = {
     SetStateAction<Record<string, ModelSelection | null>>
   >;
   setModeSelections: Dispatch<
-    SetStateAction<Record<string, SessionMode | null>>
+    SetStateAction<Record<string, ModeChoice | null>>
   >;
   stopping: RefObject<Set<string>>;
 };
@@ -166,7 +163,7 @@ export function useSendMessage({
     onAcknowledge: () => void,
     queued = false,
     selection: ModelSelection | null = null,
-    mode: SessionMode | null = null,
+    mode: ModeChoice | null = null,
     attachments: readonly MessageAttachment[] = [],
     codeComments: readonly CodeComment[] = [],
   ) => {
@@ -219,7 +216,7 @@ export function useSendMessage({
         ...(selection
           ? { model: selection.model, effort: selection.effort }
           : {}),
-        ...(mode ? { mode } : {}),
+        ...(mode === 'plan' ? { plan: true } : mode ? { mode } : {}),
         ...(attachments.length
           ? {
               attachments: supportsInlineAttachments(hostId)
