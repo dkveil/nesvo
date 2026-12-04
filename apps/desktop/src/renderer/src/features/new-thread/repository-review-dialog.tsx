@@ -7,13 +7,7 @@ import type {
 } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 import { RepositoryDecision } from '@/features/session-mcp/mcp-repository-notice';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/ui/dialog';
+import { Dialog, DialogContent } from '@/shared/ui/dialog';
 
 export type RepositoryReviewDialogProps = {
   api: Pick<DesktopApi, 'listMcpServers' | 'trustRepositoryMcp'>;
@@ -71,13 +65,13 @@ export function RepositoryReviewDialog({
         if (!pending) onOpenChange(open);
       }}
     >
-      <DialogContent size="xl" showCloseButton={!pending}>
-        <DialogHeader>
-          <DialogTitle>Review repository</DialogTitle>
-          <DialogDescription>
-            {repository.name} · {current.provider}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        surface="panel"
+        size="xl"
+        scroll="body"
+        className="flex flex-col"
+        showCloseButton={!pending}
+      >
         <RepositoryDecision
           key={repository.fingerprint}
           draft

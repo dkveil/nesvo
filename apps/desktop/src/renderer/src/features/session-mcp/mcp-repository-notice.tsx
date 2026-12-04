@@ -1,66 +1,27 @@
-﻿import { Text } from '@/shared/ui/text';
+﻿import { FileCodeIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { repositoryPatternSchema, type McpServerList } from '@nesvo/contracts';
+import { errorDetail, ProviderGlyph } from '@/entities/session';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
-import { errorDetail } from '@/entities/session';
 import { CodeBlock } from '@/shared/ui/code-block';
 import {
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  DialogFooter,
-  DialogCancel,
 } from '@/shared/ui/dialog';
+import { DisabledHint } from '@/shared/ui/disabled-hint';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { StatusMessage } from '@/shared/ui/status-message';
-import {
-  repositoryPatternSchema,
-  type McpRepositoryLaunch,
-  type McpServerList,
-} from '@nesvo/contracts';
-import { useRef, useState } from 'react';
+import { Text } from '@/shared/ui/text';
+import { RepositoryDefinitions } from './repository-definitions';
 import type { McpConfiguration } from './use-mcp-configuration';
-import { Separator } from '@/shared/ui/separator';
-import { KeyValueList } from '@/shared/ui/key-value-list';
-
-function ReviewValue({
-  label,
-  value,
-  full,
-}: McpRepositoryLaunch['fields'][number] & { full?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const limit = 104;
-  const characters = Array.from(value);
-  const hidden = full ? 0 : characters.length - limit;
-  const preview =
-    hidden > 0 && !expanded
-      ? characters.slice(0, limit).join('') + '…(+' + hidden + ' chars)'
-      : value;
-  return (
-    <>
-      <Text mono breakAnywhere className="whitespace-pre-wrap" dir="ltr">
-        {preview || '""'}
-      </Text>
-      {hidden > 0 && (
-        <Button
-          type="button"
-          size="inline"
-          variant="link"
-          className="ml-1"
-          aria-expanded={expanded}
-          aria-label={
-            (expanded ? 'Collapse ' : 'Expand ') + label.toLowerCase()
-          }
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? 'Collapse' : 'Expand'}
-        </Button>
-      )}
-    </>
-  );
-}
 
 export function McpRepositoryNotice({
   configuration,
@@ -96,6 +57,73 @@ export function McpRepositoryNotice({
   );
 }
 
+type RepositoryRaw = NonNullable<
+  NonNullable<McpServerList['repository']>['rawReview']
+>;
+
+type RawDefinitionsDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  raw: RepositoryRaw | undefined;
+  error: string | undefined;
+};
+
+function RawDefinitionsDialog({
+  open,
+  onOpenChange,
+  raw,
+  error,
+}: RawDefinitionsDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        surface="panel"
+        size="xl"
+        scroll="body"
+        className="flex flex-col"
+      >
+        <DialogHeader>
+          <DialogTitle>Raw repository definitions</DialogTitle>
+          <DialogDescription>
+            MCP and hook sections from the host’s configuration files. Plain
+            credential tokens are masked.
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <StatusMessage variant="notice" tone="error">
+            {error}
+          </StatusMessage>
+        ) : raw ? (
+          <div
+            className="-mx-6 min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6"
+            aria-label="Source files"
+            role="region"
+            tabIndex={0}
+          >
+            {raw.files.map(file => (
+              <CodeBlock
+                key={file.path}
+                label={file.path}
+                code={file.text}
+                dir="ltr"
+                maxHeightClassName={null}
+                copyable={false}
+                wrap
+              />
+            ))}
+          </div>
+        ) : (
+          <StatusMessage tone="loading">
+            Loading repository definitions…
+          </StatusMessage>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type RepositoryFrame = 'dialog' | 'panel' | 'inline';
+
 export function RepositoryDecision({
   configuration,
   repository,
@@ -110,13 +138,20 @@ export function RepositoryDecision({
   onClose?: () => void;
   draft?: boolean;
 }) {
-  const [raw, setRaw] = useState<typeof repository.rawReview>();
+  const [raw, setRaw] = useState<RepositoryRaw>();
   const [rawError, setRawError] = useState<string>();
+  const [rawOpen, setRawOpen] = useState(false);
   const rawRequest = useRef(0);
+  const frame: RepositoryFrame = draft
+    ? 'dialog'
+    : onClose
+      ? 'panel'
+      : 'inline';
   const identity = repository.identity;
   const managedReview =
     draft || (!!onClose && identity && identity.status !== 'unverified');
   const remote = identity?.status === 'remote' ? identity.remote : undefined;
+  const provider = configuration.list?.provider;
   const [pattern, setPattern] = useState(remote?.replace(/[^/]+$/, '*') ?? '');
   const [editingPattern, setEditingPattern] = useState(false);
   const parsedPattern = repositoryPatternSchema.safeParse(pattern.trim());
@@ -127,7 +162,22 @@ export function RepositoryDecision({
       definition.change !== 'removed' &&
       definition.launches?.some(launch => launch.requiresRawReview),
   );
+  const rawReason =
+    requiresRawReview && !raw
+      ? 'Review the raw definitions before trusting this repository.'
+      : '';
+  const issues =
+    unavailable || managedReview ? (configuration.list?.issues ?? []) : [];
+  const explanation = unavailable
+    ? provider === 'Claude Code'
+      ? 'Project instructions and settings will not load until the repository can be reviewed.'
+      : 'Repository MCP servers and hooks are paused until the repository can be reviewed.'
+    : repository.changed
+      ? 'Repository definitions changed and are paused until you trust them again.'
+      : 'Repository definitions stay paused until you trust them.';
+  const buttonSize = frame === 'dialog' ? 'lg' : 'sm';
   const showRaw = (open: boolean) => {
+    setRawOpen(open);
     const request = ++rawRequest.current;
     if (!open || raw) return;
     setRawError(undefined);
@@ -140,186 +190,93 @@ export function RepositoryDecision({
       },
     );
   };
-  return (
-    <div className="space-y-2">
-      <StatusMessage
-        variant="notice"
-        tone="warning"
-        title={
-          unavailable
-            ? 'Repository configuration is paused'
-            : 'Trust this repository’s configuration?'
-        }
-      >
-        {unavailable
-          ? configuration.list?.provider === 'Claude Code'
-            ? 'Project instructions and settings will not load until the repository can be reviewed.'
-            : 'Repository MCP servers and hooks are paused until the repository can be reviewed.'
-          : repository.changed
-            ? 'Repository definitions changed and are paused until you trust them again.'
-            : 'Repository definitions stay paused until you trust them.'}
-      </StatusMessage>
-      <Text
-        as="div"
-        size="xs"
-        className="max-h-64 space-y-2 overflow-auto px-3"
-        aria-label="Repository integration details"
-        role="region"
-        tabIndex={0}
-      >
-        {remote && managedReview && (
-          <Text as="p" tone="muted">
-            {remote}
-          </Text>
-        )}
-        {(unavailable || managedReview) &&
-          configuration.list?.issues.map(issue => (
-            <Text key={issue} as="p" tone="warning" breakAnywhere>
-              {issue}
-            </Text>
-          ))}
-        {repository.definitions.map((definition, index) => (
-          <div key={definition.id} className="space-y-2">
-            {index > 0 && <Separator />}
-            <Text as="div" tone="muted" breakAnywhere>
-              <Text as="strong" tone="default" weight="medium">
-                {definition.name}
-              </Text>
-              {' · '}
-              {definition.detail}
-              {definition.change
-                ? ' · ' +
-                  { added: 'Added', changed: 'Changed', removed: 'Removed' }[
-                    definition.change
-                  ]
-                : ''}
-              {definition.approval &&
-                ' · ' +
-                  {
-                    approved: 'Approved',
-                    withheld: 'Withheld',
-                    advisory: 'Advisory',
-                  }[definition.approval]}
-            </Text>
-            {definition.launches?.map((launch, index) => (
-              <div key={index} className="mt-1">
-                {launch.kind && (
-                  <Text as="div" weight="medium">
-                    {launch.kind}
-                  </Text>
-                )}
-                {launch.containsShellExpansion && (
-                  <Text as="p" tone="warning">
-                    Contains shell expansion
-                  </Text>
-                )}
-                {launch.requiresRawReview && (
-                  <Text as="p" tone="warning">
-                    Review the raw definition
-                  </Text>
-                )}
-                <KeyValueList
-                  entries={launch.fields.map((field, fieldIndex) => ({
-                    key: String(fieldIndex),
-                    label: field.label,
-                    value: (
-                      <ReviewValue
-                        full={
-                          launch.containsShellExpansion ||
-                          launch.requiresRawReview
-                        }
-                        {...field}
-                      />
-                    ),
-                  }))}
-                />
-              </div>
-            ))}
-          </div>
-        ))}
-      </Text>
-      <div className="flex justify-end gap-1">
-        {!unavailable && (
-          <Dialog onOpenChange={showRaw}>
-            <DialogTrigger asChild>
-              <Button type="button" variant="ghost" size="sm">
-                View raw definitions
-              </Button>
-            </DialogTrigger>
-            <DialogContent size="xl">
-              <DialogHeader>
-                <DialogTitle>Raw repository definitions</DialogTitle>
-                <DialogDescription>
-                  MCP and hook sections from the host’s configuration files.
-                  Plain credential tokens are masked.
-                </DialogDescription>
-              </DialogHeader>
-              {rawError ? (
-                <StatusMessage variant="notice" tone="error">
-                  {rawError}
-                </StatusMessage>
-              ) : raw ? (
-                <div
-                  className="max-h-96 min-w-0 space-y-4 overflow-auto"
-                  aria-label="Source files"
-                  role="region"
-                  tabIndex={0}
-                >
-                  {raw.files.map(file => (
-                    <div key={file.path} className="space-y-1">
-                      <Text
-                        as="p"
-                        size="xs"
-                        tone="muted"
-                        mono
-                        breakAnywhere
-                        dir="ltr"
-                      >
-                        {file.path}
-                      </Text>
-                      <CodeBlock
-                        code={file.text}
-                        dir="ltr"
-                        maxHeightClassName="max-h-none"
-                        copyable={false}
-                        wrap
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <StatusMessage tone="loading">
-                  Loading repository definitions…
-                </StatusMessage>
-              )}
-            </DialogContent>
-          </Dialog>
-        )}
+  const reviewRaw = unavailable ? undefined : () => showRaw(true);
+  const actions = (
+    <>
+      {!unavailable && (
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
-          disabled={configuration.pending}
-          onClick={() => {
-            if (managedReview)
-              void configuration.trust(undefined, {
-                action: 'defer',
-                actionId: crypto.randomUUID(),
-              });
-            else configuration.dismiss();
-            onClose?.();
-          }}
+          variant={frame === 'dialog' ? 'quiet' : 'ghost'}
+          size={buttonSize}
+          className={cn(frame === 'dialog' && 'sm:mr-auto')}
+          aria-haspopup="dialog"
+          onClick={() => showRaw(true)}
         >
-          Not now
+          {frame === 'dialog' && <FileCodeIcon />}
+          View raw definitions
         </Button>
-        {!unavailable && (
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size={buttonSize}
+        disabled={configuration.pending}
+        onClick={() => {
+          if (managedReview)
+            void configuration.trust(undefined, {
+              action: 'defer',
+              actionId: crypto.randomUUID(),
+            });
+          else configuration.dismiss();
+          onClose?.();
+        }}
+      >
+        Not now
+      </Button>
+      {!unavailable && managedReview && remote && (
+        <Dialog open={editingPattern} onOpenChange={setEditingPattern}>
+          <DialogTrigger asChild>
+            <Button
+              variant="outline"
+              size={buttonSize}
+              disabled={configuration.pending || !!rawReason}
+            >
+              Trust pattern
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Trust repository pattern</DialogTitle>
+              <DialogDescription>
+                Approve this repository’s reviewed definitions and allow
+                matching repository identities.
+              </DialogDescription>
+            </DialogHeader>
+            <Field id="review-repository-pattern" label="Repository pattern">
+              <Input
+                id="review-repository-pattern"
+                value={pattern}
+                onChange={event => setPattern(event.target.value)}
+              />
+            </Field>
+            <DialogFooter>
+              <DialogCancel />
+              <Button
+                size="lg"
+                disabled={!parsedPattern.success || configuration.pending}
+                onClick={() => {
+                  if (!parsedPattern.success) return;
+                  setEditingPattern(false);
+                  void configuration.trust(raw?.token, {
+                    action: 'approve',
+                    actionId: crypto.randomUUID(),
+                    pattern: parsedPattern.data,
+                  });
+                }}
+              >
+                Trust pattern
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+      {!unavailable && (
+        <DisabledHint reason={rawReason}>
           <Button
             type="button"
-            size="sm"
+            size={buttonSize}
             disabled={
-              configuration.pending ||
-              configuration.loading ||
-              (requiresRawReview && !raw)
+              configuration.pending || configuration.loading || !!rawReason
             }
             onClick={() =>
               void configuration.trust(
@@ -335,59 +292,106 @@ export function RepositoryDecision({
           >
             {managedReview ? 'Trust this repository' : 'Trust'}
           </Button>
+        </DisabledHint>
+      )}
+    </>
+  );
+  return (
+    <div
+      className={cn(
+        'space-y-3',
+        frame === 'dialog' && 'flex min-h-0 flex-1 flex-col gap-5 space-y-0',
+      )}
+    >
+      {frame === 'dialog' ? (
+        <DialogHeader className="gap-2">
+          <DialogTitle>Review repository</DialogTitle>
+          <Text
+            as="div"
+            size="xs"
+            tone="muted"
+            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            <Text weight="medium" tone="default" breakAnywhere>
+              {repository.name}
+            </Text>
+            {remote && (
+              <Text mono breakAnywhere dir="ltr">
+                {remote}
+              </Text>
+            )}
+            {provider && (
+              <span className="inline-flex items-center gap-1.5">
+                <ProviderGlyph provider={provider} />
+                {provider}
+              </span>
+            )}
+          </Text>
+          <DialogDescription>{explanation}</DialogDescription>
+        </DialogHeader>
+      ) : (
+        <StatusMessage
+          variant="notice"
+          tone="warning"
+          title={
+            unavailable
+              ? 'Repository configuration is paused'
+              : 'Trust this repository’s configuration?'
+          }
+        >
+          {explanation}
+        </StatusMessage>
+      )}
+      <Text
+        as="div"
+        size="xs"
+        className={cn(
+          'space-y-4',
+          frame === 'dialog' &&
+            '-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6',
+          frame === 'inline' && 'max-h-64 overflow-y-auto px-3',
         )}
-        {!unavailable && managedReview && remote && (
-          <Dialog open={editingPattern} onOpenChange={setEditingPattern}>
-            <DialogTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={configuration.pending || (requiresRawReview && !raw)}
-              >
-                Trust pattern
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Trust repository pattern</DialogTitle>
-                <DialogDescription>
-                  Approve this repository’s reviewed definitions and allow
-                  matching repository identities.
-                </DialogDescription>
-              </DialogHeader>
-              <Field id="review-repository-pattern" label="Repository pattern">
-                <Input
-                  id="review-repository-pattern"
-                  value={pattern}
-                  onChange={event => setPattern(event.target.value)}
-                />
-              </Field>
-              <DialogFooter>
-                <DialogCancel />
-                <Button
-                  size="lg"
-                  disabled={!parsedPattern.success || configuration.pending}
-                  onClick={() => {
-                    if (!parsedPattern.success) return;
-                    setEditingPattern(false);
-                    void configuration.trust(raw?.token, {
-                      action: 'approve',
-                      actionId: crypto.randomUUID(),
-                      pattern: parsedPattern.data,
-                    });
-                  }}
-                >
-                  Trust pattern
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+        aria-label="Repository integration details"
+        role="region"
+        tabIndex={0}
+      >
+        {remote && frame === 'panel' && (
+          <Text as="p" tone="muted" mono breakAnywhere dir="ltr">
+            {remote}
+          </Text>
         )}
-      </div>
+        {issues.length > 0 && (
+          <div className="space-y-1">
+            {issues.map(issue => (
+              <StatusMessage key={issue} tone="warning">
+                {issue}
+              </StatusMessage>
+            ))}
+          </div>
+        )}
+        <RepositoryDefinitions
+          definitions={repository.definitions}
+          rawReviewed={!!raw}
+          onReviewRaw={reviewRaw}
+        />
+      </Text>
       {configuration.error && (
         <StatusMessage variant="notice" tone="error">
           {configuration.error}
         </StatusMessage>
+      )}
+      {frame === 'dialog' ? (
+        <DialogFooter>{actions}</DialogFooter>
+      ) : (
+        <div className="flex flex-wrap justify-end gap-1">{actions}</div>
+      )}
+      {!unavailable && (
+        <RawDefinitionsDialog
+          open={rawOpen}
+          onOpenChange={showRaw}
+          raw={raw}
+          error={rawError}
+        />
       )}
     </div>
   );
