@@ -16,6 +16,7 @@ import {
   PROJECT_DIRECTORY,
   SECOND_PROJECT_DIRECTORY,
 } from '../fixtures/sessions';
+import { localComputer, sshComputer } from '../fixtures/computers';
 import { stubApi } from '../fixtures/stub-api';
 import { byLabel, press, waitFor } from '../scenario-play';
 import { DialogHarness } from '../session-list/dialog-harness';
@@ -100,7 +101,7 @@ const repositoryDialog = (
 
 export const newSessionScreen: Scenario = {
   id: 'S01',
-  name: 'New session screen with pickers',
+  name: 'New session screen on the only connected computer',
   width: 'chat',
   height: 640,
   render: context => <NewThreadHarness context={context} />,
@@ -150,12 +151,13 @@ export const newSessionIsolatedFolder: Scenario = {
 
 export const newSessionComputerPicker: Scenario = {
   id: 'S01d',
-  name: 'Computer picker with the default browser state',
+  name: 'Computer picker with two computers and the default browser state',
   width: 'chat',
   height: 640,
   render: context => (
     <NewThreadHarness
       context={context}
+      computers={[localComputer(), sshComputer()]}
       setup={{ provider: 'Claude Code', model: 'sonnet' }}
     />
   ),

@@ -251,6 +251,9 @@ export function NewThread({
   }, []);
   const computer = computers.find(item => item.id === setup.hostId);
   const connected = computer?.status === 'connected';
+  const chooseComputer =
+    !connected ||
+    computers.filter(item => item.status === 'connected').length > 1;
   const worktreeAvailable =
     !piped &&
     gitRepository &&
@@ -975,45 +978,48 @@ export function NewThread({
                   }
                   onChange={chooseMode}
                 />
-                <HostPicker
-                  computers={computers}
-                  defaultFolders={defaultFolders}
-                  hostId={setup.hostId}
-                  disabled={pending}
-                  browser={browserState}
-                  onChange={hostId => {
-                    if (hostId !== setup.hostId) {
-                      setSkill(null);
-                      changeWorkflow(null);
-                      setWorktreeChoice(null);
-                      setWorktreeBranch('');
+                {chooseComputer && (
+                  <HostPicker
+                    computers={computers}
+                    defaultFolders={defaultFolders}
+                    hostId={setup.hostId}
+                    disabled={pending}
+                    browser={browserState}
+                    onChange={hostId => {
+                      if (hostId !== setup.hostId) {
+                        setSkill(null);
+                        changeWorkflow(null);
+                        setWorktreeChoice(null);
+                        setWorktreeBranch('');
+                      }
+                      const previousDefault =
+                        defaultFolders[setup.hostId] ?? '';
+                      const keepsDefault =
+                        !setup.directory.trim() ||
+                        setup.directory.trim() === previousDefault;
+                      onSetupChange({
+                        ...setup,
+                        hostId,
+                        directory:
+                          hostId !== setup.hostId && keepsDefault
+                            ? (defaultFolders[hostId] ?? '')
+                            : setup.directory,
+                        profileId:
+                          hostId === setup.hostId
+                            ? setup.profileId
+                            : accountFor(hostId, setup.provider),
+                      });
+                    }}
+                    onManageComputers={
+                      isVisible('computers') ? onManageComputers : undefined
                     }
-                    const previousDefault = defaultFolders[setup.hostId] ?? '';
-                    const keepsDefault =
-                      !setup.directory.trim() ||
-                      setup.directory.trim() === previousDefault;
-                    onSetupChange({
-                      ...setup,
-                      hostId,
-                      directory:
-                        hostId !== setup.hostId && keepsDefault
-                          ? (defaultFolders[hostId] ?? '')
-                          : setup.directory,
-                      profileId:
-                        hostId === setup.hostId
-                          ? setup.profileId
-                          : accountFor(hostId, setup.provider),
-                    });
-                  }}
-                  onManageComputers={
-                    isVisible('computers') ? onManageComputers : undefined
-                  }
-                  onImportConversation={
-                    isVisible('conversation-import')
-                      ? () => setImportOpen(true)
-                      : undefined
-                  }
-                />
+                    onImportConversation={
+                      isVisible('conversation-import')
+                        ? () => setImportOpen(true)
+                        : undefined
+                    }
+                  />
+                )}
                 {(profiles.some(
                   profile => profile.provider === setup.provider,
                 ) ||
