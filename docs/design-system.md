@@ -49,7 +49,7 @@ All colours are CSS variables defined for light on `:root` and for dark on `:roo
 | -------------------------------------------------- | --------------------- | --------------------- | ---------------------------------------------- |
 | `background`                                       | `#000000`             | `#fcfcfc`             | Canvas, panel bodies                           |
 | `card`                                             | `#111111`             | `#ffffff`             | Cards and dialogs                      |
-| `popover`                                          | `#111111`             | `#ffffff`             | Menus, solid popovers                          |
+| `popover`                                          | `#0a0a0a`             | `#ffffff`             | Menus, solid popovers, darker than the composer |
 | `info-panel` / `-border` / `-divider`              | `#0a0a0a` / white 12% / white 8% | `#ffffff` / `#d4d4d8` / `#e4e4e7` | Dedicated panels and focused forms |
 | `accent`                                           | white 4%              | `#f4f4f5`             | **Hover** and highlighted menu items           |
 | `highlight`                                        | white 7%              | `#f4f4f5`             | **Selected** rows, tabs and pressed toggles    |
