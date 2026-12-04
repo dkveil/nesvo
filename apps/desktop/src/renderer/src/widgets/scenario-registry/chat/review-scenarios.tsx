@@ -18,6 +18,7 @@ import { CodeCommentHarness } from './code-comment-harness';
 import { ReviewsHarness } from './reviews-harness';
 import {
   newSessionComputerPicker,
+  newSessionFolderDefault,
   newSessionFolderPicker,
   newSessionIsolatedFolder,
   newSessionModeCycled,
@@ -260,6 +261,7 @@ export const emptyScenarios: Scenario[] = [
   newSessionModeCycled,
   newSessionFolderPicker,
   newSessionIsolatedFolder,
+  newSessionFolderDefault,
   newSessionComputerPicker,
   conversationScenario(
     'S02',

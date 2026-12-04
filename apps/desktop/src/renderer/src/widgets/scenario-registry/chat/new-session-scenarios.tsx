@@ -149,6 +149,21 @@ export const newSessionIsolatedFolder: Scenario = {
   play: pressAfterFolder('Isolated'),
 };
 
+export const newSessionFolderDefault: Scenario = {
+  id: 'S01g',
+  name: 'Folder picker offering the default folder',
+  width: 'chat',
+  height: 640,
+  render: context => (
+    <NewThreadHarness
+      context={context}
+      setup={{ directory: PROJECT_DIRECTORY }}
+      defaultFolders={{ local: SECOND_PROJECT_DIRECTORY }}
+    />
+  ),
+  play: pressLabel('Folder'),
+};
+
 export const newSessionComputerPicker: Scenario = {
   id: 'S01d',
   name: 'Computer picker with two computers and the default browser state',
