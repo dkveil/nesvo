@@ -73,7 +73,7 @@ const modelChoices = (
   const reported = allowed.flatMap(provider =>
     (statuses?.[provider].status?.models ?? []).map(option => ({
       id: option.id,
-      label: `${option.label} · ${providerLabels[provider]}`,
+      label: `${option.label} (${providerLabels[provider]})`,
     })),
   );
   const known = new Set(reported.map(option => option.id));

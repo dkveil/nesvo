@@ -526,7 +526,7 @@ export function Conversation({
     if (message.model) {
       if (recorded?.model && recorded.model !== message.model)
         changes.push(
-          `Model changed to ${labelFor(message.model)}${message.effort ? `, ${effortLabel(message.effort)}` : ''}`,
+          `Model changed to ${labelFor(message.model)}${message.effort ? `, ${effortLabel(message.effort)} effort` : ''}`,
         );
       else if (recorded && recorded.effort !== message.effort)
         changes.push(
@@ -855,9 +855,12 @@ export function Conversation({
               className="flex min-h-7 items-center justify-between gap-2"
             >
               {activityBar ?? (
-                <Hint label={waitingLabel + ', ' + waitingTitles}>
+                <Hint label={`${waitingLabel}: ${waitingTitles}`}>
                   <Text role="status" className="min-w-0 truncate">
-                    <Text tone="default">{waitingLabel}</Text>, {waitingTitles}
+                    <Text tone="default" className="mr-1.5">
+                      {waitingLabel}
+                    </Text>
+                    {waitingTitles}
                   </Text>
                 </Hint>
               )}
@@ -1678,7 +1681,7 @@ export function Conversation({
                     )
                   : undefined;
               const label = target
-                ? `${approval.title}, ${/[*?]/.test(target) ? target : directoryLabel(target)}`
+                ? `${approval.title}: ${/[*?]/.test(target) ? target : directoryLabel(target)}`
                 : (approval.label ??
                   (approval.kind === 'command'
                     ? approval.detail.split('\n')[0] || approval.title

@@ -122,6 +122,6 @@ export function activitySummary(items: SessionActivity[]) {
   const remaining = selected
     .slice(2)
     .reduce((sum, group) => sum + group.items.length, 0);
-  if (remaining) labels.push(`+${remaining} more`);
-  return labels.join(' · ');
+  if (remaining) labels.push(`${remaining} more`);
+  return labels.join(', ');
 }

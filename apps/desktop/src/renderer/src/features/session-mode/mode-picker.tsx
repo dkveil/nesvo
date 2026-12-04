@@ -59,7 +59,7 @@ export function ModePicker({
       label="Mode"
       open={open}
       onOpenChange={setOpen}
-      hint={`Mode: ${label}${waiting ? ' · next turn' : ''}${lockedReason ? ` · ${lockedReason}` : ''}`}
+      hint={`Mode: ${label}${waiting ? ', from the next turn' : ''}${lockedReason ? `. ${lockedReason}` : ''}`}
       shortcut={lockedReason ? undefined : MODE_CYCLE_SHORTCUT}
       trigger={
         <Chip

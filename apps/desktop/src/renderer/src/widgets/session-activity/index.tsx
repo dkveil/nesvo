@@ -209,8 +209,11 @@ export function SessionActivity({
           title={
             <Text tone={live ? 'default' : 'muted'}>
               {summary && (
-                <Text tone="default" weight="medium" className="mr-2">
-                  Activity · {summary}
+                <Text className="mr-2">
+                  <Text tone="default" weight="medium" className="mr-1.5">
+                    Activity
+                  </Text>
+                  {summary}
                 </Text>
               )}
               <Text tabular shimmer={live && visible && !waiting}>
@@ -223,7 +226,7 @@ export function SessionActivity({
               )}
               {running && (
                 <Text size="xs" className="ml-2" data-activity-current>
-                  · {running.title}
+                  {running.title}
                 </Text>
               )}
               {failures > 0 && (

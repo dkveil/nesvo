@@ -234,13 +234,12 @@ export function WorkflowLaunchSettings({
                 : entry.workflow
             }
             description={
-              <span className="flex min-w-0 items-center gap-1.5">
+              <span className="flex min-w-0 items-center gap-3">
                 {entry.folder === WORKFLOW_LAUNCH_ANY ? (
                   'Any folder'
                 ) : (
                   <MiddleTruncatedText path value={entry.folder} />
                 )}
-                <span aria-hidden="true">·</span>
                 <span className="truncate">{modeLabels(entry.modes)}</span>
               </span>
             }

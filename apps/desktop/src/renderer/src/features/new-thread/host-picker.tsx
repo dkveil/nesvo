@@ -55,9 +55,9 @@ export function HostPicker({
         >
           <span>{computer?.name ?? 'Local'}</span>
           {!connected && (
-            <span className="shrink-0">
-              · {computerStatusLabels[computer?.status ?? 'disconnected']}
-            </span>
+            <Text tone="subtle" className="shrink-0">
+              {computerStatusLabels[computer?.status ?? 'disconnected']}
+            </Text>
           )}
         </Chip>
       }

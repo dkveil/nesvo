@@ -318,7 +318,7 @@ export function ChildFields({
           summary={
             [session.directory, session.worktree ? 'Worktree' : null]
               .filter(Boolean)
-              .join(' · ') || 'Run folder'
+              .join(', ') || 'Run folder'
           }
         >
           <Field
@@ -366,7 +366,7 @@ export function ChildFields({
               session.session_control ? 'Session control' : null,
             ]
               .filter(Boolean)
-              .join(' · ') || 'None'
+              .join(', ') || 'None'
           }
         >
           <Field
@@ -485,7 +485,7 @@ export function ChildFields({
               step.max_depth ? `Depth ${step.max_depth}` : null,
             ]
               .filter(Boolean)
-              .join(' · ') || 'Defaults'
+              .join(', ') || 'Defaults'
           }
           invalid={
             notesOf('policy').length > 0 || notesOf('max_depth').length > 0

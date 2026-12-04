@@ -203,7 +203,7 @@ export function AgentFields({
               step.effort,
             ]
               .filter(Boolean)
-              .join(' · ')}
+              .join(', ')}
             invalid={noted('provider', 'model', 'effort')}
           >
             <Field
@@ -301,7 +301,7 @@ export function AgentFields({
                 step.worktree ? 'Worktree' : null,
               ]
                 .filter(Boolean)
-                .join(' · ') || 'Run folder'
+                .join(', ') || 'Run folder'
             }
             invalid={noted('directory', 'repository', 'worktree')}
           >
@@ -367,7 +367,7 @@ export function AgentFields({
               step.hooks === false ? 'Hooks off' : null,
             ]
               .filter(Boolean)
-              .join(' · ') || 'Everything on this computer'
+              .join(', ') || 'Everything on this computer'
           }
           invalid={noted(
             'browser',
@@ -468,7 +468,7 @@ export function AgentFields({
                     : null,
                 ]
                   .filter(Boolean)
-                  .join(' · ')
+                  .join(', ')
               : 'None'
           }
           invalid={noted('criteria', 'verifier', 'attempts')}
@@ -520,7 +520,7 @@ export function AgentFields({
                     { value: FRESH, label: 'Fresh session' },
                     ...providerSchema.options.map(option => ({
                       value: option,
-                      label: `Fresh session · ${providerLabels[option]}`,
+                      label: `Fresh ${providerLabels[option]} session`,
                     })),
                   ]}
                 />

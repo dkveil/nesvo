@@ -636,7 +636,7 @@ export function ConversationPane({
               )}
               {blockingSession && (
                 <>
-                  {', '}
+                  {', used by '}
                   <Button
                     type="button"
                     variant="link"
