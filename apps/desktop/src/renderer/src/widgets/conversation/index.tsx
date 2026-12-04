@@ -62,10 +62,12 @@ import { automationRefusal } from '@/features/session-mode/automation-refusal';
 import { ApprovalActions } from '@/features/session-mode/approval-actions';
 import type { ValidateApprovalRule } from '@/features/session-mode/session-mode-host';
 import { ModeSwitch } from '@/features/session-mode/mode-switch';
+import { isModeCycleShortcut } from '@/features/session-mode/cycle-mode';
 import {
-  cycleMode,
-  isModeCycleShortcut,
-} from '@/features/session-mode/cycle-mode';
+  cycleModeChoice,
+  type ModeChoice,
+} from '@/features/session-mode/mode-choices';
+import { choiceLabel } from '@/features/session-mode/mode-choice-labels';
 import { mcpChangeLabel } from '@/features/session-mcp/mcp-labels';
 import { resolveProviderEffort } from '@/features/new-thread/reasoning-effort';
 import { entityKey } from '@/shared/lib/host-key';
@@ -539,6 +541,9 @@ export function Conversation({
     if (changes.length > 0)
       selectionChanges.set(message.id, changes.join(' · '));
   }
+  const planStage =
+    session.plan?.status === 'planning' ||
+    session.plan?.status === 'plan-ready';
   const modeLockedReason =
     session.role === 'worker'
       ? 'Set by the parent decision'
@@ -546,16 +551,29 @@ export function Conversation({
         ? 'Set when the workflow task started'
         : !canChangeMode
           ? 'Update the host to change modes'
-          : '';
-  const chooseMode = (next: SessionMode | null) => {
+          : planStage
+            ? 'The plan decision sets the mode'
+            : '';
+  const currentMode: ModeChoice = planStage ? 'plan' : session.mode;
+  const modeRefusals: Partial<Record<ModeChoice, string>> = {
+    ...statuses[session.provider].status?.modeRefusals,
+    ...(planStage ? {} : { plan: 'Plan applies when a new session starts.' }),
+  };
+  const chooseMode = (next: ModeChoice | null) => {
+    if (next === 'plan') return;
     onSelectMode(next === session.mode && next !== 'full-access' ? null : next);
   };
-  const cycleModes = modes.filter(mode => mode !== 'full-access');
+  const nextCycleMode = cycleModeChoice(
+    session.provider,
+    modes,
+    pendingMode ?? session.mode,
+  );
   const cycleSessionMode = () => {
-    const next = cycleMode(cycleModes, pendingMode ?? session.mode);
+    const next = nextCycleMode;
+    if (next === 'plan') return;
     chooseMode(next);
     setModeNotice(
-      `Permission mode: ${modeLabel(session.provider, next)}${next === session.mode ? '' : ' from the next turn'}`,
+      `Mode: ${choiceLabel(session.provider, next)}${next === session.mode ? '' : ' from the next turn'}`,
     );
     window.clearTimeout(modeNoticeTimer.current);
     modeNoticeTimer.current = window.setTimeout(
@@ -888,9 +906,7 @@ export function Conversation({
                         if (
                           !modeLockedReason &&
                           connected &&
-                          (cycleModes.length > 1 ||
-                            (cycleModes.length === 1 &&
-                              (pendingMode ?? session.mode) === 'full-access'))
+                          nextCycleMode !== (pendingMode ?? session.mode)
                         ) {
                           event.preventDefault();
                           cycleSessionMode();
@@ -1031,12 +1047,10 @@ export function Conversation({
                     onFiles={addFiles}
                   />
                   <ModeSwitch
-                    modeRefusals={
-                      statuses[session.provider].status?.modeRefusals
-                    }
+                    modeRefusals={modeRefusals}
                     provider={session.provider}
-                    modes={modes}
-                    mode={session.mode}
+                    offered={modes}
+                    mode={currentMode}
                     pendingMode={pendingMode}
                     disabled={!connected}
                     readOnlyReason={modeLockedReason}

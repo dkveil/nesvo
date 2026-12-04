@@ -128,10 +128,8 @@ const legacyModes: Record<Provider, SessionMode[]> = {
   Codex: ['read-only', 'supervised'],
 };
 
-export function modeLabel(provider: Provider, mode: SessionMode) {
-  return provider === 'Claude Code' && mode === 'read-only'
-    ? 'Plan'
-    : modeLabels[mode];
+export function modeLabel(_provider: Provider, mode: SessionMode) {
+  return modeLabels[mode];
 }
 
 export function modeDescription(provider: Provider, mode: SessionMode) {

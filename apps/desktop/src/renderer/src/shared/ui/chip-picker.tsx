@@ -9,6 +9,7 @@ type ChipPickerProps = {
   label: string;
   trigger: ReactNode;
   hint?: ReactNode;
+  shortcut?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   side?: 'top' | 'bottom';
@@ -26,6 +27,7 @@ export function ChipPicker({
   label,
   trigger,
   hint,
+  shortcut,
   open,
   onOpenChange,
   side = 'top',
@@ -47,7 +49,7 @@ export function ChipPicker({
   };
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
-      <Hint label={hint}>
+      <Hint label={hint} shortcut={shortcut}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       </Hint>
       <PopoverContent

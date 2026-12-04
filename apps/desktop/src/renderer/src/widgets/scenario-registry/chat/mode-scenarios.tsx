@@ -13,9 +13,7 @@ import { conversationScenario } from './conversation-scenario';
 import { DialogHarness } from '../session-list/dialog-harness';
 
 const openMode = async (root: HTMLElement) => {
-  press(
-    await waitFor(() => query(root, 'button[aria-label^="Permission mode"]')),
-  );
+  press(await waitFor(() => query(root, 'button[aria-label="Mode"]')));
 };
 
 const openModel = async (root: HTMLElement) => {
@@ -104,6 +102,35 @@ export const modeScenarios: Scenario[] = [
         );
       },
     },
+  ),
+  conversationScenario(
+    'M05b',
+    'Plan stage shows Plan as the mode',
+    511,
+    factory => {
+      const runId = factory.runId();
+      return {
+        session: completedConversation(
+          factory,
+          {
+            provider: 'Claude Code',
+            model: 'sonnet',
+            runId,
+            plan: {
+              id: factory.id(),
+              status: 'planning',
+              round: 0,
+              targetMode: 'accept-edits',
+              text: null,
+              runId,
+              readyAt: null,
+            },
+          },
+          [factory.operator(LOGIN_PROMPT, { runId })],
+        ),
+      };
+    },
+    { play: openMode },
   ),
   conversationScenario(
     'M06a',
