@@ -99,6 +99,10 @@ export function NewThreadPane({
       onRefreshProvider={provider =>
         void store.refreshProvider(provider, threadSetup.hostId)
       }
+      onOpenProviderSettings={() => {
+        setAccountSettingsHostId(threadSetup.hostId);
+        setSettingsPage('general');
+      }}
       onManageComputers={() => setSettingsPage('computers')}
       setupSummary={
         <NewSessionSetupFinding

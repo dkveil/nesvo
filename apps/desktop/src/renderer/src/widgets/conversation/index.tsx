@@ -1085,6 +1085,7 @@ export function Conversation({
                 <>
                   {contextMeter}
                   <ModelPicker
+                    onOpenProviderSettings={onOpenProviderSettings}
                     open={connected && modelOpen}
                     onOpenChange={setModelOpen}
                     provider={session.provider}

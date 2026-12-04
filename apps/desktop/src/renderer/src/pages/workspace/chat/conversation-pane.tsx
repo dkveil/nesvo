@@ -697,7 +697,10 @@ export function ConversationPane({
             selectedProfileStatus.refresh();
           else void store.refreshProvider(provider, selectedHostId);
         }}
-        onOpenProviderSettings={() => setSettingsPage('general')}
+        onOpenProviderSettings={() => {
+          setAccountSettingsHostId(selected.hostId);
+          setSettingsPage('general');
+        }}
         computerName={
           selectedComputer?.name ??
           (selected.hostId === 'local' ? 'Local' : 'Remote computer')

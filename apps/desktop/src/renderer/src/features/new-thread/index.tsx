@@ -121,6 +121,7 @@ export type NewThreadProps = {
   defaultFolders: Readonly<Record<string, string | null>>;
   statuses: ProviderStates;
   profiles: ProviderProfile[];
+  onOpenProviderSettings?: () => void;
   onRefreshProvider: (provider: Provider) => void;
   onManageComputers: () => void;
   busyReason: string;
@@ -169,6 +170,7 @@ export function NewThread({
   statuses: defaultStatuses,
   profiles,
   onRefreshProvider: refreshDefaultProvider,
+  onOpenProviderSettings,
   onManageComputers,
   busyReason,
   gitRepository,
@@ -946,6 +948,7 @@ export function NewThread({
                             });
                           }}
                           onRefreshProvider={onRefreshProvider}
+                          onOpenProviderSettings={onOpenProviderSettings}
                         />
                         <ComposerSend
                           disabled={!canSend || (!piped && !attachmentsReady)}
