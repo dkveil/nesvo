@@ -1,6 +1,6 @@
 import { PathInput } from '@/shared/ui/path-input';
-import { useState } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { FolderOpen, GitFork } from 'lucide-react';
 import { directoryLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
@@ -17,6 +17,9 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChange: (directory: string) => void;
+  label?: string;
+  worktreeLabel?: string;
+  children?: ReactNode;
 };
 
 type FormProps = {
@@ -25,6 +28,7 @@ type FormProps = {
   computerName: string;
   onChange: (directory: string) => void;
   onDone: () => void;
+  children?: ReactNode;
 };
 
 function LocationForm({
@@ -33,6 +37,7 @@ function LocationForm({
   computerName,
   onChange,
   onDone,
+  children,
 }: FormProps) {
   const [draft, setDraft] = useState(directory);
   const update = (value: string) => {
@@ -72,6 +77,7 @@ function LocationForm({
           </HelperText>
         )}
       </div>
+      {children}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           {defaultDirectory && draft.trim() !== defaultDirectory && (
@@ -117,11 +123,14 @@ export function LocationPicker({
   open,
   onOpenChange,
   onChange,
+  label = 'Location',
+  worktreeLabel,
+  children,
 }: Props) {
   const project = directory.trim() ? directoryLabel(directory.trim()) : '';
   return (
     <ChipPicker
-      label="Location"
+      label={label}
       open={open}
       onOpenChange={onOpenChange}
       side="bottom"
@@ -130,10 +139,22 @@ export function LocationPicker({
       trigger={
         <Chip
           disabled={disabled}
-          aria-label="Location"
-          icon={<FolderOpen aria-hidden="true" />}
+          aria-label={label}
+          icon={
+            worktreeLabel ? (
+              <GitFork aria-hidden="true" />
+            ) : (
+              <FolderOpen aria-hidden="true" />
+            )
+          }
+          className="min-w-0"
         >
-          <span>{project || 'Isolated folder'}</span>
+          <span className="truncate">{project || 'Isolated folder'}</span>
+          {worktreeLabel && (
+            <span className="max-w-40 shrink-0 truncate">
+              · {worktreeLabel}
+            </span>
+          )}
         </Chip>
       }
       className="gap-3 p-3"
@@ -144,7 +165,9 @@ export function LocationPicker({
         computerName={computerName}
         onChange={onChange}
         onDone={() => onOpenChange(false)}
-      />
+      >
+        {children}
+      </LocationForm>
     </ChipPicker>
   );
 }
