@@ -135,6 +135,7 @@ export const ConversationHarness = ({
       pendingMode={mode}
       onSelectMode={setMode}
       canChangeMode
+      canPlan
       onLoadEarlier={async () => true}
       attachments={{
         items: attachmentItems,

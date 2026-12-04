@@ -22,6 +22,30 @@ const openModel = async (root: HTMLElement) => {
 
 const noop = () => undefined;
 
+const cycleWithShiftTab = async (root: HTMLElement) => {
+  const editor = await waitFor(() => query(root, '[role="textbox"]'));
+  editor?.focus();
+  editor?.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+};
+
+const PLAN_TEXT = [
+  '1. Validate the email field on blur.',
+  '2. Add tests for the error state.',
+].join(String.fromCharCode(10));
+
+const claudeSession = {
+  provider: 'Claude Code',
+  model: 'sonnet',
+  mode: 'accept-edits',
+} as const;
+
 export const modeScenarios: Scenario[] = [
   conversationScenario(
     'M01a',
@@ -88,19 +112,97 @@ export const modeScenarios: Scenario[] = [
     'Shift+Tab cycles the mode with a notice',
     507,
     factory => ({ session: completedConversation(factory) }),
-    {
-      play: async root => {
-        const editor = await waitFor(() => query(root, '[role="textbox"]'));
-        editor?.focus();
-        editor?.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key: 'Tab',
-            shiftKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      },
+    { play: cycleWithShiftTab },
+  ),
+  conversationScenario(
+    'M05c',
+    'Shift+Tab cycles Claude Code from Plan to Supervised',
+    512,
+    factory => ({
+      session: completedConversation(factory, claudeSession),
+      pendingMode: 'plan',
+    }),
+    { play: cycleWithShiftTab },
+  ),
+  conversationScenario(
+    'M05d',
+    'Plan selected for the next turn',
+    513,
+    factory => ({
+      session: completedConversation(factory, claudeSession),
+      pendingMode: 'plan',
+    }),
+    { play: openMode },
+  ),
+  conversationScenario(
+    'M05e',
+    'Plan unavailable on an older host',
+    514,
+    factory => ({
+      session: completedConversation(factory, claudeSession),
+      canPlan: false,
+    }),
+    { play: openMode },
+  ),
+  conversationScenario(
+    'M05f',
+    'Mode changed to Plan divider in an existing session',
+    515,
+    factory => {
+      const first = factory.runId();
+      const second = factory.runId();
+      const planId = factory.id();
+      return {
+        session: completedConversation(
+          factory,
+          {
+            ...claudeSession,
+            mode: 'read-only',
+            stageRecords: [
+              {
+                id: factory.id(),
+                at: factory.clock.minutesAgo(9),
+                kind: 'plan',
+                planId,
+                runId: second,
+                round: 0,
+                text: PLAN_TEXT,
+              },
+            ],
+            plan: {
+              id: planId,
+              status: 'plan-ready',
+              round: 0,
+              targetMode: 'accept-edits',
+              text: PLAN_TEXT,
+              runId: second,
+              readyAt: factory.clock.minutesAgo(9),
+            },
+          },
+          [
+            factory.operator('Explain the form.', {
+              runId: first,
+              mode: 'accept-edits',
+              createdAt: factory.clock.minutesAgo(30),
+            }),
+            factory.agent('It validates on change.', {
+              runId: first,
+              mode: 'accept-edits',
+              createdAt: factory.clock.minutesAgo(29),
+            }),
+            factory.operator(LOGIN_PROMPT, {
+              runId: second,
+              mode: 'read-only',
+              createdAt: factory.clock.minutesAgo(10),
+            }),
+            factory.agent(PLAN_TEXT, {
+              runId: second,
+              mode: 'read-only',
+              createdAt: factory.clock.minutesAgo(9),
+            }),
+          ],
+        ),
+      };
     },
   ),
   conversationScenario(

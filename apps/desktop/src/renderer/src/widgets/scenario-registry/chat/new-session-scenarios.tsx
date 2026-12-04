@@ -139,6 +139,15 @@ export const newSessionFolderPicker: Scenario = {
   play: pressLabel('Folder'),
 };
 
+export const newSessionIsolatedFolder: Scenario = {
+  id: 'S01e',
+  name: 'Isolated folder chosen in the folder picker',
+  width: 'chat',
+  height: 640,
+  render: context => <NewThreadHarness context={context} />,
+  play: pressAfterFolder('Isolated folder'),
+};
+
 export const newSessionComputerPicker: Scenario = {
   id: 'S01d',
   name: 'Computer picker with the default browser state',
