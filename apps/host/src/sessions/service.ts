@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { claudeCommandFingerprint } from '../providers/claude-command-fingerprint';
 import {
   type BranchLeaseStore,
   leaseOwnerForSession,
@@ -3006,6 +3008,11 @@ export class SessionService {
       : 'The Codex browser MCP server did not connect. Reconnect it before continuing.';
   }
 
+  private readonly claudeCommandCache = new Map<
+    string,
+    { fingerprint: string; expires: number; list: ClaudeCommandList }
+  >();
+
   async claudeCommands(
     sessionId: string,
     signal: AbortSignal,
@@ -3034,16 +3041,52 @@ export class SessionService {
             .catch(() => null)
         : null;
     const projectCommands = repository === 'trusted';
+    signal.throwIfAborted();
+    const environment = {
+      ...this.options.environment?.(session),
+      ...profileEnvironment(session.provider, profileDirectory),
+    };
+    const userRoot = resolve(
+      session.directory,
+      environment.CLAUDE_CONFIG_DIR ??
+        process.env.CLAUDE_CONFIG_DIR ??
+        join(homedir(), '.claude'),
+    );
+    const roots = [userRoot];
+    if (projectCommands) roots.push(join(session.directory, '.claude'));
+    const paths = roots.flatMap(root =>
+      [
+        'commands',
+        'skills',
+        'settings.json',
+        'settings.local.json',
+        'plugins/installed_plugins.json',
+      ].map(name => join(root, name)),
+    );
+    const key = JSON.stringify([
+      session.directory,
+      session.profileId,
+      userRoot,
+      projectCommands,
+    ]);
+    const fingerprint = await claudeCommandFingerprint(paths, signal);
+    const cached = this.claudeCommandCache.get(key);
+    if (
+      fingerprint !== null &&
+      cached?.fingerprint === fingerprint &&
+      cached.expires > Date.now()
+    )
+      return { ...cached.list, sessionId };
+
+    this.claudeCommandCache.delete(key);
     const report = await inspectClaudeCommands({
       directory: session.directory,
       projectSettings: projectCommands,
       signal,
-      environment: {
-        ...this.options.environment?.(session),
-        ...profileEnvironment(session.provider, profileDirectory),
-      },
+      environment,
     });
-    return {
+    signal.throwIfAborted();
+    const list: ClaudeCommandList = {
       sessionId,
       status: report.detail ? 'unavailable' : 'ready',
       detail: report.detail,
@@ -3053,6 +3096,18 @@ export class SessionService {
       projectCommands,
       checkedAt: new Date().toISOString(),
     };
+    if (fingerprint !== null && list.status === 'ready') {
+      if (this.claudeCommandCache.size >= 64) {
+        const oldest = this.claudeCommandCache.keys().next();
+        if (!oldest.done) this.claudeCommandCache.delete(oldest.value);
+      }
+      this.claudeCommandCache.set(key, {
+        fingerprint,
+        expires: Date.now() + 30_000,
+        list,
+      });
+    }
+    return list;
   }
 
   draftDirectory(directory: string): string {

@@ -35651,6 +35651,19 @@ test('Claude Code native commands are listed from the CLI, passed through and re
   };
 
   const untrusted = await commands();
+  const initialProbes = (await logged(commandsLog)).length;
+  assert.deepEqual(await commands(), untrusted);
+  assert.equal((await logged(commandsLog)).length, initialProbes);
+  const userCommands = join(directory, 'claude-config', 'commands');
+  await mkdir(userCommands, { recursive: true });
+  const userCommand = join(userCommands, 'draft.md');
+  await writeFile(userCommand, 'Draft a short summary.\n');
+  await commands();
+  assert.equal((await logged(commandsLog)).length, initialProbes + 1);
+  await writeFile(userCommand, 'Draft the release summary.\n');
+  await commands();
+  assert.equal((await logged(commandsLog)).length, initialProbes + 2);
+
   assert.equal(untrusted.status, 'ready', untrusted.detail);
   assert.equal(untrusted.projectCommands, false);
   assert.deepEqual(
@@ -35723,6 +35736,10 @@ test('Claude Code native commands are listed from the CLI, passed through and re
   const allowed = await commands();
   assert.equal(allowed.projectCommands, true);
   assert.ok(allowed.commands.some(command => command.name === 'ship'));
+  const trustedProbes = (await logged(commandsLog)).length;
+  assert.deepEqual(await commands(), allowed);
+  assert.equal((await logged(commandsLog)).length, trustedProbes);
+
   assert.equal(
     (await logged(commandsLog)).at(-1).settingSources,
     'user,project,local',
