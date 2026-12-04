@@ -1126,7 +1126,7 @@ export function NewThread({
                           <HelperText>
                             {worktreePreview?.provider?.name ?? 'Built-in Git'}
                             {worktreePreview?.branch
-                              ? ` · ${worktreePreview.branch.replace(/00000000$/, '…')}`
+                              ? `, ${worktreePreview.branch.replace(/00000000$/, '…')}`
                               : ''}
                           </HelperText>
                         ))

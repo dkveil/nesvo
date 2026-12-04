@@ -170,7 +170,7 @@ function PickerSpecimens() {
     MODEL_OPTIONS.find(option => option.value === model)?.label ?? 'Model';
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <StateCaption label="Listbox · searchable, keyboard: ↑ ↓ Home End Enter">
+      <StateCaption label="Listbox, searchable, keyboard: ↑ ↓ Home End Enter">
         <div className="h-64 w-72 overflow-hidden rounded-surface border bg-popover">
           <Listbox
             label="Models"
@@ -181,7 +181,7 @@ function PickerSpecimens() {
           />
         </div>
       </StateCaption>
-      <StateCaption label="Listbox · highlighted option reported beside it">
+      <StateCaption label="Listbox, highlighted option reported beside it">
         <div className="flex h-40 w-80 overflow-hidden rounded-surface border bg-popover">
           <Listbox
             label="Models (preview)"
@@ -198,7 +198,7 @@ function PickerSpecimens() {
           </p>
         </div>
       </StateCaption>
-      <StateCaption label="Listbox · controlled query and active option">
+      <StateCaption label="Listbox, controlled query and active option">
         <div className="w-full max-w-80 rounded-surface border bg-popover p-1">
           <SearchField
             role="combobox"
@@ -396,7 +396,7 @@ function PopoverSpecimens() {
       </Popover>
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="outline">lg · scroll</Button>
+          <Button variant="outline">lg, scroll</Button>
         </PopoverTrigger>
         <PopoverContent size="lg" padding="md" scroll align="start">
           <ListGroup as="ol">
@@ -526,7 +526,7 @@ function OverlaysSection() {
           </div>
         </TooltipProvider>
         <p className="helper-text">
-          Hover any IconButton for its label · <KeyCombo keys="Tab" /> focus
+          Hover any IconButton for its label, <KeyCombo keys="Tab" /> focus
           shows it, programmatic focus does not
         </p>
       </Specimen>
@@ -542,7 +542,7 @@ function OverlaysSection() {
           </DisabledHint>
         </div>
       </Specimen>
-      <Specimen title="Popover" source="surface glass · solid">
+      <Specimen title="Popover" source="surface glass, solid">
         <PopoverSpecimens />
       </Specimen>
       <Specimen title="DropdownMenu" source="shared/ui/dropdown-menu.tsx">
