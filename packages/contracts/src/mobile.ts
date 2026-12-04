@@ -131,6 +131,7 @@ export const mobileCommandSchema = z.discriminatedUnion('method', [
       model: true,
       effort: true,
       mode: true,
+      plan: true,
       attachments: true,
       codeComments: true,
     }),

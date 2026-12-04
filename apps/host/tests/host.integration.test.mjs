@@ -9107,6 +9107,7 @@ test(
         'workflow-launch-policy',
         'computer-autonomy',
         'tool-path',
+        'session-plan-turns',
       ],
     });
     assert.equal(status.type, 'claude-status');
@@ -14880,6 +14881,7 @@ test(
       'workflow-launch-policy',
       'computer-autonomy',
       'tool-path',
+      'session-plan-turns',
     ]);
     const id = randomUUID();
     const jobInput = {
@@ -39422,6 +39424,112 @@ test('Codex children receive the stage tools at thread start and a plan-first Co
   }
 });
 
+test('an existing session plans its next turn read-only and continues in the default execution mode after approval', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nesvo-plan-turn-'));
+  const pidFile = join(directory, 'fixture.pid');
+  const cwd = await realpath(directory);
+  let host;
+  try {
+    host = launch(directory, pidFile);
+    assert.ok(
+      (await host.request('health')).health.capabilities.includes(
+        'session-plan-turns',
+      ),
+    );
+    const claude = (
+      await host.request('create-session', {
+        title: 'Claude mid-session plan',
+        provider: 'Claude Code',
+        model: 'default',
+        mode: 'auto',
+        directory: cwd,
+      })
+    ).session;
+    const warmup = await host.request('send-message', {
+      sessionId: claude.id,
+      messageId: randomUUID(),
+      text: 'Read the notes.',
+    });
+    const warmed = await settledTurn(host, claude.id, warmup.session.runId);
+    assert.equal(warmed.status, 'completed', warmed.error);
+    assert.equal(warmed.plan, null);
+    const planTurn = await host.request('send-message', {
+      sessionId: claude.id,
+      messageId: randomUUID(),
+      text: 'fixture:exit-plan Step 1: edit notes.txt',
+      mode: 'full-access',
+      plan: true,
+    });
+    assert.equal(planTurn.type, 'session', JSON.stringify(planTurn));
+    assert.equal(planTurn.session.mode, 'read-only');
+    assert.equal(planTurn.session.plan.status, 'planning');
+    assert.equal(planTurn.session.plan.targetMode, 'accept-edits');
+    const planned = await settledTurn(host, claude.id, planTurn.session.runId);
+    assert.equal(planned.status, 'completed', planned.error);
+    assert.equal(planned.plan.status, 'plan-ready');
+    assert.equal(planned.plan.text, 'Step 1: edit notes.txt');
+    assert.equal(planned.messages.at(-2).mode, 'read-only');
+    assert.equal(
+      (await host.request('list-reviews')).reviews.filter(
+        review =>
+          review.sessionId === claude.id &&
+          review.runId === planTurn.session.runId,
+      ).length,
+      0,
+      'A plan turn saves no result',
+    );
+    const approved = await host.request('decide-session-plan', {
+      sessionId: claude.id,
+      planId: planned.plan.id,
+      decisionId: randomUUID(),
+      decision: 'accept',
+    });
+    assert.equal(approved.type, 'session', JSON.stringify(approved));
+    assert.equal(approved.session.mode, 'accept-edits');
+    assert.equal(approved.session.messages.at(-2).mode, 'accept-edits');
+    const executed = await settledTurn(host, claude.id, approved.session.runId);
+    assert.equal(executed.status, 'completed', executed.error);
+    assert.equal(executed.plan.status, 'accepted');
+
+    const codex = (
+      await host.request('create-session', {
+        title: 'Codex mid-session plan',
+        provider: 'Codex',
+        model: 'fixture-codex',
+        directory: cwd,
+      })
+    ).session;
+    const queued = await host.request('queue-message', {
+      sessionId: codex.id,
+      messageId: randomUUID(),
+      text: 'Plan the change.',
+      plan: true,
+    });
+    assert.equal(queued.type, 'session', JSON.stringify(queued));
+    assert.equal(queued.session.plan.targetMode, 'supervised');
+    const ready = await settledTurn(host, codex.id, queued.session.runId);
+    assert.equal(ready.plan.status, 'plan-ready');
+    assert.equal(ready.mode, 'read-only');
+    const codexApproved = await host.request('decide-session-plan', {
+      sessionId: codex.id,
+      planId: ready.plan.id,
+      decisionId: randomUUID(),
+      decision: 'accept',
+    });
+    assert.equal(codexApproved.type, 'session', JSON.stringify(codexApproved));
+    assert.equal(codexApproved.session.mode, 'supervised');
+    const codexDone = await settledTurn(
+      host,
+      codex.id,
+      codexApproved.session.runId,
+    );
+    assert.equal(codexDone.status, 'completed', codexDone.error);
+  } finally {
+    await host?.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test(
   'resume continues failed and interrupted sessions in the same provider thread without replaying work',
   { timeout: 60_000 },
@@ -40847,6 +40955,7 @@ test('Inbox rules hold matching commands in Claude Auto and Codex, notify, refus
     'workflow-launch-policy',
     'computer-autonomy',
     'tool-path',
+    'session-plan-turns',
   ]);
 
   const invalid = await host.request('validate-inbox-rule', {

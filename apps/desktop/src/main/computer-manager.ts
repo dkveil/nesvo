@@ -328,6 +328,8 @@ const capabilityUpdates: Record<HostCapability, string> = {
     'Update this computer’s Nesvo host and reconnect to choose its autonomy level.',
   'tool-path':
     'Update this computer’s Nesvo host and reconnect to manage the PATH its sessions receive.',
+  'session-plan-turns':
+    'Update the host on this computer to plan the next turn of an existing session.',
   'coordinator-workers':
     'Update the Nesvo host on this computer and reconnect to manage coordinator workers.',
   'worker-restart':
@@ -531,6 +533,14 @@ function requiredCapability(
     method === 'read-session-change-patch'
   )
     return 'session-changes';
+  if (
+    (method === 'send-message' || method === 'queue-message') &&
+    typeof input === 'object' &&
+    input !== null &&
+    'plan' in input &&
+    input.plan
+  )
+    return 'session-plan-turns';
   if (
     (method === 'send-message' || method === 'queue-message') &&
     typeof input === 'object' &&

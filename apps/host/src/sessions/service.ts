@@ -142,6 +142,7 @@ import {
   hasStageTools,
   planTurnPrompt,
   questionAnswerMessage,
+  startingPlan,
 } from './stages';
 import type {
   LiveSteerOutcome,
@@ -428,6 +429,7 @@ const queuedSend = (
   model: entry.model,
   effort: entry.effort,
   mode: entry.mode,
+  plan: entry.plan,
   attachments: entry.attachments,
   codeComments: entry.codeComments,
 });
@@ -437,6 +439,7 @@ const canSteerQueued = (entry: Session['queue'][number]) =>
   entry.model === undefined &&
   entry.effort === undefined &&
   entry.mode === undefined &&
+  !entry.plan &&
   !entry.attachments?.length &&
   !entry.codeComments?.length;
 
@@ -3468,7 +3471,8 @@ export class SessionService {
         'invalid-request',
         'A skill snapshot requires a selected skill.',
       );
-    const planning = session.plan?.status === 'planning';
+    if (input.plan) this.ensurePlanTurnAllowed(session);
+    const planning = session.plan?.status === 'planning' || !!input.plan;
     const selection = this.turnSelection(session, input);
     this.ensureFolderFree(session, accessFor(selection.mode));
     this.confirmAttachments(input.attachments);
@@ -3511,8 +3515,13 @@ export class SessionService {
       input.attachments,
       input.codeComments,
     );
-    if (planning && session.plan && session.runId) {
-      session.plan = { ...session.plan, runId: session.runId };
+    if (planning && session.runId) {
+      session.plan = {
+        ...(session.plan?.status === 'planning'
+          ? session.plan
+          : startingPlan({ provider: session.provider, mode: 'read-only' })),
+        runId: session.runId,
+      };
       this.planRuns.add(session.runId);
     }
     if (turn.withoutResult && session.runId)
@@ -3835,6 +3844,7 @@ export class SessionService {
         'invalid-request',
         'A skill snapshot requires a selected skill.',
       );
+    if (input.plan) this.ensurePlanTurnAllowed(session);
     const selection = this.turnSelection(session, input);
     this.confirmAttachments(input.attachments);
     if (
@@ -3868,6 +3878,7 @@ export class SessionService {
       ...(input.model ? { model: input.model } : {}),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
       ...(input.mode ? { mode: input.mode } : {}),
+      ...(input.plan ? { plan: true as const } : {}),
       ...(input.attachments ? { attachments: input.attachments } : {}),
       ...(input.codeComments ? { codeComments: input.codeComments } : {}),
       createdAt: new Date().toISOString(),
@@ -4221,21 +4232,29 @@ export class SessionService {
 
   private turnSelection(
     session: Session,
-    input: Pick<SendMessageInput, 'model' | 'effort' | 'mode'>,
+    input: Pick<SendMessageInput, 'model' | 'effort' | 'mode' | 'plan'>,
     workflowStart = false,
   ): TurnSelection {
-    if (input.mode === 'full-access') this.requireFullAccess(session);
+    const planning = session.plan?.status === 'planning' || !!input.plan;
+    if (input.mode === 'full-access' && !planning)
+      this.requireFullAccess(session);
     const selection = resolveTurnSelection(
       session,
-      session.plan?.status === 'planning'
-        ? { ...input, mode: 'read-only' }
-        : input,
+      planning ? { ...input, mode: 'read-only' } : input,
       workflowStart,
     );
     const modeRefusal = this.options.modeRefusal?.(selection.mode);
     if (modeRefusal) throw new SessionError('invalid-request', modeRefusal);
     if (selection.mode === 'full-access') this.requireFullAccess(session);
     return selection;
+  }
+
+  private ensurePlanTurnAllowed(session: Session): void {
+    if (session.role === 'worker' || session.workflowRunId)
+      throw new SessionError(
+        'invalid-request',
+        'The parent decision or the workflow sets the mode of this session, so it cannot switch to Plan.',
+      );
   }
 
   private ensureNoStageDecision(session: Session): void {

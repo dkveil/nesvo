@@ -477,6 +477,7 @@ export const sendMessageSchema = z.strictObject({
   model: modelSchema.optional(),
   effort: reasoningEffortSchema.nullable().optional(),
   mode: sessionModeSchema.optional(),
+  plan: z.boolean().optional(),
   attachments: messageAttachmentsSchema.optional(),
   codeComments: messageCodeCommentsSchema.optional(),
 });
@@ -522,6 +523,7 @@ export const queuedMessageSchema = z.strictObject({
   model: modelSchema.optional(),
   effort: reasoningEffortSchema.nullable().optional(),
   mode: sessionModeSchema.optional(),
+  plan: z.literal(true).optional(),
   attachments: messageAttachmentsSchema.optional(),
   codeComments: messageCodeCommentsSchema.optional(),
   createdAt: z.iso.datetime(),
