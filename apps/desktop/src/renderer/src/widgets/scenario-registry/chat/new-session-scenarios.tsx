@@ -145,7 +145,7 @@ export const newSessionIsolatedFolder: Scenario = {
   width: 'chat',
   height: 640,
   render: context => <NewThreadHarness context={context} />,
-  play: pressAfterFolder('Isolated folder'),
+  play: pressAfterFolder('Isolated'),
 };
 
 export const newSessionComputerPicker: Scenario = {

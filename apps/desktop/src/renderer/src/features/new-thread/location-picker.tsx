@@ -33,7 +33,7 @@ const targetLabels: Record<LocationTarget, string> = {
   folder: 'This folder',
   new: 'New worktree',
   existing: 'Existing worktree',
-  isolated: 'Isolated folder',
+  isolated: 'Isolated',
 };
 
 export function LocationPicker({
@@ -176,6 +176,9 @@ export function LocationPicker({
         options={[...targets, 'isolated' as const].map(value => ({
           value,
           label: targetLabels[value],
+          ...(value === 'isolated'
+            ? { ariaLabel: 'Isolated folder', tooltip: 'New isolated folder' }
+            : {}),
         }))}
       />
       {!isolated && children}
