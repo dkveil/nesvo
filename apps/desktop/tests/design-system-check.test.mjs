@@ -247,7 +247,7 @@ test('budgets library prop declarations through aliases and mapped types', () =>
   assert.equal(control.totalValues, 4);
 });
 
-test('rejects dot separators between meta items outside pending paths', () => {
+test('rejects dot separators between meta items outside host-formatted text', () => {
   const report = analyze({
     'widgets/meta/index.tsx': [
       'declare const count: number, label: string;',
@@ -257,14 +257,16 @@ test('rejects dot separators between meta items outside pending paths', () => {
       "export const phrase = ['a', 'b'].join(', ');",
       "export const word = 'Mid·dot';",
     ].join('\n'),
-    'features/new-thread/picker.tsx': "export const pending = 'Host · Local';",
-    'widgets/composer-pickers/index.tsx': "export const pending = 'A · B';",
+    'features/new-thread/picker.tsx': "export const hint = 'Host · Local';",
+    'widgets/scenario-registry/inbox/host-launch-text.ts':
+      "export const launch = 'Folder · atlas-web';",
   });
   assert.deepEqual(
     report.violations
       .filter(item => item.rule === 'meta-separator')
       .map(item => [item.file, item.token]),
     [
+      ['features/new-thread/picker.tsx', 'Host · Local'],
       ['widgets/meta/index.tsx', '·'],
       ['widgets/meta/index.tsx', 'files •'],
       ['widgets/meta/index.tsx', 'Worked ·'],

@@ -88,13 +88,10 @@ const hints = {
 };
 
 const metaSeparator = /(?:^|\s)[·•](?:\s|$)/;
-const metaSeparatorPending = [
-  'features/new-thread/',
-  'features/session-mode/',
-  'widgets/composer',
-];
-const hostFormattedFixtures = [
+const hostFormattedText = [
   'widgets/scenario-registry/inbox/host-launch-text.ts',
+  'widgets/scenario-registry/fixtures/repository-review.ts',
+  'features/session-mcp/repository-definition-groups.ts',
 ];
 
 function separatorText(node) {
@@ -111,11 +108,7 @@ function separatorText(node) {
 }
 
 function checkSeparators(source, file, add) {
-  if (
-    metaSeparatorPending.some(prefix => file.startsWith(prefix)) ||
-    hostFormattedFixtures.includes(file)
-  )
-    return;
+  if (hostFormattedText.includes(file)) return;
   walk(source, node => {
     const text = separatorText(node);
     if (text !== null && metaSeparator.test(text))
