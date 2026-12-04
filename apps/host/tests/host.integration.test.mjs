@@ -35960,16 +35960,32 @@ test('Browser access is a session property that Claude Code checks before starti
     /browser extension is not installed/,
   );
   assert.equal((await launches()).length, counted);
-  await expectRefusal(
-    { NESVO_FIXTURE_BROWSER_STATUS: 'failed' },
-    /browser extension did not connect/,
-  );
-  await expectRefusal(
-    { NESVO_FIXTURE_BROWSER_STATUS: 'absent' },
-    /browser extension did not connect/,
-  );
+  await host.stop();
+  const connection = join(directory, 'connection');
+  await writeFile(connection, 'failed');
+  host = open({ NESVO_FIXTURE_BROWSER_CONNECTION_FILE: connection });
+  const fallback = await turn(sessionId);
+  assert.equal(fallback.status, 'completed', fallback.error);
+  assert.equal(fallback.messages.at(-1).browserUnavailable, true);
+  assert.equal((await launches()).length, counted + 1);
   args = (await launches()).at(-1);
-  assert.ok(args.includes('--chrome'));
+  assert.ok(args.includes('--no-chrome'));
+  assert.ok(!args.includes('--chrome'));
+  await writeFile(connection, 'connected');
+  const recovered = await turn(sessionId);
+  assert.equal(recovered.status, 'completed', recovered.error);
+  assert.equal(recovered.messages.at(-1).browserUnavailable, undefined);
+  assert.ok((await launches()).at(-1).includes('--chrome'));
+
+  await expectRefusal(
+    {
+      NESVO_FIXTURE_BROWSER_CONNECTION_FILE: connection,
+      NESVO_FIXTURE_BROWSER_STATUS: 'failed',
+    },
+    /browser extension did not connect/,
+  );
+  assert.equal((await launches()).length, counted + 3);
+  assert.ok((await launches()).at(-1).includes('--chrome'));
 
   const codex = await host.request('create-session', {
     title: 'Codex browser',

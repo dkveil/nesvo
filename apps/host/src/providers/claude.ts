@@ -1019,6 +1019,24 @@ export async function inspectClaudeMcp(
   }
 }
 
+export async function claudeBrowserReachable(
+  directory: string,
+  dataDirectory: string,
+  signal: AbortSignal,
+  environment?: Readonly<Record<string, string>>,
+): Promise<boolean> {
+  const servers = await inspectClaudeMcp(
+    directory,
+    dataDirectory,
+    {},
+    signal,
+    environment,
+    undefined,
+    true,
+  ).catch(() => null);
+  return servers?.get(claudeBrowserServerName)?.status === 'connected';
+}
+
 export async function runClaudeMcpAuth(
   cwd: string,
   action: NativeMcpAction,
@@ -1681,6 +1699,11 @@ export function startClaude(options: {
   planTurn?: boolean;
   questions?: boolean;
   browser?: boolean;
+  browserPreflight?: {
+    dataDirectory: string;
+    signal: AbortSignal;
+    unavailable: () => void;
+  };
   commandRules?: CommandRules;
   gate?: TurnGate;
   onEvent: (event: ClaudeEvent) => void;
@@ -1758,6 +1781,21 @@ export function startClaude(options: {
           status: 'failed',
           error: `${inspection.status.browser.reason} No provider turn was started.`,
         };
+      const preflight = options.browser && options.browserPreflight;
+      if (preflight) {
+        const connected = await claudeBrowserReachable(
+          options.directory,
+          preflight.dataDirectory,
+          preflight.signal,
+          options.environment,
+        );
+        if (stopped || preflight.signal.aborted)
+          return { status: 'stopped', error: null };
+        if (!connected) {
+          options = { ...options, browser: false };
+          preflight.unavailable();
+        }
+      }
       if (options.readDirectories?.length && !inspection.supportsAddDirectory)
         return {
           status: 'failed',
@@ -2029,6 +2067,7 @@ export function startClaude(options: {
       if (options.model !== 'default') args.push('--model', options.model);
       if (options.effort) args.push('--effort', options.effort);
       if (options.browser) args.push('--chrome');
+      else if (preflight) args.push('--no-chrome');
       if (options.ephemeral) args.push('--no-session-persistence');
       const coordinatorInstructions =
         controlled &&

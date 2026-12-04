@@ -43,6 +43,7 @@ const flags = [
   '--disallowedTools',
   '--effort',
   '--chrome',
+  '--no-chrome',
 ];
 const BROWSER_TOOL_PREFIX = 'mcp__claude-in-chrome__';
 const FIXTURE_COMMANDS = [
@@ -537,6 +538,7 @@ if (args.length === 1 && args[0] === '--version') {
     '--no-session-persistence',
     '--fork-session',
     '--chrome',
+    '--no-chrome',
   ]);
   const values = new Map();
   for (let index = 0; index < args.length; index += 1) {

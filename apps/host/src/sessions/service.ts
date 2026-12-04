@@ -105,7 +105,7 @@ import {
 import {
   confirmClaudeFork,
   inspectClaude,
-  inspectClaudeMcp,
+  claudeBrowserReachable,
   reportedClaudeEfforts,
   reportedClaudeModes,
   startClaude,
@@ -2965,17 +2965,14 @@ export class SessionService {
       );
       if (status.browser.status !== 'supported') return status.browser.reason;
       if (!preflight) return null;
-      const servers = await inspectClaudeMcp(
+      const connected = await claudeBrowserReachable(
         session.directory,
         this.directory,
-        {},
         signal,
         profileEnvironment(session.provider, profileDirectory),
-        undefined,
-        true,
-      ).catch(() => null);
+      );
       signal.throwIfAborted();
-      return servers?.get('claude-in-chrome')?.status === 'connected'
+      return connected
         ? null
         : 'The browser extension did not connect. Open the browser and reconnect its extension before continuing.';
     }
@@ -6369,6 +6366,22 @@ export class SessionService {
               sessionId: session.providerSessionId!,
               forkFrom: session.pendingClaudeFork ?? undefined,
               ...(session.browser ? { browser: true } : {}),
+              ...(session.browser &&
+              !unattended &&
+              !session.workflowRunId &&
+              !session.scheduledJobId
+                ? {
+                    browserPreflight: {
+                      dataDirectory: this.directory,
+                      signal: controller.signal,
+                      unavailable: () => {
+                        if (!message) return;
+                        message.browserUnavailable = true;
+                        this.publish(session);
+                      },
+                    },
+                  }
+                : {}),
               ...(commandRules ? { commandRules } : {}),
               ...(inboxRules ? { gate: inboxRules.gate } : {}),
             });

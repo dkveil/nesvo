@@ -66,6 +66,7 @@ function sameRenderedMessage(previous: Message, next: Message) {
       previous.completedAt === next.completedAt &&
       previous.costWarning === next.costWarning &&
       previous.usageWarning === next.usageWarning &&
+      previous.browserUnavailable === next.browserUnavailable &&
       previous.skillId === next.skillId &&
       previous.skillHash === next.skillHash &&
       attachmentsKey(previous) === attachmentsKey(next) &&
@@ -223,6 +224,11 @@ export const MessageArticle = memo(function MessageArticle({
               </StatusMessage>
             )}
             {activity && <SessionActivity {...activity} />}
+            {message.browserUnavailable && (
+              <StatusMessage variant="notice">
+                Browser unavailable — continued without it
+              </StatusMessage>
+            )}
             {message.usageWarning && (
               <StatusMessage variant="notice" tone="warning">
                 {message.usageWarning}

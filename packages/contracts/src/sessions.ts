@@ -640,6 +640,7 @@ export const sessionMessageSchema = z.strictObject({
   usage: turnUsageSchema.nullable().default(null),
   costWarning: z.string().max(2000).optional(),
   usageWarning: z.string().max(1000).optional(),
+  browserUnavailable: z.literal(true).optional(),
   steering: z
     .strictObject({
       senderSessionId: z.uuid().nullable(),

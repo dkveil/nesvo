@@ -573,6 +573,22 @@ export const messageScenarios: Scenario[] = [
       };
     },
   ),
+  conversationScenario('A12', 'Browser unavailable notice', 433, factory => {
+    const runId = factory.runId();
+    return {
+      session: completedConversation(
+        factory,
+        { provider: 'Claude Code', model: 'haiku', browser: true },
+        [
+          factory.operator('Check the workspace status.', { runId }),
+          factory.agent('The workspace is clean.', {
+            runId,
+            browserUnavailable: true,
+          }),
+        ],
+      ),
+    };
+  }),
   conversationScenario(
     'T01',
     'Thinking row with trace',
