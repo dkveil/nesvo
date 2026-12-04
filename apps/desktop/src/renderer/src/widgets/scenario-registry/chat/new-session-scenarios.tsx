@@ -164,7 +164,7 @@ export const newSessionComputerPicker: Scenario = {
 
 export const newSessionOptions: Scenario = {
   id: 'S03',
-  name: 'New session options: Plan, new worktree, branch and task fields',
+  name: 'New session options: Plan, new worktree and branch name',
   width: 'chat',
   height: 820,
   render: context => (

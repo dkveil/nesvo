@@ -10,7 +10,6 @@ export type WorktreeOptionsProps = {
   branch: string;
   branchValid: boolean;
   onBranchChange: (branch: string) => void;
-  taskFields?: ReactNode;
   preview?: ReactNode;
   existing?: ReactNode;
 };
@@ -21,7 +20,6 @@ export function WorktreeOptions({
   branch,
   branchValid,
   onBranchChange,
-  taskFields,
   preview,
   existing,
 }: WorktreeOptionsProps) {
@@ -61,7 +59,6 @@ export function WorktreeOptions({
               onChange={event => onBranchChange(event.target.value)}
             />
           </Field>
-          {taskFields}
           {preview}
         </>
       )}

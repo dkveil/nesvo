@@ -73,8 +73,6 @@ import {
   type ComposerEditorHandle,
 } from '@/shared/ui/composer-editor';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Field } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
 import { Hint } from '@/shared/ui/tooltip';
 import { HostPicker } from './host-picker';
 import { LocationPicker } from './location-picker';
@@ -220,8 +218,6 @@ export function NewThread({
   );
   const [importOpen, setImportOpen] = useState(false);
   const [worktreeBranch, setWorktreeBranch] = useState('');
-  const [worktreeTaskType, setWorktreeTaskType] = useState('');
-  const [worktreeTicket, setWorktreeTicket] = useState('');
   const [attachment, setAttachment] = useState<{
     directory: string;
     hostId: string;
@@ -281,13 +277,6 @@ export function NewThread({
       ? { attach: attached }
       : {
           branch: worktreeBranch.trim() || undefined,
-          task:
-            worktreeTaskType || worktreeTicket
-              ? {
-                  type: worktreeTaskType || undefined,
-                  ticket: worktreeTicket || undefined,
-                }
-              : undefined,
         }),
   });
   const previewTitle =
@@ -303,8 +292,6 @@ export function NewThread({
     directory: setup.directory,
     title: previewTitle,
     branch: worktreeBranch,
-    taskType: worktreeTaskType,
-    ticket: worktreeTicket,
     onPreview: setWorktreePreview,
   });
   const validProfile =
@@ -1096,49 +1083,13 @@ export function NewThread({
                       branch={worktreeBranch}
                       branchValid={isolation.success}
                       onBranchChange={setWorktreeBranch}
-                      taskFields={
-                        customWorktrees &&
-                        worktreePreview?.provider && (
-                          <div className="grid grid-cols-2 gap-2">
-                            <Field id="worktree-task-type" label="Task type">
-                              <Input
-                                id="worktree-task-type"
-                                placeholder="fix"
-                                value={worktreeTaskType}
-                                onChange={event =>
-                                  setWorktreeTaskType(event.target.value)
-                                }
-                                disabled={pending}
-                              />
-                            </Field>
-                            <Field id="worktree-ticket" label="Ticket">
-                              <Input
-                                id="worktree-ticket"
-                                placeholder="TASK-123"
-                                value={worktreeTicket}
-                                onChange={event =>
-                                  setWorktreeTicket(event.target.value)
-                                }
-                                disabled={pending}
-                              />
-                            </Field>
-                          </div>
-                        )
-                      }
                       preview={
                         customWorktrees &&
-                        (worktreePreview?.reason ? (
+                        worktreePreview?.reason && (
                           <StatusMessage tone="warning">
                             {worktreePreview.reason}
                           </StatusMessage>
-                        ) : (
-                          <HelperText>
-                            {worktreePreview?.provider?.name ?? 'Built-in Git'}
-                            {worktreePreview?.branch
-                              ? `, ${worktreePreview.branch.replace(/00000000$/, '…')}`
-                              : ''}
-                          </HelperText>
-                        ))
+                        )
                       }
                       existing={
                         customWorktrees && (

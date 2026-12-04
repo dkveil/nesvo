@@ -1,9 +1,5 @@
 import { useEffect } from 'react';
-import {
-  worktreeTaskFieldsSchema,
-  type DesktopApi,
-  type WorktreeProviderReply,
-} from '@nesvo/contracts';
+import type { DesktopApi, WorktreeProviderReply } from '@nesvo/contracts';
 import { errorDetail } from '@/entities/session';
 
 type EffectiveWorktree = Extract<
@@ -20,8 +16,6 @@ export function useWorktreePreview({
   directory,
   title,
   branch,
-  taskType,
-  ticket,
   onPreview,
 }: {
   api: Pick<DesktopApi, 'customWorktreeProviders'>;
@@ -30,19 +24,12 @@ export function useWorktreePreview({
   directory: string;
   title: string;
   branch: string;
-  taskType: string;
-  ticket: string;
   onPreview: (preview: EffectiveWorktree) => void;
 }) {
   useEffect(() => {
     if (!enabled) return;
     let current = true;
     const timer = setTimeout(() => {
-      const fields = worktreeTaskFieldsSchema.safeParse({
-        type: taskType || undefined,
-        ticket: ticket || undefined,
-      });
-      if (!fields.success) return;
       void api
         .customWorktreeProviders(
           {
@@ -50,7 +37,6 @@ export function useWorktreePreview({
             directory,
             title,
             branch: branch.trim() || undefined,
-            fields: fields.data,
           },
           hostId,
         )
@@ -73,15 +59,5 @@ export function useWorktreePreview({
       current = false;
       clearTimeout(timer);
     };
-  }, [
-    api,
-    branch,
-    directory,
-    enabled,
-    hostId,
-    onPreview,
-    taskType,
-    ticket,
-    title,
-  ]);
+  }, [api, branch, directory, enabled, hostId, onPreview, title]);
 }
