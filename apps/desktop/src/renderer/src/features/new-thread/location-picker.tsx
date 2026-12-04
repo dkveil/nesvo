@@ -114,7 +114,7 @@ export function LocationPicker({
       header={
         <>
           <SectionLabel>{label}</SectionLabel>
-          <HelperText className="truncate">{computerName}</HelperText>
+          <HelperText className="truncate pr-1.5">{computerName}</HelperText>
         </>
       }
       className="gap-2.5 px-3 pb-3"

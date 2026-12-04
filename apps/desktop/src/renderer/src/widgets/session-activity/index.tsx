@@ -209,7 +209,7 @@ export function SessionActivity({
           title={
             <Text tone={live ? 'default' : 'muted'}>
               {summary && (
-                <Text className="mr-2">
+                <Text className="mr-3">
                   <Text tone="default" weight="medium" className="mr-1.5">
                     Activity
                   </Text>
