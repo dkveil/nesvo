@@ -24,7 +24,10 @@ export function DisabledHint({ reason, hint, children }: DisabledHintProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className="focus-ring inline-flex rounded-control">
+        <span
+          tabIndex={0}
+          className="focus-ring inline-flex rounded-control *:flex-1"
+        >
           {children}
         </span>
       </TooltipTrigger>
