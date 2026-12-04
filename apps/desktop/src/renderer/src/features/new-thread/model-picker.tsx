@@ -99,7 +99,6 @@ export function ModelPicker({
         setOpen(next);
         if (next) setActiveId(null);
       }}
-      align="end"
       size="lg"
       hint={`${provider} · ${chipLabel}${pending ? ' · next turn' : ''}`}
       trigger={

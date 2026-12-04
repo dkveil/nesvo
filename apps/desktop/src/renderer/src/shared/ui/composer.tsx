@@ -7,11 +7,14 @@ import {
 import { ArrowUp } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/icon-button';
+import { popoverEdgeContext } from '@/shared/ui/popover-edge';
 import { Spinner } from '@/shared/ui/spinner';
 
 type ComposerVariant = 'default' | 'compact';
 
 const ComposerVariantContext = createContext<ComposerVariant>('default');
+
+const EndEdge = popoverEdgeContext;
 
 type ComposerProps = ComponentProps<'div'> & { variant?: ComposerVariant };
 
@@ -89,7 +92,9 @@ export function ComposerToolbar({
       >
         {start}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">{end}</div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <EndEdge value="end">{end}</EndEdge>
+      </div>
     </div>
   );
 }

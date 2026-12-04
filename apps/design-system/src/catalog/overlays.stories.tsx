@@ -272,7 +272,6 @@ function PickerSpecimens() {
         <ChipPicker
           label="Sample model"
           side="bottom"
-          align="end"
           size="lg"
           trigger={
             <Chip size="sm" icon={<Bot />}>

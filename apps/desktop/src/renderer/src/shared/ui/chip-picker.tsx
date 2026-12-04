@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { PanelStrip } from '@/shared/ui/panel';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { popoverEdgeContext } from '@/shared/ui/popover-edge';
 import { Separator } from '@/shared/ui/separator';
 import { Hint } from '@/shared/ui/tooltip';
 
@@ -13,7 +14,6 @@ type ChipPickerProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   side?: 'top' | 'bottom';
-  align?: 'start' | 'end';
   size?: 'md' | 'lg';
   header?: ReactNode;
   footer?: ReactNode;
@@ -31,7 +31,6 @@ export function ChipPicker({
   open,
   onOpenChange,
   side = 'top',
-  align = 'start',
   size = 'md',
   header,
   footer,
@@ -40,6 +39,7 @@ export function ChipPicker({
   className,
   children,
 }: ChipPickerProps) {
+  const align = useContext(popoverEdgeContext);
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = typeof open === 'boolean';
   const isOpen = isControlled ? open : internalOpen;
