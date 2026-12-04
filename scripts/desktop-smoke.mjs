@@ -2639,9 +2639,13 @@ async function smokeDesktop() {
   });
   const modelPicker = page.getByRole('dialog', { name: 'Model', exact: true });
   const permissionsPicker = page.getByRole('dialog', {
-    name: 'Permissions',
+    name: 'Mode',
     exact: true,
   });
+  const modeOption = (scope, label) =>
+    scope
+      .getByRole('option')
+      .filter({ has: page.getByText(label, { exact: true }) });
   const openNewThread = async () => {
     await page
       .getByRole('button', { name: 'New session', exact: true })
@@ -2716,12 +2720,9 @@ async function smokeDesktop() {
     }
     if (access) {
       await newThread
-        .getByRole('button', { name: 'Permissions', exact: true })
+        .getByRole('button', { name: 'Mode', exact: true })
         .click();
-      await permissionsPicker
-        .getByRole('radio', { name: access, exact: true })
-        .click();
-      await page.keyboard.press('Escape');
+      await modeOption(permissionsPicker, access).click();
       await permissionsPicker.waitFor({ state: 'hidden' });
     }
     if (directory !== undefined) await chooseLocation(directory);
@@ -3597,7 +3598,7 @@ async function smokeDesktop() {
   assert.equal(await newThread.locator('[data-session-mcp]').count(), 0);
   const draftEditor = newThread.getByRole('textbox', { name: 'Message' });
   const draftPermissions = newThread.getByRole('button', {
-    name: 'Permissions',
+    name: 'Mode',
     exact: true,
   });
   const draftModes = (
@@ -3607,9 +3608,10 @@ async function smokeDesktop() {
     await draftEditor.press('Shift+Tab');
     await waitForFocus(draftEditor);
     assert.equal((await draftPermissions.textContent()).trim(), 'Accept edits');
-    for (let step = 1; step < draftModes.length; step += 1)
-      await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
     assert.equal((await draftPermissions.textContent()).trim(), 'Plan');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal((await draftPermissions.textContent()).trim(), 'Read-only');
   }
   await screenshot('-new-session');
   await startThread({ title: 'Prototype analysis' });
@@ -4047,21 +4049,16 @@ async function smokeDesktop() {
   const claudeModes = (
     await page.evaluate(() => window.nesvo.claudeStatus())
   ).modes.filter(mode => mode !== 'full-access');
-  await newThread
-    .getByRole('button', { name: 'Permissions', exact: true })
-    .click();
-  await permissionsPicker
-    .getByRole('radio', { name: 'Plan', exact: true })
-    .waitFor();
+  await newThread.getByRole('button', { name: 'Mode', exact: true }).click();
+  await modeOption(permissionsPicker, 'Plan').waitFor();
+  await modeOption(permissionsPicker, 'Read-only').waitFor();
   assert.equal(
-    await permissionsPicker
-      .getByRole('radio', { name: 'Workspace edits', exact: true })
-      .count(),
+    await modeOption(permissionsPicker, 'Workspace edits').count(),
     0,
   );
   assert.equal(
     await permissionsPicker
-      .getByRole('radio', { name: /full access|bypass/i })
+      .getByRole('option', { name: /full access|bypass/i })
       .count(),
     0,
   );
@@ -4070,9 +4067,7 @@ async function smokeDesktop() {
     ['auto', 'Auto'],
   ])
     assert.equal(
-      await permissionsPicker
-        .getByRole('radio', { name: label, exact: true })
-        .count(),
+      await modeOption(permissionsPicker, label).count(),
       claudeModes.includes(mode) ? 1 : 0,
     );
   assert.equal(
@@ -4097,24 +4092,22 @@ async function smokeDesktop() {
       .waitFor();
     await waitState(modeTarget.id, 'completed');
     const modeSwitch = conversation.getByRole('button', {
-      name: 'Permission mode',
+      name: 'Mode',
       exact: true,
     });
     const modeDialog = page.getByRole('dialog', {
-      name: 'Permission mode',
+      name: 'Mode',
       exact: true,
     });
-    assert.equal((await modeSwitch.textContent()).trim(), 'Plan');
+    assert.equal((await modeSwitch.textContent()).trim(), 'Read-only');
     await modeSwitch.click();
     assert.equal(
       await modeDialog
-        .getByRole('radio', { name: /full access|bypass|workspace edits/i })
+        .getByRole('option', { name: /full access|bypass|workspace edits/i })
         .count(),
       0,
     );
-    await modeDialog
-      .getByRole('radio', { name: 'Accept edits', exact: true })
-      .click();
+    await modeOption(modeDialog, 'Accept edits').click();
     await modeDialog.waitFor({ state: 'hidden' });
     await modeSwitch.getByLabel('Applies next turn').waitFor();
     await send('Mode switch check');
@@ -4137,8 +4130,7 @@ async function smokeDesktop() {
     await waitForFocus(mcpChip);
     await messageEditor.press('Shift+Tab');
     await modeSwitch.getByLabel('Applies next turn').waitFor();
-    for (let step = 1; step < claudeModes.length; step += 1)
-      await messageEditor.press('Shift+Tab');
+    await messageEditor.press('Shift+Tab');
     await modeSwitch
       .getByLabel('Applies next turn')
       .waitFor({ state: 'hidden' });
