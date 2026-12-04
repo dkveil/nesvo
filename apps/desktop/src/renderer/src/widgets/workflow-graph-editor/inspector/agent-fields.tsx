@@ -26,13 +26,6 @@ import { ChildChoice } from './child-fields';
 import type { FieldNote } from './field-notes';
 import { InspectorGroup } from './group';
 
-const modeLabels = {
-  'read-only': 'Read-only',
-  supervised: 'Workspace edits',
-  'accept-edits': 'Accept edits',
-  auto: 'Auto',
-  'full-access': 'Full access',
-};
 const NONE = 'none';
 const FRESH = 'fresh';
 const NEWLINE = String.fromCharCode(10);
@@ -193,10 +186,7 @@ export function AgentFields({
           { id: '', label: 'Read-only check' },
           ...modes.map(id => ({
             id,
-            label:
-              provider === 'Claude Code' && id === 'supervised'
-                ? modeLabel(provider, id)
-                : modeLabels[id],
+            label: modeLabel(provider ?? null, id),
           })),
         ]}
         messages={notesOf('mode')}

@@ -137,11 +137,18 @@ const claudeModeDescriptions: Partial<Record<SessionMode, string>> = {
   supervised: 'Asks before edits, commands and other actions.',
 };
 
-export function modeLabel(provider: Provider, mode: SessionMode) {
-  return (
-    (provider === 'Claude Code' ? claudeModeLabels[mode] : undefined) ??
-    modeLabels[mode]
-  );
+const providerNeutralModeLabels: Partial<Record<SessionMode, string>> = {
+  supervised: 'Supervised',
+};
+
+export function modeLabel(provider: Provider | null, mode: SessionMode) {
+  const specific =
+    provider === 'Claude Code'
+      ? claudeModeLabels[mode]
+      : provider
+        ? undefined
+        : providerNeutralModeLabels[mode];
+  return specific ?? modeLabels[mode];
 }
 
 export function modeDescription(provider: Provider, mode: SessionMode) {

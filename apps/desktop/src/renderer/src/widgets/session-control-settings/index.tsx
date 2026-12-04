@@ -14,7 +14,7 @@ import {
   type DesktopApi,
   type SessionMode,
 } from '@nesvo/contracts';
-import { errorDetail } from '@/entities/session';
+import { errorDetail, modeLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -46,11 +46,11 @@ type SessionControlSettingsProps = {
   >;
 };
 
-const CHILD_MODES: { mode: SessionMode; label: string }[] = [
-  { mode: 'read-only', label: 'Plan / Read-only' },
-  { mode: 'accept-edits', label: 'Accept edits' },
-  { mode: 'supervised', label: 'Supervised / Workspace edits' },
-  { mode: 'auto', label: 'Auto' },
+const CHILD_MODES: SessionMode[] = [
+  'read-only',
+  'accept-edits',
+  'supervised',
+  'auto',
 ];
 
 const unavailableReason = (computer: Computer | undefined) => {
@@ -294,7 +294,7 @@ export function SessionControlSettings({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {CHILD_MODES.map(({ mode, label }) => (
+              {CHILD_MODES.map(mode => (
                 <DropdownMenuCheckboxItem
                   key={mode}
                   checked={policy.childModes.includes(mode)}
@@ -305,7 +305,12 @@ export function SessionControlSettings({
                     })
                   }
                 >
-                  {label}
+                  {modeLabel(
+                    policy.providers.length === 1
+                      ? (policy.providers[0] ?? null)
+                      : null,
+                    mode,
+                  )}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>

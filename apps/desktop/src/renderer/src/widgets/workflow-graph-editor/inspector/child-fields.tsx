@@ -36,13 +36,6 @@ import type { FieldNote } from './field-notes';
 import { InspectorGroup } from './group';
 import { readInlineItems } from './step-form';
 
-const modeLabels = {
-  'read-only': 'Read-only',
-  supervised: 'Workspace edits',
-  'accept-edits': 'Accept edits',
-  auto: 'Auto',
-};
-
 const sources = {
   inline: { label: 'Inline list', source: { kind: 'inline', values: [] } },
   file: { label: 'File', source: { kind: 'file', path: '' } },
@@ -277,10 +270,7 @@ export function ChildFields({
         templateExample="{{ item.mode }}"
         options={modes.map(id => ({
           id,
-          label:
-            provider === 'Claude Code' && id === 'supervised'
-              ? modeLabel(provider, id)
-              : modeLabels[id],
+          label: modeLabel(provider ?? null, id),
         }))}
         onChoose={(mode, template) => {
           setModeTemplate(template);

@@ -12,7 +12,7 @@ import {
   type WorkflowLaunchEntry,
   type WorkflowLaunchPolicyState,
 } from '@nesvo/contracts';
-import { errorDetail } from '@/entities/session';
+import { errorDetail, modeLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import {
@@ -42,13 +42,9 @@ type WorkflowLaunchSettingsProps = {
   >;
 };
 
-const MODES: { mode: SessionMode; label: string }[] = [
-  { mode: 'read-only', label: 'Plan / Read-only' },
-  { mode: 'accept-edits', label: 'Accept edits' },
-  { mode: 'supervised', label: 'Supervised / Workspace edits' },
-  { mode: 'auto', label: 'Auto' },
-  { mode: 'full-access', label: 'Full access' },
-];
+const MODES: { mode: SessionMode; label: string }[] = (
+  ['read-only', 'accept-edits', 'supervised', 'auto', 'full-access'] as const
+).map(mode => ({ mode, label: modeLabel(null, mode) }));
 
 const modeLabels = (modes: SessionMode[]) =>
   MODES.filter(({ mode }) => modes.includes(mode))
