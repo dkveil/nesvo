@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 
 export type WorktreeTarget = 'folder' | 'new' | 'existing';
@@ -33,7 +32,6 @@ export function WorktreeOptions({
 }: WorktreeOptionsProps) {
   return (
     <div className="space-y-2" data-worktree-options={target}>
-      <SectionLabel>Work in</SectionLabel>
       <SegmentedControl
         label="Work in"
         size="md"

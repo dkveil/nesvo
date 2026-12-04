@@ -17,6 +17,7 @@ import { conversationScenario } from './conversation-scenario';
 import { CodeCommentHarness } from './code-comment-harness';
 import { ReviewsHarness } from './reviews-harness';
 import {
+  newSessionComputerPicker,
   newSessionFolderPicker,
   newSessionModeCycled,
   newSessionModeMenu,
@@ -256,6 +257,7 @@ export const emptyScenarios: Scenario[] = [
   newSessionModeMenu,
   newSessionModeCycled,
   newSessionFolderPicker,
+  newSessionComputerPicker,
   conversationScenario(
     'S02',
     'Existing session with no messages',

@@ -125,6 +125,20 @@ export const newSessionFolderPicker: Scenario = {
   play: pressLabel('Folder'),
 };
 
+export const newSessionComputerPicker: Scenario = {
+  id: 'S01d',
+  name: 'Computer picker with the default browser state',
+  width: 'chat',
+  height: 640,
+  render: context => (
+    <NewThreadHarness
+      context={context}
+      setup={{ provider: 'Claude Code', model: 'sonnet' }}
+    />
+  ),
+  play: pressLabel('Run on'),
+};
+
 export const newSessionOptions: Scenario = {
   id: 'S03',
   name: 'New session options: Plan, new worktree, branch and task fields',

@@ -7,6 +7,15 @@ export const modeCycles: Record<Provider, readonly ModeChoice[]> = {
   Codex: ['plan', 'read-only', 'supervised', 'full-access'],
 };
 
+export const MODE_ORDER: readonly ModeChoice[] = [
+  'plan',
+  'read-only',
+  'supervised',
+  'accept-edits',
+  'auto',
+  'full-access',
+];
+
 export const MODE_CYCLE_SHORTCUT = 'Shift Tab';
 
 export const modeChoice = (mode: SessionMode, planFirst: boolean) =>

@@ -8,5 +8,5 @@ export const choiceLabel = (provider: Provider, choice: ModeChoice) =>
 
 export const choiceDescription = (provider: Provider, choice: ModeChoice) =>
   choice === 'plan'
-    ? 'Plans first without changing files. You approve, correct or reject the plan before it runs.'
+    ? 'Plans without changing files. Runs after you approve the plan.'
     : modeDescription(provider, choice);

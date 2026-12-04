@@ -22,99 +22,6 @@ type Props = {
   children?: ReactNode;
 };
 
-type FormProps = {
-  directory: string;
-  defaultDirectory: string | null;
-  computerName: string;
-  onChange: (directory: string) => void;
-  onDone: () => void;
-  children?: ReactNode;
-};
-
-function LocationForm({
-  directory,
-  defaultDirectory,
-  computerName,
-  onChange,
-  onDone,
-  children,
-}: FormProps) {
-  const [draft, setDraft] = useState(directory);
-  const update = (value: string) => {
-    setDraft(value);
-    onChange(value.trim());
-  };
-  return (
-    <>
-      <div className="space-y-2">
-        <Label htmlFor="thread-directory">Working directory</Label>
-        <PathInput
-          size="md"
-          id="thread-directory"
-          aria-label="Working directory"
-          placeholder="Absolute path, or leave blank"
-          value={draft}
-          autoFocus
-          maxLength={4096}
-          onChange={event => update(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              onDone();
-            }
-          }}
-        />
-        <HelperText>
-          Any folder on {computerName}. A Git repository is not required. Leave
-          it blank to start in an isolated folder.
-        </HelperText>
-        {defaultDirectory && (
-          <HelperText data-default-folder breakAnywhere>
-            Default folder:{' '}
-            <Text mono tone="default">
-              {defaultDirectory}
-            </Text>
-          </HelperText>
-        )}
-      </div>
-      {children}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          {defaultDirectory && draft.trim() !== defaultDirectory && (
-            <Button
-              type="button"
-              variant="quiet"
-              size="xs"
-
-              onClick={() => {
-                update(defaultDirectory);
-                onDone();
-              }}
-            >
-              Use default folder
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="quiet"
-            size="xs"
-
-            onClick={() => {
-              update('');
-              onDone();
-            }}
-          >
-            Use isolated folder
-          </Button>
-        </div>
-        <Button type="button" size="xs" onClick={onDone}>
-          Done
-        </Button>
-      </div>
-    </>
-  );
-}
-
 export function LocationPicker({
   directory,
   defaultDirectory = null,
@@ -127,12 +34,25 @@ export function LocationPicker({
   worktreeLabel,
   children,
 }: Props) {
+  const [draft, setDraft] = useState(directory);
   const project = directory.trim() ? directoryLabel(directory.trim()) : '';
+  const update = (value: string) => {
+    setDraft(value);
+    onChange(value.trim());
+  };
+  const done = () => onOpenChange(false);
+  const choose = (value: string) => {
+    update(value);
+    done();
+  };
   return (
     <ChipPicker
       label={label}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={next => {
+        if (next) setDraft(directory);
+        onOpenChange(next);
+      }}
       side="bottom"
       size="lg"
       hint={directory.trim() || 'Isolated folder on this computer'}
@@ -157,17 +77,66 @@ export function LocationPicker({
           )}
         </Chip>
       }
+      footer={
+        <>
+          <span className="flex items-center gap-1">
+            {defaultDirectory && draft.trim() !== defaultDirectory && (
+              <Button
+                type="button"
+                variant="quiet"
+                size="xs"
+                onClick={() => choose(defaultDirectory)}
+              >
+                Use default folder
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="quiet"
+              size="xs"
+              onClick={() => choose('')}
+            >
+              Use isolated folder
+            </Button>
+          </span>
+          <Button type="button" size="xs" onClick={done}>
+            Done
+          </Button>
+        </>
+      }
       className="gap-3 p-3"
     >
-      <LocationForm
-        directory={directory}
-        defaultDirectory={defaultDirectory}
-        computerName={computerName}
-        onChange={onChange}
-        onDone={() => onOpenChange(false)}
-      >
-        {children}
-      </LocationForm>
+      <div className="space-y-2">
+        <Label htmlFor="thread-directory">Working directory</Label>
+        <PathInput
+          size="md"
+          id="thread-directory"
+          aria-label="Working directory"
+          placeholder="Absolute path, or leave blank"
+          value={draft}
+          autoFocus
+          maxLength={4096}
+          onChange={event => update(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              done();
+            }
+          }}
+        />
+        <HelperText>
+          Any folder on {computerName}. Blank uses an isolated folder.
+        </HelperText>
+        {defaultDirectory && (
+          <HelperText data-default-folder breakAnywhere>
+            Default folder:{' '}
+            <Text mono tone="default">
+              {defaultDirectory}
+            </Text>
+          </HelperText>
+        )}
+      </div>
+      {children}
     </ChipPicker>
   );
 }

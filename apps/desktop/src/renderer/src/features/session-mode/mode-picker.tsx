@@ -11,7 +11,11 @@ import { StatusDot } from '@/shared/ui/status-dot';
 import { Text } from '@/shared/ui/text';
 import { ModeChoiceIcon } from './mode-choice-icon';
 import { choiceDescription, choiceLabel } from './mode-choice-labels';
-import { MODE_CYCLE_SHORTCUT, type ModeChoice } from './mode-choices';
+import {
+  MODE_CYCLE_SHORTCUT,
+  MODE_ORDER,
+  type ModeChoice,
+} from './mode-choices';
 
 export type ModePickerProps = {
   provider: Provider;
@@ -44,13 +48,12 @@ export function ModePicker({
   const chosen = pending ?? value;
   const waiting = chosen !== value;
   const label = choiceLabel(provider, chosen);
-  const choices = [
-    ...new Set([
-      ...(offered.includes(value) || value === 'full-access' ? [] : [value]),
-      ...offered,
-      ...(Object.keys(refusals) as ModeChoice[]),
-    ]),
-  ];
+  const listed = new Set([
+    ...(offered.includes(value) || value === 'full-access' ? [] : [value]),
+    ...offered,
+    ...(Object.keys(refusals) as ModeChoice[]),
+  ]);
+  const choices = MODE_ORDER.filter(choice => listed.has(choice));
   return (
     <ChipPicker
       label="Mode"
@@ -99,7 +102,6 @@ export function ModePicker({
     >
       <Listbox
         label="Mode"
-        autoFocus
         value={chosen}
         onSelect={next => {
           setOpen(false);
@@ -108,7 +110,9 @@ export function ModePicker({
         options={choices.map(choice => ({
           value: choice,
           label: choiceLabel(provider, choice),
-          description: refusals[choice] ?? choiceDescription(provider, choice),
+          description:
+            (!offered.includes(choice) && refusals[choice]) ||
+            choiceDescription(provider, choice),
           wrapDescription: true,
           icon: <ModeChoiceIcon choice={choice} aria-hidden="true" />,
           disabled: !!lockedReason || !offered.includes(choice),

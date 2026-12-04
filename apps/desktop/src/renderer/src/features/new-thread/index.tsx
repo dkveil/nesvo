@@ -977,7 +977,12 @@ export function NewThread({
                   refusals={modeRefusals}
                   value={currentMode}
                   disabled={pending}
-                  note="Cycle in the message box"
+                  note={
+                    setup.provider === 'Claude Code' &&
+                    modes.every(option => option === 'read-only')
+                      ? 'Claude runs read-only analysis in Nesvo'
+                      : 'Cycle in the message box'
+                  }
                   onChange={chooseMode}
                 />
                 <HostPicker
