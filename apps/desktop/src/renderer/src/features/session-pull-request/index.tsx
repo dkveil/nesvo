@@ -76,7 +76,7 @@ export function SessionPullRequest({
       <>
         <Hint
           label={
-            data ? `${linked.repository}, ${data.title}` : linked.repository
+            data ? `${data.title} (${linked.repository})` : linked.repository
           }
           side="bottom"
         >

@@ -79,7 +79,11 @@ export function DecisionCard({
     ),
     ...(meta ?? [])
       .filter(Boolean)
-      .map(fact => <span className="flex shrink-0 items-center">{fact}</span>),
+      .map(fact => (
+        <span className="flex shrink-0 items-center text-meta-foreground">
+          {fact}
+        </span>
+      )),
     details && (
       <Button
         variant="quiet"
@@ -153,7 +157,7 @@ export function DecisionCard({
             {parts.length > 0 && (
               <div
                 data-inbox-sentence=""
-                className="flex min-w-0 items-center gap-x-2 text-xs leading-5 text-muted-foreground"
+                className="flex min-w-0 items-center gap-x-3 text-xs leading-5 text-muted-foreground"
               >
                 {parts.map((part, index) => (
                   <Fragment key={index}>{part}</Fragment>

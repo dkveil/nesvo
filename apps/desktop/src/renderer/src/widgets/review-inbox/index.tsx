@@ -1228,7 +1228,7 @@ export function ReviewInbox({
           details={plan.text ? <DetailText>{plan.text}</DetailText> : undefined}
           detailsLabel="Full plan"
           meta={[
-            `then ${modeLabel(session.provider, plan.targetMode)}`,
+            `Then ${modeLabel(session.provider, plan.targetMode)}`,
             from,
             time(row.at),
           ]}

@@ -855,12 +855,9 @@ export function Conversation({
               className="flex min-h-7 items-center justify-between gap-2"
             >
               {activityBar ?? (
-                <Hint label={`${waitingLabel}: ${waitingTitles}`}>
+                <Hint label={waitingLabel + ': ' + waitingTitles}>
                   <Text role="status" className="min-w-0 truncate">
-                    <Text tone="default" className="mr-1.5">
-                      {waitingLabel}
-                    </Text>
-                    {waitingTitles}
+                    <Text tone="default">{waitingLabel}</Text>: {waitingTitles}
                   </Text>
                 </Hint>
               )}
