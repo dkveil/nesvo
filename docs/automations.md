@@ -14,7 +14,7 @@ An automation is a scheduled job owned by the computer that stores it. This page
 
 The same `mode` field is the author mode of a workflow automation. The offered modes come from the host capability report; the desktop never lists a mode the provider did not report.
 
-In `accept-edits` an automation also gets the shell tool, and every command it asks for is decided by the host against the rules. In `auto` Claude Code's own review decides routine calls and `git push` is always sent to the host. In `full-access` nothing is asked and rules are not used.
+In `supervised` and `accept-edits` an automation has the shell like any other session, and every call the CLI asks about is decided by the host against the rules; `supervised` also asks before edits. In `auto` Claude Code's own review decides routine calls and `git push` is always sent to the host. In `full-access` nothing is asked and rules are not used.
 
 ## How a call is decided
 

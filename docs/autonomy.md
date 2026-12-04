@@ -95,7 +95,7 @@ Work the restart itself interrupted is different. At Full the host sends each in
 
 ## Permission modes
 
-The level also sets the mode a new session starts in when you did not choose one and no group default applies. Auto uses the provider's own automatic mode where the provider reports it: Auto for Claude Code, Workspace edits for Codex. Full then switches the new session to Full access where the provider reports it.
+The level also sets the mode a new session starts in when you did not choose one and no group default applies. Auto uses the provider's own automatic mode where the provider reports it: Auto for Claude Code, Workspace edits for Codex. The level never picks Supervised for Claude Code; that mode is the operator's own choice. Full then switches the new session to Full access where the provider reports it.
 
 Existing sessions keep their recorded mode. **Apply to existing sessions** switches idle root sessions to the matching mode and lists the ones it left unchanged with the reason. Group defaults and your own choice for a session still win.
 
