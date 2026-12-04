@@ -67,7 +67,7 @@ export function ExistingWorktrees({
           density="two-line"
           size="sm"
           title={row.branch}
-          description={`${dirty ? 'Existing changes' : 'Clean checkout'} · ${row.base.slice(0, 8)}`}
+          description={`${dirty ? 'Existing changes' : 'Clean checkout'}, base ${row.base.slice(0, 8)}`}
           actionsPlacement="visible"
           actions={
             <>

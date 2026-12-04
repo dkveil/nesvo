@@ -109,7 +109,7 @@ export function ModelPicker({
         : 'Models unavailable';
   const chipLabel =
     models.length && effort
-      ? `${shownLabel}, ${effortLabel(effort)}`
+      ? `${shownLabel}, ${effortLabel(effort)} effort`
       : shownLabel;
   const previewModel = activeId === selected?.id ? model : (activeId ?? model);
   const choose = (id: string) => {
@@ -140,7 +140,7 @@ export function ModelPicker({
         setDetailOpen(false);
       }}
       size="lg"
-      hint={`${provider}, ${chipLabel}${pending ? ', next turn' : ''}`}
+      hint={`${provider} ${chipLabel}${pending ? ', from the next turn' : ''}`}
       trigger={
         <Chip
           disabled={disabled}
