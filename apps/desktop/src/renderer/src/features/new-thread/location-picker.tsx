@@ -3,9 +3,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import { FolderOpen, GitFork } from 'lucide-react';
 import { directoryLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
-import { Label } from '@/shared/ui/label';
 import { Chip } from '@/shared/ui/chip';
 import { ChipPicker } from '@/shared/ui/chip-picker';
+import { SectionLabel } from '@/shared/ui/section-label';
 import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
@@ -105,15 +105,45 @@ export function LocationPicker({
         >
           <span className="truncate">{project || 'Isolated folder'}</span>
           {worktreeLabel && (
-            <span className="max-w-40 shrink-0 truncate">
-              · {worktreeLabel}
-            </span>
+            <Text tone="subtle" className="max-w-40 shrink-0 truncate">
+              {worktreeLabel}
+            </Text>
           )}
         </Chip>
       }
-      footer={
-        defaultDirectory &&
-        draft.trim() !== defaultDirectory && (
+      header={
+        <>
+          <SectionLabel>{label}</SectionLabel>
+          <HelperText className="truncate">{computerName}</HelperText>
+        </>
+      }
+      className="gap-2.5 px-3 pb-3"
+    >
+      <PathInput
+        ref={pathInput}
+        size="md"
+        id="thread-directory"
+        aria-label="Working directory"
+        placeholder="Absolute path"
+        value={draft}
+        autoFocus
+        maxLength={4096}
+        onChange={event => {
+          setIsolatedChoice(null);
+          update(event.target.value);
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            done();
+          }
+        }}
+      />
+      {defaultDirectory && draft.trim() !== defaultDirectory && (
+        <div data-default-folder className="flex min-w-0 items-center gap-2">
+          <HelperText className="min-w-0 flex-1 truncate">
+            Default <Text mono>{defaultDirectory}</Text>
+          </HelperText>
           <Button
             type="button"
             variant="quiet"
@@ -124,48 +154,10 @@ export function LocationPicker({
               done();
             }}
           >
-            Use default folder
+            Use default
           </Button>
-        )
-      }
-      className="gap-3 p-3"
-    >
-      <div className="space-y-2">
-        <Label htmlFor="thread-directory">Working directory</Label>
-        <PathInput
-          ref={pathInput}
-          size="md"
-          id="thread-directory"
-          aria-label="Working directory"
-          placeholder="Absolute path"
-          value={draft}
-          autoFocus
-          maxLength={4096}
-          onChange={event => {
-            setIsolatedChoice(null);
-            update(event.target.value);
-          }}
-          onKeyDown={event => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              done();
-            }
-          }}
-        />
-        <HelperText>
-          {isolated
-            ? `Starts in a new isolated folder on ${computerName}.`
-            : `Any folder on ${computerName}.`}
-        </HelperText>
-        {defaultDirectory && (
-          <HelperText data-default-folder breakAnywhere>
-            Default folder:{' '}
-            <Text mono tone="default">
-              {defaultDirectory}
-            </Text>
-          </HelperText>
-        )}
-      </div>
+        </div>
+      )}
       <SegmentedControl
         label="Work in"
         size="md"
@@ -181,7 +173,11 @@ export function LocationPicker({
             : {}),
         }))}
       />
-      {!isolated && children}
+      {isolated ? (
+        <HelperText>Starts in a new empty folder.</HelperText>
+      ) : (
+        children
+      )}
     </ChipPicker>
   );
 }
