@@ -13,13 +13,15 @@ const scenarioWidths = {
   wide: 1120,
 } satisfies Record<ScenarioWidth, number>;
 
+const narrowViewport = 'mobile2';
+
 const scenarios = new Map(scenarioRegistry.map(entry => [entry.id, entry]));
 const now = Date.parse('2026-11-30T15:00:00.000Z');
 
 export const scenarioStory = (id: string): StoryObj => {
   const entry = scenarios.get(id);
   if (!entry) throw new Error(`Unknown scenario: ${id}`);
-  const { play, width, height } = entry;
+  const { play, width, height, viewport } = entry;
 
   return {
     render: () => (
@@ -35,5 +37,8 @@ export const scenarioStory = (id: string): StoryObj => {
       </div>
     ),
     play: play && (({ canvasElement }) => play(canvasElement)),
+    ...(viewport && {
+      globals: { viewport: { value: narrowViewport, isRotated: false } },
+    }),
   };
 };

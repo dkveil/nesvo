@@ -15,6 +15,7 @@ type ScenarioBase = {
   width?: ScenarioWidth;
   height?: number;
   overlay?: boolean;
+  viewport?: 'narrow';
   play?: ScenarioPlay;
 };
 
