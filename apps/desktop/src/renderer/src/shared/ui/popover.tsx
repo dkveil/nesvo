@@ -22,6 +22,7 @@ type PopoverContentProps = React.ComponentProps<
   size?: PopoverSize;
   padding?: 'none' | 'sm' | 'md';
   scroll?: boolean;
+  quiet?: boolean;
 };
 
 function PopoverContent({
@@ -32,6 +33,7 @@ function PopoverContent({
   size,
   padding = 'md',
   scroll = false,
+  quiet = false,
   ...props
 }: PopoverContentProps) {
   return (
@@ -42,7 +44,8 @@ function PopoverContent({
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
-          'z-50 origin-(--radix-popover-content-transform-origin) rounded-surface border border-(--popover-border) bg-popover text-popover-foreground shadow-(--popover-shadow) outline-hidden duration-base ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]',
+          'z-50 origin-(--radix-popover-content-transform-origin) rounded-surface border border-(--popover-border) bg-popover text-popover-foreground outline-hidden duration-base ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]',
+          !quiet && 'shadow-(--popover-shadow)',
           size === undefined && 'w-72',
           size === 'md' && 'w-[min(20rem,calc(100vw-1rem))]',
           size === 'lg' && 'w-[min(26rem,calc(100vw-1rem))]',

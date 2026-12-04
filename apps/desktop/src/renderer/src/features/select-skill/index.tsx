@@ -113,6 +113,31 @@ const requestCatalog = (
     return result;
   });
 
+type ListCommands = DesktopApi['listClaudeCommands'];
+const pendingCommandLists = new WeakMap<
+  ListCommands,
+  Map<string, Promise<ClaudeCommandList>>
+>();
+
+const requestCommands = (
+  list: ListCommands,
+  scopeKey: string,
+  sessionId: string,
+) => {
+  const pending =
+    pendingCommandLists.get(list) ??
+    new Map<string, Promise<ClaudeCommandList>>();
+  pendingCommandLists.set(list, pending);
+  const existing = pending.get(scopeKey);
+  if (existing) return existing;
+  const { hostId } = JSON.parse(scopeKey) as SkillScope;
+  const request = list({ sessionId }, hostId).finally(() =>
+    pending.delete(scopeKey),
+  );
+  pending.set(scopeKey, request);
+  return request;
+};
+
 export function SelectSkill({
   scope,
   api,
@@ -129,6 +154,7 @@ export function SelectSkill({
 }: Props) {
   const listId = useId();
   const scopeKey = JSON.stringify(scope);
+  const [focusedScope, setFocusedScope] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
   const [dismissedDraft, setDismissedDraft] = useState<string | null>(null);
   const [manualQuery, setManualQuery] = useState<string | null>(null);
@@ -157,7 +183,10 @@ export function SelectSkill({
     'sessionId' in scope.input ? scope.input.sessionId : undefined;
   const listCommands = api.listClaudeCommands;
   const commandsEnabled =
-    nativeCommands && scope.provider === 'Claude Code' && !!sessionId;
+    nativeCommands &&
+    scope.provider === 'Claude Code' &&
+    !!sessionId &&
+    !!listCommands;
   const commandsCurrent =
     commandState.key === scopeKey ? commandState : { key: scopeKey };
   const commandList =
@@ -179,19 +208,17 @@ export function SelectSkill({
     : [];
   const entries = [
     ...localEntries,
-    ...(catalog
-      ? menuEntries(
-          catalog,
-          commandsEnabled
-            ? commandList?.commands.filter(
-                command =>
-                  !onLocalCommand ||
-                  !localCommands.some(local => local.name === command.name),
-              )
-            : undefined,
-          query,
-        )
-      : []),
+    ...menuEntries(
+      catalog,
+      commandsEnabled
+        ? commandList?.commands.filter(
+            command =>
+              !onLocalCommand ||
+              !localCommands.some(local => local.name === command.name),
+          )
+        : undefined,
+      query,
+    ),
   ];
   const reasonFor = (skill: SkillEntry) =>
     unavailableReason(skill, catalog) ||
@@ -225,18 +252,12 @@ export function SelectSkill({
     ? listboxOptionId(listId, active.id)
     : undefined;
   const fetchCatalog = () => requestCatalog(api, scope);
-  const fetchCommands = async () => {
-    if (!commandsEnabled || !listCommands || !sessionId) return undefined;
-    if (commandsCurrent.list) return commandsCurrent.list;
-    const list = await listCommands({ sessionId }, scope.hostId);
-    setCommandState({ key: scopeKey, list });
-    return list;
-  };
+  const checkChoices = open || (enabled && focusedScope === scopeKey);
   useEffect(() => {
-    if (!open || !commandsEnabled || !listCommands || !sessionId) return;
-    const { hostId } = JSON.parse(scopeKey) as SkillScope;
+    if (!checkChoices || !commandsEnabled || !listCommands || !sessionId)
+      return;
     let live = true;
-    listCommands({ sessionId }, hostId).then(
+    requestCommands(listCommands, scopeKey, sessionId).then(
       list => {
         if (live) setCommandState({ key: scopeKey, list });
       },
@@ -248,8 +269,16 @@ export function SelectSkill({
     return () => {
       live = false;
     };
-  }, [listCommands, open, commandsEnabled, sessionId, scopeKey, refresh]);
-  const needsCatalog = open || (enabled && !!selection);
+  }, [
+    checkChoices,
+    open,
+    commandsEnabled,
+    listCommands,
+    sessionId,
+    scopeKey,
+    refresh,
+  ]);
+  const needsCatalog = checkChoices || (enabled && !!selection);
   useEffect(() => {
     if (!needsCatalog) return;
     let live = true;
@@ -289,10 +318,10 @@ export function SelectSkill({
     requestAnimationFrame(onFocusMessage);
   };
   const nativeCommand = async (command: string) => {
-    if (!commandsEnabled) return null;
+    if (!commandsEnabled || !listCommands || !sessionId) return null;
     const refusal = claudeCommandRefusal(command);
     if (refusal) return { status: 'refused' as const, message: refusal };
-    const list = await fetchCommands();
+    const list = await requestCommands(listCommands, scopeKey, sessionId);
     if (list?.status !== 'ready') return null;
     return findNativeCommand(list.commands, command)
       ? { status: 'native' as const, message: '' }
@@ -391,7 +420,18 @@ export function SelectSkill({
       }}
     >
       {children({
-        anchor: node => <PopoverAnchor asChild>{node}</PopoverAnchor>,
+        anchor: node => (
+          <PopoverAnchor
+            asChild
+            onFocusCapture={() => setFocusedScope(scopeKey)}
+            onBlurCapture={event => {
+              if (!event.currentTarget.contains(event.relatedTarget))
+                setFocusedScope('');
+            }}
+          >
+            {node}
+          </PopoverAnchor>
+        ),
         notice: typedError ? (
           <StatusMessage tone="error" variant="notice">
             {typedError}
@@ -426,6 +466,7 @@ export function SelectSkill({
         size="trigger"
         padding="none"
         scroll
+        quiet
         className="flex flex-col overflow-hidden"
         onOpenAutoFocus={event => {
           event.preventDefault();
@@ -469,11 +510,13 @@ export function SelectSkill({
             </IconButton>
           </PanelStrip>
         )}
-        {loading && (
-          <StatusMessage tone="loading" className="px-3 py-2.5">
-            Loading skills…
-          </StatusMessage>
-        )}
+        {entries.length === 0 &&
+          (loading ||
+            (commandsEnabled && !commandsCurrent.list && !commandIssue)) && (
+            <StatusMessage tone="neutral" icon={false} className="px-2 py-1">
+              Loading
+            </StatusMessage>
+          )}
         {error && (
           <div className="flex items-center gap-2 px-3 py-2">
             <StatusMessage tone="error" className="flex-1">
@@ -484,8 +527,10 @@ export function SelectSkill({
             </Button>
           </div>
         )}
-        {(catalog || localEntries.length > 0) && (
+        {(entries.length > 0 ||
+          (!loading && (!commandsEnabled || commandList || commandIssue))) && (
           <Listbox
+            inlineDescriptions
             id={listId}
             label={onLocalCommand ? 'Commands and skills' : 'Skills'}
             options={entries.map(entry => {
@@ -502,9 +547,7 @@ export function SelectSkill({
                   ariaLabel: entry.command.name,
                   description:
                     entry.command.description || 'Claude Code command.',
-                  trailing: [entry.command.argumentHint, 'Command']
-                    .filter(Boolean)
-                    .join(' · '),
+                  trailing: entry.command.argumentHint,
                   disabled: false,
                 };
               const { skill } = entry;
@@ -522,7 +565,7 @@ export function SelectSkill({
                   sourceLabels[skill.source],
                 ]
                   .filter(Boolean)
-                  .join(' · '),
+                  .join(', '),
                 disabled: !!reason,
               };
             })}

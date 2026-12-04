@@ -185,6 +185,7 @@ function PickerSpecimens() {
         <div className="flex h-40 w-80 overflow-hidden rounded-surface border bg-popover">
           <Listbox
             label="Models (preview)"
+            inlineDescriptions
             options={MODEL_OPTIONS}
             value={model}
             onSelect={setModel}
@@ -411,7 +412,7 @@ function PopoverSpecimens() {
         <PopoverTrigger asChild>
           <Button variant="outline">trigger</Button>
         </PopoverTrigger>
-        <PopoverContent size="trigger" padding="none" align="start">
+        <PopoverContent size="trigger" padding="none" align="start" quiet>
           <p className="p-2 text-ui">Trigger width</p>
         </PopoverContent>
       </Popover>

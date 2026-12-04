@@ -19,9 +19,9 @@ const nativeCommandScore = (command: ClaudeCommand, query: string) => {
   return command.description.toLowerCase().includes(query) ? 10 : null;
 };
 
-const availableAliases = (catalog: SkillCatalog) =>
+const availableAliases = (catalog?: SkillCatalog) =>
   new Set(
-    catalog.skills
+    (catalog?.skills ?? [])
       .filter(skill => !unavailableReason(skill, catalog))
       .flatMap(commandAliases),
   );
@@ -32,7 +32,7 @@ export const findNativeCommand = (
 ) => commands.find(command => command.name.toLowerCase() === name);
 
 export const menuEntries = (
-  catalog: SkillCatalog,
+  catalog: SkillCatalog | undefined,
   commands: readonly ClaudeCommand[] | undefined,
   query: string,
 ): MenuEntry[] => {
@@ -41,7 +41,7 @@ export const menuEntries = (
   );
   const taken = availableAliases(catalog);
   const scored = [
-    ...catalog.skills
+    ...(catalog?.skills ?? [])
       .filter(
         skill =>
           !commands ||

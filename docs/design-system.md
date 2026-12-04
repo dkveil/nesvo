@@ -37,6 +37,8 @@ Use the small Chip in messages for supported destinations. Keep labels on the te
 - Use OverflowMenu for a row or header "…" menu and ActionContextMenu for the same actions on right-click.
 - Use DecisionCard with DecisionActions for anything that waits for an operator decision; its `kind` keeps operation approval, worker approval and result acceptance visibly distinct.
 
+The composer slash menu uses a quiet popover without elevation and a Listbox with inline descriptions. Use spacing or commas between metadata items. The shared Codex provider glyph is an original terminal mark drawn for Nesvo.
+
 ## Tokens
 
 All colours are CSS variables defined for light on `:root` and for dark on `:root.dark`; components use the Tailwind names in the first column.

@@ -46,6 +46,7 @@ type ListboxProps<T extends string> = {
   active?: T | null;
   onActiveChange?: (value: T | null) => void;
   palette?: boolean;
+  inlineDescriptions?: boolean;
   className?: string;
 };
 
@@ -70,6 +71,7 @@ export function Listbox<T extends string>({
   active,
   onActiveChange,
   palette = false,
+  inlineDescriptions = false,
   className,
 }: ListboxProps<T>) {
   const generatedId = useId();
@@ -208,13 +210,28 @@ export function Listbox<T extends string>({
                       menuItem,
                       'cursor-pointer pr-7',
                       option.description &&
+                        !inlineDescriptions &&
                         'h-auto min-h-11 items-start py-1.5',
                     )}
                     {...option.attributes}
                   >
                     {option.icon}
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">{option.label}</span>
+                    <span
+                      className={cn(
+                        'flex min-w-0 flex-1',
+                        inlineDescriptions
+                          ? 'items-baseline gap-2'
+                          : 'flex-col',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'truncate',
+                          inlineDescriptions && 'shrink-0',
+                        )}
+                      >
+                        {option.label}
+                      </span>
                       {option.description && (
                         <span
                           className={cn(
