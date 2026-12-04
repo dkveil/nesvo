@@ -1658,6 +1658,7 @@ export function startClaude(options: {
   images?: readonly ClaudeImage[];
   readDirectories?: readonly string[];
   approvals?: boolean;
+  approvalDeadline?: boolean;
   assertFullAccess?: () => void;
   toolRefusal?: (tool: string, input: Record<string, unknown>) => string | null;
   permissionRules?: {
@@ -2119,7 +2120,7 @@ export function startClaude(options: {
         string,
         {
           input: Record<string, unknown>;
-          timer: ReturnType<typeof setTimeout>;
+          timer?: ReturnType<typeof setTimeout>;
         }
       >();
       const writeFrame = (frame: Record<string, unknown>) => {
@@ -2348,10 +2349,7 @@ export function startClaude(options: {
           input: ask.input,
         };
         if (gate?.holds(subject)) {
-          approvals.set(ask.requestId, {
-            input: ask.input,
-            timer: setTimeout(() => undefined, 0),
-          });
+          approvals.set(ask.requestId, { input: ask.input });
           emit({ type: 'approval', approval: ask.approval, subject });
           return;
         }
@@ -2456,7 +2454,7 @@ export function startClaude(options: {
           }
           return;
         }
-        const timer = setTimeout(() => {
+        const expire = () => {
           if (!approvals.has(ask.requestId)) return;
           try {
             answerApproval(ask.requestId, {
@@ -2471,8 +2469,13 @@ export function startClaude(options: {
           } catch {
             fail('Claude permission answer could not be delivered.');
           }
-        }, approvalTimeout());
-        approvals.set(ask.requestId, { input: ask.input, timer });
+        };
+        approvals.set(ask.requestId, {
+          input: ask.input,
+          ...(options.approvalDeadline
+            ? { timer: setTimeout(expire, approvalTimeout()) }
+            : {}),
+        });
         emit({
           type: 'approval',
           approval:

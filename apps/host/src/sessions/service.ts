@@ -6306,6 +6306,7 @@ export class SessionService {
               approvals:
                 (stepIntegrations ? true : !readOnly && !ephemeral) &&
                 mode !== 'full-access',
+              approvalDeadline: !!unattended || !!automation,
               assertFullAccess,
               toolRefusal: (tool, input) =>
                 this.toolRefusal(session, tool, input),

@@ -33201,10 +33201,15 @@ test('Claude Code asks the operator once through the host prompt channel', async
   assert.equal((await respond(cancelled, 'accept')).code, 'invalid-request');
 
   const unanswered = await ask('fixture:ask-write');
-  const timedOut = await finished(unanswered.run);
-  assert.equal(timedOut.status, 'completed', timedOut.error);
-  assert.match(agent(timedOut).body, /Nobody answered this permission request/);
-  assert.deepEqual(timedOut.pendingApprovals, []);
+  await delay(3500);
+  const waiting = await host.request('get-session', { sessionId, limit: 1 });
+  assert.equal(waiting.session.status, 'running');
+  assert.equal(waiting.session.pendingApprovals.length, 1);
+  assert.equal((await respond(unanswered, 'decline')).type, 'session');
+  const answeredLate = await finished(unanswered.run);
+  assert.equal(answeredLate.status, 'completed', answeredLate.error);
+  assert.match(agent(answeredLate).body, /The operator denied this action/);
+  assert.deepEqual(answeredLate.pendingApprovals, []);
   await assert.rejects(readFile(target(unanswered)), { code: 'ENOENT' });
   assert.deepEqual(
     (await decisions()).map(entry => entry.decision.behavior),
