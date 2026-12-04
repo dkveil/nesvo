@@ -3,7 +3,14 @@ import { cn } from '@/shared/lib/cn';
 
 type TextSize = '2xs' | 'xs' | 'ui';
 type TextTone =
-  'default' | 'muted' | 'subtle' | 'info' | 'success' | 'warning' | 'error';
+  | 'default'
+  | 'muted'
+  | 'subtle'
+  | 'meta'
+  | 'info'
+  | 'success'
+  | 'warning'
+  | 'error';
 type TextWeight = 'normal' | 'medium' | 'semibold';
 
 type TextProps = Omit<ComponentProps<'span'>, 'ref'> & {
@@ -28,6 +35,7 @@ const tones: Record<TextTone, string> = {
   default: 'text-foreground',
   muted: 'text-muted-foreground',
   subtle: 'text-subtle-foreground',
+  meta: 'text-meta-foreground',
   info: 'text-info-foreground',
   success: 'text-success-foreground',
   warning: 'text-warning-foreground',

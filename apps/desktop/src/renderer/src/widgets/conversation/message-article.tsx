@@ -198,12 +198,8 @@ export const MessageArticle = memo(function MessageArticle({
                 size="xs"
                 className="flex max-w-full items-center gap-2"
               >
-                {actor && (
-                  <Text tone="muted">
-                    {actor}
-                    {message.steering ? ' · Steered' : ''}
-                  </Text>
-                )}
+                {actor && <Text tone="muted">{actor}</Text>}
+                {actor && message.steering && <Text tone="meta">Steered</Text>}
                 {showSkill && (
                   <SkillChip
                     skill={message.skill}
@@ -219,18 +215,18 @@ export const MessageArticle = memo(function MessageArticle({
               </Text>
             )}
             {message.costWarning && (
-              <StatusMessage variant="notice">
+              <StatusMessage variant="meta">
                 {message.costWarning}
               </StatusMessage>
             )}
             {activity && <SessionActivity {...activity} />}
             {message.browserUnavailable && (
-              <StatusMessage variant="notice">
-                Browser unavailable — continued without it
+              <StatusMessage variant="meta">
+                Browser unavailable, continued without it
               </StatusMessage>
             )}
             {message.usageWarning && (
-              <StatusMessage variant="notice" tone="warning">
+              <StatusMessage variant="meta" tone="warning">
                 {message.usageWarning}
               </StatusMessage>
             )}
@@ -276,6 +272,7 @@ export const MessageArticle = memo(function MessageArticle({
               message.failureCause &&
               message.failureCause.kind !== 'interrupted' && (
                 <StatusMessage
+                  variant="meta"
                   tone="warning"
                   data-failure-cause={message.failureCause.kind}
                 >
@@ -286,7 +283,7 @@ export const MessageArticle = memo(function MessageArticle({
               showInterruption &&
               (!message.failureCause ||
                 message.failureCause.kind === 'interrupted') && (
-                <StatusMessage tone="warning">
+                <StatusMessage variant="meta" tone="warning">
                   {interruptionLabels[message.interruption.reason]}
                 </StatusMessage>
               )}

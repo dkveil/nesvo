@@ -3,7 +3,7 @@ import { DisclosureChevron } from '@/shared/ui/disclosure-chevron';
 import { cn } from '@/shared/lib/cn';
 import { Collapsible } from 'radix-ui';
 
-type DisclosureTone = 'default' | 'muted';
+type DisclosureTone = 'default' | 'muted' | 'meta';
 
 type DisclosureRowProps = {
   title: ReactNode;
@@ -30,6 +30,9 @@ const triggerClass =
 const mutedTriggerClass =
   'text-xs leading-5 font-normal text-muted-foreground hover:text-foreground';
 
+const metaTriggerClass =
+  'min-h-6 text-xs leading-5 font-normal text-meta-foreground hover:text-muted-foreground';
+
 const contentClass = 'overflow-hidden text-xs text-muted-foreground';
 
 function DisclosureRow({
@@ -38,20 +41,32 @@ function DisclosureRow({
   icon,
   description,
   expanded,
-}: DisclosureRowProps & { icon?: ReactNode; expanded: boolean }) {
+  tone,
+}: DisclosureRowProps & {
+  icon?: ReactNode;
+  expanded: boolean;
+  tone: DisclosureTone;
+}) {
+  const quiet = tone === 'meta';
   return (
     <>
       <DisclosureChevron
         state={expanded ? 'open' : 'closed'}
         className={cn(
-          'text-muted-foreground transition-colors duration-fast group-hover/disclosure:text-foreground',
+          'transition-colors duration-fast',
+          quiet
+            ? 'text-meta-foreground group-hover/disclosure:text-muted-foreground'
+            : 'text-muted-foreground group-hover/disclosure:text-foreground',
           description && 'mt-1.75 self-start',
         )}
       />
       {icon && (
         <span
           className={cn(
-            'flex h-5 shrink-0 items-center text-muted-foreground [&_svg:not([class*=size-])]:size-3.5',
+            'flex h-5 shrink-0 items-center',
+            quiet
+              ? 'text-meta-foreground group-hover/disclosure:text-muted-foreground [&_svg:not([class*=size-])]:size-3'
+              : 'text-muted-foreground [&_svg:not([class*=size-])]:size-3.5',
             description && 'mt-1 self-start',
           )}
         >
@@ -75,7 +90,8 @@ function DisclosureRow({
       {meta && (
         <span
           className={cn(
-            'shrink-0 text-2xs text-muted-foreground tabular-nums',
+            'shrink-0 tabular-nums',
+            quiet ? 'text-xs' : 'text-2xs text-muted-foreground',
             description && 'mt-1 self-start leading-5',
           )}
         >
@@ -117,7 +133,11 @@ export function Disclosure({
   };
   const triggerProps = {
     'aria-label': triggerLabel,
-    className: cn(triggerClass, triggerTone === 'muted' && mutedTriggerClass),
+    className: cn(
+      triggerClass,
+      triggerTone === 'muted' && mutedTriggerClass,
+      triggerTone === 'meta' && metaTriggerClass,
+    ),
   };
   const content = cn(contentClass, contentClassName);
   const row = (
@@ -127,6 +147,7 @@ export function Disclosure({
       meta={meta}
       icon={icon}
       description={description}
+      tone={triggerTone}
     />
   );
   if (mode === 'native') {

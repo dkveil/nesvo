@@ -697,6 +697,13 @@ function NavigationSection() {
               Hidden sample content.
             </Disclosure>
             <Disclosure
+              title="Worked for 1m 0s"
+              triggerTone="meta"
+              meta="06:02"
+            >
+              Hidden sample content.
+            </Disclosure>
+            <Disclosure
               mode="native"
               lazyContent
               defaultOpen

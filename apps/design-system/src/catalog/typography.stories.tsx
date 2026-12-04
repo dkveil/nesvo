@@ -50,6 +50,9 @@ function TextSpecimens() {
         <Text size="ui" tone="subtle">
           subtle
         </Text>
+        <Text size="ui" tone="meta">
+          meta
+        </Text>
         <Text size="ui" tone="info">
           info
         </Text>

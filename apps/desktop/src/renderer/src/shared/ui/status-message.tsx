@@ -12,7 +12,7 @@ const layouts = {
 
 type StatusMessageProps = Omit<ComponentProps<'div'>, 'role' | 'title'> & {
   tone?: Tone | 'loading';
-  variant?: 'inline' | 'notice';
+  variant?: 'inline' | 'notice' | 'meta';
   icon?: boolean;
   layout?: keyof typeof layouts;
   title?: ReactNode;
@@ -43,6 +43,8 @@ export const StatusMessage = ({
   const Icon = tone === 'loading' ? null : icons[tone];
   const textColor = toneText[tone === 'loading' ? 'neutral' : tone];
   const notice = variant === 'notice';
+  const meta = variant === 'meta';
+  const quietTone = tone === 'neutral' || tone === 'info' || tone === 'loading';
   const stacked = !!(title && actions);
   return (
     <div
@@ -60,14 +62,18 @@ export const StatusMessage = ({
                 tone !== 'loading' &&
                 'bg-accent',
             ]
-          : ['text-2xs leading-4', textColor],
+          : meta
+            ? 'text-xs leading-5 text-meta-foreground'
+            : ['text-2xs leading-4', textColor],
         layout && layouts[layout],
         className,
       )}
       {...props}
     >
       {icon && tone === 'loading' && (
-        <Spinner className={cn('mt-px', notice ? 'mt-0.5' : 'size-3')} />
+        <Spinner
+          className={cn('mt-px', notice ? 'mt-0.5' : 'size-3', meta && 'mt-1')}
+        />
       )}
       {icon && Icon && (
         <Icon
@@ -76,6 +82,7 @@ export const StatusMessage = ({
             'shrink-0',
             notice ? 'mt-0.5 size-3.5' : 'mt-0.5 size-3',
             notice && textColor,
+            meta && ['mt-1', !quietTone && textColor],
           )}
         />
       )}
@@ -85,7 +92,16 @@ export const StatusMessage = ({
           actions && !stacked ? 'grow basis-48' : 'flex-1',
         )}
       >
-        {title && <div className="font-medium text-foreground">{title}</div>}
+        {title && (
+          <div
+            className={cn(
+              'font-medium',
+              meta ? 'text-muted-foreground' : 'text-foreground',
+            )}
+          >
+            {title}
+          </div>
+        )}
         {children}
         {stacked && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2">

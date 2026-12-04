@@ -55,6 +55,7 @@ function ActivityItem({ item }: { item: Activity }) {
       data-activity-kind={item.kind}
       data-activity-status={item.status}
       triggerLabel={`Activity: ${item.title}`}
+      triggerTone="meta"
       icon={
         failed ? (
           <Text tone="error" className="flex">
@@ -67,9 +68,7 @@ function ActivityItem({ item }: { item: Activity }) {
       title={
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{item.title}</span>
-          <Text tone="muted" className="shrink-0">
-            {activityStatusLabels[item.status]}
-          </Text>
+          <span className="shrink-0">{activityStatusLabels[item.status]}</span>
         </span>
       }
       contentClassName="space-y-2 pt-1 pb-2 pl-12"
@@ -127,7 +126,7 @@ function ActivityDetails({ item }: { item: Activity }) {
         />
       )}
       {item.truncated && (
-        <Text as="p" size="2xs">
+        <Text as="p" size="2xs" tone="meta">
           Only a bounded part of this activity was saved.
         </Text>
       )}
@@ -201,46 +200,38 @@ export function SessionActivity({
       data-run-id={runId}
       className="min-w-0"
     >
-      <Text as="div" tone="muted">
-        <Disclosure
-          mode="native"
-          lazyContent
-          triggerLabel="Toggle activity"
-          title={
-            <Text tone={live ? 'default' : 'muted'}>
-              {summary && (
-                <Text className="mr-3">
-                  <Text tone="default" weight="medium" className="mr-1.5">
-                    Activity
-                  </Text>
-                  {summary}
-                </Text>
-              )}
-              <Text tabular shimmer={live && visible && !waiting}>
-                {label}
-              </Text>
-              {completedTime && (
-                <Text size="2xs" tabular className="ml-2">
-                  {completedTime}
-                </Text>
-              )}
-              {running && (
-                <Text size="xs" className="ml-2" data-activity-current>
-                  {running.title}
-                </Text>
-              )}
-              {failures > 0 && (
-                <Text size="2xs" tone="error" className="ml-2">
-                  {failures} failed
-                </Text>
-              )}
+      <Disclosure
+        mode="native"
+        lazyContent
+        triggerLabel="Toggle activity"
+        triggerTone="meta"
+        title={
+          <span className="flex min-w-0 items-center gap-2">
+            <Text tabular shimmer={live && visible && !waiting}>
+              {label}
             </Text>
-          }
-          contentClassName="max-h-80 space-y-px overflow-y-auto pt-1 pl-2"
-        >
-          <ActivityRows items={items} truncated={truncated} />
-        </Disclosure>
-      </Text>
+            {summary && <span className="truncate">{summary}</span>}
+            {running && (
+              <span className="truncate" data-activity-current>
+                {running.title}
+              </span>
+            )}
+            {failures > 0 && (
+              <Text tone="error" className="shrink-0">
+                {failures} failed
+              </Text>
+            )}
+            {completedTime && (
+              <Text tabular className="shrink-0">
+                {completedTime}
+              </Text>
+            )}
+          </span>
+        }
+        contentClassName="max-h-80 space-y-px overflow-y-auto pt-1 pl-2"
+      >
+        <ActivityRows items={items} truncated={truncated} />
+      </Disclosure>
     </section>
   );
 }
@@ -262,6 +253,7 @@ function ActivityRows({
             lazyContent
             key={batch.id}
             triggerLabel={`Toggle ${batch.kind} activity`}
+            triggerTone="meta"
             icon={<Icon />}
             title={batchLabel(batch)}
             contentClassName="space-y-px py-0 pl-5"
@@ -273,10 +265,12 @@ function ActivityRows({
         );
       })}
       {items.length === 0 && (
-        <p className="px-2 py-1">No saved tool activity for this turn.</p>
+        <Text as="p" tone="meta" className="px-2 py-1">
+          No saved tool activity for this turn.
+        </Text>
       )}
       {truncated && (
-        <Text as="p" size="2xs" className="px-2 py-1">
+        <Text as="p" size="2xs" tone="meta" className="px-2 py-1">
           Some session activity was omitted by the saved-history limit.
         </Text>
       )}

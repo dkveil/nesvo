@@ -238,6 +238,13 @@ function FeedbackSection() {
               </StatusMessage>
             ))}
           </StateCaption>
+          <StateCaption label="Meta">
+            {([...TONES, 'loading'] as const).map(tone => (
+              <StatusMessage key={tone} tone={tone} variant="meta">
+                {messages[tone]}
+              </StatusMessage>
+            ))}
+          </StateCaption>
         </div>
         <StatusMessage
           variant="notice"
