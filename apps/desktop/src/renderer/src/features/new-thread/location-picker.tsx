@@ -1,13 +1,17 @@
 import { PathInput } from '@/shared/ui/path-input';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FolderOpen, GitFork } from 'lucide-react';
 import { directoryLabel } from '@/entities/session';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
 import { Chip } from '@/shared/ui/chip';
 import { ChipPicker } from '@/shared/ui/chip-picker';
+import { SegmentedControl } from '@/shared/ui/segmented-control';
 import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
+import type { WorktreeTarget } from './worktree-options';
+
+type LocationTarget = WorktreeTarget | 'isolated';
 
 type Props = {
   directory: string;
@@ -19,7 +23,17 @@ type Props = {
   onChange: (directory: string) => void;
   label?: string;
   worktreeLabel?: string;
+  target?: WorktreeTarget;
+  targets?: WorktreeTarget[];
+  onTargetChange?: (target: WorktreeTarget) => void;
   children?: ReactNode;
+};
+
+const targetLabels: Record<LocationTarget, string> = {
+  folder: 'This folder',
+  new: 'New worktree',
+  existing: 'Existing worktree',
+  isolated: 'Isolated folder',
 };
 
 export function LocationPicker({
@@ -32,25 +46,45 @@ export function LocationPicker({
   onChange,
   label = 'Location',
   worktreeLabel,
+  target = 'folder',
+  targets = ['folder'],
+  onTargetChange,
   children,
 }: Props) {
   const [draft, setDraft] = useState(directory);
+  const [isolatedChoice, setIsolatedChoice] = useState<boolean | null>(null);
+  const lastFolder = useRef(directory);
+  const pathInput = useRef<HTMLInputElement>(null);
   const project = directory.trim() ? directoryLabel(directory.trim()) : '';
+  const isolated = isolatedChoice ?? !draft.trim();
   const update = (value: string) => {
     setDraft(value);
     onChange(value.trim());
   };
   const done = () => onOpenChange(false);
-  const choose = (value: string) => {
-    update(value);
-    done();
+  const chooseTarget = (next: LocationTarget) => {
+    if (next === 'isolated') {
+      if (draft.trim()) lastFolder.current = draft;
+      setIsolatedChoice(true);
+      update('');
+      return;
+    }
+    setIsolatedChoice(false);
+    if (isolated) {
+      update(lastFolder.current.trim() || defaultDirectory || '');
+      pathInput.current?.focus();
+    }
+    if (next !== target) onTargetChange?.(next);
   };
   return (
     <ChipPicker
       label={label}
       open={open}
       onOpenChange={next => {
-        if (next) setDraft(directory);
+        if (next) {
+          setDraft(directory);
+          setIsolatedChoice(null);
+        }
         onOpenChange(next);
       }}
       side="bottom"
@@ -78,45 +112,39 @@ export function LocationPicker({
         </Chip>
       }
       footer={
-        <>
-          <span className="flex items-center gap-1">
-            {defaultDirectory && draft.trim() !== defaultDirectory && (
-              <Button
-                type="button"
-                variant="quiet"
-                size="xs"
-                onClick={() => choose(defaultDirectory)}
-              >
-                Use default folder
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="quiet"
-              size="xs"
-              onClick={() => choose('')}
-            >
-              Use isolated folder
-            </Button>
-          </span>
-          <Button type="button" size="xs" onClick={done}>
-            Done
+        defaultDirectory &&
+        draft.trim() !== defaultDirectory && (
+          <Button
+            type="button"
+            variant="quiet"
+            size="xs"
+            onClick={() => {
+              setIsolatedChoice(false);
+              update(defaultDirectory);
+              done();
+            }}
+          >
+            Use default folder
           </Button>
-        </>
+        )
       }
       className="gap-3 p-3"
     >
       <div className="space-y-2">
         <Label htmlFor="thread-directory">Working directory</Label>
         <PathInput
+          ref={pathInput}
           size="md"
           id="thread-directory"
           aria-label="Working directory"
-          placeholder="Absolute path, or leave blank"
+          placeholder="Absolute path"
           value={draft}
           autoFocus
           maxLength={4096}
-          onChange={event => update(event.target.value)}
+          onChange={event => {
+            setIsolatedChoice(null);
+            update(event.target.value);
+          }}
           onKeyDown={event => {
             if (event.key === 'Enter') {
               event.preventDefault();
@@ -125,7 +153,9 @@ export function LocationPicker({
           }}
         />
         <HelperText>
-          Any folder on {computerName}. Blank uses an isolated folder.
+          {isolated
+            ? `Starts in a new isolated folder on ${computerName}.`
+            : `Any folder on ${computerName}.`}
         </HelperText>
         {defaultDirectory && (
           <HelperText data-default-folder breakAnywhere>
@@ -136,7 +166,19 @@ export function LocationPicker({
           </HelperText>
         )}
       </div>
-      {children}
+      <SegmentedControl
+        label="Work in"
+        size="md"
+        fullWidth
+        disabled={disabled}
+        value={isolated ? 'isolated' : target}
+        onChange={chooseTarget}
+        options={[...targets, 'isolated' as const].map(value => ({
+          value,
+          label: targetLabels[value],
+        }))}
+      />
+      {!isolated && children}
     </ChipPicker>
   );
 }

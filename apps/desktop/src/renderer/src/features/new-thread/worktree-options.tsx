@@ -1,17 +1,14 @@
 import type { ReactNode } from 'react';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
-import { SegmentedControl } from '@/shared/ui/segmented-control';
 
 export type WorktreeTarget = 'folder' | 'new' | 'existing';
 
 export type WorktreeOptionsProps = {
   target: WorktreeTarget;
-  existingAvailable: boolean;
   disabled?: boolean;
   branch: string;
   branchValid: boolean;
-  onTargetChange: (target: WorktreeTarget) => void;
   onBranchChange: (branch: string) => void;
   taskFields?: ReactNode;
   preview?: ReactNode;
@@ -20,33 +17,17 @@ export type WorktreeOptionsProps = {
 
 export function WorktreeOptions({
   target,
-  existingAvailable,
   disabled = false,
   branch,
   branchValid,
-  onTargetChange,
   onBranchChange,
   taskFields,
   preview,
   existing,
 }: WorktreeOptionsProps) {
+  if (target === 'folder') return null;
   return (
     <div className="space-y-2" data-worktree-options={target}>
-      <SegmentedControl
-        label="Work in"
-        size="md"
-        fullWidth
-        disabled={disabled}
-        value={target}
-        onChange={onTargetChange}
-        options={[
-          { value: 'folder', label: 'This folder' },
-          { value: 'new', label: 'New worktree' },
-          ...(existingAvailable
-            ? [{ value: 'existing' as const, label: 'Existing worktree' }]
-            : []),
-        ]}
-      />
       {target === 'new' && (
         <>
           <Field

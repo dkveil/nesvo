@@ -1077,15 +1077,24 @@ export function NewThread({
                     }
                     onSetupChange({ ...setup, directory });
                   }}
+                  target={worktreeAvailable ? worktreeTarget : 'folder'}
+                  targets={
+                    worktreeAvailable
+                      ? [
+                          'folder',
+                          'new',
+                          ...(customWorktrees ? (['existing'] as const) : []),
+                        ]
+                      : ['folder']
+                  }
+                  onTargetChange={setWorktreeChoice}
                 >
                   {worktreeAvailable && (
                     <WorktreeOptions
                       target={worktreeTarget}
-                      existingAvailable={customWorktrees}
                       disabled={pending}
                       branch={worktreeBranch}
                       branchValid={isolation.success}
-                      onTargetChange={setWorktreeChoice}
                       onBranchChange={setWorktreeBranch}
                       taskFields={
                         customWorktrees &&
