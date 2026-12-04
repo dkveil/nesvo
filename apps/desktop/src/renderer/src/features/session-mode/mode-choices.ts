@@ -3,7 +3,7 @@ import type { Provider, SessionMode } from '@nesvo/contracts';
 export type ModeChoice = SessionMode | 'plan';
 
 export const modeCycles: Record<Provider, readonly ModeChoice[]> = {
-  'Claude Code': ['plan', 'read-only', 'accept-edits'],
+  'Claude Code': ['plan', 'supervised', 'accept-edits'],
   Codex: ['plan', 'read-only', 'supervised', 'full-access'],
 };
 

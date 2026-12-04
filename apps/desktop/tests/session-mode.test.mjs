@@ -18,16 +18,26 @@ const cycle = (provider, offered, start, steps) => {
   return seen;
 };
 
-test('cycles Claude Code through Plan, Read-only and Accept edits', () => {
-  const offered = offeredChoices(['read-only', 'accept-edits', 'auto'], true);
-  assert.deepEqual(offered, ['plan', 'read-only', 'accept-edits', 'auto']);
-  assert.deepEqual(cycle('Claude Code', offered, 'plan', 3), [
+test('cycles Claude Code through Plan, Supervised and Accept edits', () => {
+  const offered = offeredChoices(
+    ['read-only', 'supervised', 'accept-edits', 'auto'],
+    true,
+  );
+  assert.deepEqual(offered, [
     'plan',
     'read-only',
+    'supervised',
+    'accept-edits',
+    'auto',
+  ]);
+  assert.deepEqual(cycle('Claude Code', offered, 'plan', 3), [
+    'plan',
+    'supervised',
     'accept-edits',
     'plan',
   ]);
   assert.equal(cycleModeChoice('Claude Code', offered, 'auto'), 'plan');
+  assert.equal(cycleModeChoice('Claude Code', offered, 'read-only'), 'plan');
 });
 
 test('cycles Codex through Plan, Read-only, Workspace edits and Full access when allowed', () => {
@@ -53,12 +63,15 @@ test('cycles Codex through Plan, Read-only, Workspace edits and Full access when
   );
 });
 
-test('skips Plan when the computer cannot plan first', () => {
-  const offered = offeredChoices(['read-only', 'accept-edits'], false);
-  assert.deepEqual(cycle('Claude Code', offered, 'read-only', 2), [
-    'read-only',
+test('skips Plan when the computer cannot plan', () => {
+  const offered = offeredChoices(
+    ['read-only', 'supervised', 'accept-edits'],
+    false,
+  );
+  assert.deepEqual(cycle('Claude Code', offered, 'supervised', 2), [
+    'supervised',
     'accept-edits',
-    'read-only',
+    'supervised',
   ]);
   assert.equal(
     cycleModeChoice(
