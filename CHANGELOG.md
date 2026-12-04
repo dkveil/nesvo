@@ -1,13 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.0.1-alpha.7
+
+This release lets Claude Code run commands in Accept edits and simplifies how you choose a mode.
 
 ### Claude Code permission modes
 
 - **Accept edits** can run commands. Earlier, a Claude Code session in this mode could edit files but had no shell. A command now asks you first, except the ones Claude Code treats as read-only.
 - New mode **Supervised** for Claude Code: it asks before edits, commands and other actions. It is offered when the installed Claude Code can send its questions to Nesvo.
-- Outside Plan, Claude Code has its full tool set, including web search and web fetch. The mode decides what asks.
+- Outside Read-only and Plan, Claude Code has its full tool set, including web search and web fetch. The mode decides what asks.
 - An approval in a session you drive waits for your answer. It no longer expires after five minutes. Workflow steps and automation runs keep that limit.
+
+### Sessions
+
+- One **Mode** picker lists Plan and the permission modes with a description of each, in a new session and in the composer. Shift+Tab cycles the modes.
+- The new session row shows mode, computer and folder. You choose a worktree inside the folder picker.
+- A failed run shows its cause in the conversation.
+- Scheduled jobs are held only for account-wide usage limits of the provider.
 
 ### Verified
 
