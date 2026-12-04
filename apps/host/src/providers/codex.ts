@@ -277,13 +277,14 @@ async function executablePath(): Promise<Executable | null> {
       desktopBins.length = 0;
     }
   }
+  const pathDirectories = (process.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .map(directory => directory.replace(/^"|"$/g, ''));
   const candidates = override
     ? [override]
     : [
-        ...(process.env.PATH ?? '')
-          .split(delimiter)
-          .filter(Boolean)
-          .map(directory => join(directory.replace(/^"|"$/g, ''), name)),
+        ...pathDirectories.map(directory => join(directory, name)),
         join(homedir(), '.local', 'bin', name),
         join(
           homedir(),
@@ -321,6 +322,18 @@ async function executablePath(): Promise<Executable | null> {
               '/usr/bin/codex',
               '/opt/Codex/resources/codex',
             ]
+          : []),
+        ...(process.platform === 'win32'
+          ? pathDirectories.map(directory =>
+              join(
+                directory,
+                'node_modules',
+                '@openai',
+                'codex',
+                'bin',
+                'codex.js',
+              ),
+            )
           : []),
       ];
   for (const candidate of new Set(candidates)) {
