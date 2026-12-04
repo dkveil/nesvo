@@ -4,8 +4,13 @@ import type { Scenario } from '../scenario';
 import { buildProviderStates } from '../fixtures/provider-states';
 import {
   linkedCheckouts,
+  repositoryFirstTrust,
+  repositoryLongList,
+  repositoryManagedReview,
   repositoryNeedingTrust,
   repositoryRawReview,
+  repositoryRiskFlags,
+  repositoryUnavailable,
 } from '../fixtures/repository-review';
 import {
   PROJECT_DIRECTORY,
@@ -64,12 +69,21 @@ const customWorktreeApi = (): Partial<DesktopApi> => ({
         },
 });
 
-const repositoryDialog = (list: ReturnType<typeof repositoryNeedingTrust>) => (
+const trustFailure = async () => {
+  throw new Error(
+    'Repository definitions changed. Review the current configuration.',
+  );
+};
+
+const repositoryDialog = (
+  list: ReturnType<typeof repositoryNeedingTrust>,
+  trustRepositoryMcp: DesktopApi['trustRepositoryMcp'] = pending,
+) => (
   <DialogHarness
     render={close => (
       <RepositoryReviewDialog
         api={stubApi({
-          trustRepositoryMcp: pending,
+          trustRepositoryMcp,
           listMcpServers: async () => list,
         })}
         hostId="local"
@@ -180,12 +194,90 @@ export const rememberedSetup: Scenario = {
   ),
 };
 
+const pressText = (text: string) => async (root: HTMLElement) =>
+  press(await buttonWithText(root, text));
+
+const closeRawDefinitions = async (root: HTMLElement) => {
+  const sources = await waitFor(() =>
+    byLabel(root.ownerDocument, 'Source files'),
+  );
+  press(
+    sources
+      ?.closest('[role="dialog"]')
+      ?.querySelector('[data-slot="dialog-close"]') ?? null,
+  );
+};
+
 export const repositoryTrustBeforeStart: Scenario = {
   id: 'S05',
-  name: 'Repository trust and MCP review before start',
+  name: 'Repository review: changed definitions before start',
   overlay: true,
   render: () => repositoryDialog(repositoryNeedingTrust()),
 };
+
+export const repositoryReviewScenarios: Scenario[] = [
+  {
+    id: 'S05a',
+    name: 'Repository review: first trust',
+    overlay: true,
+    render: () => repositoryDialog(repositoryFirstTrust()),
+  },
+  {
+    id: 'S05b',
+    name: 'Repository review: risk flags wait for the raw definition',
+    overlay: true,
+    render: () => repositoryDialog(repositoryRiskFlags()),
+  },
+  {
+    id: 'S05c',
+    name: 'Repository review: raw definition reviewed',
+    overlay: true,
+    render: () => repositoryDialog(repositoryRawReview()),
+    play: async root => {
+      await pressText('Review the raw definition')(root);
+      await closeRawDefinitions(root);
+    },
+  },
+  {
+    id: 'S05d',
+    name: 'Repository review: long list of definitions',
+    overlay: true,
+    render: () => repositoryDialog(repositoryLongList()),
+  },
+  {
+    id: 'S05e',
+    name: 'Repository review: narrow window',
+    overlay: true,
+    viewport: 'narrow',
+    render: () => repositoryDialog(repositoryRiskFlags()),
+  },
+  {
+    id: 'S05f',
+    name: 'Repository review: verified remote, approvals and an issue',
+    overlay: true,
+    render: () => repositoryDialog(repositoryManagedReview()),
+  },
+  {
+    id: 'S05g',
+    name: 'Repository review: configuration paused',
+    overlay: true,
+    render: () => repositoryDialog(repositoryUnavailable()),
+  },
+  {
+    id: 'S05h',
+    name: 'Repository review: trust in progress',
+    overlay: true,
+    render: () => repositoryDialog(repositoryNeedingTrust()),
+    play: pressText('Trust this repository'),
+  },
+  {
+    id: 'S05i',
+    name: 'Repository review: trust failed',
+    overlay: true,
+    render: () => repositoryDialog(repositoryNeedingTrust(), trustFailure),
+    play: pressText('Trust this repository'),
+  },
+];
 
 export const providerNotReady: Scenario = {
   id: 'S06',
@@ -209,7 +301,7 @@ export const providerNotReady: Scenario = {
 
 export const repositoryRawDefinitions: Scenario = {
   id: 'GA-15',
-  name: 'Repository review: changed, new, raw definitions',
+  name: 'Repository review: raw definitions',
   overlay: true,
   render: () => repositoryDialog(repositoryRawReview()),
   play: async root => press(await buttonWithText(root, 'View raw definitions')),

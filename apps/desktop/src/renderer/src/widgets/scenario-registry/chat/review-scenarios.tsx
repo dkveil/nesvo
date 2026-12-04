@@ -25,6 +25,7 @@ import {
   newSessionScreen,
   providerNotReady,
   rememberedSetup,
+  repositoryReviewScenarios,
   repositoryTrustBeforeStart,
 } from './new-session-scenarios';
 
@@ -277,6 +278,7 @@ export const emptyScenarios: Scenario[] = [
   newSessionOptions,
   rememberedSetup,
   repositoryTrustBeforeStart,
+  ...repositoryReviewScenarios,
   providerNotReady,
   conversationScenario(
     'S07',
