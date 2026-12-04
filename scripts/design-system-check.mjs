@@ -83,7 +83,45 @@ const hints = {
     'Render this component in a catalog story in apps/design-system/src/catalog.',
   'catalog-variant-missing':
     'Show this value in a catalog story with a literal prop or omit the prop to show its default.',
+  'meta-separator':
+    'Separate meta items with spacing between segments, or with commas when the list reads as a phrase.',
 };
+
+const metaSeparator = /(?:^|\s)[·•](?:\s|$)/;
+const metaSeparatorPending = [
+  'features/new-thread/',
+  'features/session-mode/',
+  'widgets/composer',
+];
+const hostFormattedFixtures = [
+  'widgets/scenario-registry/inbox/host-launch-text.ts',
+];
+
+function separatorText(node) {
+  if (
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node) ||
+    ts.isJsxText(node)
+  )
+    return node.text;
+  return null;
+}
+
+function checkSeparators(source, file, add) {
+  if (
+    metaSeparatorPending.some(prefix => file.startsWith(prefix)) ||
+    hostFormattedFixtures.includes(file)
+  )
+    return;
+  walk(source, node => {
+    const text = separatorText(node);
+    if (text !== null && metaSeparator.test(text))
+      add(file, 'meta-separator', node, text.trim());
+  });
+}
 
 const containerUtility = /^@container(?:\/[\w-]+)?$/;
 const containerSizePrefix =
@@ -1001,6 +1039,7 @@ export function analyzeRenderer(
   const componentsByNode = new Map();
   const librarySources = new Set();
   for (const { source, file } of sources) {
+    checkSeparators(source, file, add);
     const components = collectComponents(checker, source);
     const violatingPositions = [];
     const libraryFile = isLibrary(file);

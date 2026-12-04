@@ -246,3 +246,28 @@ test('budgets library prop declarations through aliases and mapped types', () =>
   );
   assert.equal(control.totalValues, 4);
 });
+
+test('rejects dot separators between meta items outside pending paths', () => {
+  const report = analyze({
+    'widgets/meta/index.tsx': [
+      'declare const count: number, label: string;',
+      "export const joined = ['a', 'b'].join(' · ');",
+      'export const template = `${count} files • ${label}`;',
+      'export const Row = () => <span>Worked · {label}</span>;',
+      "export const phrase = ['a', 'b'].join(', ');",
+      "export const word = 'Mid·dot';",
+    ].join('\n'),
+    'features/new-thread/picker.tsx': "export const pending = 'Host · Local';",
+    'widgets/composer-pickers/index.tsx': "export const pending = 'A · B';",
+  });
+  assert.deepEqual(
+    report.violations
+      .filter(item => item.rule === 'meta-separator')
+      .map(item => [item.file, item.token]),
+    [
+      ['widgets/meta/index.tsx', '·'],
+      ['widgets/meta/index.tsx', 'files •'],
+      ['widgets/meta/index.tsx', 'Worked ·'],
+    ],
+  );
+});
