@@ -86,7 +86,7 @@ export const scheduledJobModeSchema = z.enum([
   'full-access',
 ]);
 export const scheduledJobProviderModes = {
-  claude: ['read-only', 'accept-edits', 'auto', 'full-access'],
+  claude: ['read-only', 'supervised', 'accept-edits', 'auto', 'full-access'],
   codex: ['read-only', 'supervised', 'full-access'],
 } as const satisfies Record<
   z.infer<typeof scheduledJobProviderSchema>,

@@ -49,7 +49,7 @@ export const readyClaudeStatus = (clock: FixtureClock) =>
       { id: 'opus', label: 'Opus' },
       { id: 'haiku', label: 'Haiku' },
     ],
-    modes: ['read-only', 'accept-edits', 'auto'],
+    modes: ['read-only', 'supervised', 'accept-edits', 'auto'],
   });
 
 export const loadingProvider: ProviderState = {

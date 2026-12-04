@@ -45,7 +45,7 @@ type WorkflowLaunchSettingsProps = {
 const MODES: { mode: SessionMode; label: string }[] = [
   { mode: 'read-only', label: 'Plan / Read-only' },
   { mode: 'accept-edits', label: 'Accept edits' },
-  { mode: 'supervised', label: 'Workspace edits' },
+  { mode: 'supervised', label: 'Supervised / Workspace edits' },
   { mode: 'auto', label: 'Auto' },
   { mode: 'full-access', label: 'Full access' },
 ];

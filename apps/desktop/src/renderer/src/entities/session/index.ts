@@ -128,14 +128,27 @@ const legacyModes: Record<Provider, SessionMode[]> = {
   Codex: ['read-only', 'supervised'],
 };
 
-export function modeLabel(_provider: Provider, mode: SessionMode) {
-  return modeLabels[mode];
+const claudeModeLabels: Partial<Record<SessionMode, string>> = {
+  supervised: 'Supervised',
+};
+
+const claudeModeDescriptions: Partial<Record<SessionMode, string>> = {
+  'read-only': 'Reads and searches files, proposes changes as text.',
+  supervised: 'Asks before edits, commands and other actions.',
+};
+
+export function modeLabel(provider: Provider, mode: SessionMode) {
+  return (
+    (provider === 'Claude Code' ? claudeModeLabels[mode] : undefined) ??
+    modeLabels[mode]
+  );
 }
 
 export function modeDescription(provider: Provider, mode: SessionMode) {
-  return provider === 'Claude Code' && mode === 'read-only'
-    ? 'Reads and searches files, proposes changes as text.'
-    : modeDescriptions[mode];
+  return (
+    (provider === 'Claude Code' ? claudeModeDescriptions[mode] : undefined) ??
+    modeDescriptions[mode]
+  );
 }
 
 export function providerModes(

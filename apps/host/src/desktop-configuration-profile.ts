@@ -166,7 +166,7 @@ export class DesktopConfigurationProfile {
           const compatible =
             value.value.provider === 'Codex'
               ? ['read-only', 'supervised']
-              : ['read-only', 'accept-edits', 'auto'];
+              : ['read-only', 'supervised', 'accept-edits', 'auto'];
           if (!compatible.includes(value.value.mode))
             throw new ConfigurationRefusal(
               'invalid-request',

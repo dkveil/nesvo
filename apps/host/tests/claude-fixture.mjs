@@ -577,8 +577,10 @@ if (args.length === 1 && args[0] === '--version') {
   } else assert.equal(values.has('--permission-prompt-tool'), false);
   const nativeTools = values.get('--tools') === NATIVE_TOOLS;
   const withheld = (values.get('--disallowedTools') ?? '').split(',');
-  if (nativeTools)
+  if (nativeTools) {
+    assert.ok(!['plan', 'dontAsk'].includes(permissionMode), permissionMode);
     for (const tool of WITHHELD_TOOLS) assert.ok(withheld.includes(tool), tool);
+  }
   const offersQuestion = nativeTools
     ? !withheld.includes('AskUserQuestion')
     : values.get('--tools').split(',').includes('AskUserQuestion');
@@ -602,8 +604,10 @@ if (args.length === 1 && args[0] === '--version') {
         ? ''
         : presentsPlan
           ? `${READ_TOOLS},ExitPlanMode${offersQuestion ? ',AskUserQuestion' : ''}`
-          : MODE_TOOLS.get(permissionMode) +
-            (!nativeTools && offersQuestion ? ',AskUserQuestion' : ''),
+          : nativeTools
+            ? NATIVE_TOOLS
+            : MODE_TOOLS.get(permissionMode) +
+              (offersQuestion ? ',AskUserQuestion' : ''),
     ],
   ])
     assert.equal(values.get(flag), expected, flag);

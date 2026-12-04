@@ -15,7 +15,7 @@ import {
   type WorkflowChildSession,
   type WorkflowItemSource,
 } from '@nesvo/contracts';
-import { type ProviderStates } from '@/entities/session';
+import { modeLabel, type ProviderStates } from '@/entities/session';
 import type { StepDraft } from '@/entities/workflow-graph';
 import {
   providerEffortOptions,
@@ -275,7 +275,13 @@ export function ChildFields({
         value={session.mode}
         template={modeIsTemplate}
         templateExample="{{ item.mode }}"
-        options={modes.map(id => ({ id, label: modeLabels[id] }))}
+        options={modes.map(id => ({
+          id,
+          label:
+            provider === 'Claude Code' && id === 'supervised'
+              ? modeLabel(provider, id)
+              : modeLabels[id],
+        }))}
         onChoose={(mode, template) => {
           setModeTemplate(template);
           setSession({ mode });

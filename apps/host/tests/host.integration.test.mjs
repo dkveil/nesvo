@@ -9120,6 +9120,7 @@ test(
     assert.deepEqual(status.status.effort, { status: 'per-model' });
     assert.deepEqual(status.status.modes, [
       'read-only',
+      'supervised',
       'accept-edits',
       'auto',
     ]);
@@ -15523,11 +15524,7 @@ test(
       };
       assert.equal(startWorkflowTaskSchema.safeParse(start).success, true);
       rejects(startWorkflowTaskSchema, { ...start, gateModel: 'gpt-5.5' });
-      rejects(startWorkflowTaskSchema, {
-        ...start,
-        provider: 'Claude Code',
-        model: 'sonnet',
-      });
+      rejects(startWorkflowTaskSchema, { ...start, mode: 'accept-edits' });
       const decision = {
         runId: randomUUID(),
         stepId: randomUUID(),
@@ -23014,7 +23011,7 @@ test(
         body: 'fixture:verdict-pass\nApply the change.',
       },
       {
-        name: 'unknown-mode',
+        name: 'supervised-in-turn',
         type: 'agent',
         phase: 'pre-done',
         mode: 'supervised',
@@ -23049,7 +23046,7 @@ test(
       childfull: ['full-in-child'],
       turnmodes: ['edit-in-turn', 'verify-no-skills'],
       configuredmodes: ['configured-work', 'configured-check'],
-      unknownmode: ['unknown-mode'],
+      supervisedmode: ['supervised-in-turn'],
       namedskill: ['verify-named-skill'],
       noskills: ['verify-no-skills'],
       authorturn: ['verify-author', 'after'],
@@ -23413,10 +23410,11 @@ test(
         assert.match(edit.body, /```nesvo-verdict/);
         assert.equal(check.mode, 'read-only');
         assert.equal(stepNamed(finished, 'edit-in-turn').state, 'passed');
-        const refused = await settled((await started('unknownmode')).id);
+        const supervised = await settled((await started('supervisedmode')).id);
         assert.equal(
-          stepNamed(refused, 'unknown-mode').result.summary,
-          'Claude Code does not report the permission mode "supervised". Change mode on the step to a mode this provider reports.',
+          stepNamed(supervised, 'supervised-in-turn').state,
+          'passed',
+          JSON.stringify(supervised),
         );
       },
     );
@@ -25000,12 +24998,18 @@ test(
         assert.equal(
           contracts.resolvedWorkflowChildSessionSchema.safeParse({
             ...resolved,
-            mode: 'supervised',
+            provider: 'Codex',
           }).error.issues[0].path[0],
           'mode',
         );
         for (const [provider, ordered] of Object.entries({
-          'Claude Code': ['read-only', 'accept-edits', 'auto', 'full-access'],
+          'Claude Code': [
+            'read-only',
+            'supervised',
+            'accept-edits',
+            'auto',
+            'full-access',
+          ],
           Codex: ['read-only', 'supervised', 'full-access'],
         })) {
           for (const [level, mode] of ordered.entries()) {
@@ -25022,7 +25026,8 @@ test(
               );
             }
           }
-          const max_mode = provider === 'Codex' ? 'accept-edits' : 'supervised';
+          if (provider !== 'Codex') continue;
+          const max_mode = 'accept-edits';
           assert.equal(
             contracts.resolvedWorkflowChildSessionSchema.safeParse({
               ...resolved,
@@ -28720,10 +28725,6 @@ test(
       text: 'fixture:continue',
       mode,
     });
-    assert.equal(
-      (await host.request('send-message', message('supervised'))).code,
-      'invalid-request',
-    );
     const sent = await host.request('send-message', message('accept-edits'));
     assert.equal(sent.type, 'session', JSON.stringify(sent));
     assert.equal(sent.session.mode, 'accept-edits');
@@ -35503,6 +35504,42 @@ test('Claude Code writable modes add plan, subagent and skill tools while subage
     /bash denied: The operator denied this action/,
   );
 
+  const supervisedId = await create('supervised');
+  const supervisedRun = await send(supervisedId, 'fixture:ask-write');
+  const supervisedAsk = await host.event(
+    session =>
+      session.id === supervisedId &&
+      session.runId === supervisedRun.runId &&
+      session.pendingApprovals.length === 1,
+  );
+  assert.equal(supervisedAsk.pendingApprovals[0].kind, 'file-change');
+  assert.equal(supervisedAsk.pendingApprovals[0].title, 'Write file');
+  const supervisedAnswer = await host.request('respond-approval', {
+    sessionId: supervisedId,
+    runId: supervisedRun.runId,
+    requestId: supervisedAsk.pendingApprovals[0].id,
+    decision: 'accept',
+    fingerprint: supervisedAsk.pendingApprovals[0].fingerprint,
+  });
+  assert.equal(supervisedAnswer.type, 'session');
+  const supervisedDone = await host.event(
+    session =>
+      session.id === supervisedId &&
+      session.runId === supervisedRun.runId &&
+      !['running', 'stopping'].includes(session.status),
+  );
+  assert.equal(supervisedDone.status, 'completed', supervisedDone.error);
+  const supervisedArgs = (await readFile(launchLog, 'utf8'))
+    .trim()
+    .split('\n')
+    .map(line => JSON.parse(line).args)
+    .at(-1);
+  assert.equal(
+    supervisedArgs[supervisedArgs.indexOf('--permission-mode') + 1],
+    'manual',
+  );
+  assert.deepEqual(await lastTools(), ['default', 'Read,Glob,Grep']);
+
   const planId = await create('read-only');
   const planRun = await send(planId, 'Plan only.');
   const planned = await host.event(
@@ -40833,7 +40870,7 @@ providers: [Claude Code]
     push.enforcement.map(entry => [entry.provider, entry.modes, entry.status]),
     [
       ['Claude Code', ['read-only'], 'unreachable'],
-      ['Claude Code', ['accept-edits', 'auto'], 'enforced'],
+      ['Claude Code', ['supervised', 'accept-edits', 'auto'], 'enforced'],
       ['Codex', ['read-only'], 'unsupported'],
       ['Codex', ['supervised'], 'enforced'],
     ],
@@ -43681,7 +43718,7 @@ test(
       scheduledJobDefinitionSchema.safeParse({ ...base, ...overrides }).error
         ?.issues[0]?.message;
     assert.match(
-      issueOf({ mode: 'supervised' }),
+      issueOf({ provider: 'codex', model: 'gpt-5.5', mode: 'accept-edits' }),
       /access mode for the selected provider/,
     );
     assert.match(

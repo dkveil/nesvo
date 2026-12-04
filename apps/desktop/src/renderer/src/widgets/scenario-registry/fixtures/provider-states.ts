@@ -33,7 +33,7 @@ export const buildProviderStates = (
         { id: 'haiku', label: 'Haiku' },
       ],
       effort: { status: 'per-model' },
-      modes: ['read-only', 'accept-edits', 'auto'],
+      modes: ['read-only', 'supervised', 'accept-edits', 'auto'],
       modeRefusals: {
         auto: 'Auto needs Claude Code 2.5 or later on this computer.',
       },

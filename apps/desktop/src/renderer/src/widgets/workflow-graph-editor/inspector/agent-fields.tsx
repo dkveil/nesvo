@@ -11,7 +11,7 @@ import {
   sessionModeSchema,
   type AgentOutputType,
 } from '@nesvo/contracts';
-import type { ProviderStates } from '@/entities/session';
+import { modeLabel, type ProviderStates } from '@/entities/session';
 import type { StepDraft } from '@/entities/workflow-graph';
 import {
   providerEffortOptions,
@@ -191,7 +191,13 @@ export function AgentFields({
         fixed=""
         options={[
           { id: '', label: 'Read-only check' },
-          ...modes.map(id => ({ id, label: modeLabels[id] })),
+          ...modes.map(id => ({
+            id,
+            label:
+              provider === 'Claude Code' && id === 'supervised'
+                ? modeLabel(provider, id)
+                : modeLabels[id],
+          })),
         ]}
         messages={notesOf('mode')}
         onChoose={value => update({ mode: value || undefined })}

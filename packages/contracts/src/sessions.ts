@@ -61,7 +61,7 @@ export const sessionModeSchema = z.enum([
   'full-access',
 ]);
 export const providerSessionModes = {
-  'Claude Code': ['read-only', 'accept-edits', 'auto'],
+  'Claude Code': ['read-only', 'supervised', 'accept-edits', 'auto'],
   Codex: ['read-only', 'supervised'],
 } as const satisfies Record<
   z.infer<typeof providerSchema>,

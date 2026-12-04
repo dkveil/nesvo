@@ -138,7 +138,6 @@ export type ClaudeImage = {
 };
 
 type Executable = { command: string; prefix: string[] };
-type ClaudeMode = Exclude<SessionMode, 'supervised'>;
 type RecordValue = Record<string, unknown>;
 type ProcessExit = {
   code: number | null;
@@ -187,12 +186,20 @@ const readTools = ['Read', 'Glob', 'Grep'];
 const workAllowed = [...readTools, 'TodoWrite'];
 const NATIVE_TOOLS = 'default';
 const claudeModes = {
-  'read-only': { cli: 'plan', allowed: readTools },
-  'accept-edits': { cli: 'acceptEdits', allowed: workAllowed },
-  auto: { cli: 'auto', allowed: workAllowed },
-  'full-access': { cli: 'bypassPermissions', allowed: workAllowed },
-} as const satisfies Record<ClaudeMode, { cli: string; allowed: string[] }>;
-const optionalModes = ['accept-edits', 'auto', 'full-access'] as const;
+  'read-only': { cli: ['plan'], allowed: readTools },
+  supervised: { cli: ['manual', 'default'], allowed: readTools },
+  'accept-edits': { cli: ['acceptEdits'], allowed: workAllowed },
+  auto: { cli: ['auto'], allowed: workAllowed },
+  'full-access': { cli: ['bypassPermissions'], allowed: workAllowed },
+} as const satisfies Record<SessionMode, { cli: string[]; allowed: string[] }>;
+const optionalModes = [
+  'supervised',
+  'accept-edits',
+  'auto',
+  'full-access',
+] as const;
+const cliMode = (mode: SessionMode, choices: string[]) =>
+  claudeModes[mode].cli.find(candidate => choices.includes(candidate));
 const ENTER_PLAN_TOOL = 'EnterPlanMode';
 const EXIT_PLAN_TOOL = 'ExitPlanMode';
 const QUESTION_TOOL = 'AskUserQuestion';
@@ -410,14 +417,21 @@ function browserConnected(servers: unknown): boolean {
   return server?.status === 'connected';
 }
 
-function supportedModes(choices: string[]): ClaudeMode[] {
+function supportedModes(
+  choices: string[],
+  hostPrompts: boolean,
+): SessionMode[] {
   return [
     'read-only',
-    ...optionalModes.filter(mode => choices.includes(claudeModes[mode].cli)),
+    ...optionalModes.filter(
+      mode =>
+        cliMode(mode, choices) !== undefined &&
+        (mode !== 'supervised' || hostPrompts),
+    ),
   ];
 }
 
-let lastReadyModes: ClaudeMode[] | null = null;
+let lastReadyModes: SessionMode[] | null = null;
 let lastReadyEfforts: string[] | null = null;
 
 export function reportedClaudeModes(): SessionMode[] | null {
@@ -479,10 +493,6 @@ function approvalTimeout(): number {
   return Number.isInteger(configured) && configured >= 100
     ? Math.min(configured, claudeApprovalTimeoutMs)
     : claudeApprovalTimeoutMs;
-}
-
-function isClaudeMode(mode: SessionMode): mode is ClaudeMode {
-  return mode in claudeModes;
 }
 
 function ownProcess(
@@ -676,6 +686,7 @@ async function inspect(
 }> {
   let version: string | null = null;
   let permissionModes: string[] = [];
+  let hostPrompts = false;
   let imageInput = false;
   let efforts: ClaudeStatus['efforts'] = [];
   let helpDefault: string | undefined;
@@ -733,7 +744,8 @@ async function inspect(
                 : 'Claude Code is not ready on this computer.',
           },
     efforts: state === 'ready' ? efforts.map(option => ({ ...option })) : [],
-    modes: state === 'ready' ? supportedModes(permissionModes) : [],
+    modes:
+      state === 'ready' ? supportedModes(permissionModes, hostPrompts) : [],
     images:
       state === 'ready' && imageInput
         ? { status: 'supported' }
@@ -783,6 +795,9 @@ async function inspect(
       /\b\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b/.exec(versionResult.stdout)?.[0] ??
       null;
     permissionModes = permissionChoices(help.stdout);
+    hostPrompts =
+      help.stdout.includes('--permission-prompt-tool') &&
+      permissionChoices(help.stdout, '--permission-prompts').includes('host');
     imageInput = acceptsStreamInput(help.stdout);
     const effortFlag = effortHelp(help.stdout);
     efforts = effortChoices(effortFlag);
@@ -841,7 +856,7 @@ async function inspect(
     }
     browserExtension = browserFlag && (await claudeBrowserExtensionInstalled());
     const ready = status('ready', null);
-    lastReadyModes = ready.modes.filter(isClaudeMode);
+    lastReadyModes = [...ready.modes];
     lastReadyEfforts = ready.efforts.map(option => option.id);
     return {
       executable,
@@ -852,9 +867,7 @@ async function inspect(
       supportsAddDirectory:
         /(?:^|\s)--add-dir(?:\s|$)/.test(help.stdout) &&
         help.stdout.includes('--disallowedTools'),
-      supportsHostPrompts:
-        help.stdout.includes('--permission-prompt-tool') &&
-        permissionChoices(help.stdout, '--permission-prompts').includes('host'),
+      supportsHostPrompts: hostPrompts,
     };
   } catch (error) {
     return {
@@ -1697,10 +1710,6 @@ export function startClaude(options: {
         throw new Error('Claude session ID must be a UUID.');
       if (!isAbsolute(options.directory))
         throw new Error('Claude working directory must be an absolute path.');
-      if (!isClaudeMode(options.mode))
-        throw new Error(
-          'Claude Code does not support this permission mode. Choose Plan, Accept edits or Auto.',
-        );
       const inspection = await inspect(() => stopped, options.environment);
       if (stopped) return { status: 'stopped', error: null };
       if (inspection.status.status === 'unauthenticated')
@@ -1715,7 +1724,10 @@ export function startClaude(options: {
         throw new Error(
           inspection.status.detail ?? 'Claude Code is unavailable.',
         );
-      if (!inspection.status.modes.includes(options.mode))
+      if (
+        !inspection.status.modes.includes(options.mode) ||
+        !cliMode(options.mode, inspection.permissionModes)
+      )
         return {
           status: 'failed',
           error:
@@ -1779,9 +1791,8 @@ export function startClaude(options: {
       );
       const readOnly = options.mode === 'read-only';
       const commandTurn = readOnly && !!options.commandRules;
-      const askingMode = ['manual', 'default'].find(candidate =>
-        inspection.permissionModes.includes(candidate),
-      );
+      const askingMode = cliMode('supervised', inspection.permissionModes);
+      const sessionMode = cliMode(options.mode, inspection.permissionModes);
       if (
         commandTurn &&
         (inspection.supportsHostPrompts !== true || !askingMode)
@@ -1798,7 +1809,7 @@ export function startClaude(options: {
               options.mode === 'read-only' &&
               assistantMode
             ? assistantMode
-            : permission.cli;
+            : (sessionMode ?? permission.cli[0]);
       const integrations = await options.mcpTurn?.verify();
       const isolatedPlan =
         readOnly && (options.planHooks || options.readonlyMcpGrant);

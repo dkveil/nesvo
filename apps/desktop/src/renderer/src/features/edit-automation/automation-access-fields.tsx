@@ -41,7 +41,9 @@ const automationModeDescription = (provider: Provider, mode: SessionMode) =>
     : mode === 'auto'
       ? 'Claude Code’s own review approves routine actions. Pushes and calls it escalates need a rule below.'
       : mode === 'supervised'
-        ? 'Edits files in the workspace. Commands that ask for approval run when a rule below allows them.'
+        ? provider === 'Claude Code'
+          ? 'Asks before edits and commands. Calls that ask run when a rule below allows them.'
+          : 'Edits files in the workspace. Commands that ask for approval run when a rule below allows them.'
         : mode === 'full-access'
           ? 'Runs commands and edits with your account’s access to files and the network, without asking. Rules are not needed.'
           : modeDescription(provider, mode);

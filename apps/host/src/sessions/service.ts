@@ -370,7 +370,9 @@ function asksForApproval(session: Session, kind: string): boolean {
     return kind === 'tool' && interactiveMcpSession(session);
   return session.provider === 'Codex'
     ? session.mode === 'supervised'
-    : session.mode === 'accept-edits' || session.mode === 'auto';
+    : session.mode === 'supervised' ||
+        session.mode === 'accept-edits' ||
+        session.mode === 'auto';
 }
 
 const automationPushPatterns = ['Bash(git push:*)'];

@@ -9,7 +9,7 @@ import type {
 type Enforcement = Pick<InboxRuleEnforcement, 'status' | 'detail'>;
 
 const providerModes: Record<Provider, SessionMode[]> = {
-  'Claude Code': ['read-only', 'accept-edits', 'auto'],
+  'Claude Code': ['read-only', 'supervised', 'accept-edits', 'auto'],
   Codex: ['read-only', 'supervised'],
 };
 
