@@ -69,7 +69,7 @@ export function FullAccessDialog({
           </DialogDescription>
         </DialogHeader>
         <HelperText className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0">Session folder ·</span>
+          <span className="shrink-0">Session folder:</span>
           <Text mono className="min-w-0">
             <MiddleTruncatedText path value={directory} />
           </Text>

@@ -151,7 +151,7 @@ export function WorkflowPicker({
       size="lg"
       hint={
         value?.workflowName
-          ? `Workflow: ${value.workflowName}${value.specPath ? ` · ${specName(value.specPath)}` : ''}`
+          ? `Workflow: ${value.workflowName}${value.specPath ? `, ${specName(value.specPath)}` : ''}`
           : 'Run this task through a workflow'
       }
       trigger={
@@ -212,8 +212,7 @@ export function WorkflowPicker({
                     <>
                       {workflow.steps.length} steps
                       {issues.length > 0 && (
-                        <Text tone="warning">
-                          {' · '}
+                        <Text tone="warning" className="ml-2">
                           {issueCount(issues.length)}
                         </Text>
                       )}
@@ -262,7 +261,7 @@ export function WorkflowPicker({
                 options={catalog.specs.map(spec => ({
                   value: spec.source.path,
                   label: spec.title ?? specName(spec.source.path),
-                  description: `${specName(spec.source.path)}.md · ${spec.workflow}`,
+                  description: `${specName(spec.source.path)}.md, ${spec.workflow}`,
                 }))}
                 value={value.specPath}
                 onSelect={chooseSpec}

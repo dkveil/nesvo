@@ -44,7 +44,7 @@ export function PermissionRules({
             description={
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="shrink-0">
-                  {rule.scope === 'session' ? 'This session' : 'This project'} ·
+                  {rule.scope === 'session' ? 'This session:' : 'This project:'}
                 </span>
                 <MiddleTruncatedText path value={rule.directory} />
               </span>
