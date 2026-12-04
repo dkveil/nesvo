@@ -175,7 +175,7 @@ export function Listbox<T extends string>({
         tabIndex={searchable ? -1 : 0}
         autoFocus={!searchable && autoFocus}
         onKeyDown={searchable ? undefined : onKeyDown}
-        className="focus-ring min-h-0 flex-1 overflow-y-auto rounded-control p-1"
+        className="min-h-0 flex-1 overflow-y-auto rounded-control p-1 outline-none"
       >
         {groups.map(group => (
           <div
