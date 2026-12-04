@@ -23,18 +23,15 @@ const commandEnforcement = (
   mode: SessionMode,
 ): Enforcement => {
   if (provider === 'Claude Code')
-    return mode === 'auto'
+    return mode === 'read-only'
       ? {
+          status: 'unreachable',
+          detail: 'Plan has no shell, so the command cannot run.',
+        }
+      : {
           status: 'enforced',
           detail:
             'Matching commands ask through the host permission prompt, also in Auto. A CLI without the host prompt channel cannot hold them.',
-        }
-      : {
-          status: 'unreachable',
-          detail:
-            mode === 'read-only'
-              ? 'Plan has no shell, so the command cannot run.'
-              : 'Accept edits has no shell, so the command cannot run.',
         };
   return mode === 'supervised'
     ? {

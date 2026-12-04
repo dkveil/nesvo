@@ -28747,11 +28747,11 @@ test(
     assert.equal(args[args.indexOf('--permission-prompts') + 1], 'host');
     assert.equal(args[args.indexOf('--permission-prompt-tool') + 1], 'stdio');
     assert.equal(args[args.indexOf('--input-format') + 1], 'stream-json');
-    const tools = args[args.indexOf('--tools') + 1].split(',');
-    assert.ok(tools.includes('Edit'));
-    assert.equal(tools.includes('Bash'), false);
-    for (const tool of ['TodoWrite', 'Agent', 'Skill'])
-      assert.ok(tools.includes(tool), tool);
+    assert.equal(args[args.indexOf('--tools') + 1], 'default');
+    assert.equal(
+      args[args.indexOf('--disallowedTools') + 1],
+      'EnterPlanMode,ExitPlanMode',
+    );
     assert.equal(
       args[args.indexOf('--allowedTools') + 1],
       'Read,Glob,Grep,TodoWrite',
@@ -35466,10 +35466,42 @@ test('Claude Code writable modes add plan, subagent and skill tools while subage
     ),
   );
   assert.equal(existsSync(join(project, 'subagent-note.txt')), false);
-  assert.deepEqual(await lastTools(), [
-    'Read,Glob,Grep,Edit,Write,MultiEdit,NotebookEdit,TodoWrite,Agent,Skill,AskUserQuestion,WebFetch',
-    'Read,Glob,Grep,TodoWrite',
-  ]);
+  assert.deepEqual(await lastTools(), ['default', 'Read,Glob,Grep,TodoWrite']);
+
+  const decideCommand = async (command, decision) => {
+    const commandRun = await send(sessionId, `fixture:bash ${command}`);
+    const asked = await host.event(
+      session =>
+        session.id === sessionId &&
+        session.runId === commandRun.runId &&
+        session.pendingApprovals.length === 1,
+    );
+    const request = asked.pendingApprovals[0];
+    assert.equal(request.kind, 'command');
+    assert.equal(request.title, 'Run command');
+    assert.equal(request.label, command);
+    const response = await host.request('respond-approval', {
+      sessionId,
+      runId: commandRun.runId,
+      requestId: request.id,
+      decision,
+      fingerprint: request.fingerprint,
+    });
+    assert.equal(response.type, 'session', JSON.stringify(response));
+    const finished = await host.event(
+      session =>
+        session.id === sessionId &&
+        session.runId === commandRun.runId &&
+        !['running', 'stopping'].includes(session.status),
+    );
+    assert.equal(finished.status, 'completed', finished.error);
+    return finished.messages.at(-1).body;
+  };
+  assert.match(await decideCommand('npm test', 'accept'), /bash allowed/);
+  assert.match(
+    await decideCommand('npm run build', 'decline'),
+    /bash denied: The operator denied this action/,
+  );
 
   const planId = await create('read-only');
   const planRun = await send(planId, 'Plan only.');
@@ -40801,8 +40833,7 @@ providers: [Claude Code]
     push.enforcement.map(entry => [entry.provider, entry.modes, entry.status]),
     [
       ['Claude Code', ['read-only'], 'unreachable'],
-      ['Claude Code', ['accept-edits'], 'unreachable'],
-      ['Claude Code', ['auto'], 'enforced'],
+      ['Claude Code', ['accept-edits', 'auto'], 'enforced'],
       ['Codex', ['read-only'], 'unsupported'],
       ['Codex', ['supervised'], 'enforced'],
     ],

@@ -90,15 +90,15 @@ const INPUT_HELP = [
   '                          (choices: "text", "stream-json")',
 ].join('\n');
 const READ_TOOLS = 'Read,Glob,Grep';
-const EDIT_TOOLS = `${READ_TOOLS},Edit,Write,MultiEdit,NotebookEdit`;
-const WORK_TOOLS = 'TodoWrite,Agent,Skill';
+const NATIVE_TOOLS = 'default';
+const WITHHELD_TOOLS = ['EnterPlanMode', 'ExitPlanMode'];
 const MODE_TOOLS = new Map([
   ['manual', `${READ_TOOLS},Bash`],
   ['plan', READ_TOOLS],
   ['dontAsk', READ_TOOLS],
-  ['acceptEdits', `${EDIT_TOOLS},${WORK_TOOLS}`],
-  ['auto', `${EDIT_TOOLS},Bash,${WORK_TOOLS}`],
-  ['bypassPermissions', `${EDIT_TOOLS},Bash,${WORK_TOOLS}`],
+  ['acceptEdits', NATIVE_TOOLS],
+  ['auto', NATIVE_TOOLS],
+  ['bypassPermissions', NATIVE_TOOLS],
 ]);
 const MODE_ALLOWED = new Map([
   ['manual', READ_TOOLS],
@@ -575,21 +575,19 @@ if (args.length === 1 && args[0] === '--version') {
       ['manual', 'plan', 'acceptEdits', 'auto'].includes(permissionMode),
     );
   } else assert.equal(values.has('--permission-prompt-tool'), false);
-  const offersQuestion = values
-    .get('--tools')
-    .split(',')
-    .includes('AskUserQuestion');
+  const nativeTools = values.get('--tools') === NATIVE_TOOLS;
+  const withheld = (values.get('--disallowedTools') ?? '').split(',');
+  if (nativeTools)
+    for (const tool of WITHHELD_TOOLS) assert.ok(withheld.includes(tool), tool);
+  const offersQuestion = nativeTools
+    ? !withheld.includes('AskUserQuestion')
+    : values.get('--tools').split(',').includes('AskUserQuestion');
   if (offersQuestion) assert.ok(hostPrompts);
   const presentsPlan =
     permissionMode === 'plan' &&
     hostPrompts &&
     values.get('--tools').split(',').includes('ExitPlanMode');
   const browser = values.has('--chrome');
-  const offersWebFetch = values.get('--tools').endsWith(',WebFetch');
-  const offersShell =
-    permissionMode === 'acceptEdits' &&
-    values.get('--tools').split(',').includes('Bash');
-  if (offersWebFetch) assert.ok(hostPrompts && permissionMode !== 'plan');
   const allowed = values.get('--allowedTools').split(',');
   const browserTools = allowed.filter(tool =>
     tool.startsWith(BROWSER_TOOL_PREFIX),
@@ -605,9 +603,7 @@ if (args.length === 1 && args[0] === '--version') {
         : presentsPlan
           ? `${READ_TOOLS},ExitPlanMode${offersQuestion ? ',AskUserQuestion' : ''}`
           : MODE_TOOLS.get(permissionMode) +
-            (offersShell ? ',Bash' : '') +
-            (offersQuestion ? ',AskUserQuestion' : '') +
-            (offersWebFetch ? ',WebFetch' : ''),
+            (!nativeTools && offersQuestion ? ',AskUserQuestion' : ''),
     ],
   ])
     assert.equal(values.get(flag), expected, flag);
@@ -621,7 +617,8 @@ if (args.length === 1 && args[0] === '--version') {
   const readConfig = value =>
     JSON.parse(value.startsWith('{') ? value : readFileSync(value, 'utf8'));
   const settings = readConfig(values.get('--settings'));
-  if (offersWebFetch) assert.ok(settings.permissions.ask.includes('WebFetch'));
+  if (settings.permissions?.ask?.includes('WebFetch'))
+    assert.ok(hostPrompts && nativeTools);
   const config = readConfig(values.get('--mcp-config'));
   assert.ok(['', 'user', 'user,project,local'].includes(settingSources));
   assert.equal(values.has('--strict-mcp-config'), true);
@@ -1669,9 +1666,7 @@ if (args.length === 1 && args[0] === '--version') {
   } else if (command === 'fixture:verdict-invalid-twice') {
     verdict('Verdict recorded.', { verdict: 'looks fine' });
   } else if (command === 'fixture:work-tools') {
-    const tools = values.get('--tools').split(',');
-    for (const tool of ['TodoWrite', 'Agent', 'Skill'])
-      assert.ok(tools.includes(tool), tool);
+    assert.equal(values.get('--tools'), NATIVE_TOOLS);
     const useTool = (id, name, input) =>
       emit({
         type: 'assistant',
@@ -2302,15 +2297,19 @@ if (args.length === 1 && args[0] === '--version') {
         ],
       },
     });
-    const asks = (settings.permissions?.ask ?? []).some(rule => {
+    const asksByRule = (settings.permissions?.ask ?? []).some(rule => {
       const match = /^Bash\((.*)\)$/.exec(rule);
       if (!match) return false;
       return match[1].endsWith(':*')
         ? bash.startsWith(match[1].slice(0, -2))
         : bash === match[1];
     });
+    const asksByMode =
+      nativeTools && ['acceptEdits', 'manual'].includes(permissionMode);
     let decision = 'ran without asking';
-    if (asks) {
+    if (asksByMode && !hostPrompts)
+      decision = 'denied: Nobody can answer permission prompts in this turn';
+    else if (asksByMode || asksByRule) {
       assert.ok(hostPrompts, 'An ask rule needs the host prompt channel');
       const requestId = randomUUID();
       if (process.env.NESVO_FIXTURE_PID_FILE)

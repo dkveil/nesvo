@@ -117,7 +117,7 @@ const modeDescriptions: Record<SessionMode, string> = {
   supervised:
     'Edits files in the working directory; asks before commands and risky changes.',
   'accept-edits':
-    'Edits files without asking. Commands are not available in this mode.',
+    'Edits files without asking. Asks before commands and other actions.',
   auto: "Lets the agent's own review approve routine actions; refused actions stay visible.",
   'full-access':
     'Runs commands and edits with your account’s access to files and the network.',

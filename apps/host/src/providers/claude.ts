@@ -162,6 +162,7 @@ const requiredFlags = [
   '--permission-prompts',
   '--tools',
   '--allowedTools',
+  '--disallowedTools',
   '--strict-mcp-config',
   '--mcp-config',
   '--settings',
@@ -183,31 +184,16 @@ const isolatedToolArgs = [
   '{"disableAllHooks":true}',
 ];
 const readTools = ['Read', 'Glob', 'Grep'];
-const editTools = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
-const workTools = ['TodoWrite', 'Agent', 'Skill'];
 const workAllowed = [...readTools, 'TodoWrite'];
+const NATIVE_TOOLS = 'default';
 const claudeModes = {
-  'read-only': { cli: 'plan', tools: readTools, allowed: readTools },
-  'accept-edits': {
-    cli: 'acceptEdits',
-    tools: [...readTools, ...editTools, ...workTools],
-    allowed: workAllowed,
-  },
-  auto: {
-    cli: 'auto',
-    tools: [...readTools, ...editTools, 'Bash', ...workTools],
-    allowed: workAllowed,
-  },
-  'full-access': {
-    cli: 'bypassPermissions',
-    tools: [...readTools, ...editTools, 'Bash', ...workTools],
-    allowed: workAllowed,
-  },
-} as const satisfies Record<
-  ClaudeMode,
-  { cli: string; tools: string[]; allowed: string[] }
->;
+  'read-only': { cli: 'plan', allowed: readTools },
+  'accept-edits': { cli: 'acceptEdits', allowed: workAllowed },
+  auto: { cli: 'auto', allowed: workAllowed },
+  'full-access': { cli: 'bypassPermissions', allowed: workAllowed },
+} as const satisfies Record<ClaudeMode, { cli: string; allowed: string[] }>;
 const optionalModes = ['accept-edits', 'auto', 'full-access'] as const;
+const ENTER_PLAN_TOOL = 'EnterPlanMode';
 const EXIT_PLAN_TOOL = 'ExitPlanMode';
 const QUESTION_TOOL = 'AskUserQuestion';
 const PLAN_BROWSER_MESSAGE =
@@ -1664,7 +1650,6 @@ export function startClaude(options: {
   permissionRules?: {
     allows: (candidate: AllowCandidate) => boolean;
     lifts?: () => BashLifts;
-    shell?: boolean;
     askPatterns?: string[];
     routine?: (
       tool: string,
@@ -1884,18 +1869,22 @@ export function startClaude(options: {
         !!options.summaryInstructions || !!options.isolatedContext;
       const tools = textOnly
         ? ''
-        : [
-            ...permission.tools,
-            ...(options.permissionRules?.shell &&
-            !readOnly &&
-            !(permission.tools as readonly string[]).includes('Bash')
-              ? ['Bash']
-              : []),
-            ...(presentsPlan ? [EXIT_PLAN_TOOL] : []),
-            ...(canAskQuestion ? [QUESTION_TOOL] : []),
-            ...(webFetch ? ['WebFetch'] : []),
-            ...(commandTurn ? ['Bash'] : []),
-          ].join(',');
+        : readOnly
+          ? [
+              ...readTools,
+              ...(presentsPlan ? [EXIT_PLAN_TOOL] : []),
+              ...(canAskQuestion ? [QUESTION_TOOL] : []),
+              ...(commandTurn ? ['Bash'] : []),
+            ].join(',')
+          : NATIVE_TOOLS;
+      const withheldTools =
+        textOnly || readOnly
+          ? []
+          : [
+              ENTER_PLAN_TOOL,
+              EXIT_PLAN_TOOL,
+              ...(canAskQuestion ? [] : [QUESTION_TOOL]),
+            ];
       const askRules = commandTurn
         ? ['Bash']
         : !readOnly && canAsk
@@ -2016,14 +2005,15 @@ export function startClaude(options: {
           : []),
       ];
       if (options.readDirectories?.length)
-        args.push(
-          '--add-dir',
-          ...options.readDirectories,
-          '--disallowedTools',
-          options.readDirectories
-            .map(directory => `Edit(${claudePathRule(directory)})`)
-            .join(','),
-        );
+        args.push('--add-dir', ...options.readDirectories);
+      const disallowedTools = [
+        ...(options.readDirectories ?? []).map(
+          directory => `Edit(${claudePathRule(directory)})`,
+        ),
+        ...withheldTools,
+      ];
+      if (disallowedTools.length)
+        args.push('--disallowedTools', disallowedTools.join(','));
       if (options.model !== 'default') args.push('--model', options.model);
       if (options.effort) args.push('--effort', options.effort);
       if (options.browser) args.push('--chrome');

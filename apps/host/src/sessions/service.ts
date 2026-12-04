@@ -6318,7 +6318,6 @@ export class SessionService {
                       allows: (candidate: AllowCandidate) =>
                         automation.allows(session, candidate),
                       lifts: () => automation.lifts(session),
-                      shell: true,
                       askPatterns: [
                         ...new Set([
                           ...automationPushPatterns,
