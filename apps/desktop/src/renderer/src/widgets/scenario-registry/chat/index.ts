@@ -1,3 +1,4 @@
+import { pickerScenarios, slashScenarios } from './picker-scenarios';
 import type { ScenarioSet } from '../scenario';
 import { activityScenarios } from './activity-scenarios';
 import { approvalScenarios } from './approval-scenarios';
@@ -21,7 +22,11 @@ export const chatScenarioSet: ScenarioSet = {
       title: 'Activity and streaming',
       scenarios: activityScenarios,
     },
-    { id: 'modes', title: 'Modes and models', scenarios: modeScenarios },
+    {
+      id: 'modes',
+      title: 'Modes and models',
+      scenarios: [...modeScenarios, ...pickerScenarios],
+    },
     {
       id: 'approvals',
       title: 'Approvals and decisions',
@@ -30,7 +35,7 @@ export const chatScenarioSet: ScenarioSet = {
     {
       id: 'composer',
       title: 'Queue, attachments and mentions',
-      scenarios: composerScenarios,
+      scenarios: [...composerScenarios, ...slashScenarios],
     },
     {
       id: 'failures',
