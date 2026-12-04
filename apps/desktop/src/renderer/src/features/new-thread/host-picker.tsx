@@ -1,4 +1,4 @@
-import { Import, Monitor, Plus } from 'lucide-react';
+import { Globe, Import, Monitor, Plus } from 'lucide-react';
 import {
   ComputerGlyph,
   ComputerStatus,
@@ -12,12 +12,14 @@ import { ChipPicker } from '@/shared/ui/chip-picker';
 import { Listbox } from '@/shared/ui/listbox';
 import { SectionLabel } from '@/shared/ui/section-label';
 import { Text } from '@/shared/ui/text';
+import { HelperText } from '@/shared/ui/helper-text';
 
 type Props = {
   computers: Computer[];
   defaultFolders?: Readonly<Record<string, string | null>>;
   hostId: string;
   disabled?: boolean;
+  browser?: { enabled: boolean; reason: string };
   onChange: (hostId: string) => void;
   onManageComputers?: () => void;
   onImportConversation?: () => void;
@@ -28,6 +30,7 @@ export function HostPicker({
   defaultFolders = {},
   hostId,
   disabled = false,
+  browser,
   onChange,
   onManageComputers,
   onImportConversation,
@@ -106,6 +109,19 @@ export function HostPicker({
           onChange(value);
         }}
       />
+      {browser && (
+        <HelperText
+          data-session-browser={browser.enabled ? 'on' : 'off'}
+          className="flex items-start gap-1.5 px-2 pb-1"
+        >
+          <Globe aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            {browser.enabled
+              ? 'Browser on. The session can open and read pages.'
+              : `Browser off. ${browser.reason}`}
+          </span>
+        </HelperText>
+      )}
     </ChipPicker>
   );
 }

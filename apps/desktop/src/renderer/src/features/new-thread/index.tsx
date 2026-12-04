@@ -1,6 +1,5 @@
 import { Heading } from '@/shared/ui/heading';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { GitFork, Globe, ListChecks } from 'lucide-react';
 import { providerModelMatches, sessionIsolationSchema } from '@nesvo/contracts';
 import type {
   Computer,
@@ -36,10 +35,15 @@ import {
   localCommandOf,
   type LocalCommand,
 } from '@/features/select-skill/local-commands';
+import { isModeCycleShortcut } from '@/features/session-mode/cycle-mode';
 import {
-  cycleMode,
-  isModeCycleShortcut,
-} from '@/features/session-mode/cycle-mode';
+  creationMode,
+  cycleModeChoice,
+  modeChoice,
+  offeredChoices,
+  type ModeChoice,
+} from '@/features/session-mode/mode-choices';
+import { ModePicker } from '@/features/session-mode/mode-picker';
 import type { ProviderProfile } from '@nesvo/contracts';
 import { ProfileSelect } from '@/features/provider-profiles/profile-select';
 import { useProfileStatus } from '@/features/provider-profiles/use-profile-status';
@@ -69,15 +73,12 @@ import {
   type ComposerEditorHandle,
 } from '@/shared/ui/composer-editor';
 import { StatusMessage } from '@/shared/ui/status-message';
-import { Button } from '@/shared/ui/button';
-import { Chip } from '@/shared/ui/chip';
 import { Field } from '@/shared/ui/field';
 import { Input } from '@/shared/ui/input';
 import { Hint } from '@/shared/ui/tooltip';
 import { HostPicker } from './host-picker';
 import { LocationPicker } from './location-picker';
 import { ModelPicker } from './model-picker';
-import { PermissionPicker } from './permission-picker';
 import {
   workflowIssues,
   resolveGate,
@@ -87,13 +88,14 @@ import { WorkflowPicker } from './workflow-picker';
 import { resolveProviderEffort } from './reasoning-effort';
 import { deriveThreadTitle } from './thread-title';
 import { RepositoryReviewDialog } from './repository-review-dialog';
-import { AttachWorktreePicker } from './attach-worktree';
+import { ExistingWorktrees } from './existing-worktrees';
+import { WorktreeOptions, type WorktreeTarget } from './worktree-options';
+import { hasCodexBrowserServer, sessionBrowser } from './session-browser';
 import { useWorktreePreview } from './use-worktree-preview';
 import {
   defaultProfileKey,
   readNewSessionDefaults,
 } from './new-session-defaults';
-import { Text } from '@/shared/ui/text';
 import { HelperText } from '@/shared/ui/helper-text';
 import { IssueList } from '@/shared/ui/issue-list';
 
@@ -104,6 +106,7 @@ export type ThreadSetup = {
   model: string;
   effort: string;
   mode: CreateSessionInput['mode'];
+  planFirst?: boolean;
   directory: string;
 };
 
@@ -210,7 +213,9 @@ export function NewThread({
   const [issues, setIssues] = useState<DefinitionIssue[]>([]);
   const [startNotice, setStartNotice] = useState('');
   const [worktreeDefault] = useState(() => readNewSessionDefaults().worktree);
-  const [worktreeChoice, setWorktreeChoice] = useState<boolean | null>(null);
+  const [worktreeChoice, setWorktreeChoice] = useState<WorktreeTarget | null>(
+    null,
+  );
   const [importOpen, setImportOpen] = useState(false);
   const [worktreeBranch, setWorktreeBranch] = useState('');
   const [worktreeTaskType, setWorktreeTaskType] = useState('');
@@ -222,8 +227,10 @@ export function NewThread({
   }>();
   const [worktreePreview, setWorktreePreview] =
     useState<Extract<WorktreeProviderReply, { action: 'effective' }>>();
-  const [planFirst, setPlanFirst] = useState(false);
-  const [browser, setBrowser] = useState(false);
+  const [codexBrowser, setCodexBrowser] = useState<{
+    key: string;
+    available: boolean;
+  }>();
   const [repositoryReview, setRepositoryReview] = useState<{
     hostId: string;
     target: Extract<ListMcpServersInput, { directory: string }>;
@@ -250,8 +257,11 @@ export function NewThread({
     !piped &&
     gitRepository &&
     !!computer?.capabilities.includes('session-worktrees');
-  const useWorktree = worktreeChoice ?? (worktreeDefault && worktreeAvailable);
+  const worktreeTarget: WorktreeTarget =
+    worktreeChoice ?? (worktreeDefault && worktreeAvailable ? 'new' : 'folder');
+  const useWorktree = worktreeTarget !== 'folder';
   const attached =
+    worktreeTarget === 'existing' &&
     attachment?.directory === setup.directory &&
     attachment.hostId === setup.hostId
       ? attachment.choice
@@ -262,7 +272,7 @@ export function NewThread({
     !!computer?.capabilities.includes('custom-worktree-providers');
   const planFirstAvailable =
     !piped && !!computer?.capabilities.includes('session-stages');
-  const usePlanFirst = planFirst && planFirstAvailable;
+  const usePlanFirst = !!setup.planFirst && planFirstAvailable;
   const isolation = sessionIsolationSchema.safeParse({
     kind: 'worktree',
     ...(attached
@@ -320,16 +330,69 @@ export function NewThread({
     null;
   const providerState = statuses[setup.provider];
   const modes = providerModes(setup.provider, providerState.status);
-  const browserAvailable =
-    !piped && !!computer?.capabilities.includes('session-browser');
-  const browserReason =
-    setup.provider === 'Claude Code' &&
-    providerState.status &&
-    'browser' in providerState.status &&
-    providerState.status.browser.status === 'unsupported'
-      ? providerState.status.browser.reason
-      : null;
-  const useBrowser = browserAvailable && browser && !browserReason;
+  const offeredModes = offeredChoices(modes, planFirstAvailable);
+  const currentMode = modeChoice(setup.mode, usePlanFirst);
+  const modeRefusals: Partial<Record<ModeChoice, string>> = {
+    ...providerState.status?.modeRefusals,
+    ...(planFirstAvailable
+      ? {}
+      : {
+          plan: piped
+            ? 'Workflow tasks follow their own steps.'
+            : 'This computer cannot plan first yet.',
+        }),
+  };
+  const chooseMode = (choice: ModeChoice) =>
+    onSetupChange({ ...setup, ...creationMode(choice) });
+  const browserCapable = !!computer?.capabilities.includes('session-browser');
+  const codexBrowserKey = JSON.stringify([
+    setup.hostId,
+    setup.profileId ?? null,
+    setup.directory.trim(),
+  ]);
+  const checkCodexBrowser =
+    connected &&
+    browserCapable &&
+    !piped &&
+    setup.provider === 'Codex' &&
+    !!computer?.capabilities.includes('mcp-servers');
+  useEffect(() => {
+    if (!checkCodexBrowser) return;
+    let current = true;
+    const [hostId, profileId, directory] = JSON.parse(codexBrowserKey) as [
+      string,
+      string | null,
+      string,
+    ];
+    void hostApi
+      .listMcpServers({ provider: 'Codex', profileId, directory }, hostId)
+      .then(
+        list => hasCodexBrowserServer(list),
+        () => false,
+      )
+      .then(available => {
+        if (current) setCodexBrowser({ key: codexBrowserKey, available });
+      });
+    return () => {
+      current = false;
+    };
+  }, [checkCodexBrowser, codexBrowserKey, hostApi]);
+  const browserState = sessionBrowser({
+    provider: setup.provider,
+    capable: browserCapable,
+    workflow: piped,
+    claudeBrowser:
+      providerState.status && 'browser' in providerState.status
+        ? providerState.status.browser
+        : null,
+    codexBrowserServer:
+      codexBrowser?.key === codexBrowserKey
+        ? codexBrowser.available
+        : checkCodexBrowser
+          ? null
+          : false,
+  });
+  const useBrowser = browserState.enabled;
   const providerReady =
     providerState.status?.status === 'ready' &&
     !providerState.loading &&
@@ -424,7 +487,11 @@ export function NewThread({
             ? `${setup.provider} is not ready on ${computer?.name ?? 'this computer'}.`
             : !model
               ? 'No model is available for this provider yet.'
-              : '';
+              : !piped && useWorktree && worktreeAvailable && !isolation.success
+                ? 'Use a valid Git branch name for the worktree.'
+                : !piped && worktreeTarget === 'existing' && !attached
+                  ? 'Choose an existing worktree in the folder picker.'
+                  : '';
   const canSend =
     !pending &&
     !blockedReason &&
@@ -789,17 +856,21 @@ export function NewThread({
                             mentions.onKeyDown(event);
                             onSkillKeyDown(event);
                             if (event.defaultPrevented) return;
-                            if (
-                              providerReady &&
-                              connected &&
-                              modes.length > 1 &&
-                              isModeCycleShortcut(event.nativeEvent)
-                            ) {
-                              event.preventDefault();
-                              onSetupChange({
-                                ...setup,
-                                mode: cycleMode(modes, setup.mode),
-                              });
+                            if (isModeCycleShortcut(event.nativeEvent)) {
+                              const next = cycleModeChoice(
+                                setup.provider,
+                                offeredModes,
+                                currentMode,
+                              );
+                              if (
+                                providerReady &&
+                                connected &&
+                                !pending &&
+                                next !== currentMode
+                              ) {
+                                event.preventDefault();
+                                chooseMode(next);
+                              }
                               return;
                             }
                             if (
@@ -899,12 +970,22 @@ export function NewThread({
                   </StatusMessage>
                 )}
               {setupSummary}
-              <div className="flex min-w-0 flex-wrap items-center gap-1 px-2">
+              <div className="flex min-w-0 items-center gap-1 px-2">
+                <ModePicker
+                  provider={setup.provider}
+                  offered={offeredModes}
+                  refusals={modeRefusals}
+                  value={currentMode}
+                  disabled={pending}
+                  note="Cycle in the message box"
+                  onChange={chooseMode}
+                />
                 <HostPicker
                   computers={computers}
                   defaultFolders={defaultFolders}
                   hostId={setup.hostId}
                   disabled={pending}
+                  browser={browserState}
                   onChange={hostId => {
                     if (hostId !== setup.hostId) {
                       setSkill(null);
@@ -963,12 +1044,22 @@ export function NewThread({
                   />
                 )}
                 <LocationPicker
+                  label="Folder"
                   directory={setup.directory}
                   defaultDirectory={defaultFolders[setup.hostId] ?? null}
                   computerName={computer?.name ?? 'this computer'}
                   disabled={pending}
                   open={locationOpen && !pending}
                   onOpenChange={setLocationOpen}
+                  worktreeLabel={
+                    !worktreeAvailable || !useWorktree
+                      ? undefined
+                      : attached
+                        ? attached.branch
+                        : worktreeTarget === 'existing'
+                          ? 'Existing worktree'
+                          : worktreeBranch.trim() || 'New worktree'
+                  }
                   onChange={directory => {
                     if (directory !== setup.directory) {
                       setSkill(null);
@@ -978,175 +1069,86 @@ export function NewThread({
                     }
                     onSetupChange({ ...setup, directory });
                   }}
-                />
-                {worktreeAvailable && (
-                  <Chip
-                    type="button"
-                    icon={<GitFork aria-hidden="true" />}
-                    pressed={useWorktree}
-                    disabled={pending}
-                    onClick={() => setWorktreeChoice(!useWorktree)}
-                  >
-                    <span>Worktree</span>
-                  </Chip>
-                )}
-                {planFirstAvailable && (
-                  <Hint label="The first turn only plans. You approve, correct or reject the plan before it runs with the chosen permissions.">
-                    <Chip
-                      type="button"
-                      icon={<ListChecks aria-hidden="true" />}
-                      pressed={usePlanFirst}
-                      disabled={pending}
-                      onClick={() => setPlanFirst(!planFirst)}
-                    >
-                      <span>Plan first</span>
-                    </Chip>
-                  </Hint>
-                )}
-                {browserAvailable && (
-                  <Hint
-                    label={
-                      browserReason ??
-                      (setup.provider === 'Codex'
-                        ? 'Uses a browser MCP server from the Codex configuration'
-                        : 'Lets the session open pages in your browser')
-                    }
-                  >
-                    <Chip
-                      type="button"
-                      icon={<Globe aria-hidden="true" />}
-                      pressed={useBrowser}
-                      disabled={pending || !!browserReason}
-                      onClick={() => setBrowser(!useBrowser)}
-                    >
-                      <span>Browser</span>
-                    </Chip>
-                  </Hint>
-                )}
-                <div className="flex-1" />
-                <PermissionPicker
-                  provider={setup.provider}
-                  modes={modes}
-                  modeRefusals={providerState.status?.modeRefusals}
-                  mode={setup.mode}
-                  disabled={pending}
-                  onChange={mode => onSetupChange({ ...setup, mode })}
-                />
-              </div>
-              {worktreeAvailable && useWorktree && !attached && (
-                <Field
-                  id="thread-worktree-branch"
-                  label="Branch name (optional)"
-                  hint="Starts from the current commit with tracked files only."
-                  messages={
-                    isolation.success
-                      ? []
-                      : [
-                          {
-                            severity: 'error',
-                            message: 'Use a valid Git branch name.',
-                          },
-                        ]
-                  }
-                  className="px-2"
                 >
-                  <Input
-                    id="thread-worktree-branch"
-                    aria-describedby={
-                      isolation.success
-                        ? 'thread-worktree-branch-hint'
-                        : 'thread-worktree-branch-messages'
-                    }
-                    aria-invalid={!isolation.success}
-                    placeholder="Generate a branch name"
-                    value={worktreeBranch}
-                    maxLength={200}
-                    spellCheck={false}
-                    disabled={pending}
-                    onChange={event => setWorktreeBranch(event.target.value)}
-                  />
-                </Field>
-              )}
-              {customWorktrees && useWorktree && !attached && (
-                <div className="space-y-2 px-2">
-                  {worktreePreview?.provider && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Field id="worktree-task-type" label="Task type">
-                        <Input
-                          id="worktree-task-type"
-                          placeholder="fix"
-                          value={worktreeTaskType}
-                          onChange={event =>
-                            setWorktreeTaskType(event.target.value)
-                          }
-                          disabled={pending}
-                        />
-                      </Field>
-                      <Field id="worktree-ticket" label="Ticket">
-                        <Input
-                          id="worktree-ticket"
-                          placeholder="TASK-123"
-                          value={worktreeTicket}
-                          onChange={event =>
-                            setWorktreeTicket(event.target.value)
-                          }
-                          disabled={pending}
-                        />
-                      </Field>
-                    </div>
-                  )}
-                  {worktreePreview?.reason ? (
-                    <StatusMessage tone="warning">
-                      {worktreePreview.reason}
-                    </StatusMessage>
-                  ) : (
-                    <HelperText>
-                      {worktreePreview?.provider?.name ?? 'Built-in Git'}
-                      {worktreePreview?.branch
-                        ? ` · ${worktreePreview.branch.replace(/00000000$/, '…')}`
-                        : ''}
-                    </HelperText>
-                  )}
-                </div>
-              )}
-              {customWorktrees && (
-                <div className="flex items-center gap-2 px-2">
-                  {attached ? (
-                    <>
-                      <Text size="xs" tone="muted">
-                        Adopt {attached.branch}
-                      </Text>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => setAttachment(undefined)}
-                      >
-                        Clear
-                      </Button>
-                    </>
-                  ) : (
-                    <AttachWorktreePicker
-                      key={setup.hostId + ':' + setup.directory}
-                      api={hostApi}
-                      hostId={setup.hostId}
-                      directory={setup.directory}
-                      onAdopt={choice => {
-                        setAttachment({
-                          directory: setup.directory,
-                          hostId: setup.hostId,
-                          choice,
-                        });
-                        setWorktreeChoice(true);
-                      }}
-                      onView={directory => {
-                        onSetupChange({ ...setup, directory });
-                        setWorktreeChoice(false);
-                      }}
+                  {worktreeAvailable && (
+                    <WorktreeOptions
+                      target={worktreeTarget}
+                      existingAvailable={customWorktrees}
+                      disabled={pending}
+                      branch={worktreeBranch}
+                      branchValid={isolation.success}
+                      onTargetChange={setWorktreeChoice}
+                      onBranchChange={setWorktreeBranch}
+                      taskFields={
+                        customWorktrees &&
+                        worktreePreview?.provider && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <Field id="worktree-task-type" label="Task type">
+                              <Input
+                                id="worktree-task-type"
+                                placeholder="fix"
+                                value={worktreeTaskType}
+                                onChange={event =>
+                                  setWorktreeTaskType(event.target.value)
+                                }
+                                disabled={pending}
+                              />
+                            </Field>
+                            <Field id="worktree-ticket" label="Ticket">
+                              <Input
+                                id="worktree-ticket"
+                                placeholder="TASK-123"
+                                value={worktreeTicket}
+                                onChange={event =>
+                                  setWorktreeTicket(event.target.value)
+                                }
+                                disabled={pending}
+                              />
+                            </Field>
+                          </div>
+                        )
+                      }
+                      preview={
+                        customWorktrees &&
+                        (worktreePreview?.reason ? (
+                          <StatusMessage tone="warning">
+                            {worktreePreview.reason}
+                          </StatusMessage>
+                        ) : (
+                          <HelperText>
+                            {worktreePreview?.provider?.name ?? 'Built-in Git'}
+                            {worktreePreview?.branch
+                              ? ` · ${worktreePreview.branch.replace(/00000000$/, '…')}`
+                              : ''}
+                          </HelperText>
+                        ))
+                      }
+                      existing={
+                        customWorktrees && (
+                          <ExistingWorktrees
+                            key={setup.hostId + ':' + setup.directory}
+                            api={hostApi}
+                            hostId={setup.hostId}
+                            directory={setup.directory}
+                            adopted={attached}
+                            onAdopt={choice =>
+                              setAttachment({
+                                directory: setup.directory,
+                                hostId: setup.hostId,
+                                choice,
+                              })
+                            }
+                            onView={directory => {
+                              onSetupChange({ ...setup, directory });
+                              setWorktreeChoice('folder');
+                            }}
+                          />
+                        )
+                      }
                     />
                   )}
-                </div>
-              )}
+                </LocationPicker>
+              </div>
               <WorktreeRecipeHint
                 api={hostApi}
                 directory={setup.directory}

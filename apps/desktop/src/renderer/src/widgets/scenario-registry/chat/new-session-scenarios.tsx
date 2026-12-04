@@ -1,4 +1,4 @@
-import { AttachWorktreePicker } from '@/features/new-thread/attach-worktree';
+import type { DesktopApi } from '@nesvo/contracts';
 import { RepositoryReviewDialog } from '@/features/new-thread/repository-review-dialog';
 import type { Scenario } from '../scenario';
 import { buildProviderStates } from '../fixtures/provider-states';
@@ -12,12 +12,10 @@ import {
   SECOND_PROJECT_DIRECTORY,
 } from '../fixtures/sessions';
 import { stubApi } from '../fixtures/stub-api';
-import { press, waitFor } from '../scenario-play';
-import { ScenarioPadding } from '../scenario-padding';
+import { byLabel, press, waitFor } from '../scenario-play';
 import { DialogHarness } from '../session-list/dialog-harness';
 import { NewThreadHarness } from './new-thread-harness';
 
-const noop = () => undefined;
 const pending = () => new Promise<never>(() => undefined);
 
 const buttonWithText = (root: HTMLElement, text: string) =>
@@ -27,9 +25,44 @@ const buttonWithText = (root: HTMLElement, text: string) =>
     ),
   );
 
-const pressChips = (labels: string[]) => async (root: HTMLElement) => {
-  for (const label of labels) press(await buttonWithText(root, label));
+const pressLabel = (label: string) => async (root: HTMLElement) =>
+  press(await waitFor(() => byLabel(root.ownerDocument, label)));
+
+const pressAfterFolder = (text: string) => async (root: HTMLElement) => {
+  await pressLabel('Folder')(root);
+  press(await buttonWithText(root, text));
 };
+
+const cycleModeWithShiftTab = async (root: HTMLElement) => {
+  const editor = await waitFor(() => root.querySelector('[role="textbox"]'));
+  editor?.focus();
+  editor?.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+};
+
+const customWorktreeApi = (): Partial<DesktopApi> => ({
+  customWorktreeProviders: async input =>
+    input.action === 'attachments'
+      ? { action: 'attachments', rows: linkedCheckouts, externalReason: null }
+      : {
+          action: 'effective',
+          provider: {
+            providerId: '5ce0aaaa-0000-4000-8000-000000000001',
+            name: 'Team branches',
+            kind: 'external',
+            scope: { kind: 'computer' },
+            fingerprint: 'a'.repeat(64),
+          },
+          branch: 'fix/TASK-123-login-validation',
+          reason: null,
+        },
+});
 
 const repositoryDialog = (list: ReturnType<typeof repositoryNeedingTrust>) => (
   <DialogHarness
@@ -59,18 +92,58 @@ export const newSessionScreen: Scenario = {
   render: context => <NewThreadHarness context={context} />,
 };
 
-export const newSessionOptions: Scenario = {
-  id: 'S03',
-  name: 'New session options: worktree, plan first, browser, task fields',
+export const newSessionModeMenu: Scenario = {
+  id: 'S01a',
+  name: 'New session mode menu',
   width: 'chat',
-  height: 720,
+  height: 640,
+  render: context => <NewThreadHarness context={context} />,
+  play: pressLabel('Mode'),
+};
+
+export const newSessionModeCycled: Scenario = {
+  id: 'S01b',
+  name: 'Shift+Tab cycles the new session mode to Plan',
+  width: 'chat',
+  height: 640,
   render: context => (
     <NewThreadHarness
       context={context}
+      setup={{ provider: 'Claude Code', model: 'sonnet', mode: 'accept-edits' }}
       draft="Fix the login form validation and add tests."
     />
   ),
-  play: pressChips(['Worktree', 'Plan first', 'Browser']),
+  play: cycleModeWithShiftTab,
+};
+
+export const newSessionFolderPicker: Scenario = {
+  id: 'S01c',
+  name: 'Folder and worktree picker',
+  width: 'chat',
+  height: 720,
+  render: context => <NewThreadHarness context={context} />,
+  play: pressLabel('Folder'),
+};
+
+export const newSessionOptions: Scenario = {
+  id: 'S03',
+  name: 'New session options: Plan, new worktree, branch and task fields',
+  width: 'chat',
+  height: 820,
+  render: context => (
+    <NewThreadHarness
+      context={context}
+      setup={{
+        provider: 'Claude Code',
+        model: 'sonnet',
+        mode: 'read-only',
+        planFirst: true,
+      }}
+      draft="Fix the login form validation and add tests."
+      hostApi={customWorktreeApi()}
+    />
+  ),
+  play: pressAfterFolder('New worktree'),
 };
 
 export const rememberedSetup: Scenario = {
@@ -130,25 +203,11 @@ export const repositoryRawDefinitions: Scenario = {
 
 export const attachExistingWorktree: Scenario = {
   id: 'GA-35',
-  name: 'Attach an existing worktree',
-  overlay: true,
-  render: () => (
-    <ScenarioPadding>
-      <AttachWorktreePicker
-        api={stubApi({
-          customWorktreeProviders: async () => ({
-            action: 'attachments',
-            rows: linkedCheckouts,
-            externalReason: null,
-          }),
-        })}
-        hostId="local"
-        directory={PROJECT_DIRECTORY}
-        onAdopt={noop}
-        onView={noop}
-      />
-    </ScenarioPadding>
+  name: 'Existing worktree in the folder picker',
+  width: 'chat',
+  height: 820,
+  render: context => (
+    <NewThreadHarness context={context} hostApi={customWorktreeApi()} />
   ),
-  play: async root =>
-    press(await buttonWithText(root, 'Attach existing worktree')),
+  play: pressAfterFolder('Existing worktree'),
 };
