@@ -140,7 +140,7 @@ export function ModelPicker({
         setDetailOpen(false);
       }}
       size="lg"
-      hint={`${provider} ${chipLabel}${pending ? ', from the next turn' : ''}`}
+      hint={`${provider}: ${chipLabel}${pending ? ', from the next turn' : ''}`}
       trigger={
         <Chip
           disabled={disabled}
