@@ -71,6 +71,17 @@ export function RepositoryReviewDialog({
         scroll="body"
         className="flex flex-col"
         showCloseButton={!pending}
+        onOpenAutoFocus={event => {
+          const action =
+            event.currentTarget instanceof HTMLElement
+              ? event.currentTarget.querySelector<HTMLElement>(
+                  '[data-slot="dialog-footer"] button:not(:disabled)',
+                )
+              : null;
+          if (!action) return;
+          event.preventDefault();
+          action.focus();
+        }}
       >
         <RepositoryDecision
           key={repository.fingerprint}
