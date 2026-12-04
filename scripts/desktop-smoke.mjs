@@ -436,7 +436,7 @@ async function smokeSetupProfile() {
     .getByRole('button', { name: 'Review setup changes', exact: true })
     .click();
   await page
-    .getByText('From profile · Inbox and parent session', { exact: true })
+    .getByText('From profile, Inbox and parent session', { exact: true })
     .waitFor();
   console.log(
     JSON.stringify({
@@ -489,7 +489,7 @@ async function smokeSetupDetection() {
     .getByRole('button', { name: 'Review choices', exact: true })
     .click();
   await guide
-    .getByText('Use · Awaiting local verification', { exact: true })
+    .getByText('Use, awaiting local verification', { exact: true })
     .waitFor();
   await guide
     .getByRole('button', { name: 'Apply choices', exact: true })
@@ -3004,7 +3004,7 @@ async function smokeDesktop() {
     .getByRole('button', { name: 'Add account', exact: true })
     .click();
   await initialUsage.panel
-    .getByText('Work account · Signed in', { exact: true })
+    .getByText('Work account, Signed in', { exact: true })
     .waitFor();
   await initialUsage.panel
     .locator('[data-provider-usage="Claude Code"][data-usage-status="ready"]')
@@ -3014,7 +3014,7 @@ async function smokeDesktop() {
     .getByRole('button', { name: 'Save label', exact: true })
     .click();
   await initialUsage.panel
-    .getByText('Work account renamed · Signed in', { exact: true })
+    .getByText('Work account renamed, Signed in', { exact: true })
     .waitFor();
   await initialUsage.panel
     .getByRole('button', { name: 'Remove account', exact: true })
@@ -3180,7 +3180,7 @@ async function smokeDesktop() {
   await initialContext
     .getByRole('heading', { name: 'Repository trust history', exact: true })
     .waitFor();
-  await initialContext.getByText(/Revoked ·/).waitFor();
+  await initialContext.getByText(/Revoked, /).waitFor();
   await initialContext
     .getByRole('button', { name: 'Close repository trust history' })
     .click();
@@ -3639,7 +3639,7 @@ async function smokeDesktop() {
   });
   await mcpChip.click();
   await mcpPopover.getByText('fixture', { exact: true }).waitFor();
-  await mcpPopover.getByText('User · stdio', { exact: true }).waitFor();
+  await mcpPopover.getByText('User, stdio', { exact: true }).waitFor();
   await mcpPopover.getByText('Disabled', { exact: true }).waitFor();
   await screenshot('-mcp-plan');
   assert.equal(await mcpPopover.getByRole('switch').count(), 0);
@@ -4971,7 +4971,7 @@ async function smokeDesktop() {
   await screenshot('-waiting-children');
   await sessionCardToggle.click();
   const subsessionsSection = sessionCard.getByRole('region', {
-    name: 'Subsessions · 2 running',
+    name: 'Subsessions (2 running)',
     exact: true,
   });
   await subsessionsSection
@@ -5018,7 +5018,7 @@ async function smokeDesktop() {
     .waitFor();
   await sessionCardToggle.press('Enter');
   const remainingSubsessions = sessionCard.getByRole('region', {
-    name: 'Subsessions · 1 running',
+    name: 'Subsessions (1 running)',
     exact: true,
   });
   await remainingSubsessions
@@ -7177,7 +7177,7 @@ async function smokeDesktop() {
   await uploadButton.waitFor();
   await shareDialog
     .getByRole('region', { name: 'Files to upload', exact: true })
-    .getByText('steps/smoke-check.md · Command', { exact: true })
+    .getByText('steps/smoke-check.md, Command', { exact: true })
     .waitFor();
   if (shareServer.fake) assert.equal(shareServer.shares.size, 0);
   await shareShot('review');
@@ -7595,7 +7595,7 @@ async function smokeDesktop() {
   const automationResult = () =>
     restartedPage
       .getByRole('article')
-      .filter({ hasText: 'Automation · Smoke automation' });
+      .filter({ hasText: 'Automation: Smoke automation' });
   await automationShell
     .getByRole('button', { name: 'Inbox', exact: true })
     .click();
@@ -7745,7 +7745,7 @@ async function smokeDesktop() {
   });
   await missedDetail
     .locator('[data-run-status="skipped"]')
-    .getByText('Skipped · 2 missed', { exact: true })
+    .getByText('Skipped, 2 missed', { exact: true })
     .waitFor();
   const afterMissed = await listAutomationState(missedPage);
   assert.equal(afterMissed.runs.length, beforeMissed.runs.length + 1);
@@ -7795,7 +7795,7 @@ async function smokeDesktop() {
     .click();
   await limitedPage
     .locator('[data-run-status="unavailable"]')
-    .getByText(/^Unavailable · limit until \d\d:\d\d$/)
+    .getByText(/^Unavailable, limit until \d\d:\d\d$/)
     .waitFor();
   const afterLimit = await listAutomationState(limitedPage);
   assert.equal(afterLimit.runs.length, afterMissed.runs.length + 1);
@@ -7964,7 +7964,7 @@ async function smokeDesktop() {
   assert.equal(
     await changePage
       .getByRole('article')
-      .filter({ hasText: 'Automation · Smoke change trigger' })
+      .filter({ hasText: 'Automation: Smoke change trigger' })
       .count(),
     0,
   );

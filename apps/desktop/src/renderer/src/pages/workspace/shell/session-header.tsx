@@ -209,7 +209,7 @@ function HeaderComputerStatus({
     !computer || computer.status === 'connected' ? 'syncing' : computer.status;
   return (
     <ComputerStatus status={status} className="max-w-40">
-      {remote ? ` · ${name}` : null}
+      {remote ? `, ${name}` : null}
     </ComputerStatus>
   );
 }
@@ -445,11 +445,11 @@ export function SessionHeader({
                     ? 'Costs'
                     : creating
                       ? creationGroupName
-                        ? `New thread · ${creationGroupName}`
+                        ? `New thread in ${creationGroupName}`
                         : 'New thread'
                       : workflowsView
                         ? workflowsEditor
-                          ? `Graph editor · ${workflowsEditor.workflowName ?? 'New workflow'}`
+                          ? `Graph editor: ${workflowsEditor.workflowName ?? 'New workflow'}`
                           : workflowPage === 'flows'
                             ? 'Flows'
                             : 'Workflows'

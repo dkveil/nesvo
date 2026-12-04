@@ -237,7 +237,7 @@ export function SessionCard({
                     data-assigned-workflow={session.workflow?.name ?? ''}
                   >
                     {session.workflow
-                      ? `${session.workflow.name} · ${session.workflow.root === 'project' ? 'Project' : 'Global'}`
+                      ? `${session.workflow.name}, ${session.workflow.root === 'project' ? 'Project' : 'Global'}`
                       : 'None'}
                   </Text>
                 }

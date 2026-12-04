@@ -85,7 +85,7 @@ export function flowCounts(rows: FlowRow[]) {
     agents && `${agents} ${agents === 1 ? 'agent' : 'agents'}`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
 export function flowProjects(flows: WorkflowFlow[]) {
@@ -198,7 +198,7 @@ export function workflowFlows(
         const names = item.current
           .map(index => item.run.workflow.steps[index]?.name)
           .filter(Boolean);
-        const detail = `${item.run.workflow.name} · ${names.join(', ') || runStatusLabel(item.run.status)}`;
+        const detail = `${item.run.workflow.name}, ${names.join(', ') || runStatusLabel(item.run.status)}`;
         const ownStep = item.records.get(item.current[0] ?? -1) ?? null;
         return [
           {

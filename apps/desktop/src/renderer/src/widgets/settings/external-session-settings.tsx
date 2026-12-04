@@ -260,7 +260,7 @@ export function ExternalSessionSettings({
               <SettingsRow
                 key={rule.id}
                 title={rule.source}
-                description={`${devices.find(device => device.id === rule.deviceId)?.name ?? 'Revoked device'} · ${routes[rule.destination]}`}
+                description={`${devices.find(device => device.id === rule.deviceId)?.name ?? 'Revoked device'}, ${routes[rule.destination]}`}
               >
                 <Button
                   size="xs"
@@ -286,7 +286,7 @@ export function ExternalSessionSettings({
               <SettingsRow
                 key={receipt.id}
                 title={receipt.source}
-                description={`${ingressStatus[receipt.status]} · ${receipt.reason ?? new Date(receipt.at).toLocaleString()}`}
+                description={`${ingressStatus[receipt.status]}, ${receipt.reason ?? new Date(receipt.at).toLocaleString()}`}
               />
             ))}
             {(data?.rulesHistory ?? []).map(entry => (

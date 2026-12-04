@@ -208,7 +208,7 @@ export function SessionWatcherSettings({
       watcher.issue ? 'needs attention' : null,
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(', ');
 
   const definitionFrom = (value: Draft) => {
     const [kind, id] = value.target.split(':');

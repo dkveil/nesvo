@@ -49,7 +49,7 @@ export function ModelChip({
   const provider = sessionProviders[job.provider];
   return (
     <Hint
-      label={`${provider} · ${modelLabel(job.model)}${job.effort ? ` · ${effortLabel(job.effort)}` : ''}`}
+      label={`${provider}, ${modelLabel(job.model)}${job.effort ? `, ${effortLabel(job.effort)}` : ''}`}
     >
       <Badge>
         <ProviderGlyph provider={provider} />

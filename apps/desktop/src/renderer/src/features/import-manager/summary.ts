@@ -24,5 +24,5 @@ export function managerImportSummary(
   const profiles = quantity(catalog.profileCount, 'profile');
   if (found)
     return `We found ${managerLabels[source]} with ${source === 'agent-deck' ? profiles + ', ' : ''}${groups} and ${sessions}`;
-  return `${source === 'agent-deck' ? profiles + ', ' : ''}${groups} · ${sessions}`;
+  return `${source === 'agent-deck' ? profiles + ', ' : ''}${groups}, ${sessions}`;
 }

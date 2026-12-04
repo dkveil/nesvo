@@ -121,7 +121,7 @@ export function InspectorGateRules({
                   </Text>
                 )}
                 <Text size="2xs" as="p" className="mt-1">
-                  {rule.provenance.step ? `${rule.provenance.step} · ` : ''}
+                  {rule.provenance.step ? `${rule.provenance.step}, ` : ''}
                   <RelativeTime at={rule.provenance.date} hint={false}>
                     {formatDate(rule.provenance.date)}
                   </RelativeTime>

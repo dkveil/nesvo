@@ -179,7 +179,7 @@ export const grantSummary = (grants: readonly EditableGrant[]) => {
     ? [
         levelOf(all) === 'direct'
           ? 'All configuration areas without asking'
-          : `All configuration areas · ${accessLabels[levelOf(all)].toLowerCase()}`,
+          : `All configuration areas, ${accessLabels[levelOf(all)].toLowerCase()}`,
       ]
     : (['direct', 'apply', 'propose', 'read'] as const).flatMap(level => {
         const areas = byLevel(grants, level);
@@ -201,7 +201,7 @@ export const grantSummary = (grants: readonly EditableGrant[]) => {
         ? 'Runs workflows and automations'
         : 'Reads runs',
     );
-  return parts.join(' · ') || 'No access';
+  return parts.join(', ') || 'No access';
 };
 
 export const grantStatement = (grants: readonly EditableGrant[]) => {

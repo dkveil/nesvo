@@ -13,14 +13,14 @@ export function providerSummary(
 ): { tone: Tone | 'loading'; label: string } {
   if (loading) return { tone: 'loading', label: `Checking ${provider}…` };
   if (error) return { tone: 'error', label: 'Could not check' };
-  const version = status?.version ? ` · ${status.version}` : '';
+  const version = status?.version ? `, ${status.version}` : '';
   switch (status?.status) {
     case 'ready':
       return { tone: 'success', label: `Detected${version}` };
     case 'unauthenticated':
-      return { tone: 'warning', label: `Detected${version} · Not signed in` };
+      return { tone: 'warning', label: `Detected${version}, not signed in` };
     case 'unsupported':
-      return { tone: 'warning', label: `Detected${version} · Update needed` };
+      return { tone: 'warning', label: `Detected${version}, update needed` };
     case 'missing':
       return { tone: 'warning', label: 'Not installed' };
     default:

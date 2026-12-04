@@ -283,14 +283,14 @@ export function DevicesSettings({ computer, api }: Props) {
                   </p>
                   <CodeBlock
                     variant="flat"
-                    label="Claude Code · JSON"
+                    label="Claude Code (JSON)"
                     maxHeightClassName={null}
                     copyable={false}
                     code={claude}
                   />
                   <CodeBlock
                     variant="flat"
-                    label="Codex · TOML"
+                    label="Codex (TOML)"
                     maxHeightClassName={null}
                     copyable={false}
                     code={codex}

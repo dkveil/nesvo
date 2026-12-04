@@ -212,7 +212,7 @@ export function WorkerItem({
                   modelLabel(delegation.model),
                   modeLabel(delegation.provider, delegation.mode),
                   ...(delegation.planFirst ? ['Plan first'] : []),
-                ].join(' · '),
+                ].join(', '),
               },
             ]}
           />

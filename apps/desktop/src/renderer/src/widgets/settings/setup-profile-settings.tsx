@@ -302,7 +302,7 @@ export function SetupProfileSettings({
                 {!ready && review.routing.managed && (
                   <SettingsRow
                     title="Default Inbox route"
-                    description={`From profile · ${routeLabels[review.routing.effective]}`}
+                    description={`From profile, ${routeLabels[review.routing.effective]}`}
                   >
                     {review.status === 'current' && review.routing.managed && (
                       <Button
@@ -437,7 +437,7 @@ export function SetupProfileSettings({
                     title="Default Inbox route"
                     description={
                       review.routing.desired === review.routing.effective
-                        ? `${routeLabels[review.routing.effective]} · Managed by this profile`
+                        ? `${routeLabels[review.routing.effective]}, managed by this profile`
                         : `${routeLabels[review.routing.effective]} → ${review.routing.desired ? routeLabels[review.routing.desired] : 'Removed from profile'}`
                     }
                   />

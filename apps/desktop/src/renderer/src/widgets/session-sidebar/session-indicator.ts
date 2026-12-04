@@ -99,7 +99,7 @@ function runningLabel(session: Session, now: number) {
     message => message.runId === session.runId,
   )?.createdAt;
   const elapsed = started ? formatRelativeTime(started, now) : '';
-  return elapsed && elapsed !== 'now' ? `Running · ${elapsed}` : 'Running';
+  return elapsed && elapsed !== 'now' ? `Running for ${elapsed}` : 'Running';
 }
 
 function sessionState(

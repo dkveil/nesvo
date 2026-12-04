@@ -181,7 +181,7 @@ export function ReviewPublishBar({
           />
           <Text size="2xs" tone="muted" tabular>
             {kept.length} kept
-            {undecided ? ` · ${undecided} not decided` : ''}
+            {undecided ? `, ${undecided} not decided` : ''}
           </Text>
         </DecisionActions>
       </PanelStrip>

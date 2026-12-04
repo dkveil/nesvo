@@ -69,7 +69,7 @@ function ToolPathDetails({
               loginShell.detail,
             ]
               .filter(Boolean)
-              .join(' · '),
+              .join(', '),
           },
         ]}
       />
@@ -230,7 +230,7 @@ export function ToolPathSetting({
   };
 
   const title = showComputer
-    ? `Additional PATH directories · ${name}`
+    ? `Additional PATH directories on ${name}`
     : 'Additional PATH directories';
   const fieldId = `tool-path-${id}`;
   return (

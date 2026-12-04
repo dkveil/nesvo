@@ -193,7 +193,7 @@ export function StepInspectorForm({
       : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
   const noted = (...fields: string[]) =>
     fields.some(field => notesOf(field).length > 0);
   const skillProvider = (
@@ -488,7 +488,7 @@ export function StepInspectorForm({
           shared ? `Used by ${usedBy.length} more` : null,
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join(', ')}
         defaultOpen={creating}
       >
         <SavedInField
@@ -542,7 +542,7 @@ export function StepInspectorForm({
         {beforeFields && <div className="-mx-3 -mt-3">{beforeFields}</div>}
         <InspectorGroup
           title="Step"
-          summary={`${typeLabels[step.type]} · ${phaseLabels[step.phase]}`}
+          summary={`${typeLabels[step.type]}, ${phaseLabels[step.phase]}`}
           defaultOpen={creating}
           invalid={
             !!pendingPhase ||

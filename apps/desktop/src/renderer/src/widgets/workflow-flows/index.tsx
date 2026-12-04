@@ -126,7 +126,7 @@ function SessionRows({
           row.detail,
         ]
           .filter(Boolean)
-          .join(' · ');
+          .join(', ');
         return (
           <Hint key={entityKey(session)} label={label}>
             <ListRow
@@ -464,7 +464,7 @@ export default function WorkflowFlows({
                         computer?.status !== 'connected' && 'Offline',
                       ]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(', ')}
                     </Heading>
                     {[...project.workflows].map(([name, graphs]) => {
                       const rows = graphs.flatMap(flow =>
@@ -489,7 +489,7 @@ export default function WorkflowFlows({
                               flowCounts(rows),
                             ]
                               .filter(Boolean)
-                              .join(' · ')}
+                              .join(', ')}
                             className="pl-2"
                           />
                           {graphs.map(flow => (

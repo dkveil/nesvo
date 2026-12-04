@@ -6,7 +6,7 @@ import type { PendingCodeComment } from './store';
 
 export function CodeCommentToken({ item }: { item: PendingCodeComment }) {
   return (
-    <Hint label={`${commentFullLocation(item.comment)} · ${item.comment.body}`}>
+    <Hint label={`${commentFullLocation(item.comment)}, ${item.comment.body}`}>
       <Attachment
         layout="inline"
         label="Code comment"

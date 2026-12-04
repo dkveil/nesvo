@@ -228,7 +228,7 @@ export function StepNodeView({
         onMouseLeave={leave}
         title={
           run
-            ? `${step.name} · ${stepStateLabels[run.state]}`
+            ? `${step.name}, ${stepStateLabels[run.state]}`
             : issues.map(issue => issue.message).join('\n') || undefined
         }
         style={{ ...stepNodeSize, width: data.width ?? stepNodeSize.width }}
@@ -384,7 +384,7 @@ export function StartNodeView({ data, selected }: NodeProps<StartNode>) {
   const triggers =
     data.automations === 0
       ? 'Run manually'
-      : `Manual run · ${data.automations} ${data.automations === 1 ? 'automation' : 'automations'}`;
+      : `Manual run, ${data.automations} ${data.automations === 1 ? 'automation' : 'automations'}`;
   return (
     <Panel
       surface="raised"

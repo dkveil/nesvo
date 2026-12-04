@@ -149,7 +149,7 @@ export function WorkflowMemory({
           <ListItem key={entry.key} className="space-y-1.5 py-2.5">
             <HelperText>
               {entry.label}
-              {entry.provenance.step && ` · ${entry.provenance.step}`}
+              {entry.provenance.step && `, ${entry.provenance.step}`}
             </HelperText>
             <Text size="ui" weight="medium" breakAnywhere as="p">
               {entry.body.rule}

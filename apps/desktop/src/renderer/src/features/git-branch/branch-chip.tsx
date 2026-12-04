@@ -13,7 +13,7 @@ export function BranchChip({
 }) {
   if (worktree)
     return (
-      <Hint label={`Session worktree · ${worktree.branch}`}>
+      <Hint label={`Session worktree: ${worktree.branch}`}>
         <Badge data-branch-kind="worktree" className="max-w-48">
           <GitFork aria-hidden="true" />
           <span className="sr-only">Worktree branch </span>

@@ -106,7 +106,7 @@ export function WorkerWorktree({
             <>
               <WorkerDiff patch={result.diff} truncated={result.truncated} />
               <HelperText className="truncate" title={result.branch}>
-                Worker branch · {result.branch}
+                Worker branch, {result.branch}
               </HelperText>
               {result.truncated && (
                 <StatusMessage tone="info">

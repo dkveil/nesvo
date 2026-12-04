@@ -15,7 +15,7 @@ export function AutomationBusy({
 }: AutomationBusyProps) {
   return (
     <>
-      {label} is running ·{' '}
+      {label} is running,{' '}
       <Button
         type="button"
         variant="link"

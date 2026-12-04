@@ -43,8 +43,8 @@ export function PullRequestRow({
     ),
     description: (
       <>
-        {showRepository && `${pullRequest.repository} · `}
-        {pullRequest.author?.login ?? 'unknown'} ·{' '}
+        {showRepository && `${pullRequest.repository}, `}
+        {pullRequest.author?.login ?? 'unknown'},{' '}
         <Text mono>
           {pullRequest.headRefName} → {pullRequest.baseRefName}
         </Text>

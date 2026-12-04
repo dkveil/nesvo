@@ -96,7 +96,7 @@ function CandidateRow({
         title={session.title}
         checked={checked}
         onCheckedChange={value => onCheckedChange(value === true)}
-        description={details.join(' · ')}
+        description={details.join(', ')}
       />
     </ListItem>
   );

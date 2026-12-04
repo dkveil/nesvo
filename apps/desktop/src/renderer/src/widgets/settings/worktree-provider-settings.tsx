@@ -91,7 +91,7 @@ export function WorktreeProviderSettings({
       if (!parsed.success) {
         setError(
           parsed.error.issues
-            .map(issue => issue.path.join('.') + ' · ' + issue.message)
+            .map(issue => issue.path.join('.') + ', ' + issue.message)
             .join('\n'),
         );
         return;
@@ -327,7 +327,7 @@ export function WorktreeProviderSettings({
                     receipt.operation[0]!.toUpperCase() +
                     receipt.operation.slice(1)
                   }
-                  description={`${receipt.state} · ${new Date(receipt.at).toLocaleString()}${receipt.detail ? ' · ' + receipt.detail : ''}`}
+                  description={`${receipt.state}, ${new Date(receipt.at).toLocaleString()}${receipt.detail ? ', ' + receipt.detail : ''}`}
                 >
                   {receipt.state === 'uncertain' &&
                     (receipt.operation === 'create' ||

@@ -36,7 +36,7 @@ export function ClaudeTerminal({
       <SidePanelHeader
         icon={SquareTerminal}
         title="Claude terminal"
-        meta={connected ? (live ? 'Live · Read-only' : 'Read-only') : 'Offline'}
+        meta={connected ? (live ? 'Live, read-only' : 'Read-only') : 'Offline'}
         closeLabel="Close Claude terminal"
         onClose={onClose}
       />

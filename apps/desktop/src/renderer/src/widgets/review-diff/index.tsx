@@ -52,7 +52,7 @@ function parseReview(review: Review) {
         const display = (value: string) =>
           value.replace(
             / (\d+)$/,
-            (_, mode: string) => ` · ${mode.padStart(4, '0')}`,
+            (_, mode: string) => `, ${mode.padStart(4, '0')}`,
           );
         if (before && after && before !== after)
           metadata.set(file.name, `${display(before)} → ${display(after)}`);
@@ -230,7 +230,7 @@ export default function ReviewDiff({
           {review.title}
         </Text>
         <HelperText className="mt-1">
-          Saved changes · Start → end of this turn
+          Saved changes, Start → end of this turn
         </HelperText>
       </div>
       <Separator />

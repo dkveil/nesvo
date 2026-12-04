@@ -63,7 +63,7 @@ export function ThreadsTab({
     <div className="flex min-h-0 flex-1 flex-col">
       <Toolbar label="Review threads">
         <Text className="pl-1" size="2xs" tone="muted" tabular>
-          {open.length} open · {resolved.length} resolved
+          {open.length} open, {resolved.length} resolved
         </Text>
         {threads.data.truncated && (
           <Text className="shrink-0" size="2xs" tone="muted">

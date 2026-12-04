@@ -37,7 +37,7 @@ export function TerminalHandoffNotice({
         <>
           Open in {terminal ?? 'a terminal'}
           <Text weight="normal" tone="muted">
-            {' · '}
+            {', '}
             <RelativeTime at={attachedAt} now={now} hint={false} />
           </Text>
         </>

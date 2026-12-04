@@ -74,7 +74,7 @@ const skillDetails = (skill: SkillEntry): KeyValueEntry[] => [
           label: 'Delivery',
           value:
             skill.invocation === 'instructions'
-              ? 'Shared instructions · static snapshot for this message'
+              ? 'Shared instructions, static snapshot for this message'
               : skill.invocation === 'native'
                 ? 'Native skill'
                 : skill.invocationReason || 'Blocked for this connection',
@@ -142,7 +142,7 @@ function SkillRow({ skill }: { skill: SkillEntry }) {
       title={skill.name}
       meta={[skill.origins?.join(', '), sourceLabels[skill.source]]
         .filter(Boolean)
-        .join(' · ')}
+        .join(', ')}
       description={
         (skill.description && !open) || invocation ? (
           <>

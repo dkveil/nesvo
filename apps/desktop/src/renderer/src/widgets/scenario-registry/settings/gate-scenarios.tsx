@@ -125,7 +125,7 @@ export const gateScenarios: Scenario[] = [
         context={context}
         answer={usageAnswer(
           'save',
-          rejected('A rule for Claude Code · Default account already exists.'),
+          rejected('A rule for Claude Code, Default account already exists.'),
         )}
       />
     ),

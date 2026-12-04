@@ -56,7 +56,7 @@ export function ProviderAccounts({
         Limits
         <Text weight="normal" className="truncate" title={computerName}>
           {computerName}
-          {connected ? '' : ' · Offline'}
+          {connected ? '' : ' (offline)'}
         </Text>
       </SectionLabel>
       {children}

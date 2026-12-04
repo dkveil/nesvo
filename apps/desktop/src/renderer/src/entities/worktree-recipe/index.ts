@@ -102,5 +102,5 @@ export function recipeSummary(recipe: WorktreeRecipeContent) {
   if (recipe.resources.tag) parts.push('tag');
   if (recipe.resources.tempDirectory) parts.push('temp folder');
   if (hasRecipeCommand(recipe.cleanup.command)) parts.push('cleanup');
-  return parts.join(' · ') || 'No steps';
+  return parts.join(', ') || 'No steps';
 }

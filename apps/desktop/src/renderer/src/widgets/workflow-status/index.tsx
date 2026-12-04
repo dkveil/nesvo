@@ -19,7 +19,7 @@ export function WorkflowStatus({ run, open, onToggle }: Props) {
   const tone = runStatusTones[run.status];
   const statusTone = tone === 'neutral' ? 'muted' : tone;
   return (
-    <Hint label={`Workflow ${run.workflow.name} · ${label}`}>
+    <Hint label={`Workflow ${run.workflow.name}, ${label}`}>
       <Chip
         data-workflow-status={run.status}
         data-session-card-trigger

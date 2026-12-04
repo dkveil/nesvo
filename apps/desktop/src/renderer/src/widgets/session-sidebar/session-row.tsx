@@ -87,10 +87,6 @@ function SessionMeta({
   return <RelativeTime at={session.updatedAt} now={now} hint={false} />;
 }
 
-function MetaSeparator() {
-  return <ListRowIcon aria-hidden="true">·</ListRowIcon>;
-}
-
 const branchLabelOf = (branch: SessionBranch | undefined) =>
   branch?.kind === 'branch'
     ? branch.name
@@ -154,20 +150,19 @@ export function SessionRow({
     </Hint>
   );
   const metadata = (
-    <span className="flex min-w-0 items-center gap-1">
+    <span className="flex min-w-0 items-center gap-2">
       <span className="min-w-16 shrink truncate" title={directory}>
         {directory}
       </span>
       {branchLabel && (
-        <>
-          <MetaSeparator />
+        <span className="flex min-w-8 items-center gap-1">
           <ListRowIcon>
             <GitBranch aria-hidden="true" />
           </ListRowIcon>
-          <Text mono={branch?.kind === 'detached'} className="min-w-8 truncate">
+          <Text mono={branch?.kind === 'detached'} className="min-w-0 truncate">
             {branchLabel}
           </Text>
-        </>
+        </span>
       )}
       {session.pullRequest && (
         <Text tabular className="flex shrink-0 items-center gap-0.5">
@@ -179,8 +174,7 @@ export function SessionRow({
         </Text>
       )}
       {showMachine && (
-        <>
-          <MetaSeparator />
+        <span className="flex max-w-24 min-w-0 shrink items-center gap-1">
           <ListRowIcon>
             {session.hostId !== 'local' ? (
               <Cloud aria-hidden="true" />
@@ -188,10 +182,8 @@ export function SessionRow({
               <Monitor aria-hidden="true" />
             )}
           </ListRowIcon>
-          <span className="max-w-20 min-w-0 shrink truncate">
-            {machineName}
-          </span>
-        </>
+          <span className="min-w-0 truncate">{machineName}</span>
+        </span>
       )}
       <span className="min-w-0 flex-1" />
       {fullAccess && (
@@ -282,7 +274,7 @@ export function SessionRow({
               ? 'Shift+F10'
               : undefined,
             'aria-describedby': lifecycleId,
-            'aria-label': `${session.title} · ${directory} · ${indicator.label}${indicator.needsYou ? ' · Needs you' : ''}${unread ? ' · Unread' : ''}${accountLabel ? ` · Account: ${accountLabel}` : ''}${fullAccess ? ' · Full access' : ''}`,
+            'aria-label': `${session.title}, ${directory}, ${indicator.label}${indicator.needsYou ? ', Needs you' : ''}${unread ? ', Unread' : ''}${accountLabel ? `, Account: ${accountLabel}` : ''}${fullAccess ? ', Full access' : ''}`,
           }}
           {...decoration?.item}
         />

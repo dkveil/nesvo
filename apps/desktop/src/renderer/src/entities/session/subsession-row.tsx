@@ -104,7 +104,7 @@ export function SubsessionRow({
           <span className="flex min-w-0 items-center gap-1">
             <ProviderGlyph provider={session.provider} className="size-3" />
             <span className="truncate">
-              {folder ? `${model} · ${folder}` : model}
+              {folder ? `${model}, ${folder}` : model}
             </span>
           </span>
         )

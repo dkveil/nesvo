@@ -209,7 +209,7 @@ export function HistorySearchDialog({
           (result): ResultRow => ({
             key: transcriptKey(computer, result),
             hostId: computer.id,
-            group: computer.name + ' · CLI transcripts',
+            group: computer.name + ', CLI transcripts',
             title: result.title,
             provider: result.provider,
             snippet: result.snippet,
@@ -324,7 +324,7 @@ export function HistorySearchDialog({
               wrapDescription: true,
               trailing: (
                 <>
-                  {directoryLabel(row.directory)} ·{' '}
+                  {directoryLabel(row.directory)},{' '}
                   <RelativeTime at={row.at} now={now} hint={false} />
                 </>
               ),
@@ -359,7 +359,7 @@ export function HistorySearchDialog({
               );
               return status ? (
                 <StatusMessage key={computer.id} tone="warning">
-                  {computer.name} · {status}
+                  {computer.name}, {status}
                 </StatusMessage>
               ) : null;
             })}

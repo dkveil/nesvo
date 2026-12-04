@@ -46,7 +46,7 @@ function restrictionsSummary(status: RestrictionStatus) {
           key =>
             `${restrictionDefinitions[key].title} ${valueLabel(current(key))}`,
         )
-        .join(' · ')
+        .join(', ')
     : 'All at their defaults';
 }
 

@@ -30,11 +30,11 @@ const decisionLabel = (record: DecisionRecord) => {
   const outcome = `${record.outcome ?? 'decided'}${record.by ? ` by ${actorText(record.by)}` : ''}`;
   if (record.childTitle)
     return record.status === 'needed'
-      ? `${record.childTitle} waits for your decision · ${record.title}`
-      : `${record.childTitle} · ${record.title} · ${outcome}`;
+      ? `${record.childTitle} waits for your decision, ${record.title}`
+      : `${record.childTitle}, ${record.title}, ${outcome}`;
   return record.status === 'needed'
-    ? `Waiting for the owner's decision · ${record.title}`
-    : `${record.title} · ${outcome}`;
+    ? `Waiting for the owner's decision, ${record.title}`
+    : `${record.title}, ${outcome}`;
 };
 
 export function StageRecord({ session, record, actions }: Props) {
@@ -88,7 +88,7 @@ export function StageRecord({ session, record, actions }: Props) {
   if (record.kind === 'allow-rule')
     return (
       <Separator
-        label={`Allowed in this ${record.rule.scope} · ${record.rule.pattern}`}
+        label={`Allowed in this ${record.rule.scope}, ${record.rule.pattern}`}
       />
     );
   if (record.kind === 'report')
@@ -106,7 +106,7 @@ export function StageRecord({ session, record, actions }: Props) {
       </StatusMessage>
     );
   if (record.kind === 'progress')
-    return <HelperText breakAnywhere>Progress · {record.text}</HelperText>;
+    return <HelperText breakAnywhere>Progress, {record.text}</HelperText>;
   if (record.kind === 'decision')
     return <Separator label={decisionLabel(record)} />;
   const { question } = record;
@@ -130,7 +130,7 @@ export function StageRecord({ session, record, actions }: Props) {
           <ListItem key={option.label}>
             <Text size="ui" breakAnywhere>
               <Text weight="medium">{option.label}</Text>
-              <Text tone="muted"> · {option.consequences}</Text>
+              <Text tone="muted">, {option.consequences}</Text>
             </Text>
           </ListItem>
         ))}
@@ -147,7 +147,7 @@ export function StageRecord({ session, record, actions }: Props) {
           <HelperText breakAnywhere>
             Answered by {actorText(record.answer.by)}
             {record.answer.option ? `: ${record.answer.option}` : ''}
-            {record.answer.text ? ` · ${record.answer.text}` : ''}
+            {record.answer.text ? `, ${record.answer.text}` : ''}
           </HelperText>
         )
       )}

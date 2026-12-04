@@ -59,7 +59,7 @@ const workflowOptions = (catalog: DefinitionCatalog) =>
           group: rootLabels[root],
           description: issues.length ? (
             <Text tone="warning">
-              {issues.map(issue => issue.message).join(' · ')}
+              {issues.map(issue => issue.message).join(', ')}
             </Text>
           ) : undefined,
         } satisfies ListboxOption<string>,

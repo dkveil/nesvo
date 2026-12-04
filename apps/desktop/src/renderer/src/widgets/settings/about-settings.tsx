@@ -51,13 +51,13 @@ function platformLabel(about: AboutInfo) {
 function diagnosticsSummary(about: AboutInfo, computers: Computer[]) {
   return [
     `Nesvo ${about.version}${about.packaged ? '' : ' (unpackaged)'}`,
-    `Node ${about.node} · Chromium ${about.chrome}`,
+    `Node ${about.node}, Chromium ${about.chrome}`,
     `Platform ${platformLabel(about)}`,
     `Host contract revision ${HOST_CONTRACT_REVISION}`,
     `Computers (${computers.length})`,
     ...computers.map(
       computer =>
-        `- ${computer.name} · ${computer.kind === 'local' ? 'local' : 'SSH'} · ${connectionLabels[computer.status]} · ${computer.capabilities.length} capabilities`,
+        `- ${computer.name}, ${computer.kind === 'local' ? 'local' : 'SSH'}, ${connectionLabels[computer.status]}, ${computer.capabilities.length} capabilities`,
     ),
   ].join('\n');
 }
@@ -112,7 +112,7 @@ export function AboutSettings({ api, computers, onOpenGettingStarted }: Props) {
                 {
                   key: 'version',
                   label: 'Nesvo',
-                  value: `${about.version}${about.packaged ? '' : ' · unpackaged'}`,
+                  value: `${about.version}${about.packaged ? '' : ', unpackaged'}`,
                 },
                 { key: 'node', label: 'Node.js', value: about.node },
                 { key: 'chrome', label: 'Chromium', value: about.chrome },

@@ -23,7 +23,7 @@ import { ScheduleForm } from './schedule-form';
 
 const scheduleText = (job: ScheduledJob) => {
   try {
-    return `${describeSchedule(job.schedule)} · ${job.timeZone}`;
+    return `${describeSchedule(job.schedule)}, ${job.timeZone}`;
   } catch {
     return job.timeZone;
   }
@@ -64,12 +64,13 @@ function AutomationRow({
           </Label>
         }
         description={
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-2.5">
             <span className="min-w-0 truncate">{scheduleText(job)}</span>
-            <span aria-hidden="true">·</span>
-            <ProviderGlyph provider={provider} className="size-3 shrink-0" />
-            <span className="shrink-0 truncate">{modelLabel(job.model)}</span>
-            {!job.active && <span className="shrink-0">· Paused</span>}
+            <span className="flex shrink-0 items-center gap-1">
+              <ProviderGlyph provider={provider} className="size-3 shrink-0" />
+              <span className="truncate">{modelLabel(job.model)}</span>
+            </span>
+            {!job.active && <span className="shrink-0">Paused</span>}
           </span>
         }
         trailing={

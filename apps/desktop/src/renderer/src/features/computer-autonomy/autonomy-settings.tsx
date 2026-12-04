@@ -242,9 +242,9 @@ export function AutonomySettings({
                       >
                         <span>
                           {autonomyScopeLabels[item.scope.kind]}
-                          {name ? ` · ${name}` : ''}
+                          {name ? `, ${name}` : ''}
                           <Text tone="muted">
-                            {' · '}
+                            {', '}
                             {categoryLabel(item)}
                           </Text>
                         </span>
@@ -315,7 +315,7 @@ export function AutonomySettings({
                   category.policy === 'hold'
                     ? 'Holds unless overridden'
                     : category.from === 'full'
-                      ? `${category.answer} · Full only`
+                      ? `${category.answer}, Full only`
                       : category.answer
                 }
               />

@@ -123,7 +123,7 @@ export function WorkflowSection({
         }
       >
         <span id="session-card-workflow">
-          Workflow · <Text tone={runTextTone(run)}>{status}</Text>
+          Workflow, <Text tone={runTextTone(run)}>{status}</Text>
         </span>
       </SectionLabel>
       {run.attention && (

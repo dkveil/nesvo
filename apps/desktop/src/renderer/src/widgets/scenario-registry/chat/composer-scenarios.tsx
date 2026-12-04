@@ -111,7 +111,7 @@ export const composerScenarios: Scenario[] = [
       otherRun: true,
       otherRunLabel: (
         <>
-          Waiting for atlas-web ·{' '}
+          Waiting for atlas-web,{' '}
           <Button type="button" variant="link" size="inline">
             Refactor auth hooks
           </Button>

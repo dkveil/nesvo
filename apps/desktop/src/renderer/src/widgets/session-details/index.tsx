@@ -35,7 +35,7 @@ function formatTokens(value: number | null) {
 }
 
 function tokenPair(input: number | null, output: number | null) {
-  return `${formatTokens(input)} in · ${formatTokens(output)} out`;
+  return `${formatTokens(input)} in, ${formatTokens(output)} out`;
 }
 
 function sessionUsage({ usageTotals: totals }: Session) {
@@ -104,7 +104,7 @@ export function SessionDetails({ session, children, permissions }: Props) {
             {
               key: 'last-activity',
               label: 'Last activity',
-              value: `${formatAgo(lastActivity, now)} · ${formatDateTime(lastActivity)}`,
+              value: `${formatAgo(lastActivity, now)}, ${formatDateTime(lastActivity)}`,
             },
           ]}
         />

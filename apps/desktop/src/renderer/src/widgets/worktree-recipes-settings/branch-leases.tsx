@@ -95,7 +95,7 @@ export function BranchLeaseSettings({
         <SettingsRow
           key={lease.token}
           title={lease.branch.slice('refs/heads/'.length)}
-          description={lease.repository + ' · ' + lease.owner.label}
+          description={lease.repository + ', ' + lease.owner.label}
         >
           {lease.owner.kind !== 'manual' && (
             <Button

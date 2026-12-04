@@ -88,7 +88,7 @@ export function SubsessionsSection({
         }
       >
         <span id="session-card-subsessions">
-          Subsessions{running.length > 0 ? ` · ${running.length} running` : ''}
+          Subsessions{running.length > 0 ? ` (${running.length} running)` : ''}
         </span>
       </SectionLabel>
       <List role="list" className="space-y-px">

@@ -216,8 +216,8 @@ export function GateTrust({
                           ? 'Approved'
                           : item.decision === 'fix'
                             ? 'Asked for fixes'
-                            : 'Rejected'}{' '}
-                        — {item.stage} — {item.lane ?? 'unassigned'} lane
+                            : 'Rejected'}
+                        , {item.stage}, {item.lane ?? 'unassigned'} lane
                       </Text>
                       <p>
                         {item.files ?? 'Unknown'} files,{' '}

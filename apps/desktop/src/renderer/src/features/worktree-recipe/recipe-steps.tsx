@@ -41,7 +41,7 @@ export function RecipeSteps({ run, showOutput }: RecipeStepsProps) {
             <Text size="xs" relaxed tone="muted">
               {recipeStepStatusLabels[step.status]}
               {step.exitCode !== null && step.status !== 'completed'
-                ? ` · exit code ${step.exitCode}`
+                ? `, exit code ${step.exitCode}`
                 : ''}
             </Text>
           </ListItem>

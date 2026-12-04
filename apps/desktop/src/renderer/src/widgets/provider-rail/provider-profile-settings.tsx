@@ -94,7 +94,7 @@ export function ProviderProfileSettings({
       >
         {selected && (
           <HelperText>
-            {selected.label} ·{' '}
+            {selected.label},{' '}
             {connected
               ? status.state.loading
                 ? 'Checking sign-in…'
@@ -169,7 +169,7 @@ export function ProviderProfileSettings({
                   { value: NEW, label: 'Add an account' },
                   ...profiles.map(profile => ({
                     value: profile.id,
-                    label: `${profile.label} · ${profile.provider}`,
+                    label: `${profile.label}, ${profile.provider}`,
                   })),
                 ]}
               />

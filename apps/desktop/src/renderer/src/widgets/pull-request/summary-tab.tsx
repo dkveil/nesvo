@@ -116,7 +116,7 @@ export function SummaryTab({
         </Section>
       </div>
       {pullRequest.checkRuns.length > 0 && (
-        <Section title={`Checks · ${pullRequest.checkRuns.length}`}>
+        <Section title={`Checks (${pullRequest.checkRuns.length})`}>
           <ListGroup className="-mx-2">
             {pullRequest.checkRuns.map((check, index) => (
               <ListItem key={`${check.name}:${index}`}>

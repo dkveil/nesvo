@@ -30,7 +30,7 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
           {
             key: 'pull-request',
             label: 'Pull request',
-            value: `#${pullRequest.reference.number} · ${stateLabels[pullRequest.state]}`,
+            value: `#${pullRequest.reference.number}, ${stateLabels[pullRequest.state]}`,
           },
           {
             key: 'changes',
@@ -51,7 +51,7 @@ export function CleanupReport({ cleanup }: { cleanup: MergedWorktreeCleanup }) {
           {
             key: 'branch',
             label: 'Branch',
-            value: `${cleanup.worktree.branch} · ${mergedCleanupBranchMessages[cleanup.branch]}`,
+            value: `${cleanup.worktree.branch}, ${mergedCleanupBranchMessages[cleanup.branch]}`,
           },
           ...(cleanup.localFiles > 0
             ? [

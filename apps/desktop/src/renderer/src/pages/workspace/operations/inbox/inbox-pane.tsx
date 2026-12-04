@@ -197,10 +197,10 @@ export function InboxPane({
         );
         const name = session && jobOf(session)?.name;
         if (session && agentReviewSession(session))
-          return `Agent review · #${session.pullRequest?.number}`;
+          return `Agent review #${session.pullRequest?.number}`;
         return session && isAutomationSession(session)
           ? name
-            ? `Automation · ${name}`
+            ? `Automation: ${name}`
             : 'Automation'
           : '';
       }}

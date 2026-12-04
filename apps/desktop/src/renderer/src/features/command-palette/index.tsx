@@ -73,7 +73,7 @@ function rank<T>(items: T[], score: (item: T) => number | null, query: string) {
 }
 
 const sessionDescription = (session: PaletteSession) =>
-  [session.folder, session.group, session.computer].filter(Boolean).join(' · ');
+  [session.folder, session.group, session.computer].filter(Boolean).join(', ');
 
 export function CommandPalette({
   initialMode,
@@ -165,7 +165,7 @@ export function CommandPalette({
       trailing: item.status || undefined,
       ariaLabel: [item.title, sessionDescription(item), item.status]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
       attributes: { 'data-palette-session': item.key },
     }),
   );

@@ -264,11 +264,10 @@ function DetailFacts({
   directory?: string;
 }) {
   return (
-    <HelperText className="flex min-w-0 items-center gap-x-1.5">
-      <span className="shrink-0">{facts.filter(Boolean).join(' · ')}</span>
+    <HelperText className="flex min-w-0 items-center gap-x-2.5">
+      <span className="shrink-0">{facts.filter(Boolean).join(', ')}</span>
       {directory && (
         <>
-          <span aria-hidden="true">·</span>
           <MiddleTruncatedText
             path
             value={directory}
@@ -377,7 +376,7 @@ function approvalPreview(approval: Session['pendingApprovals'][number]) {
       return fallback;
     }
   }
-  return compactPreview(changes.join(' · '), 360);
+  return compactPreview(changes.join(', '), 360);
 }
 
 export function ReviewInbox({
@@ -593,7 +592,7 @@ export function ReviewInbox({
     const online = isOperationEnabled({ hostId });
     if (hostId === 'local' && computers.length <= 1 && online) return '';
     const name = computers.find(item => item.id === hostId)?.name ?? hostId;
-    return online ? name : `${name} · Offline snapshot`;
+    return online ? name : `${name} (offline snapshot)`;
   };
   const time = (at: string) =>
     filter === 'pending' ? null : <RelativeTime at={at} ago />;
@@ -814,7 +813,7 @@ export function ReviewInbox({
       const preparationLabel = preparation?.unavailable
         ? preparation.reason
         : preparation
-          ? `${preparation.outcome === 'would-approve' ? 'Recommend approval' : 'Recommend review'} · ${preparation.reason}`
+          ? `${preparation.outcome === 'would-approve' ? 'Recommend approval' : 'Recommend review'}, ${preparation.reason}`
           : undefined;
       return wrap(
         <DecisionCard
@@ -885,8 +884,8 @@ export function ReviewInbox({
           aria-label={`Review result: ${review.title}, version ${review.version}`}
           data-host-id={review.hostId}
           title={
-            origin.startsWith('Automation · ')
-              ? origin.slice('Automation · '.length)
+            origin.startsWith('Automation: ')
+              ? origin.slice('Automation: '.length)
               : title
           }
           kind="result"
@@ -1025,7 +1024,7 @@ export function ReviewInbox({
           data-inbox-kind="decision-needed"
           location={
             external
-              ? [!nested && item.source, computer].filter(Boolean).join(' · ')
+              ? [!nested && item.source, computer].filter(Boolean).join(', ')
               : computer
           }
           summary={
@@ -1033,10 +1032,10 @@ export function ReviewInbox({
               ? [!nested && launch.title !== launch.workflow && launch.title]
                   .concat(launchSentence(launch))
                   .filter(Boolean)
-                  .join(' · ')
+                  .join(', ')
               : external
                 ? firstLine(body) || item.subject
-                : `${item.rule.name} · ${firstLine(item.presentation.command ?? item.subject)}`
+                : `${item.rule.name}, ${firstLine(item.presentation.command ?? item.subject)}`
           }
           fullSummary={launch ? undefined : (item.presentation.command ?? body)}
           details={
@@ -1427,7 +1426,7 @@ export function ReviewInbox({
           `${modeLabel(delegation.provider, delegation.mode)} in ${directoryLabel(delegation.directory)}`,
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join(', ')}
         details={
           <div className="space-y-1">
             <DetailFacts
@@ -1533,7 +1532,7 @@ export function ReviewInbox({
           location={location(session.hostId)}
           summary={group.rows
             .map(row => approvalPreview(row.approval) || row.approval.title)
-            .join(' · ')}
+            .join(', ')}
           details
           detailsBelow
           detailsLabel={`Show all ${count}`}
@@ -1649,14 +1648,14 @@ export function ReviewInbox({
         location={location(first.hostId)}
         summary={
           group.kind === 'launch' && workflows.length
-            ? `${workflows.join(', ')} in ${folders.join(', ')} · ${modes.join(', ')}`
+            ? `${workflows.join(', ')} in ${folders.join(', ')}, ${modes.join(', ')}`
             : group.kind === 'external'
-              ? items.map(item => firstLine(item.presentation.text)).join(' · ')
+              ? items.map(item => firstLine(item.presentation.text)).join(', ')
               : items
                   .map(item =>
                     firstLine(item.presentation.command ?? item.subject),
                   )
-                  .join(' · ')
+                  .join(', ')
         }
         details
         detailsBelow

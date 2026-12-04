@@ -72,7 +72,7 @@ export function RecipeContents({
       )}
       {setup && (
         <CodeBlock
-          label={`Setup command · in the worktree · ${formatRecipeDuration(recipe.setup.timeoutSeconds)} limit`}
+          label={`Setup command, in the worktree, ${formatRecipeDuration(recipe.setup.timeoutSeconds)} limit`}
           code={setup}
           wrap
           maxHeightClassName="max-h-48"
@@ -89,7 +89,7 @@ export function RecipeContents({
       )}
       {cleanup && (
         <CodeBlock
-          label={`Cleanup command · when the worktree finishes · ${formatRecipeDuration(recipe.cleanup.timeoutSeconds)} limit`}
+          label={`Cleanup command, when the worktree finishes, ${formatRecipeDuration(recipe.cleanup.timeoutSeconds)} limit`}
           code={cleanup}
           wrap
           maxHeightClassName="max-h-40"

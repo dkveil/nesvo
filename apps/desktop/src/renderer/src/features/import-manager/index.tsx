@@ -97,10 +97,10 @@ function Result({
   return (
     <div className="space-y-2">
       <StatusMessage tone={skipped.length ? 'warning' : 'success'}>
-        {created} imported · {existing} already in Nesvo · {skipped.length}{' '}
+        {created} imported, {existing} already in Nesvo, {skipped.length}{' '}
         skipped
         {result.relations
-          ? ` · ${result.relations} parent ${result.relations === 1 ? 'relationship' : 'relationships'} kept`
+          ? `, ${result.relations} parent ${result.relations === 1 ? 'relationship' : 'relationships'} kept`
           : ''}
       </StatusMessage>
       {skipped.map(outcome => (
@@ -502,7 +502,7 @@ function ImportRows({
           : null,
       ]
         .filter(Boolean)
-        .join(' · ');
+        .join(', ');
       return (
         <div key={row.key}>
           <CheckRow

@@ -281,7 +281,7 @@ function ImportReview({
                   className="px-2 py-1"
                 >
                   <Text mono size="2xs" tone="muted" className="break-all">
-                    {finding.fileName}:{finding.line} · {finding.label} ·{' '}
+                    {finding.fileName}:{finding.line}, {finding.label},{' '}
                     {finding.excerpt}
                   </Text>
                 </ListItem>
@@ -351,7 +351,7 @@ function ImportReview({
                     value={`project:${folder}`}
                     title={folder}
                   >
-                    {savedInLabels.project} · {folderName(folder)}
+                    {savedInLabels.project}, {folderName(folder)}
                   </SelectItem>
                 ))}
                 <SelectItem value={GLOBAL_LOCATION}>

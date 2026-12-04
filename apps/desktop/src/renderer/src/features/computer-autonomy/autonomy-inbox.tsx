@@ -157,7 +157,7 @@ export function AutonomyInboxView({
             key={group.key}
             title={
               computers.length > 1 && computer
-                ? `${where} · ${computer.name}`
+                ? `${where}, ${computer.name}`
                 : where
             }
             meta={group.rows.length}

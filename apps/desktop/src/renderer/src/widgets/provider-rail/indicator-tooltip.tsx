@@ -19,8 +19,8 @@ type Props = {
 
 const stateLabels: Record<IndicatorState, string> = {
   current: 'Current observation',
-  stale: 'Stale · refresh to verify',
-  offline: 'Offline · last observation',
+  stale: 'Stale, refresh to verify',
+  offline: 'Offline, last observation',
   unavailable: 'Limits unavailable',
   checking: 'Checking limits…',
 };
@@ -51,7 +51,7 @@ export function IndicatorTooltip({ provider, state, indicator, now }: Props) {
             {formatPercent(remainingPercent(window))} left
             {window.resetsAt && (
               <Text tone="muted">
-                {' · '}
+                {', '}
                 {Date.parse(window.resetsAt) > now ? (
                   <RelativeTime
                     at={window.resetsAt}

@@ -103,7 +103,7 @@ export function WorkflowGateDecision({
           </Text>{' '}
           {step.recommendation.reason}
           {step.recommendation.precedents?.length
-            ? ` · Prior decisions ${step.recommendation.precedents.join(', ')}`
+            ? `, prior decisions ${step.recommendation.precedents.join(', ')}`
             : ''}
         </Text>
       )}

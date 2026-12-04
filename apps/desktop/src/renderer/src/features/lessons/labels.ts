@@ -73,7 +73,7 @@ const scopeParts = (scope: RuleEntryScope) => [
 export const lessonScopeText = (lesson: Lesson) => {
   const place = lesson.project ? folderName(lesson.project) : 'Everywhere';
   const parts = scopeParts(lesson.scope);
-  return parts.length ? `${place} · ${parts.join(' · ')}` : place;
+  return parts.length ? `${place}, ${parts.join(', ')}` : place;
 };
 
 export const lessonDate = (date: string) => formatDate(date.slice(0, 10));

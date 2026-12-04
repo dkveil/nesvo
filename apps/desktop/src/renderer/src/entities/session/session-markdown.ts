@@ -35,7 +35,7 @@ export function sessionMarkdown(
   ];
   const messages = session.messages.map(message =>
     [
-      `## ${message.author === 'operator' ? 'You' : session.provider} · ${formatTime(message.createdAt)}`,
+      `## ${message.author === 'operator' ? 'You' : session.provider} at ${formatTime(message.createdAt)}`,
       '',
       message.body.trim() || '_No text._',
     ].join('\n'),

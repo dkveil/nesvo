@@ -29,10 +29,6 @@ type PullRequestCardProps = {
   onOpen: (reference: PullRequestReference) => void;
 };
 
-function MetaDivider() {
-  return <span aria-hidden="true">·</span>;
-}
-
 export function PullRequestCard({
   hostId,
   reference,
@@ -75,7 +71,7 @@ export function PullRequestCard({
         data-pull-request-card-fallback={`${reference.repository}#${reference.number}`}
       >
         Pull request {label}
-        {details.error ? ' · Details are unavailable.' : ''}
+        {details.error ? '. Details are unavailable.' : ''}
       </HelperText>
     );
   const state = visualState(data);
@@ -104,28 +100,19 @@ export function PullRequestCard({
               {data.title}
             </Text>
           </Text>
-          <HelperText className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <HelperText className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span>{visualStateLabels[state]}</span>
-            <MetaDivider />
             <Text tabular className="flex items-center gap-1.5">
               {data.changedFiles} {data.changedFiles === 1 ? 'file' : 'files'}
               <DiffStat additions={data.additions} deletions={data.deletions} />
             </Text>
             {data.checks !== 'none' && (
-              <>
-                <MetaDivider />
-                <span className="flex items-center gap-1">
-                  <ChecksIcon checks={data.checks} className="size-3" />
-                  {checksLabels[data.checks]}
-                </span>
-              </>
+              <span className="flex items-center gap-1">
+                <ChecksIcon checks={data.checks} className="size-3" />
+                {checksLabels[data.checks]}
+              </span>
             )}
-            {review && (
-              <>
-                <MetaDivider />
-                <span>{review}</span>
-              </>
-            )}
+            {review && <span>{review}</span>}
           </HelperText>
         </div>
         <div className="flex shrink-0 items-center gap-1">

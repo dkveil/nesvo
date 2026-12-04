@@ -270,7 +270,7 @@ function ConversationPicker({
                 { value: 'default', label: 'Default accounts' },
                 ...profiles.map(profile => ({
                   value: profile.id,
-                  label: `${profile.label} · ${profile.provider}`,
+                  label: `${profile.label}, ${profile.provider}`,
                 })),
                 ...(accountMissing
                   ? [{ value: profileId, label: 'Account unavailable' }]
@@ -363,7 +363,7 @@ function ConversationPicker({
                       description={
                         <Hint label={conversation.directory}>
                           <span>
-                            {folderName(conversation.directory)} ·{' '}
+                            {folderName(conversation.directory)},{' '}
                             {conversation.messageCount}{' '}
                             {conversation.messageCount === 1
                               ? 'message'

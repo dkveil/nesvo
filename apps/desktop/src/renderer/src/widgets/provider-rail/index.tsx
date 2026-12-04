@@ -87,7 +87,7 @@ export function ProviderUsage({
             ))}
           {layout !== 'account' && disk && (
             <Hint
-              label={`${computerName} · Host data volume · ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}
+              label={`${computerName}, Host data volume, ${connected && freeGiB !== null ? freeGiB + ' GiB free' : 'Unavailable'}`}
             >
               <Text
                 size="xs"

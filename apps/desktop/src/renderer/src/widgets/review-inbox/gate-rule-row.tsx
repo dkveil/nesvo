@@ -135,7 +135,7 @@ export function GateRuleRow({
                   : learned
                     ? 'Workflow evidence from'
                     : 'Proposes a gate rule for'}{' '}
-                {proposal.steps.join(', ')} · {row.workflow}
+                {proposal.steps.join(', ')}, {row.workflow}
               </span>
               <Badge size="xs">
                 {precedent

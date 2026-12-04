@@ -87,7 +87,7 @@ export function AutomationTaskFields({ editor }: SectionProps) {
             breakAnywhere
             data-field="workflow"
           >
-            {values.workflow.name} · {values.workflow.specPath}
+            {values.workflow.name}, {values.workflow.specPath}
           </Text>
         </Field>
       ) : (

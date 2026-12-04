@@ -27,5 +27,5 @@ export function costCoverage(totals: CostTotals): string {
     : totals.costUsd === null
       ? ''
       : 'Provider-reported';
-  return [source, unpriced].filter(Boolean).join(' · ');
+  return [source, unpriced].filter(Boolean).join(', ');
 }

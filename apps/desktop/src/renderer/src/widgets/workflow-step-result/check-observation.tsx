@@ -153,7 +153,7 @@ export function CheckObservation({
           <div key={entry.candidate.id} className="space-y-1.5 pb-2">
             <Separator />
             <Text as="p" weight="medium" className="pt-1">
-              {entry.substitution ? 'Alternate' : 'Selected check'} ·{' '}
+              {entry.substitution ? 'Alternate' : 'Selected check'},{' '}
               {outcomes[entry.outcome]}
             </Text>
             {entry.command && (
@@ -200,7 +200,7 @@ export function CheckObservation({
                   key: 'source',
                   label: 'Source',
                   value:
-                    candidate.source.file + ' · ' + candidate.source.location,
+                    candidate.source.file + ', ' + candidate.source.location,
                 },
                 {
                   key: 'hash',

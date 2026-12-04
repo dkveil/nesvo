@@ -68,7 +68,7 @@ export function WorktreeRecipeResources({
             key: 'status',
             label: 'Status',
             value: run.released
-              ? `${recipeRunStatusLabels[run.status]} · resources released`
+              ? `${recipeRunStatusLabels[run.status]}, resources released`
               : recipeRunStatusLabels[run.status],
           },
           ...(resources?.ports.length

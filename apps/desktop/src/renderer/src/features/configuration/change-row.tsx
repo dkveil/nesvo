@@ -364,7 +364,7 @@ export function ConfigurationChangeRow({
         description={
           compact ? (
             <>
-              {origin} ·{' '}
+              {origin},{' '}
               <span title={new Date(change.updatedAt).toLocaleString()}>
                 {new Date(change.updatedAt).toLocaleTimeString('en', {
                   hour: 'numeric',
@@ -387,7 +387,7 @@ export function ConfigurationChangeRow({
               change.outcome?.description,
             ]
               .filter(Boolean)
-              .join(' · ')
+              .join(', ')
           )
         }
         trailing={
@@ -670,7 +670,7 @@ export function ConfigurationChangeRow({
             <DialogHeader>
               <DialogTitle>Edit proposal</DialogTitle>
               <DialogDescription>
-                {name} · {computer}
+                {name}, {computer}
               </DialogDescription>
             </DialogHeader>
             <Field

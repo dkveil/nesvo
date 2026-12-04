@@ -143,7 +143,7 @@ export function StartReviewDialog({
                 size="md"
                 options={profiles.map(profile => ({
                   value: profile.id,
-                  label: `${profile.name} · ${profile.provider}${profile.model === 'default' ? '' : ` ${profile.model}`}`,
+                  label: `${profile.name}, ${profile.provider}${profile.model === 'default' ? '' : ` ${profile.model}`}`,
                 }))}
               />
             </Field>

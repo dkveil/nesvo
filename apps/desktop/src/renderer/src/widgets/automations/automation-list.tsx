@@ -68,7 +68,7 @@ export function AutomationList({
           <Text size="xs" tone="muted" tabular>
             {jobs.length === 0
               ? 'No automations'
-              : `${activeCount} active · ${jobs.length - activeCount} paused`}
+              : `${activeCount} active, ${jobs.length - activeCount} paused`}
           </Text>
           <DisabledHint reason={createBlockedReason}>
             <Button

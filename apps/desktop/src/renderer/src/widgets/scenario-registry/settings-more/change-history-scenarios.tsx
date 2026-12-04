@@ -134,7 +134,7 @@ const allowRule = (
     3410,
   )({
     target: { area: 'authority', subject: 'claude-allow-rule', id: 'bun-test' },
-    label: 'Claude allow rule · bun test',
+    label: 'Claude allow rule, bun test',
     classification: 'authority',
     ownerEffect: allowRuleEffect,
   });
@@ -243,7 +243,7 @@ export const changeHistoryScenarios: Scenario[] = [
         statuses.map(status =>
           change({
             status,
-            label: `Inbox rule · ${status}`,
+            label: `Inbox rule, ${status}`,
             decidedBy: status === 'pending' ? null : 'owner',
           }),
         ),
@@ -267,7 +267,7 @@ export const changeHistoryScenarios: Scenario[] = [
             subject: 'session-mode',
             id: SESSION_ID,
           },
-          label: 'Permission mode · Fix flaky checkout test',
+          label: 'Permission mode, Fix flaky checkout test',
           classification: 'authority',
           sessionMode: {
             sessionId: SESSION_ID,
@@ -331,13 +331,13 @@ export const changeHistoryScenarios: Scenario[] = [
           3412,
         )({
           target: { area: 'setup-review', id: 'recipes/web-app' },
-          label: 'Recipe · web-app',
+          label: 'Recipe, web-app',
           source: { kind: 'system', source: 'setup-profile' },
           operation: 'create',
           baseVersion: { type: 'absent' },
         }),
       ),
-    play: openDiff('Recipe · web-app'),
+    play: openDiff('Recipe, web-app'),
   },
   {
     id: 'ST-272',
@@ -355,7 +355,7 @@ export const changeHistoryScenarios: Scenario[] = [
             subject: 'session-mode',
             id: SESSION_ID,
           },
-          label: 'Permission mode · Release notes',
+          label: 'Permission mode, Release notes',
           classification: 'authority',
           sessionMode: {
             sessionId: SESSION_ID,
@@ -366,7 +366,7 @@ export const changeHistoryScenarios: Scenario[] = [
           },
         }),
       ),
-    play: openDiff('Permission mode · Release notes'),
+    play: openDiff('Permission mode, Release notes'),
   },
   {
     id: 'ST-273',
@@ -385,7 +385,7 @@ export const changeHistoryScenarios: Scenario[] = [
             subject: 'full-access-switch',
             id: 'release-notes',
           },
-          label: 'Full access · Release notes',
+          label: 'Full access, Release notes',
           classification: 'authority',
           ownerEffect: { kind: 'full-access', sessionId: SESSION_ID },
         }),
@@ -393,7 +393,7 @@ export const changeHistoryScenarios: Scenario[] = [
       );
     },
     play: async () => {
-      await openDiff('Full access · Release notes')();
+      await openDiff('Full access, Release notes')();
       await clickButton('Open confirmation');
     },
   },
@@ -404,7 +404,7 @@ export const changeHistoryScenarios: Scenario[] = [
     overlay: true,
     render: context => allowRule(context),
     play: async () => {
-      await openDiff('Claude allow rule · bun test')();
+      await openDiff('Claude allow rule, bun test')();
       await clickButton('Open confirmation');
     },
   },
@@ -420,7 +420,7 @@ export const changeHistoryScenarios: Scenario[] = [
         },
       }),
     play: async () => {
-      await openDiff('Claude allow rule · bun test')();
+      await openDiff('Claude allow rule, bun test')();
       await submitRule();
     },
   },
@@ -459,12 +459,12 @@ export const changeHistoryScenarios: Scenario[] = [
             key: 'recipe',
             name: 'web-app',
           },
-          label: 'Recipe · web-app',
+          label: 'Recipe, web-app',
           source: { kind: 'assistant', sessionId: SESSION_ID },
         }),
       ),
     play: async () => {
-      await openDiff('Recipe · web-app')();
+      await openDiff('Recipe, web-app')();
       await clickButton('Accept');
     },
   },
@@ -484,7 +484,7 @@ export const changeHistoryScenarios: Scenario[] = [
             subject: 'session-mode',
             id: SESSION_ID,
           },
-          label: 'Permission mode · Fix flaky checkout test',
+          label: 'Permission mode, Fix flaky checkout test',
           sessionMode: {
             sessionId: SESSION_ID,
             modeRevision: 2,
@@ -501,7 +501,7 @@ export const changeHistoryScenarios: Scenario[] = [
         },
       ),
     play: async () => {
-      await openDiff('Permission mode · Fix flaky checkout test')();
+      await openDiff('Permission mode, Fix flaky checkout test')();
       await clickButton('Review permission change');
     },
   },

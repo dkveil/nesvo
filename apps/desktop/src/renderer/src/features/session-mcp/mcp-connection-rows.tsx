@@ -120,12 +120,12 @@ export function McpConnectionRows({
             }
             description={
               <>
-                {scopeLabels[server.scope]} ·{' '}
+                {scopeLabels[server.scope]},{' '}
                 {server.transport
                   ? transportLabels[server.transport]
                   : 'Unknown transport'}
                 {!statusUnavailable && server.problem && (
-                  <> · {server.problem}</>
+                  <>, {server.problem}</>
                 )}
               </>
             }

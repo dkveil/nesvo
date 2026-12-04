@@ -148,7 +148,7 @@ export function NodePicker({
       items.push({
         value: `step-${step.name}`,
         label: step.name,
-        description: `${phaseLabels[step.phase]}${detail ? ` · ${detail}` : ''}`,
+        description: `${phaseLabels[step.phase]}${detail ? `, ${detail}` : ''}`,
         group: category.label,
         keywords: `${step.phase} ${step.skill ?? ''} ${category.label}`,
         icon: <StepGlyph type={step.type} className="size-4 shrink-0" />,

@@ -105,7 +105,7 @@ function UploadPreview({ prepared }: { prepared: WorkflowSharePrepared }) {
   return (
     <section aria-label="Files to upload" className="space-y-2">
       <SectionLabel inset count={draft.steps.length + 1}>
-        Uploaded to {siteName(prepared.origin)} · {kilobytes(prepared.bytes)}
+        Uploaded to {siteName(prepared.origin)}, {kilobytes(prepared.bytes)}
       </SectionLabel>
       <CodeBlock
         label={`workflows/${draft.workflow.fileName}`}
@@ -116,7 +116,7 @@ function UploadPreview({ prepared }: { prepared: WorkflowSharePrepared }) {
       {draft.steps.map(step => (
         <CodeBlock
           key={step.fileName}
-          label={`steps/${step.fileName} · ${typeLabel(step.type)}`}
+          label={`steps/${step.fileName}, ${typeLabel(step.type)}`}
           code={step.content}
           wrap
           maxHeightClassName="max-h-48"

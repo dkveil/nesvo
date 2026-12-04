@@ -577,24 +577,18 @@ export default function PullRequestPanel({
               as="div"
               size="2xs"
               tone="muted"
-              className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+              className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5"
             >
               <span>{data.author?.login ?? 'unknown'}</span>
-              <span aria-hidden="true">·</span>
               <RelativeTime at={data.updatedAt} now={now} prefix="updated" />
-              <span aria-hidden="true">·</span>
               <Text className="min-w-0 truncate" mono>
                 {data.baseRefName} ← {data.headRefName}
               </Text>
               {hint && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Text tone={hint.tone === 'neutral' ? 'muted' : hint.tone}>
-                    {hint.label}
-                  </Text>
-                </>
+                <Text tone={hint.tone === 'neutral' ? 'muted' : hint.tone}>
+                  {hint.label}
+                </Text>
               )}
-              <span aria-hidden="true">·</span>
               <Text className="flex items-center gap-1.5" tabular>
                 {data.changedFiles} files
                 <DiffStat

@@ -13,7 +13,8 @@ import {
   workerDelegation,
 } from '../fixtures/decisions';
 import { buildReview } from '../fixtures/reviews';
-import { PROJECT_DIRECTORY, type SessionFactory } from '../fixtures/sessions';
+import { hostLaunchText } from './host-launch-text';
+import type { SessionFactory } from '../fixtures/sessions';
 import { buildStepRecord, buildWorkflowRun } from '../fixtures/workflow-runs';
 
 export const approvalSession = (
@@ -364,7 +365,7 @@ export const inboxItem = (
       options: external ? ['Approve', 'Decline', 'Needs clarification'] : [],
       presentation: {
         text: launch
-          ? `Codex · GPT-5.5 · read-only · Git worktree\nFolder · ${PROJECT_DIRECTORY}\nRun the checkout smoke checks and summarize failures.`
+          ? hostLaunchText
           : 'Review the checkout smoke results before release.',
         show: [],
         command: external || launch ? null : 'bun test checkout',

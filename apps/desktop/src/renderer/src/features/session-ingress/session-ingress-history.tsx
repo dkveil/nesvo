@@ -30,8 +30,8 @@ export function SessionIngressItems({
   return (
     <SettingsRows>
       <SettingsRow
-        title={`External messages · ${visible.length}`}
-        description={`Message from ${visible.at(-1)!.receipt.source} · ${ingressStatus[visible.at(-1)!.receipt.status]}`}
+        title={`External messages (${visible.length})`}
+        description={`Message from ${visible.at(-1)!.receipt.source}, ${ingressStatus[visible.at(-1)!.receipt.status]}`}
       >
         <Button
           size="xs"
@@ -94,7 +94,7 @@ export function SessionIngressDetails({
           <>
             <SettingsRow
               title={`Message from ${receipt.source}`}
-              description={`${receipt.provenance.label} · ${ingressStatus[receipt.status]}`}
+              description={`${receipt.provenance.label}, ${ingressStatus[receipt.status]}`}
             />
             <CodeBlock code={selected.text} wrap copyable={false} />
             {receipt.status === 'held' || receipt.status === 'uncertain' ? (
@@ -132,7 +132,7 @@ export function SessionIngressDetails({
               <SettingsRow
                 key={change.at + ':' + index}
                 title={ingressStatus[change.action]}
-                description={`${change.actor} · ${new Date(change.at).toLocaleString()}`}
+                description={`${change.actor}, ${new Date(change.at).toLocaleString()}`}
               />
             ))}
           </>

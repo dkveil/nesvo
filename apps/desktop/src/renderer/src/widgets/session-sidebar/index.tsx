@@ -623,7 +623,7 @@ export function SessionSidebar({
                                 disclosure={expanded ? 'open' : 'closed'}
                                 title={
                                   group.name
-                                    ? `Automation · ${group.name}`
+                                    ? `Automation: ${group.name}`
                                     : 'Automation'
                                 }
                                 trailing={

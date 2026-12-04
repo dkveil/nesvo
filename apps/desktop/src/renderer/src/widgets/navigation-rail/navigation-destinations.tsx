@@ -123,7 +123,7 @@ export const navigationDestinations = ({
       icon: <Monitor />,
       placement: 'footer',
       selected: false,
-      hint: `Computers · ${hostName}`,
+      hint: `Computers: ${hostName}`,
       detail: hostName,
       onSelect: onComputers,
     },

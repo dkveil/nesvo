@@ -641,7 +641,7 @@ try {
     exact: true,
   });
   await offlineTree
-    .getByText('Offline fixture · Offline', { exact: true })
+    .getByText('Offline fixture (offline)', { exact: true })
     .waitFor();
   await offlineTree.getByText('Continue required', { exact: true }).waitFor();
   assert.deepEqual(failures, []);

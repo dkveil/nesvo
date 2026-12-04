@@ -395,7 +395,7 @@ export function AutomationDetail({
             className="line-clamp-3 whitespace-pre-wrap"
           >
             {job.workflow
-              ? `Workflow ${job.workflow.name} · ${job.workflow.specPath}`
+              ? `Workflow ${job.workflow.name}, ${job.workflow.specPath}`
               : job.prompt}
           </Text>
           <JobAccess job={job} />

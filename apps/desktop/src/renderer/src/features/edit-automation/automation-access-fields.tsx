@@ -209,7 +209,7 @@ export function AutomationRuleFields({ editor }: SectionProps) {
               selected.map(name => pushLabels[name]).join(', '),
             ]
               .filter(Boolean)
-              .join(' · ')
+              .join(', ')
       }
       defaultOpen={ruleCount === 0}
       contentClassName="space-y-2 pl-2"

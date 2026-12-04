@@ -35,7 +35,7 @@ export function mcpChangeLabel(
     );
   if (previous.hooks !== next.hooks)
     parts.push(next.hooks ? 'Hooks on' : 'Hooks off');
-  return parts.length ? parts.join(' · ') : null;
+  return parts.length ? parts.join(', ') : null;
 }
 
 export const connectionLabels: Record<McpConnectionStatus, string> = {

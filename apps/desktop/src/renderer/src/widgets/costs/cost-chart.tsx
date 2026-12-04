@@ -48,8 +48,8 @@ function axisLabel(range: CostPeriod, date: Date, index: number) {
 function describe(date: string, bucket: Bucket) {
   const day = dayLabel.format(new Date(date));
   return bucket.turnCount
-    ? `${day} · ${formatCost(bucket.costUsd)} · ${costCoverage(bucket)}`
-    : `${day} · No usage`;
+    ? `${day}, ${formatCost(bucket.costUsd)}, ${costCoverage(bucket)}`
+    : `${day}, no usage`;
 }
 
 function barValue(bucket?: Bucket) {

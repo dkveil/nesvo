@@ -266,7 +266,7 @@ export function ProviderUsageGateSettings({
             {settings.policies.map(rule => (
               <SettingsRow
                 key={rule.provider + ':' + (rule.profileId ?? '')}
-                title={rule.provider + ' · ' + label(rule.profileId)}
+                title={rule.provider + ', ' + label(rule.profileId)}
                 description={`${rule.policy === 'hold' ? 'Hold' : 'Warn'} at ${rule.threshold}% used`}
               >
                 <Button
@@ -291,8 +291,8 @@ export function ProviderUsageGateSettings({
             {settings.profilePolicies?.map(rule => (
               <SettingsRow
                 key={rule.id}
-                title={rule.provider + ' · ' + label(rule.profileId)}
-                description={`From profile · ${rule.policy === 'hold' ? 'Hold' : 'Warn'} at ${rule.threshold}% for ${rule.windows.join(', ')}`}
+                title={rule.provider + ', ' + label(rule.profileId)}
+                description={`From profile, ${rule.policy === 'hold' ? 'Hold' : 'Warn'} at ${rule.threshold}% for ${rule.windows.join(', ')}`}
               >
                 <Button
                   variant="ghost"
@@ -325,7 +325,7 @@ export function ProviderUsageGateSettings({
                             new Date(hold.evidence.resetsAt).toLocaleString(),
                       ]
                         .filter(Boolean)
-                        .join(' · ')
+                        .join(', ')
                 }
               >
                 <Button
@@ -397,11 +397,9 @@ export function ProviderUsageGateSettings({
                 <SettingsRow
                   key={entry.id}
                   title={
-                    entry.target.provider +
-                    ' · ' +
-                    label(entry.target.profileId)
+                    entry.target.provider + ', ' + label(entry.target.profileId)
                   }
-                  description={`${entry.action} · ${new Date(entry.at).toLocaleString()}`}
+                  description={`${entry.action}, ${new Date(entry.at).toLocaleString()}`}
                 />
               ))
             ) : (

@@ -68,7 +68,7 @@ export function CoordinatorWait({
     ? `Waiting on ${waiting} ${waiting === 1 ? 'worker' : 'workers'}`
     : 'Coordinator paused';
   const summary = finished
-    ? `${waitingLabel} · ${finished} finished while you were away`
+    ? `${waitingLabel}, ${finished} finished while you were away`
     : waitingLabel;
   return (
     <Text

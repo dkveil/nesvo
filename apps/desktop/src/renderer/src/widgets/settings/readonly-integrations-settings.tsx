@@ -286,7 +286,7 @@ export function ReadonlyIntegrationsSettings({
                 <SettingsRow
                   key={hook.id}
                   title={hook.name}
-                  description={`${session?.title ?? 'Saved session'} · SessionStart${hook.matcher ? ` (${hook.matcher})` : ''}`}
+                  description={`${session?.title ?? 'Saved session'}, SessionStart${hook.matcher ? ` (${hook.matcher})` : ''}`}
                 >
                   <Button
                     size="xs"
@@ -338,7 +338,7 @@ export function ReadonlyIntegrationsSettings({
                 key={grant.id}
                 title={
                   grant.server +
-                  ' · ' +
+                  ', ' +
                   (grant.selection.kind === 'tool'
                     ? grant.selection.tool
                     : 'Reviewed tools')
@@ -385,7 +385,7 @@ export function ReadonlyIntegrationsSettings({
                       'disable-hook': 'Hook disabled',
                     }[entry.action]
                   }
-                  description={`${entry.hook ?? entry.tool ?? 'Server scope'} · ${new Date(entry.at).toLocaleString()}`}
+                  description={`${entry.hook ?? entry.tool ?? 'Server scope'}, ${new Date(entry.at).toLocaleString()}`}
                 />
               ))
             ) : (

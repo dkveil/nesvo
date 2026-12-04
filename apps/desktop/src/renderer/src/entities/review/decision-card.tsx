@@ -153,13 +153,10 @@ export function DecisionCard({
             {parts.length > 0 && (
               <div
                 data-inbox-sentence=""
-                className="flex min-w-0 items-center gap-x-1 text-xs leading-5 text-muted-foreground"
+                className="flex min-w-0 items-center gap-x-2 text-xs leading-5 text-muted-foreground"
               >
                 {parts.map((part, index) => (
-                  <Fragment key={index}>
-                    {index > 0 && <span aria-hidden="true">·</span>}
-                    {part}
-                  </Fragment>
+                  <Fragment key={index}>{part}</Fragment>
                 ))}
               </div>
             )}

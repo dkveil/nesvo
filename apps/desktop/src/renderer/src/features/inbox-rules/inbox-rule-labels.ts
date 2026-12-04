@@ -36,9 +36,9 @@ export const inboxRuleMeta = (item: HostedInboxItem) =>
           'External',
           item.deviceName !== item.source ? item.deviceName : null,
           item.answer
-            ? `${statusLabels[item.status]} · ${item.answer}`
+            ? `${statusLabels[item.status]}, ${item.answer}`
             : statusLabels[item.status],
         ]
           .filter(Boolean)
-          .join(' · ')
-      : `${triggerLabels[item.trigger]} · ${statusLabels[item.status]}`;
+          .join(', ')
+      : `${triggerLabels[item.trigger]}, ${statusLabels[item.status]}`;

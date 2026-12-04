@@ -10,7 +10,7 @@ export const computerOptions = (
   computers.map(computer => ({
     value: computer.id,
     label: isComputerOffline(computer)
-      ? computer.name + ' \u00b7 Offline'
+      ? computer.name + ' (offline)'
       : computer.name,
   }));
 

@@ -49,7 +49,7 @@ export function UsageDetails({
   const outdated = isStaleUsage(data, connected, now);
   const usable = !!data && data.status === 'ready' && !error;
   const status = !connected
-    ? 'Offline · last observation'
+    ? 'Offline, last observation'
     : error
       ? 'Could not refresh'
       : !data
@@ -63,7 +63,7 @@ export function UsageDetails({
             : data.status === 'unavailable'
               ? 'Not reported'
               : outdated
-                ? 'Stale · refresh to verify'
+                ? 'Stale, refresh to verify'
                 : null;
   return (
     <section
@@ -164,7 +164,7 @@ export function UsageDetails({
             <RelativeTime at={data.checkedAt} now={now} prefix="Checked" ago />
             {data.source && (
               <span className="whitespace-nowrap">
-                · {sourceLabels[data.source]}
+                , {sourceLabels[data.source]}
               </span>
             )}
           </p>

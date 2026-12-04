@@ -214,7 +214,7 @@ export function AgentReviewTab({
                   fullWidth={false}
                   options={visible.map(item => ({
                     value: item.id,
-                    label: `${item.profile.name} · ${draftStatusLabels[item.status]} ·${' '}${shortSha(item.headSha)}`,
+                    label: `${item.profile.name}, ${draftStatusLabels[item.status]}, ${shortSha(item.headSha)}`,
                   }))}
                 />
               ) : (
@@ -229,8 +229,8 @@ export function AgentReviewTab({
                 {draft.profile.provider}
                 {draft.profile.model === 'default'
                   ? ''
-                  : ` · ${draft.profile.model}`}{' '}
-                · <Text mono>{shortSha(draft.headSha)}</Text> ·{' '}
+                  : `, ${draft.profile.model}`}{' '}
+                , <Text mono>{shortSha(draft.headSha)}</Text>,{' '}
                 <RelativeTime at={draft.createdAt} now={now} />
               </Text>
               <span className="ml-auto flex items-center gap-1">
@@ -288,7 +288,7 @@ export function AgentReviewTab({
             )}
             {draft.status === 'published' && draft.published && (
               <StatusMessage variant="notice" tone="success">
-                Published as {eventLabels[draft.published.event]} ·{' '}
+                Published as {eventLabels[draft.published.event]},{' '}
                 {draft.published.inline} line{' '}
                 {draft.published.inline === 1 ? 'comment' : 'comments'},{' '}
                 {draft.published.inBody} in the review body

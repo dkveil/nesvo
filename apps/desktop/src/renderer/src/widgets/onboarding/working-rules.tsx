@@ -127,7 +127,7 @@ export function WorkingRules({
               {review.summary}
             </Text>
             {review.sources.length > 0 && (
-              <HelperText>{review.sources.join(' · ')}</HelperText>
+              <HelperText>{review.sources.join(', ')}</HelperText>
             )}
             {review.limited && (
               <HelperText>

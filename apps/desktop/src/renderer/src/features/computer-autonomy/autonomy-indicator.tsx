@@ -25,7 +25,7 @@ export function AutonomyIndicator({
       tone="sidebar"
       tooltipSide="right"
       data-autonomy-level={autonomy.level}
-      label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ', last known'} · ${resolved} resolved today`}
+      label={`Autonomy on ${computerName}: ${computerAutonomyLevelLabels[autonomy.level]}${live ? '' : ', last known'}, ${resolved} resolved today`}
       stale={!live}
       onClick={onOpen}
     >

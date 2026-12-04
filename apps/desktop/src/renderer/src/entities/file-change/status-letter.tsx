@@ -13,7 +13,7 @@ const STATUS_GLYPHS: Record<
   renamed: { letter: 'R', tone: 'text-info-foreground', label: 'Renamed' },
   copied: { letter: 'C', tone: 'text-info-foreground', label: 'Copied' },
   changed: { letter: 'M', tone: 'text-warning-foreground', label: 'Changed' },
-  unchanged: { letter: '·', tone: 'text-muted-foreground', label: 'Unchanged' },
+  unchanged: { letter: '', tone: 'text-muted-foreground', label: 'Unchanged' },
 };
 
 type StatusLetterProps = { status: FileChangeStatus; className?: string };

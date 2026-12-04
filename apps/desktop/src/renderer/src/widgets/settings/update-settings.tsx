@@ -32,7 +32,7 @@ function UpdateStatus({
           Up to date
           {age && (
             <Text weight="normal" tone="muted">
-              {' · '}
+              {', '}
               {age === 'now'
                 ? 'Checked just now'
                 : `Checked ${age.replace(/m$/, ' min')} ago`}
@@ -52,7 +52,7 @@ function UpdateStatus({
         <>
           Ready to install
           <Text weight="normal" tone="muted">
-            {' · '}
+            {', '}
             {status.availableVersion}
           </Text>
         </>

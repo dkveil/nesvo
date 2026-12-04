@@ -328,7 +328,7 @@ function ComputerCosts({
               </IconButton>
             }
           >
-            Cost (USD) · {timeZone}
+            Cost (USD), {timeZone}
           </SectionLabel>
           {report && report.totals.turnCount > 0 && (
             <Stat
@@ -554,8 +554,7 @@ function ComputerCosts({
                       </div>
                     </div>
                     <HelperText>
-                      {scopeLabels[budget.scope]} ·{' '}
-                      {periodLabels[budget.period]}
+                      {scopeLabels[budget.scope]}, {periodLabels[budget.period]}
                     </HelperText>
                     <Progress
                       role="meter"

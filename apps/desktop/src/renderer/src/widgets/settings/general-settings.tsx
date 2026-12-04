@@ -77,7 +77,7 @@ export function GeneralSettings({
               )}
               {computer?.lastSyncedAt && connection !== 'ready' && (
                 <p>
-                  Offline snapshot · last synced{' '}
+                  Offline snapshot, last synced{' '}
                   {syncFormat.format(new Date(computer.lastSyncedAt))}. Work may
                   still be running. Reconnecting will not replay commands.
                 </p>

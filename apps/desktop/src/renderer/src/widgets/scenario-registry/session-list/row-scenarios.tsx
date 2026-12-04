@@ -328,10 +328,10 @@ export const rowScenarios: Scenario[] = [
       return (
         <SidebarHarness
           sessions={[
-            runningSession(factory, 'Nightly triage · Nov 30', {
+            runningSession(factory, 'Nightly triage, Nov 30', {
               scheduledJobId: jobId,
             }),
-            finishedSession(factory, 'Nightly triage · Nov 29', {
+            finishedSession(factory, 'Nightly triage, Nov 29', {
               scheduledJobId: jobId,
             }),
             finishedSession(factory, 'Explain the build script'),
@@ -357,10 +357,10 @@ export const rowScenarios: Scenario[] = [
       return (
         <SidebarHarness
           sessions={[
-            finishedSession(factory, 'Nightly triage · Nov 30', {
+            finishedSession(factory, 'Nightly triage, Nov 30', {
               scheduledJobId: jobId,
             }),
-            finishedSession(factory, 'Nightly triage · Nov 29', {
+            finishedSession(factory, 'Nightly triage, Nov 29', {
               scheduledJobId: jobId,
               status: 'failed',
               error: 'Usage limit reached.',

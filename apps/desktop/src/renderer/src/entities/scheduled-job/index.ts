@@ -147,7 +147,7 @@ export const runReasonLabel = (run: ScheduledJobRun) => {
 export const runSummary = (run: ScheduledJobRun) => {
   const reason = runReasonLabel(run);
   return reason
-    ? `${runStatusLabels[run.status]} · ${reason}`
+    ? `${runStatusLabels[run.status]}, ${reason}`
     : runStatusLabels[run.status];
 };
 
@@ -155,7 +155,7 @@ export const scheduleSummary = ({
   schedule,
   timeZone,
 }: Pick<ScheduledJobDefinition, 'schedule' | 'timeZone'>) =>
-  `${describeSchedule(schedule)} · ${timeZone}`;
+  `${describeSchedule(schedule)}, ${timeZone}`;
 
 export const formatUntil = (iso: string, now: number) => {
   const remaining = Date.parse(iso) - now;

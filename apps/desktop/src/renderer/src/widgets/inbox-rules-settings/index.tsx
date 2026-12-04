@@ -392,7 +392,7 @@ export function InboxRulesSettings({
                             tone="muted"
                             className="inline-block max-w-full truncate"
                           >
-                            {item.provider} · limited enforcement
+                            {item.provider}, limited enforcement
                           </Text>
                         </TooltipTrigger>
                         <TooltipContent panel>{item.detail}</TooltipContent>

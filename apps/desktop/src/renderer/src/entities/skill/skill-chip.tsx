@@ -16,8 +16,8 @@ type SkillChipProps = {
 const deliveryLabel = (skill: SkillReference, sent: boolean) => {
   if (skill.delivery === 'instructions')
     return sent
-      ? 'Shared instructions · static snapshot for this message'
-      : 'Shared instructions · validated static snapshot';
+      ? 'Shared instructions, static snapshot for this message'
+      : 'Shared instructions, validated static snapshot';
   return skill.delivery === 'native' ? 'Native skill' : '';
 };
 
@@ -33,7 +33,7 @@ export function SkillChip({
   const details = skill
     ? [
         skill.description,
-        `${skill.source} · ${skill.path}`,
+        `${skill.source}, ${skill.path}`,
         skill.origins?.join(', '),
         deliveryLabel(skill, sent),
         contentHash ? `SHA-256: ${contentHash}` : '',

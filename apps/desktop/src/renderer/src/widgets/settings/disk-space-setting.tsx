@@ -94,7 +94,7 @@ export function DiskSpaceSetting({
     <SettingsRow
       title={
         showComputer
-          ? `Minimum free space (GB) · ${name}`
+          ? `Minimum free space (GB) on ${name}`
           : 'Minimum free space (GB)'
       }
       description={

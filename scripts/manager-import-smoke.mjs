@@ -183,7 +183,7 @@ export async function smokeManagerImport() {
     await shot('picker');
     await importAction.click();
     await guide
-      .getByText('1 imported · 0 already in Nesvo · 0 skipped', { exact: true })
+      .getByText('1 imported, 0 already in Nesvo, 0 skipped', { exact: true })
       .waitFor();
     await shot('result');
     await guide.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -250,7 +250,7 @@ export async function smokeManagerImport() {
       .getByRole('button', { name: 'Import selected', exact: true })
       .click();
     await settings
-      .getByText('0 imported · 1 already in Nesvo · 0 skipped', { exact: true })
+      .getByText('0 imported, 1 already in Nesvo, 0 skipped', { exact: true })
       .waitFor();
     assert.equal(
       await page.evaluate(

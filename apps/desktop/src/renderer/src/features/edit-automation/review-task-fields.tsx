@@ -83,7 +83,7 @@ export function ReviewTaskFields({
               }
               options={profiles.profiles.map(profile => ({
                 value: profile.id,
-                label: `${profile.name} · ${profile.provider}${' '}${
+                label: `${profile.name}, ${profile.provider}${' '}${
                   profile.provider === 'Claude Code'
                     ? modelLabel(profile.model)
                     : profile.model

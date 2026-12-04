@@ -165,7 +165,7 @@ export function InboxRuleSummary({
       )}
       {presentation.report && (
         <HelperText breakAnywhere>
-          Report {presentation.report.status} · {presentation.report.summary}
+          Report {presentation.report.status}, {presentation.report.summary}
         </HelperText>
       )}
       {item.outcome && <HelperText breakAnywhere>{item.outcome}</HelperText>}

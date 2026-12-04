@@ -135,14 +135,14 @@ export function WorktreeRecipeCard(props: WorktreeRecipeCardProps) {
           </>
         }
       >
-        {recipeRunStatusLabels[run.status]} · {run.recipe.name}
+        {recipeRunStatusLabels[run.status]}, {run.recipe.name}
         {ports.length > 0 && !run.released && (
           <Text mono tone="muted">
             {' '}
             {ports.map(port => `:${port}`).join(' ')}
           </Text>
         )}
-        {run.released && <Text tone="muted"> · resources released</Text>}
+        {run.released && <Text tone="muted">, resources released</Text>}
       </StatusMessage>
       {(showOutput || run.status === 'running') && (
         <RecipeSteps run={run} showOutput={showOutput} />

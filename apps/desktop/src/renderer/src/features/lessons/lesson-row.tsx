@@ -116,19 +116,15 @@ export function LessonRow({
         as="div"
         size="xs"
         tone="muted"
-        className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
+        className="flex flex-wrap items-center gap-x-2.5 gap-y-1"
       >
         {inboxContext !== undefined && checkBadge}
         <span title={lesson.project ?? undefined}>
           {lessonScopeText(lesson)}
-          {computerName && <> · {computerName}</>}
+          {computerName && <>, {computerName}</>}
         </span>
         {evidence.map(item => (
-          <span
-            key={item.incidentId}
-            className="inline-flex items-center gap-1.5"
-          >
-            <span aria-hidden="true">·</span>
+          <span key={item.incidentId} className="inline-flex items-center">
             {item.sessionId ? (
               <Button
                 variant="quiet"
@@ -149,16 +145,11 @@ export function LessonRow({
           </span>
         ))}
         {lesson.evidence.length > evidence.length && (
-          <span>· +{lesson.evidence.length - evidence.length} more</span>
+          <span>{lesson.evidence.length - evidence.length} more</span>
         )}
-        {lesson.review && (
-          <span>
-            <span aria-hidden="true">·</span>{' '}
-            <span>Review by {lessonDate(lesson.review)}</span>
-          </span>
-        )}
+        {lesson.review && <span>Review by {lessonDate(lesson.review)}</span>}
         {lesson.enforcedBy !== 'none' && (
-          <span>· enforced by {lesson.enforcedBy}</span>
+          <span>Enforced by {lesson.enforcedBy}</span>
         )}
         {lesson.id && <span className="sr-only">{lesson.id}</span>}
       </Text>

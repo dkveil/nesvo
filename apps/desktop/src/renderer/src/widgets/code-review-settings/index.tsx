@@ -55,11 +55,11 @@ type Removing =
 
 const profileDescription = (profile: ReviewerProfile) =>
   [
-    `${profile.provider} · ${profile.provider === 'Claude Code' ? modelLabel(profile.model) : profile.model}${profile.effort ? ` · ${profile.effort}` : ''}`,
+    `${profile.provider}, ${profile.provider === 'Claude Code' ? modelLabel(profile.model) : profile.model}${profile.effort ? `, ${profile.effort}` : ''}`,
     profile.findingTypes.map(type => findingTypeLabels[type]).join(', '),
-    `${severityLabels[profile.minimumSeverity]} and above · up to ${profile.maxFindings}`,
-    `${toneLabels[profile.tone]} · ${profile.language}${profile.includeSummary ? ' · summary' : ''}`,
-  ].join(' · ');
+    `${severityLabels[profile.minimumSeverity]} and above, up to ${profile.maxFindings}`,
+    `${toneLabels[profile.tone]}, ${profile.language}${profile.includeSummary ? ', summary' : ''}`,
+  ].join(', ');
 
 export function CodeReviewSettings({
   computer,
@@ -242,7 +242,7 @@ export function CodeReviewSettings({
               description={
                 convention.layer === 'global'
                   ? layerLabels.global
-                  : `${layerLabels[convention.layer]} · ${convention.scope}`
+                  : `${layerLabels[convention.layer]}, ${convention.scope}`
               }
             >
               <IconButton

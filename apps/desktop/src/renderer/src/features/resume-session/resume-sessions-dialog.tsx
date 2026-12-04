@@ -89,7 +89,7 @@ function CandidateRow({
         onCheckedChange={value => onCheckedChange(value === true)}
         description={
           <>
-            <span className="block truncate">{details.join(' · ')}</span>
+            <span className="block truncate">{details.join(', ')}</span>
             {!restartOnly && (
               <span className="line-clamp-2 whitespace-normal">{preview}</span>
             )}

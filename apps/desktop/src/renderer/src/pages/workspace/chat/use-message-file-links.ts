@@ -72,7 +72,7 @@ export function useMessageFileLinks({
         : session.parentId
           ? 'Child session'
           : 'Session';
-    return role + ' · ' + session.title;
+    return role + ', ' + session.title;
   };
   return { checkMessageFile, selectedApps, portOwner };
 }

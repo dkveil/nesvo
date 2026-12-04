@@ -35,7 +35,7 @@ function PortRows({ apps, local, owner, onOpen }: RunningAppsProps) {
           app.match === 'folder' ? 'Matched by folder' : '',
         ]
           .filter(Boolean)
-          .join(' · ');
+          .join(', ');
         return (
           <ListItem key={app.pid + ':' + app.port}>
             <ListRow

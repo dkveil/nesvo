@@ -109,9 +109,9 @@ function DecisionHistory({
             <Text size="xs" relaxed>
               {titleCase(entry.actor.kind.replaceAll('-', ' '))}
               {entry.actor.id && (
-                <Text tone="muted"> · {entry.actor.id.slice(0, 8)}</Text>
+                <Text tone="muted">, {entry.actor.id.slice(0, 8)}</Text>
               )}
-              {' · Answer refused (human-only)'}
+              {', answer refused (human-only)'}
             </Text>
             <Text as="div" size="xs" tone="muted" relaxed>
               {formatDateTime(entry.at)}
@@ -338,7 +338,7 @@ export function StepResult({
               : '',
           ]
             .filter(Boolean)
-            .join(' · ')}
+            .join(', ')}
         </HelperText>
       </div>
       {attempts.length > 1 && (
@@ -350,7 +350,7 @@ export function StepResult({
           fullWidth={false}
           options={attempts.map(item => ({
             value: String(item.attempt),
-            label: `${item.iteration ? `Iteration ${item.iteration} · ` : ''}Attempt ${item.attempt} · ${stepStateLabels[item.state]}`,
+            label: `${item.iteration ? `Iteration ${item.iteration}, ` : ''}Attempt ${item.attempt}, ${stepStateLabels[item.state]}`,
           }))}
         />
       )}
@@ -416,7 +416,7 @@ export function StepResult({
                   state={item.status === 'accepted' ? 'passed' : 'failed'}
                 />
               }
-              title={`Attempt ${item.attempt} · ${item.status === 'accepted' ? 'passed' : 'failed'}`}
+              title={`Attempt ${item.attempt}, ${item.status === 'accepted' ? 'passed' : 'failed'}`}
             >
               <Text
                 as="p"
@@ -437,7 +437,7 @@ export function StepResult({
                   className="whitespace-pre-wrap"
                 >
                   <Text tone="default">{finding.label}</Text>
-                  {finding.text ? ` — ${finding.text}` : ''}
+                  {finding.text ? `: ${finding.text}` : ''}
                 </Text>
               ))}
             </Disclosure>
@@ -592,7 +592,7 @@ export function StepResult({
               : '',
           ]
             .filter(Boolean)
-            .join(' · ')}
+            .join(', ')}
         </HelperText>
       )}
     </Text>

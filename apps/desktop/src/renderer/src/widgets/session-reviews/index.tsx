@@ -106,11 +106,11 @@ function ReviewVersion({
         </SectionLabel>
         <HelperText breakAnywhere>
           {review.role === 'worker'
-            ? 'Worker · '
+            ? 'Worker, '
             : review.dependencies.length > 0
-              ? 'Orchestrator · '
+              ? 'Orchestrator, '
               : ''}{' '}
-          {review.provider} · {modelLabel(review.model)} ·{' '}
+          {review.provider}, {modelLabel(review.model)},{' '}
           {reviewDate(review.createdAt)}
         </HelperText>
       </header>
@@ -229,7 +229,7 @@ function ReviewVersion({
                   }
                 >
                   <span className="truncate">
-                    {source?.title ?? 'Worker result'} · version{' '}
+                    {source?.title ?? 'Worker result'}, version{' '}
                     {dependency.version}
                   </span>
                   <ArrowUpRight />

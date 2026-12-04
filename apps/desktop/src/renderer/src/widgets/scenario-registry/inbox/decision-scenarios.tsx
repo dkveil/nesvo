@@ -391,7 +391,7 @@ export const decisionScenarios: Scenario[] = [
   })),
   inbox('33', 'Versioned saved result from an automation', factory => ({
     reviews: [reviewFixture(factory, { version: 3 })],
-    originLabel: () => 'Automation · Checkout health report',
+    originLabel: () => 'Automation: Checkout health report',
   })),
   inbox('34', 'Saved result diff unavailable', factory => ({
     reviews: [

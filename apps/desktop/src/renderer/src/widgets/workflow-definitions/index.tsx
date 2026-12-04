@@ -100,7 +100,7 @@ const phaseCounts = (workflow: ResolvedWorkflow) =>
     }))
     .filter(item => item.count > 0)
     .map(item => `${phaseLabels[item.phase]} ${item.count}`)
-    .join(' · ');
+    .join(', ');
 
 const workflowIssueCount = (
   catalog: DefinitionCatalog,
@@ -126,7 +126,7 @@ const stepMeta = (step: ResolvedStep) =>
     scopeLabels[step.source.scope],
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
 function DefinitionStep({
   step,
@@ -334,7 +334,7 @@ export default function WorkflowDefinitions({
               ? 'Workflows are read from the files on the chosen computer'
               : catalog.workflows.length === 0
                 ? 'No workflows'
-                : `${catalog.workflows.length} ${catalog.workflows.length === 1 ? 'workflow' : 'workflows'} · ${catalog.steps.length} ${catalog.steps.length === 1 ? 'step' : 'steps'}${catalog.issues.length ? ` · ${catalog.issues.length} ${catalog.issues.length === 1 ? 'issue' : 'issues'}` : ''}`}
+                : `${catalog.workflows.length} ${catalog.workflows.length === 1 ? 'workflow' : 'workflows'}, ${catalog.steps.length} ${catalog.steps.length === 1 ? 'step' : 'steps'}${catalog.issues.length ? `, ${catalog.issues.length} ${catalog.issues.length === 1 ? 'issue' : 'issues'}` : ''}`}
           </Text>
           <div className="flex items-center gap-1">
             <Button variant="ghost" onClick={onFlows}>
@@ -430,9 +430,9 @@ export default function WorkflowDefinitions({
                 tone="muted"
                 className="space-y-1 break-all"
               >
-                {catalog.roots.global && <p>Global · {catalog.roots.global}</p>}
+                {catalog.roots.global && <p>Global, {catalog.roots.global}</p>}
                 {catalog.roots.project && (
-                  <p>Project · {catalog.roots.project}</p>
+                  <p>Project, {catalog.roots.project}</p>
                 )}
               </Text>
             </Disclosure>
@@ -523,7 +523,7 @@ export default function WorkflowDefinitions({
                           title:
                             [workflow.description, phaseCounts(workflow)]
                               .filter(Boolean)
-                              .join(' · ') || undefined,
+                              .join(', ') || undefined,
                         }}
                       />
                     </ListItem>
@@ -598,8 +598,7 @@ export default function WorkflowDefinitions({
                             tone="muted"
                             className="max-w-48 shrink-0 truncate"
                           >
-                            {issueScope(catalog, issue)} ·{' '}
-                            {fileName(issue.path)}
+                            {issueScope(catalog, issue)}, {fileName(issue.path)}
                             {issue.line ? `:${issue.line}` : ''}
                           </Text>
                         </Hint>

@@ -164,7 +164,7 @@ export function OrchestrationTrees({
           >
             <PanelHeader
               title="Orchestration"
-              meta={online ? name : `${name} · Offline`}
+              meta={online ? name : `${name} (offline)`}
             />
             <ListGroup className="px-2 py-1">
               {group.map(tree => (

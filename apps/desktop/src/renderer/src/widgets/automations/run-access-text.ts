@@ -39,7 +39,7 @@ export const accessSummary = (job: ScheduledJob) => {
     job.concurrency === 'queue' ? 'waits for the previous run' : '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 };
 
 export const runAccessEntries = (run: ScheduledJobRun, job: ScheduledJob) =>
@@ -77,5 +77,5 @@ export const runAccessLine = (run: ScheduledJobRun) => {
     refused ? `${refused} refused` : '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 };

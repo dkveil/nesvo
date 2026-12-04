@@ -110,18 +110,18 @@ export function GateAutonomy({
     <section className="space-y-2.5 pb-3" aria-label="Gate autonomy">
       <SectionLabel inset>Gate autonomy</SectionLabel>
       <Text as="p" size="ui" weight="medium">
-        {gate} · Level {settings.level} · {levels[settings.level]}
+        {gate}, Level {settings.level}, {levels[settings.level]}
       </Text>
       <HelperText>
         {observations
           ? `${Math.round((100 * agreements) / observations)}% agreement (${agreements} of ${observations})`
           : 'No compared decisions yet'}
-        {' · '}
+        {', '}
         {overrides} overrides
       </HelperText>
       {requested && view.proposal !== null && (
         <Text as="p" size="ui">
-          Proposed level {view.proposal} · {levels[view.proposal]}
+          Proposed level {view.proposal}, {levels[view.proposal]}
         </Text>
       )}
       {requested && view.considerNarrowing && (
@@ -131,7 +131,7 @@ export function GateAutonomy({
         </HelperText>
       )}
       {settings.override && (
-        <HelperText>Last override · {settings.override.reason}</HelperText>
+        <HelperText>Last override, {settings.override.reason}</HelperText>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
         <Field id={`${id}-minimum`} label="Minimum agreements">

@@ -47,7 +47,7 @@ export const Attachment = ({
   const failed = status === 'failed';
   const uploading = status === 'uploading';
   const extension = kind === 'file' && fileExtension(name);
-  const description = [name, detail].filter(Boolean).join(tile ? ' · ' : ', ');
+  const description = [name, detail].filter(Boolean).join(', ');
   const accessibleLabel = tile
     ? [label, description].filter(Boolean).join(' ')
     : (label ?? (kind === 'file' ? 'File' : 'Image')) + ' ' + description;

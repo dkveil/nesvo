@@ -115,7 +115,7 @@ function MergedRow({
         checked={checked}
         disabled={disabled || !isReady(row)}
         onCheckedChange={value => onCheckedChange(value === true)}
-        description={details.join(' · ')}
+        description={details.join(', ')}
       />
       {(finished || blocked || error) && (
         <div className="space-y-0.5 pb-1.5 pl-8 pr-2.5">

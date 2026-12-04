@@ -99,7 +99,7 @@ export function RitualTemplates({ editor }: { editor: AutomationEditorState }) {
                 : undefined,
           ]
             .filter(Boolean)
-            .join(' \u00b7 '),
+            .join(', '),
         }))}
       />
     </Field>

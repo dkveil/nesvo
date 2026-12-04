@@ -19,7 +19,8 @@ export type LaunchRequest = {
 };
 
 const SUBJECT = /^Start (?:child )?workflow (.+?)(?:: (.+))?$/su;
-const FOLDER_PREFIX = 'Folder · ';
+const HOST_SEPARATOR = / · /u;
+const FOLDER = /^Folder · (.+)$/su;
 
 export const launchRequest = (
   item: Pick<HostedInboxItem, 'binding' | 'subject' | 'presentation'>,
@@ -28,14 +29,15 @@ export const launchRequest = (
   const subject = SUBJECT.exec(item.subject);
   const [access = '', location = '', ...prompt] =
     item.presentation.text.split('\n');
-  const [provider = '', model = '', mode = '', isolation] = access.split(' · ');
-  if (!subject || !location.startsWith(FOLDER_PREFIX)) return null;
-  const folder = location.slice(FOLDER_PREFIX.length);
+  const [provider = '', model = '', mode = '', isolation] =
+    access.split(HOST_SEPARATOR);
+  const folder = FOLDER.exec(location)?.[1];
+  if (!subject || !folder) return null;
   const known = providers.find(name => name === provider);
   return {
     workflow: subject[1]!,
     title: subject[2] ?? subject[1]!,
-    agent: [provider, model].filter(Boolean).join(' · '),
+    agent: [provider, model].filter(Boolean).join(', '),
     mode:
       known && mode in modeLabels
         ? modeLabel(known, mode as SessionMode)
@@ -54,4 +56,4 @@ export const launchSentence = (launch: LaunchRequest) =>
     launch.worktree && 'new worktree',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');

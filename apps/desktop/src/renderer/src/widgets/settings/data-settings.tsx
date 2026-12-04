@@ -103,7 +103,7 @@ export function DataSettings({ api, computers }: Props) {
                   {state.status === 'done' && (
                     <>
                       <StatusMessage tone="success">
-                        Backup written · {formatBytes(state.backup.bytes)}
+                        Backup written, {formatBytes(state.backup.bytes)}
                       </StatusMessage>
                       <Text as="div" mono className="min-w-0">
                         <MiddleTruncatedText path value={state.backup.path} />

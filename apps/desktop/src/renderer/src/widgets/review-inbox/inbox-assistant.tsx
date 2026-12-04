@@ -260,12 +260,12 @@ export function InboxAssistant({
               <Heading as="h3">Why this is here</Heading>
               <HelperText>{context.explanation}</HelperText>
               {context.route && (
-                <HelperText>Delivery · {routes[context.route]}</HelperText>
+                <HelperText>Delivery, {routes[context.route]}</HelperText>
               )}
               {context.rule && (
                 <HelperText>
-                  {context.rule.name} · {context.rule.scope} rule · Current
-                  match {context.rule.current}
+                  {context.rule.name}, {context.rule.scope} rule, Current match{' '}
+                  {context.rule.current}
                 </HelperText>
               )}
             </section>

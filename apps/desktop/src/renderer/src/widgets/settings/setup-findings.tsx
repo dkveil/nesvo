@@ -188,7 +188,7 @@ export function SetupFindings({
               </SettingsRow>
               {scan.changes.length > 0 && (
                 <SettingsRow
-                  title={`Setup changed · ${scan.changes.length} ${scan.changes.length === 1 ? 'finding' : 'findings'}`}
+                  title={`Setup changed: ${scan.changes.length} ${scan.changes.length === 1 ? 'finding' : 'findings'}`}
                 >
                   <Button
                     size="sm"
@@ -369,8 +369,8 @@ export function SetupFindings({
                   }
                   description={
                     choice.choice === 'use'
-                      ? 'Use · Awaiting local verification'
-                      : 'Skip · Withheld'
+                      ? 'Use, awaiting local verification'
+                      : 'Skip, withheld'
                   }
                 />
               ))}
@@ -398,7 +398,7 @@ export function SetupFindings({
                       <>
                         <MiddleTruncatedText path value={tool.executable} />
                         <p>
-                          {tool.argument} · {tool.digest.slice(0, 12)}
+                          {tool.argument}, {tool.digest.slice(0, 12)}
                         </p>
                       </>
                     }
@@ -414,7 +414,7 @@ export function SetupFindings({
                   <>
                     <p>{row.description}</p>
                     <p className="mt-1">
-                      {row.source} · {readiness[row.readiness]}
+                      {row.source}, {readiness[row.readiness]}
                     </p>
                   </>
                 }
@@ -509,7 +509,7 @@ export function NewSessionSetupFinding({
           </p>
           {templates.length > 0 && (
             <p>
-              Profile branch templates ·{' '}
+              Profile branch templates,{' '}
               {templates.map(item => item.description).join(', ')}
             </p>
           )}

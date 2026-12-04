@@ -264,7 +264,7 @@ export function ChildDecisions({
               data-inbox-rule={item.rule?.name}
               typeLabel={
                 item.binding === 'external'
-                  ? `${item.sessionTitle} · ${inboxRuleMeta(item)}`
+                  ? `${item.sessionTitle}, ${inboxRuleMeta(item)}`
                   : inboxRuleMeta(item)
               }
               title={

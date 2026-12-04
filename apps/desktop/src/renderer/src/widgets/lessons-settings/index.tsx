@@ -343,7 +343,7 @@ export function LessonsSettings({
           <SettingsRow
             key={incident.id}
             title={incidentKindLabels[incident.kind]}
-            description={`${incident.summary} · ${lessonDate(incident.at)}${incident.proposedAt ? ' · Used for a proposal' : ''}`}
+            description={`${incident.summary}, ${lessonDate(incident.at)}${incident.proposedAt ? ', used for a proposal' : ''}`}
           />
         ))}
       </SettingsSection>

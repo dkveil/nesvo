@@ -36,6 +36,6 @@ export const ruleSummary = (entry: InboxRuleEntry) => {
                   : rule.trigger === 'external'
                     ? `When an external item arrives${rule.pattern ? ` from ${rule.pattern}` : ''}`
                     : `When ${rule.trigger.replaceAll('-', ' ')}`;
-  const route = rule.route ? ` · ${routeLabels[rule.route]}` : '';
+  const route = rule.route ? `, ${routeLabels[rule.route]}` : '';
   return `${when}, Nesvo ${actionLabels[rule.action]}${route}.`;
 };

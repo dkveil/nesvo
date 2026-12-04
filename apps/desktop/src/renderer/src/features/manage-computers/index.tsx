@@ -355,7 +355,7 @@ export function ManageComputers({
               </div>
               <div className="space-y-1">
                 <ComputerStatus status={computer.status}>
-                  {computer.kind === 'local' ? ' · This computer' : ''}
+                  {computer.kind === 'local' ? ' (this computer)' : ''}
                 </ComputerStatus>
                 {computer.ssh && (
                   <HelperText className="truncate">

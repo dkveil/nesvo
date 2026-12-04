@@ -171,7 +171,7 @@ export function RoutinesStep({
   const saveJob = async (input: StarterJob | string) => {
     if (typeof input === 'string') throw new Error(input);
     await api.scheduledJobs.save(hostId, input, null);
-    return 'Added · Paused';
+    return 'Added, paused';
   };
   const addWorkflow = async () => {
     const directory = target.trim();
