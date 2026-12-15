@@ -13,6 +13,7 @@ import {
   EVENT_CHANNEL,
   IpcResult,
 } from '../shared/connection.ts';
+import { ExternalLink } from '../shared/links.ts';
 import type { RendererMethod } from '../shared/renderer-methods.ts';
 
 const unwrap = async (channel: string, params?: unknown) => {
@@ -51,6 +52,26 @@ const api = {
   },
   host: {
     health: call('host.health'),
+  },
+  providers: {
+    status: call('providers.status'),
+    catalog: call('providers.catalog'),
+  },
+  sessions: {
+    list: call('sessions.list'),
+    create: call('sessions.create'),
+    get: call('sessions.get'),
+    send: call('sessions.send'),
+    stop: call('sessions.stop'),
+  },
+  view: {
+    get: call('view.get'),
+    select: call('view.select'),
+  },
+  links: {
+    open: async (url: string) => {
+      await unwrap('links.open', ExternalLink.parse(url));
+    },
   },
   events: {
     subscribe: (listener: (event: HostEvent) => void) => {

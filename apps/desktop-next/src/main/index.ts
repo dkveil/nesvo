@@ -31,7 +31,7 @@ const createWindow = () => {
   );
   guardNavigation(window.webContents);
   window.once('ready-to-show', () => {
-    if (process.env.NESVO_NEXT_SMOKE !== '1') window?.show();
+    window?.show();
   });
   window.on('closed', () => {
     window = null;
