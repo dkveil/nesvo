@@ -1,8 +1,13 @@
 import type { z } from 'zod';
 import { hostMethods } from './host.ts';
+import { providerMethods } from './providers.ts';
+import { sessionMethods, viewMethods } from './sessions.ts';
 
 export const methods = {
   ...hostMethods,
+  ...providerMethods,
+  ...sessionMethods,
+  ...viewMethods,
 } as const;
 
 export type MethodName = keyof typeof methods;
