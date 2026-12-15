@@ -1,0 +1,17 @@
+{
+  "name": "@nesvo/host-next",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/host.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nesvo/contracts-next": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
