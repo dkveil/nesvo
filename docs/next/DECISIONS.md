@@ -1,0 +1,19 @@
+# Nesvo Next decisions
+
+Each entry records a choice made under SPEC section 5 or a rule that asks for a note.
+
+## Phase 0
+
+- **N1 Runtime without a build step for the host.** The host and contracts use erasable TypeScript only, and relative imports carry `.ts`. Node runs `apps/host-next/src/main.ts` directly through its built-in type stripping. Tests import sources directly, and the desktop bundles the host with electron-vite. This removes the separate host build that the old app needed.
+- **N2 No Effect in the new host.** SPEC 2.6 lists the stack as Electron, React, Tailwind, base shadcn components, `node:sqlite`, Zod and Bun workspaces. Effect is not on that list, so the new host uses plain TypeScript with explicit `shutdown` functions. This is the smaller behaviour.
+- **N3 Data directory.** `NESVO_NEXT_DATA_DIR` must be absolute. Without it the host uses `~/.nesvo-next`, separate from the old `<userData>/host`. A relative value is refused at start.
+- **N4 Exclusive ownership.** Copied from `apps/host/src/database.ts` (`lockDataDirectory`): an `ownership.sqlite` file held in `BEGIN EXCLUSIVE` with `busy_timeout = 0` for the host's lifetime. SQLITE_BUSY means another host owns the directory. The second host prints "Another Nesvo Next host already owns the data directory …" and exits with code 2.
+- **N5 Migrations.** Adapted from `openDatabaseSync` in `apps/host/src/database.ts`: `PRAGMA user_version`, a `VACUUM INTO` backup before migrating an existing non-empty database, and refusal of a newer version. Differences: backups go to `<data>/backups/nesvo-next.sqlite.v<from>.<timestamp>.bak`, every migration runs in its own `BEGIN IMMEDIATE` transaction and sets `user_version` before it commits, and the migration list must be numbered 1..n.
+- **N6 Version 1 grows until the first release.** Nothing has been released, so the phase 1 tables are part of migration 1 rather than a version 2. The first schema change after a release becomes migration 2.
+- **N7 Protocol.** A request is `{type:'request', id, method, params}` and a response is `{type:'response', id, ok, result|error}`. An event is `{type:'event', event}`. Methods are named `<domain>.<action>`. The router picks the domain router from the prefix, validates params and results with the method's Zod schemas, and answers every failure with a typed `error.code`: `invalid_request`, `unknown_method`, `invalid_params`, a domain code, or `internal` with a generic message. The old host answered `{type:'error', code:'invalid-request'}`; the new codes are more specific but keep the same rule: the host never crashes on input.
+- **N8 Transports.** The standalone host (`src/main.ts`) speaks newline-delimited JSON on stdio; tests and the smoke blocker use it. The desktop forks `host-entry.js` with `utilityProcess.fork` and talks over the parent port, as the old desktop did (`apps/desktop/src/main/host-entry.ts`).
+- **N9 CSP.** The meta-tag policy keeps every old directive and narrows it further: `default-src 'none'` instead of `'self'`, no `blob:` images, and explicit `'none'` for forms, frames, workers, media and manifests. `tests/window.test.mjs` compares it with the old policy directive by directive.
+- **N10 Connection error.** When the host exits or does not answer `host.health` within 10 s, the desktop shows "Can't connect to the Nesvo Next host" with the last line the host printed to stderr and a Retry button.
+- **N11 Smoke display.** On Linux without `DISPLAY`, `scripts/next-smoke.mjs` re-runs itself under `xvfb-run -a`.
+- **N12 Dependencies.** The new workspaces use only versions already in `bun.lock`. No dependency was added.
+- **N13 Base components.** `src/renderer/src/shared/ui/button.tsx` is a trimmed copy of `apps/desktop/src/renderer/src/shared/ui/button.tsx` (shadcn base button). The colour tokens in `styles.css` are a subset of the old dark tokens in `apps/desktop/src/renderer/src/styles.css`.
