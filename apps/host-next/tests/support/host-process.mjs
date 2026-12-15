@@ -34,10 +34,11 @@ export const temporaryEnvironment = t => {
   return { root, home, data, workspace, environment };
 };
 
-export const startHost = (environment, t) => {
+export const startHost = (environment, t, options = {}) => {
   const child = spawn(process.execPath, [hostEntry], {
     env: environment,
     stdio: ['pipe', 'pipe', 'pipe'],
+    ...options,
   });
   const pending = new Map();
   const events = [];

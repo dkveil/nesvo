@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { startHost, temporaryEnvironment } from './support/host-process.mjs';
@@ -127,4 +127,35 @@ test('P1 the first message creates the session and starts a read-only turn on ea
       ['claude', 'opus', 'high'],
     ],
   );
+});
+
+test('P1-3 the host refuses a folder it cannot read', async t => {
+  const { environment, root, data, home, workspace } = temporaryEnvironment(t);
+  const locked = join(root, 'locked');
+  mkdirSync(locked);
+  chmodSync(locked, 0o000);
+  const asRoot = process.getuid?.() === 0;
+  if (asRoot)
+    for (const directory of [
+      root,
+      data,
+      home,
+      workspace,
+      environment.NESVO_NEXT_FIXTURE_STATE,
+    ])
+      chmodSync(directory, 0o777);
+  const host = await startHost(
+    environment,
+    t,
+    asRoot ? { uid: 65534, gid: 65534 } : {},
+  ).ready();
+  await assert.rejects(
+    createSession(host, locked, 'claude', 'Read this'),
+    error =>
+      error.code === 'invalid_folder' && /cannot be read/.test(error.message),
+  );
+  assert.deepEqual((await host.request('sessions.list')).sessions, []);
+  assert.deepEqual(runs(environment), []);
+  await host.stop();
+  chmodSync(locked, 0o700);
 });
