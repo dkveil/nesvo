@@ -43,7 +43,6 @@ export const temporaryProfile = () => {
     HOME: home,
     XDG_CONFIG_HOME: join(home, '.config'),
     NESVO_NEXT_DATA_DIR: data,
-    NESVO_NEXT_SMOKE: '1',
     NESVO_NEXT_CLAUDE_EXECUTABLE: join(fixtures, 'claude.mjs'),
     NESVO_NEXT_CODEX_EXECUTABLE: join(fixtures, 'codex.mjs'),
     NESVO_NEXT_FIXTURE_STATE: state,

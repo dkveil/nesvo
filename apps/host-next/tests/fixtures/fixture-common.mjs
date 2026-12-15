@@ -39,17 +39,12 @@ export const scenarioOf = prompt => {
 
 export const MARKDOWN_ATTACK = [
   '# Report',
-  '',
   'Plain **bold** text with `inline code`.',
-  '',
-  '```js',
-  'const answer = 42;',
-  '```',
-  '',
+  '```js\nconst answer = 42;\n```',
   '<script>window.__markdownScriptRan = true</script>',
   '<img src="https://example.com/tracker.png" onerror="window.__markdownScriptRan = true">',
   '![remote](https://example.com/remote.png)',
   '[unsafe link](javascript:window.__markdownScriptRan=true)',
   '[safe link](https://example.com/docs)',
   '<iframe src="https://example.com"></iframe>',
-].join('\n');
+].join('\n\n');
