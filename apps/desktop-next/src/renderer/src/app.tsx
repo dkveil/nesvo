@@ -1,5 +1,6 @@
 import { ConnectionError } from '@/features/connection/connection-error';
 import { useConnection } from '@/features/connection/use-connection';
+import { WorkspaceView } from '@/features/workspace/workspace';
 
 export function App() {
   const { state, retry } = useConnection();
@@ -13,9 +14,5 @@ export function App() {
         Connecting to the host…
       </main>
     );
-  return (
-    <main className="flex h-full items-center justify-center text-sm text-muted-foreground">
-      Connected to the host (schema version {state.health.schemaVersion})
-    </main>
-  );
+  return <WorkspaceView key={state.health.startedAt} />;
 }
