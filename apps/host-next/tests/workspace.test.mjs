@@ -58,6 +58,10 @@ test('P0-1 the three workspaces are registered and covered by the root scripts',
     rootPackage.scripts['test:next'],
     /apps\/desktop-next\/tests\/\*\.test\.mjs/,
   );
+  assert.match(
+    rootPackage.scripts['smoke:next'],
+    /&& node scripts\/next-smoke\.mjs$/,
+  );
 });
 
 test('P0-2 ESLint rejects a 601-line file in every new workspace', async () => {
