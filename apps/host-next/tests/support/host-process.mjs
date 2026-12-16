@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,41 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const hostEntry = resolve(here, '../../src/main.ts');
 export const fixtures = resolve(here, '../fixtures');
 
+const hostsByState = new Map();
+
+const stopTree = host => {
+  if (process.platform === 'win32' && host.child.exitCode === null)
+    spawnSync('taskkill', ['/PID', String(host.child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+  return host.stop('SIGKILL');
+};
+
+const removeRoot = async (root, environment) => {
+  const key = environment.NESVO_NEXT_FIXTURE_STATE;
+  const hosts = [...(hostsByState.get(key) ?? [])];
+  hostsByState.delete(key);
+  await Promise.all(hosts.map(stopTree));
+  const remove = () =>
+    rmSync(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    });
+  try {
+    remove();
+  } catch (error) {
+    if (process.platform !== 'win32') throw error;
+    process.once('exit', () => {
+      try {
+        remove();
+      } catch {}
+    });
+  }
+};
+
 export const temporaryEnvironment = t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'nesvo-next-test-')));
   const home = join(root, 'home');
@@ -17,7 +52,6 @@ export const temporaryEnvironment = t => {
   const workspace = join(root, 'workspace');
   for (const directory of [home, data, workspace])
     mkdirSync(directory, { recursive: true });
-  t?.after(() => rmSync(root, { recursive: true, force: true }));
   const environment = {
     PATH: process.env.PATH ?? '',
     HOME: home,
@@ -31,6 +65,8 @@ export const temporaryEnvironment = t => {
     NODE_NO_WARNINGS: '1',
   };
   mkdirSync(environment.NESVO_NEXT_FIXTURE_STATE, { recursive: true });
+  hostsByState.set(environment.NESVO_NEXT_FIXTURE_STATE, new Set());
+  t?.after(() => removeRoot(root, environment));
   return { root, home, data, workspace, environment };
 };
 
@@ -123,11 +159,14 @@ export const startHost = (environment, t, options = {}) => {
       return host;
     },
     stop: async (signal = 'SIGTERM') => {
-      if (child.exitCode === null && child.signalCode === null)
-        child.kill(signal);
+      if (child.exitCode !== null || child.signalCode !== null) return exited;
+      if (process.platform === 'win32' && signal === 'SIGTERM')
+        child.stdin.end();
+      else child.kill(signal);
       return exited;
     },
   };
+  hostsByState.get(environment.NESVO_NEXT_FIXTURE_STATE)?.add(host);
   t?.after(() => host.stop('SIGKILL'));
   return host;
 };

@@ -87,7 +87,11 @@ for (const provider of ['claude', 'codex']) {
           .messages.length === 2,
     );
     await first.stop('SIGKILL');
-    process.kill(hold.pid, 'SIGKILL');
+    try {
+      process.kill(hold.pid, 'SIGKILL');
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+    }
     await waitUntil(() => !alive(hold.pid));
 
     const second = await startHost(environment, t).ready();
