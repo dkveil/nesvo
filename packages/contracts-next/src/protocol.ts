@@ -10,6 +10,10 @@ export const ErrorCode = z.enum([
   'no_active_turn',
   'provider_unavailable',
   'invalid_model',
+  'mode_unavailable',
+  'full_access_locked',
+  'approval_mismatch',
+  'approval_not_pending',
   'host_unavailable',
   'internal',
 ]);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SessionMode } from './modes.ts';
 
 export const ProviderId = z.enum(['claude', 'codex']);
 export type ProviderId = z.infer<typeof ProviderId>;
@@ -46,6 +47,7 @@ export const ModelCatalog = z.object({
   provider: ProviderId,
   models: z.array(ModelOption).min(1),
   defaultModel: z.string(),
+  modes: z.array(SessionMode).min(1),
 });
 export type ModelCatalog = z.infer<typeof ModelCatalog>;
 
@@ -57,5 +59,12 @@ export const providerMethods = {
   'providers.catalog': {
     params: z.object({ provider: ProviderId }).strict(),
     result: ModelCatalog,
+  },
+  'providers.modes': {
+    params: z.object({ provider: ProviderId }).strict(),
+    result: z.object({
+      provider: ProviderId,
+      modes: z.array(SessionMode).min(1),
+    }),
   },
 } as const;

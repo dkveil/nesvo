@@ -15,14 +15,15 @@ const backups = directory => {
   }
 };
 
-test('P0-4 a new data directory gets schema version 1 without a backup', t => {
+test('P0-4 a new data directory gets the current schema version, starting at 1, without a backup', t => {
   const { data } = temporaryEnvironment(t);
   const opened = openDatabase(data);
   t.after(() => opened.database.close());
   assert.equal(schemaMigrations[0].version, 1);
+  assert.equal(schemaMigrations.length, 2);
   assert.equal(
     opened.database.prepare('PRAGMA user_version').get().user_version,
-    1,
+    schemaMigrations.length,
   );
   assert.equal(opened.backup, null);
   assert.deepEqual(backups(data), []);
@@ -130,4 +131,37 @@ test('P0-4 a file that is not a database is refused without being overwritten', 
   );
   const host = startHost(environment, t);
   assert.equal((await host.exited).code, 2);
+});
+
+test('P0-4 a phase 1 version 1 database migrates to version 2 with a backup and keeps its sessions', async t => {
+  const { data, environment, workspace } = temporaryEnvironment(t);
+  openDatabase(data, schemaMigrations.slice(0, 1)).database.close();
+  const seed = new DatabaseSync(join(data, 'nesvo-next.sqlite'));
+  seed.exec(`
+    INSERT INTO sessions (id, provider, model, effort, folder, title, status, provider_thread_id, provider_initialized, created_at, last_activity_at)
+    VALUES ('s1', 'claude', 'default', NULL, '${workspace.replaceAll("'", "''")}', 'Old session', 'completed', '11111111-1111-4111-8111-111111111111', 1, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+    INSERT INTO turns (id, session_id, status, started_at, ended_at) VALUES ('t1', 's1', 'completed', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:01.000Z');
+    INSERT INTO messages (id, session_id, seq, turn_id, kind, text, created_at) VALUES ('m1', 's1', 0, NULL, 'operator', 'Hello', '2026-12-01T00:00:00.000Z');
+  `);
+  assert.equal(seed.prepare('PRAGMA user_version').get().user_version, 1);
+  seed.close();
+  const host = await startHost(environment, t).ready();
+  const health = await host.request('host.health');
+  assert.equal(health.schemaVersion, 2);
+  const files = backups(data);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^nesvo-next\.sqlite\.v1\./);
+  const { session, messages } = await host.request('sessions.get', {
+    sessionId: 's1',
+  });
+  assert.equal(session.title, 'Old session');
+  assert.equal(session.mode, 'read-only');
+  assert.equal(session.awaitingApproval, false);
+  assert.deepEqual(
+    messages.map(message => [message.text, message.mode, message.approval]),
+    [['Hello', null, null]],
+  );
+  assert.deepEqual(await host.request('settings.get'), {
+    fullAccessEnabled: false,
+  });
 });

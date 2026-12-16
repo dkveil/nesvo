@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { Approval } from './approvals.ts';
+import { DEFAULT_SESSION_MODE, SessionMode } from './modes.ts';
 import { ProviderId } from './providers.ts';
 
 export const MAX_TITLE_LENGTH = 100;
@@ -22,6 +24,8 @@ export const Session = z.object({
   folder: z.string(),
   title: z.string(),
   status: SessionStatus,
+  mode: SessionMode,
+  awaitingApproval: z.boolean(),
   createdAt: z.string(),
   lastActivityAt: z.string(),
 });
@@ -36,6 +40,7 @@ export const MessageKind = z.enum([
   'tool',
   'error',
   'notice',
+  'approval',
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 
@@ -48,6 +53,8 @@ export const Message = z.object({
   toolName: z.string().nullable(),
   toolStatus: ToolStatus.nullable(),
   streaming: z.boolean(),
+  mode: SessionMode.nullable(),
+  approval: Approval.nullable(),
   createdAt: z.string(),
 });
 export type Message = z.infer<typeof Message>;
@@ -62,6 +69,8 @@ export const CreateSessionParams = z
     effort: z.string().min(1).max(64).nullable(),
     folder: z.string().max(4096),
     text: MessageText,
+    mode: SessionMode.default(DEFAULT_SESSION_MODE),
+    confirmFullAccess: z.boolean().default(false),
   })
   .strict();
 export type CreateSessionParams = z.infer<typeof CreateSessionParams>;
@@ -79,7 +88,14 @@ export const sessionMethods = {
     result: z.object({ session: Session, messages: z.array(Message) }),
   },
   'sessions.send': {
-    params: z.object({ sessionId: SessionId, text: MessageText }).strict(),
+    params: z
+      .object({
+        sessionId: SessionId,
+        text: MessageText,
+        mode: SessionMode.optional(),
+        confirmFullAccess: z.boolean().default(false),
+      })
+      .strict(),
     result: SessionResult,
   },
   'sessions.stop': {
