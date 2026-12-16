@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowUpIcon, SquareIcon } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Textarea } from '@/shared/ui/textarea';
@@ -8,12 +9,16 @@ export function Composer({
   onSend,
   canSend,
   onStop,
+  onCycleMode,
+  toolbar,
 }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
   canSend: boolean;
   onStop?: (() => void) | null;
+  onCycleMode?: () => void;
+  toolbar?: ReactNode;
 }) {
   return (
     <form
@@ -31,6 +36,11 @@ export function Composer({
         className="border-0 focus-visible:ring-0"
         onChange={event => onChange(event.target.value)}
         onKeyDown={event => {
+          if (event.key === 'Tab' && event.shiftKey && onCycleMode) {
+            event.preventDefault();
+            onCycleMode();
+            return;
+          }
           if (
             event.key === 'Enter' &&
             !event.shiftKey &&
@@ -41,7 +51,8 @@ export function Composer({
           }
         }}
       />
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center gap-2">
+        <div className="mr-auto flex items-center">{toolbar}</div>
         {onStop ? (
           <Button type="button" variant="outline" size="sm" onClick={onStop}>
             <SquareIcon />

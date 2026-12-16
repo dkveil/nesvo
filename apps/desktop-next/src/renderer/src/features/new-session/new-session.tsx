@@ -1,12 +1,17 @@
 import { useId, useState } from 'react';
 import {
+  DEFAULT_SESSION_MODE,
   PROVIDER_LABELS,
+  modeDescription,
+  modeLabel,
   type CreateSessionParams,
   type ModelOption,
   type ProviderId,
 } from '@nesvo/contracts-next';
 import { errorMessage } from '@/features/workspace/use-workspace';
 import { Composer } from '@/features/conversation/composer';
+import { ModeControls, ModeNotices } from '@/features/modes/mode-controls';
+import { useModeSelection } from '@/features/modes/use-mode-selection';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import {
@@ -46,6 +51,14 @@ export function NewSession({
     folder: useId(),
   };
   const models = catalog?.status === 'ready' ? catalog.catalog.models : [];
+  const selection = useModeSelection({
+    initial: DEFAULT_SESSION_MODE,
+    offered:
+      catalog?.status === 'ready'
+        ? catalog.catalog.modes
+        : [DEFAULT_SESSION_MODE],
+    isFullAccessGranted: false,
+  });
   const defaultModel =
     catalog?.status === 'ready'
       ? models.find(entry => entry.id === catalog.catalog.defaultModel)
@@ -80,7 +93,10 @@ export function NewSession({
         effort: effort === PROVIDER_DEFAULT_EFFORT ? null : effort,
         folder,
         text,
+        mode: selection.mode,
+        confirmFullAccess: selection.confirmFullAccess,
       });
+      selection.sent();
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -177,20 +193,28 @@ export function NewSession({
             {unavailable}
           </p>
         ) : null}
-        <Composer
-          value={text}
-          onChange={setText}
-          onSend={submit}
-          canSend={canSend && Boolean(text.trim())}
-        />
+        <div>
+          <ModeNotices selection={selection} />
+          <Composer
+            value={text}
+            onChange={setText}
+            onSend={submit}
+            canSend={canSend && Boolean(text.trim())}
+            onCycleMode={selection.cycle}
+            toolbar={<ModeControls provider={provider} selection={selection} />}
+          />
+        </div>
         {error ? (
           <p role="alert" className="text-sm text-error-foreground">
             {error}
           </p>
         ) : null}
-        <p className="text-xs text-muted-foreground">
-          Sessions run read-only: Claude Code in Plan mode, Codex in the
-          read-only sandbox.
+        <p
+          aria-label="Mode description"
+          className="text-xs text-muted-foreground"
+        >
+          {modeLabel(provider, selection.mode)}:{' '}
+          {modeDescription(provider, selection.mode)}
         </p>
       </div>
     </section>

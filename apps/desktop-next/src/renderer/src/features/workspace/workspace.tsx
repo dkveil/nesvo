@@ -32,7 +32,12 @@ export function WorkspaceView() {
             key={workspace.selected.id}
             session={workspace.selected}
             messages={workspace.messages}
-            onSend={text => workspace.send(workspace.selected?.id ?? '', text)}
+            onSend={(text, options) =>
+              workspace.send(workspace.selected?.id ?? '', text, options)
+            }
+            onDecide={(approval, decision) =>
+              workspace.decide(workspace.selected?.id ?? '', approval, decision)
+            }
             onStop={() => workspace.stop(workspace.selected?.id ?? '')}
           />
         )}

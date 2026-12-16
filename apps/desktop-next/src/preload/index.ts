@@ -56,6 +56,7 @@ const api = {
   providers: {
     status: call('providers.status'),
     catalog: call('providers.catalog'),
+    modes: call('providers.modes'),
   },
   sessions: {
     list: call('sessions.list'),
@@ -63,6 +64,13 @@ const api = {
     get: call('sessions.get'),
     send: call('sessions.send'),
     stop: call('sessions.stop'),
+  },
+  approvals: {
+    decide: call('approvals.decide'),
+  },
+  settings: {
+    get: call('settings.get'),
+    setFullAccess: call('settings.setFullAccess'),
   },
   view: {
     get: call('view.get'),

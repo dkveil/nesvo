@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  Approval,
+  ApprovalDecision,
   CreateSessionParams,
   HostEvent,
   Message,
   Session,
+  SessionMode,
 } from '@nesvo/contracts-next';
 
 const byActivity = (sessions: Session[]) =>
@@ -101,8 +104,22 @@ export const useWorkspace = () => {
     messages,
     select,
     create,
-    send: (sessionId: string, text: string) =>
-      api.sessions.send({ sessionId, text }),
+    send: (
+      sessionId: string,
+      text: string,
+      options: { mode: SessionMode; confirmFullAccess: boolean },
+    ) => api.sessions.send({ sessionId, text, ...options }),
+    decide: (
+      sessionId: string,
+      approval: Approval,
+      decision: ApprovalDecision,
+    ) =>
+      api.approvals.decide({
+        sessionId,
+        turnId: approval.turnId,
+        approvalId: approval.id,
+        decision,
+      }),
     stop: (sessionId: string) => api.sessions.stop({ sessionId }),
   };
 };

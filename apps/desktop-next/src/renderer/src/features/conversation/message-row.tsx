@@ -1,6 +1,11 @@
-import type { Message } from '@nesvo/contracts-next';
+import type {
+  Approval,
+  ApprovalDecision,
+  Message,
+} from '@nesvo/contracts-next';
 import { CheckIcon, LoaderIcon, XIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { ApprovalCard } from './approval-card';
 import { AgentMarkdown } from './markdown';
 
 const TOOL_ICON = {
@@ -13,8 +18,21 @@ const TOOL_ICON = {
   ),
 };
 
-export function MessageRow({ message }: { message: Message }) {
+export function MessageRow({
+  message,
+  onDecide,
+}: {
+  message: Message;
+  onDecide: (
+    approval: Approval,
+    decision: ApprovalDecision,
+  ) => Promise<unknown>;
+}) {
   switch (message.kind) {
+    case 'approval':
+      return message.approval ? (
+        <ApprovalCard approval={message.approval} onDecide={onDecide} />
+      ) : null;
     case 'operator':
       return (
         <article aria-label="Your message" className="flex justify-end">

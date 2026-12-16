@@ -1,5 +1,5 @@
 import type { Session } from '@nesvo/contracts-next';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, ShieldAlertIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { STATUS_LABELS, STATUS_TONE } from './status-labels';
@@ -45,15 +45,31 @@ export function SessionList({
                     session.id === selectedId && 'bg-accent',
                   )}
                 >
-                  <span className="truncate">{session.title}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {session.mode === 'full-access' ? (
+                      <ShieldAlertIcon
+                        role="img"
+                        aria-label="Full access"
+                        className="size-3.5 shrink-0 text-error-foreground"
+                      />
+                    ) : null}
+                    <span className="truncate">{session.title}</span>
+                  </span>
                   <span
                     data-status={session.status}
+                    data-awaiting-approval={
+                      session.awaitingApproval || undefined
+                    }
                     className={cn(
                       'shrink-0 text-xs',
-                      STATUS_TONE[session.status],
+                      session.awaitingApproval
+                        ? 'font-medium text-foreground'
+                        : STATUS_TONE[session.status],
                     )}
                   >
-                    {STATUS_LABELS[session.status]}
+                    {session.awaitingApproval
+                      ? 'Needs you'
+                      : STATUS_LABELS[session.status]}
                   </span>
                 </button>
               </li>
