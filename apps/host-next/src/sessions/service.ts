@@ -1,11 +1,18 @@
 import {
   HostRequestError,
+  PROVIDER_LABELS,
+  modeLabel,
   type CreateSessionParams,
   type HostEvent,
   type ModelCatalog,
+  type ProviderId,
+  type SessionMode,
 } from '@nesvo/contracts-next';
+import type { ProviderAdapter } from '../providers/adapter.ts';
 import type { ProviderRegistry } from '../providers/registry.ts';
+import type { ApprovalStore } from './approval-store.ts';
 import { validateFolder } from './folder.ts';
+import type { FullAccess } from './full-access.ts';
 import { publicSession, type SessionStore } from './store.ts';
 import { deriveTitle } from './title.ts';
 import { createTurnRunner } from './turn-runner.ts';
@@ -31,13 +38,34 @@ const validateModel = (
     );
 };
 
+const requireOffered = (
+  provider: ProviderId,
+  mode: SessionMode,
+  offered: readonly SessionMode[],
+) => {
+  if (!offered.includes(mode))
+    throw new HostRequestError(
+      'mode_unavailable',
+      `The installed ${PROVIDER_LABELS[provider]} does not offer ${modeLabel(provider, mode)}. Choose another mode.`,
+    );
+};
+
+export type SendParams = {
+  sessionId: string;
+  text: string;
+  mode?: SessionMode | undefined;
+  confirmFullAccess: boolean;
+};
+
 export const createSessionService = (
   store: SessionStore,
+  approvals: ApprovalStore,
+  fullAccess: FullAccess,
   providers: ProviderRegistry,
   emit: (event: HostEvent) => void,
   diagnostics: (message: string) => void,
 ) => {
-  const runner = createTurnRunner(store, emit, diagnostics);
+  const runner = createTurnRunner(store, approvals, emit, diagnostics);
   let closing = false;
   runner.recover();
 
@@ -49,6 +77,19 @@ export const createSessionService = (
         'Session not found. Refresh the list.',
       );
     return session;
+  };
+  const resolveMode = async (
+    adapter: ProviderAdapter,
+    mode: SessionMode,
+    currentGrant: string | null,
+    confirm: boolean,
+    offered?: readonly SessionMode[],
+  ) => {
+    if (mode !== 'read-only')
+      requireOffered(adapter.id, mode, offered ?? (await adapter.modes()));
+    return mode === 'full-access'
+      ? fullAccess.grant(currentGrant, confirm)
+      : null;
   };
   const refuseWhileClosing = () => {
     if (closing)
@@ -68,7 +109,15 @@ export const createSessionService = (
       refuseWhileClosing();
       const folder = validateFolder(params.folder);
       const adapter = providers[params.provider];
-      validateModel(await adapter.catalog(), params.model, params.effort);
+      const catalog = await adapter.catalog();
+      validateModel(catalog, params.model, params.effort);
+      const grant = await resolveMode(
+        adapter,
+        params.mode,
+        null,
+        params.confirmFullAccess,
+        catalog.modes,
+      );
       refuseWhileClosing();
       const { session, message } = store.transaction(() => {
         const created = store.insertSession({
@@ -78,6 +127,8 @@ export const createSessionService = (
           folder,
           title: deriveTitle(params.text),
           providerThreadId: adapter.newThreadId(),
+          mode: params.mode,
+          fullAccessGrant: grant,
         });
         return {
           session: created,
@@ -86,6 +137,7 @@ export const createSessionService = (
             turnId: null,
             kind: 'operator',
             text: params.text,
+            mode: params.mode,
           }),
         };
       });
@@ -94,24 +146,41 @@ export const createSessionService = (
       runner.start(session, adapter, params.text);
       return { session: publicSession(store.requireSession(session.id)) };
     },
-    send: async (sessionId: string, text: string) => {
+    send: async ({ sessionId, text, mode, confirmFullAccess }: SendParams) => {
       refuseWhileClosing();
       const session = requireSession(sessionId);
-      if (
-        runner.isActive(sessionId) ||
-        session.status === 'running' ||
-        session.status === 'stopping'
-      )
-        throw new HostRequestError('turn_active', TURN_ACTIVE_MESSAGE);
-      const { updated, message } = store.transaction(() => ({
-        message: store.appendMessage({
-          sessionId,
-          turnId: null,
-          kind: 'operator',
-          text,
-        }),
-        updated: store.setStatus(sessionId, 'running'),
-      }));
+      const refuseIfActive = () => {
+        const current = requireSession(sessionId);
+        if (
+          runner.isActive(sessionId) ||
+          current.status === 'running' ||
+          current.status === 'stopping'
+        )
+          throw new HostRequestError('turn_active', TURN_ACTIVE_MESSAGE);
+      };
+      refuseIfActive();
+      const nextMode = mode ?? session.mode;
+      const grant = await resolveMode(
+        providers[session.provider],
+        nextMode,
+        session.fullAccessGrant,
+        confirmFullAccess,
+      );
+      refuseWhileClosing();
+      refuseIfActive();
+      const { updated, message } = store.transaction(() => {
+        store.setMode(sessionId, nextMode, grant);
+        return {
+          message: store.appendMessage({
+            sessionId,
+            turnId: null,
+            kind: 'operator',
+            text,
+            mode: nextMode,
+          }),
+          updated: store.setStatus(sessionId, 'running'),
+        };
+      });
       runner.emitMessage(message);
       runner.emitSession(updated);
       runner.start(updated, providers[updated.provider], text);
@@ -140,6 +209,21 @@ export const createSessionService = (
       store.setView(sessionId);
       return { selectedSessionId: sessionId };
     },
+    stopFullAccessTurns: async () => {
+      const running = store
+        .activeSessions()
+        .filter(
+          session =>
+            session.mode === 'full-access' &&
+            !fullAccess.isGranted(session.fullAccessGrant) &&
+            runner.isActive(session.id),
+        );
+      for (const session of running) {
+        runner.emitSession(store.setStatus(session.id, 'stopping', false));
+        await runner.stop(session.id, 'stop');
+      }
+    },
+    runner,
     shutdown: async () => {
       closing = true;
       await runner.shutdown();

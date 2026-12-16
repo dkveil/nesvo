@@ -11,5 +11,9 @@ export const providerRouter = (providers: ProviderRegistry): DomainRouter => ({
       ]),
     }),
     'providers.catalog': async ({ provider }) => providers[provider].catalog(),
+    'providers.modes': async ({ provider }) => ({
+      provider,
+      modes: await providers[provider].modes(),
+    }),
   },
 });

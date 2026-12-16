@@ -5,6 +5,7 @@ import type {
   TurnOutcome,
 } from '../providers/adapter.ts';
 import { errorText } from '../providers/redact.ts';
+import type { ApprovalStore } from './approval-store.ts';
 import {
   publicSession,
   type SessionRecord,
@@ -25,6 +26,7 @@ export type ActiveTurn = {
 
 export const createTurnRunner = (
   store: SessionStore,
+  approvals: ApprovalStore,
   emit: (event: HostEvent) => void,
   diagnostics: (message: string) => void,
 ) => {
@@ -46,6 +48,14 @@ export const createTurnRunner = (
       );
   };
 
+  const closePendingApprovals = (
+    turnId: string,
+    status: 'withdrawn' | 'interrupted',
+  ) => {
+    for (const approval of approvals.pendingForTurn(turnId))
+      emitMessage(approvals.resolve(approval.id, status));
+  };
+
   const settle = (turn: ActiveTurn, outcome: TurnOutcome) => {
     if (active.get(turn.sessionId) !== turn) return;
     const final: TurnOutcome =
@@ -53,6 +63,10 @@ export const createTurnRunner = (
         ? { status: 'interrupted', cause: HOST_SHUTDOWN_NOTICE }
         : outcome;
     closeOpenMessages(turn.turnId);
+    closePendingApprovals(
+      turn.turnId,
+      final.status === 'completed' ? 'withdrawn' : 'interrupted',
+    );
     if (final.status === 'stopped')
       emitMessage(
         store.appendMessage({
@@ -81,7 +95,7 @@ export const createTurnRunner = (
     adapter: ProviderAdapter,
     prompt: string,
   ) => {
-    const turnId = store.insertTurn(session.id);
+    const turnId = store.insertTurn(session.id, session.mode);
     const segments = new Map<string, string>();
     const tools = new Map<string, string>();
     let resolveSettled: () => void = () => {};
@@ -99,7 +113,28 @@ export const createTurnRunner = (
       event: Parameters<Parameters<ProviderAdapter['startTurn']>[1]>[0],
     ) => {
       if (active.get(session.id) !== turn) return;
-      if (event.type === 'thread') {
+      if (event.type === 'approval') {
+        if (approvals.byProviderRequest(turnId, event.request.requestId))
+          return;
+        emitMessage(
+          approvals.insert({
+            sessionId: session.id,
+            turnId,
+            providerRequestId: event.request.requestId,
+            kind: event.request.kind,
+            title: event.request.title,
+            subject: event.request.subject,
+            detail: event.request.detail,
+            reason: event.request.reason,
+          }),
+        );
+        emitSession(store.requireSession(session.id));
+      } else if (event.type === 'approval-withdrawn') {
+        const approval = approvals.byProviderRequest(turnId, event.requestId);
+        if (approval?.status !== 'pending') return;
+        emitMessage(approvals.resolve(approval.id, 'withdrawn'));
+        emitSession(store.requireSession(session.id));
+      } else if (event.type === 'thread') {
         const current = store.requireSession(session.id);
         if (
           current.providerThreadId !== event.threadId ||
@@ -153,6 +188,7 @@ export const createTurnRunner = (
           folder: session.folder,
           model: session.model,
           effort: session.effort,
+          mode: session.mode,
           prompt,
           threadId: session.providerThreadId,
           resume: session.providerInitialized,
@@ -188,6 +224,7 @@ export const createTurnRunner = (
   const recover = () => {
     for (const turn of store.unfinishedTurns()) {
       closeOpenMessages(turn.id);
+      closePendingApprovals(turn.id, 'interrupted');
       store.appendMessage({
         sessionId: turn.sessionId,
         turnId: turn.id,
@@ -205,6 +242,7 @@ export const createTurnRunner = (
     stop,
     recover,
     isActive: (sessionId: string) => active.has(sessionId),
+    activeTurn: (sessionId: string) => active.get(sessionId) ?? null,
     shutdown: async () => {
       await Promise.all(
         [...active.keys()].map(sessionId => stop(sessionId, 'shutdown')),

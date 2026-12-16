@@ -9,8 +9,7 @@ export const sessionRouter = (sessions: SessionService): DomainRouter => ({
     'sessions.list': async () => ({ sessions: sessions.list() }),
     'sessions.get': async ({ sessionId }) => sessions.get(sessionId),
     'sessions.create': async params => sessions.create(params),
-    'sessions.send': async ({ sessionId, text }) =>
-      sessions.send(sessionId, text),
+    'sessions.send': async params => sessions.send(params),
     'sessions.stop': async ({ sessionId }) => sessions.stop(sessionId),
   },
 });
