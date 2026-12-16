@@ -133,6 +133,7 @@
 **/.expo/
 /apps/design-system/generated/
 /apps/design-system/storybook-static/
+/apps/desktop-next/storybook-static/
 /apps/mobile-client/android/
 /apps/mobile-client/ios/
 /apps/web/.next/

@@ -112,6 +112,7 @@ bun.lock
 **/.expo/
 apps/design-system/generated/
 apps/design-system/storybook-static/
+apps/desktop-next/storybook-static/
 apps/mobile-client/android/
 apps/mobile-client/ios/
 apps/mobile-client/expo-env.d.ts

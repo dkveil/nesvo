@@ -50,7 +50,9 @@
     "web": "bun run --cwd apps/web dev",
     "test:next": "node --test --test-concurrency=4 apps/host-next/tests/*.test.mjs apps/desktop-next/tests/*.test.mjs",
     "smoke:next": "bun run --cwd apps/desktop-next build && node scripts/next-smoke.mjs",
-    "dev:next": "bun run --cwd apps/desktop-next dev"
+    "dev:next": "bun run --cwd apps/desktop-next dev",
+    "storybook:next": "bun run --cwd apps/desktop-next storybook",
+    "storybook:build:next": "bun run --cwd apps/desktop-next storybook:build"
   },
   "overrides": {
     "cross-spawn": "^7.1.2",

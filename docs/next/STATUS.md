@@ -60,6 +60,10 @@ Use a scratch folder, a cheap model and `bun run dev:next`. For each provider (C
   - `bun run smoke:next` passes, including every P1-12 to P1-18 step.
 - Linux and macOS: not run in this session.
 
+## Scenario review
+
+- `bun run storybook:next` serves every phase 1 screen state as a named story on http://127.0.0.1:6107 (N44).
+
 ## UNVERIFIED provider behaviour
 
 These rely on CLI behaviour that neither the old adapters, their fixtures nor the current official docs confirm. Each stays behind `src/providers/adapter.ts`.

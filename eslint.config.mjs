@@ -86,6 +86,7 @@ const typed = [
   'apps/host-next/src/**/*.ts',
   'apps/desktop-next/src/**/*.{ts,tsx}',
   'apps/desktop-next/*.ts',
+  'apps/desktop-next/.storybook/**/*.{ts,tsx}',
   'packages/contracts-next/src/**/*.ts',
 ];
 export default tseslint.config(
@@ -93,6 +94,7 @@ export default tseslint.config(
     ignores: [
       'apps/design-system/generated/**',
       'apps/design-system/storybook-static/**',
+      'apps/desktop-next/storybook-static/**',
       '**/dist/**',
       '**/node_modules/**',
       '**/release/**',
