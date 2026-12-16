@@ -392,21 +392,41 @@ test('P1-14 Read-only never asks (codex)', async t => {
   );
 });
 
-test('P1-17 an approval outside the supported scope is declined and the turn fails visibly (codex)', async t => {
-  const { host, session, environment } = await start(
+for (const [scenario, label] of [
+  ['approve-remote', 'on another environment'],
+  ['approve-extra', 'that asks for more permissions'],
+  ['approve-outside', 'in a folder outside the session'],
+])
+  test(`P1-17 a Codex approval ${label} is declined and the turn fails visibly`, async t => {
+    const { host, session, environment } = await start(
+      t,
+      'codex',
+      `fixture:${scenario}\nRun it`,
+    );
+    const settled = await waitForSettled(host, session.id);
+    assert.equal(settled.session.status, 'failed');
+    assert.deepEqual(await approvalMessages(host, session.id), []);
+    assert.match(
+      settled.messages.at(-1).text,
+      /unsupported permissions or an approval outside the active thread and turn/,
+    );
+    assert.deepEqual(
+      decisions(environment).map(entry => entry.decision),
+      ['decline'],
+    );
+  });
+
+test('P1-14 a Codex command approval shows the folder it runs in', async t => {
+  const { host, session, workspace } = await start(
     t,
     'codex',
-    'fixture:approve-remote\nRun remotely',
+    'fixture:approve\nCreate a marker',
   );
-  const settled = await waitForSettled(host, session.id);
-  assert.equal(settled.session.status, 'failed');
-  assert.deepEqual(await approvalMessages(host, session.id), []);
-  assert.match(
-    settled.messages.at(-1).text,
-    /unsupported permissions or an approval outside the active thread and turn/,
+  const [pending] = await waitForPending(host, session.id);
+  assert.equal(
+    pending.approval.detail,
+    `In ${workspace}\n\ntouch nesvo-fixture-marker`,
   );
-  assert.deepEqual(
-    decisions(environment).map(entry => entry.decision),
-    ['decline'],
-  );
+  await decide(host, session, pending, 'decline');
+  await waitForSettled(host, session.id);
 });

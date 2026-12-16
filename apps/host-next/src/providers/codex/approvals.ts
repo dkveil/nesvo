@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import {
   MAX_APPROVAL_DETAIL_LENGTH,
   type SessionMode,
@@ -28,6 +28,9 @@ const Params = z
     environmentId: z.unknown().optional(),
     networkApprovalContext: z.unknown().optional(),
     grantRoot: z.unknown().optional(),
+    additionalPermissions: z.unknown().optional(),
+    proposedExecpolicyAmendment: z.unknown().optional(),
+    proposedNetworkPolicyAmendments: z.unknown().optional(),
   })
   .loose();
 
@@ -59,6 +62,18 @@ const fileChanges = (item: Record<string, unknown> | undefined) => {
   return changes.success ? changes.data : null;
 };
 
+const isInside = (folder: string, directory: string) => {
+  const path = relative(resolve(folder), resolve(directory));
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+};
+
+const asksForMorePermissions = (data: z.infer<typeof Params>) =>
+  data.networkApprovalContext != null ||
+  data.grantRoot != null ||
+  data.additionalPermissions != null ||
+  data.proposedExecpolicyAmendment != null ||
+  data.proposedNetworkPolicyAmendments != null;
+
 export const parseApproval = (
   request: ServerRequest,
   context: ApprovalContext,
@@ -75,9 +90,8 @@ export const parseApproval = (
     data.turnId !== context.turnId ||
     !data.itemId ||
     (command && data.environmentId != null && data.environmentId !== 'local') ||
-    (command && data.networkApprovalContext != null) ||
-    (command && data.kind !== undefined && data.kind !== 'command') ||
-    (!command && data.grantRoot != null)
+    (command && data.kind != null && data.kind !== 'command') ||
+    asksForMorePermissions(data)
   )
     return { status: 'decline', failure: UNSUPPORTED_APPROVAL };
   const changes = command ? null : fileChanges(context.items.get(data.itemId));
@@ -87,7 +101,7 @@ export const parseApproval = (
   const directory = typeof data.cwd === 'string' ? data.cwd : context.folder;
   const detail = displayText(
     command
-      ? commandText
+      ? `In ${directory}\n\n${commandText}`
       : (changes ?? [])
           .map(
             change =>
@@ -104,6 +118,8 @@ export const parseApproval = (
     (data.cwd != null && typeof data.cwd !== 'string')
   )
     return { status: 'decline', failure: INCOMPLETE_APPROVAL };
+  if (!isInside(context.folder, directory))
+    return { status: 'decline', failure: UNSUPPORTED_APPROVAL };
   return {
     status: 'ask',
     approval: {

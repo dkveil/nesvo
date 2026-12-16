@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   APPROVED_MARKER,
@@ -210,7 +210,18 @@ const runScenario = async (turn, scenario) => {
       }
   }
   switch (scenario) {
-    case 'approve-remote': {
+    case 'approve-remote':
+    case 'approve-extra':
+    case 'approve-outside': {
+      const cwd = threads.get(turn.threadId).cwd;
+      const unsupported = {
+        'approve-remote': { cwd, environmentId: 'remote-fixture' },
+        'approve-extra': {
+          cwd,
+          additionalPermissions: { network: { enabled: true } },
+        },
+        'approve-outside': { cwd: dirname(cwd) },
+      }[scenario];
       const id = `fixture-approval-${randomUUID()}`;
       approvals.set(id, {
         kind: 'command',
@@ -225,8 +236,7 @@ const runScenario = async (turn, scenario) => {
           turnId: turn.id,
           itemId: 'item-remote',
           command: 'touch nesvo-fixture-marker',
-          cwd: threads.get(turn.threadId).cwd,
-          environmentId: 'remote-fixture',
+          ...unsupported,
         },
       });
       return;
