@@ -23,6 +23,8 @@
 !/apps/host/
 !/apps/mobile-client/
 !/apps/web/
+!/apps/host-next/
+!/apps/desktop-next/
 /apps/host/*
 !/apps/host/package.json
 !/apps/host/tsconfig.json
@@ -67,6 +69,7 @@
 !/packages/
 /packages/*
 !/packages/contracts/
+!/packages/contracts-next/
 !/scripts/
 /scripts/*
 !/scripts/check-command-audit.mjs
@@ -85,6 +88,7 @@
 !/scripts/mobile-smoke.mjs
 !/scripts/install-electron.mjs
 !/scripts/generate-brand-assets.mjs
+!/scripts/next-*.mjs
 !/scripts/remote-smoke/
 !/docs/
 /docs/*
@@ -107,6 +111,7 @@
 !/docs/agent-configuration.md
 !/docs/autonomy.md
 !/docs/autonomy-decisions.md
+!/docs/next/
 !/.github/
 /.github/*
 !/.github/dependabot.yml
@@ -128,6 +133,7 @@
 **/.expo/
 /apps/design-system/generated/
 /apps/design-system/storybook-static/
+/apps/desktop-next/storybook-static/
 /apps/mobile-client/android/
 /apps/mobile-client/ios/
 /apps/web/.next/
