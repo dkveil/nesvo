@@ -60,9 +60,12 @@ In scope:
 - New session: provider, model, effort and folder. The first message creates the session.
 - Session list with one status per row, ordered by last activity.
 - Chat: send a message, streamed agent text, tool activity as compact read-only rows, Stop, sanitized Markdown with code blocks.
-- Every phase 1 session runs in the provider's read-only mode: Plan for Claude Code, the read-only sandbox for Codex.
+- Permission modes and operation approvals (N31). Plan / Read-only is the default mode. The picker offers only the modes the installed CLI reports. Claude Code: Plan (`plan`, tools `Read,Glob,Grep`, always offered), Supervised (`manual`, or `default` on older CLIs, only when the CLI offers host permission prompts), Accept edits (`acceptEdits`), Auto (`auto`) and Full access (`bypassPermissions`). Codex: Read-only (`read-only` sandbox), Workspace edits (`workspaceWrite` limited to the session folder without network) and Full access (`dangerFullAccess` with approvals `never`, only when the CLI reports it). Every Claude Code mode other than Plan starts with the CLI default tool set and withholds only `EnterPlanMode`, `ExitPlanMode` and `AskUserQuestion`.
+- One mode picker in the new session form and in the composer. Shift+Tab cycles the offered modes. A change applies from the next turn, is stored on the operator message and shows as a divider in the history.
+- Operation approvals inline in the conversation with Allow once and Decline, the exact command or file and a short reason. The session row shows "Needs you" while an approval is pending. An approval in an operator-driven session never expires.
+- Full access as in D82: a host-wide switch that is off by default, plus an explicit confirmation for each session. Defaults never select it. The composer and the session row warn while it is selected.
 
-Out of scope: queued and steered messages, attachments, `@` file references, slash commands, skills, MCP, hooks, worktrees, groups, rename, pin, archive, delete, fork, compact, export, import, usage and cost indicators, workers.
+Out of scope: saved allow rules, autonomy levels, restrictions, repository trust, queued and steered messages, attachments, `@` file references, slash commands, skills, MCP, hooks, worktrees, groups, rename, pin, archive, delete, fork, compact, export, import, usage and cost indicators, workers.
 
 Acceptance:
 
@@ -78,23 +81,23 @@ Acceptance:
 - P1-10 A provider failure shows its cause in the conversation, and the session stays usable.
 - P1-11 Markdown from the agent cannot run scripts or load remote content.
 - P1-R One successful low-cost turn on each real provider. In an unattended run this is `BLOCKED: owner`.
+- P1-12 The picker offers exactly the modes each installed CLI reports: Supervised is hidden without host permission prompts, and Full access is hidden without CLI support.
+- P1-13 A mode change applies from the next turn, is recorded on the message and shows a divider, and Shift+Tab cycles the modes. The CLI arguments and parameters of every mode on both providers are asserted.
+- P1-14 A reviewable operation waits for the operator, and the session row shows that it needs attention.
+- P1-15 Allow once lets that one call through. Decline refuses it, the agent receives the refusal and the turn continues.
+- P1-16 A pending approval survives a desktop reload. After a host restart nothing is answered automatically, the turn is marked interrupted with a notice and nothing is replayed.
+- P1-17 A stale, repeated or mismatched decision is rejected. A decision is bound to its session, turn and request.
+- P1-18 Full access is unavailable until the host switch is on and the session is confirmed. Defaults never select it, and the interface warns while it is selected.
+- P1-19 `docs/next/security-phase-1-modes.md` reviews the approval path, command execution and the Full access gate.
+- P1-R2 One real approval and one real refusal on each provider. In an unattended run this is `BLOCKED: owner`.
 
-### Phase 2: permission modes
+### Phase 2: saved rules and autonomy
 
-In scope: a mode picker that offers only the modes the installed provider reports, in the new session and in the composer; Shift+Tab cycles them; operation approvals answered inline in the conversation with Allow once and Decline.
+Permission modes and operation approvals moved to phase 1 (N31).
 
-Out of scope: Full access, saved allow rules, autonomy levels, restrictions, repository trust.
+In scope: saved allow rules, autonomy levels, restrictions and repository trust.
 
-Acceptance:
-
-- P2-1 The picker lists exactly the reported modes for each provider.
-- P2-2 A mode change applies from the next turn, is recorded on the message and shows a divider in the history.
-- P2-3 A reviewable operation waits for the operator, and the session row shows that it needs attention.
-- P2-4 Allow once lets that one call through. Decline refuses it, and the agent receives the refusal.
-- P2-5 A pending approval survives a desktop reload. After a host restart nothing is answered automatically.
-- P2-6 A stale or repeated decision is rejected.
-- P2-7 `docs/next/security-phase-2.md` reviews the approval path and command execution.
-- P2-R One real approval and one real refusal on each provider: `BLOCKED: owner` when unattended.
+Acceptance: written with the owner before phase 2 starts.
 
 ### Phase 3: basic settings and appearance
 
