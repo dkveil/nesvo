@@ -218,7 +218,7 @@ const readInitialize = (
 
 export const claudeCatalog = async (
   environment: NodeJS.ProcessEnv,
-): Promise<ModelCatalog> => {
+): Promise<{ catalog: Omit<ModelCatalog, 'modes'>; help: string }> => {
   const { status: current, help } = await inspectClaude(environment);
   const executable = claudeExecutable(environment);
   if (current.state !== 'ready' || !executable)
@@ -262,5 +262,8 @@ export const claudeCatalog = async (
     );
   if (!models.some(model => model.isDefault)) first.isDefault = true;
   const defaultModel = models.find(model => model.isDefault) ?? first;
-  return { provider: 'claude', models, defaultModel: defaultModel.id };
+  return {
+    catalog: { provider: 'claude', models, defaultModel: defaultModel.id },
+    help,
+  };
 };

@@ -8,14 +8,33 @@ import type {
 import type { Executable } from '../executable.ts';
 import { errorText, safeMessage } from '../redact.ts';
 import {
+  COMMAND_APPROVAL,
+  FILE_APPROVAL,
+  approvalRequestId,
+  parseApproval,
+} from './approvals.ts';
+import {
+  appliedPolicy,
+  codexPolicy,
+  threadPolicyParams,
+  turnPolicyParams,
+} from './policy.ts';
+import {
   CodexDisconnectedError,
   initializePeer,
   openPeer,
   type Notification,
+  type RpcId,
+  type ServerRequest,
 } from './rpc.ts';
 
-const READ_ONLY = { approvalPolicy: 'never', sandbox: 'read-only' } as const;
-const SANDBOX_POLICY = { type: 'readOnly', networkAccess: false } as const;
+const NOT_PENDING =
+  'This approval request is no longer active in this session.';
+const POLICY_NOT_APPLIED =
+  'Codex did not apply the requested permission policy.';
+const Resolved = z
+  .object({ requestId: z.union([z.string(), z.number()]) })
+  .loose();
 
 const Item = z.object({ id: z.string(), type: z.string() }).loose();
 const ItemParams = z
@@ -106,6 +125,10 @@ export const startCodexTurn = (
   onEvent: (event: TurnEvent) => void,
 ): RunningTurn => {
   const texts = new Map<string, string>();
+  const items = new Map<string, Record<string, unknown>>();
+  const pending = new Map<string, RpcId>();
+  const seen = new Set<string>();
+  const policy = codexPolicy(input.mode, input.folder);
   let threadId: string | null = null;
   let turnId: string | null = null;
   let stopped = false;
@@ -130,6 +153,7 @@ export const startCodexTurn = (
       const parsed = ItemParams.safeParse(params);
       if (!parsed.success) return;
       const item = parsed.data.item;
+      items.set(item.id, item);
       if (
         item.type === 'agentMessage' &&
         method === 'item/completed' &&
@@ -149,9 +173,16 @@ export const startCodexTurn = (
       const parsed = ErrorParams.safeParse(params);
       if (parsed.success && parsed.data.willRetry !== true)
         failure ??= failureText(parsed.data.error);
+    } else if (method === 'serverRequest/resolved') {
+      const parsed = Resolved.safeParse(params);
+      if (!parsed.success) return;
+      const requestId = approvalRequestId(parsed.data.requestId);
+      if (pending.delete(requestId))
+        onEvent({ type: 'approval-withdrawn', requestId });
     } else if (method === 'turn/completed') {
       const parsed = Completed.safeParse(params);
       if (!parsed.success || (turnId && parsed.data.turn.id !== turnId)) return;
+      pending.clear();
       const status = parsed.data.turn.status;
       if (status === 'completed') {
         const hasText = [...texts.values()].some(value => value.trim());
@@ -176,7 +207,34 @@ export const startCodexTurn = (
         });
     }
   };
-  const peer = openPeer(executable, environment, input.folder, handle);
+  const request = (message: ServerRequest) => {
+    if (message.method !== COMMAND_APPROVAL && message.method !== FILE_APPROVAL)
+      return false;
+    const requestId = approvalRequestId(message.id);
+    const parsed = seen.has(requestId)
+      ? ({
+          status: 'decline',
+          failure: 'Codex repeated an approval request.',
+        } as const)
+      : parseApproval(message, {
+          mode: input.mode,
+          folder: input.folder,
+          threadId,
+          turnId,
+          items,
+        });
+    seen.add(requestId);
+    if (parsed.status === 'decline') {
+      peer.respond(message.id, { decision: 'decline' });
+      failure ??= parsed.failure;
+      finish({ status: 'failed', cause: parsed.failure });
+      return true;
+    }
+    pending.set(requestId, message.id);
+    onEvent({ type: 'approval', request: parsed.approval });
+    return true;
+  };
+  const peer = openPeer(executable, environment, input.folder, handle, request);
   void peer.closed.then(({ code, signal }) => {
     if (stopped) return finish({ status: 'stopped' });
     finish(
@@ -190,19 +248,20 @@ export const startCodexTurn = (
   });
   const run = async () => {
     await initializePeer(peer);
-    const thread = ThreadResponse.parse(
+    const response =
       input.resume && input.threadId
         ? await peer.request('thread/resume', {
             threadId: input.threadId,
             cwd: input.folder,
-            ...READ_ONLY,
+            ...threadPolicyParams(policy),
           })
         : await peer.request('thread/start', {
             ...(input.model === 'default' ? {} : { model: input.model }),
             cwd: input.folder,
-            ...READ_ONLY,
-          }),
-    );
+            ...threadPolicyParams(policy),
+          });
+    const thread = ThreadResponse.parse(response);
+    if (!appliedPolicy(response, policy)) throw new Error(POLICY_NOT_APPLIED);
     threadId = thread.thread.id;
     onEvent({ type: 'thread', threadId });
     if (stopped) return;
@@ -211,8 +270,7 @@ export const startCodexTurn = (
         threadId,
         input: [{ type: 'text', text: input.prompt, text_elements: [] }],
         cwd: input.folder,
-        approvalPolicy: READ_ONLY.approvalPolicy,
-        sandboxPolicy: SANDBOX_POLICY,
+        ...turnPolicyParams(policy),
         ...(input.model === 'default' ? {} : { model: input.model }),
         ...(input.effort ? { effort: input.effort } : {}),
       }),
@@ -231,6 +289,7 @@ export const startCodexTurn = (
     done,
     stop: async () => {
       stopped = true;
+      pending.clear();
       if (threadId && turnId)
         await Promise.race([
           peer
@@ -240,6 +299,14 @@ export const startCodexTurn = (
         ]);
       finish({ status: 'stopped' });
       await peer.close();
+    },
+    decide: (requestId, decision) => {
+      const rpcId = pending.get(requestId);
+      if (stopped || rpcId === undefined) throw new Error(NOT_PENDING);
+      peer.respond(rpcId, {
+        decision: decision === 'allow' ? 'accept' : 'decline',
+      });
+      pending.delete(requestId);
     },
   };
 };

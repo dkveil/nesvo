@@ -13,6 +13,14 @@ export const logRun = entry =>
     `${JSON.stringify(entry)}\n`,
   );
 
+export const logDecision = entry =>
+  appendFileSync(
+    join(stateDirectory(), 'decisions.jsonl'),
+    `${JSON.stringify(entry)}\n`,
+  );
+
+export const APPROVED_MARKER = '.nesvo-next-approved';
+
 export const threadFile = (provider, id) =>
   join(stateDirectory(), `${provider}-thread-${id}.json`);
 

@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
+  APPROVED_MARKER,
   MARKDOWN_ATTACK,
   delay,
+  logDecision,
   logRun,
   markThread,
   scenarioOf,
@@ -19,6 +23,24 @@ const option = name => {
 };
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODELS = ['opus', 'sonnet', 'haiku'];
+const HOST_PROMPTS = process.env.NESVO_NEXT_FIXTURE_HOST_PROMPTS !== '0';
+const FULL_ACCESS = process.env.NESVO_NEXT_FIXTURE_FULL_ACCESS === '1';
+const PERMISSION_MODES = [
+  'acceptEdits',
+  'auto',
+  ...(FULL_ACCESS ? ['bypassPermissions'] : []),
+  'manual',
+  'dontAsk',
+  'plan',
+];
+const MODE_ALLOWED = {
+  plan: 'Read,Glob,Grep',
+  manual: 'Read,Glob,Grep',
+  acceptEdits: 'Read,Glob,Grep,TodoWrite',
+  auto: 'Read,Glob,Grep,TodoWrite',
+  bypassPermissions: 'Read,Glob,Grep,TodoWrite',
+};
+const WITHHELD = 'EnterPlanMode,ExitPlanMode,AskUserQuestion';
 
 if (args[0] === '--version') {
   process.stdout.write(
@@ -30,7 +52,21 @@ if (args[0] === '--help') {
   process.stdout.write(
     [
       'Usage: claude [options] [command] [prompt]',
-      '  --permission-mode <mode>  Permission mode (choices: "acceptEdits", "auto", "default", "plan")',
+      '  --permission-mode <mode>  Permission mode to use for the session',
+      `                            (choices: ${PERMISSION_MODES.map(mode => `"${mode}"`).join(', ')})`,
+      ...(HOST_PROMPTS
+        ? [
+            '  --permission-prompts <target>  Who answers permission prompts with',
+            '                                 --print: "host" (the SDK host or',
+            '                                 --permission-prompt-tool) or "none"',
+            '                                 (choices: "host", "none")',
+            '  --permission-prompt-tool <tool>  MCP tool or "stdio" for permission prompts',
+          ]
+        : [
+            '  --permission-prompts <target>  Who answers permission prompts',
+            '                                 (choices: "none")',
+          ]),
+      '  --disallowedTools <tools...>  Tools the model may not use',
       `  --effort <level>          Effort level for the session (${EFFORTS.join(', ')})`,
       '  --model <model>           Model for the session',
       '',
@@ -54,8 +90,6 @@ if (args[0] === 'auth' && args[1] === 'status') {
 
 assert.equal(args[0], '--print');
 assert.equal(option('--output-format'), 'stream-json');
-assert.equal(option('--permission-mode'), 'plan');
-assert.equal(option('--permission-prompts'), 'none');
 assert.ok(args.includes('--strict-mcp-config'));
 assert.equal(option('--settings'), '{"disableAllHooks":true}');
 
@@ -63,6 +97,8 @@ const sessionId = option('--session-id');
 const resumeId = option('--resume');
 
 if (option('--input-format') === 'stream-json' && !sessionId && !resumeId) {
+  assert.equal(option('--permission-mode'), 'plan');
+  assert.equal(option('--permission-prompts'), 'none');
   assert.equal(option('--tools'), '');
   const lines = createInterface({ input: process.stdin });
   for await (const line of lines) {
@@ -98,11 +134,36 @@ if (option('--input-format') === 'stream-json' && !sessionId && !resumeId) {
   process.exit(0);
 }
 
-assert.equal(option('--input-format'), 'text');
+const permissionMode = option('--permission-mode');
+const permissionPrompts = option('--permission-prompts');
+const hostPrompts = permissionPrompts === 'host';
 assert.ok(args.includes('--verbose'));
 assert.ok(args.includes('--include-partial-messages'));
-assert.equal(option('--tools'), 'Read,Glob,Grep');
-assert.equal(option('--allowedTools'), 'Read,Glob,Grep');
+assert.ok(
+  PERMISSION_MODES.includes(permissionMode),
+  `unknown mode ${permissionMode}`,
+);
+assert.equal(option('--allowedTools'), MODE_ALLOWED[permissionMode]);
+if (permissionMode === 'plan') {
+  assert.equal(permissionPrompts, 'none');
+  assert.equal(option('--input-format'), 'text');
+  assert.equal(option('--tools'), 'Read,Glob,Grep');
+  assert.equal(option('--disallowedTools'), undefined);
+} else {
+  assert.equal(option('--tools'), 'default');
+  assert.equal(option('--disallowedTools'), WITHHELD);
+  if (permissionMode === 'bypassPermissions')
+    assert.equal(permissionPrompts, 'none');
+  if (permissionMode === 'manual') assert.ok(hostPrompts, 'manual needs host');
+  if (hostPrompts) {
+    assert.ok(HOST_PROMPTS, 'host prompts are not offered');
+    assert.equal(option('--permission-prompt-tool'), 'stdio');
+    assert.equal(option('--input-format'), 'stream-json');
+  } else {
+    assert.equal(permissionPrompts, 'none');
+    assert.equal(option('--input-format'), 'text');
+  }
+}
 assert.ok(
   Boolean(sessionId) !== Boolean(resumeId),
   'exactly one of --session-id and --resume',
@@ -120,9 +181,43 @@ if (resumeId)
   assert.ok(threadExists('claude', resumeId), 'resumed an unknown session');
 else assert.ok(!threadExists('claude', sessionId), 'session id already in use');
 
+const frames = [];
+const frameWaiters = [];
+const nextFrame = () =>
+  frames.length
+    ? Promise.resolve(frames.shift())
+    : new Promise(resolve => frameWaiters.push(resolve));
 let prompt = '';
 process.stdin.setEncoding('utf8');
-for await (const chunk of process.stdin) prompt += chunk;
+if (hostPrompts) {
+  const lines = createInterface({ input: process.stdin });
+  lines.on('line', line => {
+    if (!line.trim()) return;
+    const frame = JSON.parse(line);
+    const waiter = frameWaiters.shift();
+    if (waiter) waiter(frame);
+    else frames.push(frame);
+  });
+  lines.on('close', () => {
+    for (const waiter of frameWaiters.splice(0)) waiter(null);
+  });
+  const initialize = await nextFrame();
+  assert.equal(initialize.type, 'control_request');
+  assert.equal(initialize.request.subtype, 'initialize');
+  write({
+    type: 'control_response',
+    response: {
+      subtype: 'success',
+      request_id: initialize.request_id,
+      response: {},
+    },
+  });
+  const user = await nextFrame();
+  assert.equal(user.type, 'user');
+  assert.equal(user.parent_tool_use_id, null);
+  assert.equal(user.message.role, 'user');
+  prompt = user.message.content;
+} else for await (const chunk of process.stdin) prompt += chunk;
 const scenario = scenarioOf(prompt);
 logRun({
   provider: 'claude',
@@ -131,8 +226,13 @@ logRun({
   prompt,
   model,
   effort,
-  permissionMode: option('--permission-mode'),
+  permissionMode,
+  permissionPrompts,
+  permissionPromptTool: option('--permission-prompt-tool') ?? null,
+  inputFormat: option('--input-format'),
   tools: option('--tools'),
+  allowedTools: option('--allowedTools'),
+  disallowedTools: option('--disallowedTools') ?? null,
   cwd: process.cwd(),
 });
 markThread('claude', threadId);
@@ -193,7 +293,130 @@ const result = (text, isError = false, subtype = 'success') =>
     session_id: threadId,
   });
 
+const NOBODY_ASKED = 'Nobody can be asked in this run, so the call was denied.';
+let asked = 0;
+const askPermission = async (toolName, input) => {
+  const index = ++asked;
+  const toolUse = `toolu_fixture_ask_${index}`;
+  write({
+    type: 'assistant',
+    message: {
+      id: `msg_ask_${index}`,
+      content: [{ type: 'tool_use', id: toolUse, name: toolName, input }],
+    },
+  });
+  let decision;
+  if (!hostPrompts) decision = { behavior: 'deny', message: NOBODY_ASKED };
+  else {
+    const requestId = `fixture-permission-${threadId}-${index}`;
+    writeHold('claude', { threadId, requestId });
+    write({
+      type: 'control_request',
+      request_id: requestId,
+      request: {
+        subtype: 'can_use_tool',
+        tool_name: toolName,
+        input,
+        tool_use_id: toolUse,
+        decision_reason: 'Fixture asks before acting',
+      },
+    });
+    const frame = await nextFrame();
+    assert.ok(frame, 'The host closed input before answering');
+    assert.equal(frame.type, 'control_response');
+    assert.equal(frame.response.subtype, 'success');
+    assert.equal(frame.response.request_id, requestId);
+    decision = frame.response.response;
+    assert.equal(decision.updatedPermissions, undefined);
+    if (decision.behavior === 'allow') {
+      assert.deepEqual(decision.updatedInput, input);
+      assert.equal(decision.decisionClassification, 'user_temporary');
+      assert.notEqual(permissionMode, 'plan');
+      writeFileSync(
+        toolName === 'Write'
+          ? input.file_path
+          : join(process.cwd(), `${APPROVED_MARKER}-${index}`),
+        toolName === 'Write' ? input.content : 'allowed',
+      );
+    } else {
+      assert.equal(decision.behavior, 'deny');
+      assert.equal(decision.decisionClassification, 'user_reject');
+      assert.equal(typeof decision.message, 'string');
+    }
+    logDecision({
+      provider: 'claude',
+      threadId,
+      requestId,
+      toolName,
+      decision,
+    });
+  }
+  write({
+    type: 'user',
+    message: {
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: toolUse,
+          is_error: decision.behavior !== 'allow',
+          content: decision.behavior === 'allow' ? 'Done.' : decision.message,
+        },
+      ],
+    },
+  });
+  return decision;
+};
+const decisionText = decision =>
+  decision.behavior === 'allow'
+    ? 'Fixture action allowed.'
+    : `Fixture action denied: ${decision.message}`;
+const BASH_INPUT = {
+  command: 'touch nesvo-fixture-marker',
+  description: 'Create a marker file',
+};
+
 switch (scenario) {
+  case 'approve':
+    result(
+      await message([decisionText(await askPermission('Bash', BASH_INPUT))]),
+    );
+    break;
+  case 'approve-twice': {
+    const first = await askPermission('Bash', BASH_INPUT);
+    const second = await askPermission('Bash', BASH_INPUT);
+    result(await message([`${decisionText(first)} ${decisionText(second)}`]));
+    break;
+  }
+  case 'approve-file':
+    result(
+      await message([
+        decisionText(
+          await askPermission('Write', {
+            file_path: join(process.cwd(), 'nesvo-fixture-write.txt'),
+            content: 'approved',
+          }),
+        ),
+      ]),
+    );
+    break;
+  case 'approve-cancel': {
+    assert.ok(hostPrompts, 'approve-cancel needs host prompts');
+    const requestId = `fixture-permission-${threadId}-cancel`;
+    write({
+      type: 'control_request',
+      request_id: requestId,
+      request: {
+        subtype: 'can_use_tool',
+        tool_name: 'Bash',
+        input: BASH_INPUT,
+        decision_reason: 'Fixture asks before acting',
+      },
+    });
+    await delay(300);
+    write({ type: 'control_cancel_request', request_id: requestId });
+    result(await message(['Fixture withdrew its request.']));
+    break;
+  }
   case 'stream': {
     await message(['Reading ', 'the project.'], 40);
     const toolId = 'toolu_fixture_read';

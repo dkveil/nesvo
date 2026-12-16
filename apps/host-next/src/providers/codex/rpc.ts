@@ -39,6 +39,10 @@ const Incoming = z
 
 export type Notification = { method: string; params: unknown };
 
+export type RpcId = number | string;
+
+export type ServerRequest = { id: RpcId; method: string; params: unknown };
+
 export type CodexPeer = {
   request: (
     method: string,
@@ -46,6 +50,7 @@ export type CodexPeer = {
     timeoutMs?: number,
   ) => Promise<Record<string, unknown>>;
   notify: (method: string, params?: unknown) => void;
+  respond: (id: RpcId, result: unknown) => void;
   close: () => Promise<void>;
   closed: Promise<{ code: number | null; signal: string | null }>;
   stderr: () => string;
@@ -59,6 +64,7 @@ export const openPeer = (
   environment: NodeJS.ProcessEnv,
   cwd: string,
   onNotification: (notification: Notification) => void,
+  onRequest: (request: ServerRequest) => boolean = () => false,
 ): CodexPeer => {
   const child = spawnProvider(executable, APP_SERVER_ARGS, {
     cwd,
@@ -99,6 +105,7 @@ export const openPeer = (
       if (!message.success) return;
       const { id, method } = message.data;
       if (method && id !== undefined) {
+        if (onRequest({ id, method, params: message.data.params })) return;
         write({
           id,
           error: {
@@ -165,6 +172,7 @@ export const openPeer = (
     },
     notify: (method, params) =>
       write(params === undefined ? { method } : { method, params }),
+    respond: (id, result) => write({ id, result }),
     close: async () => {
       child.stdin.end();
       await terminate(child, 300);

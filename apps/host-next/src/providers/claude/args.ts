@@ -1,3 +1,11 @@
+import type { SessionMode } from '@nesvo/contracts-next';
+import {
+  CLAUDE_MODES,
+  WITHHELD_TOOLS,
+  usesHostPrompts,
+  type ClaudeCapabilities,
+} from './modes.ts';
+
 export const READ_ONLY_TOOLS = 'Read,Glob,Grep';
 
 const ISOLATION = [
@@ -27,27 +35,62 @@ export const metadataArgs = () => [
   ...ISOLATION,
 ];
 
-export const turnArgs = (input: {
+export type TurnArgsInput = {
   threadId: string;
   resume: boolean;
   model: string;
   effort: string | null;
-}) => [
+  mode: SessionMode;
+  capabilities: ClaudeCapabilities | null;
+};
+
+const permissionArgs = (input: TurnArgsInput) => {
+  if (input.mode === 'read-only')
+    return [
+      '--input-format',
+      'text',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--include-partial-messages',
+      '--permission-mode',
+      'plan',
+      '--permission-prompts',
+      'none',
+      '--tools',
+      READ_ONLY_TOOLS,
+      '--allowedTools',
+      READ_ONLY_TOOLS,
+    ];
+  const cliMode = input.capabilities?.cliModes[input.mode];
+  if (!input.capabilities || !cliMode)
+    throw new Error(
+      'This Claude Code version does not offer the selected permission mode. Update the CLI or choose Plan.',
+    );
+  const hostPrompts = usesHostPrompts(input.mode, input.capabilities);
+  return [
+    '--input-format',
+    hostPrompts ? 'stream-json' : 'text',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--include-partial-messages',
+    '--permission-mode',
+    cliMode,
+    '--permission-prompts',
+    ...(hostPrompts ? ['host', '--permission-prompt-tool', 'stdio'] : ['none']),
+    '--tools',
+    'default',
+    '--allowedTools',
+    CLAUDE_MODES[input.mode].allowed.join(','),
+    '--disallowedTools',
+    WITHHELD_TOOLS.join(','),
+  ];
+};
+
+export const turnArgs = (input: TurnArgsInput) => [
   '--print',
-  '--input-format',
-  'text',
-  '--output-format',
-  'stream-json',
-  '--verbose',
-  '--include-partial-messages',
-  '--permission-mode',
-  'plan',
-  '--permission-prompts',
-  'none',
-  '--tools',
-  READ_ONLY_TOOLS,
-  '--allowedTools',
-  READ_ONLY_TOOLS,
+  ...permissionArgs(input),
   ...ISOLATION,
   input.resume ? '--resume' : '--session-id',
   input.threadId,

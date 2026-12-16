@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { isAbsolute } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
+  APPROVED_MARKER,
   MARKDOWN_ATTACK,
   delay,
+  logDecision,
   logRun,
   markThread,
   scenarioOf,
@@ -18,7 +21,41 @@ if (args[0] === '--version') {
   process.stdout.write('codex-cli 0.156.0\n');
   process.exit(0);
 }
+if (args[0] === 'exec' && args[1] === '--help') {
+  const values = [
+    'read-only',
+    'workspace-write',
+    ...(process.env.NESVO_NEXT_FIXTURE_FULL_ACCESS === '1'
+      ? ['danger-full-access']
+      : []),
+  ];
+  process.stdout.write(
+    `  -s, --sandbox <SANDBOX_MODE>  [possible values: ${values.join(', ')}]\n`,
+  );
+  process.exit(0);
+}
 assert.deepEqual(args, ['app-server', '--listen', 'stdio://']);
+
+const SANDBOXES = {
+  'read-only': {
+    approvalPolicy: 'never',
+    policy: () => ({ type: 'readOnly', networkAccess: false }),
+  },
+  'workspace-write': {
+    approvalPolicy: 'untrusted',
+    policy: cwd => ({
+      type: 'workspaceWrite',
+      writableRoots: [cwd],
+      networkAccess: false,
+      excludeTmpdirEnvVar: true,
+      excludeSlashTmp: true,
+    }),
+  },
+  'danger-full-access': {
+    approvalPolicy: 'never',
+    policy: () => ({ type: 'dangerFullAccess' }),
+  },
+};
 
 const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
 const notify = (method, params) => send({ method, params });
@@ -26,6 +63,8 @@ const threads = new Map();
 let initialized = false;
 let initializedNotified = false;
 let active = null;
+const approvals = new Map();
+let approvalCount = 0;
 
 const EFFORTS = ['low', 'medium', 'high'].map(reasoningEffort => ({
   reasoningEffort,
@@ -91,8 +130,150 @@ const complete = (turn, status = 'completed', error = null) => {
   });
 };
 
+const requestApproval = async (turn, kind) => {
+  const thread = threads.get(turn.threadId);
+  const index = ++approvalCount;
+  const id = `fixture-approval-${randomUUID()}`;
+  const itemId = `item-${kind}-${randomUUID()}`;
+  if (kind === 'file')
+    notify('item/started', {
+      threadId: turn.threadId,
+      turnId: turn.id,
+      item: {
+        id: itemId,
+        type: 'fileChange',
+        changes: [
+          {
+            path: join(thread.cwd, 'nesvo-fixture-write.txt'),
+            kind: { type: 'add' },
+            diff: '+approved fixture marker',
+          },
+        ],
+        status: 'inProgress',
+      },
+    });
+  writeHold('codex', { threadId: turn.threadId, requestId: id });
+  const answered = new Promise(resolve => approvals.set(id, { kind, resolve }));
+  send({
+    id,
+    method:
+      kind === 'command'
+        ? 'item/commandExecution/requestApproval'
+        : 'item/fileChange/requestApproval',
+    params: {
+      threadId: turn.threadId,
+      turnId: turn.id,
+      itemId,
+      startedAtMs: Date.now(),
+      reason: 'Fixture approval boundary check',
+      ...(kind === 'command'
+        ? {
+            kind: 'command',
+            command: 'touch nesvo-fixture-marker',
+            cwd: thread.cwd,
+            environmentId: 'local',
+            commandActions: [],
+          }
+        : { grantRoot: null }),
+    },
+  });
+  const decision = await answered;
+  logDecision({
+    provider: 'codex',
+    threadId: turn.threadId,
+    requestId: id,
+    kind,
+    decision,
+  });
+  if (decision === 'accept') {
+    assert.equal(thread.sandbox, 'workspace-write');
+    writeFileSync(
+      kind === 'file'
+        ? join(thread.cwd, 'nesvo-fixture-write.txt')
+        : join(thread.cwd, `${APPROVED_MARKER}-${index}`),
+      'allowed',
+    );
+  }
+  return decision;
+};
+
 const runScenario = async (turn, scenario) => {
   switch (scenario) {
+    case 'approve':
+    case 'approve-file':
+    case 'approve-twice':
+      if (threads.get(turn.threadId).sandbox !== 'workspace-write') {
+        await agentText(turn, 'item-final', [
+          'Codex fixture had nothing to ask.',
+        ]);
+        return complete(turn);
+      }
+  }
+  switch (scenario) {
+    case 'approve-remote': {
+      const id = `fixture-approval-${randomUUID()}`;
+      approvals.set(id, {
+        kind: 'command',
+        resolve: decision =>
+          logDecision({ provider: 'codex', requestId: id, decision }),
+      });
+      send({
+        id,
+        method: 'item/commandExecution/requestApproval',
+        params: {
+          threadId: turn.threadId,
+          turnId: turn.id,
+          itemId: 'item-remote',
+          command: 'touch nesvo-fixture-marker',
+          cwd: threads.get(turn.threadId).cwd,
+          environmentId: 'remote-fixture',
+        },
+      });
+      return;
+    }
+    case 'approve':
+    case 'approve-file': {
+      const kind = scenario === 'approve' ? 'command' : 'file';
+      const decision = await requestApproval(turn, kind);
+      await agentText(turn, 'item-final', [
+        `Codex fixture ${kind} ${decision === 'accept' ? 'accepted' : 'declined'}.`,
+      ]);
+      return complete(turn);
+    }
+    case 'approve-twice': {
+      const first = await requestApproval(turn, 'command');
+      const second = await requestApproval(turn, 'command');
+      await agentText(turn, 'item-final', [
+        `Codex fixture first ${first}, second ${second}.`,
+      ]);
+      return complete(turn);
+    }
+    case 'approve-cancel': {
+      const id = `fixture-approval-${randomUUID()}`;
+      approvals.set(id, { kind: 'command', resolve: () => {} });
+      send({
+        id,
+        method: 'item/commandExecution/requestApproval',
+        params: {
+          threadId: turn.threadId,
+          turnId: turn.id,
+          itemId: 'item-cancel',
+          reason: 'Fixture approval boundary check',
+          command: 'touch nesvo-fixture-marker',
+          cwd: threads.get(turn.threadId).cwd,
+        },
+      });
+      await delay(300);
+      approvals.delete(id);
+      notify('serverRequest/resolved', {
+        threadId: turn.threadId,
+        requestId: id,
+      });
+      await agentText(turn, 'item-final', [
+        'Codex fixture withdrew its request.',
+      ]);
+      return complete(turn);
+    }
     case 'stream': {
       await agentText(turn, 'item-1', ['Reading ', 'the project.'], 40);
       const command = {
@@ -192,10 +373,24 @@ const runScenario = async (turn, scenario) => {
   }
 };
 
-const checkReadOnly = params => {
-  assert.equal(params.approvalPolicy, 'never');
+const checkPolicy = params => {
+  const sandbox = SANDBOXES[params.sandbox];
+  assert.ok(sandbox, `unknown sandbox ${params.sandbox}`);
+  if (params.sandbox === 'danger-full-access')
+    assert.equal(process.env.NESVO_NEXT_FIXTURE_FULL_ACCESS, '1');
+  assert.equal(params.approvalPolicy, sandbox.approvalPolicy);
+  assert.equal(
+    params.approvalsReviewer,
+    params.sandbox === 'workspace-write' ? 'user' : undefined,
+  );
   assert.ok(isAbsolute(params.cwd));
+  return sandbox;
 };
+const policyResponse = (params, sandbox) => ({
+  approvalPolicy: params.approvalPolicy,
+  sandbox: sandbox.policy(params.cwd),
+  cwd: params.cwd,
+});
 
 const handlers = {
   initialize: params => {
@@ -222,47 +417,49 @@ const handlers = {
     return { data: MODELS.filter(model => !model.hidden), nextCursor: null };
   },
   'thread/start': params => {
-    checkReadOnly(params);
-    assert.equal(params.sandbox, 'read-only');
+    const sandbox = checkPolicy(params);
     const id = randomUUID();
     threads.set(id, {
       cwd: params.cwd,
       model: params.model ?? 'fixture-codex',
       resumed: false,
+      sandbox: params.sandbox,
     });
     markThread('codex', id);
     return {
       thread: { id, turns: [] },
       model: params.model ?? 'fixture-codex',
-      approvalPolicy: 'never',
-      sandbox: { type: 'readOnly' },
-      cwd: params.cwd,
+      ...policyResponse(params, sandbox),
     };
   },
   'thread/resume': params => {
-    checkReadOnly(params);
+    const sandbox = checkPolicy(params);
     assert.ok(
       threadExists('codex', params.threadId),
       'resumed an unknown thread',
     );
-    threads.set(params.threadId, { cwd: params.cwd, resumed: true });
+    threads.set(params.threadId, {
+      cwd: params.cwd,
+      resumed: true,
+      sandbox: params.sandbox,
+    });
     return {
       thread: { id: params.threadId, turns: [] },
       model: 'fixture-codex',
-      approvalPolicy: 'never',
-      sandbox: { type: 'readOnly' },
-      cwd: params.cwd,
+      ...policyResponse(params, sandbox),
     };
   },
   'turn/start': params => {
     const thread = threads.get(params.threadId);
     assert.ok(thread, 'unknown thread');
     assert.equal(params.cwd, thread.cwd);
-    assert.equal(params.approvalPolicy, 'never');
-    assert.deepEqual(params.sandboxPolicy, {
-      type: 'readOnly',
-      networkAccess: false,
-    });
+    const sandbox = SANDBOXES[thread.sandbox];
+    assert.equal(params.approvalPolicy, sandbox.approvalPolicy);
+    assert.equal(
+      params.approvalsReviewer,
+      thread.sandbox === 'workspace-write' ? 'user' : undefined,
+    );
+    assert.deepEqual(params.sandboxPolicy, sandbox.policy(thread.cwd));
     assert.equal(params.input[0].type, 'text');
     const prompt = params.input[0].text;
     const turn = {
@@ -279,6 +476,9 @@ const handlers = {
       model: params.model ?? 'default',
       effort: params.effort ?? null,
       sandbox: params.sandboxPolicy.type,
+      sandboxMode: thread.sandbox,
+      approvalPolicy: params.approvalPolicy,
+      sandboxPolicy: params.sandboxPolicy,
       cwd: params.cwd,
     });
     setTimeout(() => {
@@ -305,6 +505,14 @@ const handlers = {
 const lines = createInterface({ input: process.stdin });
 for await (const line of lines) {
   const message = JSON.parse(line);
+  if (message.method === undefined && approvals.has(message.id)) {
+    const approval = approvals.get(message.id);
+    approvals.delete(message.id);
+    assert.deepEqual(Object.keys(message.result), ['decision']);
+    assert.ok(['accept', 'decline'].includes(message.result.decision));
+    approval.resolve(message.result.decision);
+    continue;
+  }
   if (message.method === 'initialized' && message.id === undefined) {
     initializedNotified = true;
     continue;

@@ -1,7 +1,10 @@
 import type {
+  ApprovalDecision,
+  ApprovalKind,
   ModelCatalog,
   ProviderId,
   ProviderStatus,
+  SessionMode,
   ToolStatus,
 } from '@nesvo/contracts-next';
 
@@ -9,9 +12,19 @@ export type TurnInput = {
   folder: string;
   model: string;
   effort: string | null;
+  mode: SessionMode;
   prompt: string;
   threadId: string | null;
   resume: boolean;
+};
+
+export type ApprovalRequest = {
+  requestId: string;
+  kind: ApprovalKind;
+  title: string;
+  subject: string;
+  detail: string;
+  reason: string | null;
 };
 
 export type TurnEvent =
@@ -23,7 +36,9 @@ export type TurnEvent =
       name: string;
       summary: string;
       status: ToolStatus;
-    };
+    }
+  | { type: 'approval'; request: ApprovalRequest }
+  | { type: 'approval-withdrawn'; requestId: string };
 
 export type TurnOutcome =
   | { status: 'completed' }
@@ -34,12 +49,14 @@ export type TurnOutcome =
 export type RunningTurn = {
   done: Promise<TurnOutcome>;
   stop: () => Promise<void>;
+  decide: (requestId: string, decision: ApprovalDecision) => void;
 };
 
 export type ProviderAdapter = {
   id: ProviderId;
   status: () => Promise<ProviderStatus>;
   catalog: () => Promise<ModelCatalog>;
+  modes: () => Promise<SessionMode[]>;
   newThreadId: () => string | null;
   startTurn: (
     input: TurnInput,

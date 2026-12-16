@@ -191,7 +191,7 @@ const listModels = async (peer: CodexPeer): Promise<ModelOption[]> => {
 
 export const codexCatalog = async (
   environment: NodeJS.ProcessEnv,
-): Promise<ModelCatalog> => {
+): Promise<Omit<ModelCatalog, 'modes'>> => {
   let result: { current: ProviderStatus; models: ModelOption[] } | null;
   try {
     result = await withPeer(environment, async (peer, version) => {
