@@ -9,7 +9,7 @@
 - Request and event shapes live in packages/contracts-next and are validated with Zod on both sides.
 - Validate every provider boundary with Zod. CLI prose is never a trusted command.
 - Provider details stay behind the adapter interface in src/providers/adapter.ts.
-- Phase 1 sessions run read-only: Claude Code in Plan, Codex in the read-only sandbox.
+- Plan / Read-only is the default mode. Offer only modes the installed CLI reports. Full access needs the host switch and a session confirmation. Never answer or replay an approval automatically (N31 to N38).
 - The host owns NESVO_NEXT_DATA_DIR exclusively and never touches the old app's data directory.
 - Schema changes are new numbered migrations; the runner backs up before migrating.
 - Restart never replays a turn or a decision.
