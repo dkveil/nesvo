@@ -1,13 +1,16 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-sans:
+    'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -16,15 +19,81 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-meta-foreground: var(--meta-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
   --color-destructive: var(--destructive);
-  --color-error-foreground: var(--error-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
+  --color-sidebar-icon: var(--sidebar-icon);
+  --color-sidebar-row-hover: var(--sidebar-row-hover);
+  --color-sidebar-row-selected: var(--sidebar-row-selected);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-success-foreground: var(--success-foreground);
+  --color-info-foreground: var(--info-foreground);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-error-foreground: var(--error-foreground);
   --color-code-background: var(--code-background);
+  --color-message-surface: var(--message-surface);
+  --color-kbd: var(--kbd);
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
+  --color-tooltip-key: var(--tooltip-key);
+  --color-send-idle: var(--send-idle);
+  --color-send-idle-foreground: var(--send-idle-foreground);
+  --color-brand-mark: var(--brand-mark);
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 0.875rem;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.375rem;
+  --text-display: 1.5rem;
+  --text-display--line-height: 1.875rem;
+  --text-display-lg: 1.875rem;
+  --text-display-lg--line-height: 2.25rem;
+  --radius-control: calc(var(--radius) - 2px);
+  --radius-surface: var(--radius);
+  --radius-overlay: calc(var(--radius) + 4px);
+  --radius-composer: calc(var(--radius) + 8px);
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration-base);
+  --transition-duration-slow: var(--duration-slow);
+}
+
+:root {
+  --radius: 0.5rem;
+  --duration-fast: 100ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --shell-topbar-height: max(2.5rem, env(titlebar-area-height, 0px));
+  --shell-gutter: 0.75rem;
+  --sidebar-width: 16rem;
+  --sidebar-inset: 0.5rem;
+  --titlebar-inset-left: 0px;
+  --titlebar-inset-right: calc(
+    100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px)
+  );
+  --composer-max-width: 38.25rem;
+  --conversation-max-width: var(--composer-max-width);
+  --glass-opacity: 80%;
+}
+
+:root[data-platform='mac'] {
+  --titlebar-inset-left: 5rem;
 }
 
 :root.dark {
@@ -32,28 +101,146 @@
   --background: #000000;
   --foreground: #f5f5f5;
   --card: #111111;
+  --card-foreground: #f5f5f5;
   --popover: #0a0a0a;
   --popover-foreground: #f5f5f5;
-  --primary: #f5f5f5;
-  --primary-foreground: #0a0a0a;
-  --secondary: rgb(255 255 255 / 6%);
+  --primary: #0f9488;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 3%);
   --secondary-foreground: #f5f5f5;
   --muted: rgb(255 255 255 / 3%);
   --muted-foreground: #a1a1a1;
-  --accent: rgb(255 255 255 / 7%);
+  --subtle-foreground: #909090;
+  --meta-foreground: #7a7a7a;
+  --accent: rgb(255 255 255 / 4%);
   --accent-foreground: #f5f5f5;
+  --highlight: rgb(255 255 255 / 7%);
   --destructive: #fb414a;
-  --error-foreground: #ff8a8f;
   --border: rgb(255 255 255 / 8%);
   --input: rgb(255 255 255 / 11%);
-  --ring: rgb(255 255 255 / 40%);
+  --ring: #0f9488;
   --sidebar: #000000;
-  --code-background: #0d0d0d;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-muted-foreground: #a3a3a3;
+  --sidebar-icon: #858585;
+  --sidebar-row-hover: #131313;
+  --sidebar-row-selected: #1c1c1c;
+  --sidebar-row-selected-shadow: none;
+  --sidebar-border: #161616;
+  --code-background: #090909;
+  --kbd: #303030;
+  --send-idle: #292929;
+  --send-idle-foreground: #929393;
+  --composer-surface: rgb(17 17 17 / var(--glass-opacity));
+  --composer-border: #1a1a1a;
+  --composer-shadow: none;
+  --popover-glass: rgb(10 10 10 / var(--glass-opacity));
+  --popover-border: rgb(255 255 255 / 9%);
+  --popover-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%), 0 24px 48px -16px rgb(0 0 0 / 90%);
+  --tooltip: #1b1b1b;
+  --tooltip-foreground: #ededed;
+  --tooltip-key: rgb(255 255 255 / 9%);
+  --tooltip-shadow:
+    0 0 0 1px rgb(255 255 255 / 7%), 0 10px 28px -10px rgb(0 0 0 / 90%);
+  --overlay: rgb(0 0 0 / 60%);
+  --dialog-shadow:
+    inset 0 1px rgb(255 255 255 / 4%), 0 24px 72px -20px rgb(0 0 0 / 90%);
+  --message-surface: #191919;
+  --glass-blur: 16px;
+  --glass-saturate: 1.08;
+  --scrollbar-thumb: rgb(255 255 255 / 8%);
+  --scrollbar-thumb-hover: rgb(255 255 255 / 12%);
+  --selection: rgb(45 212 191 / 30%);
+  --success-foreground: #5ad38c;
+  --info-foreground: #4fd1c5;
+  --warning-foreground: #f2b94b;
+  --error-foreground: #f0707a;
+  --brand-mark: #ffffff;
+}
+
+@utility glass-popover {
+  background-color: var(--popover-glass);
+  border-color: var(--popover-border);
+  box-shadow: var(--popover-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@utility glass-composer {
+  background-color: var(--composer-surface);
+  border-color: var(--composer-border);
+  box-shadow: var(--composer-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@utility helper-text {
+  @apply text-xs text-muted-foreground;
+}
+
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 1.5px solid var(--focus-ring-color, var(--ring));
+    outline-offset: -1.5px;
+  }
+}
+
+@utility focus-ring-within {
+  outline: none;
+  &:has(:focus-visible) {
+    outline: 1.5px solid var(--focus-ring-color, var(--ring));
+    outline-offset: -1.5px;
+  }
+}
+
+@utility press {
+  &:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.no-drag-region,
+.drag-region :is(button, input, textarea, select, a, [role='button']),
+[data-radix-popper-content-wrapper],
+[data-slot='dialog-overlay'],
+[role='dialog'],
+[role='alertdialog'],
+[role='separator'] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
   * {
-    border-color: var(--border);
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  *:hover {
+    scrollbar-color: var(--scrollbar-thumb-hover) transparent;
+  }
+  html {
+    line-height: 1.5;
   }
   html,
   body,
@@ -61,10 +248,26 @@
     height: 100%;
   }
   body {
+    @apply bg-background font-sans text-foreground;
     margin: 0;
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11';
+  }
+  ::selection {
+    background: var(--selection);
+  }
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+  svg {
+    stroke-width: 1.75;
+  }
+}
+
+@media (width >= 100rem) {
+  :root {
+    --conversation-max-width: 44rem;
   }
 }

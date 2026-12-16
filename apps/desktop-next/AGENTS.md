@@ -6,7 +6,7 @@
 - The CSP stays at least as strict as the old desktop policy; tests/window.test.mjs guards it.
 - The preload exposes named methods only, one IPC channel per method, validated with Zod. No generic channel.
 - Main checks that every IPC call comes from the main frame of the app window.
-- Use the base shadcn components in src/renderer/src/shared/ui. Do not hand-roll controls.
+- Use the components in src/renderer/src/shared/ui, copied from the old desktop (N43), and the rules of docs/design-system.md. Do not hand-roll controls.
 - Black is the primary appearance. Keep the workspace minimal and conversation-first.
 - Agent Markdown is sanitized: no raw HTML, no remote images, links open only http and https externally.
 - Every screen in scope is exercised by scripts/next-smoke.mjs against the built app.

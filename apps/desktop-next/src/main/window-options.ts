@@ -17,6 +17,25 @@ export const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 export const DARK_BACKGROUND = '#000000';
+const TITLE_BAR_HEIGHT = 40;
+const TITLE_BAR_SYMBOL_COLOR = '#f8fafc';
+
+const titleBarOptions = (
+  platform: NodeJS.Platform,
+): BrowserWindowConstructorOptions =>
+  platform === 'darwin'
+    ? {
+        titleBarStyle: 'hiddenInset',
+        trafficLightPosition: { x: 16, y: TITLE_BAR_HEIGHT / 2 - 7 },
+      }
+    : {
+        titleBarStyle: 'hidden',
+        titleBarOverlay: {
+          color: '#01000000',
+          symbolColor: TITLE_BAR_SYMBOL_COLOR,
+          height: TITLE_BAR_HEIGHT,
+        },
+      };
 
 export const windowOptions = (
   preload: string,
@@ -30,7 +49,7 @@ export const windowOptions = (
   title: 'Nesvo Next',
   autoHideMenuBar: true,
   backgroundColor: DARK_BACKGROUND,
-  ...(platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
+  ...titleBarOptions(platform),
   webPreferences: {
     preload,
     sandbox: true,

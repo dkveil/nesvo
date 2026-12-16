@@ -3,20 +3,11 @@ import type {
   ApprovalDecision,
   Message,
 } from '@nesvo/contracts-next';
-import { CheckIcon, LoaderIcon, XIcon } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
+import { MessageBubble } from '@/shared/ui/message-bubble';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { ApprovalCard } from './approval-card';
 import { AgentMarkdown } from './markdown';
-
-const TOOL_ICON = {
-  running: (
-    <LoaderIcon aria-label="Running" className="size-3.5 animate-spin" />
-  ),
-  completed: <CheckIcon aria-label="Completed" className="size-3.5" />,
-  failed: (
-    <XIcon aria-label="Failed" className="size-3.5 text-error-foreground" />
-  ),
-};
+import { ToolRow } from './tool-row';
 
 export function MessageRow({
   message,
@@ -35,10 +26,10 @@ export function MessageRow({
       ) : null;
     case 'operator':
       return (
-        <article aria-label="Your message" className="flex justify-end">
-          <p className="max-w-[80%] rounded-lg bg-secondary px-3 py-2 text-sm whitespace-pre-wrap">
+        <article aria-label="Your message" className="flex flex-col items-end">
+          <MessageBubble className="whitespace-pre-wrap [overflow-wrap:anywhere]">
             {message.text}
-          </p>
+          </MessageBubble>
         </article>
       );
     case 'agent':
@@ -47,40 +38,32 @@ export function MessageRow({
           aria-label="Agent message"
           aria-busy={message.streaming}
           data-streaming={message.streaming || undefined}
+          className="min-w-0"
         >
           <AgentMarkdown text={message.text} />
         </article>
       );
     case 'tool':
-      return (
-        <article
-          aria-label="Tool activity"
-          data-tool-status={message.toolStatus ?? undefined}
-          className="flex items-center gap-2 rounded-md border px-2 py-1 font-mono text-xs text-muted-foreground"
-        >
-          {message.toolStatus ? TOOL_ICON[message.toolStatus] : null}
-          <span className="font-medium text-foreground">
-            {message.toolName}
-          </span>
-          <span className="truncate">{message.text}</span>
-        </article>
-      );
+      return <ToolRow message={message} />;
     case 'error':
       return (
-        <article
-          aria-label="Error"
-          className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-error-foreground"
-        >
-          {message.text}
+        <article aria-label="Error">
+          <StatusMessage
+            role="none"
+            variant="notice"
+            tone="error"
+            className="whitespace-pre-wrap"
+          >
+            {message.text}
+          </StatusMessage>
         </article>
       );
     case 'notice':
       return (
-        <article
-          aria-label="Notice"
-          className={cn('text-center text-xs text-muted-foreground')}
-        >
-          {message.text}
+        <article aria-label="Notice">
+          <StatusMessage role="none" variant="meta">
+            {message.text}
+          </StatusMessage>
         </article>
       );
   }

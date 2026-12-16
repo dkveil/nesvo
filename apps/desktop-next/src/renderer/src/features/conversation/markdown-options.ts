@@ -32,7 +32,8 @@ export const markdownOptions: Options = {
             {
               href,
               rel: 'noreferrer noopener',
-              className: 'underline underline-offset-2',
+              className:
+                'focus-ring rounded-sm text-foreground underline decoration-current/40 underline-offset-2 transition-colors duration-fast ease-out hover:decoration-current',
               onClick: (event: MouseEvent<HTMLAnchorElement>) =>
                 openExternal(event, href),
             },
@@ -50,7 +51,7 @@ export const markdownOptions: Options = {
         'pre',
         {
           className:
-            'my-2 overflow-x-auto rounded-md bg-code-background p-3 font-mono text-xs',
+            'overflow-x-auto rounded-surface border bg-code-background px-3 py-2 font-mono text-xs leading-5',
         },
         children,
       ),
@@ -59,7 +60,8 @@ export const markdownOptions: Options = {
         'code',
         {
           className:
-            className ?? 'rounded bg-code-background px-1 font-mono text-xs',
+            className ??
+            'rounded-sm bg-code-background px-1 font-mono text-2xs',
         },
         children,
       ),

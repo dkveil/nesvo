@@ -1,4 +1,5 @@
 import { FULL_ACCESS_WARNING, type ProviderId } from '@nesvo/contracts-next';
+import { StatusMessage } from '@/shared/ui/status-message';
 import { FullAccessDialog } from './full-access-dialog';
 import { ModePicker } from './mode-picker';
 import type { ModeSelection } from './use-mode-selection';
@@ -24,22 +25,24 @@ export function ModeControls({
 }
 
 export function ModeNotices({ selection }: { selection: ModeSelection }) {
+  if (selection.mode !== 'full-access' && !selection.error) return null;
   return (
-    <>
+    <div className="mb-2 space-y-2">
       {selection.mode === 'full-access' ? (
-        <p
+        <StatusMessage
           role="note"
           aria-label="Full access warning"
-          className="mb-2 rounded-md border border-destructive/40 px-3 py-2 text-xs text-error-foreground"
+          variant="notice"
+          tone="warning"
         >
           {FULL_ACCESS_WARNING}
-        </p>
+        </StatusMessage>
       ) : null}
       {selection.error ? (
-        <p role="alert" className="mb-2 text-sm text-error-foreground">
+        <StatusMessage tone="error" className="px-3">
           {selection.error}
-        </p>
+        </StatusMessage>
       ) : null}
-    </>
+    </div>
   );
 }

@@ -3,7 +3,10 @@ import {
   type ProviderId,
   type SessionMode,
 } from '@nesvo/contracts-next';
-import { ShieldAlertIcon } from 'lucide-react';
+import { cn } from '@/shared/lib/cn';
+import { Badge } from '@/shared/ui/badge';
+import { HelperText } from '@/shared/ui/helper-text';
+import { KeyCombo } from '@/shared/ui/kbd';
 import {
   Select,
   SelectContent,
@@ -11,6 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select';
+import { ModeIcon } from './mode-icon';
+
+const MODE_CYCLE_SHORTCUT = 'Shift Tab';
 
 export function ModePicker({
   provider,
@@ -25,25 +31,55 @@ export function ModePicker({
   onChange: (mode: SessionMode) => void;
   disabled?: boolean;
 }) {
+  const isFullAccess = value === 'full-access';
   return (
     <Select
       value={value}
       onValueChange={next => onChange(next as SessionMode)}
       disabled={disabled}
     >
-      <SelectTrigger
-        aria-label="Mode"
-        title="Permission mode (Shift+Tab cycles)"
-        className="h-7 w-auto gap-1.5 border-0 text-xs text-muted-foreground"
-      >
-        {value === 'full-access' ? (
-          <ShieldAlertIcon className="size-3.5 text-error-foreground" />
-        ) : null}
-        <SelectValue />
+      <SelectTrigger aria-label="Mode" data-mode={value} className="max-w-56">
+        <SelectValue>
+          <ModeIcon
+            provider={provider}
+            mode={value}
+            aria-hidden="true"
+            className={cn(isFullAccess && 'text-warning-foreground')}
+          />
+          {isFullAccess ? (
+            <Badge tone="warning">{modeLabel(provider, value)}</Badge>
+          ) : (
+            <span className="truncate">{modeLabel(provider, value)}</span>
+          )}
+        </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        align="start"
+        className="min-w-56"
+        header="Mode"
+        footer={
+          <>
+            <HelperText className="truncate">Cycle modes</HelperText>
+            <KeyCombo keys={MODE_CYCLE_SHORTCUT} />
+          </>
+        }
+      >
         {modes.map(mode => (
-          <SelectItem key={mode} value={mode}>
+          <SelectItem
+            key={mode}
+            value={mode}
+            data-mode={mode}
+            icon={
+              <ModeIcon
+                provider={provider}
+                mode={mode}
+                aria-hidden="true"
+                className={cn(
+                  mode === 'full-access' && 'text-warning-foreground',
+                )}
+              />
+            }
+          >
             {modeLabel(provider, mode)}
           </SelectItem>
         ))}

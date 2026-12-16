@@ -1,32 +1,24 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   DEFAULT_SESSION_MODE,
   PROVIDER_LABELS,
   modeDescription,
   modeLabel,
   type CreateSessionParams,
-  type ModelOption,
   type ProviderId,
 } from '@nesvo/contracts-next';
-import { errorMessage } from '@/features/workspace/use-workspace';
 import { Composer } from '@/features/conversation/composer';
 import { ModeControls, ModeNotices } from '@/features/modes/mode-controls';
 import { useModeSelection } from '@/features/modes/use-mode-selection';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { errorMessage } from '@/features/workspace/use-workspace';
+import { Heading } from '@/shared/ui/heading';
+import { HelperText } from '@/shared/ui/helper-text';
+import { StatusMessage } from '@/shared/ui/status-message';
+import { TopBar } from '@/shared/ui/top-bar';
+import { PROVIDER_DEFAULT_EFFORT, SessionSetup } from './session-setup';
 import { useProviders } from './use-providers';
 
-const PROVIDER_DEFAULT_EFFORT = 'provider-default';
-
-const modelLabel = (model: ModelOption) =>
-  model.isDefault ? `${model.label} (default)` : model.label;
+const COMPOSER_COLUMN = { maxWidth: 'var(--conversation-max-width)' };
 
 export function NewSession({
   onCreate,
@@ -44,12 +36,6 @@ export function NewSession({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { statuses, status, catalog } = useProviders(provider);
-  const ids = {
-    provider: useId(),
-    model: useId(),
-    effort: useId(),
-    folder: useId(),
-  };
   const models = catalog?.status === 'ready' ? catalog.catalog.models : [];
   const selection = useModeSelection({
     initial: DEFAULT_SESSION_MODE,
@@ -105,117 +91,56 @@ export function NewSession({
   };
 
   return (
-    <section
-      aria-label="New session"
-      className="flex h-full flex-col items-center justify-center p-8"
-    >
-      <div className="w-full max-w-xl space-y-4">
-        <h1 className="text-lg font-semibold">New session</h1>
-        <div className="grid grid-cols-3 gap-3">
-          <div className="space-y-1">
-            <Label htmlFor={ids.provider}>Provider</Label>
-            <Select
-              value={provider}
-              onValueChange={value => setProvider(value as ProviderId)}
-            >
-              <SelectTrigger id={ids.provider} aria-label="Provider">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(['claude', 'codex'] as const).map(id => (
-                  <SelectItem key={id} value={id}>
-                    {PROVIDER_LABELS[id]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.model}>Model</Label>
-            <Select
-              value={model ?? undefined}
-              onValueChange={setModel}
-              disabled={!models.length}
-            >
-              <SelectTrigger id={ids.model} aria-label="Model">
-                <SelectValue
-                  placeholder={statuses ? 'No models' : 'Loading…'}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {models.map(entry => (
-                  <SelectItem key={entry.id} value={entry.id}>
-                    {modelLabel(entry)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.effort}>Effort</Label>
-            <Select
-              value={effort}
-              onValueChange={setEffort}
-              disabled={!selectedModel?.efforts.length}
-            >
-              <SelectTrigger id={ids.effort} aria-label="Effort">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {selectedModel?.defaultEffort ? null : (
-                  <SelectItem value={PROVIDER_DEFAULT_EFFORT}>
-                    Provider default
-                  </SelectItem>
-                )}
-                {selectedModel?.efforts.map(entry => (
-                  <SelectItem key={entry.id} value={entry.id}>
-                    {entry.id === selectedModel.defaultEffort
-                      ? `${entry.label} (default)`
-                      : entry.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <section aria-label="New session" className="flex h-full min-w-0 flex-col">
+      <TopBar controlsInset />
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-16">
+        <div className="w-full space-y-5" style={COMPOSER_COLUMN}>
+          <header className="text-center">
+            <Heading as="h1" level="page">
+              What should we build?
+            </Heading>
+          </header>
+          <div className="space-y-2">
+            <ModeNotices selection={selection} />
+            <Composer
+              value={text}
+              onChange={setText}
+              onSend={submit}
+              canSend={canSend && Boolean(text.trim())}
+              onCycleMode={selection.cycle}
+              toolbar={
+                <ModeControls provider={provider} selection={selection} />
+              }
+            />
+            <SessionSetup
+              provider={provider}
+              onProviderChange={setProvider}
+              models={models}
+              model={model}
+              onModelChange={setModel}
+              isLoading={!statuses}
+              selectedModel={selectedModel}
+              effort={effort}
+              onEffortChange={setEffort}
+              folder={folder}
+              onFolderChange={setFolder}
+            />
+            {unavailable ? (
+              <StatusMessage role="status" tone="warning" className="px-2">
+                {unavailable}
+              </StatusMessage>
+            ) : null}
+            {error ? (
+              <StatusMessage tone="error" className="px-2">
+                {error}
+              </StatusMessage>
+            ) : null}
+            <HelperText aria-label="Mode description" className="px-2">
+              {modeLabel(provider, selection.mode)}:{' '}
+              {modeDescription(provider, selection.mode)}
+            </HelperText>
           </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor={ids.folder}>Folder</Label>
-          <Input
-            id={ids.folder}
-            value={folder}
-            onChange={event => setFolder(event.target.value)}
-            placeholder="/absolute/path/to/project"
-            spellCheck={false}
-          />
-        </div>
-        {unavailable ? (
-          <p role="status" className="text-sm text-error-foreground">
-            {unavailable}
-          </p>
-        ) : null}
-        <div>
-          <ModeNotices selection={selection} />
-          <Composer
-            value={text}
-            onChange={setText}
-            onSend={submit}
-            canSend={canSend && Boolean(text.trim())}
-            onCycleMode={selection.cycle}
-            toolbar={<ModeControls provider={provider} selection={selection} />}
-          />
-        </div>
-        {error ? (
-          <p role="alert" className="text-sm text-error-foreground">
-            {error}
-          </p>
-        ) : null}
-        <p
-          aria-label="Mode description"
-          className="text-xs text-muted-foreground"
-        >
-          {modeLabel(provider, selection.mode)}:{' '}
-          {modeDescription(provider, selection.mode)}
-        </p>
       </div>
     </section>
   );

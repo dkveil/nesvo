@@ -2,25 +2,41 @@ import type { ComponentProps } from 'react';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 import { cn } from '@/shared/lib/cn';
 import { Button } from './button';
+import {
+  centeredDialog,
+  dialogBackdrop,
+  dialogDescriptionStyle,
+  dialogFrame,
+  dialogTitleStyle,
+} from './dialog-styles';
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
-function AlertDialogContent({
-  className,
-  ...props
-}: ComponentProps<typeof AlertDialogPrimitive.Content>) {
+function AlertDialogContent(
+  props: ComponentProps<typeof AlertDialogPrimitive.Content>,
+) {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
+      <AlertDialogPrimitive.Overlay
+        data-slot="dialog-overlay"
+        className={dialogBackdrop}
+      />
       <AlertDialogPrimitive.Content
         data-slot="confirm-dialog"
-        className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-card p-6 shadow-lg outline-none',
-          className,
-        )}
+        className={cn(dialogFrame, centeredDialog)}
         {...props}
       />
     </AlertDialogPrimitive.Portal>
+  );
+}
+
+function AlertDialogHeader({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn('flex min-w-0 flex-col gap-1 text-left', className)}
+      {...props}
+    />
   );
 }
 
@@ -29,7 +45,8 @@ function AlertDialogTitle(
 ) {
   return (
     <AlertDialogPrimitive.Title
-      className="text-base leading-6 font-semibold"
+      data-slot="dialog-title"
+      className={dialogTitleStyle}
       {...props}
     />
   );
@@ -40,20 +57,35 @@ function AlertDialogDescription(
 ) {
   return (
     <AlertDialogPrimitive.Description
-      className="text-xs leading-5 text-muted-foreground"
+      data-slot="dialog-description"
+      className={dialogDescriptionStyle}
       {...props}
     />
   );
 }
 
 function AlertDialogFooter({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex justify-end gap-2', className)} {...props} />;
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn(
+        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
-function AlertDialogCancel(props: ComponentProps<typeof Button>) {
+function AlertDialogCancel({
+  children = 'Cancel',
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'variant' | 'size'>) {
   return (
     <AlertDialogPrimitive.Cancel asChild>
-      <Button variant="outline" {...props} />
+      <Button data-slot="dialog-cancel" variant="ghost" size="lg" {...props}>
+        {children}
+      </Button>
     </AlertDialogPrimitive.Cancel>
   );
 }
@@ -64,5 +96,6 @@ export {
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 };

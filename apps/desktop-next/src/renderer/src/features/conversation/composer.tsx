@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { ArrowUpIcon, SquareIcon } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
-import { Textarea } from '@/shared/ui/textarea';
+import { IconButton } from '@/shared/ui/icon-button';
 
 export function Composer({
   value,
@@ -22,18 +22,19 @@ export function Composer({
 }) {
   return (
     <form
-      className="rounded-xl border bg-card p-2"
+      data-slot="composer"
+      className="glass-composer relative rounded-composer border px-3 pt-3 pb-2 transition-colors duration-base focus-within:border-input"
       onSubmit={event => {
         event.preventDefault();
         if (canSend) onSend();
       }}
     >
-      <Textarea
+      <textarea
         aria-label="Message"
         value={value}
-        rows={3}
-        placeholder="Ask about this folder"
-        className="border-0 focus-visible:ring-0"
+        rows={1}
+        placeholder="Ask anything"
+        className="block field-sizing-content max-h-48 min-h-11 w-full resize-none bg-transparent px-1 text-ui leading-5 text-foreground outline-none"
         onChange={event => onChange(event.target.value)}
         onKeyDown={event => {
           if (event.key === 'Tab' && event.shiftKey && onCycleMode) {
@@ -51,23 +52,28 @@ export function Composer({
           }
         }}
       />
-      <div className="flex items-center gap-2">
-        <div className="mr-auto flex items-center">{toolbar}</div>
-        {onStop ? (
-          <Button type="button" variant="outline" size="sm" onClick={onStop}>
-            <SquareIcon />
-            Stop
-          </Button>
-        ) : null}
-        <Button
-          type="submit"
-          size="sm"
-          aria-label="Send message"
-          disabled={!canSend}
-        >
-          <ArrowUpIcon />
-          Send
-        </Button>
+      <div className="flex min-w-0 items-center justify-between gap-3 pt-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1 text-2xs text-muted-foreground">
+          {toolbar}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onStop ? (
+            <Button type="button" variant="outline" size="sm" onClick={onStop}>
+              <Square fill="currentColor" />
+              Stop
+            </Button>
+          ) : null}
+          <IconButton
+            type="submit"
+            label="Send message"
+            shortcut="Enter"
+            primary
+            shape="round"
+            disabled={!canSend}
+          >
+            <ArrowUp />
+          </IconButton>
+        </div>
       </div>
     </form>
   );

@@ -1,8 +1,13 @@
 import type { Session } from '@nesvo/contracts-next';
-import { PlusIcon, ShieldAlertIcon } from 'lucide-react';
-import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
-import { STATUS_LABELS, STATUS_TONE } from './status-labels';
+import { SquarePen } from 'lucide-react';
+import { BrandWordmark } from '@/shared/ui/brand-wordmark';
+import { HelperText } from '@/shared/ui/helper-text';
+import { ListRow } from '@/shared/ui/list-row';
+import { Separator } from '@/shared/ui/separator';
+import { StatusDot } from '@/shared/ui/status-dot';
+import { Text } from '@/shared/ui/text';
+import { TopBar } from '@/shared/ui/top-bar';
+import { SessionRow } from './session-row';
 
 export function SessionList({
   sessions,
@@ -18,68 +23,46 @@ export function SessionList({
   return (
     <aside
       aria-label="Sessions"
-      className="flex w-64 shrink-0 flex-col border-r bg-sidebar"
+      className="relative flex w-(--sidebar-width) shrink-0 flex-col bg-sidebar text-sidebar-foreground"
     >
-      <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <span className="text-sm font-semibold">Nesvo Next</span>
-        <Button variant="ghost" size="sm" onClick={onNew}>
-          <PlusIcon />
-          New session
-        </Button>
+      <TopBar>
+        <BrandWordmark className="select-none" />
+      </TopBar>
+      <div className="px-(--sidebar-inset) pb-2">
+        <ListRow
+          leading={<SquarePen />}
+          title="New session"
+          selected={selectedId === null}
+          onClick={onNew}
+        />
       </div>
-      <nav className="flex-1 overflow-y-auto px-2 pb-2">
+      <nav className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-(--sidebar-inset) pb-3">
         {sessions.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted-foreground">
-            No sessions yet.
-          </p>
+          <HelperText className="px-2 py-1">No sessions yet.</HelperText>
         ) : (
-          <ul className="space-y-0.5">
+          <ul className="flex flex-col gap-0.5">
             {sessions.map(session => (
-              <li key={session.id}>
-                <button
-                  type="button"
-                  aria-current={session.id === selectedId ? 'page' : undefined}
-                  onClick={() => onSelect(session.id)}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                    session.id === selectedId && 'bg-accent',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    {session.mode === 'full-access' ? (
-                      <ShieldAlertIcon
-                        role="img"
-                        aria-label="Full access"
-                        className="size-3.5 shrink-0 text-error-foreground"
-                      />
-                    ) : null}
-                    <span className="truncate">{session.title}</span>
-                  </span>
-                  <span
-                    data-status={session.status}
-                    data-awaiting-approval={
-                      session.awaitingApproval || undefined
-                    }
-                    className={cn(
-                      'shrink-0 text-xs',
-                      session.awaitingApproval
-                        ? 'font-medium text-foreground'
-                        : STATUS_TONE[session.status],
-                    )}
-                  >
-                    {session.awaitingApproval
-                      ? 'Needs you'
-                      : STATUS_LABELS[session.status]}
-                  </span>
-                </button>
+              <li key={session.id} className="min-w-0">
+                <SessionRow
+                  session={session}
+                  isSelected={session.id === selectedId}
+                  onSelect={() => onSelect(session.id)}
+                />
               </li>
             ))}
           </ul>
         )}
       </nav>
-      <p className="border-t px-3 py-2 text-xs text-muted-foreground">
-        Connected to the host
-      </p>
+      <footer className="flex h-10 shrink-0 items-center gap-2 px-[calc(var(--sidebar-inset)+0.5rem)]">
+        <StatusDot tone="success" />
+        <Text size="2xs" tone="muted">
+          Connected to the host
+        </Text>
+      </footer>
+      <Separator
+        orientation="vertical"
+        className="absolute inset-y-0 right-0 bg-sidebar-border"
+      />
     </aside>
   );
 }
