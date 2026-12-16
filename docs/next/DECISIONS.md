@@ -36,4 +36,14 @@ Each entry records a choice made under SPEC section 5 or a rule that asks for a 
 - **N27 Smoke window.** The smoke shows the window under Xvfb, because hidden windows made every Playwright click wait about two seconds.
 - **N28 Fixtures.** `apps/host-next/tests/fixtures/claude.mjs` and `codex.mjs` are new, small emulations of the protocol frames that the old fixtures (`apps/host/tests/claude-fixture.mjs` and `codex-fixture.mjs`) produce. They select scenarios by the first prompt line (`fixture:stream`, `hold`, `slow`, `fail`, `sign-in`, `exit`, `markdown`) and log every turn to `runs.jsonl` in the fixture state directory.
 - **N29 Unreadable folder test.** Tests usually run as root in CI containers, and root can read any folder. The unreadable-folder test therefore runs that host as `nobody` when the test runner is root.
-- **N30 Playwright browser for the old desktop test in the cloud container.** The repository pins Playwright 1.65.0, which expects `chromium_headless_shell-1254`. The container provides only revision 1243, so `apps/desktop/tests/scenario-registry.test.mjs` fails to launch. Its launch is outside the `try`, so the Vite server stays open and `bun run check` hangs. The same happens on master. No test or old workspace was changed. For this run, the matching Chrome for Testing headless shell (158.0.8127.18) was downloaded from `storage.googleapis.com` into a session scratch directory, and `bun run check` ran with `PLAYWRIGHT_BROWSERS_PATH` pointing there. The new workspaces do not depend on it: `smoke:next` drives Electron, not a Playwright browser.
+- **N30 Toolchain for `bun run check` in the cloud container.** The container differs from the repository's toolchain in three ways that make old tests fail on master as well. No test or old workspace was changed for any of them.
+  - **Node version.** The container has Node 22.23.5, but `.node-version` targets 24.22.3. On 22, `RegExp.escape` is missing and the SQLite ExperimentalWarning leaks into old stderr assertions.
+  - **`ssh-keygen`.** It is not installed, and the old SSH signing probe needs it.
+  - **Playwright browser.** Playwright 1.65.0 expects `chromium_headless_shell-1254`, but only revision 1243 is present. `apps/desktop/tests/scenario-registry.test.mjs` therefore fails to launch, keeps its Vite server open and hangs the run.
+
+  For this run the session scratch directory holds the following, and `bun run check` and `bun run smoke:next` ran with them on `PATH` and `PLAYWRIGHT_BROWSERS_PATH`. The system installation was not modified.
+  - Node 24.22.3 from nodejs.org, with its SHA-256 checked.
+  - `ssh-keygen`, extracted from the Ubuntu `openssh-client` package.
+  - The Chrome for Testing headless shell 158.0.8127.18 from `storage.googleapis.com`.
+
+  The P1-3 unreadable-folder test runs its host as `nobody` when it runs as root, so the scratch Node directories were given traverse permission.
