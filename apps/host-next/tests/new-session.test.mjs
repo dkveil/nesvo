@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { startHost, temporaryEnvironment } from './support/host-process.mjs';
@@ -144,10 +150,15 @@ test('P1-3 the host refuses a folder it cannot read', async t => {
       environment.NESVO_NEXT_FIXTURE_STATE,
     ])
       chmodSync(directory, 0o777);
+  const executable = join(root, 'node');
+  if (asRoot) {
+    copyFileSync(process.execPath, executable);
+    chmodSync(executable, 0o755);
+  }
   const host = await startHost(
     environment,
     t,
-    asRoot ? { uid: 65534, gid: 65534 } : {},
+    asRoot ? { uid: 65534, gid: 65534, executable } : {},
   ).ready();
   await assert.rejects(
     createSession(host, locked, 'claude', 'Read this'),
