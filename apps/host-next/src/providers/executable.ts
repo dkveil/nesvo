@@ -3,6 +3,8 @@ import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 
+const TASKKILL_TIMEOUT_MS = 4000;
+
 export type Executable = { command: string; prefix: string[] };
 
 const SCRIPT = /\.(mjs|cjs|js)$/;
@@ -75,6 +77,25 @@ const signalTree = (
   }
 };
 
+const taskkill = (pid: number) =>
+  new Promise<void>(resolve => {
+    const killer = spawn(
+      join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'),
+      ['/PID', String(pid), '/T', '/F'],
+      { shell: false, windowsHide: true, stdio: 'ignore' },
+    );
+    const timer = setTimeout(() => {
+      killer.kill();
+      resolve();
+    }, TASKKILL_TIMEOUT_MS);
+    const finish = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    killer.once('error', finish);
+    killer.once('close', finish);
+  });
+
 export const terminate = async (
   child: ChildProcessWithoutNullStreams,
   graceMs = 1500,
@@ -83,6 +104,13 @@ export const terminate = async (
   const exited = new Promise<void>(resolve =>
     child.once('close', () => resolve()),
   );
+  if (process.platform === 'win32' && child.pid !== undefined) {
+    await taskkill(child.pid);
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill('SIGKILL');
+    await exited;
+    return;
+  }
   signalTree(child, 'SIGTERM');
   const timer = setTimeout(() => signalTree(child, 'SIGKILL'), graceMs);
   await exited;
