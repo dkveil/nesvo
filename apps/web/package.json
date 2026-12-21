@@ -13,18 +13,18 @@
     "test": "bun test tests"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/inter": "5.3.2",
     "@nesvo/contracts": "workspace:*",
-    "@opennextjs/cloudflare": "1.20.17",
-    "next": "16.4.6",
+    "@opennextjs/cloudflare": "1.21.1",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/bun": "1.4.0",
-    "@types/react": "19.3.0",
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "wrangler": "4.162.0"
+    "wrangler": "4.176.0"
   }
 }
